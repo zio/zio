@@ -218,7 +218,7 @@ def nextEvent(feed: Feed): UIO[String] =
   }
 ```
 
-Prefer an effect for the canceler, as above, over a pure `Exit` value such as `Left(Exit.unit)`. The two are not equivalent to the runtime, and the pure form is currently affected by an open defect — see [Known Limitations](common-pitfalls.md#known-limitations).
+Prefer an effect for the canceler, as above, over a pure `Exit` value such as `Left(Exit.unit)`. With a pure `Exit` value, interruption stays disabled after the canceler runs — see [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt).
 
 ## Interrupting Futures and Promises
 
@@ -234,7 +234,7 @@ A Scala `Future` cannot be stopped from outside, so the converters differ in wha
 | `Fiber.fromFuture`                         | `Fiber#interrupt` cancels a `CancelableFuture`, and waits for a plain `Future` to complete.              |
 | `ZIO#toFuture`                             | Returns a `CancelableFuture`, whose `CancelableFuture#cancel` interrupts the fiber that runs the effect. |
 
-`ZIO.fromFuture` over a plain `Future` that has not completed yet is subject to [zio/zio#11115](https://github.com/zio/zio/issues/11115); see [Common Pitfalls and Known Limitations](common-pitfalls.md).
+`ZIO.fromFuture` over a plain `Future` that has not completed yet is subject to [zio/zio#11115](https://github.com/zio/zio/issues/11115); see [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt).
 
 A ZIO `Promise` can also end in interruption. `Promise#interrupt` completes the promise with an interruption by the calling fiber, and `Promise#interruptAs` with an interruption by a given `FiberId`; every fiber that awaits the promise, now or later, then fails with that interruption. Both return `false` when the promise is already completed. In the other direction, `ZIO#intoPromise` completes a promise with the result of an effect, and when the effect is interrupted, it interrupts the promise:
 

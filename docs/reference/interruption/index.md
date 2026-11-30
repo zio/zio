@@ -216,7 +216,7 @@ val promptlyBounded: ZIO[Any, Nothing, Option[Nothing]] =
     .timeout(1.second)
 ```
 
-An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This is intended behaviour rather than a bug, and it is covered in [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
+An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This follows from the region rules; see [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
 
 `ZIO#timeout` has three variants that differ only in what they produce when the time runs out: `ZIO#timeoutFail` fails with a given error, `ZIO#timeoutFailCause` fails with a given `Cause`, and `ZIO#timeoutTo` returns a fallback value and maps a result that arrives in time. Like `ZIO#timeout`, all three wait for the timed-out effect's finalizers. The race operators differ in which result wins and in whether they wait for the losers:
 
@@ -317,7 +317,7 @@ The rest of this section goes into depth on each part of the model:
 - [Interrupting Fibers](triggering-interruption.md) — `Fiber#interrupt` and its variants, self-interruption, reading the interruptor out of a `Cause`, and `ZIO#disconnect`.
 - [Interruption, Finalizers, and Resource Safety](interruption-and-finalizers.md) — `ZIO#ensuring`, `ZIO#onInterrupt`, `ZIO.acquireReleaseWith`, and interrupting asynchronous effects.
 - [Interrupting Blocking Operations](blocking-operations.md) — `ZIO.attemptBlockingInterrupt` and `ZIO.attemptBlockingCancelable`.
-- [Common Pitfalls and Known Limitations](common-pitfalls.md) — the interactions that surprise people, and the one open defect worth knowing about.
+- [Common Pitfalls](common-pitfalls.md) — the interactions that surprise people, and the shape of a `ZIO.asyncInterrupt` canceler.
 
 Related pages elsewhere in the documentation:
 

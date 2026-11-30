@@ -135,8 +135,8 @@ This is what makes masks nest safely. A combinator that builds on `ZIO.uninterru
 
 `ZIO.interruptibleMask` is the mirror image: it makes the region interruptible and gives a `restore` that returns to the enclosing status in the same way.
 
-:::note[Known limitations]
-`ZIO.uninterruptibleMask` interacts with asynchronous effects in ways that have historically hidden defects. Before building a data structure on top of `ZIO.uninterruptibleMask` plus `ZIO.asyncInterrupt`, read [Known Limitations](common-pitfalls.md#known-limitations), which tracks the open defects in this area.
+:::note
+Before building a data structure on top of `ZIO.uninterruptibleMask` plus `ZIO.asyncInterrupt`, read [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt): a canceler given as a pure `Exit` value leaves interruption disabled after it runs.
 :::
 
 ## Choosing Between Them
