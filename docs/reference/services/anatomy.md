@@ -63,7 +63,9 @@ The default `unsafe` falls back to `Runtime.default.unsafe.run(...).getOrThrowFi
 
 ## How These Services Reach Your Program
 
-A ZIO effect never provides `Clock`, `Console`, `Random`, or `System`, and they never appear in its environment type. ZIO keeps them in a fiber-local value (a `FiberRef`) whose initial contents are `DefaultServices.live`: the `Live` implementations of the four services plus a default `ConfigProvider`. Every `ZIO.clockWith`-style accessor reads from that value. Providing a `Clock` with `ZIO#provideEnvironment` or a `ZLayer` does not change what `Clock.currentTime` and the other accessors use; only `ZIO.withClock` and its siblings do, as [Replacing a Built-in Service](#replacing-a-built-in-service) shows. The same four `Live` instances are also packaged as a `ZLayer` named `liveEnvironment`:
+A ZIO effect never provides `Clock`, `Console`, `Random`, or `System`, and they never appear in its environment type. ZIO keeps them in a fiber-local value (a `FiberRef`) whose initial contents are `DefaultServices.live`: the `Live` implementations of the four services plus a default `ConfigProvider`. Every `ZIO.clockWith`-style accessor reads from that value. Providing a `Clock` with `ZIO#provideEnvironment` or a `ZLayer` does not change what `Clock.currentTime` and the other accessors use; only `ZIO.withClock` and its siblings do, as [Replacing a Built-in Service](#replacing-a-built-in-service) shows.
+
+Core exposes these defaults as the `ZEnvironment` value `DefaultServices.live`. ZIO Test packages the same four `Live` instances as a layer, `zio.test.liveEnvironment`, which zio-test defines as:
 
 ```scala mdoc:compile-only
 import zio._
@@ -79,7 +81,7 @@ val liveEnvironment: Layer[Nothing, Clock with Console with System with Random] 
   )
 ```
 
-ZIO Test builds `TestEnvironment` on top of this exact layer, replacing each `Live` service with its deterministic counterpart — `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` — while still layering in `Live` access for tests that need it. Because the replacement happens entirely behind the same trait, code written against `Clock`, `Console`, `Random`, and `System` needs no changes to become testable — only its environment changes. See [Testing These Services](../test/services/index.md) for how each test double behaves.
+ZIO Test's `testEnvironment` layer builds on `liveEnvironment` and installs `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` as the fiber's default services with `ZIO.withClockScoped` and its siblings (see [Replacing a Built-in Service](#replacing-a-built-in-service)). The live services stay reachable through the [`Live`](../test/services/live.md) service for tests that need them. Because the test doubles implement the same traits, code written against `Clock`, `Console`, `Random`, and `System` needs no changes to become testable: in a test, `Clock.currentTime` reads `TestClock`. See [Testing These Services](../test/services/index.md) for how each test double behaves.
 
 ## Replacing a Built-in Service
 
