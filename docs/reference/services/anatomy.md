@@ -15,7 +15,7 @@ Clock, Console, Random, and System are ZIO's four built-in services. Despite cov
 
 ## The Service Trait and Its Accessors
 
-Each service starts as a plain trait describing its operations. Every method returns `UIO[A]` when it cannot fail, or an `IO[E, A]`/`Task[A]` when it can — `Console#printLine`, for example, returns `IO[IOException, Unit]` because writing to the console can fail. The trait itself is otherwise a normal Scala interface:
+Each service starts as a plain trait describing its operations. Every method returns `UIO[A]` when it cannot fail, or an `IO[E, A]`/`Task[A]` when it can — `Console#printLine`, for example, returns `IO[IOException, Unit]` because writing to the console can fail. The trait itself is otherwise a normal Scala interface. Simplified (by-name parameters and the implicit `Trace` parameter omitted), `Clock` starts like this:
 
 ```scala
 trait Clock extends Serializable {
@@ -42,13 +42,21 @@ val millisSinceEpoch: UIO[Long] =
   ZIO.clockWith(_.currentTime(TimeUnit.MILLISECONDS))
 ```
 
+To get the current service itself as a value, use `ZIO.clock`, `ZIO.console`, `ZIO.random`, or `ZIO.system`:
+
+```scala mdoc:compile-only
+import zio._
+
+val currentClock: UIO[Clock] = ZIO.clock
+```
+
 ## The `Live` Implementation
 
-Each service ships one singleton implementation of its trait — `Clock.ClockLive`, `Console.ConsoleLive`, `Random.RandomLive`, `System.SystemLive` — that performs the real work. A `Live` implementation wraps the underlying platform call in `ZIO.succeed` when it cannot fail, or in a blocking constructor such as `ZIO.attemptBlockingIO` when it wraps a real blocking system call; the [Console](console.md) and [System](system.md) pages cover which of their methods fall into each category.
+Each service ships one singleton implementation of its trait — `Clock.ClockLive`, `Console.ConsoleLive`, `Random.RandomLive`, `System.SystemLive` — that performs the real work. A `Live` implementation wraps the underlying platform call in one of three ways: in `ZIO.succeed` when it cannot fail (every `Clock` and `Random` method, and `System#lineSeparator`), in `ZIO.attempt` when it can fail without blocking (the other `System` methods), or in a blocking constructor such as `ZIO.attemptBlockingIO` when it wraps a real blocking system call (every `Console` method). `Clock` and `Random` also ship a second implementation, `Clock.ClockJava` and `Random.RandomScala`, covered on the [Clock](clock.md) and [Random](random.md) pages.
 
 ## Synchronous Access: The `UnsafeAPI`
 
-Every service trait also nests a `UnsafeAPI` trait, exposed through a `def unsafe: UnsafeAPI` member, offering a synchronous counterpart to each asynchronous method:
+Every service trait also nests a `UnsafeAPI` trait, exposed through a `def unsafe: UnsafeAPI` member, with a synchronous counterpart to each method that returns a value; `Clock.UnsafeAPI` has no `sleep`, `scheduler`, or `javaClock`. Simplified, for `Clock`:
 
 ```scala
 trait Clock {
@@ -59,7 +67,7 @@ trait Clock {
 }
 ```
 
-The default `unsafe` falls back to `Runtime.default.unsafe.run(...).getOrThrowFiberFailure()`, but each `Live` implementation overrides it to call straight through to the underlying platform API instead of round-tripping through the ZIO runtime. You rarely call `unsafe` directly — it exists for synchronous interop with non-ZIO code that cannot await an effect; prefer the ordinary accessor (`Clock.currentTime`, `Console.printLine`, and so on) everywhere else.
+The default `unsafe` falls back to `Runtime.default.unsafe.run(...).getOrThrowFiberFailure()`, but each `Live` implementation (and `ClockJava` and `RandomScala`) overrides it to call straight through to the underlying platform API instead of round-tripping through the ZIO runtime. You rarely call `unsafe` directly — it exists for synchronous interop with non-ZIO code that cannot await an effect; prefer the ordinary accessor (`Clock.currentTime`, `Console.printLine`, and so on) everywhere else.
 
 ## How These Services Reach Your Program
 
