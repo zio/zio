@@ -218,6 +218,19 @@ val promptlyBounded: ZIO[Any, Nothing, Option[Nothing]] =
 
 An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This is intended behaviour rather than a bug, and it is covered in [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
 
+`ZIO#timeout` has three variants that differ only in what they produce when the time runs out: `ZIO#timeoutFail` fails with a given error, `ZIO#timeoutFailCause` fails with a given `Cause`, and `ZIO#timeoutTo` returns a fallback value and maps a result that arrives in time. Like `ZIO#timeout`, all three wait for the timed-out effect's finalizers. The race operators differ in which result wins and in whether they wait for the losers:
+
+| Operator                     | Result                                                        | Waits for the Losers' Finalizers?                    |
+| ---------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
+| `ZIO#race`                   | The first success; fails only when both sides fail.           | Yes                                                  |
+| `ZIO#raceEither`             | The first success, as `Left` or `Right`.                      | Yes                                                  |
+| `ZIO#raceFirst`              | The first result, success or failure.                         | Yes                                                  |
+| `ZIO#raceAll`, `ZIO.raceAll` | The first success; fails with the last failure when all fail. | No: the losers are interrupted in a background fiber |
+| `ZIO.raceFirst`              | The first result, success or failure.                         | No                                                   |
+| `ZIO#raceWith`               | Whatever the callbacks return; each callback gets the loser.  | No: it does not interrupt the loser                  |
+
+`ZIO#raceAll`, and with it `ZIO.raceAll` and `ZIO.raceFirst`, also runs every input in an interruptible region, even when the race itself runs inside `ZIO.uninterruptible`. `ZIO#race`, `ZIO#raceEither`, `ZIO#raceFirst` and the timeout operators run their inputs with the caller's interruptibility.
+
 ## Interruption Operators at a Glance
 
 The operators below are the complete interruption-related surface of `ZIO` and `Fiber`. Follow the link in the last column for the section that explains each group.
