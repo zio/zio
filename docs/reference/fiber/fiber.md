@@ -511,7 +511,7 @@ val errorEither: ZIO[Any, Nothing, Either[Throwable, String]] = error.either
 
 Separately from errors of type `E`, a fiber may be terminated for the following reasons:
 
-* **The fiber self-terminated or was interrupted by another fiber**. The "main" fiber cannot be interrupted because it was not forked from any other fiber.
+* **The fiber self-terminated or was interrupted by another fiber**. On the JVM, the main fiber of a `ZIOApp` is interrupted when the process receives a shutdown signal such as SIGINT; see [Graceful Shutdown Timeout](../core/zioapp.md#graceful-shutdown-timeout).
 
 * **The fiber failed to handle some error of type `E`**. This can happen only when an `ZIO.fail` is not handled. For values of type `UIO[A]`, this type of failure is impossible.
 
