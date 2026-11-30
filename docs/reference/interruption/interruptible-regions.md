@@ -154,6 +154,4 @@ If we find ourselves writing `ZIO#uninterruptible` or `ZIO.uninterruptibleMask` 
 
 A forked fiber inherits the interruptibility status of the region it was forked from, and this includes fibers forked with `ZIO#forkDaemon`. Forking inside `ZIO.uninterruptible` therefore produces a child that starts life uninterruptible, so calling `Fiber#interrupt` on it hangs. This is intended behaviour, and the fix is to make the forked effect interruptible explicitly, either with `ZIO#interruptible` or with `restore` from a surrounding `ZIO.uninterruptibleMask`. Both forms are documented, with runnable examples, in [fork and join](../fiber/fiber.md#fork-and-join).
 
-:::warning[Do not manipulate the interruption runtime flags directly]
-`RuntimeFlag.Interruption` and `RuntimeFlag.WindDown` are the runtime's internal representation of the current region, and they are the only runtime flags that are not propagated back to a parent fiber after a fork. Setting them through a `Runtime.enableFlags` layer produces results that depend on whether layers were composed sequentially or in parallel, and almost always breaks interruption somewhere else in the application. Use `ZIO#uninterruptible`, `ZIO#interruptible` and the mask operators instead.
-:::
+A fiber's interruptibility is internal runtime state: the runtime flags that hold it are private to ZIO, so `Runtime.enableFlags` and `Runtime.disableFlags` cannot change it. Change it with `ZIO#uninterruptible`, `ZIO#interruptible`, `ZIO#interruptStatus` and the mask operators.
