@@ -55,7 +55,7 @@ The rest of this documentation builds on five invariants. If you only remember o
 
 ## When Does a Fiber Get Interrupted?
 
-A fiber is interrupted either because some other fiber explicitly asked for it, or because ZIO's structured concurrency decided the fiber's work is no longer needed. Four situations account for every interruption in a ZIO application, and each of them is shown below.
+A fiber is interrupted because some other fiber explicitly asked for it, because ZIO's structured concurrency decided the fiber's work is no longer needed, or because a signal from outside ZIO reached it. The five situations below cover these cases, and each of them is shown in turn.
 
 ### Calling `Fiber#interrupt` Explicitly
 
@@ -230,6 +230,12 @@ An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconn
 | `ZIO#raceWith`               | Whatever the callbacks return; each callback gets the loser.  | No: it does not interrupt the loser                  |
 
 `ZIO#raceAll`, and with it `ZIO.raceAll` and `ZIO.raceFirst`, also runs every input in an interruptible region, even when the race itself runs inside `ZIO.uninterruptible`. `ZIO#race`, `ZIO#raceEither`, `ZIO#raceFirst` and the timeout operators run their inputs with the caller's interruptibility.
+
+### Application Shutdown and Thread Interrupts
+
+Some interrupts come from outside ZIO. On the JVM, when a `ZIOAppDefault` application receives a shutdown signal such as SIGINT (Ctrl+C), the runtime interrupts the main fiber, so `run` unwinds and its finalizers run; `ZIOApp#gracefulShutdownTimeout` sets how long the process waits for them, as described in [Graceful Shutdown Timeout](../core/zioapp.md#graceful-shutdown-timeout). When `run` ends, the application also interrupts the root fibers that are still running, such as fibers started with `ZIO#forkDaemon`.
+
+Java thread interrupts are translated as well. When a thread that waits in `Runtime#unsafe.run` is interrupted with `Thread#interrupt`, the runtime interrupts the fiber, waits for its finalizers, and then throws `InterruptedException` to the caller. When code inside `ZIO.succeed` throws `InterruptedException`, the fiber ends with a cause that holds both an interruption by `FiberId.None` and the exception as a defect. `ZIO.attempt` and `ZIO.attemptBlocking` turn the same exception into an ordinary typed failure.
 
 ## Interruption Operators at a Glance
 
