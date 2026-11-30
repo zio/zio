@@ -481,7 +481,7 @@ fib(100) race fib(200)
 
 The `race` combinator is resource-safe, which means that if one of the two actions returns a value, the other one will be interrupted, to prevent wasting resources.
 
-The `race` and even `zipPar` combinators are a specialization of a much-more powerful combinator called `raceWith`, which allows executing user-defined logic when the first of two actions succeeds.
+The `race` combinator is a specialization of a much-more powerful combinator called `raceWith`, which allows executing user-defined logic when the first of two actions completes.
 
 On the JVM, fibers will use threads, but will not consume *unlimited* threads. Instead, fibers yield cooperatively during periods of high-contention.
 
@@ -603,7 +603,7 @@ for {
 
 If we never _cancel_ a running effect explicitly, ZIO performs **automatic interruption** for several reasons:
 
-1. **Structured Concurrency** — If a parent fiber terminates, then by default, all child fibers are interrupted, and they cannot outlive their parent. We can prevent this behavior by using `ZIO#forkDaemon` or `ZIO#forkIn` instead of `ZIO#fork`.
+1. **Structured Concurrency** — If a parent fiber terminates, then by default, all child fibers are interrupted, and they cannot outlive their parent. We can prevent this behavior by using `ZIO#forkDaemon`, `ZIO#forkScoped` or `ZIO#forkIn` instead of `ZIO#fork`.
 
 2. **Parallelism** — If one effect fails during the execution of many effects in parallel, the others will be canceled. Examples include `foreachPar`, `zipPar`, and all other parallel operators.
 
