@@ -534,7 +534,7 @@ When working with ZIO fibers, we should consider these notes about fiber interru
 
 ### Interruptible/Uninterruptible Regions
 
-All fibers are interruptible by default. To make an effect uninterruptible we can use `Fiber#uninterruptible`, `ZIO#uninterruptible` or `ZIO.uninterruptible`. ZIO provides also the reverse direction of these methods to make an uninterruptible effect interruptible.
+All fibers are interruptible by default. To make an effect uninterruptible we can use `ZIO#uninterruptible` or `ZIO.uninterruptible`; `ZIO#interruptible` and `ZIO.interruptible` do the reverse and make an uninterruptible effect interruptible.
 
 ```scala mdoc:silent:nest
 for {
@@ -597,7 +597,7 @@ for {
 
 ### Interrupting Blocking Operations
 
-The `ZIO#attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO#attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](../interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
+`ZIO.attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO.attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](../interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
 
 ### Automatic Interruption
 
