@@ -64,7 +64,7 @@ Two notes on choosing between the blocking constructors:
 
 ## Cancellation of Blocking Operation
 
-Some blocking operations do not respect `Thread#interrupt` by swallowing `InterruptedException`. So they will not be interrupted via `ZIO.attemptBlockingInterrupt`. Instead, they may provide us an API to signal them to _cancel_ their operation.
+Some blocking operations do not respect `Thread#interrupt` by swallowing `InterruptedException`. So they will not be interrupted via `ZIO.attemptBlockingInterrupt`: it keeps interrupting the thread, and the fiber that interrupts them waits until the code returns on its own. Instead, they may provide us an API to signal them to _cancel_ their operation.
 
 The following `BlockingService` will not be interrupted in case of a `Thread#interrupt` call, but it checks the `released` flag constantly. If this flag becomes true, the blocking service will finish its job:
 
