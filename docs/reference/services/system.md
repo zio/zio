@@ -11,7 +11,7 @@ keywords:
   - "Configuration Access"
 ---
 
-System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop.
+System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `System` for part of a program, install it with `ZIO.withSystem`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows.
 
 Environment variables are key/value pairs that a process receives from its parent when it starts (on Scala.js, Node's `process.env`), while system properties are set inside the JVM, for example with `-Dkey=value`. The two kinds of access fail differently: environment variable methods fail with `SecurityException` if a security manager denies access, and any other error becomes a defect, while system property methods fail with the broader, unrefined `Throwable`. `lineSeparator` cannot fail at all (`UIO`).
 
@@ -128,7 +128,7 @@ Prefer the ordinary `System.env`/`System.property`-style accessors everywhere el
 
 ## Testing Environment/System Access
 
-`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API.
+`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API. To use the real system environment inside a test, apply `TestAspect.withLiveSystem` (see [Live](../test/services/live.md)).
 
 ## See Also
 

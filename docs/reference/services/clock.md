@@ -124,7 +124,7 @@ Prefer the ordinary `Clock.currentTime` accessor everywhere else.
 
 ## Testing Time-Dependent Code
 
-`TestClock` lets tests advance time deterministically instead of waiting on real sleeps. See [Testing Clock](../test/services/clock.md) for its `adjust`, `setTime`, and `sleeps` API.
+`TestClock` lets tests advance time deterministically instead of waiting on real sleeps. See [Testing Clock](../test/services/clock.md) for its `adjust`, `setTime`, and `sleeps` API. To use the real clock inside a test, apply `TestAspect.withLiveClock` (see [Live](../test/services/live.md)).
 
 For scheduling purposes like retry and repeats, ZIO has a great data type called [Schedule](../schedule.md).
 

@@ -9,7 +9,7 @@ keywords:
   - "String I/O"
 ---
 
-The Console service contains simple I/O operations for reading/writing strings from/to the standard input, output, and error console. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `Console` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop.
+The Console service contains simple I/O operations for reading/writing strings from/to the standard input, output, and error console. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `Console` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `Console` for part of a program, for example to capture its output, install it with `ZIO.withConsole`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows.
 
 | Function         | Input Type          | Output Type                     |
 |------------------|----------------------|---------------------------------|
@@ -86,7 +86,7 @@ Prefer the ordinary `Console.printLine`/`Console.readLine` accessors everywhere 
 
 ## Testing Console I/O
 
-`TestConsole` lets tests feed predetermined input and capture output instead of touching the real console. See [Testing Console](../test/services/console.md) for its `feedLines`, `output`, and `debug`/`silent` API.
+`TestConsole` lets tests feed predetermined input and capture output instead of touching the real console. See [Testing Console](../test/services/console.md) for its `feedLines`, `output`, and `debug`/`silent` API. To use the real console inside a test, apply `TestAspect.withLiveConsole` (see [Live](../test/services/live.md)).
 
 ## See Also
 

@@ -5,7 +5,7 @@ title: "TRandom"
 
 `TRandom` is a random service like [Random](../services/random.md) that provides utilities to generate random numbers, but they can participate in STM transactions.
 
-The `TRandom` service is the same as the `Random` service. There are no differences in operations, but all return types are in the `STM` world rather than the `ZIO` world:
+The `TRandom` service has the same operations as the `Random` service except `nextUUID`, but all return types are in the `STM` world rather than the `ZIO` world:
 
 | Function      | Input Type    | Output Type                   |
 | --------------| ------------- | ----------------------------- |
