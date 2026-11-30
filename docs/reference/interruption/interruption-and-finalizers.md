@@ -182,7 +182,11 @@ A fiber that is parked on a callback-based API is suspended, which makes it a na
 
 With `ZIO.async`, it cannot. Interrupting a fiber parked in `ZIO.async` unparks the fiber and unwinds it promptly, but nothing tells the third-party API to stop, so its callback may still fire later into a fiber that no longer exists. `ZIO.never` is exactly this: an async suspension with no canceler, which is why a fiber blocked on `ZIO.never` is interrupted immediately and cleanly.
 
-`ZIO.asyncInterrupt` closes that gap. Its registration function returns an `Either`: a `Right` carries a result that was available synchronously, while a `Left` carries a canceler effect that the runtime runs when the fiber is interrupted while parked. Wrapping a subscription-style API therefore looks like this:
+`ZIO.asyncInterrupt` closes that gap. Its registration function returns an `Either`: a `Right` carries a result that was available synchronously, while a `Left` carries a canceler effect that the runtime runs when the fiber is interrupted while parked.
+
+Both behaviours apply to a fiber that is interruptible when it parks. Inside an uninterruptible region, an interrupt does not wake a parked fiber and the canceler is not run: the fiber stays parked until the callback fires, and the interrupt takes effect when the region ends.
+
+Wrapping a subscription-style API with `ZIO.asyncInterrupt` starts from two small interfaces:
 
 ```scala mdoc:silent
 import zio._
