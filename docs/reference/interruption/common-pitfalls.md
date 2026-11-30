@@ -16,7 +16,7 @@ The first three sections describe behaviours that follow from rules that are ind
 
 ## Timeouts and Races Do Not Work Inside Uninterruptible Regions
 
-`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result, interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable.
+`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result (for `ZIO#race`, the first success), interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable. `ZIO#raceAll` differs on both points: it runs every input interruptibly, and it returns without waiting for the losers to finish.
 
 So when the race itself sits inside an uninterruptible region, the losing side inherits that region, the interrupt cannot be delivered to it, and the operator waits forever for a workflow that will never stop:
 

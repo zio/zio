@@ -127,7 +127,7 @@ the second task was interrupted
 
 The `ZIO#zipPar`/`<&>` operator runs both tasks in two parallel fibers. The `first` task interrupts itself, `ZIO#zipPar` interrupts the loser, and `second` — which would otherwise run forever — is torn down. The combinator does not complete until the interrupted side has finished finalizing, which is why the loser's `ZIO#onInterrupt` handler is guaranteed to have run by the time the program exits.
 
-The same rule applies to `ZIO.foreachPar`, `ZIO.collectAllPar`, `ZIO#race` and every other parallel operator. One consequence surprises almost everyone the first time: a healthy branch's `ZIO#onInterrupt` fires when a *sibling* branch dies, because the healthy branch really was interrupted. [Common Pitfalls](common-pitfalls.md#oninterrupt-can-fire-when-your-effect-was-not-the-one-interrupted) explains how to tell the two cases apart.
+The same rule applies to `ZIO.foreachPar`, `ZIO.collectAllPar`, `ZIO#race` and `ZIO#raceFirst`. `ZIO#raceAll` is the exception: it returns the first success without waiting for the losers to finish, and it runs every input interruptibly. One consequence surprises almost everyone the first time: a healthy branch's `ZIO#onInterrupt` fires when a *sibling* branch dies, because the healthy branch really was interrupted. [Common Pitfalls](common-pitfalls.md#oninterrupt-can-fire-when-your-effect-was-not-the-one-interrupted) explains how to tell the two cases apart.
 
 ### Child Fibers Are Scoped to Their Parents
 
