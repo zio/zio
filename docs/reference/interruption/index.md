@@ -167,6 +167,21 @@ If the parent has *already* been interrupted at the moment it forks, the child i
 
 `ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../fiber/fiber.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
 
+A parent's lifetime is often longer than we want for its helpers. `ZIO#interruptAllChildren` interrupts every fiber that an effect forked before the effect returns, whether it succeeds or fails, and waits for their finalizers. `ZIO#awaitAllChildren` waits for those fibers to finish instead, and `ZIO#ensuringChildren` passes them to a finalizer of our own:
+
+```scala mdoc:compile-only
+import zio._
+
+val helper: UIO[Nothing] =
+  ZIO.never.onInterrupt(ZIO.debug("helper interrupted"))
+
+// Succeeds with 42 only after both helpers have been interrupted.
+val withHelpers: UIO[Int] =
+  (helper.fork *> helper.fork *> ZIO.succeed(42)).interruptAllChildren
+```
+
+To stop a collection of fibers that we hold ourselves, `Fiber.interruptAll` sends the interrupt to every fiber first and then waits for each of them, so their finalizers run at the same time rather than one after another. `Fiber.interruptAllAs` does the same on behalf of a given `FiberId`.
+
 ### Timeouts and Races
 
 `ZIO#timeout` is a race between the effect and a sleep, so it is interruption in disguise. When the sleep wins, the effect's fiber is interrupted and the result is `None` rather than a failure:
