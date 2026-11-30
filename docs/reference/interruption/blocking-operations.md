@@ -121,4 +121,8 @@ def accept(ss: ServerSocket): Task[Socket] =
   ZIO.attemptBlockingCancelable(ss.accept())(ZIO.succeed(ss.close()))
 ```
 
-The `cancel` effect plays the same role for blocking code that the `Left` canceler of `ZIO.asyncInterrupt` plays for callback-based code, and it is subject to the same guarantee: it runs when the fiber is interrupted, and the fiber's own finalizers run afterwards. See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.
+The `cancel` effect plays the same role for blocking code that the `Left` canceler of `ZIO.asyncInterrupt` plays for callback-based code, and it is subject to the same guarantee: it runs when the fiber is interrupted, and the fiber's own finalizers run afterwards.
+
+`ZIO.attemptBlockingCancelable` runs the blocking code on a child fiber. When the fiber that waits for that code is interrupted, `cancel` runs as a `ZIO#onInterrupt` finalizer, and the finalizers after it run without waiting for the blocking code to stop. The waiting fiber still waits for its child fiber before it ends, so in the `BlockingService` example, `fiber.interrupt` returns only after `BlockingService#start` returns.
+
+See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.
