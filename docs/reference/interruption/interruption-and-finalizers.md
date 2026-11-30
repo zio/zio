@@ -126,6 +126,19 @@ interrupt returned
 
 `ZIO.acquireRelease` and `Scope` give the same three-part contract with the lifetime detached from a single `use` block, and finalizers added to a `Scope` are released in reverse order when the scope closes. The [Resource Management](../resource/index.md#acquire-release) page documents those APIs from the resource-safety side; what matters here is that every one of them is already correct with respect to interruption, so hand-written `ZIO.uninterruptibleMask` code is rarely needed in application code.
 
+A few variants change which exits trigger the cleanup, what the cleanup receives, or whether the acquisition can be interrupted:
+
+| Operator                              | Cleanup Runs When                                                    | Interruption and Arguments                                                      |
+| ------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ZIO#onError`                         | The effect fails, dies or is interrupted.                            | The finalizer receives the full `Cause`.                                        |
+| `ZIO#onTermination`                   | The effect dies or is interrupted, and the cause has no typed error. | The finalizer receives the `Cause`.                                             |
+| `ZIO.acquireReleaseExitWith`          | `use` ends in any way.                                               | Same three regions as `ZIO.acquireReleaseWith`; `release` also gets the `Exit`. |
+| `ZIO.acquireReleaseExit`              | The `Scope` closes.                                                  | `acquire` is uninterruptible; `release` gets the scope's `Exit`.                |
+| `ZIO.acquireReleaseInterruptible`     | The `Scope` closes, even when `acquire` failed or was interrupted.   | `acquire` is interruptible; `release` does not get the resource.                |
+| `ZIO.acquireReleaseInterruptibleExit` | Same as `ZIO.acquireReleaseInterruptible`.                           | Same, and `release` gets the scope's `Exit`.                                    |
+
+`ZIO.acquireReleaseInterruptible` fits an acquisition that can take long, such as waiting for a connection: the wait can be interrupted, and because `acquire` may stop halfway, `release` has to find out for itself what to clean up, for example from a `Ref` that `acquire` updates.
+
 ## Interruption Is Not a Typed Error
 
 The error channel `E` of `ZIO[R, E, A]` models expected failures. Interruption is not one of them, so `ZIO#catchAll` and `ZIO#catchSome` never see it — they operate on `E`, and an interrupted effect does not fail with an `E` at all. Only the operators that expose the full `Cause` can observe interruption:
