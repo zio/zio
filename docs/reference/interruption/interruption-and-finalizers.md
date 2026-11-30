@@ -139,12 +139,13 @@ val request: IO[String, Int] = ZIO.fail("boom")
 val recovered: UIO[Int] =
   request.catchAll(message => ZIO.debug(s"recovered from $message").as(0))
 
-// `ZIO#catchAllCause` sees the full `Cause`, including interruption.
+// `ZIO#catchAllCause` sees the full `Cause`, including an interruption
+// that the effect raises itself.
 val inspected: UIO[Int] =
   request.catchAllCause(cause => ZIO.debug(s"interrupted: ${cause.isInterrupted}").as(0))
 ```
 
-Observing interruption is not the same as recovering from it. A fiber that another fiber interrupts stays interrupted: the runtime re-asserts the interruption at the next interruptible point, so a recovery effect installed with `ZIO#catchAllCause` does not get to run to completion:
+An interruption from another fiber never reaches these handlers. When a fiber is interrupted from outside while it is interruptible, the runtime skips every error handler on the way out — `ZIO#catchAllCause`, `ZIO#foldCauseZIO`, `ZIO#sandbox`, `ZIO#orElse` and `ZIO#exit` included — and runs only the finalizers. The handler below is never called:
 
 ```scala mdoc:compile-only
 import zio._
@@ -165,13 +166,15 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The handler is entered, but the fiber is interrupted again before the handler's effect takes hold:
+The handler never runs, so the flag is still `false` when the interrupt returns:
 
 ```
 handler completed: false
 ```
 
-The practical rule follows from this: use `ZIO#catchAllCause` and `ZIO#sandbox` to *inspect* and *log* interruption, use finalizers to *act* on it, and read `Cause#isInterrupted` off an `Exit` — from `ZIO#exit` or from `Fiber#await` — when a caller needs to distinguish "cancelled" from "failed". The [Typed Errors Guarantees](../error-management/typed-errors-guarantees.md) page covers the same boundary from the error-management side.
+A handler does receive an interruption cause in three cases. When the effect raises the interruption itself with `ZIO.interrupt` (see [Self-Interruption](triggering-interruption.md#self-interruption)), or when it joins an interrupted fiber with `Fiber#join`, the interruption is an ordinary failure: the handler can recover and the fiber keeps running. When the fiber is uninterruptible as the failure reaches the handler, for example a handler installed inside `ZIO.uninterruptibleMask` around a `restore`d effect, the handler runs, but the interrupt still takes effect when the uninterruptible region ends.
+
+The practical rule follows from this: use finalizers such as `ZIO#onExit` and `ZIO#onInterrupt` to *act* on or *log* an interruption from inside the fiber, and read `Cause#isInterrupted` off the fiber's `Exit` — from `Fiber#await` or `Fiber#interrupt` — when a caller needs to distinguish "cancelled" from "failed". The [Typed Errors Guarantees](../error-management/typed-errors-guarantees.md) page covers the same boundary from the error-management side.
 
 ## Interrupting Asynchronous Effects
 

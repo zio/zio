@@ -50,7 +50,7 @@ The rest of this documentation builds on five invariants. If you only remember o
 - **Interruption is delivered asynchronously, between steps.** A fiber does not poll. An interruptible fiber checks for a pending interrupt before each step of its run loop and stops at the next step. The body of a single `ZIO.succeed` or `ZIO.attempt` always runs to its end.
 - **Inside an uninterruptible region an interrupt is recorded and deferred, never discarded.** It fires the moment the region ends. If the region never ends, the interrupt never fires — see [Interruptible and Uninterruptible Regions](interruptible-regions.md).
 - **Finalizers always run, and they run uninterruptibly.** `ZIO#ensuring`, `ZIO#onExit`, `ZIO#onInterrupt` and `ZIO.acquireReleaseWith` cannot themselves be interrupted away — see [Interruption, Finalizers, and Resource Safety](interruption-and-finalizers.md).
-- **Interruption is not a typed error.** `ZIO#catchAll` never sees it; only `ZIO#catchAllCause`, `ZIO#sandbox` and the resulting `Exit` expose it.
+- **Interruption is not a typed error.** `ZIO#catchAll` never sees it. When a fiber is interrupted from outside while it is interruptible, error handlers such as `ZIO#catchAllCause`, `ZIO#foldCauseZIO` and `ZIO#sandbox` do not run either; only finalizers run, and the caller reads the interruption from the fiber's `Exit` — see [Interruption Is Not a Typed Error](interruption-and-finalizers.md#interruption-is-not-a-typed-error).
 - **`Fiber#interrupt` does not return until the target has finished running all of its finalizers.** That is what makes interruption safe, and it is also why an interrupt can appear to hang — see [Interrupting Fibers](triggering-interruption.md).
 
 ## When Does a Fiber Get Interrupted?
