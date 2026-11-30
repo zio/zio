@@ -30,8 +30,9 @@ const config = {
       id: 'announcementBar-zioblocks',
       content:
         '<img src="/img/ecosystem/zio-blocks-icon.svg" alt="" style="height: 1.1em; vertical-align: middle;"> <b>ZIO Blocks</b> has a new website! Visit <a href="https://zioblocks.com" target="_blank">zioblocks.com</a> to explore the docs 🚀',
-      backgroundColor: '#ececec',
-      textColor: '#1a1a1a',
+      // Theme tokens, so the bar follows light and dark mode like the navbar.
+      backgroundColor: 'var(--ifm-background-surface-color)',
+      textColor: 'var(--ifm-font-color-base)',
       isCloseable: true,
     },
     image: 'https://zio.dev/img/zio.png',
@@ -70,7 +71,7 @@ const config = {
         {
           type: 'doc',
           docId: 'overview/getting-started',
-          label: 'Overview',
+          label: 'Getting Started',
           position: 'left',
         },
         {
@@ -477,6 +478,8 @@ const config = {
       'docusaurus-plugin-copy-page-button',
       {
         enabledActions: ['copy', 'view', 'chatgpt', 'claude', 'gemini'],
+        // Same spot on every page: top of the article column (not the TOC rail).
+        placement: 'article',
       },
     ],
   ],
