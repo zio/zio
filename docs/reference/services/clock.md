@@ -59,6 +59,10 @@ val program: UIO[Unit] =
   } yield ()
 ```
 
+:::caution
+`nanoTime` does not return wall-clock time. With `ClockLive`, like `System.nanoTime` on the JVM, it returns nanoseconds measured from an arbitrary, unspecified origin, so it's only meaningful for measuring elapsed durations between two calls — never for deriving an actual date or timestamp. `ClockJava#nanoTime` differs: it counts nanoseconds since the epoch.
+:::
+
 `scheduler` returns the `Scheduler` that the live clock's `sleep` uses. Non-ZIO code can use it to run a callback after a delay: `Scheduler#schedule(task, duration)` returns a `Scheduler.CancelToken`, a `() => Boolean` that cancels the task and returns `true` if the task had not run yet. `Scheduler.fromScheduledExecutorService` builds a `Scheduler` from a Java `ScheduledExecutorService`, and on the JVM and Scala Native `Scheduler#asScheduledExecutorService` goes the other way. Time-based operators such as `Schedule` and `ZIO#timeout` go through `sleep`, not through `scheduler`.
 
 ## How `sleep` Works
@@ -69,19 +73,40 @@ Also, the Clock service has a very useful functionality for sleeping and creatin
 
 A zero or negative duration resumes the fiber immediately without scheduling anything. `ZIO.sleep(Duration.Infinity)` never resumes on its own; only interruption ends it.
 
-In the following example we are going to print the current time periodically by placing a one second `sleep` between each print call:
+To print the current time every second, we place a one-second `sleep` between print calls:
 
 ```scala mdoc:compile-only
 import zio._
+import java.io.IOException
 
-def printTimeForever: ZIO[Any, Throwable, Nothing] =
+def printTimeForever: ZIO[Any, IOException, Nothing] =
   Clock.currentDateTime.flatMap(Console.printLine(_)) *>
     ZIO.sleep(1.seconds) *> printTimeForever
 ```
 
-:::caution
-`nanoTime` does not return wall-clock time. Like `System.nanoTime` on the JVM, it returns nanoseconds measured from an arbitrary, unspecified origin, so it's only meaningful for measuring elapsed durations between two calls — never for deriving an actual date or timestamp.
-:::
+The same loop written with a [Schedule](../schedule.md), which handles the repetition and the delay:
+
+```scala mdoc:compile-only
+import zio._
+import java.io.IOException
+
+val printTimeEverySecond: ZIO[Any, IOException, Long] =
+  Clock.currentDateTime.flatMap(Console.printLine(_)).repeat(Schedule.spaced(1.second))
+```
+
+## `ClockJava`
+
+Besides `ClockLive`, `Clock.ClockJava` implements `Clock` on top of a caller-supplied `java.time.Clock`. Its `currentTime`, `currentDateTime`, `instant`, `localDateTime`, and `javaClock` read that Java clock, which helps when code needs a fixed or shifted time outside ZIO Test. Its `sleep` and `scheduler` still use real time, and its `nanoTime` counts nanoseconds since the epoch. Creating a `ClockJava` does not change `Clock.instant` and the other accessors; install it with `ZIO.withClock`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows. To run an effect one hour ahead of the system clock:
+
+```scala mdoc:compile-only
+import zio._
+
+val oneHourAhead: Clock =
+  Clock.ClockJava(java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofHours(1)))
+
+val later: UIO[java.time.Instant] =
+  ZIO.withClock(oneHourAhead)(Clock.instant)
+```
 
 ## Synchronous Access (`unsafe`)
 
