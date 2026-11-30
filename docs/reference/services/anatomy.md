@@ -61,23 +61,9 @@ trait Clock {
 
 The default `unsafe` falls back to `Runtime.default.unsafe.run(...).getOrThrowFiberFailure()`, but each `Live` implementation overrides it to call straight through to the underlying platform API instead of round-tripping through the ZIO runtime. You rarely call `unsafe` directly — it exists for synchronous interop with non-ZIO code that cannot await an effect; prefer the ordinary accessor (`Clock.currentTime`, `Console.printLine`, and so on) everywhere else.
 
-## Composing Multiple Services in the Environment
-
-Because each service is just a plain trait, an effect that needs more than one of them lists all of them in its environment type using an intersection type. Scala 2 spells this with the `with` keyword; Scala 3 spells the identical type with `&`:
-
-```scala
-// Scala 2
-def effect: ZIO[Clock with Console, Nothing, Unit] = ???
-
-// Scala 3
-def effect: ZIO[Clock & Console, Nothing, Unit] = ???
-```
-
-Both forms describe the same requirement — an environment providing both `Clock` and `Console` — and ZIO's own source keeps using `with` even in its Scala 3 build, since the two are binary compatible. The [combined example](index.md) on the services overview page composes `Clock` and `Console` this way. Aside from that spelling difference, ZIO's Scala 2 and Scala 3 builds of these four services are functionally identical.
-
 ## How These Services Reach Your Program
 
-A ZIO effect never provides `Clock`, `Console`, `Random`, or `System`, and they never appear in its environment type. ZIO keeps them in a fiber-local value (a `FiberRef`) whose initial contents are `DefaultServices.live`: the `Live` implementations of the four services plus a default `ConfigProvider`. Every `ZIO.clockWith`-style accessor reads from that value. Providing a `Clock` with `ZIO#provideEnvironment` or a `ZLayer` does not change what `Clock.currentTime` and the other accessors use; only `ZIO.withClock` and its siblings do. The same four `Live` instances are also packaged as a `ZLayer` named `liveEnvironment`:
+A ZIO effect never provides `Clock`, `Console`, `Random`, or `System`, and they never appear in its environment type. ZIO keeps them in a fiber-local value (a `FiberRef`) whose initial contents are `DefaultServices.live`: the `Live` implementations of the four services plus a default `ConfigProvider`. Every `ZIO.clockWith`-style accessor reads from that value. Providing a `Clock` with `ZIO#provideEnvironment` or a `ZLayer` does not change what `Clock.currentTime` and the other accessors use; only `ZIO.withClock` and its siblings do, as [Replacing a Built-in Service](#replacing-a-built-in-service) shows. The same four `Live` instances are also packaged as a `ZLayer` named `liveEnvironment`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -94,6 +80,47 @@ val liveEnvironment: Layer[Nothing, Clock with Console with System with Random] 
 ```
 
 ZIO Test builds `TestEnvironment` on top of this exact layer, replacing each `Live` service with its deterministic counterpart — `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` — while still layering in `Live` access for tests that need it. Because the replacement happens entirely behind the same trait, code written against `Clock`, `Console`, `Random`, and `System` needs no changes to become testable — only its environment changes. See [Testing These Services](../test/services/index.md) for how each test double behaves.
+
+## Replacing a Built-in Service
+
+Because the accessors read the fiber's default services, replacing a built-in service means changing those default services, not the environment. ZIO has one pair of operators per service:
+
+| Service   | For one effect    | Until the scope closes   |
+| --------- | ----------------- | ------------------------ |
+| `Clock`   | `ZIO.withClock`   | `ZIO.withClockScoped`    |
+| `Console` | `ZIO.withConsole` | `ZIO.withConsoleScoped`  |
+| `Random`  | `ZIO.withRandom`  | `ZIO.withRandomScoped`   |
+| `System`  | `ZIO.withSystem`  | `ZIO.withSystemScoped`   |
+
+`ZIO.withClock(clock)(effect)` runs `effect` with `clock` as the current `Clock` and restores the previous one when `effect` ends; `ZIO#withClock` is the same operator called on the effect. The change is fiber-local: fibers forked inside `effect` inherit the replacement, and other fibers keep their own `Clock`. To read the time from a fixed `java.time.Clock` for one effect:
+
+```scala mdoc:compile-only
+import zio._
+import java.time.{Instant, OffsetDateTime, ZoneOffset}
+
+val fixedClock: Clock =
+  Clock.ClockJava(java.time.Clock.fixed(Instant.parse("2024-01-01T00:00:00Z"), ZoneOffset.UTC))
+
+val newYear: UIO[OffsetDateTime] =
+  ZIO.withClock(fixedClock)(Clock.currentDateTime)
+```
+
+`ZIO.withClockScoped(clock)` sets the service for the rest of the enclosing `Scope` and restores the previous one when the scope closes. To use a seeded `Random` for every later step of a scoped workflow:
+
+```scala mdoc:compile-only
+import zio._
+
+val seeded: UIO[(Int, Int)] =
+  ZIO.scoped {
+    for {
+      _ <- ZIO.withRandomScoped(Random.RandomScala(new scala.util.Random(42L)))
+      a <- Random.nextInt
+      b <- Random.nextInt
+    } yield (a, b)
+  }
+```
+
+Your own services, unlike these four, do live in the environment type. There, `A & B` and `A with B` name the same type in Scala 2 and Scala 3, because ZIO defines `&` for Scala 2 as an alias of `with`; see [Writing ZIO Services](../service-pattern/index.md).
 
 ## See Also
 
