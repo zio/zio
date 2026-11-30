@@ -34,7 +34,7 @@ ZEnvironment(
   Map(
     Console -> (zio.Console$ConsoleLive$@76a3e297, 0),
     Clock   -> (zio.Clock$ClockLive$@4d3167f4, 1), 
-    Random  -> (RandomScala(scala.util.Random$@4eb7f003), 2), 
+    Random  -> (zio.Random$RandomLive$@4eb7f003, 2), 
     System  -> (zio.System$SystemLive$@eafc191, 3)
   )
 )
