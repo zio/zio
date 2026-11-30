@@ -32,7 +32,7 @@ The companion object identifies the trait to ZIO's environment with an implicit 
 - `Random.nextInt = ZIO.randomWith(_.nextInt)`
 - `System.env(variable) = ZIO.systemWith(_.env(variable))`
 
-`ZIO.clockWith` (and its three siblings) read the current `Clock` out of ZIO's environment and pass it to the given function, so we never fetch the service ourselves before calling `Clock.currentTime`:
+`ZIO.clockWith` and its three siblings read the current `Clock` from the fiber's default services, not from the environment type `R`, and pass it to the given function, so we never fetch the service ourselves before calling `Clock.currentTime`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -77,7 +77,7 @@ Both forms describe the same requirement — an environment providing both `Cloc
 
 ## How These Services Reach Your Program
 
-A ZIO effect never has to provide `Clock`, `Console`, `Random`, or `System` explicitly. ZIO seeds a `FiberRef` of default services, `DefaultServices.live`, with `Live` implementations of the four services (alongside a default `ConfigProvider`) before a program ever runs, and every `ZIO.clockWith`-style accessor reads from that `FiberRef` unless something upstream provides a different implementation. The same four `Live` instances are also packaged as a `ZLayer` named `liveEnvironment`:
+A ZIO effect never provides `Clock`, `Console`, `Random`, or `System`, and they never appear in its environment type. ZIO keeps them in a fiber-local value (a `FiberRef`) whose initial contents are `DefaultServices.live`: the `Live` implementations of the four services plus a default `ConfigProvider`. Every `ZIO.clockWith`-style accessor reads from that value. Providing a `Clock` with `ZIO#provideEnvironment` or a `ZLayer` does not change what `Clock.currentTime` and the other accessors use; only `ZIO.withClock` and its siblings do. The same four `Live` instances are also packaged as a `ZLayer` named `liveEnvironment`:
 
 ```scala mdoc:compile-only
 import zio._
