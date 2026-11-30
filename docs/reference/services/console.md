@@ -20,7 +20,7 @@ The Console service contains simple I/O operations for reading/writing strings f
 | `readLine`       |                       | `ZIO[Any, IOException, String]` |
 | `readLine`       | `prompt: String`      | `ZIO[Any, IOException, String]` |
 
-Unlike Clock and Random, whose methods mostly return `UIO` and cannot fail, every Console operation can fail with `IOException`, since reading from or writing to the console is a real I/O operation that can go wrong.
+Unlike Clock and Random, whose methods all return `UIO` and have no typed error, every Console operation can fail with `IOException`, since reading from or writing to the console is a real I/O operation that can go wrong.
 
 `readLine(prompt)` is a convenience overload defined as a default method on the `Console` trait itself, combining `print` and `readLine`:
 
@@ -43,7 +43,7 @@ import zio.Console._
 
 object MyHelloApp extends ZIOAppDefault {
   val program: ZIO[Any, IOException, Unit] = for {
-    _    <- printLine("Hello, what is you name?")
+    _    <- printLine("Hello, what is your name?")
     name <- readLine
     _    <- printLine(s"Hello $name, welcome to ZIO!")
   } yield ()
@@ -56,9 +56,9 @@ Note again, every line of our `program` are descriptions, not statements. As we 
 
 ## Blocking I/O
 
-`ConsoleLive` implements `print` and `printLine` with `ZIO.attemptBlockingIO`, and `readLine` with `ZIO.attemptBlockingInterrupt` — both run the underlying, genuinely blocking system call on ZIO's blocking thread pool rather than on the fiber's regular executor. This keeps a slow console write or a read waiting on user input from starving other fibers, but the operation itself is still blocking work, not a lightweight async one — avoid calling these in a tight loop where throughput matters.
+`ConsoleLive` implements all four print methods (`print`, `printLine`, `printError`, and `printLineError`) with `ZIO.attemptBlockingIO`, and `readLine` with `ZIO.attemptBlockingInterrupt` — both run the underlying, genuinely blocking system call on ZIO's blocking thread pool rather than on the fiber's regular executor. This keeps a slow console write or a read waiting on user input from starving other fibers, but the operation itself is still blocking work, not a lightweight async one — avoid calling these in a tight loop where throughput matters.
 
-`readLine` fails with `EOFException` (a subtype of `IOException`) when standard input is exhausted — for example, when a program's stdin is piped from a file or another process that has finished producing input. Handle it explicitly when a missing line is expected rather than a bug:
+`readLine` fails with `EOFException` (a subtype of `IOException`) when standard input is exhausted — for example, when a program's stdin is piped from a file or another process that has finished producing input. Any other throwable from the underlying read that is not an `IOException` becomes a defect. Handle `EOFException` explicitly when the input may end:
 
 ```scala mdoc:compile-only
 import zio._
