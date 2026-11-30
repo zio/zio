@@ -102,7 +102,7 @@ Because the accessors read the fiber's default services, replacing a built-in se
 | `Random`  | `ZIO.withRandom`  | `ZIO.withRandomScoped`   |
 | `System`  | `ZIO.withSystem`  | `ZIO.withSystemScoped`   |
 
-`ZIO.withClock(clock)(effect)` runs `effect` with `clock` as the current `Clock` and restores the previous one when `effect` ends; `ZIO#withClock` is the same operator called on the effect. The change is fiber-local: fibers forked inside `effect` inherit the replacement, and other fibers keep their own `Clock`. To read the time from a fixed `java.time.Clock` for one effect:
+`ZIO.withClock(clock)(effect)` runs `effect` with `clock` as the current `Clock` and restores the previous one when `effect` ends; `ZIO#withClock` is the same operator in method form. The change is fiber-local: fibers that `effect` forks inherit the replacement, and other fibers keep their own `Clock`. To read the time from a fixed `java.time.Clock` for one effect:
 
 ```scala mdoc:compile-only
 import zio._
