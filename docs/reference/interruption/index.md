@@ -47,7 +47,7 @@ ZIO deliberately has no notion of _pausing_ a fiber. Stopping a fiber always mea
 
 The rest of this documentation builds on five invariants. If you only remember one section, remember this one.
 
-- **Interruption is delivered asynchronously, at safe points.** A fiber does not poll. The runtime delivers a pending interrupt when the fiber reaches a suspension point, a region boundary, or a yield point.
+- **Interruption is delivered asynchronously, between steps.** A fiber does not poll. An interruptible fiber checks for a pending interrupt before each step of its run loop and stops at the next step. The body of a single `ZIO.succeed` or `ZIO.attempt` always runs to its end.
 - **Inside an uninterruptible region an interrupt is recorded and deferred, never discarded.** It fires the moment the region ends. If the region never ends, the interrupt never fires — see [Interruptible and Uninterruptible Regions](interruptible-regions.md).
 - **Finalizers always run, and they run uninterruptibly.** `ZIO#ensuring`, `ZIO#onExit`, `ZIO#onInterrupt` and `ZIO.acquireReleaseWith` cannot themselves be interrupted away — see [Interruption, Finalizers, and Resource Safety](interruption-and-finalizers.md).
 - **Interruption is not a typed error.** `ZIO#catchAll` never sees it; only `ZIO#catchAllCause`, `ZIO#sandbox` and the resulting `Exit` expose it.
