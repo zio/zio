@@ -44,7 +44,7 @@ val timesOutProperly: UIO[Option[Nothing]] =
   ZIO.uninterruptibleMask(restore => restore(ZIO.never).timeout(1.second))
 ```
 
-`ZIO#interruptible` on the raced workflow achieves the same thing when we know the workflow should always be cancellable, regardless of where it is composed.
+`ZIO#interruptible` on the raced workflow achieves the same thing when we know the workflow should always be cancellable, regardless of where it is composed. Unlike `restore`, it also makes the workflow interruptible inside any caller's uninterruptible region.
 
 ## `onInterrupt` Can Fire When Your Effect Was Not the One Interrupted
 
@@ -84,7 +84,7 @@ isInterruptedOnly: false
 defects:           List(boom)
 ```
 
-Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into a bare `InterruptedException` and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
+Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into an `InterruptedException` whose message lists the interrupting fibers (`Interrupted by fibers: #…`) and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
 
 A finalizer installed in several branches of a parallel operator can therefore run concurrently on several fibers. Data structures that are not safe for concurrent access need their own protection inside such a finalizer.
 

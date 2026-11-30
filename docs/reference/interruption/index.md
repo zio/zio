@@ -239,7 +239,7 @@ Java thread interrupts are translated as well. When a thread that waits in `Runt
 
 ## Interruption Operators at a Glance
 
-The operators below are the complete interruption-related surface of `ZIO` and `Fiber`. Follow the link in the last column for the section that explains each group.
+The operators below are the core interruption operators of `ZIO` and `Fiber`. Follow the link in the last column for the section that explains each group and its related variants.
 
 | Operator                        | Signature (abbreviated)                                             | What It Does                                                                          | Details                                                                  |
 | ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -257,6 +257,8 @@ The operators below are the complete interruption-related surface of `ZIO` and `
 | `ZIO#ensuringChildren`          | `(Chunk[Fiber.Runtime[Any, Any]] => URIO[R, Any]) => ZIO[R, E, A]`   | Passes the fibers the effect forked to a finalizer.                                     | [Child Fibers](#child-fibers-are-scoped-to-their-parents)                |
 | `ZIO#uninterruptible`           | `ZIO[R, E, A]`                                                       | Runs the effect in a region where interruption is deferred.                             | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
 | `ZIO#interruptible`             | `ZIO[R, E, A]`                                                       | Runs the effect in an interruptible region, whatever the enclosing region is.            | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
+| `ZIO.uninterruptible`           | `ZIO[R, E, A] => ZIO[R, E, A]`                                       | Prefix form of `ZIO#uninterruptible`.                                                    | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
+| `ZIO.interruptible`             | `ZIO[R, E, A] => ZIO[R, E, A]`                                       | Prefix form of `ZIO#interruptible`.                                                      | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
 | `ZIO#interruptStatus`           | `InterruptStatus => ZIO[R, E, A]`                                    | Runs the effect with the given interruptibility, chosen at runtime.                     | [Regions](interruptible-regions.md#every-fiber-is-interruptible-by-default) |
 | `ZIO.uninterruptibleMask`       | `(InterruptibilityRestorer => ZIO[R, E, A]) => ZIO[R, E, A]`         | Uninterruptible region plus a `restore` that returns to the *enclosing* status.          | [Regions](interruptible-regions.md#uninterruptiblemask-and-restore)       |
 | `ZIO.interruptibleMask`         | `(InterruptibilityRestorer => ZIO[R, E, A]) => ZIO[R, E, A]`         | The mirror image: interruptible region plus a `restore` to the enclosing status.         | [Regions](interruptible-regions.md#uninterruptiblemask-and-restore)       |

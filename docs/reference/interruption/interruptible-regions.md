@@ -147,6 +147,7 @@ Reach for the highest-level tool that solves the problem, and treat the region o
 - For "run this cleanup on the way out", use `ZIO#ensuring`, `ZIO#onExit` or `ZIO#onInterrupt`. Finalizers registered this way already run uninterruptibly.
 - For "this small block must not be torn down halfway", use `ZIO#uninterruptible` around that block only.
 - For "this combinator must be atomic except for the part the caller supplied", use `ZIO.uninterruptibleMask` with `restore` around the caller's effect. This is the pattern `ZIO#onExit`, `ZIO#disconnect` and `ZIO.acquireReleaseWith` themselves are built from.
+- Avoid `ZIO#interruptible` in a combinator. It makes its effect interruptible even inside a caller's critical section, while `restore` from `ZIO.uninterruptibleMask` never widens the caller's region.
 
 If we find ourselves writing `ZIO#uninterruptible` or `ZIO.uninterruptibleMask` in application code rather than in a combinator, it is usually a sign that a higher-level operator — `ZIO.acquireRelease*`, `ZIO#ensuring`, `ZIO#onInterrupt`, `ZIO#race`, `ZIO.foreachPar` — already expresses what we want, with the regions placed correctly.
 
