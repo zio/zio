@@ -613,7 +613,7 @@ If we never _cancel_ a running effect explicitly, ZIO performs **automatic inter
 
 ### Joining an Interrupted Fiber
 
-We can join an interrupted fiber, which will cause our fiber to become interrupted. This process preserves the proper finalization of the caller. So, **ZIO's concurrency model respects brackets even when we _join_ an interrupted fiber**:
+Joining an interrupted fiber fails our fiber with the same interruption cause. Unlike an interruption that comes from outside, this is an ordinary failure, so `ZIO#catchAllCause` can recover from it. If we do not recover, our fiber fails and its finalizers run. So, **ZIO's concurrency model respects brackets even when we _join_ an interrupted fiber**:
 
 ```scala mdoc:silent:nest
 val myApp =
@@ -630,7 +630,7 @@ val myApp =
   )
 ```
 
-A fiber that is interrupted because of joining another interrupted fiber will properly finalize; this is a distinction between ZIO and the other effect systems, which _deadlock_ the joining fiber.
+A fiber that fails because it joined an interrupted fiber will properly finalize; this is a distinction between ZIO and the other effect systems, which _deadlock_ the joining fiber.
 
 ## Thread Shifting - JVM
 By default, fibers give no guarantees as to which thread they execute on. They may shift between threads, especially as they execute for long periods of time.
