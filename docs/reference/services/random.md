@@ -32,7 +32,7 @@ Random service provides utilities to generate random numbers. It's a functional 
 | `nextString`        | `length: Int`                                   | `UIO[String]`            |
 | `nextUUID`          |                                                  | `UIO[UUID]`              |
 | `setSeed`           | `seed: Long`                                    | `UIO[Unit]`              |
-| `shuffle`           | `collection: Collection[A]`                     | `UIO[Collection[A]]`     |
+| `shuffle`           | `list: List[A]`                                 | `UIO[List[A]]`           |
 
 ```scala mdoc:compile-only
 import zio._
@@ -60,9 +60,9 @@ for {
 
 For a private, reproducible sequence, use a [`RandomScala`](#randomscala) instance with its own seed instead; in tests, use `TestRandom`.
 
-The bounded and "between" variants (`nextIntBounded`, `nextIntBetween`, and their `Long`/`Float`/`Double` counterparts) exclude their upper bound — `nextIntBetween(0, 6)` never returns `6`, the same convention as `nextInt(6)` on `scala.util.Random`. `nextBytes` returns a `Chunk[Byte]` rather than an `Array[Byte]`, keeping the result immutable and consistent with the rest of ZIO's collection types.
+The bounded and "between" variants (`nextIntBounded`, `nextIntBetween`, and their `Long`/`Float`/`Double` counterparts) exclude their upper bound — `nextIntBetween(0, 6)` never returns `6`, the same convention as `nextInt(6)` on `scala.util.Random`. `nextBytes` returns a `Chunk[Byte]` rather than an `Array[Byte]`, keeping the result immutable and consistent with the rest of ZIO's collection types. `nextGaussian` returns the next pseudorandom, Gaussian ("normally") distributed double value with mean 0.0 and standard deviation 1.0.
 
-On the `Random` trait, `shuffle` is generic over any `Collection[A] <: Iterable[A]`, rebuilding the same collection type using an implicit `BuildFrom`, and runs a Fisher-Yates shuffle internally; the top-level `Random.shuffle` accessor specializes this to `List[A]`. `nextGaussian` returns the next pseudorandom, Gaussian ("normally") distributed double value with mean 0.0 and standard deviation 1.0:
+On the `Random` trait, `Random#shuffle` is generic over any `Collection[A] <: Iterable[A]`, rebuilding the same collection type using an implicit `BuildFrom`, and runs a Fisher-Yates shuffle internally; the top-level `Random.shuffle` accessor specializes this to `List[A]`. To shuffle a list:
 
 ```scala mdoc:compile-only
 import zio._
@@ -98,7 +98,7 @@ val token: UIO[Chunk[Byte]] =
 
 ## Synchronous Access (`unsafe`)
 
-`Random` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `RandomLive`'s `unsafe` implementation delegates directly to the corresponding method on `scala.util.Random` (`nextBoolean()`, `nextInt()`, `nextGaussian()`, and so on), without running an effect:
+`Random` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `RandomLive`'s `unsafe` implementation delegates the basic draws directly to the corresponding method on `scala.util.Random` (`nextBoolean()`, `nextInt()`, `nextGaussian()`, and so on), without running an effect; ZIO computes `nextLongBounded`, the `*Between` methods, `nextUUID`, and `shuffle` from those draws:
 
 ```scala mdoc:compile-only
 import zio._
