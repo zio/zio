@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds the <code>...Managed</code> variants of the <code>ZStream</code> run methods, which return a <a href="ZManaged">ZManaged</a> instead of a scoped <code>ZIO</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L219" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L299" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,17 +95,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes a pure fold over the stream of values. Returns a managed value that represents the scope of the stream.</p>
+             <p>Executes a pure fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes a pure fold over the stream of values. Returns a managed value that represents the scope of the stream.</p>
+              <p>Executes a pure fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L225" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L306" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -126,17 +128,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes an effectful fold over the stream of values. Returns a managed value that represents the scope of the stream.</p>
+             <p>Executes an effectful fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes an effectful fold over the stream of values. Returns a managed value that represents the scope of the stream.</p>
+              <p>Executes an effectful fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L232" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L314" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -159,17 +161,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes a pure fold over the stream of values. Returns a managed value that represents the scope of the stream. Stops the fold early when the condition is not fulfilled.</p>
+             <p>Executes a pure fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released. Stops the fold early when the condition is not fulfilled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes a pure fold over the stream of values. Returns a managed value that represents the scope of the stream. Stops the fold early when the condition is not fulfilled.</p>
+              <p>Executes a pure fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released. Stops the fold early when the condition is not fulfilled.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L260" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L350" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -192,15 +194,20 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes an effectful fold over the stream of values. Returns a managed value that represents the scope of the stream. Stops the fold early when the condition is not fulfilled. Example:</p>
+             <p>Executes an effectful fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released. Stops the fold early when the condition is not fulfilled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes an effectful fold over the stream of values. Returns a managed value that represents the scope of the stream. Stops the fold early when the condition is not fulfilled. Example:</p>
+              <p>Executes an effectful fold over the stream of values. Returns a managed value that runs the fold when acquired and yields the result; the stream's finalizers run when the managed value is released. Stops the fold early when the condition is not fulfilled.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>Stream(1)
-</span><span line-number="2" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  .fold(0)(_  ZIO.succeed(s + a))  // Managed[Nothing, Int]
-</span><span line-number="3" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  .use(ZIO.succeed)                               // UIO[Int] == 5
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.managed._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val sum: UIO[Int] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> ZStream(1, 2, 3, 4)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   .runFoldWhileManagedZIO(0)(_  ZIO.succeed(s + a))
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .use(ZIO.succeed(_)) // 6
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -216,7 +223,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L250" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L339" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -239,17 +246,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runForeachChunk: Couldn't resolve a member for the given link query">ZStream#runForeachChunk</span>, but returns a scoped <code>ZIO</code> so the finalization order can be controlled.</p>
+             <p>Like <code>ZStream#runForeachChunk</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runForeachChunk: Couldn't resolve a member for the given link query">ZStream#runForeachChunk</span>, but returns a scoped <code>ZIO</code> so the finalization order can be controlled.</p>
+              <p>Like <code>ZStream#runForeachChunk</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L269" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L359" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,17 +279,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#foreach: Couldn't resolve a member for the given link query">ZStream#foreach</span>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
+             <p>Like <code>ZStream#runForeach</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#foreach: Couldn't resolve a member for the given link query">ZStream#foreach</span>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
+              <p>Like <code>ZStream#runForeach</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
+              <p><code>ZStream</code> has its own <code>runForeachScoped</code> member, which returns a scoped <code>ZIO</code>, so <code>stream.runForeachScoped(f)</code> calls that member and not this method.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L278" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L372" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -305,17 +313,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runForeachWhile: Couldn't resolve a member for the given link query">ZStream#runForeachWhile</span>, but returns a scoped <code>ZIO</code> so the finalization order can be controlled.</p>
+             <p>Like <code>ZStream#runForeachWhile</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runForeachWhile: Couldn't resolve a member for the given link query">ZStream#runForeachWhile</span>, but returns a scoped <code>ZIO</code> so the finalization order can be controlled.</p>
+              <p>Like <code>ZStream#runForeachWhile</code>, but returns a <code>ZManaged</code> so the finalization order can be controlled.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L287" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L381" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -338,17 +346,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoHub: Couldn't resolve a member for the given link query">ZStream#runIntoHub</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+             <p>Like <code>ZStream#runIntoHub</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Publishes the elements of the stream to the hub as <code>Take</code> values, followed by a <code>Take</code> that signals the end of the stream or its failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoHub: Couldn't resolve a member for the given link query">ZStream#runIntoHub</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+              <p>Like <code>ZStream#runIntoHub</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Publishes the elements of the stream to the hub as <code>Take</code> values, followed by a <code>Take</code> that signals the end of the stream or its failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L296" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L392" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -371,17 +379,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoQueue: Couldn't resolve a member for the given link query">ZStream#runIntoQueue</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+             <p>Like <code>ZStream#runIntoQueueElementsScoped</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Offers each element of the stream to the queue as an <code>Exit.succeed</code>, followed by <code>Exit.fail(None)</code> when the stream ends or <code>Exit.failCause</code> with the cause mapped to <code>Some</code> when it fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoQueue: Couldn't resolve a member for the given link query">ZStream#runIntoQueue</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+              <p>Like <code>ZStream#runIntoQueueElementsScoped</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Offers each element of the stream to the queue as an <code>Exit.succeed</code>, followed by <code>Exit.fail(None)</code> when the stream ends or <code>Exit.failCause</code> with the cause mapped to <code>Some</code> when it fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L314" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L415" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -404,17 +412,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoQueue: Couldn't resolve a member for the given link query">ZStream#runIntoQueue</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+             <p>Like <code>ZStream#runIntoQueue</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Offers the elements of the stream to the queue as <code>Take</code> values, followed by a <code>Take</code> that signals the end of the stream or its failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <span data-unresolved-link="" title="Problem linking ZStream#runIntoQueue: Couldn't resolve a member for the given link query">ZStream#runIntoQueue</span>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition.</p>
+              <p>Like <code>ZStream#runIntoQueue</code>, but provides the result as a <a href="ZManaged">ZManaged</a> to allow for scope composition. Offers the elements of the stream to the queue as <code>Take</code> values, followed by a <code>Take</code> that signals the end of the stream or its failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L305" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L403" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -436,13 +444,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs the stream into the sink when the managed value is acquired and yields the sink's result.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs the stream into the sink when the managed value is acquired and yields the sink's result.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L319" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L424" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

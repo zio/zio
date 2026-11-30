@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Builds <a href="FailureCase">FailureCase</a> values from a <a href="TestTrace">TestTrace</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Result.scala#L57" target="_blank">Result.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Result.scala#L105" target="_blank">Result.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,7 +137,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,7 +174,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -209,13 +211,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the failure cases described by <code>trace</code>, one for each node at the end of a <code>&gt;&gt;&gt;</code> chain in its <code>&amp;&amp;</code>, <code>||</code> and <code>!</code> tree. <code>path</code> holds the steps that led to <code>trace</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the failure cases described by <code>trace</code>, one for each node at the end of a <code>&gt;&gt;&gt;</code> chain in its <code>&amp;&amp;</code>, <code>||</code> and <code>!</code> tree. <code>path</code> holds the steps that led to <code>trace</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Result.scala#L97" target="_blank">Result.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Result.scala#L163" target="_blank">Result.scala</a>
               </dd>
              </dl>
             </div>
@@ -237,13 +244,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the code and the value of each node along the <code>&gt;&gt;&gt;</code> chain of <code>trace</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the code and the value of each node along the <code>&gt;&gt;&gt;</code> chain of <code>trace</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Result.scala#L88" target="_blank">Result.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Result.scala#L149" target="_blank">Result.scala</a>
               </dd>
              </dl>
             </div>
@@ -265,13 +277,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Formats <code>string</code> for the test report, marking the part in <code>span</code>, and the enclosing part in <code>parentSpan</code> when it contains <code>span</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Formats <code>string</code> for the test report, marking the part in <code>span</code>, and the enclosing part in <code>parentSpan</code> when it contains <code>span</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Result.scala#L58" target="_blank">Result.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Result.scala#L111" target="_blank">Result.scala</a>
               </dd>
              </dl>
             </div>
@@ -293,13 +310,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the last node of <code>trace</code>, following the right side of <code>&gt;&gt;&gt;</code>, <code>&amp;&amp;</code> and <code>||</code>, and the inside of <code>!</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the last node of <code>trace</code>, following the right side of <code>&gt;&gt;&gt;</code>, <code>&amp;&amp;</code> and <code>||</code>, and the inside of <code>!</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Result.scala#L80" target="_blank">Result.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Result.scala#L137" target="_blank">Result.scala</a>
               </dd>
              </dl>
             </div>

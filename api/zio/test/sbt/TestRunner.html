@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The base of the ZIO Test sbt runners (<a href="ZTestRunner">ZTestRunner</a> on each platform). It parses the test arguments (such as <code>-t</code>, <code>-tags</code> and <code>-ignore-tags</code>) with <code>TestArgs.parse</code>, loads the spec object that each <code>TaskDef</code> names, creates a <a href="ZTestTask">ZTestTask</a> for it, and combines the summaries of the specs in <code>done()</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L10" target="_blank">TestRunner.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L16" target="_blank">TestRunner.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -116,8 +118,13 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Ends the test run: shuts down the shared runtimes of this runner and combines the summaries of the specs into the combined test summary, into <code>"All eligible tests are currently ignored"</code> when every test was ignored, or into <code>"No tests were executed"</code> when no test ran. On the JVM, it prints that summary to standard output when at least one spec finished and returns <code>"Completed tests"</code>; on Scala.js and Scala Native, it returns the summary. Throws a <code>java.lang.IllegalStateException</code> when it was already called.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Ends the test run: shuts down the shared runtimes of this runner and combines the summaries of the specs into the combined test summary, into <code>"All eligible tests are currently ignored"</code> when every test was ignored, or into <code>"No tests were executed"</code> when no test ran. On the JVM, it prints that summary to standard output when at least one spec finished and returns <code>"Completed tests"</code>; on Scala.js and Scala Native, it returns the summary. Throws a <code>java.lang.IllegalStateException</code> when it was already called.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -128,7 +135,7 @@ node5 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L109" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L147" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -150,8 +157,13 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the remote arguments that this runner was created with.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the remote arguments that this runner was created with.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -162,7 +174,7 @@ node5 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L25" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L32" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -184,8 +196,13 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns one <a href="ZTestTask">ZTestTask</a> for each task definition, loading the spec object that each <code>TaskDef</code> names with the test class loader of this runner. Throws a <code>java.lang.ClassNotFoundException</code> when a spec object can't be loaded, and a <code>java.lang.IllegalStateException</code> when <code>done()</code> was already called. On the JVM, it also builds the shared runtime of the specs, so it throws when one of their <code>bootstrap</code> layers fails.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns one <a href="ZTestTask">ZTestTask</a> for each task definition, loading the spec object that each <code>TaskDef</code> names with the test class loader of this runner. Throws a <code>java.lang.ClassNotFoundException</code> when a spec object can't be loaded, and a <code>java.lang.IllegalStateException</code> when <code>done()</code> was already called. On the JVM, it also builds the shared runtime of the specs, so it throws when one of their <code>bootstrap</code> layers fails.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -196,7 +213,7 @@ node5 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L41" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L69" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -232,7 +249,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L11" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestRunner.scala#L17" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>

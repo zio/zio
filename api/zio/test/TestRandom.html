@@ -15,34 +15,57 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>TestRandom</code> allows for deterministically testing effects involving randomness.</p>
-  <p><code>TestRandom</code> operates in two modes. In the first mode, <code>TestRandom</code> is a purely functional pseudo-random number generator. It will generate pseudo-random values just like <code>scala.util.Random</code> except that no internal state is mutated. Instead, methods like <code>nextInt</code> describe state transitions from one random state to another that are automatically composed together through methods like <code>flatMap</code>. The random seed can be set using <code>setSeed</code> and <code>TestRandom</code> is guaranteed to return the same sequence of values for any given seed. This is useful for deterministically generating a sequence of pseudo-random values and powers the property based testing functionality in ZIO Test.</p>
+  <p><code>TestRandom</code> lets a test check effects that involve randomness, with values it can repeat or feed.</p>
+  <p><code>TestRandom</code> operates in two modes. In the first mode, <code>TestRandom</code> is a seeded pseudo-random number generator that keeps its seed in a <code>Ref</code>, which each call such as <code>nextInt</code> advances. For <code>nextInt</code>, <code>nextIntBounded</code>, <code>nextIntBetween</code>, <code>nextLong</code>, <code>nextDouble</code>, <code>nextDoubleBetween</code>, <code>nextFloat</code>, <code>nextFloatBetween</code>, <code>nextBoolean</code>, <code>nextBytes</code>, <code>nextPrintableChar</code>, <code>nextString</code> and <code>shuffle</code> it returns the same values as a <code>scala.util.Random</code> created with the same seed; <code>nextLongBounded</code> and <code>nextLongBetween</code> return different values, and <code>nextGaussian</code> can differ in the last digit. The random seed can be set using <code>setSeed</code>, and <code>TestRandom</code> returns the same sequence of values each time the same seed is set. This is useful for generating a repeatable sequence of pseudo-random values, and <code>Gen</code> draws its samples from it in property based tests.</p>
   <p>In the second mode, <code>TestRandom</code> maintains an internal buffer of values that can be "fed" with methods such as <code>feedInts</code> and then when random values of that type are generated they will first be taken from the buffer. This is useful for verifying that functions produce the expected output for a given sequence of "random" inputs.</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Random
-</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.TestRandom
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.{test, _}
 </span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>for {
-</span><span line-number="5" class=""><span class="tooltip-container"></span> _ &amp;lt;- TestRandom.feedInts(4, 5, 2)
-</span><span line-number="6" class=""><span class="tooltip-container"></span> x &amp;lt;- Random.nextIntBounded(6)
-</span><span line-number="7" class=""><span class="tooltip-container"></span> y &amp;lt;- Random.nextIntBounded(6)
-</span><span line-number="8" class=""><span class="tooltip-container"></span> z &amp;lt;- Random.nextIntBounded(6)
-</span><span line-number="9" class=""><span class="tooltip-container"></span>} yield x + y + z == 11
+</span><span line-number="4" class=""><span class="tooltip-container"></span>test("fed values come back first") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _ &amp;lt;- TestRandom.feedInts(4, 5, 2)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   x &amp;lt;- Random.nextIntBounded(6)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   y &amp;lt;- Random.nextIntBounded(6)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   z &amp;lt;- Random.nextIntBounded(6)
+</span><span line-number="10" class=""><span class="tooltip-container"></span> } yield assertTrue(x + y + z == 11)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>}
+</span><span line-number="12" class=""><span class="tooltip-container"></span>
+</span><span line-number="13" class=""><span class="tooltip-container"></span>test("the same seed gives the same values") {
+</span><span line-number="14" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   _ &amp;lt;- TestRandom.setSeed(42L)
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   a &amp;lt;- Random.nextIntBounded(100)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>   _ &amp;lt;- TestRandom.setSeed(42L)
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   b &amp;lt;- Random.nextIntBounded(100)
+</span><span line-number="19" class=""><span class="tooltip-container"></span> } yield assertTrue(a == b)
+</span><span line-number="20" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
    <div class="buttons"></div>
   </div>
-  <p><code>TestRandom</code> will automatically take values from the buffer if a value of the appropriate type is available and otherwise generate a pseudo-random value, so there is nothing you need to do to switch between the two modes. Just generate random values as you normally would to get pseudo-random values, or feed in values of your own to get those values back. You can also use methods like <code>clearInts</code> to clear the buffer of values of a given type so you can fill the buffer with new values or go back to pseudo-random number generation.</p>
+  <p><code>TestRandom</code> will automatically take values from the buffer if a value of the appropriate type is available and otherwise generate a pseudo-random value, so there is nothing you need to do to switch between the two modes. Generate random values as you normally would to get pseudo-random values, or feed in values of your own to get those values back. You can also use methods like <code>clearInts</code> to clear the buffer of values of a given type so you can fill the buffer with new values or go back to pseudo-random number generation. Buffered values are returned unchanged, even when they lie outside the range that a method such as <code>nextIntBounded</code> asks for, and taking a buffered value does not advance the seed.</p>
+  <p>ZIO Test gives each test its own <code>TestRandom</code>, created from <a href="TestRandom$#DefaultData-0">TestRandom.DefaultData</a>, so every test starts from the same seed and with empty buffers. The accessors on the companion object use the <code>TestRandom</code> of the current fiber; outside a test, where <code>Random</code> is the live service, they die with a <code>java.lang.Error</code> saying that <code>TestRandom</code> could not be found.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/services/random/">TestRandom</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/aspects/restoring-state-of-test-services/">Restoring State of Test Services</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TestRandom$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L71" target="_blank">TestRandom.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L97" target="_blank">TestRandom.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -162,7 +185,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L212" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L212" target="_blank">Random.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -217,13 +240,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of booleans, so that <code>nextBoolean</code> generates pseudo-random booleans again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of booleans, so that <code>nextBoolean</code> generates pseudo-random booleans again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L72" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L103" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -245,13 +273,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of bytes, so that <code>nextBytes</code> generates pseudo-random bytes again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of bytes, so that <code>nextBytes</code> generates pseudo-random bytes again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L73" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L109" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -273,13 +306,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of characters, so that <code>nextPrintableChar</code> generates pseudo-random characters again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of characters, so that <code>nextPrintableChar</code> generates pseudo-random characters again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L74" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L115" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -301,13 +339,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of doubles, so that <code>nextDouble</code>, <code>nextDoubleBetween</code> and <code>nextGaussian</code> generate pseudo-random doubles again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of doubles, so that <code>nextDouble</code>, <code>nextDoubleBetween</code> and <code>nextGaussian</code> generate pseudo-random doubles again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L75" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L121" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -329,13 +372,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of floats, so that <code>nextFloat</code> and <code>nextFloatBetween</code> generate pseudo-random floats again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of floats, so that <code>nextFloat</code> and <code>nextFloatBetween</code> generate pseudo-random floats again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L76" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L127" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -357,13 +405,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of integers, so that <code>nextInt</code>, <code>nextIntBounded</code> and <code>nextIntBetween</code> generate pseudo-random integers again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of integers, so that <code>nextInt</code>, <code>nextIntBounded</code> and <code>nextIntBetween</code> generate pseudo-random integers again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L77" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L133" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -385,13 +438,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of longs, so that <code>nextLong</code>, <code>nextLongBounded</code>, <code>nextLongBetween</code> and <code>nextUUID</code> generate pseudo-random values again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of longs, so that <code>nextLong</code>, <code>nextLongBounded</code>, <code>nextLongBetween</code> and <code>nextUUID</code> generate pseudo-random values again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L78" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L139" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -413,13 +471,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of strings, so that <code>nextString</code> generates pseudo-random strings again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of strings, so that <code>nextString</code> generates pseudo-random strings again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L79" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L145" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -441,13 +504,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the buffer of UUIDs, so that <code>nextUUID</code> builds its UUIDs from longs again.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the buffer of UUIDs, so that <code>nextUUID</code> builds its UUIDs from longs again.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L80" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L151" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -469,13 +537,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified booleans, which <code>nextBoolean</code> returns in order before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified booleans, which <code>nextBoolean</code> returns in order before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L81" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L157" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -497,13 +570,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the bytes of the specified chunks, in order, before any bytes that were previously in the buffer. <code>nextBytes(n)</code> takes up to <code>n</code> bytes from the buffer and generates the rest.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the bytes of the specified chunks, in order, before any bytes that were previously in the buffer. <code>nextBytes(n)</code> takes up to <code>n</code> bytes from the buffer and generates the rest.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L82" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L164" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -525,13 +603,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified characters, which <code>nextPrintableChar</code> returns in order, and unchanged, before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified characters, which <code>nextPrintableChar</code> returns in order, and unchanged, before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L83" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L171" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -553,13 +636,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified doubles, which <code>nextDouble</code>, <code>nextDoubleBetween</code> and <code>nextGaussian</code> return in order, and unchanged, before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified doubles, which <code>nextDouble</code>, <code>nextDoubleBetween</code> and <code>nextGaussian</code> return in order, and unchanged, before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L84" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L178" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -581,13 +669,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified floats, which <code>nextFloat</code> and <code>nextFloatBetween</code> return in order, and unchanged, before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified floats, which <code>nextFloat</code> and <code>nextFloatBetween</code> return in order, and unchanged, before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L85" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L185" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -609,13 +702,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified integers, which <code>nextInt</code>, <code>nextIntBounded</code> and <code>nextIntBetween</code> return in order, and unchanged, before any values that were previously in the buffer. <code>shuffle</code> does not read this buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified integers, which <code>nextInt</code>, <code>nextIntBounded</code> and <code>nextIntBetween</code> return in order, and unchanged, before any values that were previously in the buffer. <code>shuffle</code> does not read this buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L86" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L193" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -637,13 +735,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified longs, which <code>nextLong</code>, <code>nextLongBounded</code> and <code>nextLongBetween</code> return in order, and unchanged, before any values that were previously in the buffer. When the buffer of UUIDs is empty, <code>nextUUID</code> also takes two longs from this buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified longs, which <code>nextLong</code>, <code>nextLongBounded</code> and <code>nextLongBetween</code> return in order, and unchanged, before any values that were previously in the buffer. When the buffer of UUIDs is empty, <code>nextUUID</code> also takes two longs from this buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L87" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L201" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -665,13 +768,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified strings, which <code>nextString</code> returns in order, whatever length it asks for, before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified strings, which <code>nextString</code> returns in order, whatever length it asks for, before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L88" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L208" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -693,13 +801,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Feeds the buffer with the specified UUIDs, which <code>nextUUID</code> returns in order, and unchanged, before any values that were previously in the buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Feeds the buffer with the specified UUIDs, which <code>nextUUID</code> returns in order, and unchanged, before any values that were previously in the buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L89" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L214" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -721,13 +834,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the current seed of the generator, which changes each time a pseudo-random value is generated. Passing it to <code>setSeed</code> continues the same sequence of values once <code>setSeed</code> has been called or a value has been generated, except for <code>nextGaussian</code>: <code>setSeed</code> drops the second value that <code>nextGaussian</code> keeps for its next call.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the current seed of the generator, which changes each time a pseudo-random value is generated. Passing it to <code>setSeed</code> continues the same sequence of values once <code>setSeed</code> has been called or a value has been generated, except for <code>nextGaussian</code>: <code>setSeed</code> drops the second value that <code>nextGaussian</code> keeps for its next call.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L90" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L223" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -750,18 +868,17 @@ node7 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the seed of the generator. The values generated after it follow a repeatable sequence, as long as nothing else draws from the same generator in between.</p>
+             <p>Sets the seed of the generator to the lower 48 bits of the specified value. The buffers are left unchanged. It also drops the value that <code>nextGaussian</code> keeps for its next call.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the seed of the generator. The values generated after it follow a repeatable sequence, as long as nothing else draws from the same generator in between.</p>
-              <p>For <a href="../Random/RandomLive$">Random.RandomLive</a> this reseeds the global <code>scala.util.Random</code>, which is shared with all code in the process that calls the <code>scala.util.Random</code> object directly. For <a href="../Random/RandomScala">Random.RandomScala</a> it reseeds the wrapped instance.</p>
+              <p>Sets the seed of the generator to the lower 48 bits of the specified value. The buffers are left unchanged. It also drops the value that <code>nextGaussian</code> keeps for its next call.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L91" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L230" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -807,7 +924,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L336" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L336" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -852,7 +969,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L54" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L54" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -890,7 +1007,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L63" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L63" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -927,7 +1044,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L69" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L69" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -965,7 +1082,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L81" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L81" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1002,7 +1119,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L87" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L87" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1040,7 +1157,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L99" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L99" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1077,7 +1194,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L105" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L105" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1114,7 +1231,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L110" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L110" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1152,7 +1269,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L121" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L121" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1190,7 +1307,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L129" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L129" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1227,7 +1344,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L134" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L134" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1265,7 +1382,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L145" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L145" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1303,7 +1420,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L154" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L154" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1340,7 +1457,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L160" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L160" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1378,7 +1495,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L169" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L169" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1416,7 +1533,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L178" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L178" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>
@@ -1438,8 +1555,13 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1448,7 +1570,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Restorable.scala#L23" target="_blank">Restorable.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Restorable.scala#L37" target="_blank">Restorable.scala</a>
               </dd>
              </dl>
             </div>
@@ -1486,7 +1608,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Random.scala#L200" target="_blank">Random.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Random.scala#L200" target="_blank">Random.scala</a>
               </dd>
              </dl>
             </div>

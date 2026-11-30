@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <code>ZManagedAspect</code> transforms a <code>ZManaged</code> value into another <code>ZManaged</code> value with the same environment, error and result types, within the bounds given by its type parameters. Apply an aspect with <code>ZManaged#@@</code>, and combine aspects with <code>&gt;&gt;&gt;</code>, <code>@@</code> or <code>andThen</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L7" target="_blank">ZManagedAspect.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L13" target="_blank">ZManagedAspect.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies this aspect to the specified managed value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies this aspect to the specified managed value.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L9" target="_blank">ZManagedAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L16" target="_blank">ZManagedAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -137,13 +144,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An alias for <code>andThen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An alias for <code>andThen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L13" target="_blank">ZManagedAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L21" target="_blank">ZManagedAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -166,17 +178,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one.</p>
+             <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one. An alias for <code>&gt;&gt;&gt;</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one.</p>
+              <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one. An alias for <code>&gt;&gt;&gt;</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L29" target="_blank">ZManagedAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L37" target="_blank">ZManagedAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -198,13 +210,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a new aspect that applies this aspect to a managed value and then applies <code>that</code> to the result.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a new aspect that applies this aspect to a managed value and then applies <code>that</code> to the result.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L41" target="_blank">ZManagedAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManagedAspect.scala#L53" target="_blank">ZManagedAspect.scala</a>
               </dd>
              </dl>
             </div>

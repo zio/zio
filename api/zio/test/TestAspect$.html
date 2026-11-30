@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The predefined test aspects.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/aspects/">Test Aspects</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TestAspect">class</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L87" target="_blank">TestAspect.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L123" target="_blank">TestAspect.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -114,8 +124,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A test aspect that transforms each test of a spec on its own, through <code>perTest</code>, and leaves the rest of the spec unchanged. Extend it to write an aspect that wraps each test's effect.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A test aspect that transforms each test of a spec on its own, through <code>perTest</code>, and leaves the rest of the spec unchanged. Extend it to write an aspect that wraps each test's effect.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -124,7 +139,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1269" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1428" target="_blank">TestAspect.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -164,8 +179,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Type aliases for common kinds of <a href="TestAspect/PerTest">TestAspect.PerTest</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Type aliases for common kinds of <a href="TestAspect/PerTest">TestAspect.PerTest</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -174,7 +194,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1283" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1452" target="_blank">TestAspect.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -228,13 +248,18 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZIOAspect</code> that <code>check</code> applies to the effect it runs for each generated sample, as given to <code>checks</code> and <code>checksZIO</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZIOAspect</code> that <code>check</code> applies to the effect it runs for each generated sample, as given to <code>checks</code> and <code>checksZIO</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L89" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L129" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,17 +297,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that runs the specified effect after every test.</p>
+             <p>Constructs an aspect that runs the specified effect after every test, whether the test passes or fails. When <code>effect</code> fails, the test fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that runs the specified effect after every test.</p>
+              <p>Constructs an aspect that runs the specified effect after every test, whether the test passes or fails. When <code>effect</code> fails, the test fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L154" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L201" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -315,7 +340,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L167" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L214" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -348,7 +373,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L174" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L221" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -381,7 +406,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L188" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L235" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -404,17 +429,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that runs the specified effect after every failed test.</p>
+             <p>Constructs an aspect that runs the specified effect after every failed test. When <code>effect</code> fails, the test fails with that error instead.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that runs the specified effect after every failed test.</p>
+              <p>Constructs an aspect that runs the specified effect after every failed test. When <code>effect</code> fails, the test fails with that error instead.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L202" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L249" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -437,17 +462,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that runs the specified effect after every successful test.</p>
+             <p>Constructs an aspect that runs the specified effect after every successful test. When <code>effect</code> fails, the test fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that runs the specified effect after every successful test.</p>
+              <p>Constructs an aspect that runs the specified effect after every successful test. When <code>effect</code> fails, the test fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L214" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L261" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -470,17 +495,25 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Annotates tests with the specified test annotation.</p>
+             <p>An aspect that adds <code>value</code> to the annotation <code>key</code> of each test.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Annotates tests with the specified test annotation.</p>
+              <p>An aspect that adds <code>value</code> to the annotation <code>key</code> of each test.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/annotating-tests/">Annotating Tests</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L225" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L275" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -503,17 +536,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A less powerful variant of <code>around</code> where the result of <code>before</code> is not required by after.</p>
+             <p>A variant of <code>aroundWith</code> for an <code>after</code> effect that does not need the result of <code>before</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A less powerful variant of <code>around</code> where the result of <code>before</code> is not required by after.</p>
+              <p>A variant of <code>aroundWith</code> for an <code>after</code> effect that does not need the result of <code>before</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L249" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L301" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -536,17 +569,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A less powerful variant of <code>aroundAll</code> where the result of <code>before</code> is not required by <code>after</code>.</p>
+             <p>A variant of <code>aroundAllWith</code> for an <code>after</code> effect that does not need the result of <code>before</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A less powerful variant of <code>aroundAll</code> where the result of <code>before</code> is not required by <code>after</code>.</p>
+              <p>A variant of <code>aroundAllWith</code> for an <code>after</code> effect that does not need the result of <code>before</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L270" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L325" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -569,17 +602,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that evaluates all tests between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>.</p>
+             <p>Constructs an aspect that evaluates all tests between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>. <code>before</code> runs once before the first test and <code>after</code> once after the last. When <code>before</code> fails, none of the tests run, and its error is reported as a runtime failure of the spec rather than as a failure of each test.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that evaluates all tests between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>.</p>
+              <p>Constructs an aspect that evaluates all tests between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>. <code>before</code> runs once before the first test and <code>after</code> once after the last. When <code>before</code> fails, none of the tests run, and its error is reported as a runtime failure of the spec rather than as a failure of each test.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L256" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L311" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -602,17 +635,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that evaluates every test inside the context of the scoped function.</p>
+             <p>Constructs an aspect that runs each test inside a scope. For each test, <code>scoped</code> runs first and returns a function; the test runs, and the function is applied to its success, giving the final result. Resources that <code>scoped</code> acquires are released after the test and the function have run.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that evaluates every test inside the context of the scoped function.</p>
+              <p>Constructs an aspect that runs each test inside a scope. For each test, <code>scoped</code> runs first and returns a function; the test runs, and the function is applied to its success, giving the final result. Resources that <code>scoped</code> acquires are released after the test and the function have run.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L277" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L334" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -635,17 +668,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that evaluates every test between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>.</p>
+             <p>Constructs an aspect that evaluates every test between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>. <code>after</code> runs whether the test passes or fails; when <code>before</code> fails, the test fails without running.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that evaluates every test between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>.</p>
+              <p>Constructs an aspect that evaluates every test between two effects, <code>before</code> and <code>after</code>, where the result of <code>before</code> can be used in <code>after</code>. <code>after</code> runs whether the test passes or fails; when <code>before</code> fails, the test fails without running.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L235" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L287" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -678,7 +711,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L291" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L348" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -701,17 +734,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that runs the specified effect before every test.</p>
+             <p>Constructs an aspect that runs the specified effect before every test. When <code>effect</code> fails, the test fails without running.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that runs the specified effect before every test.</p>
+              <p>Constructs an aspect that runs the specified effect before every test. When <code>effect</code> fails, the test fails without running.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L304" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L362" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -744,7 +777,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L316" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L374" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -774,21 +807,25 @@ node4 -> node1;
               <p>An aspect that applies the provided zio aspect to each sample of all checks in the test.</p>
               <p>i.e.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>test("example") {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> check(Gen.int) { i =&gt;
-</span><span line-number="3" class=""><span class="tooltip-container"></span>   ZIO.succeed(assert(i, Assertion.equalTo(1)))
-</span><span line-number="4" class=""><span class="tooltip-container"></span> }
-</span><span line-number="5" class=""><span class="tooltip-container"></span>} @@ checks(ZIOAspect.debug)
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ZIO, ZIOAspect}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>test("example") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> check(Gen.int) { i =&gt;
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ZIO.succeed(assert(i)(Assertion.anything))
+</span><span line-number="6" class=""><span class="tooltip-container"></span> }
+</span><span line-number="7" class=""><span class="tooltip-container"></span>} @@ TestAspect.checks(ZIOAspect.debug)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
               <p>is equivalent to</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>test("example") {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> check(Gen.int) { i =&gt;
-</span><span line-number="3" class=""><span class="tooltip-container"></span>   ZIO.succeed(assert(i, Assertion.equalTo(1))) @@ ZIOAspect.debug
-</span><span line-number="4" class=""><span class="tooltip-container"></span> }
-</span><span line-number="5" class=""><span class="tooltip-container"></span>}
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ZIO, ZIOAspect}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>test("example") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> check(Gen.int) { i =&gt;
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ZIO.succeed(assert(i)(Assertion.anything)) @@ ZIOAspect.debug
+</span><span line-number="6" class=""><span class="tooltip-container"></span> }
+</span><span line-number="7" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -797,7 +834,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L354" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L416" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -820,17 +857,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that applies the provided zio aspect to each sample of all checks in the test. The aspect will be constructed from the provided effect before each test is run.</p>
+             <p>An aspect that applies the provided zio aspect to each sample of all checks in the test. The aspect will be constructed from the provided effect before each test is run, and composed with the check aspect already in effect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that applies the provided zio aspect to each sample of all checks in the test. The aspect will be constructed from the provided effect before each test is run.</p>
+              <p>An aspect that applies the provided zio aspect to each sample of all checks in the test. The aspect will be constructed from the provided effect before each test is run, and composed with the check aspect already in effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L363" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L425" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -863,7 +900,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L391" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L453" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -886,17 +923,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs tests on all platforms except GraalVM native-image.</p>
+             <p>An aspect that runs tests on all platforms except GraalVM native-image, and ignores them there. It detects native-image by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs tests on all platforms except GraalVM native-image.</p>
+              <p>An aspect that runs tests on all platforms except GraalVM native-image, and ignores them there. It detects native-image by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L795" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L891" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -919,17 +956,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that applies the specified aspect on all platforms except GraalVM native-image.</p>
+             <p>An aspect that applies the specified aspect on all platforms except GraalVM native-image, detected by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that applies the specified aspect on all platforms except GraalVM native-image.</p>
+              <p>An aspect that applies the specified aspect on all platforms except GraalVM native-image, detected by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L802" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L899" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -952,17 +989,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that that applies an aspect on all platforms except ScalaJS.</p>
+             <p>An aspect that applies an aspect on all platforms except ScalaJS.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that that applies an aspect on all platforms except ScalaJS.</p>
+              <p>An aspect that applies an aspect on all platforms except ScalaJS.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L460" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L525" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -985,17 +1022,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that that applies an aspect on all platforms except the JVM.</p>
+             <p>An aspect that applies an aspect on all platforms except the JVM.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that that applies an aspect on all platforms except the JVM.</p>
+              <p>An aspect that applies an aspect on all platforms except the JVM.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L474" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L539" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1018,17 +1055,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that that applies an aspect on all platforms except ScalaNative.</p>
+             <p>An aspect that applies an aspect on all platforms except ScalaNative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that that applies an aspect on all platforms except ScalaNative.</p>
+              <p>An aspect that applies an aspect on all platforms except ScalaNative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L488" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L553" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1051,17 +1088,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that sets suites to the specified execution strategy, but only if their current strategy is inherited (undefined).</p>
+             <p>An aspect that sets suites to the specified execution strategy, but only if their current strategy is inherited (undefined). When several of these aspects are applied, the one applied first wins: in <code>spec @@ sequential @@ parallel</code> the suites run sequentially.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that sets suites to the specified execution strategy, but only if their current strategy is inherited (undefined).</p>
+              <p>An aspect that sets suites to the specified execution strategy, but only if their current strategy is inherited (undefined). When several of these aspects are applied, the one applied first wins: in <code>spec @@ sequential @@ parallel</code> the suites run sequentially.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L521" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L588" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1091,7 +1128,7 @@ node4 -> node1;
               <p>An aspect that makes a test that failed for the specified failure pass.</p>
               <p>Note that the test will:</p>
               <ol>
-               <li>Fail with a <code>RuntimeException</code> if the test passes.</li>
+               <li>Die with a <code>RuntimeException</code> if the test passes.</li>
                <li>Re-raise failures that don't satisfy the provided assertion.</li>
               </ol>
              </div>
@@ -1099,7 +1136,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L541" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L608" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1122,17 +1159,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that retries a test until success, with the specified limit, for use with flaky tests.</p>
+             <p>An aspect that retries a test until success, with the specified limit, for use with flaky tests. A test that keeps failing runs <code>n + 1</code> times, or twice when <code>n</code> is 0 or less. The state of the test services is restored after each attempt.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that retries a test until success, with the specified limit, for use with flaky tests.</p>
+              <p>An aspect that retries a test until success, with the specified limit, for use with flaky tests. A test that keeps failing runs <code>n + 1</code> times, or twice when <code>n</code> is 0 or less. The state of the test services is restored after each attempt.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L616" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L691" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1155,17 +1192,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that provides each test with the specified layer that does not produce any services.</p>
+             <p>An aspect that provides each test with the specified layer that does not produce any services. The layer is built once for each test, and once more for each scoped part of the spec (such as one that <code>provideLayerShared</code> creates).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that provides each test with the specified layer that does not produce any services.</p>
+              <p>An aspect that provides each test with the specified layer that does not produce any services. The layer is built once for each test, and once more for each scoped part of the spec (such as one that <code>provideLayerShared</code> creates).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L646" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L723" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1188,17 +1225,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that provides all tests with a shared version of the specified layer that does not produce any services.</p>
+             <p>An aspect that provides all tests with a shared version of the specified layer that does not produce any services. The layer is built once and shared by the tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that provides all tests with a shared version of the specified layer that does not produce any services.</p>
+              <p>An aspect that provides all tests with a shared version of the specified layer that does not produce any services. The layer is built once and shared by the tests.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L656" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L734" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1221,17 +1258,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>As aspect that runs each test with the specified <code>ZIOAspect</code>.</p>
+             <p>An aspect that runs each test with the specified <code>ZIOAspect</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>As aspect that runs each test with the specified <code>ZIOAspect</code>.</p>
+              <p>An aspect that runs each test with the specified <code>ZIOAspect</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L665" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L743" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1254,17 +1291,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that applies the specified aspect on GraalVM native-image.</p>
+             <p>An aspect that applies the specified aspect on GraalVM native-image only, detected by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that applies the specified aspect on GraalVM native-image.</p>
+              <p>An aspect that applies the specified aspect on GraalVM native-image only, detected by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L810" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L909" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1287,17 +1324,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs tests on GraalVM native-image.</p>
+             <p>An aspect that only runs tests on GraalVM native-image, and ignores them elsewhere. It detects native-image by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs tests on GraalVM native-image.</p>
+              <p>An aspect that only runs tests on GraalVM native-image, and ignores them elsewhere. It detects native-image by the system property <code>org.graalvm.nativeimage.imagecode</code> being set.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L818" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L919" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1320,17 +1357,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified environment variable satisfies the specified assertion.</p>
+             <p>An aspect that only runs a test if the specified environment variable satisfies the specified assertion. The variable is read from the live <code>System</code>, not from <code>TestSystem</code>. When the variable is not set or the assertion does not hold, the aspect acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified environment variable satisfies the specified assertion.</p>
+              <p>An aspect that only runs a test if the specified environment variable satisfies the specified assertion. The variable is read from the live <code>System</code>, not from <code>TestSystem</code>. When the variable is not set or the assertion does not hold, the aspect acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L679" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L759" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1353,17 +1390,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified environment variable is not set.</p>
+             <p>An aspect that only runs a test if the specified environment variable is not set in the live <code>System</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified environment variable is not set.</p>
+              <p>An aspect that only runs a test if the specified environment variable is not set in the live <code>System</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L686" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L766" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1386,17 +1423,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified optional environment variable satisfies the specified assertion.</p>
+             <p>An aspect that only runs a test if the specified optional environment variable satisfies the specified assertion. The variable is read from the live <code>System</code>, not from <code>TestSystem</code>. When the assertion does not hold, the aspect acts as <code>ignore</code>: tests are reported as ignored, and a scoped part of the spec (such as one that <code>provideLayerShared</code> creates) is dropped without reporting its tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified optional environment variable satisfies the specified assertion.</p>
+              <p>An aspect that only runs a test if the specified optional environment variable satisfies the specified assertion. The variable is read from the live <code>System</code>, not from <code>TestSystem</code>. When the assertion does not hold, the aspect acts as <code>ignore</code>: tests are reported as ignored, and a scoped part of the spec (such as one that <code>provideLayerShared</code> creates) is dropped without reporting its tests.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L693" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L777" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1419,17 +1456,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified environment variable is set.</p>
+             <p>An aspect that only runs a test if the specified environment variable is set in the live <code>System</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified environment variable is set.</p>
+              <p>An aspect that only runs a test if the specified environment variable is set in the live <code>System</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L703" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L787" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1452,17 +1489,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified Java property satisfies the specified assertion.</p>
+             <p>An aspect that only runs a test if the specified Java property satisfies the specified assertion. The property is read from the live <code>System</code>, not from <code>TestSystem</code>. When the property is not set or the assertion does not hold, the aspect acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified Java property satisfies the specified assertion.</p>
+              <p>An aspect that only runs a test if the specified Java property satisfies the specified assertion. The property is read from the live <code>System</code>, not from <code>TestSystem</code>. When the property is not set or the assertion does not hold, the aspect acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L710" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L796" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1485,17 +1522,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified Java property is not set.</p>
+             <p>An aspect that only runs a test if the specified Java property is not set in the live <code>System</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified Java property is not set.</p>
+              <p>An aspect that only runs a test if the specified Java property is not set in the live <code>System</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L716" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L803" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1518,17 +1555,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified optional Java property satisfies the specified assertion.</p>
+             <p>An aspect that only runs a test if the specified optional Java property satisfies the specified assertion. The property is read from the live <code>System</code>, not from <code>TestSystem</code>. When the assertion does not hold, the aspect acts as <code>ignore</code>: tests are reported as ignored, and a scoped part of the spec (such as one that <code>provideLayerShared</code> creates) is dropped without reporting its tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified optional Java property satisfies the specified assertion.</p>
+              <p>An aspect that only runs a test if the specified optional Java property satisfies the specified assertion. The property is read from the live <code>System</code>, not from <code>TestSystem</code>. When the assertion does not hold, the aspect acts as <code>ignore</code>: tests are reported as ignored, and a scoped part of the spec (such as one that <code>provideLayerShared</code> creates) is dropped without reporting its tests.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L723" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L814" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1551,17 +1588,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that only runs a test if the specified Java property is set.</p>
+             <p>An aspect that only runs a test if the specified Java property is set in the live <code>System</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that only runs a test if the specified Java property is set.</p>
+              <p>An aspect that only runs a test if the specified Java property is set in the live <code>System</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L732" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L824" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1594,7 +1631,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L738" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L830" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1627,7 +1664,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L752" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L844" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1660,7 +1697,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L778" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L872" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1683,17 +1720,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that repeats the test a specified number of times, ensuring it is stable ("non-flaky"). Stops at the first failure.</p>
+             <p>An aspect that repeats the test a specified number of times, ensuring it is stable ("non-flaky"). Stops at the first failure. A passing test runs <code>n + 1</code> times, or twice when <code>n</code> is 0 or less. The state of the test services is restored after each run.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that repeats the test a specified number of times, ensuring it is stable ("non-flaky"). Stops at the first failure.</p>
+              <p>An aspect that repeats the test a specified number of times, ensuring it is stable ("non-flaky"). Stops at the first failure. A passing test runs <code>n + 1</code> times, or twice when <code>n</code> is 0 or less. The state of the test services is restored after each run.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L839" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L948" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1716,17 +1753,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an aspect that requires a test to not terminate within the specified time.</p>
+             <p>Constructs an aspect that requires a test to not terminate within the specified time: the test passes when <code>timeout(duration)</code> stops it, and fails when it succeeds or fails earlier.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an aspect that requires a test to not terminate within the specified time.</p>
+              <p>Constructs an aspect that requires a test to not terminate within the specified time: the test passes when <code>timeout(duration)</code> stops it, and fails when it succeeds or fails earlier.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L856" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L966" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1749,17 +1786,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs only on operating systems accepted by the specified predicate.</p>
+             <p>An aspect that runs only on operating systems accepted by the specified predicate, given <code>System.os</code>. On other systems, it acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs only on operating systems accepted by the specified predicate.</p>
+              <p>An aspect that runs only on operating systems accepted by the specified predicate, given <code>System.os</code>. On other systems, it acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L767" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L859" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1782,17 +1819,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that executes the members of a suite in parallel, up to the specified number of concurrent fibers.</p>
+             <p>An aspect that executes the members of a suite in parallel, up to the specified number of concurrent fibers, unless an aspect applied before it set another execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that executes the members of a suite in parallel, up to the specified number of concurrent fibers.</p>
+              <p>An aspect that executes the members of a suite in parallel, up to the specified number of concurrent fibers, unless an aspect applied before it set another execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L888" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1000" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1815,17 +1852,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that repeats successful tests according to a schedule.</p>
+             <p>An aspect that repeats successful tests according to a schedule, stopping at the first failure. The schedule runs on the live clock. The state of the test services is restored after each run.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that repeats successful tests according to a schedule.</p>
+              <p>An aspect that repeats successful tests according to a schedule, stopping at the first failure. The schedule runs on the live clock. The state of the test services is restored after each run.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L894" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1008" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1848,17 +1885,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs each test with the number of times to repeat tests to ensure they are stable set to the specified value.</p>
+             <p>An aspect that runs each test with the number of times to repeat tests to ensure they are stable set to the specified value. It sets <code>TestConfig.repeats</code>, which <code>nonFlaky</code> reads; on its own it does not repeat anything. Apply it after <code>nonFlaky</code>: <code>test @@ nonFlaky @@ repeats(5)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs each test with the number of times to repeat tests to ensure they are stable set to the specified value.</p>
+              <p>An aspect that runs each test with the number of times to repeat tests to ensure they are stable set to the specified value. It sets <code>TestConfig.repeats</code>, which <code>nonFlaky</code> reads; on its own it does not repeat anything. Apply it after <code>nonFlaky</code>: <code>test @@ nonFlaky @@ repeats(5)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L915" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1031" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1891,7 +1928,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L937" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1053" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1914,17 +1951,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs each test with the number of times to retry flaky tests set to the specified value.</p>
+             <p>An aspect that runs each test with the number of times to retry flaky tests set to the specified value. It sets <code>TestConfig.retries</code>, which <code>flaky</code> reads; on its own it does not retry anything. Apply it after <code>flaky</code> (to the right of it in an <code>@@</code> chain) so that <code>flaky</code> reads the new value; applied before <code>flaky</code>, it does not change how often <code>flaky</code> retries.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs each test with the number of times to retry flaky tests set to the specified value.</p>
+              <p>An aspect that runs each test with the number of times to retry flaky tests set to the specified value. It sets <code>TestConfig.retries</code>, which <code>flaky</code> reads; on its own it does not retry anything. Apply it after <code>flaky</code> (to the right of it in an <code>@@</code> chain) so that <code>flaky</code> reads the new value; applied before <code>flaky</code>, it does not change how often <code>flaky</code> retries.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L944" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1063" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1947,17 +1984,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that retries failed tests according to a schedule.</p>
+             <p>An aspect that retries failed tests according to a schedule, stopping at the first success. The schedule runs on the live clock. The state of the test services is restored after each attempt.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that retries failed tests according to a schedule.</p>
+              <p>An aspect that retries failed tests according to a schedule, stopping at the first success. The schedule runs on the live clock. The state of the test services is restored after each attempt.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L964" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1085" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -1980,17 +2017,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs each test with the number of sufficient samples to check for a random variable set to the specified value.</p>
+             <p>An aspect that sets the number of samples that <code>check</code> and <code>checkPar</code> draw from a generator to <code>n</code>. Each such check in the test runs its assertion on up to <code>n</code> samples, and <code>check</code> stops at the first failure. <code>checkN</code> and <code>checkAll</code> do not read this setting.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs each test with the number of sufficient samples to check for a random variable set to the specified value.</p>
+              <p>An aspect that sets the number of samples that <code>check</code> and <code>checkPar</code> draw from a generator to <code>n</code>. Each such check in the test runs its assertion on up to <code>n</code> samples, and <code>check</code> stops at the first failure. <code>checkN</code> and <code>checkAll</code> do not read this setting.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L983" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1106" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2023,7 +2060,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1009" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1133" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2056,7 +2093,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1017" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1141" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2089,7 +2126,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1025" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1149" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2122,7 +2159,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1033" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1157" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2155,7 +2192,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1066" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1190" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2178,17 +2215,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs each test with the maximum number of shrinkings to minimize large failures set to the specified value.</p>
+             <p>An aspect that runs each test with the maximum number of shrinkings to minimize large failures set to the specified value. With <code>0</code>, a failing <code>check</code> reports the first failing sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs each test with the maximum number of shrinkings to minimize large failures set to the specified value.</p>
+              <p>An aspect that runs each test with the maximum number of shrinkings to minimize large failures set to the specified value. With <code>0</code>, a failing <code>check</code> reports the first failing sample.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1073" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1198" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2221,7 +2258,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1114" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1239" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2244,17 +2281,25 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Annotates tests with string tags.</p>
+             <p>Annotates tests with string tags, which <code>Spec#filterTags</code>, <code>Spec#filterNotTags</code> and the test runner's tag arguments select by.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Annotates tests with string tags.</p>
+              <p>Annotates tests with string tags, which <code>Spec#filterTags</code>, <code>Spec#filterNotTags</code> and the test runner's tag arguments select by.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/annotating-tests/">Annotating Tests</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1147" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1278" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2277,11 +2322,20 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that times out tests using the specified duration.</p>
+             <p>An aspect that times out tests using the specified duration. The duration is measured on the live clock, so <code>TestClock</code> does not affect it. A test that runs longer is interrupted and dies with a <code>TestTimeoutException</code> whose message names the duration. The aspect does not wait for the interruption to complete, so the test result arrives on time even when the test cannot be interrupted at once.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that times out tests using the specified duration.</p>
+              <p>An aspect that times out tests using the specified duration. The duration is measured on the live clock, so <code>TestClock</code> does not affect it. A test that runs longer is interrupted and dies with a <code>TestTimeoutException</code> whose message names the duration. The aspect does not wait for the interruption to complete, so the test result arrives on time even when the test cannot be interrupted at once.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ZIO, durationInt}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>test("finishes in time") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZIO.succeed(assertTrue(1 + 1 == 2))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>} @@ TestAspect.timeout(10.seconds)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -2292,9 +2346,17 @@ node4 -> node1;
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/timing-out-tests/">Timing-out Tests</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1169" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1317" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2317,17 +2379,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Verifies the specified post-condition after each test is run.</p>
+             <p>Verifies the specified post-condition after each test is run. The condition is checked only after a test passes, and the test fails when the condition does not hold.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Verifies the specified post-condition after each test is run.</p>
+              <p>Verifies the specified post-condition after each test is run. The condition is checked only after a test passes, and the test fails when the condition does not hold.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1189" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1339" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2360,7 +2422,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1210" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1364" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2405,7 +2467,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1126" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1251" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2436,11 +2498,11 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A test aspect that prints a warning to the console when a test takes longer than the specified duration.</p>
+             <p>A test aspect that prints a warning to the console when a test takes longer than the specified duration. The duration is measured in real time, and the test keeps running. By default, spec objects apply it to every test with a duration of 60 seconds through <code>ZIOSpecAbstract#aspects</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A test aspect that prints a warning to the console when a test takes longer than the specified duration.</p>
+              <p>A test aspect that prints a warning to the console when a test takes longer than the specified duration. The duration is measured in real time, and the test keeps running. By default, spec objects apply it to every test with a duration of 60 seconds through <code>ZIOSpecAbstract#aspects</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -2450,7 +2512,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TimeoutVariants.scala#L28" target="_blank">TimeoutVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TimeoutVariants.scala#L33" target="_blank">TimeoutVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -2481,17 +2543,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that runs each test on the blocking threadpool. Useful for tests that contain blocking code</p>
+             <p>An aspect that runs each test on the blocking threadpool. Useful for tests that contain blocking code.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that runs each test on the blocking threadpool. Useful for tests that contain blocking code</p>
+              <p>An aspect that runs each test on the blocking threadpool. Useful for tests that contain blocking code.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L323" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L381" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2524,7 +2586,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L430" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L492" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2547,17 +2609,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that retries a test until success, without limit.</p>
+             <p>An aspect that retries a test until success, without limit. Any failure (a failed assertion, an error or a defect) causes a retry. The state of the test services (<code>TestClock</code>, <code>TestConsole</code>, <code>TestRandom</code> and <code>TestSystem</code>) is restored after each attempt.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that retries a test until success, without limit.</p>
+              <p>An aspect that retries a test until success, without limit. Any failure (a failed assertion, an error or a defect) causes a retry. The state of the test services (<code>TestClock</code>, <code>TestConsole</code>, <code>TestRandom</code> and <code>TestSystem</code>) is restored after each attempt.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L441" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L506" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2590,7 +2652,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L454" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L519" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2623,7 +2685,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L468" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L533" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2656,7 +2718,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L482" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L547" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2689,7 +2751,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L496" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L561" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2722,7 +2784,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L502" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L567" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2755,7 +2817,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L508" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L573" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2788,7 +2850,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L514" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L579" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2821,7 +2883,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L531" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L598" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2844,17 +2906,25 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that retries a test until success, with a default limit, for use with flaky tests.</p>
+             <p>An aspect that retries a test until success, with a default limit, for use with flaky tests. The limit is <code>TestConfig.retries</code> (100 by default, set with <code>retries</code>): a test that keeps failing runs that many times plus one. The state of the test services is restored after each attempt.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that retries a test until success, with a default limit, for use with flaky tests.</p>
+              <p>An aspect that retries a test until success, with a default limit, for use with flaky tests. The limit is <code>TestConfig.retries</code> (100 by default, set with <code>retries</code>): a test that keeps failing runs that many times plus one. The state of the test services is restored after each attempt.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/">Test Aspects</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L602" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L675" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2887,7 +2957,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L634" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L709" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2910,17 +2980,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that returns the tests unchanged</p>
+             <p>An aspect that returns the tests unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that returns the tests unchanged</p>
+              <p>An aspect that returns the tests unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L94" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L134" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2943,17 +3013,25 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that marks tests as ignored.</p>
+             <p>An aspect that marks tests as ignored: they do not run and are reported as ignored. A scoped part of the spec (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is dropped without acquiring its resources, and the tests inside it are not reported at all.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that marks tests as ignored.</p>
+              <p>An aspect that marks tests as ignored: they do not run and are reported as ignored. A scoped part of the spec (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is dropped without acquiring its resources, and the tests inside it are not reported at all.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/">Test Aspects</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L103" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L149" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -2986,7 +3064,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L746" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L838" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3019,7 +3097,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L760" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L852" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3042,17 +3120,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs only on Mac operating systems.</p>
+             <p>An aspect that runs tests only on Mac operating systems (<code>System.OS.Mac</code>). On other systems, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs only on Mac operating systems.</p>
+              <p>An aspect that runs tests only on Mac operating systems (<code>System.OS.Mac</code>). On other systems, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L773" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L867" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3085,7 +3163,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L786" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L880" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3108,17 +3186,25 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that repeats the test a default number of times, ensuring it is stable ("non-flaky"). Stops at the first failure.</p>
+             <p>An aspect that repeats the test a default number of times, ensuring it is stable ("non-flaky"). Stops at the first failure. The number of repeats is <code>TestConfig.repeats</code> (100 by default, set with <code>repeats</code>), so a passing test runs that many times plus one. The state of the test services is restored after each run.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that repeats the test a default number of times, ensuring it is stable ("non-flaky"). Stops at the first failure.</p>
+              <p>An aspect that repeats the test a default number of times, ensuring it is stable ("non-flaky"). Stops at the first failure. The number of repeats is <code>TestConfig.repeats</code> (100 by default, set with <code>repeats</code>), so a passing test runs that many times plus one. The state of the test services is restored after each run.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/">Test Aspects</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L825" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L932" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3151,7 +3237,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L871" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L981" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3174,17 +3260,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that executes the members of a suite in parallel.</p>
+             <p>An aspect that executes the members of a suite in parallel, unless an aspect applied before it set another execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that executes the members of a suite in parallel.</p>
+              <p>An aspect that executes the members of a suite in parallel, unless an aspect applied before it set another execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L881" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L992" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3217,7 +3303,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L114" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L160" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3250,7 +3336,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L122" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L168" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3283,7 +3369,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L148" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L194" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3316,7 +3402,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L130" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L176" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3349,7 +3435,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L138" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L184" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3382,7 +3468,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1047" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1171" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3415,7 +3501,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1053" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1177" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3448,7 +3534,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1041" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1165" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3481,7 +3567,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1059" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1183" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3504,17 +3590,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that executes the members of a suite sequentially.</p>
+             <p>An aspect that executes the members of a suite sequentially, unless an aspect applied before it set another execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that executes the members of a suite sequentially.</p>
+              <p>An aspect that executes the members of a suite sequentially, unless an aspect applied before it set another execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1003" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1127" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3547,7 +3633,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1095" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1220" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3570,17 +3656,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>As aspect that runs each test with the default console logger removed so that logs are only written to the output buffer and not rendered to standard output.</p>
+             <p>An aspect that runs each test with the default ZIO loggers removed, so that logs are not rendered to standard output. The test logger still receives them, and <code>ZTestLogger.logOutput</code> returns them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>As aspect that runs each test with the default console logger removed so that logs are only written to the output buffer and not rendered to standard output.</p>
+              <p>An aspect that runs each test with the default ZIO loggers removed, so that logs are not rendered to standard output. The test logger still receives them, and <code>ZTestLogger.logOutput</code> returns them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1108" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1233" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3603,17 +3689,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that converts ignored tests into test failures.</p>
+             <p>An aspect that converts ignored tests into test failures. It converts only the tests that aspects applied before it have ignored, so <code>success</code> must come after <code>ignore</code> or a conditional aspect in the chain.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that converts ignored tests into test failures.</p>
+              <p>An aspect that converts ignored tests into test failures. It converts only the tests that aspects applied before it have ignored, so <code>success</code> must come after <code>ignore</code> or a conditional aspect in the chain.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1132" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1259" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3636,17 +3722,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Annotates tests with their execution times.</p>
+             <p>Annotates tests with their execution times, measured on the live clock.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Annotates tests with their execution times.</p>
+              <p>Annotates tests with their execution times, measured on the live clock.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1153" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1284" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3669,17 +3755,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs only on Unix / Linux operating systems.</p>
+             <p>Runs only on operating systems that <code>System.os</code> reports as <code>OS.Unix</code>: those whose <code>os.name</code>, in lower case, contains "nix", "nux" or "aix" and neither "win" nor "mac", such as Linux. On other systems, including macOS, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs only on Unix / Linux operating systems.</p>
+              <p>Runs only on operating systems that <code>System.os</code> reports as <code>OS.Unix</code>: those whose <code>os.name</code>, in lower case, contains "nix", "nux" or "aix" and neither "win" nor "mac", such as Linux. On other systems, including macOS, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1200" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1353" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3702,17 +3788,17 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs only on Windows operating systems.</p>
+             <p>Runs only on Windows operating systems. On other systems, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs only on Windows operating systems.</p>
+              <p>Runs only on Windows operating systems. On other systems, and on Scala.js, where <code>System.os</code> is <code>OS.Unknown</code>, it acts as <code>ignore</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1205" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1359" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3745,7 +3831,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1219" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1373" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3778,7 +3864,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1230" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1384" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3811,7 +3897,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1263" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1417" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3844,7 +3930,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1241" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1395" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3877,7 +3963,7 @@ node4 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L1252" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L1406" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -3913,7 +3999,7 @@ node4 -> node1;
             <div class="cover">
              <div class="doc">
               <p>An aspect that records the state of fibers spawned by the current test in <a href="TestAnnotation$#fibers-0">TestAnnotation.fibers</a>.</p>
-              <p>'''NOTE''': Since this aspect is required for the proper functioning of <code>TestClock.adjust</code>, it is applied to all tests automatically. There is no need to apply this aspect manually to tests.</p>
+              <p>'''NOTE''': Since this aspect is required for the proper functioning of <code>TestClock.adjust</code>, it is applied to all tests that a spec object (<code>ZIOSpecDefault</code> or <code>ZIOSpec</code>) runs. There is no need to apply this aspect manually to tests.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -3923,7 +4009,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestAspect.scala#L566" target="_blank">TestAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestAspect.scala#L634" target="_blank">TestAspect.scala</a>
               </dd>
              </dl>
             </div>

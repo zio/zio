@@ -11,13 +11,23 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Laws for type constructors with two parameters. <code>ZLawsF2.Divariant[CapsF, CapsLeft, CapsRight, R]</code> describes a set of laws that a type <code>F[A, B]</code>, contravariant in <code>A</code> and covariant in <code>B</code> (such as <code>Function1</code>), with capabilities <code>CapsF</code> is expected to satisfy for types <code>A</code> with capabilities <code>CapsLeft</code> and <code>B</code> with capabilities <code>CapsRight</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L24" target="_blank">ZLawsF2.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L34" target="_blank">ZLawsF2.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,11 +112,47 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLawsF2</code> for Divariant type constructors.</p>
+             <p><code>ZLawsF2</code> for Divariant type constructors <code>F[-_, +_]</code>, such as <code>Function1</code>. Laws are run with a <code>GenF2</code>, which builds a generator of <code>F[A, B]</code> values from a generator of <code>B</code> values, and can be combined using <code>+</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLawsF2</code> for Divariant type constructors.</p>
+              <p><code>ZLawsF2</code> for Divariant type constructors <code>F[-_, +_]</code>, such as <code>Function1</code>. Laws are run with a <code>GenF2</code>, which builds a generator of <code>F[A, B]</code> values from a generator of <code>B</code> values, and can be combined using <code>+</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Applicable[F[-_, +_]] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def applyTo[A, B](fab: F[A, B], a: A): B
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>trait Default[A] {
+</span><span line-number="9" class=""><span class="tooltip-container"></span> def value: A
+</span><span line-number="10" class=""><span class="tooltip-container"></span>}
+</span><span line-number="11" class=""><span class="tooltip-container"></span>
+</span><span line-number="12" class=""><span class="tooltip-container"></span>val deterministic: LawsF2.Divariant.Law1[Applicable, Default, Default] =
+</span><span line-number="13" class=""><span class="tooltip-container"></span> new LawsF2.Divariant.Law1[Applicable, Default, Default]("deterministic") {
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   def apply[F[-_, +_]: Applicable, A: Default, B: Default](fab: F[A, B]): TestResult = {
+</span><span line-number="15" class=""><span class="tooltip-container"></span>     val ap = implicitly[Applicable[F]]
+</span><span line-number="16" class=""><span class="tooltip-container"></span>     val a  = implicitly[Default[A]].value
+</span><span line-number="17" class=""><span class="tooltip-container"></span>     assertTrue(ap.applyTo(fab, a) == ap.applyTo(fab, a))
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="19" class=""><span class="tooltip-container"></span> }
+</span><span line-number="20" class=""><span class="tooltip-container"></span>
+</span><span line-number="21" class=""><span class="tooltip-container"></span>implicit val function1Applicable: Applicable[Function1] = new Applicable[Function1] {
+</span><span line-number="22" class=""><span class="tooltip-container"></span> def applyTo[A, B](fab: A =&gt; B, a: A): B = fab(a)
+</span><span line-number="23" class=""><span class="tooltip-container"></span>}
+</span><span line-number="24" class=""><span class="tooltip-container"></span>implicit val stringDefault: Default[String] = new Default[String] {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def value: String = "zio"
+</span><span line-number="26" class=""><span class="tooltip-container"></span>}
+</span><span line-number="27" class=""><span class="tooltip-container"></span>implicit val intDefault: Default[Int] = new Default[Int] {
+</span><span line-number="28" class=""><span class="tooltip-container"></span> def value: Int = 0
+</span><span line-number="29" class=""><span class="tooltip-container"></span>}
+</span><span line-number="30" class=""><span class="tooltip-container"></span>
+</span><span line-number="31" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] =
+</span><span line-number="32" class=""><span class="tooltip-container"></span> deterministic.run[Any, Function1, String, Int](GenF2.function1, Gen.int)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -116,7 +162,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L29" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L76" target="_blank">ZLawsF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -174,8 +220,13 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single <code>ZLawsF2.Divariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single <code>ZLawsF2.Divariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -184,7 +235,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L51" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L110" target="_blank">ZLawsF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

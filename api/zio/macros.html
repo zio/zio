@@ -44,13 +44,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>reloadable</code> to a layer that builds a service from no inputs.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>reloadable</code> to a layer that builds a service from no inputs.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/service-pattern/reloadable-services/">Reloadable Services</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/macros/src/main/scala/zio/macros/package.scala#L5" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/macros/src/main/scala/zio/macros/package.scala#L11" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -88,21 +101,50 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>ServiceReloader</code> is a "registry" of services, allowing services to be reloaded dynamically. You can create a reloadable version of your service by using the <code>reloadable</code> operator on <code>ZLayer</code>. Then just call <code>ServiceLoader.reload</code> to reload the service.</p>
+             <p>A <code>ServiceReloader</code> is a "registry" of services, allowing services to be reloaded dynamically. You can create a reloadable version of your service by using the <code>reloadable</code> operator on <code>ZLayer</code>. Then call <code>ServiceReloader.reload</code> to reload the service.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>ServiceReloader</code> is a "registry" of services, allowing services to be reloaded dynamically. You can create a reloadable version of your service by using the <code>reloadable</code> operator on <code>ZLayer</code>. Then just call <code>ServiceLoader.reload</code> to reload the service.</p>
+              <p>A <code>ServiceReloader</code> is a "registry" of services, allowing services to be reloaded dynamically. You can create a reloadable version of your service by using the <code>reloadable</code> operator on <code>ZLayer</code>. Then call <code>ServiceReloader.reload</code> to reload the service.</p>
+              <p>The registry keeps one service per type. On Scala 3, the derived <code>IsReloadable</code> instance that <code>register</code> and <code>reloadable</code> use is marked <code>@experimental</code>, so code that relies on it must be in an <code>@experimental</code> scope.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>// scala-2-only
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Greeter { def greet(name: String): UIO[String] }
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val greeterLayer: ULayer[Greeter] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZLayer.succeed(new Greeter {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   def greet(name: String): UIO[String] = ZIO.succeed(s"Hello, $name")
+</span><span line-number="9" class=""><span class="tooltip-container"></span> })
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val program: ZIO[ServiceReloader, ServiceReloader.Error, String] =
+</span><span line-number="12" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   greeter &amp;lt;- ServiceReloader.register[Greeter](greeterLayer)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   _       &amp;lt;- ServiceReloader.reload[Greeter]
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   message &amp;lt;- greeter.greet("Ada")
+</span><span line-number="16" class=""><span class="tooltip-container"></span> } yield message // Hello, Ada
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/service-pattern/reloadable-services/">Reloadable Services</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="macros/ServiceReloader$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/macros/src/main/scala/zio/macros/ServiceReloader.scala#L27" target="_blank">ServiceReloader.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/macros/src/main/scala/zio/macros/ServiceReloader.scala#L54" target="_blank">ServiceReloader.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -139,8 +181,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>ServiceReloader</code> errors, its live layer and its accessors.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>ServiceReloader</code> errors, its live layer and its accessors.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -149,7 +196,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/macros/src/main/scala/zio/macros/ServiceReloader.scala#L48" target="_blank">ServiceReloader.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/macros/src/main/scala/zio/macros/ServiceReloader.scala#L80" target="_blank">ServiceReloader.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -210,13 +257,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>reloadable</code> to a layer that builds a service from no inputs.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>reloadable</code> to a layer that builds a service from no inputs.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/service-pattern/reloadable-services/">Reloadable Services</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/macros/src/main/scala/zio/macros/package.scala#L5" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/macros/src/main/scala/zio/macros/package.scala#L11" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Brings the instances of <code>CollectionInstances</code> into scope: <code>import zio.test.refined.collection._</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L26" target="_blank">CollectionInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L30" target="_blank">CollectionInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -107,8 +109,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>List[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>List[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -117,7 +124,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L51" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L87" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -139,8 +146,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>NonEmptyChunk[T] Refined NonEmpty</code> built with <code>Gen.chunkOf1</code>: at least one element, taken from <code>genT</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>NonEmptyChunk[T] Refined NonEmpty</code> built with <code>Gen.chunkOf1</code>: at least one element, taken from <code>genT</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -149,7 +161,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L30" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L46" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -171,8 +183,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>List[T] Refined NonEmpty</code> built with <code>Gen.listOf1</code>: at least one element, taken from <code>genT</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>List[T] Refined NonEmpty</code> built with <code>Gen.listOf1</code>: at least one element, taken from <code>genT</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -181,7 +198,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L35" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L55" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -203,8 +220,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Vector[T] Refined NonEmpty</code> built with <code>Gen.vectorOf1</code>: at least one element, taken from <code>genT</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Vector[T] Refined NonEmpty</code> built with <code>Gen.vectorOf1</code>: at least one element, taken from <code>genT</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -213,7 +235,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L39" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L63" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -235,8 +257,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Chunk[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Chunk[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -245,7 +272,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L43" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L73" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,8 +294,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Vector[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Vector[T] Refined Size[P]</code>. The collection has the size drawn from <code>sizeGen</code>, or is empty when that size is zero or negative, and the elements come from <code>genT</code>. The result satisfies <code>Size[P]</code> when the values of <code>sizeGen</code> are non-negative and satisfy <code>P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -277,7 +309,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L59" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L101" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -314,8 +346,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>List[T] Refined Size[P]</code>; it wraps <code>listSizeRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>List[T] Refined Size[P]</code>; it wraps <code>listSizeRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -324,7 +361,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L94" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L158" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -346,8 +383,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>NonEmptyChunk[T] Refined NonEmpty</code>; it wraps <code>nonEmptyChunkRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>NonEmptyChunk[T] Refined NonEmpty</code>; it wraps <code>nonEmptyChunkRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -356,7 +398,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L66" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L112" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -378,8 +420,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>List[T] Refined NonEmpty</code>; it wraps <code>nonEmptyListRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>List[T] Refined NonEmpty</code>; it wraps <code>nonEmptyListRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -388,7 +435,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L73" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L123" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -410,8 +457,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Vector[T] Refined NonEmpty</code>; it wraps <code>nonEmptyVectorRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Vector[T] Refined NonEmpty</code>; it wraps <code>nonEmptyVectorRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -420,7 +472,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L79" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L133" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -442,8 +494,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Chunk[T] Refined Size[P]</code>; it wraps <code>sizedChunkRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Chunk[T] Refined Size[P]</code>; it wraps <code>sizedChunkRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -452,7 +509,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L86" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L145" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -474,8 +531,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Vector[T] Refined Size[P]</code>; it wraps <code>vectorSizeRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Vector[T] Refined Size[P]</code>; it wraps <code>vectorSizeRefinedGen</code>. The elements come from the <code>DeriveGen</code> of <code>T</code> and the size from the <code>DeriveGen</code> of <code>Int Refined P</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -484,7 +546,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L102" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L171" target="_blank">CollectionInstances.scala</a>
               </dd>
              </dl>
             </div>

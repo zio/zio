@@ -16,17 +16,58 @@
 <div class="cover">
  <div class="doc">
   <p><code>ZLaws[Caps, R]</code> represents a set of laws that values with capabilities <code>Caps</code> are expected to satisfy. Laws can be run by providing a generator of values of a type <code>A</code> with the required capabilities to return a test result. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
+  <p>A single law is written by extending one of the constructors in the companion object (<code>ZLaws.Law1</code>, <code>ZLaws.Law2</code>, <code>ZLaws.Law3</code> and their effectual <code>ZIO</code> variants), or their aliases in <code>Laws</code>. <code>R</code> is the environment the laws need, <code>Any</code> for pure laws.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val reflexive: Laws.Law1[Equal] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> new Laws.Law1[Equal]("reflexive") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="12" class=""><span class="tooltip-container"></span> }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val symmetric: Laws.Law2[Equal] =
+</span><span line-number="15" class=""><span class="tooltip-container"></span> new Laws.Law2[Equal]("symmetric") {
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A, a2: A): TestResult = {
+</span><span line-number="17" class=""><span class="tooltip-container"></span>     val eq = implicitly[Equal[A]]
+</span><span line-number="18" class=""><span class="tooltip-container"></span>     assertTrue(eq.equal(a1, a2) == eq.equal(a2, a1))
+</span><span line-number="19" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="20" class=""><span class="tooltip-container"></span> }
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val equalLaws: ZLaws[Equal, Any] = reflexive + symmetric
+</span><span line-number="23" class=""><span class="tooltip-container"></span>
+</span><span line-number="24" class=""><span class="tooltip-container"></span>implicit val intEqual: Equal[Int] = new Equal[Int] {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def equal(a1: Int, a2: Int): Boolean = a1 == a2
+</span><span line-number="26" class=""><span class="tooltip-container"></span>}
+</span><span line-number="27" class=""><span class="tooltip-container"></span>
+</span><span line-number="28" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = equalLaws.run(Gen.int)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZLaws$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L30" target="_blank">ZLaws.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L69" target="_blank">ZLaws.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -152,12 +193,13 @@ node9 -> node0;
             <div class="cover">
              <div class="doc">
               <p>Test that values of type <code>A</code> satisfy the laws using the specified generator.</p>
+              <p>The constructors in <code>ZLaws</code> implement it with <code>check</code>: each law draws its own samples from <code>gen</code>, so two combined laws see different values from a random generator such as <code>Gen.int</code>, and the same values from a fixed sequence such as <code>Gen.fromIterable</code>. By default each law checks 200 samples (the <code>samples</code> setting of <code>TestConfig</code>), and a law with two or three parameters draws each of them separately. A law stops at its first failing sample, which is shrunk and reported in the returned failed <code>TestResult</code>, labelled with the law's name. The effect itself does not fail.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L36" target="_blank">ZLaws.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L84" target="_blank">ZLaws.scala</a>
               </dd>
              </dl>
             </div>
@@ -193,12 +235,13 @@ node9 -> node0;
             <div class="cover">
              <div class="doc">
               <p>Combine these laws with the specified laws to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p><code>run</code> on the result runs these laws, then <code>that</code>, and joins the two results with <code>&amp;&amp;</code>. The laws of <code>that</code> still run when these laws fail. The capability of the result is <code>Caps1</code>, a subtype of both capabilities: combining laws for two unrelated capabilities needs one instance that has both.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L44" target="_blank">ZLaws.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L98" target="_blank">ZLaws.scala</a>
               </dd>
              </dl>
             </div>

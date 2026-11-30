@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Brings the instances of <code>StringInstance</code> into scope: <code>import zio.test.refined.types.string._</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L12" target="_blank">StringInstance.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L16" target="_blank">StringInstance.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -107,8 +109,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Generates strings whose length is between <code>min</code> and the witness <code>N</code>. The <code>apply</code> method takes the character generator.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Generates strings whose length is between <code>min</code> and the witness <code>N</code>. The <code>apply</code> method takes the character generator.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -117,7 +124,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L15" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L33" target="_blank">StringInstance.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -169,8 +176,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>String Refined MaxSize[N]</code> for <code>FiniteString[N]</code>: strings of 0 to N characters, both inclusive. Call it as <code>finiteStringGen[N](charGen)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>String Refined MaxSize[N]</code> for <code>FiniteString[N]</code>: strings of 0 to N characters, both inclusive. Call it as <code>finiteStringGen[N](charGen)</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -179,7 +191,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L23" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L51" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -201,8 +213,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>HexString</code>: a string from <code>Gen.string</code>, possibly empty, with all characters from <code>Gen.hexCharLower</code> or all from <code>Gen.hexCharUpper</code>, chosen with equal probability for each value. The empty string, which this generator can produce, does not satisfy <code>HexString</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>HexString</code>: a string from <code>Gen.string</code>, possibly empty, with all characters from <code>Gen.hexCharLower</code> or all from <code>Gen.hexCharUpper</code>, chosen with equal probability for each value. The empty string, which this generator can produce, does not satisfy <code>HexString</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -211,7 +228,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L31" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L83" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -233,8 +250,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>String Refined Size[Interval.Closed[_1, N]]</code> for <code>NonEmptyFiniteString[N]</code>: strings of 1 to N characters, both inclusive. Call it as <code>nonEmptyFiniteStringGen[N](charGen)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>String Refined Size[Interval.Closed[_1, N]]</code> for <code>NonEmptyFiniteString[N]</code>: strings of 1 to N characters, both inclusive. Call it as <code>nonEmptyFiniteStringGen[N](charGen)</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -243,7 +265,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L27" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L66" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -265,8 +287,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>NonEmptyString</code> built with <code>Gen.string1(charGen)</code>: at least one character, taken from <code>charGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>NonEmptyString</code> built with <code>Gen.string1(charGen)</code>: at least one character, taken from <code>charGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -275,7 +302,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L25" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L58" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -297,8 +324,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>TrimmedString</code>: a string from <code>Gen.string(charGen)</code> with <code>trim</code> applied, so it can be shorter than the generated string and can be empty.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>TrimmedString</code>: a string from <code>Gen.string(charGen)</code> with <code>trim</code> applied, so it can be shorter than the generated string and can be empty.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -307,7 +339,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L29" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L74" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -344,8 +376,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>FiniteString[N]</code>; it wraps <code>finiteStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>FiniteString[N]</code>; it wraps <code>finiteStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -354,7 +391,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L34" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L90" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -376,8 +413,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>HexString</code>; it wraps <code>hexStringGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>HexString</code>; it wraps <code>hexStringGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -386,7 +428,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L48" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L124" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -408,8 +450,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>NonEmptyFiniteString[N]</code>; it wraps <code>nonEmptyFiniteStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>NonEmptyFiniteString[N]</code>; it wraps <code>nonEmptyFiniteStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -418,7 +465,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L41" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L108" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -440,8 +487,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>NonEmptyString</code>; it wraps <code>nonEmptyStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>NonEmptyString</code>; it wraps <code>nonEmptyStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -450,7 +502,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L39" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L100" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>
@@ -472,8 +524,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>TrimmedString</code>; it wraps <code>trimmedStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>TrimmedString</code>; it wraps <code>trimmedStringGen</code>. The characters come from the <code>DeriveGen</code> of <code>Char</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -482,7 +539,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L46" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L118" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>

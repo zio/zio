@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Layers that build a <a href="../test#TestEnvironment-0">TestEnvironment</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L54" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L65" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that passes on the <code>TestEnvironment</code> it is given.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that passes on the <code>TestEnvironment</code> it is given.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L60" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L72" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -129,13 +136,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that builds a <code>TestEnvironment</code> on top of the given live <code>Clock</code>, <code>Console</code>, <code>System</code> and <code>Random</code> services, which the <a href="Live">Live</a> service gives access to. While the layer's scope is open, it installs a <code>TestClock</code>, <code>TestConsole</code>, <code>TestRandom</code> and <code>TestSystem</code> as the default services, and it restores the previous ones when the scope closes. Its <code>Sized</code> service has size 100, and its <code>TestConfig</code> has 100 repeats, 100 retries, 200 samples and 1000 shrinks.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that builds a <code>TestEnvironment</code> on top of the given live <code>Clock</code>, <code>Console</code>, <code>System</code> and <code>Random</code> services, which the <a href="Live">Live</a> service gives access to. While the layer's scope is open, it installs a <code>TestClock</code>, <code>TestConsole</code>, <code>TestRandom</code> and <code>TestSystem</code> as the default services, and it restores the previous ones when the scope closes. Its <code>Sized</code> service has size 100, and its <code>TestConfig</code> has 100 repeats, 100 retries, 200 samples and 1000 shrinks.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L63" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L84" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

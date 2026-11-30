@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="TRef">TRef</a>, and the <code>Ordering</code> the STM runtime uses to sort the <code>TRef</code>s of a transaction.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L167" target="_blank">TRef.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L196" target="_blank">TRef.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors that make a <code>TRef</code> outside a transaction. They need an <code>Unsafe</code> capability.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors that make a <code>TRef</code> outside a transaction. They need an <code>Unsafe</code> capability.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L187" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L227" target="_blank">TRef.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -176,17 +183,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new <code>TRef</code> that is initialized to the specified value.</p>
+             <p>Makes a new <code>TRef</code> that is initialized to the specified value. The value is evaluated each time the transaction runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new <code>TRef</code> that is initialized to the specified value.</p>
+              <p>Makes a new <code>TRef</code> that is initialized to the specified value. The value is evaluated each time the transaction runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L177" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L213" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -209,17 +216,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A convenience method that makes a <code>TRef</code> and immediately commits the transaction to extract the value out.</p>
+             <p>Makes a new <code>TRef</code> initialized to <code>a</code> in a transaction of its own and commits it, returning the <code>TRef</code>. The same as <code>TRef.make(a).commit</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A convenience method that makes a <code>TRef</code> and immediately commits the transaction to extract the value out.</p>
+              <p>Makes a new <code>TRef</code> initialized to <code>a</code> in a transaction of its own and commits it, returning the <code>TRef</code>. The same as <code>TRef.make(a).commit</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L184" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L220" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -256,13 +263,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Orders <code>TRef</code>s by an identifier that each <code>TRef</code> takes from a global counter when it is created, so a <code>TRef</code> created earlier comes first. On the JVM and Scala Native, the STM runtime locks the <code>TRef</code>s of a transaction in this order when it commits.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Orders <code>TRef</code>s by an identifier that each <code>TRef</code> takes from a global counter when it is created, so a <code>TRef</code> created earlier comes first. On the JVM and Scala Native, the STM runtime locks the <code>TRef</code>s of a transaction in this order when it commits.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L170" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L205" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>

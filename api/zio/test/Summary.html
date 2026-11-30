@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The result of running a spec: the number of tests that succeeded, failed and were ignored, a text report of the failures in <code>failureDetails</code>, and how long the run took.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L24" target="_blank">Summary.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L29" target="_blank">Summary.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,13 +128,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this summary updated with one execution event. A <code>Test</code> event adds one to <code>success</code>, <code>fail</code> or <code>ignore</code>; a failed <code>Test</code> event and a <code>RuntimeFailure</code> event also add their failure to <code>failureDetails</code>; other events leave the counts and failure details unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this summary updated with one execution event. A <code>Test</code> event adds one to <code>success</code>, <code>fail</code> or <code>ignore</code>; a failed <code>Test</code> event and a <code>RuntimeFailure</code> event also add their failure to <code>failureDetails</code>; other events leave the counts and failure details unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L33" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L44" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>
@@ -154,13 +161,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines two summaries: adds the counts, appends the non-blank failure details of <code>that</code>, and spans both intervals.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines two summaries: adds the counts, appends the non-blank failure details of <code>that</code>, and spans both intervals.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L36" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L51" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>
@@ -182,13 +194,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The interval of the run, or <code>Interval.empty</code> when the summary was built without one (see <code>timed</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The interval of the run, or <code>Interval.empty</code> when the summary was built without one (see <code>timed</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L49" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L68" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>
@@ -210,13 +227,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>Summary.Failure</code> when <code>failureDetails</code> has non-blank text and <code>Summary.Success</code> otherwise. The counts are not consulted.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>Summary.Failure</code> when <code>failureDetails</code> has non-blank text and <code>Summary.Success</code> otherwise. The counts are not consulted.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L52" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L75" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>
@@ -238,13 +260,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this summary with its interval set to the span from <code>start</code> to <code>end</code>. <code>TestRunner</code> calls it with the start and end of the run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this summary with its interval set to the span from <code>start</code> to <code>end</code>. <code>TestRunner</code> calls it with the start and end of the run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L58" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L85" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>
@@ -266,13 +293,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the number of tests counted: <code>success + fail + ignore</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the number of tests counted: <code>success + fail + ignore</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Summary.scala#L67" target="_blank">Summary.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Summary.scala#L97" target="_blank">Summary.scala</a>
               </dd>
              </dl>
             </div>

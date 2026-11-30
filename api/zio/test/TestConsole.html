@@ -16,9 +16,9 @@
 <div class="cover">
  <div class="doc">
   <p><code>TestConsole</code> provides a testable interface for programs interacting with the console by modeling input and output as reading from and writing to input and output buffers maintained by <code>TestConsole</code> and backed by a <code>Ref</code>.</p>
-  <p>All calls to <code>print</code> and <code>printLine</code> using the <code>TestConsole</code> will write the string to the output buffer and all calls to <code>readLine</code> will take a string from the input buffer. To facilitate debugging, by default output will also be rendered to standard output. You can enable or disable this for a scope using <code>debug</code>, <code>silent</code>, or the corresponding test aspects.</p>
+  <p>All calls to <code>print</code> and <code>printLine</code> using the <code>TestConsole</code> will write the string to the output buffer and all calls to <code>readLine</code> will take a string from the input buffer; <code>printError</code> and <code>printLineError</code> write to a separate error buffer. To facilitate debugging, by default output will also be written to the live console (standard output, or standard error for <code>printError</code> and <code>printLineError</code>). You can enable or disable this for a scope using <code>debug</code>, <code>silent</code>, or the corresponding test aspects.</p>
   <p><code>TestConsole</code> has several methods to access and manipulate the content of these buffers including <code>feedLines</code> to feed strings to the input buffer that will then be returned by calls to <code>readLine</code>, <code>output</code> to get the content of the output buffer from calls to <code>print</code> and <code>printLine</code>, and <code>clearInput</code> and <code>clearOutput</code> to clear the respective buffers.</p>
-  <p>Together, these functions make it easy to test programs interacting with the console.</p>
+  <p>Together, these functions let a test feed input to a program that interacts with the console and check what it printed.</p>
   <div class="snippet mono-small-block">
    <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Console._
 </span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.TestConsole
@@ -41,13 +41,24 @@
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/services/console/">TestConsole</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/aspects/restoring-state-of-test-services/">Restoring State of Test Services</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TestConsole$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L62" target="_blank">TestConsole.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L69" target="_blank">TestConsole.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -167,7 +178,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L90" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L90" target="_blank">Console.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -222,13 +233,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the contents of the input buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the contents of the input buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L63" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L72" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -250,13 +266,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the contents of the output buffer; the error buffer is kept.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the contents of the output buffer; the error buffer is kept.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L64" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L75" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -278,13 +299,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Clears the contents of the error output buffer.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Clears the contents of the error output buffer.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L65" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L78" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -306,13 +332,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs <code>zio</code> with the <code>TestConsole</code> in debug mode, so that console output is written to the live console as well as to the buffers.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs <code>zio</code> with the <code>TestConsole</code> in debug mode, so that console output is written to the live console as well as to the buffers.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L66" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L84" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -334,13 +365,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Writes <code>lines</code> to the front of the input buffer, so that <code>readLine</code> returns them in order before any lines that were already there.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Writes <code>lines</code> to the front of the input buffer, so that <code>readLine</code> returns them in order before any lines that were already there.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L67" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L90" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -362,13 +398,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the contents of the output buffer, written by <code>print</code> and <code>printLine</code>, oldest first.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the contents of the output buffer, written by <code>print</code> and <code>printLine</code>, oldest first.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L68" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L96" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -390,13 +431,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the contents of the error output buffer, written by <code>printError</code> and <code>printLineError</code>, oldest first.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the contents of the error output buffer, written by <code>printError</code> and <code>printLineError</code>, oldest first.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L69" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L102" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -418,13 +464,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs <code>zio</code> with the <code>TestConsole</code> in silent mode, so that console output is written only to the buffers and not to the live console.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs <code>zio</code> with the <code>TestConsole</code> in silent mode, so that console output is written only to the buffers and not to the live console.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L70" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L108" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -469,7 +520,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L82" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L82" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -506,7 +557,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L114" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L114" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -551,7 +602,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L53" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L53" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -588,7 +639,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L59" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L59" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -625,7 +676,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L64" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L64" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -662,7 +713,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L69" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L69" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -699,7 +750,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L76" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L76" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -721,8 +772,13 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -731,7 +787,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Restorable.scala#L23" target="_blank">Restorable.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Restorable.scala#L37" target="_blank">Restorable.scala</a>
               </dd>
              </dl>
             </div>

@@ -27,41 +27,96 @@
    <li>Transitivity - <code>(a1 === a2) &amp;&amp; (a2 === a3) ==&gt; (a1 === a3)</code></li>
   </ol>
   <p>These laws define what the capabilities mean and ensure that it is safe to abstract across different instances with the same capability.</p>
-  <p>Using ZIO Test, we can represent these laws as values. To do so, we define each law using one of the <code>ZLaws</code> constructors. For example:</p>
+  <p>Using ZIO Test, we can represent these laws as values. To do so, we define each law by extending one of the <code>Laws</code> constructors (<code>Laws.Law1</code>, <code>Laws.Law2</code> and <code>Laws.Law3</code> take one, two and three values), and we combine laws using the <code>+</code> operator:</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val transitivityLaw = ZLaws.Laws3[Equal]("transitivityLaw") {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> def apply[A: Equal](a1: A, a2: A, a3: A): TestResult =
-</span><span line-number="3" class=""><span class="tooltip-container"></span>   ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>}
-</span></code></pre>
-   <div class="buttons"></div>
-  </div>
-  <p>We can then combine laws using the <code>+</code> operator:</p>
-  <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val reflexivityLaw: = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val symmetryLaw:    = ???
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.laws._
 </span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>val equalLaws = reflexivityLaw + symmetryLaw + transitivityLaw
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val reflexivityLaw: Laws.Law1[Equal] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> new Laws.Law1[Equal]("reflexivityLaw") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="12" class=""><span class="tooltip-container"></span> }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val symmetryLaw: Laws.Law2[Equal] =
+</span><span line-number="15" class=""><span class="tooltip-container"></span> new Laws.Law2[Equal]("symmetryLaw") {
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A, a2: A): TestResult = {
+</span><span line-number="17" class=""><span class="tooltip-container"></span>     val eq = implicitly[Equal[A]]
+</span><span line-number="18" class=""><span class="tooltip-container"></span>     assertTrue(eq.equal(a1, a2) == eq.equal(a2, a1))
+</span><span line-number="19" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="20" class=""><span class="tooltip-container"></span> }
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val transitivityLaw: Laws.Law3[Equal] =
+</span><span line-number="23" class=""><span class="tooltip-container"></span> new Laws.Law3[Equal]("transitivityLaw") {
+</span><span line-number="24" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A, a2: A, a3: A): TestResult = {
+</span><span line-number="25" class=""><span class="tooltip-container"></span>     val eq = implicitly[Equal[A]]
+</span><span line-number="26" class=""><span class="tooltip-container"></span>     assertTrue(!(eq.equal(a1, a2) &amp;&amp; eq.equal(a2, a3)) || eq.equal(a1, a3))
+</span><span line-number="27" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="28" class=""><span class="tooltip-container"></span> }
+</span><span line-number="29" class=""><span class="tooltip-container"></span>
+</span><span line-number="30" class=""><span class="tooltip-container"></span>val equalLaws: Laws[Equal] = reflexivityLaw + symmetryLaw + transitivityLaw
 </span></code></pre>
    <div class="buttons"></div>
   </div>
   <p>Laws have a <code>run</code> method that takes a generator of values of type <code>A</code> and checks that those values satisfy the laws. In addition, objects can extend <code>ZLawful</code> to provide an even more convenient syntax for users to check that instances satisfy certain laws.</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal]
-</span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>object Hash extends Lawful[Hash]
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.test.laws._
 </span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>object Ord extends Lawful[Ord]
-</span><span line-number="6" class=""><span class="tooltip-container"></span>
-</span><span line-number="7" class=""><span class="tooltip-container"></span>checkAllLaws(Equal + Hash + Ord)(Gen.int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="6" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="7" class=""><span class="tooltip-container"></span>}
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>trait Hash[-A] extends Equal[A] {
+</span><span line-number="10" class=""><span class="tooltip-container"></span> def hash(a: A): Int
+</span><span line-number="11" class=""><span class="tooltip-container"></span>}
+</span><span line-number="12" class=""><span class="tooltip-container"></span>
+</span><span line-number="13" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal] {
+</span><span line-number="14" class=""><span class="tooltip-container"></span> val laws: Laws[Equal] =
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   new Laws.Law1[Equal]("reflexivityLaw") {
+</span><span line-number="16" class=""><span class="tooltip-container"></span>     def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="17" class=""><span class="tooltip-container"></span>       assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="19" class=""><span class="tooltip-container"></span>}
+</span><span line-number="20" class=""><span class="tooltip-container"></span>
+</span><span line-number="21" class=""><span class="tooltip-container"></span>object Hash extends Lawful[Hash] {
+</span><span line-number="22" class=""><span class="tooltip-container"></span> val laws: Laws[Hash] =
+</span><span line-number="23" class=""><span class="tooltip-container"></span>   new Laws.Law2[Hash]("consistencyLaw") {
+</span><span line-number="24" class=""><span class="tooltip-container"></span>     def apply[A: Hash](a1: A, a2: A): TestResult = {
+</span><span line-number="25" class=""><span class="tooltip-container"></span>       val hash = implicitly[Hash[A]]
+</span><span line-number="26" class=""><span class="tooltip-container"></span>       assertTrue(!hash.equal(a1, a2) || hash.hash(a1) == hash.hash(a2))
+</span><span line-number="27" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="28" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="29" class=""><span class="tooltip-container"></span>}
+</span><span line-number="30" class=""><span class="tooltip-container"></span>
+</span><span line-number="31" class=""><span class="tooltip-container"></span>implicit val intHash: Hash[Int] = new Hash[Int] {
+</span><span line-number="32" class=""><span class="tooltip-container"></span> def equal(a1: Int, a2: Int): Boolean = a1 == a2
+</span><span line-number="33" class=""><span class="tooltip-container"></span> def hash(a: Int): Int                = a.hashCode
+</span><span line-number="34" class=""><span class="tooltip-container"></span>}
+</span><span line-number="35" class=""><span class="tooltip-container"></span>
+</span><span line-number="36" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = checkAllLaws(Equal + Hash)(Gen.int)
 </span></code></pre>
    <div class="buttons"></div>
   </div>
-  <p>Note that capabilities compose seamlessly because of contravariance. We can combine laws describing different capabilities to construct a set of laws requiring that instances having all of the capabilities satisfy each of the laws.</p>
+  <p>Capabilities compose because laws are contravariant in the capability type. Combining laws describing different capabilities gives a set of laws that require an instance having all of the capabilities to satisfy each of the laws, so <code>checkAllLaws</code> then needs one instance that has every capability, such as <code>intHash</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
-  <dl class="attributes"></dl>
+  <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
+  </dl>
  </section>
 </div>
 <section id="members-list">
@@ -104,16 +159,40 @@
             <div class="cover">
              <div class="doc">
               <p>A <code>GenF</code> knows how to construct a generator of <code>F[A]</code> values given a generator of <code>A</code> values for any <code>A</code>. For example, a <code>GenF</code> of <code>List</code> values knows how to generate lists with elements given a generator of elements of that type. You can think of <code>GenF</code> as a "recipe" for building generators for parameterized types.</p>
+              <p>The laws in <code>ZLawsF</code> take a <code>GenF</code> to build the <code>F[A]</code> values they check. The companion object has instances for <code>Chunk</code>, <code>Either</code>, <code>List</code>, <code>Map</code>, <code>Option</code>, <code>Set</code> and <code>Vector</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Trace
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val intLists: Gen[Any, List[Int]] = GenF.list(Gen.int(1, 10))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val nonEmptyList: GenF[Any, List] = new GenF[Any, List] {
+</span><span line-number="7" class=""><span class="tooltip-container"></span> def apply[R1, A](gen: Gen[R1, A])(implicit trace: Trace): Gen[R1, List[A]] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   Gen.listOf1(gen)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>}
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val names: Gen[Any, List[String]] = nonEmptyList(Gen.alphaNumericString)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="laws/GenF$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L31" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L52" target="_blank">GenF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -150,8 +229,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p><code>GenF</code> instances for container types of the Scala standard library and ZIO.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p><code>GenF</code> instances for container types of the Scala standard library and ZIO.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -160,7 +244,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L39" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L63" target="_blank">GenF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -207,21 +291,38 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>GenF</code> knows how to construct a generator of <code>F[A,B]</code> values given a generator of <code>A</code> and generator of <code>B</code> values. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions A =&gt; B with elements given a generator of elements of that type <code>B</code>.</p>
+             <p>A <code>GenF2</code> knows how to construct a generator of <code>F[A, B]</code> values given a generator of <code>B</code> values, for any <code>A</code> and <code>B</code>. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions <code>A =&gt; B</code> given a generator of their results of type <code>B</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>GenF</code> knows how to construct a generator of <code>F[A,B]</code> values given a generator of <code>A</code> and generator of <code>B</code> values. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions A =&gt; B with elements given a generator of elements of that type <code>B</code>.</p>
+              <p>A <code>GenF2</code> knows how to construct a generator of <code>F[A, B]</code> values given a generator of <code>B</code> values, for any <code>A</code> and <code>B</code>. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions <code>A =&gt; B</code> given a generator of their results of type <code>B</code>.</p>
+              <p>The laws in <code>ZLawsF2</code> take a <code>GenF2</code> to build the <code>F[A, B]</code> values they check.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val lengths: Gen[Any, String =&gt; Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> GenF2.function1[Any, String, Int](Gen.int(0, 100))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="laws/GenF2$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L29" target="_blank">GenF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L42" target="_blank">GenF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -258,8 +359,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p><code>GenF2</code> instances. It also inherits the function generators of <code>FunctionVariants</code>, such as <code>function</code> and <code>functionWith</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p><code>GenF2</code> instances. It also inherits the function generators of <code>FunctionVariants</code>, such as <code>function</code> and <code>functionWith</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -268,7 +374,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L37" target="_blank">GenF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L54" target="_blank">GenF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -317,13 +423,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLawfulF</code> lawful instances whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLawfulF</code> lawful instances whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L92" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L163" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -369,13 +480,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLawfulF2</code> lawful instances whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLawfulF2</code> lawful instances whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L98" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L185" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -421,13 +537,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLaws</code> law constructors. The effectual ones (<code>Law1ZIO</code>, <code>Law2ZIO</code>, <code>Law3ZIO</code>) need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLaws</code> law constructors. The effectual ones (<code>Law1ZIO</code>, <code>Law2ZIO</code>, <code>Law3ZIO</code>) need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L103" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L198" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -473,13 +594,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLaws2</code> law constructors.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLaws2</code> law constructors.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L112" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L237" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -525,13 +651,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLawsF</code> laws and law constructors whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLawsF</code> laws and law constructors whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L117" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L254" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -577,13 +708,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Aliases of the <code>ZLawsF2</code> laws and law constructors whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Aliases of the <code>ZLawsF2</code> laws and law constructors whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L154" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L408" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -635,23 +771,47 @@
             <div class="cover">
              <div class="doc">
               <p><code>ZLawful[Caps, R]</code> describes a capability that is expected to satisfy a set of laws. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy.</p>
+              <p>The companion object of a capability usually extends it (through the <code>Lawful</code> alias when the laws need no environment), so that <code>checkAllLaws</code> can check an instance against all of its laws.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>trait Equal[-A] {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
-</span><span line-number="3" class=""><span class="tooltip-container"></span>}
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal] {
-</span><span line-number="6" class=""><span class="tooltip-container"></span> val laws = ???
-</span><span line-number="7" class=""><span class="tooltip-container"></span>}
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal] {
+</span><span line-number="9" class=""><span class="tooltip-container"></span> val reflexive: Laws.Law1[Equal] =
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   new Laws.Law1[Equal]("reflexive") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="12" class=""><span class="tooltip-container"></span>       assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="14" class=""><span class="tooltip-container"></span>
+</span><span line-number="15" class=""><span class="tooltip-container"></span> val laws: Laws[Equal] = reflexive
+</span><span line-number="16" class=""><span class="tooltip-container"></span>
+</span><span line-number="17" class=""><span class="tooltip-container"></span> implicit val stringEqual: Equal[String] = new Equal[String] {
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   def equal(a1: String, a2: String): Boolean = a1 == a2
+</span><span line-number="19" class=""><span class="tooltip-container"></span> }
+</span><span line-number="20" class=""><span class="tooltip-container"></span>}
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = checkAllLaws(Equal)(Gen.alphaNumericString)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L37" target="_blank">ZLawful.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L59" target="_blank">ZLawful.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -697,13 +857,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p><code>ZLawful2[CapsBoth, CapsLeft, CapsRight, R]</code> describes a capability <code>CapsBoth[A, B]</code> relating two types that is expected to satisfy a set of <code>ZLaws2</code> laws. Pass it to <code>checkAllLaws</code> with a generator for each type, and combine lawful instances using <code>+</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p><code>ZLawful2[CapsBoth, CapsLeft, CapsRight, R]</code> describes a capability <code>CapsBoth[A, B]</code> relating two types that is expected to satisfy a set of <code>ZLaws2</code> laws. Pass it to <code>checkAllLaws</code> with a generator for each type, and combine lawful instances using <code>+</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawful2.scala#L21" target="_blank">ZLawful2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawful2.scala#L30" target="_blank">ZLawful2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -750,17 +923,25 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLawfulF[CapsF, Caps, R]</code> describes a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy.</p>
+             <p>Lawful instances for parameterized types. <code>ZLawfulF.Covariant[CapsF, Caps, R]</code>, <code>ZLawfulF.Contravariant[CapsF, Caps, R]</code> and <code>ZLawfulF.Invariant[CapsF, Caps, R]</code> describe a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy. <code>checkAllLaws</code> takes each of them with a <code>GenF</code> and a generator of <code>A</code> values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLawfulF[CapsF, Caps, R]</code> describes a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy.</p>
+              <p>Lawful instances for parameterized types. <code>ZLawfulF.Covariant[CapsF, Caps, R]</code>, <code>ZLawfulF.Contravariant[CapsF, Caps, R]</code> and <code>ZLawfulF.Invariant[CapsF, Caps, R]</code> describe a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy. <code>checkAllLaws</code> takes each of them with a <code>GenF</code> and a generator of <code>A</code> values.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawfulF.scala#L28" target="_blank">ZLawfulF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawfulF.scala#L34" target="_blank">ZLawfulF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -806,13 +987,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Lawful instances for type constructors with two parameters.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Lawful instances for type constructors with two parameters.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawfulF2.scala#L21" target="_blank">ZLawfulF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawfulF2.scala#L27" target="_blank">ZLawfulF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -858,8 +1052,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single laws. Extend one of them and define its <code>apply</code> method, which checks the law for the given values and returns a <code>TestResult</code>, or for the <code>ZIO</code> variants an effect that produces one. The <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single laws. Extend one of them and define its <code>apply</code> method, which checks the law for the given values and returns a <code>TestResult</code>, or for the <code>ZIO</code> variants an effect that produces one. The <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -868,7 +1067,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L48" target="_blank">ZLaws.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L108" target="_blank">ZLaws.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -920,16 +1119,57 @@
             <div class="cover">
              <div class="doc">
               <p><code>ZLaws[Caps, R]</code> represents a set of laws that values with capabilities <code>Caps</code> are expected to satisfy. Laws can be run by providing a generator of values of a type <code>A</code> with the required capabilities to return a test result. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p>A single law is written by extending one of the constructors in the companion object (<code>ZLaws.Law1</code>, <code>ZLaws.Law2</code>, <code>ZLaws.Law3</code> and their effectual <code>ZIO</code> variants), or their aliases in <code>Laws</code>. <code>R</code> is the environment the laws need, <code>Any</code> for pure laws.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val reflexive: Laws.Law1[Equal] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> new Laws.Law1[Equal]("reflexive") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="12" class=""><span class="tooltip-container"></span> }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val symmetric: Laws.Law2[Equal] =
+</span><span line-number="15" class=""><span class="tooltip-container"></span> new Laws.Law2[Equal]("symmetric") {
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   def apply[A: Equal](a1: A, a2: A): TestResult = {
+</span><span line-number="17" class=""><span class="tooltip-container"></span>     val eq = implicitly[Equal[A]]
+</span><span line-number="18" class=""><span class="tooltip-container"></span>     assertTrue(eq.equal(a1, a2) == eq.equal(a2, a1))
+</span><span line-number="19" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="20" class=""><span class="tooltip-container"></span> }
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val equalLaws: ZLaws[Equal, Any] = reflexive + symmetric
+</span><span line-number="23" class=""><span class="tooltip-container"></span>
+</span><span line-number="24" class=""><span class="tooltip-container"></span>implicit val intEqual: Equal[Int] = new Equal[Int] {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def equal(a1: Int, a2: Int): Boolean = a1 == a2
+</span><span line-number="26" class=""><span class="tooltip-container"></span>}
+</span><span line-number="27" class=""><span class="tooltip-container"></span>
+</span><span line-number="28" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = equalLaws.run(Gen.int)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="laws/ZLaws$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L30" target="_blank">ZLaws.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws.scala#L69" target="_blank">ZLaws.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -999,8 +1239,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single laws about a pair of types. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single laws about a pair of types. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1009,7 +1254,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L36" target="_blank">ZLaws2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L104" target="_blank">ZLaws2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1055,17 +1300,68 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p><code>ZLaws2[CapsBoth, CapsLeft, CapsRight, R]</code> represents a set of laws about a pair of types <code>A</code> and <code>B</code>: <code>CapsBoth[A, B]</code> is a capability relating the two types (for example an equivalence between them), and <code>CapsLeft</code> and <code>CapsRight</code> are the capabilities required of <code>A</code> and <code>B</code>. Laws are run by providing a generator for each type, and can be combined using <code>+</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p><code>ZLaws2[CapsBoth, CapsLeft, CapsRight, R]</code> represents a set of laws about a pair of types <code>A</code> and <code>B</code>: <code>CapsBoth[A, B]</code> is a capability relating the two types (for example an equivalence between them), and <code>CapsLeft</code> and <code>CapsRight</code> are the capabilities required of <code>A</code> and <code>B</code>. Laws are run by providing a generator for each type, and can be combined using <code>+</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>final case class Equivalence[A, B](to: A =&gt; B, from: B =&gt; A)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val leftIdentity: Laws2.Law1Left[Equivalence, Equal, Equal] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> new Laws2.Law1Left[Equivalence, Equal, Equal]("leftIdentity") {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   def apply[A: Equal, B: Equal](a1: A)(implicit eqv: Equivalence[A, B]): TestResult =
+</span><span line-number="13" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[A]].equal(eqv.from(eqv.to(a1)), a1))
+</span><span line-number="14" class=""><span class="tooltip-container"></span> }
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val rightIdentity: Laws2.Law1Right[Equivalence, Equal, Equal] =
+</span><span line-number="17" class=""><span class="tooltip-container"></span> new Laws2.Law1Right[Equivalence, Equal, Equal]("rightIdentity") {
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   def apply[A: Equal, B: Equal](b1: B)(implicit eqv: Equivalence[A, B]): TestResult =
+</span><span line-number="19" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[B]].equal(eqv.to(eqv.from(b1)), b1))
+</span><span line-number="20" class=""><span class="tooltip-container"></span> }
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val equivalenceLaws: Laws2[Equivalence, Equal, Equal] = leftIdentity + rightIdentity
+</span><span line-number="23" class=""><span class="tooltip-container"></span>
+</span><span line-number="24" class=""><span class="tooltip-container"></span>implicit val charsEqual: Equal[List[Char]] = new Equal[List[Char]] {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def equal(a1: List[Char], a2: List[Char]): Boolean = a1 == a2
+</span><span line-number="26" class=""><span class="tooltip-container"></span>}
+</span><span line-number="27" class=""><span class="tooltip-container"></span>implicit val stringEqual: Equal[String] = new Equal[String] {
+</span><span line-number="28" class=""><span class="tooltip-container"></span> def equal(a1: String, a2: String): Boolean = a1 == a2
+</span><span line-number="29" class=""><span class="tooltip-container"></span>}
+</span><span line-number="30" class=""><span class="tooltip-container"></span>implicit val charsString: Equivalence[List[Char], String] =
+</span><span line-number="31" class=""><span class="tooltip-container"></span> Equivalence(_.mkString, _.toList)
+</span><span line-number="32" class=""><span class="tooltip-container"></span>
+</span><span line-number="33" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] =
+</span><span line-number="34" class=""><span class="tooltip-container"></span> equivalenceLaws.run(Gen.listOf(Gen.char), Gen.string)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="laws/ZLaws2$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L23" target="_blank">ZLaws2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L70" target="_blank">ZLaws2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1124,17 +1420,25 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLaws[CapsF, Caps, R]</code> describes a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
+             <p>Laws for parameterized types. <code>ZLawsF.Covariant[CapsF, Caps, R]</code>, <code>ZLawsF.Contravariant[CapsF, Caps, R]</code> and <code>ZLawsF.Invariant[CapsF, Caps, R]</code> describe a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLaws[CapsF, Caps, R]</code> describes a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p>Laws for parameterized types. <code>ZLawsF.Covariant[CapsF, Caps, R]</code>, <code>ZLawsF.Contravariant[CapsF, Caps, R]</code> and <code>ZLawsF.Invariant[CapsF, Caps, R]</code> describe a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L31" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L36" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1180,13 +1484,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Laws for type constructors with two parameters. <code>ZLawsF2.Divariant[CapsF, CapsLeft, CapsRight, R]</code> describes a set of laws that a type <code>F[A, B]</code>, contravariant in <code>A</code> and covariant in <code>B</code> (such as <code>Function1</code>), with capabilities <code>CapsF</code> is expected to satisfy for types <code>A</code> with capabilities <code>CapsLeft</code> and <code>B</code> with capabilities <code>CapsRight</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Laws for type constructors with two parameters. <code>ZLawsF2.Divariant[CapsF, CapsLeft, CapsRight, R]</code> describes a set of laws that a type <code>F[A, B]</code>, contravariant in <code>A</code> and covariant in <code>B</code> (such as <code>Function1</code>), with capabilities <code>CapsF</code> is expected to satisfy for types <code>A</code> with capabilities <code>CapsLeft</code> and <code>B</code> with capabilities <code>CapsRight</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L24" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L34" target="_blank">ZLawsF2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1240,13 +1557,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZLawful</code> whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZLawful</code> whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L87" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L142" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1268,13 +1590,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZLawful2</code> whose laws need no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZLawful2</code> whose laws need no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L88" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L147" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1296,13 +1623,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A set of <code>ZLaws</code> that needs no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A set of <code>ZLaws</code> that needs no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L89" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L152" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1324,13 +1656,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A set of <code>ZLaws2</code> that needs no environment (<code>R = Any</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A set of <code>ZLaws2</code> that needs no environment (<code>R = Any</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L90" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L157" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1368,17 +1705,57 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks that all values generated by a the specified generator satisfy the expected behavior of the lawful instance.</p>
+             <p>Checks that values generated by the specified generator satisfy the laws of the lawful instance, using the <code>Caps[A]</code> instance in implicit scope. It runs <code>lawful.laws.run(gen)</code>: with laws built from the <code>ZLaws</code> constructors, each law checks its own samples (200 by default) and stops at its first failing sample. The effect does not fail; a failed law gives a failed <code>TestResult</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks that all values generated by a the specified generator satisfy the expected behavior of the lawful instance.</p>
+              <p>Checks that values generated by the specified generator satisfy the laws of the lawful instance, using the <code>Caps[A]</code> instance in implicit scope. It runs <code>lawful.laws.run(gen)</code>: with laws built from the <code>ZLaws</code> constructors, each law checks its own samples (200 by default) and stops at its first failing sample. The effect does not fail; a failed law gives a failed <code>TestResult</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.laws._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Combine[A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def combine(a1: A, a2: A): A
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>object Combine extends Lawful[Combine] {
+</span><span line-number="9" class=""><span class="tooltip-container"></span> val associativity: Laws.Law3[Combine] =
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   new Laws.Law3[Combine]("associativity") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     def apply[A: Combine](a1: A, a2: A, a3: A): TestResult = {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>       val c = implicitly[Combine[A]]
+</span><span line-number="13" class=""><span class="tooltip-container"></span>       assertTrue(c.combine(c.combine(a1, a2), a3) == c.combine(a1, c.combine(a2, a3)))
+</span><span line-number="14" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="16" class=""><span class="tooltip-container"></span>
+</span><span line-number="17" class=""><span class="tooltip-container"></span> val laws: Laws[Combine] = associativity
+</span><span line-number="18" class=""><span class="tooltip-container"></span>}
+</span><span line-number="19" class=""><span class="tooltip-container"></span>
+</span><span line-number="20" class=""><span class="tooltip-container"></span>implicit val intSum: Combine[Int] = new Combine[Int] {
+</span><span line-number="21" class=""><span class="tooltip-container"></span> def combine(a1: Int, a2: Int): Int = a1 + a2
+</span><span line-number="22" class=""><span class="tooltip-container"></span>}
+</span><span line-number="23" class=""><span class="tooltip-container"></span>
+</span><span line-number="24" class=""><span class="tooltip-container"></span>object CombineSpec extends ZIOSpecDefault {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def spec = test("integer addition is associative") {
+</span><span line-number="26" class=""><span class="tooltip-container"></span>   checkAllLaws(Combine)(Gen.int)
+</span><span line-number="27" class=""><span class="tooltip-container"></span> }
+</span><span line-number="28" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/package.scala#L169" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/package.scala#L476" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

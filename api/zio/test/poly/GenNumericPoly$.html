@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors of <a href="GenNumericPoly">GenNumericPoly</a> instances for <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code> and <code>Long</code> (its <code>short</code> also gives <code>Long</code> values), and <code>genNumericPoly</code>, a generator that picks among them.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GenNumericPoly">trait</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L32" target="_blank">GenNumericPoly.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L65" target="_blank">GenNumericPoly.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,17 +119,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs an instance of <code>GenIntegralPoly</code> using the specified <code>Gen</code> and <code>Numeric</code> instances, existentially hiding the underlying type.</p>
+             <p>Constructs an instance of <code>GenNumericPoly</code> using the specified <code>Gen</code> and <code>Numeric</code> instances, existentially hiding the underlying type.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs an instance of <code>GenIntegralPoly</code> using the specified <code>Gen</code> and <code>Numeric</code> instances, existentially hiding the underlying type.</p>
+              <p>Constructs an instance of <code>GenNumericPoly</code> using the specified <code>Gen</code> and <code>Numeric</code> instances, existentially hiding the underlying type.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L38" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L71" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,17 +152,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for bytes.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for bytes, using <code>GenIntegralPoly.byte</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for bytes.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for bytes, using <code>GenIntegralPoly.byte</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L48" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L82" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -175,17 +185,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for characters.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for characters, using <code>GenIntegralPoly.char</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for characters.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for characters, using <code>GenIntegralPoly.char</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L55" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L89" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -208,17 +218,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for doubles.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for doubles, using <code>GenFractionalPoly.double</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for doubles.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for doubles, using <code>GenFractionalPoly.double</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L61" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L96" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -241,17 +251,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for floats.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for floats, using <code>GenFractionalPoly.float</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for floats.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for floats, using <code>GenFractionalPoly.float</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L67" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L103" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -274,17 +284,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of polymorphic values constrainted to have a <code>Numeric</code> instance.</p>
+             <p>A generator of polymorphic values constrained to have a <code>Numeric</code> instance. It picks one of <code>byte</code>, <code>char</code>, <code>double</code>, <code>float</code>, <code>int</code>, <code>long</code> and <code>short</code> with equal weight. Since <code>short</code> generates <code>Long</code> values, <code>Long</code> is the value type about twice as often as each of the others.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of polymorphic values constrainted to have a <code>Numeric</code> instance.</p>
+              <p>A generator of polymorphic values constrained to have a <code>Numeric</code> instance. It picks one of <code>byte</code>, <code>char</code>, <code>double</code>, <code>float</code>, <code>int</code>, <code>long</code> and <code>short</code> with equal weight. Since <code>short</code> generates <code>Long</code> values, <code>Long</code> is the value type about twice as often as each of the others.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L74" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L112" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -307,17 +317,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for integers.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for integers, using <code>GenIntegralPoly.int</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for integers.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for integers, using <code>GenIntegralPoly.int</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L88" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L127" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -340,17 +350,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for longs.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for longs, using <code>GenIntegralPoly.long</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for longs.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for longs, using <code>GenIntegralPoly.long</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L94" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L134" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -373,17 +383,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for shorts.</p>
+             <p>Returns a <code>GenNumericPoly</code> whose values are <code>Long</code>s, generated by <code>Gen.long</code> with <code>Numeric.LongIsIntegral</code>: like <code>long</code>, it is built by <code>GenIntegralPoly.long</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Numeric</code> exist for shorts.</p>
+              <p>Returns a <code>GenNumericPoly</code> whose values are <code>Long</code>s, generated by <code>Gen.long</code> with <code>Numeric.LongIsIntegral</code>: like <code>long</code>, it is built by <code>GenIntegralPoly.long</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L100" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L142" target="_blank">GenNumericPoly.scala</a>
               </dd>
              </dl>
             </div>

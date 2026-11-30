@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates traces of type <code>Type</code> and reads their parts. Its only instance is <code>Tracer.instance</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L42" target="_blank">Tracer.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L65" target="_blank">Tracer.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -99,13 +101,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The type of the traces that this <code>Tracer</code> creates.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The type of the traces that this <code>Tracer</code> creates.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L43" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L68" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,13 +149,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates the trace <code>location(file:line)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates the trace <code>location(file:line)</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L47" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L85" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -170,13 +182,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Extracts the location, file and line of a trace. Returns <code>None</code> for the empty trace and for a value that is not of the form <code>location(file:line)</code> with a positive line.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Extracts the location, file and line of a trace. Returns <code>None</code> for the empty trace and for a value that is not of the form <code>location(file:line)</code> with a positive line.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L45" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L81" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -206,13 +223,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The empty trace, which carries no location. On Scala 2 its type is <code>Type with Tracer.Traced</code>; on Scala 3 it is <code>Type</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The empty trace, which carries no location. On Scala 2 its type is <code>Type with Tracer.Traced</code>; on Scala 3 it is <code>Type</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L44" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L74" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>

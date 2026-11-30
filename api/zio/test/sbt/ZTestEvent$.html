@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Converts ZIO Test execution events to sbt events.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L22" target="_blank">ZTestEvent.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L57" target="_blank">ZTestEvent.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,7 +137,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,7 +174,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -209,13 +211,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts a runtime failure that isn't the result of one test (for example, a suite whose effect dies) to an sbt event with <code>Status.Failure</code>, the first selector of <code>taskDef</code>, and the <code>TestAnnotation.timing</code> annotation of <code>failure</code> in milliseconds as its duration. The event carries the defect when the cause of <code>failure</code> contains one (<code>Cause.dieOption</code>), and no throwable otherwise. Throws a <code>java.util.NoSuchElementException</code> when <code>taskDef</code> has no selectors.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts a runtime failure that isn't the result of one test (for example, a suite whose effect dies) to an sbt event with <code>Status.Failure</code>, the first selector of <code>taskDef</code>, and the <code>TestAnnotation.timing</code> annotation of <code>failure</code> in milliseconds as its duration. The event carries the defect when the cause of <code>failure</code> contains one (<code>Cause.dieOption</code>), and no throwable otherwise. Throws a <code>java.util.NoSuchElementException</code> when <code>taskDef</code> has no selectors.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L52" target="_blank">ZTestEvent.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L107" target="_blank">ZTestEvent.scala</a>
               </dd>
              </dl>
             </div>
@@ -237,13 +244,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts the result of one test to an sbt event for the spec that <code>taskDef</code> names: <code>Status.Success</code> for a passed test, <code>Status.Ignored</code> for an ignored test and <code>Status.Failure</code> for a failed test. The selector is a <code>TestSelector</code> whose name is the labels of the test, outermost first, joined with <code>" - "</code> (for example <code>outer - inner - my test</code>), and the duration is the run time recorded in <code>test</code>. The event of a failed test carries an <code>Exception</code> whose message is the result rendered by <code>renderer</code>, including the cause of the failure; the <code>Exception</code> itself has no cause.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts the result of one test to an sbt event for the spec that <code>taskDef</code> names: <code>Status.Success</code> for a passed test, <code>Status.Ignored</code> for an ignored test and <code>Status.Failure</code> for a failed test. The selector is a <code>TestSelector</code> whose name is the labels of the test, outermost first, joined with <code>" - "</code> (for example <code>outer - inner - my test</code>), and the duration is the run time recorded in <code>test</code>. The event of a failed test carries an <code>Exception</code> whose message is the result rendered by <code>renderer</code>, including the cause of the failure; the <code>Exception</code> itself has no cause.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L23" target="_blank">ZTestEvent.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/ZTestEvent.scala#L69" target="_blank">ZTestEvent.scala</a>
               </dd>
              </dl>
             </div>

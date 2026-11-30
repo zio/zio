@@ -44,13 +44,45 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors and combinators for <code>STM</code> transactions, which need no environment. Each member forwards to the <a href="stm/ZSTM">ZSTM</a> member of the same name. <code>ZSTM</code> also has the members that read the environment (<code>environment</code>, <code>service</code> and others), <code>acquireReleaseWith</code>, <code>collect</code>, <code>interrupt</code> and <code>interruptAs</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors and combinators for <code>STM</code> transactions, which need no environment. Each member forwards to the <a href="stm/ZSTM">ZSTM</a> member of the same name. <code>ZSTM</code> also has the members that read the environment (<code>environment</code>, <code>service</code> and others), <code>acquireReleaseWith</code>, <code>collect</code>, <code>interrupt</code> and <code>interruptAs</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def transfer(
+</span><span line-number="4" class=""><span class="tooltip-container"></span> from: TRef[Long],
+</span><span line-number="5" class=""><span class="tooltip-container"></span> to: TRef[Long],
+</span><span line-number="6" class=""><span class="tooltip-container"></span> amount: Long
+</span><span line-number="7" class=""><span class="tooltip-container"></span>): IO[String, Long] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> STM.atomically {
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   for {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     balance  &amp;lt;- from.get
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     _        &amp;lt;- STM.when(balance &amp;lt; amount)(STM.fail("Not enough money"))
+</span><span line-number="12" class=""><span class="tooltip-container"></span>     _        &amp;lt;- from.update(_ - amount)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>     received &amp;lt;- to.updateAndGet(_ + amount)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   } yield received
+</span><span line-number="15" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/">Software Transactional Memory</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L24" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L52" target="_blank">STM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -96,8 +128,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TArray">TArray</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TArray">TArray</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -106,7 +143,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L412" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L438" target="_blank">TArray.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -153,21 +190,29 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Wraps array of <a href="stm/TRef">TRef</a> and adds methods for convenience.</p>
+             <p>A <code>TArray</code> is a fixed-size array whose elements are read and changed inside STM transactions. Each element lives in its own <a href="stm/TRef">TRef</a>, so transactions that read and change only different indexes do not conflict.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Wraps array of <a href="stm/TRef">TRef</a> and adds methods for convenience.</p>
+              <p>A <code>TArray</code> is a fixed-size array whose elements are read and changed inside STM transactions. Each element lives in its own <a href="stm/TRef">TRef</a>, so transactions that read and change only different indexes do not conflict.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tarray/">TArray</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TArray$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L25" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L30" target="_blank">TArray.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -205,17 +250,18 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A transactional queue that can only be dequeued.</p>
+             <p>The read side of a transactional queue: a <a href="stm/TQueue">TQueue</a>, or a subscription returned by <a href="stm/THub#subscribe-0">THub#subscribe</a>. Its operations, apart from <code>capacity</code>, are STM transactions, so takes compose with other transactional operations and commit together.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A transactional queue that can only be dequeued.</p>
+              <p>The read side of a transactional queue: a <a href="stm/TQueue">TQueue</a>, or a subscription returned by <a href="stm/THub#subscribe-0">THub#subscribe</a>. Its operations, apart from <code>capacity</code>, are STM transactions, so takes compose with other transactional operations and commit together.</p>
+              <p>Operations that wait for values (<code>take</code>, <code>peek</code>, <code>takeN</code>, <code>takeBetween</code>, <code>seek</code>) retry the transaction: the fiber suspends until the queue changes, then runs the transaction again. After the queue is shut down, <code>capacity</code>, <code>isShutdown</code>, <code>awaitShutdown</code> and <code>shutdown</code> still work, and the other operations interrupt the fiber that runs them, except <code>takeBetween</code> with <code>max</code> less than <code>min</code>, which succeeds with an empty chunk.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L24" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L34" target="_blank">TDequeue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -256,17 +302,18 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A transactional queue that can only be enqueued.</p>
+             <p>The write side of a transactional queue: a <a href="stm/TQueue">TQueue</a> or a <a href="stm/THub">THub</a>. Its operations, apart from <code>capacity</code>, are STM transactions, so offers compose with other transactional operations and commit together.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A transactional queue that can only be enqueued.</p>
+              <p>The write side of a transactional queue: a <a href="stm/TQueue">TQueue</a> or a <a href="stm/THub">THub</a>. Its operations, apart from <code>capacity</code>, are STM transactions, so offers compose with other transactional operations and commit together.</p>
+              <p>What an offer does when the queue is full depends on how the queue was created: a bounded queue retries the transaction, so the fiber suspends until there is room; a dropping queue discards the new value; a sliding queue discards the oldest value. After the queue is shut down, <code>capacity</code>, <code>isShutdown</code>, <code>awaitShutdown</code> and <code>shutdown</code> still work, and the other operations interrupt the fiber that runs them, except <code>offerAll</code> of an empty collection on a <a href="stm/THub">THub</a>, which succeeds with <code>true</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L24" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L34" target="_blank">TEnqueue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -307,21 +354,48 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>THub</code> is a transactional message hub. Publishers can publish messages to the hub and subscribers can subscribe to take messages from the hub.</p>
+             <p>A <code>THub</code> is a transactional message hub. Publishers publish messages to the hub, and subscribers subscribe to take messages from it; a subscription only sees messages published after it subscribed. It works like <code>Hub</code>, but its operations are STM transactions, so publishing and taking can be combined with other transactional operations and commit together.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>THub</code> is a transactional message hub. Publishers can publish messages to the hub and subscribers can subscribe to take messages from the hub.</p>
+              <p>A <code>THub</code> is a transactional message hub. Publishers publish messages to the hub, and subscribers subscribe to take messages from it; a subscription only sees messages published after it subscribed. It works like <code>Hub</code>, but its operations are STM transactions, so publishing and taking can be combined with other transactional operations and commit together.</p>
+              <p>A subscription is a <a href="stm/TDequeue">TDequeue</a>. What <code>publish</code> does when the hub is full depends on the constructor: <code>bounded</code> waits for room, <code>dropping</code> discards the new message, and <code>sliding</code> discards the oldest message.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Chunk[String], Chunk[String])] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZIO.scoped {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   for {
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     hub        &amp;lt;- THub.bounded[String](8).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>     first      &amp;lt;- hub.subscribeScoped
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     second     &amp;lt;- hub.subscribeScoped
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     _          &amp;lt;- hub.publishAll(List("a", "b")).commit
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     fromFirst  &amp;lt;- first.takeAll.commit
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     fromSecond &amp;lt;- second.takeAll.commit
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   } yield (fromFirst, fromSecond)
+</span><span line-number="13" class=""><span class="tooltip-container"></span> }
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// (Chunk(a,b),Chunk(a,b))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/thub/">THub</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/THub$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L26" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L53" target="_blank">THub.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -364,8 +438,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/THub">THub</a>: <code>bounded</code>, <code>dropping</code>, <code>sliding</code> and <code>unbounded</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/THub">THub</a>: <code>bounded</code>, <code>dropping</code>, <code>sliding</code> and <code>unbounded</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -374,7 +453,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L78" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L122" target="_blank">THub.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -421,21 +500,39 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transactional map implemented on top of <a href="stm/TRef">TRef</a> and <a href="stm/TArray">TArray</a>. Resolves conflicts via chaining.</p>
+             <p>A <code>TMap</code> is a mutable hash map that is read and changed inside STM transactions. It keeps its bindings in a <a href="stm/TArray">TArray</a> of buckets held in a <a href="stm/TRef">TRef</a>, and keys whose hashes fall in the same bucket share a list in that bucket. Keys are compared with <code>==</code> and hashed with <code>hashCode</code>. Methods that visit several bindings (<code>fold</code>, <code>foreach</code>, <code>toList</code>, <code>find</code>, <code>takeFirst</code>, ...) visit them in an unspecified order.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transactional map implemented on top of <a href="stm/TRef">TRef</a> and <a href="stm/TArray">TArray</a>. Resolves conflicts via chaining.</p>
+              <p>A <code>TMap</code> is a mutable hash map that is read and changed inside STM transactions. It keeps its bindings in a <a href="stm/TArray">TArray</a> of buckets held in a <a href="stm/TRef">TRef</a>, and keys whose hashes fall in the same bucket share a list in that bucket. Keys are compared with <code>==</code> and hashed with <code>hashCode</code>. Methods that visit several bindings (<code>fold</code>, <code>foreach</code>, <code>toList</code>, <code>find</code>, <code>takeFirst</code>, ...) visit them in an unspecified order.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val wordCounts: UIO[Map[String, Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> (for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   counts  counts.merge(w, 1)(_ + _))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   result  2, b -&gt; 1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tmap/">TMap</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TMap$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L28" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L47" target="_blank">TMap.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -472,8 +569,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TMap">TMap</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TMap">TMap</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -482,7 +584,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L661" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L706" target="_blank">TMap.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -529,21 +631,42 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TPriorityQueue</code> contains values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <code>TQueue</code>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. The ordering that elements with the same priority will be taken from the queue is not guaranteed.</p>
+             <p>A <code>TPriorityQueue</code> is a transactional, unbounded queue of values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <a href="stm/TQueue">TQueue</a>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. Values that compare as equal are not guaranteed to be taken in the order they were offered.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TPriorityQueue</code> contains values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <code>TQueue</code>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. The ordering that elements with the same priority will be taken from the queue is not guaranteed.</p>
+              <p>A <code>TPriorityQueue</code> is a transactional, unbounded queue of values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <a href="stm/TQueue">TQueue</a>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. Values that compare as equal are not guaranteed to be taken in the order they were offered.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Chunk
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val sorted: USTM[Chunk[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   queue  &amp;lt;- TPriorityQueue.empty[Int]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _      &amp;lt;- queue.offerAll(List(2, 4, 6, 3, 5, 6))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   values &amp;lt;- queue.takeAll
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield values
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(2,3,4,5,6,6)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tpriorityqueue/">TPriorityQueue</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TPriorityQueue$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L31" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L46" target="_blank">TPriorityQueue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -580,8 +703,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TPriorityQueue">TPriorityQueue</a>. Each takes the <code>Ordering</code> that decides the priority of the values.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TPriorityQueue">TPriorityQueue</a>. Each takes the <code>Ordering</code> that decides the priority of the values.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -590,7 +718,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L197" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L222" target="_blank">TPriorityQueue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -636,8 +764,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TPromise">TPromise</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TPromise">TPromise</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -646,7 +779,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L44" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L97" target="_blank">TPromise.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -692,17 +825,51 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>TPromise</code> is a promise that is completed inside STM transactions. It starts empty and is completed once, with a success of type <code>A</code> or a failure of type <code>E</code>. A transaction that awaits an empty promise retries, so the fiber waits until another transaction completes the promise.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>TPromise</code> is a promise that is completed inside STM transactions. It starts empty and is completed once, with a success of type <code>A</code> or a failure of type <code>E</code>. A transaction that awaits an empty promise retries, so the fiber waits until another transaction completes the promise.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val answer: IO[String, Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   promise &amp;lt;- TPromise.make[String, Int].commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   fiber   &amp;lt;- promise.await.commit.fork
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   _       &amp;lt;- promise.succeed(42).commit
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   result  &amp;lt;- fiber.join
+</span><span line-number="9" class=""><span class="tooltip-container"></span> } yield result
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// 42
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">ref</dt>
+              <dd class="body-medium">
+               <p>the <code>TRef</code> that holds the result: <code>None</code> until the promise is completed, then <code>Some(Right(a))</code> for a success or <code>Some(Left(e))</code> for a failure</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tpromise/">TPromise</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TPromise$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L22" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L48" target="_blank">TPromise.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -740,21 +907,44 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TQueue</code> is a transactional queue. Offerors can offer values to the queue and takers can take values from the queue.</p>
+             <p>A <code>TQueue</code> is a transactional first-in, first-out queue. Its operations are STM transactions, so an offer or a take can be combined with changes to other transactional data structures and commit together. Use it instead of <code>Queue</code> when queue operations are part of a larger transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TQueue</code> is a transactional queue. Offerors can offer values to the queue and takers can take values from the queue.</p>
+              <p>A <code>TQueue</code> is a transactional first-in, first-out queue. Its operations are STM transactions, so an offer or a take can be combined with changes to other transactional data structures and commit together. Use it instead of <code>Queue</code> when queue operations are part of a larger transaction.</p>
+              <p>A take on an empty queue retries the transaction, so the fiber suspends until a value arrives. What an offer does on a full queue depends on the constructor: <code>bounded</code> waits for room, <code>dropping</code> discards the new value, and <code>sliding</code> discards the oldest value.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Int, Chunk[Int])] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   queue &amp;lt;- TQueue.bounded[Int](4).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _     &amp;lt;- queue.offerAll(List(1, 2, 3)).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   first &amp;lt;- queue.take.commit
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   rest  &amp;lt;- queue.takeAll.commit
+</span><span line-number="9" class=""><span class="tooltip-container"></span> } yield (first, rest)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// (1,Chunk(2,3))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tqueue/">TQueue</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TQueue$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L28" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L51" target="_blank">TQueue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -800,8 +990,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TQueue">TQueue</a>: <code>bounded</code>, <code>dropping</code>, <code>sliding</code> and <code>unbounded</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TQueue">TQueue</a>: <code>bounded</code>, <code>dropping</code>, <code>sliding</code> and <code>unbounded</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -810,7 +1005,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L52" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L79" target="_blank">TQueue.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -856,8 +1051,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The layers that provide a <a href="stm/TRandom">TRandom</a> service, and accessors that call the <code>TRandom</code> service in the environment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The layers that provide a <a href="stm/TRandom">TRandom</a> service, and accessors that call the <code>TRandom</code> service in the environment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -866,7 +1066,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L45" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L148" target="_blank">TRandom.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -915,17 +1115,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A pseudo-random number generator whose operations are transactions, so they can be combined with other <code>STM</code> operations and committed together. The generator keeps its seed in a <a href="stm/TRef">TRef</a>. When a transaction that drew a value fails or retries, the seed keeps its old value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A pseudo-random number generator whose operations are transactions, so they can be combined with other <code>STM</code> operations and committed together. The generator keeps its seed in a <a href="stm/TRef">TRef</a>. When a transaction that drew a value fails or retries, the seed keeps its old value.</p>
+              <p><code>TRandom</code> is not part of the default ZIO environment: provide it with <code>TRandom.live</code>. The accessors on the companion object, such as <code>TRandom.nextInt</code>, call the <code>TRandom</code> service in the environment.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val roll: UIO[Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> TRandom.nextIntBetween(1, 7).commit.provide(TRandom.live)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/trandom/">TRandom</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TRandom$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L23" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L43" target="_blank">TRandom.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -962,8 +1184,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TReentrantLock">TReentrantLock</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TReentrantLock">TReentrantLock</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -972,7 +1199,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L188" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L233" target="_blank">TReentrantLock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1019,23 +1246,47 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. Read locks may be upgraded into write locks. A fiber that has a write lock may acquire other write locks or read locks.</p>
+             <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. A fiber's read lock is upgraded into a write lock when it acquires a write lock while no other fiber holds a read lock; when two readers both try to upgrade, they wait for each other and neither upgrade completes. A fiber that has a write lock may acquire other write locks or read locks.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. Read locks may be upgraded into write locks. A fiber that has a write lock may acquire other write locks or read locks.</p>
+              <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. A fiber's read lock is upgraded into a write lock when it acquires a write lock while no other fiber holds a read lock; when two readers both try to upgrade, they wait for each other and neither upgrade completes. A fiber that has a write lock may acquire other write locks or read locks.</p>
+              <p>Locks belong to the fiber that commits the acquiring transaction, so release them on that same fiber. A fiber forked while its parent holds a lock does not share it, and operators that run an effect on another fiber, such as <code>timeout</code>, acquire the lock for that other fiber.</p>
               <p>The two primary methods of this structure are <code>readLock</code>, which acquires a read lock in a scoped context, and <code>writeLock</code>, which acquires a write lock in a scoped context.</p>
-              <p>Although located in the STM package, there is no need for locks within STM transactions. However, this lock can be quite useful in effectful code, to provide consistent read/write access to mutable state; and being in STM allows this structure to be composed into more complicated concurrent structures that are consumed from effectful code.</p>
+              <p>Although located in the STM package, there is no need for locks within STM transactions. However, this lock can be useful in effectful code, to provide consistent read/write access to mutable state; and being in STM allows this structure to be composed into more complicated concurrent structures that are consumed from effectful code.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Int, Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   lock
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                lock.withWriteLock(counter.update(_ + 1))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>              }
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   readers  lock.readLock)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   total   &amp;lt;- counter.get
+</span><span line-number="10" class=""><span class="tooltip-container"></span> } yield (readers, total)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// (2,10)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/treentrantlock/">TReentrantLock</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TReentrantLock$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L39" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L66" target="_blank">TReentrantLock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1073,22 +1324,42 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TRef</code> is a purely functional description of a mutable reference that can be modified as part of a transactional effect. The fundamental operations of a <code>TRef</code> are <code>set</code> and <code>get</code>. <code>set</code> transactionally sets the reference to a new value. <code>get</code> gets the current value of the reference.</p>
+             <p>A <code>TRef</code> is a mutable reference that is read and changed inside STM transactions. <code>get</code> reads the value, and <code>set</code>, <code>update</code> and <code>modify</code> change it. Other fibers see the changes when the transaction commits; a transaction that fails, dies or retries leaves the <code>TRef</code> unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TRef</code> is a purely functional description of a mutable reference that can be modified as part of a transactional effect. The fundamental operations of a <code>TRef</code> are <code>set</code> and <code>get</code>. <code>set</code> transactionally sets the reference to a new value. <code>get</code> gets the current value of the reference.</p>
-              <p>NOTE: While <code>TRef</code> provides the transactional equivalent of a mutable reference, the value inside the <code>TRef</code> should be immutable. For performance reasons <code>TRef</code> is implemented in terms of compare and swap operations rather than synchronization. These operations are not safe for mutable values that do not support concurrent access.</p>
+              <p>A <code>TRef</code> is a mutable reference that is read and changed inside STM transactions. <code>get</code> reads the value, and <code>set</code>, <code>update</code> and <code>modify</code> change it. Other fibers see the changes when the transaction commits; a transaction that fails, dies or retries leaves the <code>TRef</code> unchanged.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val balances: UIO[(Int, Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   from  to.update(_ + 30)).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   both &amp;lt;- from.get.zip(to.get).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield both
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// (70,30)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+              <p>The value inside a <code>TRef</code> should be immutable. A transaction that fails, dies or retries restores the old value of the <code>TRef</code>, but it does not undo in-place changes to a mutable object (an <code>ArrayBuffer</code>, for example) held in it, and a transaction that runs again makes those changes again.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tref/">TRef</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TRef$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L37" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L52" target="_blank">TRef.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1137,8 +1408,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TRef">TRef</a>, and the <code>Ordering</code> the STM runtime uses to sort the <code>TRef</code>s of a transaction.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TRef">TRef</a>, and the <code>Ordering</code> the STM runtime uses to sort the <code>TRef</code>s of a transaction.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1147,7 +1423,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L167" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L196" target="_blank">TRef.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1194,23 +1470,44 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. Because of the extremely high performance of ZIO's implementation of software transactional memory <code>TSemaphore</code> can support both controlling access to some resource on a standalone basis as well as composing with other STM data structures to solve more advanced concurrency problems.</p>
+             <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. It holds a number of permits, and its <code>acquire</code> and <code>release</code> operations are STM transactions. It can control access to a resource on its own, or be combined with other STM data structures in one transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. Because of the extremely high performance of ZIO's implementation of software transactional memory <code>TSemaphore</code> can support both controlling access to some resource on a standalone basis as well as composing with other STM data structures to solve more advanced concurrency problems.</p>
-              <p>For basic use cases, the most idiomatic way to work with a semaphore is to use the <code>withPermit</code> operator, which acquires a permit before executing some <code>ZIO</code> effect and release the permit immediately afterward. The permit is guaranteed to be released immediately after the effect completes execution, whether by success, failure, or interruption. Attempting to acquire a permit when a sufficient number of permits are not available will semantically block until permits become available without blocking any underlying operating system threads. If you want to acquire more than one permit at a time you can use <code>withPermits</code>, which allows specifying a number of permits to acquire. You can also use <code>withPermitScoped</code> or <code>withPermitsScoped</code> to acquire and release permits within the context of a scoped effect for composing with other resources.</p>
-              <p>For more advanced concurrency problems you can use the <code>acquire</code> and <code>release</code> operators directly, or their variants <code>acquireN</code> and <code>releaseN</code>, all of which return STM transactions. Thus, they can be composed to form larger STM transactions, for example acquiring permits from two different semaphores transactionally and later releasing them transactionally to safely synchronize on access to two different mutable variables.</p>
+              <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. It holds a number of permits, and its <code>acquire</code> and <code>release</code> operations are STM transactions. It can control access to a resource on its own, or be combined with other STM data structures in one transaction.</p>
+              <p>For basic use cases, use <code>withPermit</code>, which acquires a permit before running a <code>ZIO</code> effect and releases it after the effect completes, whether by success, failure, or interruption. When not enough permits are available, the acquiring transaction retries, so the fiber suspends until permits are released, without blocking an operating system thread; the wait can be interrupted. <code>withPermits</code> acquires several permits at a time, and <code>withPermitScoped</code> and <code>withPermitsScoped</code> release the permits when a scope closes.</p>
+              <p>For more advanced concurrency problems, use <code>acquire</code> and <code>release</code>, or <code>acquireN</code> and <code>releaseN</code>, directly. They return STM transactions, so they can be composed into larger transactions, for example to acquire permits from two semaphores in one transaction: if either semaphore lacks permits, neither is changed and the transaction retries.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Long, Long)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   left    right.acquire).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   during  right.release).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   _      &amp;lt;- right.withPermit(ZIO.succeed("work"))
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield during
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// (0,1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tsemaphore/">TSemaphore</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TSemaphore$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L49" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L61" target="_blank">TSemaphore.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1250,8 +1547,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TSemaphore">TSemaphore</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TSemaphore">TSemaphore</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1260,7 +1562,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L221" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L247" target="_blank">TSemaphore.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1306,8 +1608,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stm/TSet">TSet</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stm/TSet">TSet</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1316,7 +1623,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSet.scala#L176" target="_blank">TSet.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSet.scala#L203" target="_blank">TSet.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1363,21 +1670,29 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transactional set implemented on top of <a href="stm/TMap">TMap</a>.</p>
+             <p>A <code>TSet</code> is a mutable set that is read and changed inside STM transactions. It is a <a href="stm/TMap">TMap</a> from the elements to <code>Unit</code>, so elements are compared with <code>==</code> and hashed with <code>hashCode</code>, and methods that visit several elements do so in an unspecified order.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transactional set implemented on top of <a href="stm/TMap">TMap</a>.</p>
+              <p>A <code>TSet</code> is a mutable set that is read and changed inside STM transactions. It is a <a href="stm/TMap">TMap</a> from the elements to <code>Unit</code>, so elements are compared with <code>==</code> and hashed with <code>hashCode</code>, and methods that visit several elements do so in an unspecified order.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/tset/">TSet</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/TSet$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSet.scala#L24" target="_blank">TSet.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSet.scala#L30" target="_blank">TSet.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1414,17 +1729,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors and combinators for <a href="stm/ZSTM">ZSTM</a> transactions: lifting values, errors and defects into a transaction, retrying, running transactions over collections, reading the environment, and committing a transaction with <code>atomically</code>. <code>STM</code> has versions of most of them with an <code>Any</code> environment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors and combinators for <a href="stm/ZSTM">ZSTM</a> transactions: lifting values, errors and defects into a transaction, retrying, running transactions over collections, reading the environment, and committing a transaction with <code>atomically</code>. <code>STM</code> has versions of most of them with an <code>Any</code> environment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/">Software Transactional Memory</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/ZSTM">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L875" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L968" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1477,46 +1805,57 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>STM[E, A]</code> represents an effect that can be performed transactionally, resulting in a failure <code>E</code> or a value <code>A</code>.</p>
+             <p>A <code>ZSTM[R, E, A]</code> is a transaction: a description of reads and writes of transactional values such as <a href="stm/TRef">TRef</a> that needs an environment <code>R</code>, and that fails with an <code>E</code>, succeeds with an <code>A</code>, or retries. <code>STM[E, A]</code>, <code>USTM[A]</code> and the other aliases in the <code>zio.stm</code> package fix some of the type parameters.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>STM[E, A]</code> represents an effect that can be performed transactionally, resulting in a failure <code>E</code> or a value <code>A</code>.</p>
+              <p>A <code>ZSTM[R, E, A]</code> is a transaction: a description of reads and writes of transactional values such as <a href="stm/TRef">TRef</a> that needs an environment <code>R</code>, and that fails with an <code>E</code>, succeeds with an <code>A</code>, or retries. <code>STM[E, A]</code>, <code>USTM[A]</code> and the other aliases in the <code>zio.stm</code> package fix some of the type parameters.</p>
+              <p>Nothing runs until the transaction is committed with <code>commit</code> or <code>STM.atomically</code>, which turn it into a <code>ZIO</code>. What a successful transaction commits becomes visible to other transactions together: they see all of it or none of it. A transaction that fails or dies commits none of its writes. When another transaction changes a <code>TRef</code> that this one has read before this one commits, this one runs again, so code inside <code>STM.succeed</code> can run more than once.</p>
+              <p><code>STM.retry</code>, and the operators built on it such as <code>STM.check</code>, <code>retryUntil</code> and <code>retryWhile</code>, abandon the current run. The fiber that commits the transaction then waits, without holding a thread, until one of the <code>TRef</code>s the transaction has read changes, and runs the transaction again. <code>orTry</code> and <code>orElse</code> run an alternative instead of waiting.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def transfer(receiver: TRef[Int],
-</span><span line-number="2" class=""><span class="tooltip-container"></span>             sender: TRef[Int], much: Int): UIO[Int] =
-</span><span line-number="3" class=""><span class="tooltip-container"></span> STM.atomically {
-</span><span line-number="4" class=""><span class="tooltip-container"></span>   for {
-</span><span line-number="5" class=""><span class="tooltip-container"></span>     balance = much)
-</span><span line-number="6" class=""><span class="tooltip-container"></span>     _       &amp;lt;- receiver.update(_ + much)
-</span><span line-number="7" class=""><span class="tooltip-container"></span>     _       &amp;lt;- sender.update(_ - much)
-</span><span line-number="8" class=""><span class="tooltip-container"></span>     newAmnt &amp;lt;- receiver.get
-</span><span line-number="9" class=""><span class="tooltip-container"></span>   } yield newAmnt
-</span><span line-number="10" class=""><span class="tooltip-container"></span> }
-</span><span line-number="11" class=""><span class="tooltip-container"></span>
-</span><span line-number="12" class=""><span class="tooltip-container"></span> val action: UIO[Int] =
-</span><span line-number="13" class=""><span class="tooltip-container"></span>   for {
-</span><span line-number="14" class=""><span class="tooltip-container"></span>     t &amp;lt;- STM.atomically(TRef.make(0).zip(TRef.make(20000)))
-</span><span line-number="15" class=""><span class="tooltip-container"></span>     (receiver, sender) = t
-</span><span line-number="16" class=""><span class="tooltip-container"></span>     balance &amp;lt;- transfer(receiver, sender, 1000)
-</span><span line-number="17" class=""><span class="tooltip-container"></span>   } yield balance
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def transfer(from: TRef[Int], to: TRef[Int], amount: Int): USTM[Unit] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   balance = amount)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _       &amp;lt;- from.update(_ - amount)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   _       &amp;lt;- to.update(_ + amount)
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield ()
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val balances: UIO[(Int, Int)] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   alice &amp;lt;- TRef.make(100).commit
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   bob   &amp;lt;- TRef.make(0).commit
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   _     &amp;lt;- transfer(alice, bob, 30).commit
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   a     &amp;lt;- alice.get.commit
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   b     &amp;lt;- bob.get.commit
+</span><span line-number="17" class=""><span class="tooltip-container"></span> } yield (a, b)
+</span><span line-number="18" class=""><span class="tooltip-container"></span>// (70,30)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
-              <p>Software Transactional Memory is a technique which allows composition of arbitrary atomic operations. It is the software analog of transactions in database systems.</p>
-              <p>The API is lifted directly from the Haskell package Control.Concurrent.STM although the implementation does not resemble the Haskell one at all. <a href="http://hackage.haskell.org/package/stm-2.5.0.0/docs/Control-Concurrent-STM.html">http://hackage.haskell.org/package/stm-2.5.0.0/docs/Control-Concurrent-STM.html</a></p>
+              <p>When <code>from</code> holds less than <code>amount</code>, <code>transfer(...).commit</code> waits until another fiber adds enough to <code>from</code>.</p>
+              <p>The API follows the Haskell package <code>Control.Concurrent.STM</code>; the implementation is different. <a href="http://hackage.haskell.org/package/stm-2.5.0.0/docs/Control-Concurrent-STM.html">http://hackage.haskell.org/package/stm-2.5.0.0/docs/Control-Concurrent-STM.html</a></p>
               <p>STM in Haskell was introduced in: Composable memory transactions, by Tim Harris, Simon Marlow, Simon Peyton Jones, and Maurice Herlihy, in ACM Conference on Principles and Practice of Parallel Programming 2005. <a href="https://www.microsoft.com/en-us/research/publication/composable-memory-transactions/">https://www.microsoft.com/en-us/research/publication/composable-memory-transactions/</a></p>
-              <p>See also: Lock Free Data Structures using STMs in Haskell, by Anthony Discolo, Tim Harris, Simon Marlow, Simon Peyton Jones, Satnam Singh) FLOPS 2006: Eighth International Symposium on Functional and Logic Programming, Fuji Susono, JAPAN, April 2006 <a href="https://www.microsoft.com/en-us/research/publication/lock-free-data-structures-using-stms-in-haskell/">https://www.microsoft.com/en-us/research/publication/lock-free-data-structures-using-stms-in-haskell/</a></p>
+              <p>See also: Lock Free Data Structures using STMs in Haskell, by Anthony Discolo, Tim Harris, Simon Marlow, Simon Peyton Jones and Satnam Singh, FLOPS 2006: Eighth International Symposium on Functional and Logic Programming, Fuji Susono, Japan, April 2006. <a href="https://www.microsoft.com/en-us/research/publication/lock-free-data-structures-using-stms-in-haskell/">https://www.microsoft.com/en-us/research/publication/lock-free-data-structures-using-stms-in-haskell/</a></p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stm/">Software Transactional Memory</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stm/ZSTM$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L72" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L92" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1573,13 +1912,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A transaction that needs an environment <code>R</code> and can fail with a <code>Throwable</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A transaction that needs an environment <code>R</code> and can fail with a <code>Throwable</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/package.scala#L23" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/package.scala#L27" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1601,13 +1945,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A transaction that needs no environment and can fail with an <code>E</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A transaction that needs no environment and can fail with an <code>E</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/package.scala#L25" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/package.scala#L38" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1629,13 +1978,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A transaction that needs no environment and can fail with a <code>Throwable</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A transaction that needs no environment and can fail with a <code>Throwable</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/package.scala#L27" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/package.scala#L48" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1657,13 +2011,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A transaction that needs an environment <code>R</code> and cannot fail with a typed error.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A transaction that needs an environment <code>R</code> and cannot fail with a typed error.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/package.scala#L24" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/package.scala#L33" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1685,13 +2044,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A transaction that needs no environment and cannot fail with a typed error.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A transaction that needs no environment and cannot fail with a typed error.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/package.scala#L26" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/package.scala#L43" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

@@ -12,14 +12,14 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>This package provides helpers to integrate <em>some</em> ScalaCheck primitives to their ZIO equivalents. Currently available helpers:</p>
+  <p>Connects ScalaCheck to ZIO Test. Importing <code>zio.test.scalacheck._</code> adds three extension methods:</p>
   <ul>
-   <li>Converting ScalaCheck Generators to ZIO Generators</li>
-   <li>Asserting a ScalaCheck <code>Prop</code> with ZIO</li>
-   <li>Asserting a ScalaCheck <code>Properties</code> with ZIO</li>
+   <li><code>toGenZIO</code> on a ScalaCheck <code>Gen</code>, which converts it to a ZIO Test <code>zio.test.Gen</code></li>
+   <li><code>assertZIO</code> on a ScalaCheck <code>Prop</code>, which checks it and returns a <code>zio.test.TestResult</code></li>
+   <li><code>assertZIO</code> on ScalaCheck <code>Properties</code>, which checks each property and returns a <code>zio.test.TestResult</code></li>
   </ul>
-  <p><strong>Generators</strong></p>
-  <p>This functionality converts legacy ScalaCheck generators to ZIO Test generators to support upgrading to ZIO Test without having to reimplement existing generators. To use it import this module and then call <code>toGenZIO</code> on any existing ScalaCheck generator. For example:</p>
+  <p>'''Generators'''</p>
+  <p><code>toGenZIO</code> converts existing ScalaCheck generators to ZIO Test generators, so that you can move to ZIO Test without reimplementing them. To use it, import this package and call <code>toGenZIO</code> on a ScalaCheck generator. For example:</p>
   <div class="snippet mono-small-block">
    <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import org.scalacheck.Arbitrary
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
@@ -32,8 +32,8 @@
 </span></code></pre>
    <div class="buttons"></div>
   </div>
-  <p><strong>Asserting ScalaCheck <code>Prop</code> and <code>Properties</code></strong></p>
-  <p>This functionality generates ZIO Assertions from either ScalaCheck <code>Prop</code> or <code>Properties</code>. This helps with integrating other libraries that provide ScalaCheck properties as helpers, i.e. cats-laws.</p>
+  <p>'''Asserting ScalaCheck <code>Prop</code> and <code>Properties</code>'''</p>
+  <p><code>assertZIO</code> checks a ScalaCheck <code>Prop</code> or <code>Properties</code> with ScalaCheck's test runner and returns the outcome as a ZIO Test <code>TestResult</code>. This helps with libraries that provide their checks as ScalaCheck properties, such as cats-laws.</p>
   <p><code>Prop</code> example:</p>
   <div class="snippet mono-small-block">
    <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import org.scalacheck.Prop
@@ -68,10 +68,10 @@
 </span><span line-number="11" class=""><span class="tooltip-container"></span> }
 </span><span line-number="12" class=""><span class="tooltip-container"></span>}
 </span><span line-number="13" class=""><span class="tooltip-container"></span>
-</span><span line-number="14" class=""><span class="tooltip-container"></span>* val resultDefault: TestResult = MyProperties.assertZIO()
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val resultDefault: TestResult = MyProperties.assertZIO()
 </span><span line-number="15" class=""><span class="tooltip-container"></span>
-</span><span line-number="16" class=""><span class="tooltip-container"></span>// Beware that we can't provide a custom name here, it will be
-</span><span line-number="17" class=""><span class="tooltip-container"></span>// taken from the `Properties` name parameter
+</span><span line-number="16" class=""><span class="tooltip-container"></span>// There is no name parameter here: each failing property
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// is reported by its own name
 </span><span line-number="18" class=""><span class="tooltip-container"></span>val resultWithCustomizations: TestResult =
 </span><span line-number="19" class=""><span class="tooltip-container"></span> MyProperties.assertZIO(ScalaCheckParameters.default.withMaxSize(10))
 </span></code></pre>
@@ -80,7 +80,16 @@
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
-  <dl class="attributes"></dl>
+  <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
+  </dl>
  </section>
 </div>
 <section id="members-list">
@@ -117,13 +126,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>toGenZIO</code> to a ScalaCheck <code>Gen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>toGenZIO</code> to a ScalaCheck <code>Gen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L86" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L95" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -160,13 +174,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>assertZIO</code> to a ScalaCheck <code>Prop</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>assertZIO</code> to a ScalaCheck <code>Prop</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L101" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L119" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -203,13 +222,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>assertZIO</code> to ScalaCheck <code>Properties</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>assertZIO</code> to ScalaCheck <code>Properties</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L113" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L142" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -261,13 +285,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>toGenZIO</code> to a ScalaCheck <code>Gen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>toGenZIO</code> to a ScalaCheck <code>Gen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L86" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L95" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -289,13 +318,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>assertZIO</code> to a ScalaCheck <code>Prop</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>assertZIO</code> to a ScalaCheck <code>Prop</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L101" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L119" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -317,13 +351,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>assertZIO</code> to ScalaCheck <code>Properties</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>assertZIO</code> to ScalaCheck <code>Properties</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L113" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L142" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

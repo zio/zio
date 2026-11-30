@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Holds <a href="TracingImplicits$#disableAutoTrace-0">TracingImplicits.disableAutoTrace</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala/zio/stacktracer/TracingImplicits.scala#L3" target="_blank">TracingImplicits.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala/zio/stacktracer/TracingImplicits.scala#L4" target="_blank">TracingImplicits.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,19 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Turns off automatic trace generation where it is imported. With <code>import zio.stacktracer.TracingImplicits.disableAutoTrace</code> in scope, a call that needs an implicit <code>zio.Trace</code> and finds none in scope no longer gets one generated from its source position: it fails to compile. Pass the trace through an implicit <code>Trace</code> parameter, or call <code>zio.internal.stacktracer.Tracer.newTrace</code> to generate one explicitly.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Turns off automatic trace generation where it is imported. With <code>import zio.stacktracer.TracingImplicits.disableAutoTrace</code> in scope, a call that needs an implicit <code>zio.Trace</code> and finds none in scope no longer gets one generated from its source position: it fails to compile. Pass the trace through an implicit <code>Trace</code> parameter, or call <code>zio.internal.stacktracer.Tracer.newTrace</code> to generate one explicitly.</p>
+              <p>The compiler error reads "could not find implicit value for parameter trace: zio.Trace" on Scala 2 and "Auto-generated traces are disabled" on Scala 3; on both, the compiler also prints the call site and these hints.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala/zio/stacktracer/TracingImplicits.scala#L5" target="_blank">TracingImplicits.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala/zio/stacktracer/TracingImplicits.scala#L18" target="_blank">TracingImplicits.scala</a>
               </dd>
              </dl>
             </div>

@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Holds the <code>equalTo</code> assertion. <a href="Assertion">Assertion</a> extends this trait, so use it as <code>Assertion.equalTo</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L23" target="_blank">AssertionVariants.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L27" target="_blank">AssertionVariants.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,17 +106,26 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a value equal the specified value.</p>
+             <p>Makes a new assertion that requires a value to equal <code>expected</code>. Arrays are compared element by element, one level deep (nested arrays are compared by reference); two <code>CharSequence</code> values are compared by their string content; other values are compared with <code>==</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a value equal the specified value.</p>
+              <p>Makes a new assertion that requires a value to equal <code>expected</code>. Arrays are compared element by element, one level deep (nested arrays are compared by reference); two <code>CharSequence</code> values are compared by their string content; other values are compared with <code>==</code>.</p>
+              <p>On Scala 2, an implicit <code>Eql[A, B]</code> must show that one of the two types is a subtype of the other, so comparing unrelated types such as <code>Int</code> and <code>String</code> does not compile. On Scala 3 there is no such check: the comparison compiles and fails when it runs.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: TestResult = assert(List(1, 2, 3).map(_ * 2))(equalTo(List(2, 4, 6)))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L71" target="_blank">AssertionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L90" target="_blank">AssertionVariants.scala</a>
               </dd>
              </dl>
             </div>

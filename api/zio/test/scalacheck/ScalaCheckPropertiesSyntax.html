@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds <code>assertZIO</code> to ScalaCheck <code>Properties</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L113" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L142" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,17 +95,24 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Asserts ScalaCheck <code>Properties</code> and provides a ZIO <code>TestResult</code>.</p>
+             <p>Checks each property of these ScalaCheck <code>Properties</code> with ScalaCheck's test runner and returns a ZIO Test <code>TestResult</code> that succeeds when all of them pass. Each failing property is reported by its name. The check uses <code>testParams</code>, not ZIO Test's <code>check</code> settings. When the <code>Properties</code> has no properties, the test fails with a <code>java.lang.UnsupportedOperationException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Asserts ScalaCheck <code>Properties</code> and provides a ZIO <code>TestResult</code>.</p>
+              <p>Checks each property of these ScalaCheck <code>Properties</code> with ScalaCheck's test runner and returns a ZIO Test <code>TestResult</code> that succeeds when all of them pass. Each failing property is reported by its name. The check uses <code>testParams</code>, not ZIO Test's <code>check</code> settings. When the <code>Properties</code> has no properties, the test fails with a <code>java.lang.UnsupportedOperationException</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">testParams</dt>
+              <dd class="body-medium">
+               <p>the ScalaCheck test parameters, <code>Test.Parameters.default</code> unless given</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L118" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L155" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

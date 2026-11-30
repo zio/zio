@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds <code>forkManaged</code>, <code>toManaged</code> and <code>toManagedWith</code> to <code>ZIO</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L57" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L86" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,17 +95,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Forks the fiber in a <a href="ZManaged">ZManaged</a>. Using the <a href="ZManaged">ZManaged</a> value will execute the effect in the fiber, while ensuring its interruption when the effect supplied to <a href="ZManaged#use-81">ZManaged#use</a> completes.</p>
+             <p>Forks this effect in a <a href="ZManaged">ZManaged</a>. Using the <a href="ZManaged">ZManaged</a> value starts the effect in a new fiber, and the fiber is interrupted when the managed value is released, for example when the effect passed to <a href="ZManaged#use-81">ZManaged#use</a> completes. A failure of the forked effect does not fail the managed value; it is observed through the returned fiber.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Forks the fiber in a <a href="ZManaged">ZManaged</a>. Using the <a href="ZManaged">ZManaged</a> value will execute the effect in the fiber, while ensuring its interruption when the effect supplied to <a href="ZManaged#use-81">ZManaged#use</a> completes.</p>
+              <p>Forks this effect in a <a href="ZManaged">ZManaged</a>. Using the <a href="ZManaged">ZManaged</a> value starts the effect in a new fiber, and the fiber is interrupted when the managed value is released, for example when the effect passed to <a href="ZManaged#use-81">ZManaged#use</a> completes. A failure of the forked effect does not fail the managed value; it is observed through the returned fiber.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L64" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L95" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -136,7 +138,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L71" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L102" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -159,17 +161,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Converts this ZIO to <a href="../managed#Managed-0">Managed</a>. This ZIO and the provided release action will be performed uninterruptibly.</p>
+             <p>Converts this ZIO to a <a href="ZManaged">ZManaged</a> that runs <code>release</code> with the acquired value as its release action. This ZIO and the release action are performed uninterruptibly.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Converts this ZIO to <a href="../managed#Managed-0">Managed</a>. This ZIO and the provided release action will be performed uninterruptibly.</p>
+              <p>Converts this ZIO to a <a href="ZManaged">ZManaged</a> that runs <code>release</code> with the acquired value as its release action. This ZIO and the release action are performed uninterruptibly.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L78" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L110" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

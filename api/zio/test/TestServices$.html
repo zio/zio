@@ -11,13 +11,23 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The default values of the ZIO Test services that are not among the default ZIO services: <code>Annotations</code>, <code>Live</code>, <code>Sized</code> and <code>TestConfig</code>. Each fiber reads these services from a fiber-local environment that starts as <code>test</code>. The test environment replaces them for the duration of a test, and the accessors in the <code>zio.test</code> package object (<code>annotations</code>, <code>live</code>, <code>sized</code>, <code>testConfig</code> and their <code>...With</code> forms) read them from there.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/services/">Test Services</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestServices.scala#L23" target="_blank">TestServices.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestServices.scala#L34" target="_blank">TestServices.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,17 +112,22 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The default ZIO Test services.</p>
+             <p>The default ZIO Test services: an empty <code>Annotations</code>, a <code>Live</code> backed by the live default ZIO services, a <code>Sized</code> of size 100, and a <code>TestConfig</code> with 100 repeats, 100 retries, 200 samples and 1000 shrinks. Code that runs outside a test environment, such as a <code>ZIOAppDefault</code>, sees these values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The default ZIO Test services.</p>
+              <p>The default ZIO Test services: an empty <code>Annotations</code>, a <code>Live</code> backed by the live default ZIO services, a <code>Sized</code> of size 100, and a <code>TestConfig</code> with 100 repeats, 100 retries, 200 samples and 1000 shrinks. Code that runs outside a test environment, such as a <code>ZIOAppDefault</code>, sees these values.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val samples: Int = TestServices.test.get[TestConfig].samples // 200
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestServices.scala#L28" target="_blank">TestServices.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestServices.scala#L46" target="_blank">TestServices.scala</a>
               </dd>
              </dl>
             </div>

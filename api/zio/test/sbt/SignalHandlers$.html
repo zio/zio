@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Installs signal handlers that print a dump of the running fibers.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/SignalHandlers.scala#L8" target="_blank">SignalHandlers.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/SignalHandlers.scala#L11" target="_blank">SignalHandlers.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Installs handlers that print a dump of all fibers (<code>Fiber.dumpAll</code>) to the standard error stream when the process receives a signal: <code>INT</code> on Windows, <code>INFO</code> and <code>USR1</code> on other operating systems. Only the first call installs them, and a signal that can't be handled (for example <code>INFO</code>, which Linux doesn't have) is skipped. On the JVM the handlers are registered for operating system signals; on Scala Native the call registers nothing, and on Scala.js it registers no operating system signal handler.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Installs handlers that print a dump of all fibers (<code>Fiber.dumpAll</code>) to the standard error stream when the process receives a signal: <code>INT</code> on Windows, <code>INFO</code> and <code>USR1</code> on other operating systems. Only the first call installs them, and a signal that can't be handled (for example <code>INFO</code>, which Linux doesn't have) is skipped. On the JVM the handlers are registered for operating system signals; on Scala Native the call registers nothing, and on Scala.js it registers no operating system signal handler.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/SignalHandlers.scala#L11" target="_blank">SignalHandlers.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/SignalHandlers.scala#L23" target="_blank">SignalHandlers.scala</a>
               </dd>
              </dl>
             </div>

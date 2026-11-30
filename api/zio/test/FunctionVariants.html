@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Generators of functions, mixed into the <a href="Gen">Gen</a> companion object. A generated function draws its result for a new input from the given generator and remembers it, so it returns the same result each time it is called with an input that has the same hash.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L23" target="_blank">FunctionVariants.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L29" target="_blank">FunctionVariants.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +121,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L31" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L37" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -152,7 +154,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L38" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L44" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -185,7 +187,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L45" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L51" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -218,7 +220,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L52" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L58" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -241,17 +243,17 @@ node5 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a generator of functions from <code>A</code> to <code>B</code> given a generator of <code>B</code> values and a hashing function for <code>A</code> values. Two <code>A</code> values will be considered to be equal, and thus will be guaranteed to generate the same <code>B</code> value, if they have have the same hash. This is useful when <code>A</code> does not implement <code>hashCode</code> in a way that is consistent with equality.</p>
+             <p>Constructs a generator of functions from <code>A</code> to <code>B</code> given a generator of <code>B</code> values and a hashing function for <code>A</code> values. Two <code>A</code> values will be considered to be equal, and thus will be guaranteed to generate the same <code>B</code> value, if they have the same hash. This is useful when <code>A</code> does not implement <code>hashCode</code> in a way that is consistent with equality.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a generator of functions from <code>A</code> to <code>B</code> given a generator of <code>B</code> values and a hashing function for <code>A</code> values. Two <code>A</code> values will be considered to be equal, and thus will be guaranteed to generate the same <code>B</code> value, if they have have the same hash. This is useful when <code>A</code> does not implement <code>hashCode</code> in a way that is consistent with equality.</p>
+              <p>Constructs a generator of functions from <code>A</code> to <code>B</code> given a generator of <code>B</code> values and a hashing function for <code>A</code> values. Two <code>A</code> values will be considered to be equal, and thus will be guaranteed to generate the same <code>B</code> value, if they have the same hash. This is useful when <code>A</code> does not implement <code>hashCode</code> in a way that is consistent with equality.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L62" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L68" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,7 +286,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L79" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L85" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -317,7 +319,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L88" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L94" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,7 +352,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L97" target="_blank">FunctionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/FunctionVariants.scala#L103" target="_blank">FunctionVariants.scala</a>
               </dd>
              </dl>
             </div>

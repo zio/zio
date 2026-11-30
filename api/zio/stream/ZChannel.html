@@ -23,17 +23,42 @@
    <li>Sequencing. The terminal value of one channel can be used to create another channel, and both the first channel and the function that makes the second channel can be composed into a channel.</li>
    <li>Concating. The output of one channel can be used to create other channels, which are all concatenated together. The first channel and the function that makes the other channels can be composed into a channel.</li>
   </ul>
+  <p>This example pipes three elements into a channel that reads each element and writes it doubled:</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>lazy val doubler: ZChannel[Any, String, Int, Any, String, Int, Any] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZChannel.readWith(
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   (n: Int) =&gt; ZChannel.write(n * 2) *&gt; doubler,
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   (err: String) =&gt; ZChannel.fail(err),
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   (done: Any) =&gt; ZChannel.succeed(done)
+</span><span line-number="8" class=""><span class="tooltip-container"></span> )
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val result: IO[String, (Chunk[Int], Any)] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> (ZChannel.writeAll(1, 2, 3) &gt;&gt;&gt; doubler).runCollect
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// (Chunk(2,4,6),())
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stream/zchannel/">ZChannel</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZChannel$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L36" target="_blank">ZChannel.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L57" target="_blank">ZChannel.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -129,7 +154,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L68" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L91" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -163,7 +188,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L88" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L111" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -186,18 +211,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel that is the sequential composition of this channel and the specified channel. The returned channel terminates with a tuple of the terminal values of both channels.</p>
+             <p>Returns a new channel that is the sequential composition of this channel and the specified channel. The returned channel terminates with both terminal values combined by <code>Zippable</code>: <code>Unit</code> values are dropped and nested tuples are flattened, so <code>1</code> and <code>()</code> give <code>1</code>, and <code>(1, "a")</code> and <code>true</code> give <code>(1, "a", true)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel that is the sequential composition of this channel and the specified channel. The returned channel terminates with a tuple of the terminal values of both channels.</p>
+              <p>Returns a new channel that is the sequential composition of this channel and the specified channel. The returned channel terminates with both terminal values combined by <code>Zippable</code>: <code>Unit</code> values are dropped and nested tuples are flattened, so <code>1</code> and <code>()</code> give <code>1</code>, and <code>(1, "a")</code> and <code>true</code> give <code>(1, "a", true)</code>.</p>
               <p>This is a symbol operator for <a href="ZChannel#zip-446">ZChannel#zip</a>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L45" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L68" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -231,7 +256,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L109" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L132" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -265,7 +290,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L121" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L144" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -293,12 +318,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Returns a new channel that is the same as this one, except if this channel errors for any typed error, then the returned channel will switch over to using the fallback channel returned by the specified error handler.</p>
+              <p>A cause without a typed error (a defect or an interruption) is propagated unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L131" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L157" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -321,17 +347,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel that is the same as this one, except if this channel errors for any cause at all, then the returned channel will switch over to using the fallback channel returned by the specified error handler.</p>
+             <p>Returns a new channel that is the same as this one, except if this channel fails with a cause, then the returned channel switches over to the fallback channel returned by the specified error handler.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel that is the same as this one, except if this channel errors for any cause at all, then the returned channel will switch over to using the fallback channel returned by the specified error handler.</p>
+              <p>Returns a new channel that is the same as this one, except if this channel fails with a cause, then the returned channel switches over to the fallback channel returned by the specified error handler.</p>
+              <p>The handler receives typed errors, defects and interruption causes that the channel fails with (for example through <a href="ZChannel$#interruptAs-fffff426">ZChannel.interruptAs</a>). It does not run when the fiber running the channel is interrupted from outside.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L149" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L179" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -364,7 +391,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L207" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L239" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -398,7 +425,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L347" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L384" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -431,7 +458,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L168" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L198" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -454,17 +481,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel whose outputs are fed to the specified factory function, which creates new channels in response. These new channels are sequentially concatenated together, and all their outputs appear as outputs of the newly returned channel. The provided merging function is used to merge the terminal values of all channels into the single terminal value of the returned channel.</p>
+             <p>Returns a new channel whose outputs are fed to the specified factory function, which creates new channels in response. These new channels are sequentially concatenated together, and all their outputs appear as outputs of the newly returned channel.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel whose outputs are fed to the specified factory function, which creates new channels in response. These new channels are sequentially concatenated together, and all their outputs appear as outputs of the newly returned channel. The provided merging function is used to merge the terminal values of all channels into the single terminal value of the returned channel.</p>
+              <p>Returns a new channel whose outputs are fed to the specified factory function, which creates new channels in response. These new channels are sequentially concatenated together, and all their outputs appear as outputs of the newly returned channel.</p>
+              <p><code>g</code> combines the terminal values of the created channels, in order. <code>h</code> then combines that result with the terminal value of this channel to give the terminal value of the returned channel.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L181" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L213" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -497,7 +525,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L229" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L261" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -530,7 +558,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L240" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L272" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -563,7 +591,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L257" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L289" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -586,17 +614,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel which is the same as this one but applies the given ZIO function to the input channel's error value.</p>
+             <p>Returns a new channel which is the same as this one but handles a typed error from upstream with the given ZIO function.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel which is the same as this one but applies the given ZIO function to the input channel's error value.</p>
+              <p>Returns a new channel which is the same as this one but handles a typed error from upstream with the given ZIO function.</p>
+              <p>When upstream fails with a typed error, <code>f</code> runs: if it succeeds, this channel sees upstream finish with that value; if it fails, this channel sees that failure as the upstream error. An upstream cause without a typed error (a defect or an interruption) reaches this channel unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L274" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L311" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -629,7 +658,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L291" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L328" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -662,7 +691,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L308" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L345" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -695,7 +724,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L325" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L362" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -718,17 +747,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel which reads all the elements from upstream's output channel and ignores them, then terminates with the upstream result value.</p>
+             <p>Returns a new channel which discards every element that this channel writes, then terminates with the terminal value of this channel.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel which reads all the elements from upstream's output channel and ignores them, then terminates with the upstream result value.</p>
+              <p>Returns a new channel which discards every element that this channel writes, then terminates with the terminal value of this channel.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L367" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L404" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -761,7 +790,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L425" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L465" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -794,7 +823,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L445" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L485" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -827,7 +856,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L435" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L475" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -860,7 +889,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L457" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L497" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -893,7 +922,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L475" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L515" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -916,17 +945,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds over the result of this channel including any cause of termination</p>
+             <p>Folds over the result of this channel including any cause of termination: <code>onSucc</code> receives the terminal value and <code>onErr</code> receives the full cause of a failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds over the result of this channel including any cause of termination</p>
+              <p>Folds over the result of this channel including any cause of termination: <code>onSucc</code> receives the terminal value and <code>onErr</code> receives the full cause of a failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L518" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L562" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -949,17 +978,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds over the result of this channel</p>
+             <p>Folds over the result of this channel: <code>onSucc</code> receives the terminal value and <code>onErr</code> receives a typed error. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds over the result of this channel</p>
+              <p>Folds over the result of this channel: <code>onSucc</code> receives the terminal value and <code>onErr</code> receives a typed error. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L495" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L537" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -987,12 +1016,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Returns a new channel, which is the same as this one, except it will be interrupted when the specified effect completes. If the effect completes successfully before the underlying channel is done, then the returned channel will yield the success value of the effect as its terminal value. On the other hand, if the underlying channel finishes first, then the returned channel will yield the success value of the underlying channel as its terminal value.</p>
+              <p>If the effect fails first, the returned channel fails with its error. If the underlying channel finishes or fails first, the effect is interrupted.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L400" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L440" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1025,7 +1055,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L416" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L456" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1058,7 +1088,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L555" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L600" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1091,7 +1121,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L565" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L610" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1114,17 +1144,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A more powerful version of <a href="ZChannel#mapError-e76">mapError</a> which also surfaces the <a href="../Cause">Cause</a> of the channel failure</p>
+             <p>Returns a new channel, which is the same as this one, except the failure cause of the returned channel is created by applying the specified function to the full <a href="../Cause">Cause</a> of this channel's failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A more powerful version of <a href="ZChannel#mapError-e76">mapError</a> which also surfaces the <a href="../Cause">Cause</a> of the channel failure</p>
+              <p>Returns a new channel, which is the same as this one, except the failure cause of the returned channel is created by applying the specified function to the full <a href="../Cause">Cause</a> of this channel's failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L574" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L620" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1147,17 +1177,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel, which is the same as this one, except the failure value of the returned channel is created by applying the specified function to the failure value of this channel.</p>
+             <p>Returns a new channel, which is the same as this one, except the failure value of the returned channel is the result of the specified effect, run on the typed error of this channel. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel, which is the same as this one, except the failure value of the returned channel is created by applying the specified function to the failure value of this channel.</p>
+              <p>Returns a new channel, which is the same as this one, except the failure value of the returned channel is the result of the specified effect, run on the typed error of this channel. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L592" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L639" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1190,7 +1220,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L619" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L666" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1223,7 +1253,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L636" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L683" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1246,17 +1276,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel</p>
+             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order of the input elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel</p>
+              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order of the input elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L654" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L701" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1279,11 +1309,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel</p>
+             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order of the input elements. When <code>f</code> fails, the running effects are interrupted and the returned channel fails with that error.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel</p>
+              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order of the input elements. When <code>f</code> fails, the running effects are interrupted and the returned channel fails with that error.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1300,7 +1330,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L668" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L718" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1323,11 +1353,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel. Order of elements downstream is not guaranteed to be preserved.</p>
+             <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order in which the effects complete, so the order of the input elements is not preserved.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, taking <code>n</code> elements at once and mapping them in parallel. Order of elements downstream is not guaranteed to be preserved.</p>
+              <p>Creates a channel that is like this channel but the given ZIO function gets applied to each emitted output element, running <code>f</code> on up to <code>n</code> elements at the same time. Results are written in the order in which the effects complete, so the order of the input elements is not preserved.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1344,7 +1374,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L760" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L811" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1377,7 +1407,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L610" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L657" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1400,17 +1430,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel which creates a new channel for each emitted element and merges some of them together. Different merge strategies control what happens if there are more than the given maximum number of channels gets created. See <a href="ZChannel$#mergeAll-ffffffc0">ZChannel.mergeAll</a>.</p>
+             <p>Returns a new channel which creates a new channel for each emitted element and runs up to <code>n</code> of them at the same time, merging their outputs. With <code>BackPressure</code>, a new channel waits while <code>n</code> are running. With <code>BufferSliding</code>, the new channel starts without waiting, and an earlier channel that is still running may be interrupted. See <a href="ZChannel$#mergeAll-ffffffc0">ZChannel.mergeAll</a>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel which creates a new channel for each emitted element and merges some of them together. Different merge strategies control what happens if there are more than the given maximum number of channels gets created. See <a href="ZChannel$#mergeAll-ffffffc0">ZChannel.mergeAll</a>.</p>
+              <p>Returns a new channel which creates a new channel for each emitted element and runs up to <code>n</code> of them at the same time, merging their outputs. With <code>BackPressure</code>, a new channel waits while <code>n</code> are running. With <code>BufferSliding</code>, the new channel starts without waiting, and an earlier channel that is still running may be interrupted. See <a href="ZChannel$#mergeAll-ffffffc0">ZChannel.mergeAll</a>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">bufferSize</dt>
               <dd class="body-medium">
-               <p>Number of elements that can be buffered from upstream for the merging</p>
+               <p>Capacity of the queue that holds the elements written by the merged channels until downstream reads them</p>
               </dd>
               <dt class="body-small">f</dt>
               <dd class="body-medium">
@@ -1429,7 +1459,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L852" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L907" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1462,7 +1492,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L865" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L920" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1495,7 +1525,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L879" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L934" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1523,12 +1553,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Returns a new channel, which is the merge of this channel and the specified channel, where the behavior of the returned channel on left or right early termination is decided by the specified <code>leftDone</code> and <code>rightDone</code> merge decisions.</p>
+              <p>Both channels run at the same time and their output elements are interleaved. They read from the same upstream input, and each upstream element goes to one of them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L899" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L958" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1561,7 +1592,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1054" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1113" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1594,7 +1625,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1064" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1123" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1617,17 +1648,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel that will perform the operations of this one, until failure, and then it will switch over to the operations of the specified fallback channel.</p>
+             <p>Returns a new channel that will perform the operations of this one, until it fails with a typed error, and then it will switch over to the operations of the specified fallback channel. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel that will perform the operations of this one, until failure, and then it will switch over to the operations of the specified fallback channel.</p>
+              <p>Returns a new channel that will perform the operations of this one, until it fails with a typed error, and then it will switch over to the operations of the specified fallback channel. A failure without a typed error (a defect or an interruption) is propagated unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L537" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L582" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1661,7 +1692,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1077" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1136" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1684,17 +1715,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new channel that pipes the output of this channel into the specified channel and preserves this channel's failures without providing them to the other channel for observation.</p>
+             <p>Returns a new channel that pipes the output of this channel into the specified channel and preserves this channel's failures without providing them to the other channel as typed errors.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new channel that pipes the output of this channel into the specified channel and preserves this channel's failures without providing them to the other channel for observation.</p>
+              <p>Returns a new channel that pipes the output of this channel into the specified channel and preserves this channel's failures without providing them to the other channel as typed errors.</p>
+              <p>The other channel sees a failure of this channel as a defect. When the other channel propagates that cause, the returned channel fails with the original cause of this channel.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1089" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1152" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1727,7 +1759,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1161" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1224" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1750,17 +1782,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides a layer to the channel, which translates it to another level.</p>
+             <p>Provides a layer to the channel. The layer is built when the channel starts and released when the channel finishes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides a layer to the channel, which translates it to another level.</p>
+              <p>Provides a layer to the channel. The layer is built when the channel starts and released when the channel finishes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1169" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1233" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1793,7 +1825,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1178" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1242" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1826,7 +1858,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1189" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1253" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1859,7 +1891,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1194" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1258" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1892,7 +1924,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1203" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1267" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1926,7 +1958,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1212" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1276" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1960,7 +1992,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1221" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1285" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -1982,13 +2014,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs the channel like <code>run</code>, but adds closing the channel to <code>scope</code> as a finalizer: the finalizers that are still open when the channel finishes run when <code>scope</code> closes. The channel must not read any input or write any output.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs the channel like <code>run</code>, but adds closing the channel to <code>scope</code> as a finalizer: the finalizers that are still open when the channel finishes run when <code>scope</code> closes. The channel must not read any input or write any output.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1224" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1294" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2016,13 +2053,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Run the channel until it finishes with a done value or fails with an error. The channel must not read any input or write any output.</p>
-              <p>Closing the channel, which includes execution of all the finalizers attached to the channel will be added to the current scope as a finalizer.</p>
+              <p>Closing the channel is added to the current scope as a finalizer: the finalizers that are still open when the channel finishes run when that scope closes. Finalizers that already ran before the channel finished, such as those of the left side of <code>*&gt;</code>, are not delayed. The finalizers of the upstream side of <code>&gt;&gt;&gt;</code> can still be open at that point, even when upstream finished first.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1289" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1363" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2055,7 +2092,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1434" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1520" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2088,7 +2125,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1323" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1397" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2110,13 +2147,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an effect that can be used to repeatedly pull elements from the channel, like <code>toPull</code>, adding the channel's finalizers to <code>scope</code>. The pull effect fails with the channel's failure, or succeeds with <code>Right</code> of an emitted element or <code>Left</code> of the done value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an effect that can be used to repeatedly pull elements from the channel, like <code>toPull</code>, adding the channel's finalizers to <code>scope</code>. The pull effect fails with the channel's failure, or succeeds with <code>Right</code> of an emitted element or <code>Left</code> of the done value.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1326" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1406" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2138,13 +2180,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an effect that can be used to repeatedly pull elements from the channel, adding the channel's finalizers to <code>scope</code>. The pull effect succeeds with an emitted element. Once the channel has finished, it fails with <code>Left</code> of the channel's typed error or <code>Right</code> of its done value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an effect that can be used to repeatedly pull elements from the channel, adding the channel's finalizers to <code>scope</code>. The pull effect succeeds with an emitted element. Once the channel has finished, it fails with <code>Left</code> of the channel's typed error or <code>Right</code> of its done value.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1378" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1464" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2177,7 +2224,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1445" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1531" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2210,7 +2257,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1456" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1542" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2243,7 +2290,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1300" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1374" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2276,7 +2323,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1306" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1380" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2309,7 +2356,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1313" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1387" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2342,7 +2389,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1472" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1558" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2375,7 +2422,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1493" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1579" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2398,17 +2445,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a new channel which runs in parallel this and the other channel and when both succeeds finishes with a tuple of both channel's done value</p>
+             <p>Creates a new channel which runs in parallel this and the other channel and when both succeed finishes with both done values combined by <code>Zippable</code> (<code>Unit</code> values are dropped and nested tuples are flattened).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a new channel which runs in parallel this and the other channel and when both succeeds finishes with a tuple of both channel's done value</p>
+              <p>Creates a new channel which runs in parallel this and the other channel and when both succeed finishes with both done values combined by <code>Zippable</code> (<code>Unit</code> values are dropped and nested tuples are flattened).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1510" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1597" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2441,7 +2488,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1533" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1620" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2474,7 +2521,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1550" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1637" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2507,7 +2554,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1568" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1655" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>
@@ -2552,7 +2599,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1047" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1106" target="_blank">ZChannel.scala</a>
               </dd>
              </dl>
             </div>

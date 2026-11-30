@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p><code>GenF</code> instances for container types of the Scala standard library and ZIO.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L39" target="_blank">GenF.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L63" target="_blank">GenF.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,17 +111,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Either</code> values.</p>
+             <p>A <code>GenF</code> of <code>Either</code> values with left values drawn from <code>a</code>: given a generator <code>b</code> of right values, it builds a generator of <code>Either[A, B]</code> with <code>Gen.either(a, b)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Either</code> values.</p>
+              <p>A <code>GenF</code> of <code>Either</code> values with left values drawn from <code>a</code>: given a generator <code>b</code> of right values, it builds a generator of <code>Either[A, B]</code> with <code>Gen.either(a, b)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L55" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L82" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,17 +144,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Map</code> values.</p>
+             <p>A <code>GenF</code> of <code>Map</code> values with keys drawn from <code>a</code>: given a generator <code>b</code> of values, it builds a generator of <code>Map[A, B]</code> with the sized generator <code>Gen.mapOf(a, b)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Map</code> values.</p>
+              <p>A <code>GenF</code> of <code>Map</code> values with keys drawn from <code>a</code>: given a generator <code>b</code> of values, it builds a generator of <code>Map[A, B]</code> with the sized generator <code>Gen.mapOf(a, b)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L75" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L105" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -183,17 +185,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Chunk</code> values.</p>
+             <p>A <code>GenF</code> of <code>Chunk</code> values: it builds a generator of chunks with the sized generator <code>Gen.chunkOf</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Chunk</code> values.</p>
+              <p>A <code>GenF</code> of <code>Chunk</code> values: it builds a generator of chunks with the sized generator <code>Gen.chunkOf</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L44" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L69" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -216,17 +218,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>List</code> values.</p>
+             <p>A <code>GenF</code> of <code>List</code> values: it builds a generator of lists with the sized generator <code>Gen.listOf</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>List</code> values.</p>
+              <p>A <code>GenF</code> of <code>List</code> values: it builds a generator of lists with the sized generator <code>Gen.listOf</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L64" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L92" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -249,17 +251,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Option</code> values.</p>
+             <p>A <code>GenF</code> of <code>Option</code> values: it builds a generator of <code>Option[A]</code> with <code>Gen.option</code>, which generates both <code>None</code> and <code>Some</code> values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Option</code> values.</p>
+              <p>A <code>GenF</code> of <code>Option</code> values: it builds a generator of <code>Option[A]</code> with <code>Gen.option</code>, which generates both <code>None</code> and <code>Some</code> values.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L84" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L115" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -282,17 +284,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Set</code> values.</p>
+             <p>A <code>GenF</code> of <code>Set</code> values: it builds a generator of sets with the sized generator <code>Gen.setOf</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Set</code> values.</p>
+              <p>A <code>GenF</code> of <code>Set</code> values: it builds a generator of sets with the sized generator <code>Gen.setOf</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L93" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L125" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>
@@ -315,17 +317,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Vector</code> values.</p>
+             <p>A <code>GenF</code> of <code>Vector</code> values: it builds a generator of vectors with the sized generator <code>Gen.vectorOf</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Vector</code> values.</p>
+              <p>A <code>GenF</code> of <code>Vector</code> values: it builds a generator of vectors with the sized generator <code>Gen.vectorOf</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF.scala#L102" target="_blank">GenF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF.scala#L135" target="_blank">GenF.scala</a>
               </dd>
              </dl>
             </div>

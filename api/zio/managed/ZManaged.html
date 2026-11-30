@@ -16,18 +16,47 @@
 <div class="cover">
  <div class="doc">
   <p>A <code>ZManaged[R, E, A]</code> is a managed resource of type <code>A</code>, which may be used by invoking the <code>use</code> method of the resource. The resource will be automatically acquired before the resource is used, and automatically released after the resource is used.</p>
+  <p>Composing managed values with <code>flatMap</code>, <code>zip</code> or a for comprehension acquires them in order and, when <code>use</code> ends, releases them one after another in the reverse order. Release happens whether the <code>use</code> function succeeds, fails, dies or is interrupted, and each finalizer receives that <code>Exit</code> value. Values combined with <code>zipPar</code> are acquired in parallel and released in parallel.</p>
   <p>Resources do not survive the scope of <code>use</code>, meaning that if you attempt to capture the resource, leak it from <code>use</code>, and then use it after the resource has been consumed, the resource will not be valid anymore and may fail with some checked error, as per the type of the functions provided by the resource.</p>
+  <p><code>ZManaged</code> lives in the <code>zio-managed</code> module, kept so that code written with <code>ZManaged</code> still compiles. ZIO 2 code describes resources with <code>ZIO</code> and <code>Scope</code> instead (<code>ZIO.acquireRelease</code>, <code>ZIO.scoped</code>). <code>scoped</code> turns a <code>ZManaged</code> into a scoped <code>ZIO</code>, and <code>ZManaged.scoped</code> goes the other way.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def resource(name: String, log: Ref[List[String]]): ZManaged[Any, Nothing, String] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZManaged.acquireReleaseWith(log.update(("acquire " + name) :: _).as(name))(_ =&gt;
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   log.update(("release " + name) :: _)
+</span><span line-number="6" class=""><span class="tooltip-container"></span> )
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val program: UIO[List[String]] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   log  resource("b", log)).use { case (a, b) =&gt;
+</span><span line-number="11" class=""><span class="tooltip-container"></span>          log.update(("use " + a + b) :: _)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>        }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   events &amp;lt;- log.get
+</span><span line-number="14" class=""><span class="tooltip-container"></span> } yield events.reverse
+</span><span line-number="15" class=""><span class="tooltip-container"></span>// List(acquire a, acquire b, use ab, release b, release a)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/guides/migrate/zio-2.x-migration-guide/">ZIO 2.x Migration Guide</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZManaged$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L47" target="_blank">ZManaged.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L85" target="_blank">ZManaged.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -118,21 +147,18 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The ZIO value that underlies this ZManaged value. To evaluate it, a ReleaseMap is required. The ZIO value will return a tuple of the resource allocated by this ZManaged and a finalizer that will release the resource.</p>
+             <p>The ZIO value that underlies this ZManaged value. It succeeds with a tuple of a finalizer that releases the resource and the resource itself. It reads the <code>ReleaseMap</code> it registers finalizers in from the fiber ref <code>ZManaged.currentReleaseMap</code>, which <code>use</code> and the other operators that run a <code>ZManaged</code> set for it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The ZIO value that underlies this ZManaged value. To evaluate it, a ReleaseMap is required. The ZIO value will return a tuple of the resource allocated by this ZManaged and a finalizer that will release the resource.</p>
-              <p>Note that this method is a low-level interface, not intended for regular usage. As such, it offers no guarantees on interruption or resource safety</p>
-              <ul>
-               <li>those are up to the caller to enforce!</li>
-              </ul>
+              <p>The ZIO value that underlies this ZManaged value. It succeeds with a tuple of a finalizer that releases the resource and the resource itself. It reads the <code>ReleaseMap</code> it registers finalizers in from the fiber ref <code>ZManaged.currentReleaseMap</code>, which <code>use</code> and the other operators that run a <code>ZManaged</code> set for it.</p>
+              <p>Note that this method is a low-level interface, not intended for regular usage. As such, it offers no guarantees on interruption or resource safety: those are up to the caller to enforce.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L58" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L98" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,7 +199,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L71" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L111" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -206,7 +232,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L77" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L117" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -239,7 +265,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L83" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L123" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,7 +298,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L89" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L129" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -305,7 +331,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L95" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L135" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -338,7 +364,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L104" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L144" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -371,7 +397,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L110" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L150" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -404,7 +430,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L119" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L159" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -437,7 +463,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L63" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L103" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -460,17 +486,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Submerges the error case of an <code>Either</code> into the <code>ZManaged</code>. The inverse operation of <code>ZManaged.either</code>.</p>
+             <p>Submerges the error case of an <code>Either</code> into the <code>ZManaged</code>. The inverse operation of <code>either</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Submerges the error case of an <code>Either</code> into the <code>ZManaged</code>. The inverse operation of <code>ZManaged.either</code>.</p>
+              <p>Submerges the error case of an <code>Either</code> into the <code>ZManaged</code>. The inverse operation of <code>either</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L128" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L168" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -493,17 +519,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Attempts to convert defects into a failure, throwing away all information about the cause of the failure.</p>
+             <p>Turns failures and defects of the acquisition into a single <code>Throwable</code> failure. The cause is squashed to one <code>Throwable</code>: when it holds both a typed failure and a defect, the typed failure is kept and the defect is dropped; a cause with only a defect fails with that defect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Attempts to convert defects into a failure, throwing away all information about the cause of the failure.</p>
+              <p>Turns failures and defects of the acquisition into a single <code>Throwable</code> failure. The cause is squashed to one <code>Throwable</code>: when it holds both a typed failure and a defect, the typed failure is kept and the defect is dropped; a cause with only a defect fails with that defect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L135" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L177" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -526,17 +552,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Attempts to convert defects into a failure, throwing away all information about the cause of the failure.</p>
+             <p>Like <code>absorb</code>, but converts the typed failure to a <code>Throwable</code> with <code>f</code>. The cause is squashed to one <code>Throwable</code> with <code>Cause#squashWith</code>, so the rest of the cause is dropped.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Attempts to convert defects into a failure, throwing away all information about the cause of the failure.</p>
+              <p>Like <code>absorb</code>, but converts the typed failure to a <code>Throwable</code> with <code>f</code>. The cause is squashed to one <code>Throwable</code> with <code>Cause#squashWith</code>, so the rest of the cause is dropped.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L142" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L185" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -569,7 +595,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L153" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L196" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -602,7 +628,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L159" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L202" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -635,7 +661,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L165" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L208" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -658,17 +684,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Recovers from all errors.</p>
+             <p>Recovers from all typed failures with <code>h</code>. A cause with only defects or interruption is not caught. When the cause holds both a typed failure and a defect (for example from <code>zipPar</code>), <code>h</code> receives the failure and the defect is dropped.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Recovers from all errors.</p>
+              <p>Recovers from all typed failures with <code>h</code>. A cause with only defects or interruption is not caught. When the cause holds both a typed failure and a defect (for example from <code>zipPar</code>), <code>h</code> receives the failure and the defect is dropped.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L171" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L217" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -691,13 +717,18 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Recovers from all errors with provided Cause.</p>
+             <p>Recovers from any failure of the acquisition with <code>h</code>, which receives the full <code>Cause</code>: typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>). It does not recover when the fiber is interrupted from outside.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Recovers from all errors with provided Cause.</p>
+              <p>Recovers from any failure of the acquisition with <code>h</code>, which receives the full <code>Cause</code>: typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>). It does not recover when the fiber is interrupted from outside.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>managed.catchAllCause(_ =&gt; ZManaged.succeed(defaultConfig))
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val port: ZManaged[Any, String, Int] = ZManaged.fail("no port configured")
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val portOrDefault: ZManaged[Any, Nothing, Int] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> port.catchAllCause(_ =&gt; ZManaged.succeed(8080))
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -708,13 +739,13 @@ node4 -> node2;
               <dd class="body-medium">
                <div>
                 <div>
-                 <p><a href="ZManaged#absorb-784">absorb</a>, <a href="ZManaged#sandbox-fffff675">sandbox</a>, <a href="ZManaged#mapErrorCause-fffff2b5">mapErrorCause</a> - other functions that can recover from defects</p>
+                 <p><a href="ZManaged#absorb-784">absorb</a>, <a href="ZManaged#sandbox-fffff675">sandbox</a>, <a href="ZManaged#mapErrorCause-fffff2b5">mapErrorCause</a> - other functions that work with defects</p>
                 </div>
                </div>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L187" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L241" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -747,7 +778,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L195" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L249" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -780,7 +811,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L203" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L257" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -813,7 +844,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L212" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L266" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -846,7 +877,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L219" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L273" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -869,17 +900,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect whose failure and success have been lifted into an <code>Either</code>.The resulting effect cannot fail</p>
+             <p>Returns an effect whose failure and success have been lifted into an <code>Either</code>. The resulting effect has no typed failure. A cause with only defects or interruption still ends it; when the cause holds both a typed failure and a defect, it succeeds with <code>Left</code> of the failure and the defect is dropped.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect whose failure and success have been lifted into an <code>Either</code>.The resulting effect cannot fail</p>
+              <p>Returns an effect whose failure and success have been lifted into an <code>Either</code>. The resulting effect has no typed failure. A cause with only defects or interruption still ends it; when the cause holds both a typed failure and a defect, it succeeds with <code>Left</code> of the failure and the defect is dropped.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L228" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L285" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -902,18 +933,18 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Ensures that <code>f</code> is executed when this ZManaged is finalized, after the existing finalizer.</p>
+             <p>Ensures that <code>f</code> is executed when this ZManaged is finalized, after the existing finalizer. <code>f</code> also runs when the acquisition fails or dies.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Ensures that <code>f</code> is executed when this ZManaged is finalized, after the existing finalizer.</p>
+              <p>Ensures that <code>f</code> is executed when this ZManaged is finalized, after the existing finalizer. <code>f</code> also runs when the acquisition fails or dies.</p>
               <p>For usecases that need access to the ZManaged's result, see <a href="ZManaged#onExit-fffff2b5">ZManaged#onExit</a>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L238" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L295" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -947,7 +978,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L248" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L305" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -970,17 +1001,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a ZManaged that ignores errors raised by the acquire effect and runs it repeatedly until it eventually succeeds.</p>
+             <p>Returns a ZManaged that ignores typed failures raised by the acquire effect and runs it repeatedly until it eventually succeeds. Defects are not retried; an interruption the acquisition causes itself (such as <code>ZIO.interrupt</code>) is retried.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a ZManaged that ignores errors raised by the acquire effect and runs it repeatedly until it eventually succeeds.</p>
+              <p>Returns a ZManaged that ignores typed failures raised by the acquire effect and runs it repeatedly until it eventually succeeds. Defects are not retried; an interruption the acquisition causes itself (such as <code>ZIO.interrupt</code>) is retried.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L255" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L314" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1003,17 +1034,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that semantically runs the effect on a fiber, producing an <a href="../Exit">zio.Exit</a> for the completion value of the fiber.</p>
+             <p>Returns a managed value that succeeds with the <code>Exit</code> of this one's acquisition: the resource on success, or the full <code>Cause</code> on failure, including defects and an interruption the acquisition caused itself. It does not catch an interruption of the fiber from outside.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that semantically runs the effect on a fiber, producing an <a href="../Exit">zio.Exit</a> for the completion value of the fiber.</p>
+              <p>Returns a managed value that succeeds with the <code>Exit</code> of this one's acquisition: the resource on success, or the full <code>Cause</code> on failure, including defects and an interruption the acquisition caused itself. It does not catch an interruption of the fiber from outside.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L795" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L901" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1046,7 +1077,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L264" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L323" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1069,17 +1100,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that models the execution of this effect, followed by the passing of its value to the specified continuation function <code>k</code>, followed by the effect that it returns.</p>
+             <p>Acquires this resource, passes it to <code>f</code>, and acquires the resource that <code>f</code> returns. On release, the resource from <code>f</code> is released first and this resource second; the second release runs even when the first one dies.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that models the execution of this effect, followed by the passing of its value to the specified continuation function <code>k</code>, followed by the effect that it returns.</p>
+              <p>Acquires this resource, passes it to <code>f</code>, and acquires the resource that <code>f</code> returns. On release, the resource from <code>f</code> is released first and this resource second; the second release runs even when the first one dies.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L274" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L333" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1112,7 +1143,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L294" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L353" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1146,7 +1177,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L305" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L364" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1180,7 +1211,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L317" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L376" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1213,7 +1244,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L326" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L385" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1246,7 +1277,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L332" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L391" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1279,7 +1310,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L342" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L401" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1302,17 +1333,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A more powerful version of <code>fold</code> that allows recovering from any kind of failure except interruptions.</p>
+             <p>A version of <code>fold</code> whose <code>failure</code> function receives the full <code>Cause</code>. It recovers from typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>), but not when the fiber is interrupted from outside.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A more powerful version of <code>fold</code> that allows recovering from any kind of failure except interruptions.</p>
+              <p>A version of <code>fold</code> whose <code>failure</code> function receives the full <code>Cause</code>. It recovers from typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>), but not when the fiber is interrupted from outside.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L352" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L413" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1335,17 +1366,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A more powerful version of <code>foldManaged</code> that allows recovering from any kind of failure except interruptions.</p>
+             <p>A version of <code>foldManaged</code> whose <code>failure</code> function receives the full <code>Cause</code>. It recovers from typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>), but not when the fiber is interrupted from outside.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A more powerful version of <code>foldManaged</code> that allows recovering from any kind of failure except interruptions.</p>
+              <p>A version of <code>foldManaged</code> whose <code>failure</code> function receives the full <code>Cause</code>. It recovers from typed failures, defects, and an interruption the acquisition caused itself (such as <code>ZIO.interrupt</code>), but not when the fiber is interrupted from outside.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L359" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L422" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1368,17 +1399,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Recovers from errors by accepting one effect to execute for the case of an error, and one effect to execute for the case of success.</p>
+             <p>Recovers from errors by accepting one effect to execute for the case of an error, and one effect to execute for the case of success. Only typed failures reach <code>failure</code>; when the cause holds both a typed failure and a defect, <code>failure</code> receives the typed failure and the defect is dropped.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Recovers from errors by accepting one effect to execute for the case of an error, and one effect to execute for the case of success.</p>
+              <p>Recovers from errors by accepting one effect to execute for the case of an error, and one effect to execute for the case of success. Only typed failures reach <code>failure</code>; when the cause holds both a typed failure and a defect, <code>failure</code> receives the typed failure and the defect is dropped.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L369" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L434" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1401,17 +1432,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a <code>ZManaged</code> value that acquires the original resource in a fiber, and provides that fiber. The finalizer for this value will interrupt the fiber and run the original finalizer.</p>
+             <p>Creates a <code>ZManaged</code> value that acquires the original resource in a new daemon fiber, and provides that fiber. The finalizer for this value will interrupt the fiber and run the original finalizer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a <code>ZManaged</code> value that acquires the original resource in a fiber, and provides that fiber. The finalizer for this value will interrupt the fiber and run the original finalizer.</p>
+              <p>Creates a <code>ZManaged</code> value that acquires the original resource in a new daemon fiber, and provides that fiber. The finalizer for this value will interrupt the fiber and run the original finalizer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L380" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L445" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1444,7 +1475,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L396" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L461" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1467,17 +1498,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new managed effect that ignores defects in finalizers.</p>
+             <p>Returns a new managed effect that ignores defects in finalizers. The change applies to the whole release map this value is acquired in, so it also ignores the defects of other finalizers in that map, including ones composed before or after it with <code>flatMap</code> or <code>zip</code>. Finalizers on the other side of a <code>zipPar</code> are in a different map and are not affected.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new managed effect that ignores defects in finalizers.</p>
+              <p>Returns a new managed effect that ignores defects in finalizers. The change applies to the whole release map this value is acquired in, so it also ignores the defects of other finalizers in that map, including ones composed before or after it with <code>flatMap</code> or <code>zip</code>. Finalizers on the other side of a <code>zipPar</code> are in a different map and are not affected.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L402" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L471" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1510,7 +1541,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L412" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L481" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1543,7 +1574,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L418" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L487" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1576,7 +1607,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L424" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L493" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1599,17 +1630,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect whose success is mapped by the specified side effecting <code>f</code> function, translating any thrown exceptions into typed failed effects.</p>
+             <p>Returns an effect whose success is mapped by the specified side effecting <code>f</code> function, translating any non-fatal exception that <code>f</code> throws into a typed failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect whose success is mapped by the specified side effecting <code>f</code> function, translating any thrown exceptions into typed failed effects.</p>
+              <p>Returns an effect whose success is mapped by the specified side effecting <code>f</code> function, translating any non-fatal exception that <code>f</code> throws into a typed failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L438" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L508" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1642,7 +1673,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L431" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L500" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1675,7 +1706,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L446" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L516" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1708,7 +1739,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L453" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L523" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1741,7 +1772,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L459" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L529" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1763,13 +1794,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a managed value whose result is a memoized version of this one. The inner value acquires this resource the first time it is used, and every later use, sequential or parallel, gets the same resource without acquiring it again; a failed acquisition is not retried, and later uses fail with the same error. The resource is added to the release map in which the outer value is acquired, so it is released when that map is released (for <code>use</code>, when the <code>use</code> effect ends), not when a use of the inner value ends; an early release of the outer value with <code>withEarlyRelease</code> does not release it. It is never acquired if the inner value is not used.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a managed value whose result is a memoized version of this one. The inner value acquires this resource the first time it is used, and every later use, sequential or parallel, gets the same resource without acquiring it again; a failed acquisition is not retried, and later uses fail with the same error. The resource is added to the release map in which the outer value is acquired, so it is released when that map is released (for <code>use</code>, when the <code>use</code> effect ends), not when a use of the inner value ends; an early release of the outer value with <code>withEarlyRelease</code> does not release it. It is never acquired if the inner value is not used.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L462" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L543" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1802,7 +1838,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L478" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L559" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1835,7 +1871,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L488" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L569" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1868,7 +1904,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L506" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L588" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1891,17 +1927,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Locks this managed effect to the specified executor, guaranteeing that this managed effect as well as managed effects that are composed sequentially after it will be run on the specified executor.</p>
+             <p>Locks this managed effect to the specified executor, guaranteeing that this managed effect as well as managed effects that are composed sequentially after it will be run on the specified executor. The function passed to <code>use</code> and this resource's release action also run on it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Locks this managed effect to the specified executor, guaranteeing that this managed effect as well as managed effects that are composed sequentially after it will be run on the specified executor.</p>
+              <p>Locks this managed effect to the specified executor, guaranteeing that this managed effect as well as managed effects that are composed sequentially after it will be run on the specified executor. The function passed to <code>use</code> and this resource's release action also run on it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L499" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L581" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1934,7 +1970,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L513" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L595" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -1967,7 +2003,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L537" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L619" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2000,7 +2036,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L567" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L649" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2033,7 +2069,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L574" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L656" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2066,7 +2102,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L585" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L667" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2089,17 +2125,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes this effect and returns its value, if it succeeds, but otherwise executes the specified effect.</p>
+             <p>Executes this effect and returns its value, if it succeeds, but otherwise executes the specified effect. <code>that</code> runs when the cause holds a typed failure, even when it also holds a defect (which is then dropped); a cause with only defects or interruption is not recovered. <code>ZIO#orElse</code> differs: it does not run <code>that</code> when the cause holds a defect, and it does run <code>that</code> for an interruption the effect caused itself (such as <code>ZIO.interrupt</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes this effect and returns its value, if it succeeds, but otherwise executes the specified effect.</p>
+              <p>Executes this effect and returns its value, if it succeeds, but otherwise executes the specified effect. <code>that</code> runs when the cause holds a typed failure, even when it also holds a defect (which is then dropped); a cause with only defects or interruption is not recovered. <code>ZIO#orElse</code> differs: it does not run <code>that</code> when the cause holds a defect, and it does run <code>that</code> for an interruption the effect caused itself (such as <code>ZIO.interrupt</code>).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L592" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L679" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2132,7 +2168,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L601" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L688" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2165,7 +2201,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L610" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L697" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2198,7 +2234,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L618" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L705" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2231,7 +2267,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L627" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L714" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2254,17 +2290,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Preallocates the managed resource, resulting in a ZManaged that reserves and acquires immediately and cannot fail. You should take care that you are not interrupted between running preallocate and actually acquiring the resource as you might leak otherwise.</p>
+             <p>Acquires the managed resource now and succeeds with a <code>Managed</code> that cannot fail: acquiring that <code>Managed</code> gives the resource already acquired and registers its finalizer, which then runs when that <code>Managed</code> is released. If the acquisition fails, the finalizers it registered run at once, and the effect fails with that cause. You should take care that you are not interrupted between running preallocate and actually acquiring the resource as you might leak otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Preallocates the managed resource, resulting in a ZManaged that reserves and acquires immediately and cannot fail. You should take care that you are not interrupted between running preallocate and actually acquiring the resource as you might leak otherwise.</p>
+              <p>Acquires the managed resource now and succeeds with a <code>Managed</code> that cannot fail: acquiring that <code>Managed</code> gives the resource already acquired and registers its finalizer, which then runs when that <code>Managed</code> is released. If the acquisition fails, the finalizers it registered run at once, and the effect fails with that cause. You should take care that you are not interrupted between running preallocate and actually acquiring the resource as you might leak otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L636" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L726" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2287,17 +2323,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Preallocates the managed resource inside an outer managed, resulting in a ZManaged that reserves and acquires immediately and cannot fail.</p>
+             <p>Like <code>preallocate</code>, but as a <code>ZManaged</code>: acquiring the outer value acquires this resource, and the inner <code>Managed</code> cannot fail and gives that resource. The resource is released once: when the inner value is released, or when the outer value is released if the inner value was not used.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Preallocates the managed resource inside an outer managed, resulting in a ZManaged that reserves and acquires immediately and cannot fail.</p>
+              <p>Like <code>preallocate</code>, but as a <code>ZManaged</code>: acquiring the outer value acquires this resource, and the inner <code>Managed</code> cannot fail and gives that resource. The resource is released once: when the inner value is released, or when the outer value is released if the inner value was not used.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L663" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L755" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2330,7 +2366,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L681" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L773" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2353,17 +2389,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides a layer to the <code>ZManaged</code>, which translates it to another level.</p>
+             <p>Builds <code>layer</code> as part of the acquisition and provides its output to this <code>ZManaged</code>, so the result only needs the layer's input <code>R0</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides a layer to the <code>ZManaged</code>, which translates it to another level.</p>
+              <p>Builds <code>layer</code> as part of the acquisition and provides its output to this <code>ZManaged</code>, so the result only needs the layer's input <code>R0</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L687" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L780" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2396,7 +2432,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L702" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L795" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2425,11 +2461,18 @@ node4 -> node2;
              <div class="doc">
               <p>Splits the environment into two parts, providing one part using the specified layer and leaving the remainder <code>R0</code>.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val loggingLayer: ZLayer[Any, Nothing, Logging] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val managed: ZManaged[Logging with Database, Nothing, Unit] = ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val managed2 = managed.provideSomeLayer[Database](loggingLayer)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Logging
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val loggingLayer: ZLayer[Any, Nothing, Logging] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZLayer.succeed(new Logging {})
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val managed: ZManaged[Logging with Database, Nothing, Unit] = ZManaged.unit
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val managed2: ZManaged[Database, Nothing, Unit] =
+</span><span line-number="12" class=""><span class="tooltip-container"></span> managed.provideSomeLayer[Database](loggingLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -2438,7 +2481,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L719" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L819" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2471,7 +2514,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L725" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L825" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2504,7 +2547,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L734" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L834" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2529,17 +2572,17 @@ node4 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Keeps some of the errors, and terminates the fiber with the rest.</p>
+             <p>Keeps some of the errors, and terminates the fiber with the rest. Errors of type <code>E1</code> stay failures; any other error becomes a defect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Keeps some of the errors, and terminates the fiber with the rest.</p>
+              <p>Keeps some of the errors, and terminates the fiber with the rest. Errors of type <code>E1</code> stay failures; any other error becomes a defect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L2929" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L3492" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2572,7 +2615,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L743" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L843" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2605,7 +2648,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L751" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L851" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2628,17 +2671,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs all the finalizers associated with this scope. This is useful to conceptually "close" a scope when composing multiple managed effects. Note that this is only safe if the result of this managed effect is valid outside its scope.</p>
+             <p>Acquires this resource and releases it right away, succeeding with the acquired value. In <code>a *&gt; b.release *&gt; c</code>, <code>b</code> is released before <code>c</code> is acquired, while <code>a</code> is released at the end as usual. This is useful to conceptually "close" a scope when composing multiple managed effects. Note that this is only safe if the result of this managed effect is valid outside its scope.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs all the finalizers associated with this scope. This is useful to conceptually "close" a scope when composing multiple managed effects. Note that this is only safe if the result of this managed effect is valid outside its scope.</p>
+              <p>Acquires this resource and releases it right away, succeeding with the acquired value. In <code>a *&gt; b.release *&gt; c</code>, <code>b</code> is released before <code>c</code> is acquired, while <code>a</code> is released at the end as usual. This is useful to conceptually "close" a scope when composing multiple managed effects. Note that this is only safe if the result of this managed effect is valid outside its scope.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L765" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L867" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2661,17 +2704,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a <code>Reservation</code> that allows separately accessing effects describing resource acquisition and release.</p>
+             <p>Returns a <code>Reservation</code> that allows separately accessing effects describing resource acquisition and release. Its <code>release</code> runs, one after another, every finalizer that its <code>acquire</code> registered.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a <code>Reservation</code> that allows separately accessing effects describing resource acquisition and release.</p>
+              <p>Returns a <code>Reservation</code> that allows separately accessing effects describing resource acquisition and release. Its <code>release</code> runs, one after another, every finalizer that its <code>acquire</code> registered.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L772" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L875" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2694,17 +2737,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retries with the specified retry policy. Retries are done following the failure of the original <code>io</code> (up to a fixed maximum with <code>once</code> or <code>recurs</code> for example), so that that <code>io.retry(Schedule.once)</code> means "execute <code>io</code> and in case of failure, try again once".</p>
+             <p>Retries the acquisition of this resource with the specified retry policy. Retries are done following a failure of the acquisition (up to a fixed maximum with <code>once</code> or <code>recurs</code> for example), so that <code>managed.retry(Schedule.once)</code> means "acquire <code>managed</code> and in case of failure, try again once".</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retries with the specified retry policy. Retries are done following the failure of the original <code>io</code> (up to a fixed maximum with <code>once</code> or <code>recurs</code> for example), so that that <code>io.retry(Schedule.once)</code> means "execute <code>io</code> and in case of failure, try again once".</p>
+              <p>Retries the acquisition of this resource with the specified retry policy. Retries are done following a failure of the acquisition (up to a fixed maximum with <code>once</code> or <code>recurs</code> for example), so that <code>managed.retry(Schedule.once)</code> means "acquire <code>managed</code> and in case of failure, try again once".</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L786" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L890" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2737,7 +2780,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L804" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L910" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2770,7 +2813,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L811" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L917" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2792,13 +2835,31 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts this managed value into a scoped <code>ZIO</code>. Running the effect acquires the resource, and its finalizers run in reverse order when the <code>Scope</code> closes, together with the other finalizers of that scope. <code>ZManaged.scoped</code> converts in the other direction.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts this managed value into a scoped <code>ZIO</code>. Running the effect acquires the resource, and its finalizers run in reverse order when the <code>Scope</code> closes, together with the other finalizers of that scope. <code>ZManaged.scoped</code> converts in the other direction.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val counter: ZManaged[Any, Nothing, Ref[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZManaged.acquireReleaseWith(Ref.make(0))(_ =&gt; ZIO.unit)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val program: UIO[Int] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZIO.scoped {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   counter.scoped.flatMap(ref =&gt; ref.updateAndGet(_ + 1))
+</span><span line-number="9" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L816" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L940" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2831,7 +2892,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L828" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L952" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2864,7 +2925,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L847" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L971" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2897,7 +2958,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L868" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L992" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2930,7 +2991,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L879" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1003" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2953,17 +3014,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Extracts the optional value, or fails with a <span data-unresolved-link="">java.util.NoSuchElementException</span></p>
+             <p>Extracts the optional value, or fails with a <code>java.util.NoSuchElementException</code> whose message is <code>None.get</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Extracts the optional value, or fails with a <span data-unresolved-link="">java.util.NoSuchElementException</span></p>
+              <p>Extracts the optional value, or fails with a <code>java.util.NoSuchElementException</code> whose message is <code>None.get</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L891" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1015" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -2996,7 +3057,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L907" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1031" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3029,7 +3090,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L914" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1038" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3052,17 +3113,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that effectually "peeks" at the defect of the acquired resource.</p>
+             <p>Returns an effect that effectually "peeks" at the defect of the acquired resource. <code>f</code> receives the cause with its typed failures removed. It is called for every failed acquisition except an interruption from outside, so a cause with only typed failures calls <code>f</code> with an empty cause. <code>ZIO#tapDefect</code> differs: it does not call <code>f</code> when the cause has no defect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that effectually "peeks" at the defect of the acquired resource.</p>
+              <p>Returns an effect that effectually "peeks" at the defect of the acquired resource. <code>f</code> receives the cause with its typed failures removed. It is called for every failed acquisition except an interruption from outside, so a cause with only typed failures calls <code>f</code> with an empty cause. <code>ZIO#tapDefect</code> differs: it does not call <code>f</code> when the cause has no defect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L927" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1054" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3095,7 +3156,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L936" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1063" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3128,7 +3189,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L945" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1072" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3161,7 +3222,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L954" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1081" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3194,7 +3255,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L961" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1088" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3217,17 +3278,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that will timeout this resource, returning <code>None</code> if the timeout elapses before the resource was reserved and acquired. If the reservation completes successfully (even after the timeout) the release action will be run on a new fiber. <code>Some</code> will be returned if acquisition and reservation complete in time</p>
+             <p>Returns an effect that will timeout this resource. It succeeds with <code>Some</code> of the resource if the acquisition completes within <code>d</code>, and fails if the acquisition fails within <code>d</code>. Otherwise it succeeds with <code>None</code> as soon as <code>d</code> elapses, without waiting for the acquisition, and a new daemon fiber interrupts the acquisition. An uninterruptible acquisition, such as one from <code>acquireReleaseWith</code>, still runs to the end, and its resource is then released.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that will timeout this resource, returning <code>None</code> if the timeout elapses before the resource was reserved and acquired. If the reservation completes successfully (even after the timeout) the release action will be run on a new fiber. <code>Some</code> will be returned if acquisition and reservation complete in time</p>
+              <p>Returns an effect that will timeout this resource. It succeeds with <code>Some</code> of the resource if the acquisition completes within <code>d</code>, and fails if the acquisition fails within <code>d</code>. Otherwise it succeeds with <code>None</code> as soon as <code>d</code> elapses, without waiting for the acquisition, and a new daemon fiber interrupts the acquisition. An uninterruptible acquisition, such as one from <code>acquireReleaseWith</code>, still runs to the end, and its resource is then released.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L975" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1104" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3250,17 +3311,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a layer from this managed resource.</p>
+             <p>Constructs a layer from this managed resource. Building the layer acquires the resource, and it is released when the scope of the layer closes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a layer from this managed resource.</p>
+              <p>Constructs a layer from this managed resource. Building the layer acquires the resource, and it is released when the scope of the layer closes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1006" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1136" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3293,7 +3354,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1013" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1143" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3326,7 +3387,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1022" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1152" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3359,7 +3420,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1028" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1158" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3392,7 +3453,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1034" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1164" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3415,17 +3476,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The inverse operation <code>ZManaged.sandboxed</code></p>
+             <p>The inverse operation of <code>sandbox</code>: submerges the full <code>Cause</code> in the error channel back into the failure of the effect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The inverse operation <code>ZManaged.sandboxed</code></p>
+              <p>The inverse operation of <code>sandbox</code>: submerges the full <code>Cause</code> in the error channel back into the failure of the effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1042" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1173" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3458,7 +3519,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1048" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1179" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3491,7 +3552,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1057" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1188" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3524,7 +3585,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1063" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1194" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3547,17 +3608,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Run an effect while acquiring the resource before and releasing it after</p>
+             <p>Run an effect while acquiring the resource before and releasing it after. The resource is released whether <code>f</code> succeeds, fails, dies or is interrupted, and also when the acquisition fails partway. Resources acquired in sequence are released one after another, in reverse order of acquisition (the two sides of a <code>zipPar</code> are released in parallel), and the finalizers receive the <code>Exit</code> value of the whole effect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Run an effect while acquiring the resource before and releasing it after</p>
+              <p>Run an effect while acquiring the resource before and releasing it after. The resource is released whether <code>f</code> succeeds, fails, dies or is interrupted, and also when the acquisition fails partway. Resources acquired in sequence are released one after another, in reverse order of acquisition (the two sides of a <code>zipPar</code> are released in parallel), and the finalizers receive the <code>Exit</code> value of the whole effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1069" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1205" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3590,7 +3651,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1086" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1222" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3623,7 +3684,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1093" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1229" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3656,7 +3717,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1101" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1237" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3689,7 +3750,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1107" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1243" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3722,7 +3783,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1113" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1249" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3755,7 +3816,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1124" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1260" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3788,7 +3849,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1131" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1267" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3821,7 +3882,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1140" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1276" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3854,7 +3915,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1149" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1285" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3877,17 +3938,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Named alias for ``.</p>
+             <p>Named alias for ``. Acquires this resource and then <code>that</code>, and succeeds with both values combined by <code>Zippable</code> (a flat tuple, with <code>Unit</code> values left out). On release, <code>that</code> is released first.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Named alias for ``.</p>
+              <p>Named alias for ``. Acquires this resource and then <code>that</code>, and succeeds with both values combined by <code>Zippable</code> (a flat tuple, with <code>Unit</code> values left out). On release, <code>that</code> is released first.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1155" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1293" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3920,7 +3981,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1164" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1302" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3943,17 +4004,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Named alias for ``.</p>
+             <p>Named alias for ``. Acquires this resource and <code>that</code> in parallel, and succeeds with both values combined by <code>Zippable</code> (a flat tuple, with <code>Unit</code> values left out); see <code>zipWithPar</code> for failure and release.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Named alias for ``.</p>
+              <p>Named alias for ``. Acquires this resource and <code>that</code> in parallel, and succeeds with both values combined by <code>Zippable</code> (a flat tuple, with <code>Unit</code> values left out); see <code>zipWithPar</code> for failure and release.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1170" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1310" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -3986,7 +4047,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1179" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1319" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -4019,7 +4080,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1187" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1327" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -4052,7 +4113,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1195" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1335" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -4085,7 +4146,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1204" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1344" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -4108,17 +4169,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that executes both this effect and the specified effect, in parallel, combining their results with the specified <code>f</code> function. If either side fails, then the other side will be interrupted.</p>
+             <p>Returns an effect that executes both this effect and the specified effect, in parallel, combining their results with the specified <code>f</code> function. If either side fails, then the other side will be interrupted. On release, the two sides are released in parallel, and the finalizers of each side run one after another in reverse order.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that executes both this effect and the specified effect, in parallel, combining their results with the specified <code>f</code> function. If either side fails, then the other side will be interrupted.</p>
+              <p>Returns an effect that executes both this effect and the specified effect, in parallel, combining their results with the specified <code>f</code> function. If either side fails, then the other side will be interrupted. On release, the two sides are released in parallel, and the finalizers of each side run one after another in reverse order.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1214" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1356" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -4149,11 +4210,27 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Automatically assembles a layer for the ZManaged effect, which translates it to another level.</p>
+             <p>Assembles the layers passed in at compile time and provides them to this <code>ZManaged</code>, so that it requires no environment. A missing layer is a compile error, and a layer that is not needed is reported as a compile warning.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Automatically assembles a layer for the ZManaged effect, which translates it to another level.</p>
+              <p>Assembles the layers passed in at compile time and provides them to this <code>ZManaged</code>, so that it requires no environment. A missing layer is a compile error, and a layer that is not needed is reported as a compile warning.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Config(url: String)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Db(config: Config)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val managed: ZManaged[Config with Db, Nothing, Int] = ZManaged.succeed(1)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val configLayer: ULayer[Config] = ZLayer.succeed(Config("db://local"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val dbLayer: ULayer[Db]          = ZLayer.succeed(Db(Config("db://other")))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val managed2: ZManaged[Any, Nothing, Int] =
+</span><span line-number="12" class=""><span class="tooltip-container"></span> managed.provide(configLayer, dbLayer)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -4163,7 +4240,7 @@ node4 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala-3/zio/managed/ZManagedVersionSpecific.scala#L28" target="_blank">ZManagedVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala-3/zio/managed/ZManagedVersionSpecific.scala#L56" target="_blank">ZManagedVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -4186,17 +4263,24 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Splits the environment into two parts, assembling one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+             <p>Splits the environment into two parts, assembling one part using the layers passed to the returned value's <code>apply</code> and leaving the remainder <code>R0</code>. The layers are wired at compile time: a missing layer is a compile error, and a layer that is not needed is reported as a compile warning.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Splits the environment into two parts, assembling one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+              <p>Splits the environment into two parts, assembling one part using the layers passed to the returned value's <code>apply</code> and leaving the remainder <code>R0</code>. The layers are wired at compile time: a missing layer is a compile error, and a layer that is not needed is reported as a compile warning.</p>
+              <p>On Scala 2 the returned value also has <code>provideLayer</code> and <code>provideSomeLayer</code>; on Scala 3 it has only <code>apply</code>.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val clockLayer: ZLayer[Any, Nothing, Clock] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val managed: ZIO[Clock with Random, Nothing, Unit] = ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val managed2 = managed.provideSome[Random](clockLayer)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Config(url: String)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Db(config: Config)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val configLayer: ULayer[Config] = ZLayer.succeed(Config("db://local"))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val managed: ZManaged[Config with Db, Nothing, Int] = ZManaged.succeed(1)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val managed2: ZManaged[Db, Nothing, Int] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> managed.provideSome[Db](configLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -4209,7 +4293,7 @@ node4 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala-3/zio/managed/ZManagedVersionSpecific.scala#L21" target="_blank">ZManagedVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala-3/zio/managed/ZManagedVersionSpecific.scala#L32" target="_blank">ZManagedVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>

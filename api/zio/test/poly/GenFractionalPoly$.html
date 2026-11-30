@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors of <a href="GenFractionalPoly">GenFractionalPoly</a> instances for <code>Double</code> and <code>Float</code>, and <code>genFractionalPoly</code>, a generator that picks between them.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GenFractionalPoly">trait</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L31" target="_blank">GenFractionalPoly.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L58" target="_blank">GenFractionalPoly.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +129,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L37" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L64" target="_blank">GenFractionalPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,17 +152,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for doubles.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for doubles, using <code>Gen.double</code> and <code>Numeric.DoubleIsFractional</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for doubles.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for doubles, using <code>Gen.double</code> and <code>Numeric.DoubleIsFractional</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L48" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L75" target="_blank">GenFractionalPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -175,17 +185,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for floats.</p>
+             <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for floats, using <code>Gen.float</code> and <code>Numeric.FloatIsFractional</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for floats.</p>
+              <p>Provides evidence that instances of <code>Gen</code> and <code>Fractional</code> exist for floats, using <code>Gen.float</code> and <code>Numeric.FloatIsFractional</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L55" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L82" target="_blank">GenFractionalPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -208,17 +218,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of polymorphic values constrainted to have a <code>Fractional</code> instance.</p>
+             <p>A generator of polymorphic values constrained to have a <code>Fractional</code> instance. It picks <code>double</code> or <code>float</code> with equal weight.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of polymorphic values constrainted to have a <code>Fractional</code> instance.</p>
+              <p>A generator of polymorphic values constrained to have a <code>Fractional</code> instance. It picks <code>double</code> or <code>float</code> with equal weight.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L62" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L89" target="_blank">GenFractionalPoly.scala</a>
               </dd>
              </dl>
             </div>

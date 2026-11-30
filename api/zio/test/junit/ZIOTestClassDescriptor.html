@@ -15,22 +15,24 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Represents a JUnit 5 test descriptor for a ZIO-based test class</p>
+  <p>The JUnit Platform descriptor of one ZIO Test spec class: a container whose display name is the class name without a trailing <code>$</code>.</p>
+  <p>Creating it loads the spec and builds the child descriptors: a <a href="ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a> for each suite and a <a href="ZIOTestDescriptor">ZIOTestDescriptor</a> for each test. Building them runs the effects that build suites, with the live environment, the test environment and the <code>bootstrap</code> layer of the spec. The constructor throws when the <code>bootstrap</code> layer fails, when an effect that builds a suite dies, or when one that isn't inside another suite fails; a suite whose effect fails inside another suite is left out, with its tests.</p>
+  <p>The spec is the Scala object of <code>testClass</code> when there is one (<code>testClass</code> is the class of an object, or has a companion object), and a new instance created with the no-argument constructor otherwise. When the companion object of <code>testClass</code> isn't a spec, the constructor throws a <code>java.lang.ClassCastException</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">parent</dt>
    <dd class="body-medium">
-    <p>The parent TestDescriptor.</p>
+    <p>the parent descriptor</p>
    </dd>
    <dt class="body-small">testClass</dt>
    <dd class="body-medium">
-    <p>The class representing the test.</p>
+    <p>the spec class, or the class whose companion object is the spec</p>
    </dd>
    <dt class="body-small">uniqueId</dt>
    <dd class="body-medium">
-    <p>A unique identifier for this TestDescriptor.</p>
+    <p>the unique id of this descriptor</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
@@ -41,7 +43,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L35" target="_blank">ZIOTestClassDescriptor.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L50" target="_blank">ZIOTestClassDescriptor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -127,8 +129,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>CONTAINER</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>CONTAINER</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -139,7 +146,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L98" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L131" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -161,13 +168,18 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an effect that adds the descriptors of <code>spec</code> under <code>description</code>, nested like its suites: a <a href="ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a> for each suite and a <a href="ZIOTestDescriptor">ZIOTestDescriptor</a> for each test, running the effects that build suites. <code>path</code> is the list of labels of the suites that enclose <code>spec</code>, outermost first.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an effect that adds the descriptors of <code>spec</code> under <code>description</code>, nested like its suites: a <a href="ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a> for each suite and a <a href="ZIOTestDescriptor">ZIOTestDescriptor</a> for each test, running the effects that build suites. <code>path</code> is the list of labels of the suites that enclose <code>spec</code>, outermost first.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L48" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L76" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -924,13 +936,18 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The JVM name of <code>testClass</code>, which ends with <code>$</code> for the class of an object.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The JVM name of <code>testClass</code>, which ends with <code>$</code> for the class of an object.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L39" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L59" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -952,13 +969,18 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The effect that builds the child descriptors of this descriptor from the spec.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The effect that builds the child descriptors of this descriptor from the spec.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L81" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L113" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -980,13 +1002,18 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The spec that this descriptor describes.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The spec that this descriptor describes.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L44" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L65" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -1014,7 +1041,7 @@ node5 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L35" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L50" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors and accessors for <a href="ZTestLogger">ZTestLogger</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L32" target="_blank">ZTestLogger.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L39" target="_blank">ZTestLogger.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +121,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L62" target="_blank">ZTestLogger.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L70" target="_blank">ZTestLogger.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -181,17 +183,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A layer which constructs a new <code>ZTestLogger</code> and runs the effect it is provided to with the <code>Runtime</code> updated to add the <code>ZTestLogger</code>.</p>
+             <p>A layer which constructs a new <code>ZTestLogger</code> and runs the effect it is provided to with the <code>ZTestLogger</code> added to its loggers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A layer which constructs a new <code>ZTestLogger</code> and runs the effect it is provided to with the <code>Runtime</code> updated to add the <code>ZTestLogger</code>.</p>
+              <p>A layer which constructs a new <code>ZTestLogger</code> and runs the effect it is provided to with the <code>ZTestLogger</code> added to its loggers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L38" target="_blank">ZTestLogger.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L45" target="_blank">ZTestLogger.scala</a>
               </dd>
              </dl>
             </div>
@@ -214,17 +216,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses the contents of the current test logger.</p>
+             <p>Accesses the contents of the current test logger. Dies with a <code>RuntimeException</code> when no <code>ZTestLogger</code> is installed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses the contents of the current test logger.</p>
+              <p>Accesses the contents of the current test logger. Dies with a <code>RuntimeException</code> when no <code>ZTestLogger</code> is installed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L49" target="_blank">ZTestLogger.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZTestLogger.scala#L57" target="_blank">ZTestLogger.scala</a>
               </dd>
              </dl>
             </div>

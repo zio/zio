@@ -55,7 +55,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/.jvm/target/scala-3.3.9/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/.jvm/target/scala-3.3.9/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -125,16 +125,40 @@
             <div class="cover">
              <div class="doc">
               <p>Wrapper over <code>java.util.concurrent.ConcurrentHashMap</code>.</p>
+              <p>A mutable map that fibers can share. Every operation returns a <code>UIO</code> that runs the matching <code>ConcurrentHashMap</code> call each time it is executed. A single call such as <code>compute</code>, <code>computeIfAbsent</code>, <code>putIfAbsent</code> or <code>replace</code> updates its key atomically, but a <code>get</code> followed by a <code>put</code> does not: use <code>compute</code> to update a value from its previous value.</p>
+              <p>Operations that visit the entries (<code>toList</code>, <code>fold</code>, <code>collectFirst</code>, ...) see them in the order of the underlying hash table, not in insertion order.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val hits: UIO[Option[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   counts  0)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _
+</span><span line-number="7" class=""><span class="tooltip-container"></span>          counts.compute("/home", (_, n) =&gt; n.map(_ + 1))
+</span><span line-number="8" class=""><span class="tooltip-container"></span>        }
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   n &amp;lt;- counts.get("/home")
+</span><span line-number="10" class=""><span class="tooltip-container"></span> } yield n // Some(100)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/concurrentmap/">ConcurrentMap</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/ConcurrentMap$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ConcurrentMap.scala#L12" target="_blank">ConcurrentMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ConcurrentMap.scala#L37" target="_blank">ConcurrentMap.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -171,8 +195,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/ConcurrentMap">ConcurrentMap</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/ConcurrentMap">ConcurrentMap</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -181,7 +210,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ConcurrentMap.scala#L230" target="_blank">ConcurrentMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ConcurrentMap.scala#L268" target="_blank">ConcurrentMap.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -233,16 +262,37 @@
             <div class="cover">
              <div class="doc">
               <p>A <code>ConcurrentSet</code> is a Set wrapper over <code>java.util.concurrent.ConcurrentHashMap</code>.</p>
+              <p>A mutable set that fibers can share. Every operation returns a <code>UIO</code> that runs the matching call on the underlying key set each time it is executed. Operations that visit the elements (<code>find</code>, <code>fold</code>, <code>collectFirst</code>, ...) see them in the order of the underlying hash table, not in insertion order.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val visited: UIO[Set[String]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   seen &amp;lt;- ConcurrentSet.empty[String]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _    &amp;lt;- ZIO.foreachParDiscard(List("/home", "/about", "/home"))(seen.add)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   all  &amp;lt;- seen.toSet
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield all // Set(/about, /home)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/concurrentset/">ConcurrentSet</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/ConcurrentSet$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ConcurrentSet.scala#L13" target="_blank">ConcurrentSet.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ConcurrentSet.scala#L32" target="_blank">ConcurrentSet.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -279,8 +329,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/ConcurrentSet">ConcurrentSet</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/ConcurrentSet">ConcurrentSet</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -289,7 +344,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ConcurrentSet.scala#L196" target="_blank">ConcurrentSet.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ConcurrentSet.scala#L221" target="_blank">ConcurrentSet.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -341,19 +396,41 @@
             <div class="cover">
              <div class="doc">
               <p>A synchronization aid that allows one or more fibers to wait until a set of operations being performed in other fibers completes.</p>
-              <p>A <code>CountDownLatch</code> is initialized with a given count. The <code>await</code> method block until the current count reaches zero due to invocations of the <code>countDown</code> method, after which all waiting fibers are released and any subsequent invocations of <code>await</code> return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that resets the count, consider using a <a href="concurrent/CyclicBarrier">CyclicBarrier</a>.</p>
-              <p>A <code>CountDownLatch</code> is a versatile synchronization tool and can be used for a number of purposes. A <code>CountDownLatch</code> initialized with a count of one serves as a simple on/off latch, or gate: all fibers invoking <code>await</code> wait at the gate until it is opened by a fiber invoking <code>countDown</code>. A <code>CountDownLatch</code> initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.</p>
-              <p>A useful property of a <code>CountDownLatch</code> is that it doesn't require that fibers calling <code>countDown</code> wait for the count to reach zero before proceeding, it simply prevents any fiber from proceeding past an <code>await</code> until all fibers could pass.</p>
+              <p>A <code>CountdownLatch</code> is initialized with a given count. The <code>await</code> method blocks until the current count reaches zero due to invocations of the <code>countDown</code> method, after which all waiting fibers are released and any subsequent invocations of <code>await</code> return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that resets the count, consider using a <a href="concurrent/CyclicBarrier">CyclicBarrier</a>.</p>
+              <p>A <code>CountdownLatch</code> can be used for a number of purposes. A <code>CountdownLatch</code> initialized with a count of one serves as an on/off latch, or gate: all fibers invoking <code>await</code> wait at the gate until it is opened by a fiber invoking <code>countDown</code>. A <code>CountdownLatch</code> initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.</p>
+              <p>A useful property of a <code>CountdownLatch</code> is that it doesn't require that fibers calling <code>countDown</code> wait for the count to reach zero before proceeding, it only prevents any fiber from proceeding past an <code>await</code> until all fibers could pass. Interrupting one fiber in <code>await</code> does not affect the other waiting fibers.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val finished: UIO[Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   latch
+</span><span line-number="6" class=""><span class="tooltip-container"></span>          (done.update(_ + 1) *&gt; latch.countDown).fork
+</span><span line-number="7" class=""><span class="tooltip-container"></span>        }
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   _ &amp;lt;- latch.await
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   n &amp;lt;- done.get
+</span><span line-number="10" class=""><span class="tooltip-container"></span> } yield n // 3
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/countdownlatch/">CountdownLatch</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/CountdownLatch$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CountdownLatch.scala#L28" target="_blank">CountdownLatch.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CountdownLatch.scala#L47" target="_blank">CountdownLatch.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -390,8 +467,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/CountdownLatch">CountdownLatch</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/CountdownLatch">CountdownLatch</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -400,7 +482,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CountdownLatch.scala#L49" target="_blank">CountdownLatch.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CountdownLatch.scala#L70" target="_blank">CountdownLatch.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -446,8 +528,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/CyclicBarrier">CyclicBarrier</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/CyclicBarrier">CyclicBarrier</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -456,7 +543,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L103" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L145" target="_blank">CyclicBarrier.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -509,17 +596,37 @@
              <div class="doc">
               <p>A synchronization aid that allows a set of fibers to all wait for each other to reach a common barrier point.</p>
               <p>CyclicBarriers are useful in programs involving a fixed sized party of fibers that must occasionally wait for each other. The barrier is called cyclic because it can be re-used after the waiting fibers are released.</p>
-              <p>A CyclicBarrier supports an optional action command that is run once per barrier point, after the last fiber in the party arrives, but before any fibers are released. This barrier action is useful for updating shared-state before any of the parties continue.</p>
+              <p>A CyclicBarrier supports an optional action command that is run once per barrier point, after the last fiber in the party arrives, but before any fibers are released. This barrier action is useful for updating shared-state before any of the parties continue. A fiber that calls <code>await</code> while the action is still running joins the cycle that is finishing and is released with it.</p>
+              <p>When a waiting party is interrupted, the barrier breaks: the other waiting parties fail with <code>()</code>, and later calls to <code>await</code> fail with <code>()</code> until <code>reset</code> is called. If the barrier breaks while the barrier action is running, the cycle that runs it clears the broken state when it finishes.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val tickets: UIO[List[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   barrier  barrier.await)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                .orElseSucceed(Nil)
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield arrived.sorted // List(0, 1, 2)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/cyclicbarrier/">CyclicBarrier</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/CyclicBarrier$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L19" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L41" target="_blank">CyclicBarrier.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -556,8 +663,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/MVar">MVar</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/MVar">MVar</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -566,7 +678,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L119" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L142" target="_blank">MVar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -624,16 +736,37 @@
                <li>As a binary semaphore <code>MVar[Unit]</code>, with <code>take</code> and <code>put</code> as <code>wait</code> and <code>signal</code>.</li>
               </ul>
               <p>They were introduced in the paper "Concurrent Haskell" by Simon Peyton Jones, Andrew Gordon and Sigbjorn Finne.</p>
+              <p>The blocking operations are STM transactions that retry until the <code>MVar</code> is in the state they need. Fibers waiting on the same <code>MVar</code> are not guaranteed to be served in the order they started waiting.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val reply: UIO[String] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   box   &amp;lt;- MVar.empty[String]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _     &amp;lt;- box.put("pong").fork
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   value &amp;lt;- box.take
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield value // pong
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/mvar/">MVar</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/MVar$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L21" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L39" target="_blank">MVar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -670,8 +803,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="concurrent/ReentrantLock">ReentrantLock</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="concurrent/ReentrantLock">ReentrantLock</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -680,7 +818,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L158" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L196" target="_blank">ReentrantLock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -726,17 +864,43 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A lock that the fiber holding it can acquire again. Ownership belongs to a fiber, identified by its <code>FiberId</code>: another fiber, including a child of the owner, cannot release it. Each <code>lock</code> or successful <code>tryLock</code> by the owner adds one hold, and the lock is released when the owner has called <code>unlock</code> as many times.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A lock that the fiber holding it can acquire again. Ownership belongs to a fiber, identified by its <code>FiberId</code>: another fiber, including a child of the owner, cannot release it. Each <code>lock</code> or successful <code>tryLock</code> by the owner adds one hold, and the lock is released when the owner has called <code>unlock</code> as many times.</p>
+              <p>When the lock is released and fibers are waiting, a fair lock (<code>ReentrantLock.make(true)</code>) passes it to the fiber that has waited longest; the default unfair lock passes it to a randomly chosen waiting fiber.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val holds: UIO[(Int, Boolean)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   lock    lock.lock
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   count   lock.unlock
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   locked &amp;lt;- lock.locked
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield (count, locked) // (2,false)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/sync/reentrantlock/">ReentrantLock</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="concurrent/ReentrantLock$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L6" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L33" target="_blank">ReentrantLock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

@@ -15,7 +15,24 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>Take[E, A]</code> represents a single <code>take</code> from a queue modeling a stream of values. A <code>Take</code> may be a failure cause <code>Cause[E]</code>, an chunk value <code>A</code> or an end-of-stream marker.</p>
+  <p>A <code>Take[E, A]</code> is one signal of a stream, as it travels through a queue: a chunk of values (<code>Take.chunk</code>, <code>Take.single</code>), a failure (<code>Take.fail</code>, <code>Take.failCause</code>, <code>Take.die</code>) or the end-of-stream marker (<code>Take.end</code>).</p>
+  <p>It wraps an <code>Exit[Option[E], Chunk[A]]</code>: a success holds the chunk, a failure with <code>Some(e)</code> is an error, and a failure with <code>None</code> is the end of the stream. <code>ZStream#runIntoQueue</code> and <code>ZStream#toQueue</code> write a stream into a queue as takes, ending with <code>Take.end</code>; <code>ZStream.fromQueue</code> followed by <code>ZStream#flattenTake</code> turns such a queue back into a stream. Inspect a single take with <code>fold</code>, <code>foldZIO</code>, <code>isSuccess</code>, <code>isFailure</code> and <code>isDone</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val takes: List[Take[String, Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> List(Take.chunk(Chunk(1, 2)), Take.single(3), Take.end)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val program: ZIO[Any, String, Chunk[Int]] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   queue  &amp;lt;- Queue.unbounded[Take[String, Int]]
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   _      &amp;lt;- queue.offerAll(takes)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   result &amp;lt;- ZStream.fromQueue(queue).flattenTake.runCollect
+</span><span line-number="11" class=""><span class="tooltip-container"></span> } yield result
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// program succeeds with Chunk(1, 2, 3)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
@@ -26,7 +43,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L27" target="_blank">Take.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L49" target="_blank">Take.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -120,17 +137,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds over the failure cause, success value and end-of-stream marker to yield a value.</p>
+             <p>Folds over the end-of-stream marker, the failure cause and the chunk of this take to yield a value: <code>end</code> for <code>Take.end</code>, <code>error</code> with the cause for a failure (defects and interruption included), and <code>value</code> with the chunk.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds over the failure cause, success value and end-of-stream marker to yield a value.</p>
+              <p>Folds over the end-of-stream marker, the failure cause and the chunk of this take to yield a value: <code>end</code> for <code>Take.end</code>, <code>error</code> with the cause for a failure (defects and interruption included), and <code>value</code> with the chunk.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L40" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L65" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -158,13 +175,13 @@ node6 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Effectful version of <a href="Take#fold-b72">Take#fold</a>.</p>
-              <p>Folds over the failure cause, success value and end-of-stream marker to yield an effect.</p>
+              <p>Folds over the end-of-stream marker, the failure cause and the chunk of this take to yield an effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L49" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L74" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -187,17 +204,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks if this <code>take</code> is done (<code>Take.end</code>).</p>
+             <p>Checks if this take is the end-of-stream marker (<code>Take.end</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks if this <code>take</code> is done (<code>Take.end</code>).</p>
+              <p>Checks if this take is the end-of-stream marker (<code>Take.end</code>).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L59" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L84" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -220,17 +237,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks if this <code>take</code> is a failure.</p>
+             <p>Checks if this take is a failure. A take that dies or is interrupted is a failure too; the end-of-stream marker is not.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks if this <code>take</code> is a failure.</p>
+              <p>Checks if this take is a failure. A take that dies or is interrupted is a failure too; the end-of-stream marker is not.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L65" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L91" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -253,17 +270,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks if this <code>take</code> is a success.</p>
+             <p>Checks if this take holds a chunk of values. The chunk may be empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks if this <code>take</code> is a success.</p>
+              <p>Checks if this take holds a chunk of values. The chunk may be empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L71" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L97" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -286,17 +303,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms <code>Take[E, A]</code> to <code>Take[E, B]</code> by applying function <code>f</code>.</p>
+             <p>Transforms <code>Take[E, A]</code> to <code>Take[E, B]</code> by applying <code>f</code> to each value of the chunk. Failures and the end-of-stream marker are unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms <code>Take[E, A]</code> to <code>Take[E, B]</code> by applying function <code>f</code>.</p>
+              <p>Transforms <code>Take[E, A]</code> to <code>Take[E, B]</code> by applying <code>f</code> to each value of the chunk. Failures and the end-of-stream marker are unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L77" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L104" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -319,17 +336,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that effectfully "peeks" at the success of this take.</p>
+             <p>Returns an effect that runs <code>f</code> with the chunk of this take, and succeeds with <code>Unit</code>. For a failure or the end-of-stream marker, it does nothing.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that effectfully "peeks" at the success of this take.</p>
+              <p>Returns an effect that runs <code>f</code> with the chunk of this take, and succeeds with <code>Unit</code>. For a failure or the end-of-stream marker, it does nothing.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L83" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L111" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>
@@ -360,11 +377,11 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms <code>Take[E, A]</code> to <code>ZIO[R, E, B]</code>.</p>
+             <p>Returns an effect that succeeds with the chunk of this take, fails with <code>Some(e)</code> for a failure and with <code>None</code> for the end-of-stream marker.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms <code>Take[E, A]</code> to <code>ZIO[R, E, B]</code>.</p>
+              <p>Returns an effect that succeeds with the chunk of this take, fails with <code>Some(e)</code> for a failure and with <code>None</code> for the end-of-stream marker.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -374,7 +391,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L33" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L56" target="_blank">Take.scala</a>
               </dd>
              </dl>
             </div>

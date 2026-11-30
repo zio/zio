@@ -11,13 +11,42 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The base class for a test suite whose tests need an environment <code>R</code> in addition to <code>TestEnvironment</code>. Define <code>bootstrap</code> as a layer that builds <code>R</code>: ZIO Test builds it before the tests run and shares its services with all of them. <code>ZIOSpecDefault</code> is the variant without extra services.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> def ping: Boolean
+</span><span line-number="5" class=""><span class="tooltip-container"></span>}
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object DatabaseSpec extends ZIOSpec[Database] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val bootstrap: ULayer[Database] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   ZLayer.succeed(new Database { def ping: Boolean = true })
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span> def spec =
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   test("the database answers") {
+</span><span line-number="13" class=""><span class="tooltip-container"></span>     ZIO.serviceWith[Database](db =&gt; assertTrue(db.ping))
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="15" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/sharing-layers-between-multiple-files/">Sharing Layers between Multiple Files</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L23" target="_blank">ZIOSpec.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L50" target="_blank">ZIOSpec.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -130,17 +159,17 @@ node7 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The services that <code>bootstrap</code> builds and that <code>run</code> can use, besides <code>ZIOAppArgs</code> and <code>Scope</code>.</p>
+             <p>The environment that <code>bootstrap</code> builds: <code>R</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The services that <code>bootstrap</code> builds and that <code>run</code> can use, besides <code>ZIOAppArgs</code> and <code>Scope</code>.</p>
+              <p>The environment that <code>bootstrap</code> builds: <code>R</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L24" target="_blank">ZIOSpec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L55" target="_blank">ZIOSpec.scala</a>
               </dd>
              </dl>
             </div>
@@ -177,13 +206,18 @@ node7 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a suite labeled <code>label</code> from <code>specs</code>, the same as <code>zio.test.suite</code>. The members can be specs, collections of specs, or effects that produce them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a suite labeled <code>label</code> from <code>specs</code>, the same as <code>zio.test.suite</code>. The members can be specs, collections of specs, or effects that produce them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L40" target="_blank">ZIOSpec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L79" target="_blank">ZIOSpec.scala</a>
               </dd>
              </dl>
             </div>
@@ -216,7 +250,7 @@ node7 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L31" target="_blank">ZIOSpec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L65" target="_blank">ZIOSpec.scala</a>
               </dd>
              </dl>
             </div>
@@ -246,8 +280,13 @@ node7 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines this object and <code>that</code> into one that runs both specs, each with its own <code>aspects</code>, in an environment built from both <code>bootstrap</code> layers. The combined object has no aspects of its own.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines this object and <code>that</code> into one that runs both specs, each with its own <code>aspects</code>, in an environment built from both <code>bootstrap</code> layers. The combined object has no aspects of its own.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -256,7 +295,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L47" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L80" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -293,7 +332,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L109" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L109" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -315,8 +354,13 @@ node7 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The aspects applied to the whole spec when it runs, in order. The default is <code>TestAspect.timeoutWarning(60.seconds)</code>, which prints a warning for each test that runs longer than 60 seconds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The aspects applied to the whole spec when it runs, in order. The default is <code>TestAspect.timeoutWarning(60.seconds)</code>, which prints a warning for each test that runs longer than 60 seconds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -325,7 +369,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L35" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L57" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -363,7 +407,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L132" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L132" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -400,7 +444,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L121" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L121" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -438,7 +482,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L95" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L95" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,7 +519,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L172" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L172" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -512,7 +556,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/jvm-native/src/main/scala/zio/ZIOAppPlatformSpecific.scala#L11" target="_blank">ZIOAppPlatformSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/jvm-native/src/main/scala/zio/ZIOAppPlatformSpecific.scala#L11" target="_blank">ZIOAppPlatformSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -535,11 +579,11 @@ node7 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The main function of the application, which can access the command-line arguments through the <code>getArgs</code> helper method of this class. If the provided effect fails for any reason, the cause will be logged, and the exit code of the application will be non-zero (1). Otherwise, the exit code of the application will be zero, whatever value the effect succeeds with, even an <code>ExitCode</code>; call <code>exit</code> to end with another code. An interruption that comes from the app shutting down is not logged.</p>
+             <p>Runs the spec as an application, with the test arguments taken from the command line, and succeeds with the summary of the run. When a test fails, the effect fails with a <code>RuntimeException</code> instead, so the application exits with a non-zero code; with the IntelliJ test renderer it succeeds.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The main function of the application, which can access the command-line arguments through the <code>getArgs</code> helper method of this class. If the provided effect fails for any reason, the cause will be logged, and the exit code of the application will be non-zero (1). Otherwise, the exit code of the application will be zero, whatever value the effect succeeds with, even an <code>ExitCode</code>; call <code>exit</code> to end with another code. An interruption that comes from the app shutting down is not logged.</p>
+              <p>Runs the spec as an application, with the test arguments taken from the command line, and succeeds with the summary of the run. When a test fails, the effect fails with a <code>RuntimeException</code> instead, so the application exits with a non-zero code; with the IntelliJ test renderer it succeeds.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -549,7 +593,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L38" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L66" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -581,7 +625,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L68" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L101" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -618,7 +662,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/ZIOApp.scala#L101" target="_blank">ZIOApp.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/ZIOApp.scala#L101" target="_blank">ZIOApp.scala</a>
               </dd>
              </dl>
             </div>
@@ -640,17 +684,50 @@ node7 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a suite labeled <code>name</code> from a block of code. Each expression in the block whose type is a <code>Spec</code> (a <code>test</code>, or a nested <code>suiteAll</code> or <code>suite</code>) becomes a member of the suite, in the order written. The other statements, such as <code>val</code>, <code>def</code> and <code>case class</code> definitions, stay in the block and are visible to the tests after them. On Scala 2, an expression whose type is a <code>Chunk</code> of specs, or a <code>ZIO</code> effect that produces one, is also taken as a member, and the block then fails to compile; on Scala 3 such an expression is a statement, and its specs are not added to the suite.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a suite labeled <code>name</code> from a block of code. Each expression in the block whose type is a <code>Spec</code> (a <code>test</code>, or a nested <code>suiteAll</code> or <code>suite</code>) becomes a member of the suite, in the order written. The other statements, such as <code>val</code>, <code>def</code> and <code>case class</code> definitions, stay in the block and are visible to the tests after them. On Scala 2, an expression whose type is a <code>Chunk</code> of specs, or a <code>ZIO</code> effect that produces one, is also taken as a member, and the block then fails to compile; on Scala 3 such an expression is a statement, and its specs are not added to the suite.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>object GreetingSpec extends ZIOSpecDefault {
+</span><span line-number="2" class=""><span class="tooltip-container"></span> def spec =
+</span><span line-number="3" class=""><span class="tooltip-container"></span>   suiteAll("greetings") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span>     val greeting = "hello"
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     test("starts with h") {
+</span><span line-number="7" class=""><span class="tooltip-container"></span>       assertTrue(greeting.startsWith("h"))
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     suiteAll("nested") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>       test("ends with o") {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>         assertTrue(greeting.endsWith("o"))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>       }
+</span><span line-number="14" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="16" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/test-hierarchies-and-organization/">Test Hierarchies and Organization</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Inherited from:</dt>
               <dd class="body-medium">
                <span data-unresolved-link="">ZIOSpecVersionSpecific (hidden)</span>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/ZIOSpecVersionSpecific.scala#L7" target="_blank">ZIOSpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/ZIOSpecVersionSpecific.scala#L39" target="_blank">ZIOSpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -681,11 +758,11 @@ node7 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A layer that manages the acquisition and release of services necessary for the application to run.</p>
+             <p>The layer that builds <code>Environment</code> before the tests run. Its services are shared by all tests of the spec.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A layer that manages the acquisition and release of services necessary for the application to run.</p>
+              <p>The layer that builds <code>Environment</code> before the tests run. Its services are shared by all tests of the spec.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -695,7 +772,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L33" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L50" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -717,8 +794,13 @@ node7 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The spec that this object runs. Its tests can use <code>Environment</code>, the services of <code>TestEnvironment</code> and a <code>Scope</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The spec that this object runs. Its tests can use <code>Environment</code>, the services of <code>TestEnvironment</code> and a <code>Scope</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -727,7 +809,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L31" target="_blank">ZIOSpecAbstract.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpecAbstract.scala#L44" target="_blank">ZIOSpecAbstract.scala</a>
               </dd>
              </dl>
             </div>
@@ -758,17 +840,17 @@ node7 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The tag of <code>Environment</code>, which ZIO uses to build the app's environment.</p>
+             <p>The <code>EnvironmentTag</code> of <code>R</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The tag of <code>Environment</code>, which ZIO uses to build the app's environment.</p>
+              <p>The <code>EnvironmentTag</code> of <code>R</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L26" target="_blank">ZIOSpec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ZIOSpec.scala#L60" target="_blank">ZIOSpec.scala</a>
               </dd>
              </dl>
             </div>
@@ -806,12 +888,11 @@ node7 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>This implicit conversion macro will ensure that the provided ZIO effect does not require more than the provided environment.</p>
+             <p>An implicit conversion, checked by a macro, that lets a spec be used where a spec with the environment <code>R1</code> is expected. When the spec requires a service that <code>R1</code> does not contain, compilation fails with an error that names the missing services; otherwise the spec is returned unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>This implicit conversion macro will ensure that the provided ZIO effect does not require more than the provided environment.</p>
-              <p>If it is missing requirements, it will report a descriptive error message. Otherwise, the effect will be returned unmodified.</p>
+              <p>An implicit conversion, checked by a macro, that lets a spec be used where a spec with the environment <code>R1</code> is expected. When the spec requires a service that <code>R1</code> does not contain, compilation fails with an error that names the missing services; otherwise the spec is returned unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -821,7 +902,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/ZIOSpecAbstractVersionSpecific.scala#L15" target="_blank">ZIOSpecAbstractVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/ZIOSpecAbstractVersionSpecific.scala#L14" target="_blank">ZIOSpecAbstractVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -859,7 +940,7 @@ node7 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala-3/zio/ZIOAppVersionSpecific.scala#L15" target="_blank">ZIOAppVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala-3/zio/ZIOAppVersionSpecific.scala#L15" target="_blank">ZIOAppVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>

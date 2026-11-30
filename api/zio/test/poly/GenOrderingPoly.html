@@ -15,18 +15,44 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+  <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that sort or compare generated values of a type that changes from sample to sample.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val polys =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> Gen.elements(GenOrderingPoly.string, GenOrderingPoly.boolean, GenOrderingPoly.list(GenOrderingPoly.string))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val sortTwice =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> test("sorting a sorted list keeps it unchanged") {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   check(polys) { poly =&gt;
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     check(Gen.listOf(poly.genT)) { values =&gt;
+</span><span line-number="10" class=""><span class="tooltip-container"></span>       val once = values.sorted(poly.ordT)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>       assertTrue(once.sorted(poly.ordT) == once)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="14" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GenOrderingPoly$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L29" target="_blank">GenOrderingPoly.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L51" target="_blank">GenOrderingPoly.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,8 +154,13 @@ node7 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The type of the generated values. It is concrete for each instance, but code that only sees a <code>GenPoly</code> does not know which type it is.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The type of the generated values. It is concrete for each instance, but code that only sees a <code>GenPoly</code> does not know which type it is.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -138,7 +169,7 @@ node7 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L93" target="_blank">GenPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L103" target="_blank">GenPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -175,13 +206,18 @@ node7 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Ordering[T]</code> member of this instance. <code>GenOrderingPoly.apply</code> sets it to its <code>ord</code> argument.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Ordering[T]</code> member of this instance. <code>GenOrderingPoly.apply</code> sets it to its <code>ord</code> argument.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L30" target="_blank">GenOrderingPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L57" target="_blank">GenOrderingPoly.scala</a>
               </dd>
              </dl>
             </div>
@@ -211,8 +247,13 @@ node7 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The generator of <code>T</code> values.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The generator of <code>T</code> values.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -221,7 +262,7 @@ node7 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L94" target="_blank">GenPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L108" target="_blank">GenPoly.scala</a>
               </dd>
              </dl>
             </div>

@@ -15,20 +15,41 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. Because of the extremely high performance of ZIO's implementation of software transactional memory <code>TSemaphore</code> can support both controlling access to some resource on a standalone basis as well as composing with other STM data structures to solve more advanced concurrency problems.</p>
-  <p>For basic use cases, the most idiomatic way to work with a semaphore is to use the <code>withPermit</code> operator, which acquires a permit before executing some <code>ZIO</code> effect and release the permit immediately afterward. The permit is guaranteed to be released immediately after the effect completes execution, whether by success, failure, or interruption. Attempting to acquire a permit when a sufficient number of permits are not available will semantically block until permits become available without blocking any underlying operating system threads. If you want to acquire more than one permit at a time you can use <code>withPermits</code>, which allows specifying a number of permits to acquire. You can also use <code>withPermitScoped</code> or <code>withPermitsScoped</code> to acquire and release permits within the context of a scoped effect for composing with other resources.</p>
-  <p>For more advanced concurrency problems you can use the <code>acquire</code> and <code>release</code> operators directly, or their variants <code>acquireN</code> and <code>releaseN</code>, all of which return STM transactions. Thus, they can be composed to form larger STM transactions, for example acquiring permits from two different semaphores transactionally and later releasing them transactionally to safely synchronize on access to two different mutable variables.</p>
+  <p>A <code>TSemaphore</code> is a semaphore that can be composed transactionally. It holds a number of permits, and its <code>acquire</code> and <code>release</code> operations are STM transactions. It can control access to a resource on its own, or be combined with other STM data structures in one transaction.</p>
+  <p>For basic use cases, use <code>withPermit</code>, which acquires a permit before running a <code>ZIO</code> effect and releases it after the effect completes, whether by success, failure, or interruption. When not enough permits are available, the acquiring transaction retries, so the fiber suspends until permits are released, without blocking an operating system thread; the wait can be interrupted. <code>withPermits</code> acquires several permits at a time, and <code>withPermitScoped</code> and <code>withPermitsScoped</code> release the permits when a scope closes.</p>
+  <p>For more advanced concurrency problems, use <code>acquire</code> and <code>release</code>, or <code>acquireN</code> and <code>releaseN</code>, directly. They return STM transactions, so they can be composed into larger transactions, for example to acquire permits from two semaphores in one transaction: if either semaphore lacks permits, neither is changed and the transaction retries.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Long, Long)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   left    right.acquire).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   during  right.release).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   _      &amp;lt;- right.withPermit(ZIO.succeed("work"))
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield during
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// (0,1)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tsemaphore/">TSemaphore</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TSemaphore$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L49" target="_blank">TSemaphore.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L61" target="_blank">TSemaphore.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -110,17 +131,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires a single permit in transactional context.</p>
+             <p>Acquires a single permit. When no permit is available, the transaction retries, so the fiber suspends until a permit is released.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires a single permit in transactional context.</p>
+              <p>Acquires a single permit. When no permit is available, the transaction retries, so the fiber suspends until a permit is released.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L54" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L67" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -143,17 +164,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquire at least <code>min</code> permits and at most <code>max</code> permits in a transactional context.</p>
+             <p>Acquires as many available permits as possible, at least <code>min</code> and at most <code>max</code>, and succeeds with the number acquired. When fewer than <code>min</code> are available, the transaction retries, so the fiber suspends until enough permits are released. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>min</code> is greater than <code>max</code> or either is negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquire at least <code>min</code> permits and at most <code>max</code> permits in a transactional context.</p>
+              <p>Acquires as many available permits as possible, at least <code>min</code> and at most <code>max</code>, and succeeds with the number acquired. When fewer than <code>min</code> are available, the transaction retries, so the fiber suspends until enough permits are released. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>min</code> is greater than <code>max</code> or either is negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L67" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L86" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -176,17 +197,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires the specified number of permits in a transactional context.</p>
+             <p>Acquires <code>n</code> permits. When fewer than <code>n</code> are available, the transaction retries without acquiring any, so the fiber suspends until enough permits are released. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires the specified number of permits in a transactional context.</p>
+              <p>Acquires <code>n</code> permits. When fewer than <code>n</code> are available, the transaction retries without acquiring any, so the fiber suspends until enough permits are released. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L60" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L76" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -209,17 +230,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquire at most <code>max</code> permits in a transactional context.</p>
+             <p>Acquires as many available permits as possible, at most <code>max</code>, and succeeds with the number acquired, which is 0 when the available count is 0. A negative <code>max</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquire at most <code>max</code> permits in a transactional context.</p>
+              <p>Acquires as many available permits as possible, at most <code>max</code>, and succeeds with the number acquired, which is 0 when the available count is 0. A negative <code>max</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L85" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L106" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -242,17 +263,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns the number of available permits in a transactional context.</p>
+             <p>Returns the number of available permits.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns the number of available permits in a transactional context.</p>
+              <p>Returns the number of available permits.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L91" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L112" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -275,17 +296,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Releases a single permit in a transactional context.</p>
+             <p>Releases a single permit, adding it to the available permits.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Releases a single permit in a transactional context.</p>
+              <p>Releases a single permit, adding it to the available permits.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L97" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L118" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -308,17 +329,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Releases the specified number of permits in a transactional context</p>
+             <p>Releases <code>n</code> permits, adding them to the available permits. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Releases the specified number of permits in a transactional context</p>
+              <p>Releases <code>n</code> permits, adding them to the available permits. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L103" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L125" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -341,17 +362,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Tries to acquire a single permit in a transactional context. Returns <code>true</code> if the permit was acquired, otherwise <code>false</code>.</p>
+             <p>Tries to acquire a single permit without waiting. Returns <code>true</code> if the permit was acquired, otherwise <code>false</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Tries to acquire a single permit in a transactional context. Returns <code>true</code> if the permit was acquired, otherwise <code>false</code>.</p>
+              <p>Tries to acquire a single permit without waiting. Returns <code>true</code> if the permit was acquired, otherwise <code>false</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L115" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L137" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -374,17 +395,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Tries to acquire the specified number of permits in a transactional context. Returns <code>true</code> if the permits were acquired, otherwise <code>false</code>.</p>
+             <p>Tries to acquire <code>n</code> permits without waiting. Returns <code>true</code> if the permits were acquired, otherwise <code>false</code>, in which case no permit is acquired. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Tries to acquire the specified number of permits in a transactional context. Returns <code>true</code> if the permits were acquired, otherwise <code>false</code>.</p>
+              <p>Tries to acquire <code>n</code> permits without waiting. Returns <code>true</code> if the permits were acquired, otherwise <code>false</code>, in which case no permit is acquired. A negative <code>n</code> dies with a <code>java.lang.IllegalArgumentException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L121" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L144" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -407,17 +428,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes the specified effect, acquiring <code>1</code> permit if available and releasing them after execution. Returns <code>None</code> if no permits were available.</p>
+             <p>Executes the specified effect, acquiring 1 permit if available and releasing it after execution. Returns <code>None</code> without running the effect if no permit was available.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes the specified effect, acquiring <code>1</code> permit if available and releasing them after execution. Returns <code>None</code> if no permits were available.</p>
+              <p>Executes the specified effect, acquiring 1 permit if available and releasing it after execution. Returns <code>None</code> without running the effect if no permit was available.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L137" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L160" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -440,17 +461,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes the specified effect, acquiring <code>n</code> permits if available and releasing them after execution. Returns <code>None</code> if no permits were available.</p>
+             <p>Executes the specified effect, acquiring <code>n</code> permits if available and releasing them after execution. Returns <code>None</code> without running the effect if fewer than <code>n</code> permits were available.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes the specified effect, acquiring <code>n</code> permits if available and releasing them after execution. Returns <code>None</code> if no permits were available.</p>
+              <p>Executes the specified effect, acquiring <code>n</code> permits if available and releasing them after execution. Returns <code>None</code> without running the effect if fewer than <code>n</code> permits were available.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L145" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L168" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -483,7 +504,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L153" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L176" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -506,17 +527,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a scoped effect that describes acquiring a permit as the <code>acquire</code> action and releasing it as the <code>release</code> action.</p>
+             <p>Returns a scoped effect that acquires a permit, waiting until one is available, and releases it when the scope is closed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a scoped effect that describes acquiring a permit as the <code>acquire</code> action and releasing it as the <code>release</code> action.</p>
+              <p>Returns a scoped effect that acquires a permit, waiting until one is available, and releases it when the scope is closed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L160" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L183" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -549,7 +570,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L169" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L192" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -582,7 +603,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L178" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L201" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -615,7 +636,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L203" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L226" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -648,7 +669,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L196" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L219" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -681,7 +702,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L189" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L212" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -714,7 +735,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L212" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L235" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>
@@ -750,7 +771,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L49" target="_blank">TSemaphore.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TSemaphore.scala#L61" target="_blank">TSemaphore.scala</a>
               </dd>
              </dl>
             </div>

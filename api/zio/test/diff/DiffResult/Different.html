@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The result for two values that differ. When <code>customRender</code> is defined, <code>render</code> returns it instead of rendering the two values; the <code>String</code> instance sets it for the strings it diffs word by word, character by character or line by line.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L62" target="_blank">DiffResult.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L109" target="_blank">DiffResult.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -116,8 +118,13 @@ node7 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when this result is a <code>Different</code>, <code>Removed</code> or <code>Added</code>, or a <code>Nested</code> with at least one field that has a difference. It returns <code>false</code> for <code>Identical</code> and for a <code>Nested</code> with no fields.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when this result is a <code>Different</code>, <code>Removed</code> or <code>Added</code>, or a <code>Nested</code> with at least one field that has a difference. It returns <code>false</code> for <code>Identical</code> and for a <code>Nested</code> with no fields.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -126,7 +133,7 @@ node7 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L15" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L42" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -148,8 +155,13 @@ node7 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when no part of this result has a difference: the negation of <code>hasDiff</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when no part of this result has a difference: the negation of <code>hasDiff</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -158,7 +170,7 @@ node7 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L13" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L35" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -236,8 +248,13 @@ node7 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders this result as a string, in the form that smart assertions show in a failure message.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders this result as a string, in the form that smart assertions show in a failure message.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -246,7 +263,7 @@ node7 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L24" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L55" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>

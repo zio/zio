@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <code>TestConsole</code> implementation that the test environment installs. It keeps the input, output and error output buffers in <code>consoleState</code>, writes to the live console through <code>live</code> while <code>debugState</code> is <code>true</code>, and records the lines read by <code>readLine</code> and written by <code>printLine</code> as annotations of the current test.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L82" target="_blank">TestConsole.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L133" target="_blank">TestConsole.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -145,7 +147,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L90" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L90" target="_blank">Console.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -211,7 +213,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L92" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L143" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -244,7 +246,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L98" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L149" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -277,7 +279,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L104" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L155" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -300,17 +302,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is rendered to standard output in addition to being written to the output buffer.</p>
+             <p>Runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is written to the live console in addition to being written to the output buffers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is rendered to standard output in addition to being written to the output buffer.</p>
+              <p>Runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is written to the live console in addition to being written to the output buffers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L112" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L163" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -343,7 +345,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L120" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L171" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -376,7 +378,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L136" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L187" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -409,7 +411,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L143" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L194" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -448,7 +450,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L149" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L200" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -487,7 +489,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L156" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L207" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -526,7 +528,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L164" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L215" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -565,7 +567,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L173" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L224" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -598,7 +600,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L127" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L178" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -621,17 +623,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Saves the <code>TestConsole</code>'s current state in an effect which, when run, will restore the <code>TestConsole</code> state to the saved state.</p>
+             <p>Saves the <code>TestConsole</code>'s current state (input, output and error output buffers) in an effect which, when run, will restore the <code>TestConsole</code> state to the saved state.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Saves the <code>TestConsole</code>'s current state in an effect which, when run, will restore the <code>TestConsole</code> state to the saved state.</p>
+              <p>Saves the <code>TestConsole</code>'s current state (input, output and error output buffers) in an effect which, when run, will restore the <code>TestConsole</code> state to the saved state.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L181" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L233" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -654,17 +656,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffer and not rendered to standard output.</p>
+             <p>Runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffers and not to the live console.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffer and not rendered to standard output.</p>
+              <p>Runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffers and not to the live console.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L191" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L243" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -765,7 +767,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Console.scala#L82" target="_blank">Console.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Console.scala#L82" target="_blank">Console.scala</a>
               </dd>
              </dl>
             </div>
@@ -806,7 +808,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L194" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L246" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>

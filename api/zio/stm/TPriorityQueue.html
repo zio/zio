@@ -15,18 +15,39 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TPriorityQueue</code> contains values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <code>TQueue</code>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. The ordering that elements with the same priority will be taken from the queue is not guaranteed.</p>
+  <p>A <code>TPriorityQueue</code> is a transactional, unbounded queue of values of type <code>A</code> that an <code>Ordering</code> is defined on. Unlike a <a href="TQueue">TQueue</a>, <code>take</code> returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. Values that compare as equal are not guaranteed to be taken in the order they were offered.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Chunk
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val sorted: USTM[Chunk[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   queue  &amp;lt;- TPriorityQueue.empty[Int]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _      &amp;lt;- queue.offerAll(List(2, 4, 6, 3, 5, 6))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   values &amp;lt;- queue.takeAll
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield values
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(2,3,4,5,6,6)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tpriorityqueue/">TPriorityQueue</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TPriorityQueue$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L31" target="_blank">TPriorityQueue.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L46" target="_blank">TPriorityQueue.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -112,7 +133,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L36" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L51" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -135,17 +156,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks whether the queue is not empty..</p>
+             <p>Checks whether the queue is not empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks whether the queue is not empty..</p>
+              <p>Checks whether the queue is not empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L42" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L57" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -168,17 +189,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Offers the specified value to the queue.</p>
+             <p>Offers the specified value to the queue. The queue is unbounded, so the offer does not wait.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Offers the specified value to the queue.</p>
+              <p>Offers the specified value to the queue. The queue is unbounded, so the offer does not wait.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L48" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L64" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -211,7 +232,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L54" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L70" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,17 +255,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Peeks at the first value in the queue without removing it, retrying until a value is in the queue.</p>
+             <p>Peeks at the first value in the queue without removing it. On an empty queue the transaction retries, so the fiber suspends until a value is in the queue.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Peeks at the first value in the queue without removing it, retrying until a value is in the queue.</p>
+              <p>Peeks at the first value in the queue without removing it. On an empty queue the transaction retries, so the fiber suspends until a value is in the queue.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L61" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L78" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -277,7 +298,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L73" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L90" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -310,7 +331,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L79" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L96" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -343,7 +364,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L85" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L102" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -376,7 +397,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L98" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L115" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -399,17 +420,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes a value from the queue, retrying until a value is in the queue.</p>
+             <p>Takes the first value in the queue. On an empty queue the transaction retries, so the fiber suspends until a value is in the queue.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes a value from the queue, retrying until a value is in the queue.</p>
+              <p>Takes the first value in the queue. On an empty queue the transaction retries, so the fiber suspends until a value is in the queue.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L104" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L122" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -432,17 +453,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all values from the queue.</p>
+             <p>Takes all values from the queue, in priority order, without waiting. The result is empty when the queue is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all values from the queue.</p>
+              <p>Takes all values from the queue, in priority order, without waiting. The result is empty when the queue is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L124" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L143" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,7 +496,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L157" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L177" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -498,17 +519,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes up to the specified maximum number of elements from the queue.</p>
+             <p>Takes up to <code>n</code> elements from the queue, in priority order, without waiting. The result is empty when the queue is empty or <code>n</code> is 0 or less.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes up to the specified maximum number of elements from the queue.</p>
+              <p>Takes up to <code>n</code> elements from the queue, in priority order, without waiting. The result is empty when the queue is empty or <code>n</code> is 0 or less.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L134" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L154" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -531,17 +552,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all values into a chunk.</p>
+             <p>Collects all values into a chunk, in priority order, without removing them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all values into a chunk.</p>
+              <p>Collects all values into a chunk, in priority order, without removing them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L177" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L197" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -564,17 +585,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all values into a list.</p>
+             <p>Collects all values into a list, in priority order, without removing them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all values into a list.</p>
+              <p>Collects all values into a list, in priority order, without removing them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L187" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L207" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -597,17 +618,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all values into a vector.</p>
+             <p>Collects all values into a vector, in priority order, without removing them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all values into a vector.</p>
+              <p>Collects all values into a vector, in priority order, without removing them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L193" target="_blank">TPriorityQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala#L214" target="_blank">TPriorityQueue.scala</a>
               </dd>
              </dl>
             </div>

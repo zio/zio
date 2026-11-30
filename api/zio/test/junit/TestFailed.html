@@ -12,25 +12,25 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Represents a failure of a test assertion. It needs to extend AssertionFailedError for Junit5 platform to mark it as failure</p>
+  <p>The failure that the ZIO JUnit engine reports for a failed assertion, and for a test that fails with an error that isn't a <code>Throwable</code>. It extends <code>org.opentest4j.AssertionFailedError</code>, the assertion failure type of the JUnit Platform.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">cause</dt>
    <dd class="body-medium">
-    <p>The underlying cause of the failure, if any.</p>
+    <p>the underlying cause of the failure, or <code>null</code></p>
    </dd>
    <dt class="body-small">message</dt>
    <dd class="body-medium">
-    <p>A description of the failure.</p>
+    <p>the rendered failure</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/TestFailed.scala#L30" target="_blank">TestFailed.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/TestFailed.scala#L32" target="_blank">TestFailed.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">

@@ -11,13 +11,40 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Derives a <code>zio.test.diff.Diff</code> for case classes and sealed traits, so that a failing <code>assertTrue(x == y)</code> on them shows which fields differ. Bring the derivation into scope with <code>import zio.test.magnolia.DeriveDiff._</code>.</p>
+  <p>A derived <code>Diff</code> for a case class compares each field with that field's <code>Diff</code> and returns a <code>DiffResult.Nested</code> with one entry per field. For a sealed trait, two values of the same subtype are compared with that subtype's <code>Diff</code>, and values of different subtypes give <code>DiffResult.Different(x, y)</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.diff.Diff
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.magnolia.DeriveDiff._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Address(city: String, zip: Int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>final case class Customer(name: String, address: Address)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val diffCustomer: Diff[Customer] = Diff[Customer]
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val result = diffCustomer.diff(Customer("Ann", Address("Oslo", 150)), Customer("Ann", Address("Bergen", 150)))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// Nested(Customer,List((Some(name),Identical(Ann)), (Some(address),Nested(Address,List((Some(city),Different(Oslo,Bergen,None)), (Some(zip),Identical(150)))))))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+  <p>On Scala 2, nested case classes and sealed traits are derived as well, and a field whose type has no <code>Diff</code> and cannot be derived, such as <code>java.time.Instant</code>, is compared with <code>fallback</code>. Calling <code>DeriveDiff.gen[A]</code> without the import also derives nested types on Scala 2. On Scala 3, each field type needs a <code>Diff</code> instance or must itself be a case class or sealed trait; for other field types, also import <code>fallback</code> with <code>import zio.test.magnolia.DeriveDiff.given</code>. In the scope of that import, <code>fallback</code> also replaces the instances of the <code>Diff</code> companion for types such as <code>String</code>.</p>
+  <p>In the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, <code>Diff[List[Int]]</code> and <code>Diff[Option[Int]]</code> are derived as sealed types (from <code>::</code> and <code>Nil</code>, and from <code>Some</code> and <code>None</code>) instead of coming from the <code>Diff</code> companion. On Scala 3, this also applies to the <code>List</code> fields of a derived case class. On Scala 2, in that scope, a <code>Diff</code> summoned directly for a type that Magnolia cannot derive, such as <code>String</code> or <code>Map[Int, Int]</code>, is <code>fallback</code> instead of the companion instance, while the fields of derived case classes still use the companion instances.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/zio-test-diff">zio.test.diff.Diff</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L8" target="_blank">DeriveDiff.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L53" target="_blank">DeriveDiff.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -141,7 +168,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L6" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L6" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -179,25 +206,17 @@ node8 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Must be implemented by the user of Magnolia to construct a typeclass for case class <code>T</code> using the provided type info. E.g. if we are deriving <code>Show[T]</code> typeclasses, and <code>T</code> is a case class <code>Foo(...)</code>, we need to constuct <code>Show[Foo]</code>.</p>
+             <p>Derives the <code>Diff</code> of a case class: compares each field with that field's <code>Diff</code> and returns a <code>DiffResult.Nested</code> with the case class's short name and one entry per field, labelled with the field name. Magnolia calls it during derivation.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Must be implemented by the user of Magnolia to construct a typeclass for case class <code>T</code> using the provided type info. E.g. if we are deriving <code>Show[T]</code> typeclasses, and <code>T</code> is a case class <code>Foo(...)</code>, we need to constuct <code>Show[Foo]</code>.</p>
-              <p>This method is called 'join' because typically it will <em>join</em> together the typeclasses for all the parameters of the case class, into a single typeclass for the case class itself. The field <span data-unresolved-link="" title="Problem linking CaseClass.params: Couldn't resolve a member for the given link query">CaseClass.params</span> can provide useful information for doing this.</p>
+              <p>Derives the <code>Diff</code> of a case class: compares each field with that field's <code>Diff</code> and returns a <code>DiffResult.Nested</code> with the case class's short name and one entry per field, labelled with the field name. Magnolia calls it during derivation.</p>
              </div>
-             <h2 class="h200">Value parameters</h2>
-             <dl class="attributes attributes-small">
-              <dt class="body-small">caseClass</dt>
-              <dd class="body-medium">
-               <p>information about the case class <code>T</code>, its parameters, and <em>their</em> typeclasses</p>
-              </dd>
-             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L10" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L61" target="_blank">DeriveDiff.scala</a>
               </dd>
              </dl>
             </div>
@@ -220,19 +239,17 @@ node8 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>This must be implemented by the user of Magnolia to construct a Typeclass for 'T', where 'T' is a Sealed Trait or Scala 3 Enum, using the provided type info. E.g. if we are deriving 'Show[T]' typeclasses, and T is an enum 'Suit' (eg with values Diamonds, Clubs, etc), we need to constuct 'Show[Suit]'.</p>
+             <p>Derives the <code>Diff</code> of a sealed trait: when both values have the same subtype, compares them with that subtype's <code>Diff</code>; otherwise returns <code>DiffResult.Different(x, y)</code>. Magnolia calls it during derivation.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>This must be implemented by the user of Magnolia to construct a Typeclass for 'T', where 'T' is a Sealed Trait or Scala 3 Enum, using the provided type info. E.g. if we are deriving 'Show[T]' typeclasses, and T is an enum 'Suit' (eg with values Diamonds, Clubs, etc), we need to constuct 'Show[Suit]'.</p>
-              <p>This method is called 'split' because it will ''split'' the different possible types of the SealedTrait, and handle each one to finally produce a typeclass capable of handling any possible subtype of the trait.</p>
-              <p>A useful function for implementing this method is <span data-unresolved-link="" title="Problem linking SealedTrait#choose: Couldn't resolve a member for the given link query">SealedTrait#choose</span>, which can take a value instance and provide information on the specific subtype of the sealedTrait which that value is.</p>
+              <p>Derives the <code>Diff</code> of a sealed trait: when both values have the same subtype, compares them with that subtype's <code>Diff</code>; otherwise returns <code>DiffResult.Different(x, y)</code>. Magnolia calls it during derivation.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L19" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L75" target="_blank">DeriveDiff.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,7 +289,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L23" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L23" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -310,7 +327,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L97" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L97" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -342,7 +359,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L95" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L95" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -374,7 +391,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L90" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L90" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -406,7 +423,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L19" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L19" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -438,7 +455,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L87" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L87" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -470,7 +487,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L49" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L49" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -502,7 +519,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L39" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L39" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -534,7 +551,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/impl.scala#L248" target="_blank">impl.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/impl.scala#L248" target="_blank">impl.scala</a>
               </dd>
              </dl>
             </div>
@@ -566,7 +583,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L81" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L81" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -603,7 +620,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/impl.scala#L300" target="_blank">impl.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/impl.scala#L300" target="_blank">impl.scala</a>
               </dd>
              </dl>
             </div>
@@ -635,7 +652,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/impl.scala#L260" target="_blank">impl.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/impl.scala#L260" target="_blank">impl.scala</a>
               </dd>
              </dl>
             </div>
@@ -682,7 +699,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/src/main/scala/magnolia1/magnolia.scala#L103" target="_blank">magnolia.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/src/main/scala/magnolia1/magnolia.scala#L103" target="_blank">magnolia.scala</a>
               </dd>
              </dl>
             </div>
@@ -704,8 +721,13 @@ node8 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>Diff</code> that compares two values with <code>==</code>: it returns <code>DiffResult.Identical(x)</code> when they are equal and <code>DiffResult.Different(x, y)</code> otherwise. Its <code>isLowPriority</code> is <code>true</code>, so a failing <code>assertTrue(x == y)</code> whose <code>Diff</code> is this one shows the two values instead of a diff. On Scala 2, Magnolia uses it for field types that it cannot derive, and, in the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, for a <code>Diff</code> summoned directly for such a type, such as <code>Diff[String]</code>. On Scala 3 it is a <code>given</code>, imported with <code>import zio.test.magnolia.DeriveDiff.given</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>Diff</code> that compares two values with <code>==</code>: it returns <code>DiffResult.Identical(x)</code> when they are equal and <code>DiffResult.Different(x, y)</code> otherwise. Its <code>isLowPriority</code> is <code>true</code>, so a failing <code>assertTrue(x == y)</code> whose <code>Diff</code> is this one shows the two values instead of a diff. On Scala 2, Magnolia uses it for field types that it cannot derive, and, in the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, for a <code>Diff</code> summoned directly for such a type, such as <code>Diff[String]</code>. On Scala 3 it is a <code>given</code>, imported with <code>import zio.test.magnolia.DeriveDiff.given</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -714,7 +736,7 @@ node8 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L30" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L107" target="_blank">DeriveDiff.scala</a>
               </dd>
              </dl>
             </div>
@@ -751,13 +773,18 @@ node8 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Derives a <code>Diff[A]</code> for a case class or sealed trait with Magnolia; on Scala 3 it requires the type's <code>Mirror</code>. It is implicit, so <code>import zio.test.magnolia.DeriveDiff._</code> makes the compiler derive a <code>Diff</code> wherever one is needed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Derives a <code>Diff[A]</code> for a case class or sealed trait with Magnolia; on Scala 3 it requires the type's <code>Mirror</code>. It is implicit, so <code>import zio.test.magnolia.DeriveDiff._</code> makes the compiler derive a <code>Diff</code> wherever one is needed.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L25" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L87" target="_blank">DeriveDiff.scala</a>
               </dd>
              </dl>
             </div>

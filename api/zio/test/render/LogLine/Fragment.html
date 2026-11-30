@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A piece of text with one <a href="Fragment/Style">LogLine.Fragment.Style</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L83" target="_blank">LogLine.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L184" target="_blank">LogLine.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,13 +128,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this fragment with its text repeated <code>n</code> times. For <code>n</code> of 0 or less, the text is empty.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this fragment with its text repeated <code>n</code> times. For <code>n</code> of 0 or less, the text is empty.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L88" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L209" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -154,13 +161,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a line, at offset 0, with this fragment followed by <code>f</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a line, at offset 0, with this fragment followed by <code>f</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L86" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L200" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -182,13 +194,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>line</code> with this fragment added at its start, keeping the offset of <code>line</code>. As a right-associative operator it is written <code>line +: fragment</code>; <code>fragment +: line</code> calls <code>Line.+:</code> instead.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>line</code> with this fragment added at its start, keeping the offset of <code>line</code>. As a right-associative operator it is written <code>line +: fragment</code>; <code>fragment +: line</code> calls <code>Line.+:</code> instead.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L84" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L191" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -210,13 +227,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this fragment in the <code>Ansi</code> style with <code>ansiColor</code>, which wraps this fragment with its current style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this fragment in the <code>Ansi</code> style with <code>ansiColor</code>, which wraps this fragment with its current style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L96" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L229" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -238,13 +260,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this fragment in the <code>Bold</code> style, which wraps this fragment with its current style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this fragment in the <code>Bold</code> style, which wraps this fragment with its current style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L90" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L215" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -266,13 +293,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>line</code> with this fragment added at its start, keeping the offset of <code>line</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>line</code> with this fragment added at its start, keeping the offset of <code>line</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L85" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L197" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -294,13 +326,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a line, at offset 0, that holds only this fragment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a line, at offset 0, that holds only this fragment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L87" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L203" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>
@@ -322,13 +359,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this fragment in the <code>Underlined</code> style, which wraps this fragment with its current style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this fragment in the <code>Underlined</code> style, which wraps this fragment with its current style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L93" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L222" target="_blank">LogLine.scala</a>
               </dd>
              </dl>
             </div>

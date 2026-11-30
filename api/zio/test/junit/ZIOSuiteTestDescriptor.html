@@ -15,41 +15,37 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Describes a JUnit 5 test descriptor for a suite of ZIO tests.</p>
+  <p>The JUnit Platform descriptor of a ZIO Test suite: a container whose display name is the suite label and whose source is the spec class.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">label</dt>
    <dd class="body-medium">
-    <p>The display name of this test descriptor.</p>
+    <p>the suite label, used as the display name</p>
    </dd>
    <dt class="body-small">parent</dt>
    <dd class="body-medium">
-    <p>The parent TestDescriptor.</p>
+    <p>the parent descriptor</p>
    </dd>
    <dt class="body-small">testClass</dt>
    <dd class="body-medium">
-    <p>The class representing the suite of tests.</p>
+    <p>the spec class, used as the test source</p>
    </dd>
    <dt class="body-small">uniqueId</dt>
    <dd class="body-medium">
-    <p>The unique identifier for this test descriptor.</p>
+    <p>the unique id of this descriptor</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
-   <dt class="body-small">Constructor</dt>
-   <dd class="body-medium">
-    <p>Creates an instance of ZIOSuiteTestDescriptor.</p>
-   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZIOSuiteTestDescriptor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L36" target="_blank">ZIOSuiteTestDescriptor.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L35" target="_blank">ZIOSuiteTestDescriptor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,8 +131,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>CONTAINER</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>CONTAINER</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -147,7 +148,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L43" target="_blank">ZIOSuiteTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L44" target="_blank">ZIOSuiteTestDescriptor.scala</a>
               </dd>
              </dl>
             </div>

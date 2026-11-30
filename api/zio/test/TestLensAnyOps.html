@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Smart-assertion syntax for a value of any type inside <code>assertTrue</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1274" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1402" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,15 +95,20 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Always returns true as long the chain of preceding transformations has succeeded.</p>
+             <p>Returns <code>true</code> as long as the chain of preceding transformations has succeeded.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Always returns true as long the chain of preceding transformations has succeeded.</p>
+              <p>Returns <code>true</code> as long as the chain of preceding transformations has succeeded.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>val option: Either[Int, Option[String]] = Right(Some("Cool"))
-</span><span line-number="2" class=""><span class="tooltip-container"></span><span class="hideable"> </span>assertTrue(option.is(_.right.some.anything)) // returns true
-</span><span line-number="3" class=""><span class="tooltip-container"></span><span class="hideable"> </span>assertTrue(option.is(_.left.anything)) // will fail because of `.left`.
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val value: Either[Int, Option[String]] = Right(Some("Cool"))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// succeeds
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val passes: TestResult = assertTrue(value.is(_.right.some.anything))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// fails because of `.left`
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val fails: TestResult = assertTrue(value.is(_.left.anything))
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -110,7 +117,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1286" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1419" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -133,17 +140,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a></p>
+             <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a>, failing when the custom assertion returns a <code>Left</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a></p>
+              <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a>, failing when the custom assertion returns a <code>Left</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1308" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1447" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,14 +179,19 @@ node3 -> node2;
              <div class="doc">
               <p>Transforms a value of some type into the given <code>Subtype</code> if possible, otherwise fails.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span> sealed trait CustomError
-</span><span line-number="2" class=""><span class="tooltip-container"></span> case class Explosion(blastRadius: Int) extends CustomError
-</span><span line-number="3" class=""><span class="tooltip-container"></span> case class Melting(degrees: Double) extends CustomError
-</span><span line-number="4" class=""><span class="tooltip-container"></span> case class Fulminating(wow: Boolean) extends CustomError
-</span><span line-number="5" class=""><span class="tooltip-container"></span>
-</span><span line-number="6" class=""><span class="tooltip-container"></span> val error: CustomError = Melting(100)
-</span><span line-number="7" class=""><span class="tooltip-container"></span> assertTrue(option.is(_.subtype[Melting]).degrees &gt; 10) // succeeds
-</span><span line-number="8" class=""><span class="tooltip-container"></span> assertTrue(option.is(_.subtype[Explosion]).blastRadius == 12) // fails
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>sealed trait CustomError
+</span><span line-number="4" class=""><span class="tooltip-container"></span>case class Explosion(blastRadius: Int) extends CustomError
+</span><span line-number="5" class=""><span class="tooltip-container"></span>case class Melting(degrees: Double)    extends CustomError
+</span><span line-number="6" class=""><span class="tooltip-container"></span>case class Fulminating(wow: Boolean)   extends CustomError
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val error: CustomError = Melting(100)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// succeeds
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val passes: TestResult = assertTrue(error.is(_.subtype[Melting]).degrees &gt; 10)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// fails
+</span><span line-number="13" class=""><span class="tooltip-container"></span>val fails: TestResult = assertTrue(error.is(_.subtype[Explosion]).blastRadius == 12)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -188,7 +200,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1303" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1441" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

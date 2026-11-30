@@ -12,14 +12,14 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>Data</code> represents the state of the <code>TestClock</code>, including the clock time and time zone.</p>
+  <p><code>Data</code> represents the state of the <code>TestClock</code>: the clock time, the pending sleeps (each an end time and the promise that resumes the sleeping fiber) and the time zone.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L526" target="_blank">TestClock.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L635" target="_blank">TestClock.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -112,13 +112,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this state with a sleep that ends at <code>instant</code> and completes <code>promise</code> added to the front of <code>sleeps</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this state with a sleep that ends at <code>instant</code> and completes <code>promise</code> added to the front of <code>sleeps</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L531" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L645" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>

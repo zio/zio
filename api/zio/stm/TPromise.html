@@ -14,17 +14,48 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <code>TPromise</code> is a promise that is completed inside STM transactions. It starts empty and is completed once, with a success of type <code>A</code> or a failure of type <code>E</code>. A transaction that awaits an empty promise retries, so the fiber waits until another transaction completes the promise.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val answer: IO[String, Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   promise &amp;lt;- TPromise.make[String, Int].commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   fiber   &amp;lt;- promise.await.commit.fork
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   _       &amp;lt;- promise.succeed(42).commit
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   result  &amp;lt;- fiber.join
+</span><span line-number="9" class=""><span class="tooltip-container"></span> } yield result
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// 42
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Value parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">ref</dt>
+   <dd class="body-medium">
+    <p>the <code>TRef</code> that holds the result: <code>None</code> until the promise is completed, then <code>Some(Right(a))</code> for a success or <code>Some(Left(e))</code> for a failure</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tpromise/">TPromise</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TPromise$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L22" target="_blank">TPromise.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L48" target="_blank">TPromise.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -99,13 +130,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the value of the promise, or fails with its error when it was completed with a failure. When the promise is not completed yet, the transaction retries, so the fiber waits until another transaction completes it; inside <code>orElse</code>, the alternative runs instead.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the value of the promise, or fails with its error when it was completed with a failure. When the promise is not completed yet, the transaction retries, so the fiber waits until another transaction completes it; inside <code>orElse</code>, the alternative runs instead.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L23" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L56" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -127,13 +163,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Completes the promise with <code>v</code> (<code>Right</code> for a success, <code>Left</code> for a failure) and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Completes the promise with <code>v</code> (<code>Right</code> for a success, <code>Left</code> for a failure) and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L28" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L66" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -155,13 +196,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Completes the promise with the failure <code>e</code> and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Completes the promise with the failure <code>e</code> and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L34" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L76" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -183,13 +229,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the result of the promise, or <code>None</code> when it is not completed yet. Unlike <code>await</code>, it does not retry.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the result of the promise, or <code>None</code> when it is not completed yet. Unlike <code>await</code>, it does not retry.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L37" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L83" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -211,13 +262,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Completes the promise with the success <code>a</code> and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Completes the promise with the success <code>a</code> and returns <code>true</code>. When the promise is already completed, leaves it unchanged and returns <code>false</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L40" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L90" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -253,7 +309,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TPromise.scala#L22" target="_blank">TPromise.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TPromise.scala#L48" target="_blank">TPromise.scala</a>
               </dd>
              </dl>
             </div>
@@ -268,4 +324,4 @@ node3 -> node2;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Value parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

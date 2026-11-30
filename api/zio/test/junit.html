@@ -44,13 +44,38 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZIOSpecDefault</code> annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code>, so that JUnit 4 runs the classes that extend it with <a href="junit/ZTestJUnitRunner">ZTestJUnitRunner</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZIOSpecDefault</code> annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code>, so that JUnit 4 runs the classes that extend it with <a href="junit/ZTestJUnitRunner">ZTestJUnitRunner</a>.</p>
+              <p>Extend it with a class: JUnit 4 can't run an object with this runner. An object that extends it is still a ZIO Test spec, which the ZIO Test sbt framework runs.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>class StringSpec extends JUnitRunnableSpec {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> def spec = suite("StringSpec")(
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   test("reverses a string")(assertTrue("abc".reverse == "cba"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span> )
+</span><span line-number="7" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/junit-integration/">JUnit Integration</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L234" target="_blank">ZTestJUnitRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L306" target="_blank">ZTestJUnitRunner.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -100,28 +125,28 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Represents a failure of a test assertion. It needs to extend AssertionFailedError for Junit5 platform to mark it as failure</p>
+             <p>The failure that the ZIO JUnit engine reports for a failed assertion, and for a test that fails with an error that isn't a <code>Throwable</code>. It extends <code>org.opentest4j.AssertionFailedError</code>, the assertion failure type of the JUnit Platform.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Represents a failure of a test assertion. It needs to extend AssertionFailedError for Junit5 platform to mark it as failure</p>
+              <p>The failure that the ZIO JUnit engine reports for a failed assertion, and for a test that fails with an error that isn't a <code>Throwable</code>. It extends <code>org.opentest4j.AssertionFailedError</code>, the assertion failure type of the JUnit Platform.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">cause</dt>
               <dd class="body-medium">
-               <p>The underlying cause of the failure, if any.</p>
+               <p>the underlying cause of the failure, or <code>null</code></p>
               </dd>
               <dt class="body-small">message</dt>
               <dd class="body-medium">
-               <p>A description of the failure.</p>
+               <p>the rendered failure</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/TestFailed.scala#L30" target="_blank">TestFailed.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/TestFailed.scala#L32" target="_blank">TestFailed.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -174,44 +199,40 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Describes a JUnit 5 test descriptor for a suite of ZIO tests.</p>
+             <p>The JUnit Platform descriptor of a ZIO Test suite: a container whose display name is the suite label and whose source is the spec class.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Describes a JUnit 5 test descriptor for a suite of ZIO tests.</p>
+              <p>The JUnit Platform descriptor of a ZIO Test suite: a container whose display name is the suite label and whose source is the spec class.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">label</dt>
               <dd class="body-medium">
-               <p>The display name of this test descriptor.</p>
+               <p>the suite label, used as the display name</p>
               </dd>
               <dt class="body-small">parent</dt>
               <dd class="body-medium">
-               <p>The parent TestDescriptor.</p>
+               <p>the parent descriptor</p>
               </dd>
               <dt class="body-small">testClass</dt>
               <dd class="body-medium">
-               <p>The class representing the suite of tests.</p>
+               <p>the spec class, used as the test source</p>
               </dd>
               <dt class="body-small">uniqueId</dt>
               <dd class="body-medium">
-               <p>The unique identifier for this test descriptor.</p>
+               <p>the unique id of this descriptor</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Constructor</dt>
-              <dd class="body-medium">
-               <p>Creates an instance of ZIOSuiteTestDescriptor.</p>
-              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="junit/ZIOSuiteTestDescriptor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L36" target="_blank">ZIOSuiteTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L35" target="_blank">ZIOSuiteTestDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -254,8 +275,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constants of <a href="junit/ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constants of <a href="junit/ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -264,7 +290,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L46" target="_blank">ZIOSuiteTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOSuiteTestDescriptor.scala#L48" target="_blank">ZIOSuiteTestDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -310,8 +336,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constants of <a href="junit/ZIOTestClassDescriptor">ZIOTestClassDescriptor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constants of <a href="junit/ZIOTestClassDescriptor">ZIOTestClassDescriptor</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -320,7 +351,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L101" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L135" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -367,25 +398,27 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Represents a JUnit 5 test descriptor for a ZIO-based test class</p>
+             <p>The JUnit Platform descriptor of one ZIO Test spec class: a container whose display name is the class name without a trailing <code>$</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Represents a JUnit 5 test descriptor for a ZIO-based test class</p>
+              <p>The JUnit Platform descriptor of one ZIO Test spec class: a container whose display name is the class name without a trailing <code>$</code>.</p>
+              <p>Creating it loads the spec and builds the child descriptors: a <a href="junit/ZIOSuiteTestDescriptor">ZIOSuiteTestDescriptor</a> for each suite and a <a href="junit/ZIOTestDescriptor">ZIOTestDescriptor</a> for each test. Building them runs the effects that build suites, with the live environment, the test environment and the <code>bootstrap</code> layer of the spec. The constructor throws when the <code>bootstrap</code> layer fails, when an effect that builds a suite dies, or when one that isn't inside another suite fails; a suite whose effect fails inside another suite is left out, with its tests.</p>
+              <p>The spec is the Scala object of <code>testClass</code> when there is one (<code>testClass</code> is the class of an object, or has a companion object), and a new instance created with the no-argument constructor otherwise. When the companion object of <code>testClass</code> isn't a spec, the constructor throws a <code>java.lang.ClassCastException</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">parent</dt>
               <dd class="body-medium">
-               <p>The parent TestDescriptor.</p>
+               <p>the parent descriptor</p>
               </dd>
               <dt class="body-small">testClass</dt>
               <dd class="body-medium">
-               <p>The class representing the test.</p>
+               <p>the spec class, or the class whose companion object is the spec</p>
               </dd>
               <dt class="body-small">uniqueId</dt>
               <dd class="body-medium">
-               <p>A unique identifier for this TestDescriptor.</p>
+               <p>the unique id of this descriptor</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
@@ -396,7 +429,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L35" target="_blank">ZIOTestClassDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassDescriptor.scala#L50" target="_blank">ZIOTestClassDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -440,24 +473,24 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The <code>ZIOTestClassRunner</code> is responsible for running ZIO tests within a test class and reporting their results using the given JUnit 5 <code>EngineExecutionListener</code>.</p>
+             <p>Runs the spec of one ZIO Test spec class and reports its tests to a JUnit Platform <code>EngineExecutionListener</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The <code>ZIOTestClassRunner</code> is responsible for running ZIO tests within a test class and reporting their results using the given JUnit 5 <code>EngineExecutionListener</code>.</p>
+              <p>Runs the spec of one ZIO Test spec class and reports its tests to a JUnit Platform <code>EngineExecutionListener</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">descriptor</dt>
               <dd class="body-medium">
-               <p>The ZIO test class JUnit 5 descriptor</p>
+               <p>the descriptor of the spec class</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L37" target="_blank">ZIOTestClassRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L36" target="_blank">ZIOTestClassRunner.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -495,17 +528,18 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>JUnit 5 platform test class resolver for ZIO test implementation</p>
+             <p>Resolves JUnit Platform class, package, module and class path root selectors to <a href="junit/ZIOTestClassDescriptor">ZIOTestClassDescriptor</a>s.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>JUnit 5 platform test class resolver for ZIO test implementation</p>
+              <p>Resolves JUnit Platform class, package, module and class path root selectors to <a href="junit/ZIOTestClassDescriptor">ZIOTestClassDescriptor</a>s.</p>
+              <p>It accepts the public, non-abstract classes that aren't inner classes and that extend <code>zio.test.ZIOSpecAbstract</code> or have a companion object that does. An object's class and its companion class (<code>MySpec$</code> and <code>MySpec</code>) resolve to one descriptor.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L36" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L42" target="_blank">ZIOTestClassSelectorResolver.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -545,8 +579,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constants of <a href="junit/ZIOTestDescriptor">ZIOTestDescriptor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constants of <a href="junit/ZIOTestDescriptor">ZIOTestDescriptor</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -555,7 +594,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L56" target="_blank">ZIOTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L66" target="_blank">ZIOTestDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -602,48 +641,44 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Describes a JUnit 5 test descriptor for a single ZIO tests.</p>
+             <p>The JUnit Platform descriptor of one ZIO test, whose display name is the test label. Its tags are the <code>TestAnnotation.tagged</code> tags of the test (a tag must be a valid JUnit tag name, for example without spaces). Its source is the file and line where the test is defined (from <code>TestAnnotation.trace</code>), or the spec class when that location is missing.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Describes a JUnit 5 test descriptor for a single ZIO tests.</p>
+              <p>The JUnit Platform descriptor of one ZIO test, whose display name is the test label. Its tags are the <code>TestAnnotation.tagged</code> tags of the test (a tag must be a valid JUnit tag name, for example without spaces). Its source is the file and line where the test is defined (from <code>TestAnnotation.trace</code>), or the spec class when that location is missing.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">annotations</dt>
               <dd class="body-medium">
-               <p>A map of annotations applied to this test descriptor.</p>
+               <p>the annotations of the test</p>
               </dd>
               <dt class="body-small">label</dt>
               <dd class="body-medium">
-               <p>The display name or label for this test descriptor.</p>
+               <p>the test label, used as the display name</p>
               </dd>
               <dt class="body-small">parent</dt>
               <dd class="body-medium">
-               <p>The parent descriptor of this test descriptor.</p>
+               <p>the parent descriptor</p>
               </dd>
               <dt class="body-small">testClass</dt>
               <dd class="body-medium">
-               <p>The test class associated with this descriptor.</p>
+               <p>the spec class</p>
               </dd>
               <dt class="body-small">uniqueId</dt>
               <dd class="body-medium">
-               <p>A unique identifier for this test descriptor.</p>
+               <p>the unique id of this descriptor</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Constructor</dt>
-              <dd class="body-medium">
-               <p>Creates a new ZIOTestDescriptor instance.</p>
-              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="junit/ZIOTestDescriptor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L42" target="_blank">ZIOTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L44" target="_blank">ZIOTestDescriptor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -687,17 +722,18 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A JUnit platform test engine implementation designed for running ZIO tests.</p>
+             <p>A JUnit Platform test engine that discovers and runs ZIO Test specs; its id is <code>zio</code>. It is registered as a <code>TestEngine</code> service, so build tools that run tests on the JUnit Platform, such as Maven Surefire, find it when <code>zio-test-junit-engine</code> is on the test class path. Specs need no annotation.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A JUnit platform test engine implementation designed for running ZIO tests.</p>
+              <p>A JUnit Platform test engine that discovers and runs ZIO Test specs; its id is <code>zio</code>. It is registered as a <code>TestEngine</code> service, so build tools that run tests on the JUnit Platform, such as Maven Surefire, find it when <code>zio-test-junit-engine</code> is on the test class path. Specs need no annotation.</p>
+              <p>Discovery finds the spec classes (see <a href="junit/ZIOTestClassSelectorResolver">ZIOTestClassSelectorResolver</a>) in the selected classes, packages, modules and class path roots, such as <code>object MySpec extends ZIOSpecDefault</code>. Each spec becomes a container, each suite a nested container and each test a test, and the ZIO Test tags of a test become its JUnit tags (a tag must be a valid JUnit tag name, for example without spaces), so tag filters (for example Surefire's <code>groups</code>) select tests by tag.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L36" target="_blank">ZIOTestEngine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L47" target="_blank">ZIOTestEngine.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -738,17 +774,17 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>ZIOTestSource is an object responsible for creating instances of JUnit TestSource based on provided test class and optional annotations.</p>
+             <p>Creates the JUnit <code>TestSource</code> of a ZIO Test descriptor from the spec class and, for a test, its annotations.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>ZIOTestSource is an object responsible for creating instances of JUnit TestSource based on provided test class and optional annotations.</p>
+              <p>Creates the JUnit <code>TestSource</code> of a ZIO Test descriptor from the spec class and, for a test, its annotations.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestSource.scala#L29" target="_blank">ZIOTestSource.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestSource.scala#L29" target="_blank">ZIOTestSource.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -795,17 +831,41 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Custom JUnit 4 runner for ZIO Test Specs. Any instance of <a href="ZIOSpecAbstract">zio.test.ZIOSpecAbstract</a>, that is a class (JUnit won't run objects), if annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> can be run by IDEs and build tools that support JUnit. Your spec can also extend <a href="junit/JUnitRunnableSpec">JUnitRunnableSpec</a> to inherit the annotation. In order to expose the structure of the test to JUnit (and the external tools), <code>getDescription</code> has to execute Suite level effects. This means that these effects will be executed twice (first in <code>getDescription</code> and then in <code>run</code>). Scala.JS is not supported, as JUnit TestFramework for SBT under Scala.JS doesn't support custom runners.</p>
+             <p>A JUnit 4 runner for ZIO Test specs. A spec class that extends <code>zio.test.ZIOSpecAbstract</code> (such as <code>ZIOSpecDefault</code>) and is annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> runs in IDEs and build tools that run JUnit 4 tests, such as Maven and Gradle. A spec class can also extend <a href="junit/JUnitRunnableSpec">JUnitRunnableSpec</a>, which carries the annotation.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Custom JUnit 4 runner for ZIO Test Specs. Any instance of <a href="ZIOSpecAbstract">zio.test.ZIOSpecAbstract</a>, that is a class (JUnit won't run objects), if annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> can be run by IDEs and build tools that support JUnit. Your spec can also extend <a href="junit/JUnitRunnableSpec">JUnitRunnableSpec</a> to inherit the annotation. In order to expose the structure of the test to JUnit (and the external tools), <code>getDescription</code> has to execute Suite level effects. This means that these effects will be executed twice (first in <code>getDescription</code> and then in <code>run</code>). Scala.JS is not supported, as JUnit TestFramework for SBT under Scala.JS doesn't support custom runners.</p>
+              <p>A JUnit 4 runner for ZIO Test specs. A spec class that extends <code>zio.test.ZIOSpecAbstract</code> (such as <code>ZIOSpecDefault</code>) and is annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> runs in IDEs and build tools that run JUnit 4 tests, such as Maven and Gradle. A spec class can also extend <a href="junit/JUnitRunnableSpec">JUnitRunnableSpec</a>, which carries the annotation.</p>
+              <p>The runner creates the spec with its public no-argument constructor, so the spec must be a class: a Scala object can't be run this way.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import org.junit.runner.RunWith
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>@RunWith(classOf[ZTestJUnitRunner])
+</span><span line-number="5" class=""><span class="tooltip-container"></span>class AdditionSpec extends ZIOSpecDefault {
+</span><span line-number="6" class=""><span class="tooltip-container"></span> def spec = suite("AdditionSpec")(
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   test("adds two numbers")(assertTrue(1 + 1 == 2))
+</span><span line-number="8" class=""><span class="tooltip-container"></span> )
+</span><span line-number="9" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+              <p>To show the structure of the spec to JUnit, <code>getDescription</code> runs the effects that build suites (for example, a suite built from a ZIO effect). <code>run</code> runs these effects again, so they run twice.</p>
+              <p>The module is available on the JVM only.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/junit-integration/">JUnit Integration</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L44" target="_blank">ZTestJUnitRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L63" target="_blank">ZTestJUnitRunner.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

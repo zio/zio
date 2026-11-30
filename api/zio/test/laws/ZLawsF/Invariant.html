@@ -15,7 +15,7 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>ZLawsF</code> for invariant type constructors.</p>
+  <p><code>ZLawsF</code> for invariant type constructors <code>F[_]</code>. Single laws are written by extending a constructor in the companion object.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
@@ -26,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L298" target="_blank">ZLawsF.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L552" target="_blank">ZLawsF.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -147,17 +147,18 @@ node9 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Test that values of type <code>F[+_]</code> satisfy the laws using the specified function to construct a generator of <code>F[A]</code> values given a generator of <code>A</code> values.</p>
+             <p>Test that values of type <code>F[A]</code>, for a type constructor <code>F[_]</code>, satisfy the laws, using <code>genF</code> to construct a generator of <code>F[A]</code> values from the generator <code>gen</code> of <code>A</code> values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Test that values of type <code>F[+_]</code> satisfy the laws using the specified function to construct a generator of <code>F[A]</code> values given a generator of <code>A</code> values.</p>
+              <p>Test that values of type <code>F[A]</code>, for a type constructor <code>F[_]</code>, satisfy the laws, using <code>genF</code> to construct a generator of <code>F[A]</code> values from the generator <code>gen</code> of <code>A</code> values.</p>
+              <p>The constructors in the companion object implement it with <code>check</code>: each law draws its own samples from the generator built by <code>genF</code> (200 by default) and stops at its first failing sample. The effect itself does not fail; a failed law gives a failed <code>TestResult</code> labelled with the law's name.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L305" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L565" target="_blank">ZLawsF.scala</a>
               </dd>
              </dl>
             </div>
@@ -193,12 +194,13 @@ node9 -> node0;
             <div class="cover">
              <div class="doc">
               <p>Combine these laws with the specified laws to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p><code>run</code> on the result runs these laws, then <code>that</code>, and joins the two results with <code>&amp;&amp;</code>. The laws of <code>that</code> still run when these laws fail.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L314" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L577" target="_blank">ZLawsF.scala</a>
               </dd>
              </dl>
             </div>

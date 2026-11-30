@@ -13,14 +13,30 @@
 <div class="cover">
  <div class="doc">
   <p><code>ZLawful[Caps, R]</code> describes a capability that is expected to satisfy a set of laws. Lawful instances can be combined using <code>+</code> to describe a set of capabilities and all of the laws that those capabilities are expected to satisfy.</p>
+  <p>The companion object of a capability usually extends it (through the <code>Lawful</code> alias when the laws need no environment), so that <code>checkAllLaws</code> can check an instance against all of its laws.</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>trait Equal[-A] {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
-</span><span line-number="3" class=""><span class="tooltip-container"></span>}
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal] {
-</span><span line-number="6" class=""><span class="tooltip-container"></span> val laws = ???
-</span><span line-number="7" class=""><span class="tooltip-container"></span>}
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>object Equal extends Lawful[Equal] {
+</span><span line-number="9" class=""><span class="tooltip-container"></span> val reflexive: Laws.Law1[Equal] =
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   new Laws.Law1[Equal]("reflexive") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     def apply[A: Equal](a1: A): TestResult =
+</span><span line-number="12" class=""><span class="tooltip-container"></span>       assertTrue(implicitly[Equal[A]].equal(a1, a1))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="14" class=""><span class="tooltip-container"></span>
+</span><span line-number="15" class=""><span class="tooltip-container"></span> val laws: Laws[Equal] = reflexive
+</span><span line-number="16" class=""><span class="tooltip-container"></span>
+</span><span line-number="17" class=""><span class="tooltip-container"></span> implicit val stringEqual: Equal[String] = new Equal[String] {
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   def equal(a1: String, a2: String): Boolean = a1 == a2
+</span><span line-number="19" class=""><span class="tooltip-container"></span> }
+</span><span line-number="20" class=""><span class="tooltip-container"></span>}
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = checkAllLaws(Equal)(Gen.alphaNumericString)
 </span></code></pre>
    <div class="buttons"></div>
   </div>
@@ -28,9 +44,17 @@
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L37" target="_blank">ZLawful.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L59" target="_blank">ZLawful.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -114,13 +138,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The laws that instances with the capability <code>Caps</code> are expected to satisfy.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The laws that instances with the capability <code>Caps</code> are expected to satisfy.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L38" target="_blank">ZLawful.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L64" target="_blank">ZLawful.scala</a>
               </dd>
              </dl>
             </div>
@@ -150,13 +179,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines this lawful instance with <code>that</code>, giving a lawful instance whose laws are <code>laws + that.laws</code>. Checking the result needs one instance that has both capabilities.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines this lawful instance with <code>that</code>, giving a lawful instance whose laws are <code>laws + that.laws</code>. Checking the result needs one instance that has both capabilities.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L40" target="_blank">ZLawful.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawful.scala#L71" target="_blank">ZLawful.scala</a>
               </dd>
              </dl>
             </div>

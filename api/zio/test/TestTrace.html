@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The record of running a <a href="TestArrow">TestArrow</a>: a tree of nodes, one per step, each with its <a href="Result">Result</a>, message and source code, joined by <code>&gt;&gt;&gt;</code>, <code>&amp;&amp;</code>, <code>||</code> and <code>!</code>. The test report reads it to explain a failure.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L8" target="_blank">TestTrace.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L13" target="_blank">TestTrace.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The result of this trace: the result of its node, of the last step of a <code>&gt;&gt;&gt;</code> chain, the two sides of <code>&amp;&amp;</code> and <code>||</code> combined, or for <code>!</code> the negated result of the inner trace.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The result of this trace: the result of its node, of the last step of a <code>&gt;&gt;&gt;</code> chain, the two sides of <code>&amp;&amp;</code> and <code>||</code> combined, or for <code>!</code> the negated result of the inner trace.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L217" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L289" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -144,13 +151,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Joins two Boolean traces by logical and.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Joins two Boolean traces by logical and.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L205" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L262" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,13 +184,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Logical equivalence: both traces succeed or both fail. When either trace is a single node that died, the result fails.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Logical equivalence: both traces succeed or both fail. When either trace is a single node that died, the result fails.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L202" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L256" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -200,13 +217,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Logical implication; the same as <code>implies</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Logical implication; the same as <code>implies</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L199" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L249" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -228,13 +250,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Joins this trace and <code>that</code>, the trace of the next step, in sequence. The result of the joined trace is the result of <code>that</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Joins this trace and <code>that</code>, the trace of the next step, in sequence. The result of the joined trace is the result of <code>that</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L214" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L281" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -256,13 +283,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the annotations to this node, or to the last node of a <code>&gt;&gt;&gt;</code> chain. A trace joined by <code>&amp;&amp;</code>, <code>||</code> or <code>!</code> is returned unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the annotations to this node, or to the last node of a <code>&gt;&gt;&gt;</code> chain. A trace joined by <code>&amp;&amp;</code>, <code>||</code> or <code>!</code> is returned unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L189" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L233" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,13 +316,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the first generator failure details set on a node, from left to right; the nested children of a node are not searched.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the first generator failure details set on a node, from left to right; the nested children of a node are not searched.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L179" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L219" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -312,13 +349,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Logical implication: the same as <code>!this || that</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Logical implication: the same as <code>!this || that</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L196" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L243" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -340,13 +382,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when a node of this trace died with an exception; the nested children of a node are not checked.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when a node of this trace died with an exception; the nested children of a node are not checked.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L31" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L51" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -368,13 +415,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when this Boolean trace fails.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when this Boolean trace fails.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L26" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L38" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -396,13 +448,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when this Boolean trace succeeds, that is when <code>TestTrace.prune</code> finds nothing that explains a failure.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when this Boolean trace succeeds, that is when <code>TestTrace.prune</code> finds nothing that explains a failure.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L28" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L44" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -424,13 +481,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Negates a Boolean trace by logical not.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Negates a Boolean trace by logical not.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L211" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L274" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -452,13 +514,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the values of the nodes of this trace whose result is <code>Succeed</code>, from left to right, without the nested children of a node.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the values of the nodes of this trace whose result is <code>Succeed</code>, from left to right, without the nested children of a node.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L10" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L19" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -481,17 +548,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Apply the code to every node in the tree.</p>
+             <p>Sets the code on every node in the tree, nested children included. A <code>None</code> argument leaves the trace unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Apply the code to every node in the tree.</p>
+              <p>Sets the code on every node in the tree, nested children included. A <code>None</code> argument leaves the trace unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L120" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L151" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -514,17 +581,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Apply the code to every node in the tree.</p>
+             <p>Sets the source code of the whole assertion on every node in the tree, nested children included. A <code>None</code> argument clears it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Apply the code to every node in the tree.</p>
+              <p>Sets the source code of the whole assertion on every node in the tree, nested children included. A <code>None</code> argument clears it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L140" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L172" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -546,13 +613,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sets <code>customLabel</code> on every node of the tree, nested children included. A node that already has a label keeps it, and so do its children. A <code>None</code> argument leaves the trace unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sets <code>customLabel</code> on every node of the tree, nested children included. A node that already has a label keeps it, and so do its children. A <code>None</code> argument leaves the trace unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L94" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L124" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -574,13 +646,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sets <code>genFailureDetails</code> on every node of the tree, nested children included, that has none yet.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sets <code>genFailureDetails</code> on every node of the tree, nested children included, that has none yet.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L158" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L194" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -603,17 +680,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Apply the location to every node in the tree.</p>
+             <p>Sets the location on every node in the tree, nested children included. A <code>None</code> argument leaves the trace unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Apply the location to every node in the tree.</p>
+              <p>Sets the location on every node in the tree, nested children included. A <code>None</code> argument leaves the trace unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L77" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L102" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -636,17 +713,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Apply the parent span to every node in the tree.</p>
+             <p>Sets the parent span on every node of the tree that has none yet; the nested children of a node are not changed. A <code>None</code> argument leaves the trace unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Apply the parent span to every node in the tree.</p>
+              <p>Sets the parent span on every node of the tree that has none yet; the nested children of a node are not changed. A <code>None</code> argument leaves the trace unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L57" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L81" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -669,17 +746,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Apply the metadata to the rightmost node in the trace.</p>
+             <p>Sets <code>span</code> on this node, or on the last node of a <code>&gt;&gt;&gt;</code> chain. A trace joined by <code>&amp;&amp;</code>, <code>||</code> or <code>!</code>, and a <code>None</code> argument, leave the trace unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Apply the metadata to the rightmost node in the trace.</p>
+              <p>Sets <code>span</code> on this node, or on the last node of a <code>&gt;&gt;&gt;</code> chain. A trace joined by <code>&amp;&amp;</code>, <code>||</code> or <code>!</code>, and a <code>None</code> argument, leave the trace unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L44" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L66" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>
@@ -701,13 +778,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Joins two Boolean traces by logical or.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Joins two Boolean traces by logical or.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestTrace.scala#L208" target="_blank">TestTrace.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestTrace.scala#L268" target="_blank">TestTrace.scala</a>
               </dd>
              </dl>
             </div>

@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Instances for refined values whose predicate is <code>A Or B</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L27" target="_blank">BooleanInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L34" target="_blank">BooleanInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Refined[T, A Or B]</code> that picks <code>genA</code> or <code>genB</code> with equal probability for each value and wraps the generated <code>T</code> without checking the predicate. <code>genA</code> and <code>genB</code> are generators of the underlying <code>T</code>, not of refined values, and have the same type, so pass them explicitly.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Refined[T, A Or B]</code> that picks <code>genA</code> or <code>genB</code> with equal probability for each value and wraps the generated <code>T</code> without checking the predicate. <code>genA</code> and <code>genB</code> are generators of the underlying <code>T</code>, not of refined values, and have the same type, so pass them explicitly.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L39" target="_blank">BooleanInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L59" target="_blank">BooleanInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -151,13 +158,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Refined[T, A Or B]</code>. It takes the <code>DeriveGen</code> of <code>Refined[T, A]</code> and of <code>Refined[T, B]</code>, picks one of the two with equal probability for each value, and wraps the generated <code>T</code> as <code>Refined[T, A Or B]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Refined[T, A Or B]</code>. It takes the <code>DeriveGen</code> of <code>Refined[T, A]</code> and of <code>Refined[T, B]</code>, picks one of the two with equal probability for each value, and wraps the generated <code>T</code> as <code>Refined[T, A Or B]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L28" target="_blank">BooleanInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L42" target="_blank">BooleanInstances.scala</a>
               </dd>
              </dl>
             </div>

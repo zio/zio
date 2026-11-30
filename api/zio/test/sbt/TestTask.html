@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The base of <a href="ZTestTask">ZTestTask</a>: an sbt task that runs one spec, after installing the fiber dump signal handlers of <a href="SignalHandlers$">SignalHandlers</a>, and reports its test results to sbt through <a href="ZTestEventHandlerSbt">ZTestEventHandlerSbt</a>. When every selector of its <code>TaskDef</code> is a <code>TestSelector</code> or a <code>TestWildcardSelector</code>, the selector names are added to the <code>-t</code> search terms, so only the matching tests run. With any other selector, the spec runs with the test arguments unchanged.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L8" target="_blank">TestTask.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L16" target="_blank">TestTask.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,8 +111,13 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns no tags.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns no tags.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -121,7 +128,7 @@ node5 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L21" target="_blank">TestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L32" target="_blank">TestTask.scala</a>
               </dd>
              </dl>
             </div>
@@ -143,8 +150,13 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the task definition that names the spec.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the task definition that names the spec.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -155,7 +167,7 @@ node5 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L19" target="_blank">TestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L29" target="_blank">TestTask.scala</a>
               </dd>
              </dl>
             </div>
@@ -177,13 +189,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the unsafe API of the shared runtime of this task, or of <code>Runtime.default</code> when the task has no shared runtime.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the unsafe API of the shared runtime of this task, or of <code>Runtime.default</code> when the task has no shared runtime.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L23" target="_blank">TestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L38" target="_blank">TestTask.scala</a>
               </dd>
              </dl>
             </div>

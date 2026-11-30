@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="TestExecutor">TestExecutor</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestExecutor.scala#L34" target="_blank">TestExecutor.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestExecutor.scala#L43" target="_blank">TestExecutor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a <code>TestExecutor</code> that provides <code>sharedSpecLayer</code> once to the whole spec and <code>freshLayerPerSpec</code> to each test, and installs a new <code>ZTestLogger</code> for each test. It sends each <a href="ExecutionEvent">ExecutionEvent</a> first to the sink built from <code>sinkLayer</code> and then to <code>eventHandlerZ</code>, and returns the sink's summary. When closing a suite's scope takes more than 60 seconds, it prints a warning to standard output and goes on without waiting for the scope to close.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a <code>TestExecutor</code> that provides <code>sharedSpecLayer</code> once to the whole spec and <code>freshLayerPerSpec</code> to each test, and installs a new <code>ZTestLogger</code> for each test. It sends each <a href="ExecutionEvent">ExecutionEvent</a> first to the sink built from <code>sinkLayer</code> and then to <code>eventHandlerZ</code>, and returns the sink's summary. When closing a suite's scope takes more than 60 seconds, it prints a warning to standard output and goes on without waiting for the scope to close.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestExecutor.scala#L43" target="_blank">TestExecutor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestExecutor.scala#L61" target="_blank">TestExecutor.scala</a>
               </dd>
              </dl>
             </div>

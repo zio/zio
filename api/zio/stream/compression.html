@@ -59,7 +59,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionException.scala#L22" target="_blank">CompressionException.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionException.scala#L22" target="_blank">CompressionException.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -105,8 +105,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <code>CompressionException</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <code>CompressionException</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -115,7 +120,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionException.scala#L24" target="_blank">CompressionException.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionException.scala#L25" target="_blank">CompressionException.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -161,8 +166,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The compression levels, one per <code>java.util.zip.Deflater</code> level.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The compression levels, one per <code>java.util.zip.Deflater</code> level.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -171,7 +181,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L29" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L40" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -223,8 +233,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A compression level of <code>java.util.zip.Deflater</code>, from <code>NoCompression</code> (0) to <code>BestCompression</code> (9), plus <code>DefaultCompression</code> (-1). <code>jValue</code> is the value passed to the <code>Deflater</code> constructor.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A compression level of <code>java.util.zip.Deflater</code>, from <code>NoCompression</code> (0) to <code>BestCompression</code> (9), plus <code>DefaultCompression</code> (-1). <code>jValue</code> is the value passed to the <code>Deflater</code> constructor.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -233,7 +248,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L27" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L37" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -309,13 +324,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Groups a compression level, strategy and flush mode for a deflate or gzip compressor. On the JVM and Scala Native, <code>ZPipeline.deflate</code> and <code>ZPipeline.gzip</code> take these three settings as separate parameters.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Groups a compression level, strategy and flush mode for a deflate or gzip compressor. On the JVM and Scala Native, <code>ZPipeline.deflate</code> and <code>ZPipeline.gzip</code> take these three settings as separate parameters.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L21" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L26" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -361,8 +381,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The compression strategies, one per <code>java.util.zip.Deflater</code> strategy.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The compression strategies, one per <code>java.util.zip.Deflater</code> strategy.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -371,7 +396,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L44" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L85" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -423,8 +448,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A compression strategy of <code>java.util.zip.Deflater</code>. <code>jValue</code> is the value passed to <code>Deflater.setStrategy</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A compression strategy of <code>java.util.zip.Deflater</code>. <code>jValue</code> is the value passed to <code>Deflater.setStrategy</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -433,7 +463,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L43" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L82" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -485,8 +515,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The flush modes, one per <code>java.util.zip.Deflater</code> flush mode.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The flush modes, one per <code>java.util.zip.Deflater</code> flush mode.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -495,7 +530,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L51" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L109" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -547,8 +582,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A flush mode of <code>java.util.zip.Deflater</code>. <code>jValue</code> is the value passed to each <code>Deflater.deflate</code> call.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A flush mode of <code>java.util.zip.Deflater</code>. <code>jValue</code> is the value passed to each <code>Deflater.deflate</code> call.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -557,7 +597,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L50" target="_blank">CompressionParameters.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/compression/CompressionParameters.scala#L106" target="_blank">CompressionParameters.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

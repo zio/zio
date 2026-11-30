@@ -15,18 +15,42 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>Spec[R, E]</code> is the backbone of <em>ZIO Test</em>. Every spec is either a suite, which contains other specs, or a test. All specs require an environment of type <code>R</code> and may potentially fail with an error of type <code>E</code>.</p>
+  <p>A <code>Spec[R, E]</code> is a tree of tests. Each node is a test, a label on a test or suite, a group of specs, a node that sets the execution strategy of the specs inside it, or a scoped node that acquires resources for them. <code>R</code> is the environment that the tests need and <code>E</code> is the error type with which they can fail.</p>
+  <p>The <code>suite</code> and <code>test</code> constructors build specs, <code>@@</code> applies a <a href="TestAspect">TestAspect</a>, and the <code>provide</code> methods supply the environment.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.ZIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val spec: Spec[Any, Nothing] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> suite("arithmetic")(
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   test("addition") {
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     assertTrue(1 + 1 == 2)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   },
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   test("an effect") {
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     ZIO.succeed(6 * 7).map(n =&gt; assertTrue(n == 42))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ) @@ TestAspect.sequential
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/spec/">Spec</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Spec$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L28" target="_blank">Spec.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L50" target="_blank">Spec.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -129,17 +153,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Combines this spec with the specified spec.</p>
+             <p>Combines this spec and <code>that</code> into one unlabeled group that holds both. When either side is already an unlabeled group, its members are added to the new group one by one instead of as a nested group.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Combines this spec with the specified spec.</p>
+              <p>Combines this spec and <code>that</code> into one unlabeled group that holds both. When either side is already an unlabeled group, its members are added to the new group one by one instead of as a nested group.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L34" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L58" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -162,22 +186,33 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Syntax for adding aspects.</p>
+             <p>Applies the test aspect <code>aspect</code> to this spec and returns the result. In <code>spec @@ a @@ b</code>, the aspect <code>a</code> is applied first and <code>b</code> is applied to the result.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Syntax for adding aspects.</p>
+              <p>Applies the test aspect <code>aspect</code> to this spec and returns the result. In <code>spec @@ a @@ b</code>, the aspect <code>a</code> is applied first and <code>b</code> is applied to the result.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>test("foo") { assert(42, equalTo(42)) } @@ ignore
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val ignored: Spec[Any, Nothing] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> test("answer") {
+</span><span line-number="3" class=""><span class="tooltip-container"></span>   assert(42)(Assertion.equalTo(42))
+</span><span line-number="4" class=""><span class="tooltip-container"></span> } @@ TestAspect.ignore
 </span></code></pre>
                <div class="buttons"></div>
               </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/aspects/">Test Aspects</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L48" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L81" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -200,17 +235,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Annotates each test in this spec with the specified test annotation.</p>
+             <p>Adds <code>value</code> to the annotation <code>key</code> of each test in this spec, combining it with the value the test already has with the annotation's <code>combine</code> function.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Annotates each test in this spec with the specified test annotation.</p>
+              <p>Adds <code>value</code> to the annotation <code>key</code> of each test in this spec, combining it with the value the test already has with the annotation's <code>combine</code> function.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L56" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L91" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -233,17 +268,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with the annotation map at each node.</p>
+             <p>Returns a spec whose tests, when they finish, add the annotations recorded so far through the current test's <a href="Annotations">Annotations</a> service to the annotations of their result, whether the test passes or fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with the annotation map at each node.</p>
+              <p>Returns a spec whose tests, when they finish, add the annotations recorded so far through the current test's <a href="Annotations">Annotations</a> service to the annotations of their result, whether the test passes or fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L65" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L102" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -266,17 +301,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect that models execution of this spec.</p>
+             <p>Returns an effect that runs every test of this spec with the environment it requires, and returns a spec of the same shape whose tests hold the results. Groups with no enclosing <code>Spec.exec</code> node run their members with <code>defExec</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect that models execution of this spec.</p>
+              <p>Returns an effect that runs every test of this spec with the environment it requires, and returns a spec of the same shape whose tests hold the results. Groups with no enclosing <code>Spec.exec</code> node run their members with <code>defExec</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L74" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L114" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -299,17 +334,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with only those tests with annotations satisfying the specified predicate. If no annotations satisfy the specified predicate then returns <code>Some</code> with an empty suite if this is a suite or <code>None</code> otherwise.</p>
+             <p>Returns a new spec with only those tests whose value for the annotation <code>key</code> satisfies <code>f</code>. Returns <code>None</code> when no test matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its tests match.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with only those tests with annotations satisfying the specified predicate. If no annotations satisfy the specified predicate then returns <code>Some</code> with an empty suite if this is a suite or <code>None</code> otherwise.</p>
+              <p>Returns a new spec with only those tests whose value for the annotation <code>key</code> satisfies <code>f</code>. Returns <code>None</code> when no test matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its tests match.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L84" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L126" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -332,17 +367,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with only those suites and tests satisfying the specified predicate. If a suite label satisfies the predicate the entire suite will be included in the new spec. Otherwise only those specs in a suite that satisfy the specified predicate will be included in the new spec. If no labels satisfy the specified predicate then returns <code>Some</code> with an empty suite if this is a suite or <code>None</code> otherwise.</p>
+             <p>Returns a new spec with only those suites and tests satisfying the specified predicate. If a suite label satisfies the predicate the entire suite will be included in the new spec. Otherwise only those specs in a suite that satisfy the specified predicate will be included in the new spec. Returns <code>None</code> when no label matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its labels match.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with only those suites and tests satisfying the specified predicate. If a suite label satisfies the predicate the entire suite will be included in the new spec. Otherwise only those specs in a suite that satisfy the specified predicate will be included in the new spec. If no labels satisfy the specified predicate then returns <code>Some</code> with an empty suite if this is a suite or <code>None</code> otherwise.</p>
+              <p>Returns a new spec with only those suites and tests satisfying the specified predicate. If a suite label satisfies the predicate the entire suite will be included in the new spec. Otherwise only those specs in a suite that satisfy the specified predicate will be included in the new spec. Returns <code>None</code> when no label matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its labels match.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L105" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L149" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -364,13 +399,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Filters the spec by label as the one-argument <code>filterLabels</code> does. When <code>accumulatePrefix</code> is <code>true</code>, <code>f</code> sees each label joined to the labels of its enclosing suites with <code>" - "</code>, starting from <code>prefix</code>; when it is <code>false</code>, <code>f</code> sees each label on its own.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Filters the spec by label as the one-argument <code>filterLabels</code> does. When <code>accumulatePrefix</code> is <code>true</code>, <code>f</code> sees each label joined to the labels of its enclosing suites with <code>" - "</code>, starting from <code>prefix</code>; when it is <code>false</code>, <code>f</code> sees each label on its own.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L108" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L158" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -393,17 +433,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with only those suites and tests except for the ones with tags satisfying the predicate. If all tests or suites have tags that satisfy the specified predicate then returns <code>Some</code> with an empty suite with the root label if this is a suite or <code>None</code> otherwise.</p>
+             <p>Returns a new spec without the tests that have at least one tag (set with <code>TestAspect.tag</code>) satisfying <code>f</code>. Returns <code>None</code> when every test is removed and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when all of its tests are removed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with only those suites and tests except for the ones with tags satisfying the predicate. If all tests or suites have tags that satisfy the specified predicate then returns <code>Some</code> with an empty suite with the root label if this is a suite or <code>None</code> otherwise.</p>
+              <p>Returns a new spec without the tests that have at least one tag (set with <code>TestAspect.tag</code>) satisfying <code>f</code>. Returns <code>None</code> when every test is removed and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when all of its tests are removed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L141" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L193" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -426,17 +466,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with only those suites and tests with tags satisfying the specified predicate. If no tags satisfy the specified predicate then returns <code>Some</code> with an empty suite with the root label if this is a suite or <code>None</code> otherwise.</p>
+             <p>Returns a new spec with only those tests that have at least one tag (set with <code>TestAspect.tag</code>) satisfying <code>f</code>. Returns <code>None</code> when no test matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its tests match.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with only those suites and tests with tags satisfying the specified predicate. If no tags satisfy the specified predicate then returns <code>Some</code> with an empty suite with the root label if this is a suite or <code>None</code> otherwise.</p>
+              <p>Returns a new spec with only those tests that have at least one tag (set with <code>TestAspect.tag</code>) satisfying <code>f</code>. Returns <code>None</code> when no test matches and the spec has no scoped node. A scoped node (one that acquires resources, as <code>provideLayerShared</code> and <code>aroundAll</code> create) is kept, and is left with no tests when none of its tests match.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L132" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L183" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -459,17 +499,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Effectfully folds over all nodes according to the execution strategy of suites, utilizing the specified default for other cases.</p>
+             <p>Folds the spec bottom-up with the effectful function <code>f</code>, which receives each node with its children already folded. The members of a group are folded with the execution strategy of the nearest enclosing <code>Spec.exec</code> node (which <code>TestAspect.sequential</code> and <code>TestAspect.parallel</code> add), or with <code>defExec</code> when there is none. A scoped node whose effect fails is passed to <code>f</code> with that failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Effectfully folds over all nodes according to the execution strategy of suites, utilizing the specified default for other cases.</p>
+              <p>Folds the spec bottom-up with the effectful function <code>f</code>, which receives each node with its children already folded. The members of a group are folded with the execution strategy of the nearest enclosing <code>Spec.exec</code> node (which <code>TestAspect.sequential</code> and <code>TestAspect.parallel</code> add), or with <code>defExec</code> when there is none. A scoped node whose effect fails is passed to <code>f</code> with that failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L148" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L204" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -492,17 +532,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Iterates over the spec with the sequential strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+             <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.Sequential</code> as the default execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Iterates over the spec with the sequential strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+              <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.Sequential</code> as the default execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L201" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L258" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -525,17 +565,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Iterates over the spec with the specified default execution strategy, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+             <p>Runs every test of this spec and passes each result to <code>failure</code> or <code>success</code>, returning a spec of the same shape whose tests are the effects those functions return. A scoped node whose effect fails becomes a test built from <code>failure</code>. Groups with no enclosing <code>Spec.exec</code> node run their members with <code>defExec</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Iterates over the spec with the specified default execution strategy, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+              <p>Runs every test of this spec and passes each result to <code>failure</code> or <code>success</code>, returning a spec of the same shape whose tests are the effects those functions return. A scoped node whose effect fails becomes a test built from <code>failure</code>. Groups with no enclosing <code>Spec.exec</code> node run their members with <code>defExec</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L171" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L229" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -558,17 +598,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Iterates over the spec with the parallel strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+             <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.Parallel</code> as the default execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Iterates over the spec with the parallel strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+              <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.Parallel</code> as the default execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L212" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L268" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -591,17 +631,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Iterates over the spec with the parallel (<code>n</code>) strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+             <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.ParallelN(n)</code> as the default execution strategy.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Iterates over the spec with the parallel (<code>n</code>) strategy as the default, and effectfully transforming every test with the provided function, finally reconstructing the spec with the same structure.</p>
+              <p>Same as <code>foreachExec</code>, with <code>ExecutionStrategy.ParallelN(n)</code> as the default execution strategy.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L223" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L278" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -624,17 +664,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with remapped errors.</p>
+             <p>Returns a spec whose tests and scoped nodes fail with <code>f(e)</code> where they would fail with the error <code>e</code>. Assertion failures and defects are left unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with remapped errors.</p>
+              <p>Returns a spec whose tests and scoped nodes fail with <code>f(e)</code> where they would fail with the error <code>e</code>. Assertion failures and defects are left unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L236" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L293" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -657,17 +697,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new spec with remapped labels.</p>
+             <p>Returns a new spec in which each suite and test label is replaced by <code>f(label)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new spec with remapped labels.</p>
+              <p>Returns a new spec in which each suite and test label is replaced by <code>f(label)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L248" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L306" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -690,17 +730,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides each test in this spec with its required environment</p>
+             <p>Provides each test in this spec with its required environment <code>r</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides each test in this spec with its required environment</p>
+              <p>Provides each test in this spec with its required environment <code>r</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L299" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L370" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -723,17 +763,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides a layer to the spec, translating it up a level.</p>
+             <p>Provides each test in this spec with the services of <code>layer</code>, leaving a spec that requires only the layer's input <code>R0</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates), so tests do not share its services; a failure to build it fails the test.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides a layer to the spec, translating it up a level.</p>
+              <p>Provides each test in this spec with the services of <code>layer</code>, leaving a spec that requires only the layer's input <code>R0</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates), so tests do not share its services; a failure to build it fails the test.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L305" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L380" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -756,17 +796,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides a layer to the spec, sharing services between all tests.</p>
+             <p>Provides the tests in this spec with the services of <code>layer</code>, built once and shared by all of them, leaving a spec that requires only the layer's input <code>R0</code>. The services are released when the spec finishes. A failure to build the layer fails the tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides a layer to the spec, sharing services between all tests.</p>
+              <p>Provides the tests in this spec with the services of <code>layer</code>, built once and shared by all of them, leaving a spec that requires only the layer's input <code>R0</code>. The services are released when the spec finishes. A failure to build the layer fails the tests.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L322" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L400" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -799,7 +839,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L356" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L434" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -822,17 +862,26 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+             <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+              <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val clockLayer: ZLayer[Any, Nothing, Clock] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val spec: Spec[Clock with Random, Nothing] = ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val spec2 = spec.provideSomeLayer[Random](clockLayer)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val spec: Spec[Database with Cache, Nothing] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> test("reads through the cache") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>
+</span><span line-number="13" class=""><span class="tooltip-container"></span>val spec2: Spec[Cache, Nothing] =
+</span><span line-number="14" class=""><span class="tooltip-container"></span> spec.provideSomeLayer[Cache](databaseLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -841,7 +890,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L382" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L471" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -864,17 +913,31 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+             <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>. The layer is built once and shared by the tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+              <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>. The layer is built once and shared by the tests.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val clockLayer: ZLayer[Any, Nothing, Clock] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val spec: Spec[Clock with Random, Nothing] = ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val spec2 = spec.provideSomeLayerShared[Random](clockLayer)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val spec: Spec[Database with Cache, Nothing] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> suite("queries")(
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   test("first") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   },
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   test("second") {
+</span><span line-number="14" class=""><span class="tooltip-container"></span>     ZIO.service[Database].as(assertCompletes)
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="16" class=""><span class="tooltip-container"></span> )
+</span><span line-number="17" class=""><span class="tooltip-container"></span>
+</span><span line-number="18" class=""><span class="tooltip-container"></span>val spec2: Spec[Cache, Nothing] =
+</span><span line-number="19" class=""><span class="tooltip-container"></span> spec.provideSomeLayerShared[Cache](databaseLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -883,7 +946,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L398" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L501" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -906,17 +969,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms the spec one layer at a time.</p>
+             <p>Rebuilds the spec bottom-up, applying <code>f</code> to each node after the node's children have been transformed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms the spec one layer at a time.</p>
+              <p>Rebuilds the spec bottom-up, applying <code>f</code> to each node after the node's children have been transformed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L404" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L508" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -939,17 +1002,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates a service in the environment of this effect.</p>
+             <p>Updates the service of type <code>M</code> in the environment of each test in this spec with a function, given as <code>spec.updateService[M](f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates a service in the environment of this effect.</p>
+              <p>Updates the service of type <code>M</code> in the environment of each test in this spec with a function, given as <code>spec.updateService[M](f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L418" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L523" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -972,17 +1035,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates a service at the specified key in the environment of this effect.</p>
+             <p>Updates the service stored under a key in a <code>Map[Key, Service]</code> in the environment of each test in this spec, given as <code>spec.updateServiceAt[Service](key)(f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates a service at the specified key in the environment of this effect.</p>
+              <p>Updates the service stored under a key in a <code>Map[Key, Service]</code> in the environment of each test in this spec, given as <code>spec.updateServiceAt[Service](key)(f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L424" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L531" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -1005,17 +1068,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the spec only if the specified predicate is satisfied.</p>
+             <p>Runs the spec only if <code>b</code> is <code>true</code>, as <code>whenZIO</code> does with an effect. <code>b</code> is evaluated again for each test and scoped node.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the spec only if the specified predicate is satisfied.</p>
+              <p>Runs the spec only if <code>b</code> is <code>true</code>, as <code>whenZIO</code> does with an effect. <code>b</code> is evaluated again for each test and scoped node.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L430" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L538" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -1038,17 +1101,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the spec only if the specified effectual predicate is satisfied.</p>
+             <p>Runs the spec only if the effect <code>b</code> succeeds with <code>true</code>. <code>b</code> runs once for each test and for each scoped node (one that acquires resources, as <code>provideLayerShared</code> creates). When it returns <code>false</code>, a test is reported as ignored, and a scoped node is replaced by an empty spec without acquiring its resources, so the tests inside it are not reported at all. When <code>b</code> fails, the guarded tests and scoped nodes fail with its error.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the spec only if the specified effectual predicate is satisfied.</p>
+              <p>Runs the spec only if the effect <code>b</code> succeeds with <code>true</code>. <code>b</code> runs once for each test and for each scoped node (one that acquires resources, as <code>provideLayerShared</code> creates). When it returns <code>false</code>, a test is reported as ignored, and a scoped node is replaced by an empty spec without acquiring its resources, so the tests inside it are not reported at all. When <code>b</code> fails, the guarded tests and scoped nodes fail with its error.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L436" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L549" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -1079,17 +1142,23 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides each test with the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>.</p>
+             <p>Provides each test with the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides each test with the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>.</p>
+              <p>Provides each test with the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>. The layer is built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val loggingLayer: ZLayer[Any, Nothing, Logging] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] = ???
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Logging
 </span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val spec2 = spec.provideCustomLayer(loggingLayer)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> test("logs")(ZIO.service[Logging].as(assertCompletes))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val spec2: Spec[TestEnvironment, Nothing] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> spec.provideCustomLayer(loggingLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1102,7 +1171,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L268" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L333" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -1125,17 +1194,23 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides all tests with a shared version of the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>.</p>
+             <p>Provides all tests with a shared version of the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>. The layer is built once and shared by the tests.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides all tests with a shared version of the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>.</p>
+              <p>Provides all tests with a shared version of the part of the environment that is not part of the <code>TestEnvironment</code>, leaving a spec that only depends on the <code>TestEnvironment</code>. The layer is built once and shared by the tests.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val loggingLayer: ZLayer[Any, Nothing, Logging] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] = ???
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Logging
 </span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val spec2 = spec.provideCustomLayerShared(loggingLayer)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> test("logs")(ZIO.service[Logging].as(assertCompletes))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val spec2: Spec[TestEnvironment, Nothing] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> spec.provideCustomLayerShared(loggingLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1148,7 +1223,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Spec.scala#L289" target="_blank">Spec.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Spec.scala#L360" target="_blank">Spec.scala</a>
               </dd>
              </dl>
             </div>
@@ -1235,21 +1310,46 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Automatically assembles a layer for the spec, translating it up a level.</p>
+             <p>Builds the environment of this spec from <code>layer</code>, wiring the layers together at compile time, and provides it to each test. The layers are built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates), so tests do not share their services; <code>provideShared</code> builds them once for the whole spec. A missing layer is a compile error, and a layer that is not needed gives a compiler warning.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Automatically assembles a layer for the spec, translating it up a level.</p>
+              <p>Builds the environment of this spec from <code>layer</code>, wiring the layers together at compile time, and provides it to each test. The layers are built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates), so tests do not share their services; <code>provideShared</code> builds them once for the whole spec. A missing layer is a compile error, and a layer that is not needed gives a compiler warning.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val cacheLayer: ZLayer[Database, Nothing, Cache] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ZLayer.fromFunction((_: Database) =&gt; new Cache {})
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val spec: Spec[Any, Nothing] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> test("reads through the cache") {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   ZIO.service[Cache].as(assertCompletes)
+</span><span line-number="13" class=""><span class="tooltip-container"></span> }.provide(cacheLayer, databaseLayer)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/spec/">Spec</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Inherited from:</dt>
               <dd class="body-medium">
                <span data-unresolved-link="">SpecVersionSpecific (hidden)</span>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L10" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L34" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1272,21 +1372,46 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Automatically assembles a layer for the spec, sharing services between all tests.</p>
+             <p>Builds the environment of this spec from <code>layer</code>, wiring the layers together at compile time, once for the whole spec, and shares the services between all of its tests. The services are released when the spec finishes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Automatically assembles a layer for the spec, sharing services between all tests.</p>
+              <p>Builds the environment of this spec from <code>layer</code>, wiring the layers together at compile time, once for the whole spec, and shares the services between all of its tests. The services are released when the spec finishes.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{Ref, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val counterLayer: ZLayer[Any, Nothing, Ref[Int]] = ZLayer(Ref.make(0))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val spec: Spec[Any, Nothing] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> suite("shared counter")(
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   test("first") {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     ZIO.serviceWithZIO[Ref[Int]](_.update(_ + 1)).as(assertCompletes)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   },
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   test("second") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     ZIO.serviceWithZIO[Ref[Int]](_.update(_ + 1)).as(assertCompletes)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="13" class=""><span class="tooltip-container"></span> ).provideShared(counterLayer)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/sharing-layers-between-multiple-files/">Sharing Layers between Multiple Files</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Inherited from:</dt>
               <dd class="body-medium">
                <span data-unresolved-link="">SpecVersionSpecific (hidden)</span>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L82" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L168" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1309,16 +1434,25 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+             <p>Splits the environment into two parts, providing each test with one part using the specified layers and leaving the remainder <code>R0</code>. Use it as <code>spec.provideSome[R0](layer1, layer2)</code>; the layers are wired together at compile time and built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Splits the environment into two parts, providing each test with one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+              <p>Splits the environment into two parts, providing each test with one part using the specified layers and leaving the remainder <code>R0</code>. Use it as <code>spec.provideSome[R0](layer1, layer2)</code>; the layers are wired together at compile time and built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates).</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val spec: ZSpec[Clock with Random, Nothing] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val clockLayer: ZLayer[Any, Nothing, Clock] = ???
-</span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>val spec2: ZSpec[Random, Nothing] = spec.provideSome[Random](clockLayer)
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val spec: Spec[Database with Cache, Nothing] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> test("reads through the cache") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>
+</span><span line-number="13" class=""><span class="tooltip-container"></span>val spec2: Spec[Cache, Nothing] = spec.provideSome[Cache](databaseLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1331,7 +1465,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L24" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L60" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1354,16 +1488,25 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Equivalent to <span data-unresolved-link="">provideSome</span>, but does not require providing the remainder type</p>
+             <p>Same as <code>provideSome</code>, but infers the remainder type instead of taking it as a type argument: the result requires the part of the environment that <code>layer</code> does not produce. Scala 3 only.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Equivalent to <span data-unresolved-link="">provideSome</span>, but does not require providing the remainder type</p>
+              <p>Same as <code>provideSome</code>, but infers the remainder type instead of taking it as a type argument: the result requires the part of the environment that <code>layer</code> does not produce. Scala 3 only.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val spec: ZSpec[Clock with Random, Nothing] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val clockLayer: ZLayer[Any, Nothing, Clock] = ???
-</span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>val spec2 = spec.provideSome(clockLayer) // Inferred type is ZSpec[Random, Nothing]
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val spec: Spec[Database with Cache, Nothing] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> test("reads through the cache") {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>
+</span><span line-number="13" class=""><span class="tooltip-container"></span>val spec2: Spec[Cache, Nothing] = spec.provideSomeAuto(databaseLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1376,7 +1519,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L38" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L84" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1399,16 +1542,31 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+             <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layers and leaving the remainder <code>R0</code>. Use it as <code>spec.provideSomeShared[R0](layer1, layer2)</code>; the layers are wired together at compile time and built once for the whole spec.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layer and leaving the remainder <code>R0</code>.</p>
+              <p>Splits the environment into two parts, providing all tests with a shared version of one part using the specified layers and leaving the remainder <code>R0</code>. Use it as <code>spec.provideSomeShared[R0](layer1, layer2)</code>; the layers are wired together at compile time and built once for the whole spec.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val spec: ZSpec[Int with Random, Nothing] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val intLayer: ZLayer[Any, Nothing, Int] = ???
-</span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>val spec2 = spec.provideSomeShared[Random](intLayer)
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Database
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Cache
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val spec: Spec[Database with Cache, Nothing] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> suite("queries")(
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   test("first") {
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   },
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   test("second") {
+</span><span line-number="14" class=""><span class="tooltip-container"></span>     ZIO.service[Database].as(assertCompletes)
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="16" class=""><span class="tooltip-container"></span> )
+</span><span line-number="17" class=""><span class="tooltip-container"></span>
+</span><span line-number="18" class=""><span class="tooltip-container"></span>val spec2: Spec[Cache, Nothing] =
+</span><span line-number="19" class=""><span class="tooltip-container"></span> spec.provideSomeShared[Cache](databaseLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1421,7 +1579,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L53" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L115" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1452,20 +1610,23 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Automatically constructs the part of the environment that is not part of the <code>TestEnvironment</code>, leaving an effect that only depends on the <code>TestEnvironment</code>. This will also satisfy transitive <code>TestEnvironment</code> requirements with <code>TestEnvironment.any</code>, allowing them to be provided later.</p>
+             <p>Builds the part of the environment that is not part of <code>TestEnvironment</code> from <code>layer</code>, wiring the layers together at compile time, and provides it to each test, leaving a spec that only depends on <code>TestEnvironment</code>. The layers are built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates). Layer inputs that <code>TestEnvironment</code> contains are taken from that remainder.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Automatically constructs the part of the environment that is not part of the <code>TestEnvironment</code>, leaving an effect that only depends on the <code>TestEnvironment</code>. This will also satisfy transitive <code>TestEnvironment</code> requirements with <code>TestEnvironment.any</code>, allowing them to be provided later.</p>
+              <p>Builds the part of the environment that is not part of <code>TestEnvironment</code> from <code>layer</code>, wiring the layers together at compile time, and provides it to each test, leaving a spec that only depends on <code>TestEnvironment</code>. The layers are built once for each test, and once more for each scoped node (such as one that <code>aroundAll</code> creates). Layer inputs that <code>TestEnvironment</code> contains are taken from that remainder.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val zio: ZIO[OldLady with Console, Nothing, Unit] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val oldLadyLayer: ZLayer[Fly, Nothing, OldLady] = ???
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val flyLayer: ZLayer[Blocking, Nothing, Fly] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Logging
 </span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>// The TestEnvironment you use later will provide both Blocking to flyLayer and
-</span><span line-number="6" class=""><span class="tooltip-container"></span>// Console to zio
-</span><span line-number="7" class=""><span class="tooltip-container"></span>val zio2 : ZIO[TestEnvironment, Nothing, Unit] =
-</span><span line-number="8" class=""><span class="tooltip-container"></span> zio.provideCustom(oldLadyLayer, flyLayer)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> test("logs")(ZIO.service[Logging].as(assertCompletes))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val spec2: Spec[TestEnvironment, Nothing] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> spec.provideCustom(loggingLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1482,7 +1643,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L75" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L141" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>
@@ -1505,21 +1666,23 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Automatically constructs the part of the environment that is not part of the <code>TestEnvironment</code>, leaving an effect that only depends on the <code>TestEnvironment</code>, sharing services between all tests.</p>
+             <p>Builds the part of the environment that is not part of <code>TestEnvironment</code> from <code>layer</code>, wiring the layers together at compile time, once for the whole spec, and shares the services between all of its tests, leaving a spec that only depends on <code>TestEnvironment</code>. Layer inputs that <code>TestEnvironment</code> contains are taken from that remainder.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Automatically constructs the part of the environment that is not part of the <code>TestEnvironment</code>, leaving an effect that only depends on the <code>TestEnvironment</code>, sharing services between all tests.</p>
-              <p>This will also satisfy transitive <code>TestEnvironment</code> requirements with <code>TestEnvironment.any</code>, allowing them to be provided later.</p>
+              <p>Builds the part of the environment that is not part of <code>TestEnvironment</code> from <code>layer</code>, wiring the layers together at compile time, once for the whole spec, and shares the services between all of its tests, leaving a spec that only depends on <code>TestEnvironment</code>. Layer inputs that <code>TestEnvironment</code> contains are taken from that remainder.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val zio: ZIO[OldLady with Console, Nothing, Unit] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>val oldLadyLayer: ZLayer[Fly, Nothing, OldLady] = ???
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val flyLayer: ZLayer[Blocking, Nothing, Fly] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.{ULayer, ZIO, ZLayer}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>trait Logging
 </span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>// The TestEnvironment you use later will provide both Blocking to flyLayer and
-</span><span line-number="6" class=""><span class="tooltip-container"></span>// Console to zio
-</span><span line-number="7" class=""><span class="tooltip-container"></span>val zio2 : ZIO[TestEnvironment, Nothing, Unit] =
-</span><span line-number="8" class=""><span class="tooltip-container"></span> zio.provideCustom(oldLadyLayer, flyLayer)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment with Logging, Nothing] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> test("logs")(ZIO.service[Logging].as(assertCompletes))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val spec2: Spec[TestEnvironment, Nothing] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> spec.provideCustomShared(loggingLayer)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1536,7 +1699,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L105" target="_blank">SpecVersionSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/SpecVersionSpecific.scala#L193" target="_blank">SpecVersionSpecific.scala</a>
               </dd>
              </dl>
             </div>

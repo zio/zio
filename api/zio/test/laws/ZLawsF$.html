@@ -12,14 +12,22 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>ZLaws[CapsF, Caps, R]</code> describes a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
+  <p>Laws for parameterized types. <code>ZLawsF.Covariant[CapsF, Caps, R]</code>, <code>ZLawsF.Contravariant[CapsF, Caps, R]</code> and <code>ZLawsF.Invariant[CapsF, Caps, R]</code> describe a set of laws that a parameterized type <code>F[A]</code> with capabilities <code>CapsF</code> is expected to satisfy with respect to all types <code>A</code> that have capabilities <code>Caps</code>. Laws can be run by providing a <code>GenF</code> that is capable of generating <code>F[A]</code> values given a generator of <code>A</code> values and a generator of values of some type <code>A</code>. Laws can be combined using <code>+</code> to produce a set of laws that require both sets of laws to be satisfied.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L31" target="_blank">ZLawsF.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L36" target="_blank">ZLawsF.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,11 +112,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLawsF</code> for contravariant type constructors.</p>
+             <p><code>ZLawsF</code> for contravariant type constructors <code>F[-_]</code>, such as a type of functions from <code>A</code> to a fixed result. Single laws are written by extending a constructor in the companion object.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLawsF</code> for contravariant type constructors.</p>
+              <p><code>ZLawsF</code> for contravariant type constructors <code>F[-_]</code>, such as a type of functions from <code>A</code> to a fixed result. Single laws are written by extending a constructor in the companion object.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -118,7 +126,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L173" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L330" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -191,8 +199,13 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single <code>ZLawsF.Contravariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single <code>ZLawsF.Contravariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -201,7 +214,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L195" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L366" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -248,11 +261,54 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLawsF</code> for covariant type constructors.</p>
+             <p><code>ZLawsF</code> for covariant type constructors <code>F[+_]</code>, such as <code>Option</code> or <code>List</code>. Single laws are written by extending a constructor in the companion object.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLawsF</code> for covariant type constructors.</p>
+              <p><code>ZLawsF</code> for covariant type constructors <code>F[+_]</code>, such as <code>Option</code> or <code>List</code>. Single laws are written by extending a constructor in the companion object.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>trait Mappable[F[+_]] {
+</span><span line-number="9" class=""><span class="tooltip-container"></span> def map[A, B](fa: F[A])(f: A =&gt; B): F[B]
+</span><span line-number="10" class=""><span class="tooltip-container"></span>}
+</span><span line-number="11" class=""><span class="tooltip-container"></span>
+</span><span line-number="12" class=""><span class="tooltip-container"></span>val identityLaw: LawsF.Covariant[Mappable, Equal] =
+</span><span line-number="13" class=""><span class="tooltip-container"></span> new LawsF.Covariant.Law1[Mappable, Equal]("identityLaw") {
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   def apply[F[+_]: Mappable, A: Equal](fa: F[A]): TestResult = {
+</span><span line-number="15" class=""><span class="tooltip-container"></span>     val mapped = implicitly[Mappable[F]].map(fa)(identity)
+</span><span line-number="16" class=""><span class="tooltip-container"></span>     assertTrue(mapped == fa)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="18" class=""><span class="tooltip-container"></span> }
+</span><span line-number="19" class=""><span class="tooltip-container"></span>
+</span><span line-number="20" class=""><span class="tooltip-container"></span>val compositionLaw: LawsF.Covariant[Mappable, Equal] =
+</span><span line-number="21" class=""><span class="tooltip-container"></span> new LawsF.Covariant.ComposeLaw[Mappable, Equal]("compositionLaw") {
+</span><span line-number="22" class=""><span class="tooltip-container"></span>   def apply[F[+_]: Mappable, A: Equal, B: Equal, C: Equal](fa: F[A], f: A =&gt; B, g: B =&gt; C): TestResult = {
+</span><span line-number="23" class=""><span class="tooltip-container"></span>     val m     = implicitly[Mappable[F]]
+</span><span line-number="24" class=""><span class="tooltip-container"></span>     val left  = m.map(m.map(fa)(f))(g)
+</span><span line-number="25" class=""><span class="tooltip-container"></span>     val right = m.map(fa)(f.andThen(g))
+</span><span line-number="26" class=""><span class="tooltip-container"></span>     assertTrue(left == right)
+</span><span line-number="27" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="28" class=""><span class="tooltip-container"></span> }
+</span><span line-number="29" class=""><span class="tooltip-container"></span>
+</span><span line-number="30" class=""><span class="tooltip-container"></span>val mappableLaws: LawsF.Covariant[Mappable, Equal] = identityLaw + compositionLaw
+</span><span line-number="31" class=""><span class="tooltip-container"></span>
+</span><span line-number="32" class=""><span class="tooltip-container"></span>implicit val optionMappable: Mappable[Option] = new Mappable[Option] {
+</span><span line-number="33" class=""><span class="tooltip-container"></span> def map[A, B](fa: Option[A])(f: A =&gt; B): Option[B] = fa.map(f)
+</span><span line-number="34" class=""><span class="tooltip-container"></span>}
+</span><span line-number="35" class=""><span class="tooltip-container"></span>implicit val intEqual: Equal[Int] = new Equal[Int] {
+</span><span line-number="36" class=""><span class="tooltip-container"></span> def equal(a1: Int, a2: Int): Boolean = a1 == a2
+</span><span line-number="37" class=""><span class="tooltip-container"></span>}
+</span><span line-number="38" class=""><span class="tooltip-container"></span>
+</span><span line-number="39" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = mappableLaws.run(GenF.option, Gen.int)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -262,7 +318,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L36" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L85" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -338,8 +394,13 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single <code>ZLawsF.Covariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single <code>ZLawsF.Covariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -348,7 +409,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L58" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L121" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -395,11 +456,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ZLawsF</code> for invariant type constructors.</p>
+             <p><code>ZLawsF</code> for invariant type constructors <code>F[_]</code>. Single laws are written by extending a constructor in the companion object.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ZLawsF</code> for invariant type constructors.</p>
+              <p><code>ZLawsF</code> for invariant type constructors <code>F[_]</code>. Single laws are written by extending a constructor in the companion object.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -409,7 +470,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L298" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L552" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -479,8 +540,13 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of single <code>ZLawsF.Invariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of single <code>ZLawsF.Invariant</code> laws. Extend one of them and define its <code>apply</code> method; the <code>label</code> given to the constructor names the law in test results.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -489,7 +555,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L320" target="_blank">ZLawsF.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF.scala#L588" target="_blank">ZLawsF.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

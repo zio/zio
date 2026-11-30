@@ -22,20 +22,41 @@
 </span></code></pre>
    <div class="buttons"></div>
   </div>
-  <p>This encoding of a pipeline with a type alias is not used because it does not infer well. In its place, this trait captures the polymorphism inherent to many pipelines, which can therefore be more flexible about the environment and error types of the streams they transform.</p>
+  <p>This encoding of a pipeline with a type alias is not used because it does not infer well. In its place, this class captures the polymorphism inherent to many pipelines, which can therefore be more flexible about the environment and error types of the streams they transform.</p>
   <p>There is no fundamental requirement for pipelines to exist, because everything pipelines do can be done directly on a stream. However, because pipelines separate the stream transformation from the source stream itself, it becomes possible to abstract over stream transformations at the level of values, creating, storing, and passing around reusable transformation pipelines that can be applied to many different streams.</p>
-  <p>The most common way to create a pipeline is to convert a sink into a pipeline (in general, transforming elements of a stream requires the power of a sink). However, the companion object has lots of other pipeline constructors based on the methods of stream.</p>
+  <p>A pipeline wraps a <a href="ZChannel">ZChannel</a> (see <code>toChannel</code>). The companion object builds pipelines from functions (<code>map</code>, <code>mapZIO</code>, <code>filter</code>), from a sink (<code>fromSink</code>), from a channel (<code>fromChannel</code>), from a push function (<code>fromPush</code>) or from a stream transformation (<code>fromFunction</code>), and has many constructors that mirror methods of <a href="ZStream">ZStream</a>. Pipelines compose with <code>&gt;&gt;&gt;</code> and are applied to a stream with <code>ZStream#via</code> or <code>apply</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import java.nio.charset.CharacterCodingException
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val lines: ZPipeline[Any, CharacterCodingException, Byte, String] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZPipeline.utf8Decode &gt;&gt;&gt; ZPipeline.splitLines
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val result: IO[CharacterCodingException, Chunk[String]] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ZStream.fromChunk(Chunk.fromArray("one\r\ntwo\n".getBytes("UTF-8"))).via(lines).runCollect
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(one,two)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stream/zpipeline/">ZPipeline</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZPipeline$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L59" target="_blank">ZPipeline.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L76" target="_blank">ZPipeline.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -130,7 +151,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L95" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L112" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -163,7 +184,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L75" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L92" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -196,7 +217,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L85" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L102" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -231,7 +252,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L113" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L130" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -264,7 +285,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L121" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L138" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -293,13 +314,13 @@ node3 -> node2;
              <div class="doc">
               <p>Aggregates elements using the provided sink until it completes, or until the delay signalled by the schedule has passed.</p>
               <p>This operator divides the stream into two asynchronous islands. Operators upstream of this operator run on one fiber, while downstream operators run on another. Elements will be aggregated by the sink until the downstream fiber pulls the aggregated value, or until the schedule's delay has passed.</p>
-              <p>Aggregated elements will be fed into the schedule to determine the delays between pulls.</p>
+              <p>The schedule receives the last aggregate (<code>None</code> before the first one). When the schedule's delay ends an aggregate, the stream emits the aggregate as <code>Right</code> and then the schedule's output as <code>Left</code>; when the sink completes first, it emits only the <code>Right</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L139" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L158" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -332,7 +353,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L148" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L167" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -365,7 +386,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L65" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L82" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -398,7 +419,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L158" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L177" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -421,17 +442,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new pipeline that only emits elements that are not equal to the previous element emitted, using the specified function to determine whether two elements are equal.</p>
+             <p>Returns a new pipeline that emits an element only when it differs from the element immediately before it in the input, using <code>f</code> to decide whether two elements are equal. The first element is always emitted. Each element is compared with its input predecessor, also when that predecessor was not emitted.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new pipeline that only emits elements that are not equal to the previous element emitted, using the specified function to determine whether two elements are equal.</p>
+              <p>Returns a new pipeline that emits an element only when it differs from the element immediately before it in the input, using <code>f</code> to decide whether two elements are equal. The first element is always emitted. Each element is compared with its input predecessor, also when that predecessor was not emitted.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L166" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L187" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -454,17 +475,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new pipeline that only emits elements that are not equal to the previous element emitted, using the specified effectual function to determine whether two elements are equal.</p>
+             <p>Returns a new pipeline that emits an element only when it differs from the element immediately before it in the input, using the effectful function <code>f</code> to decide whether two elements are equal. The first element is always emitted.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new pipeline that only emits elements that are not equal to the previous element emitted, using the specified effectual function to determine whether two elements are equal.</p>
+              <p>Returns a new pipeline that emits an element only when it differs from the element immediately before it in the input, using the effectful function <code>f</code> to decide whether two elements are equal. The first element is always emitted.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L174" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L196" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -497,7 +518,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L181" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L203" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -530,7 +551,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L187" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L209" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -553,17 +574,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters any <code>Right</code> values.</p>
+             <p>Emits the values inside <code>Left</code> elements and drops <code>Right</code> elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters any <code>Right</code> values.</p>
+              <p>Emits the values inside <code>Left</code> elements and drops <code>Right</code> elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L193" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L215" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -586,17 +607,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters any <code>Left</code> values.</p>
+             <p>Emits the values inside <code>Right</code> elements and drops <code>Left</code> elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters any <code>Left</code> values.</p>
+              <p>Emits the values inside <code>Right</code> elements and drops <code>Left</code> elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L214" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L237" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -619,17 +640,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters any 'None' values.</p>
+             <p>Emits the values inside <code>Some</code> elements and drops <code>None</code> elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters any 'None' values.</p>
+              <p>Emits the values inside <code>Some</code> elements and drops <code>None</code> elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L199" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L221" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -652,17 +673,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters any <code>Exit.Failure</code> values.</p>
+             <p>Emits the values of <code>Exit.Success</code> elements and drops <code>Exit.Failure</code> elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters any <code>Exit.Failure</code> values.</p>
+              <p>Emits the values of <code>Exit.Success</code> elements and drops <code>Exit.Failure</code> elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L205" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L228" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -695,7 +716,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L221" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L244" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -718,17 +739,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Terminates the pipeline when encountering the first <code>Right</code>.</p>
+             <p>Emits the values inside <code>Left</code> elements and ends the stream at the first <code>Right</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Terminates the pipeline when encountering the first <code>Right</code>.</p>
+              <p>Emits the values inside <code>Left</code> elements and ends the stream at the first <code>Right</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L227" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L251" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -751,17 +772,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Terminates the pipeline when encountering the first <code>Left</code>.</p>
+             <p>Emits the values inside <code>Right</code> elements and ends the stream at the first <code>Left</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Terminates the pipeline when encountering the first <code>Left</code>.</p>
+              <p>Emits the values inside <code>Right</code> elements and ends the stream at the first <code>Left</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L233" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L258" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -784,17 +805,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Terminates the pipeline when encountering the first <code>None</code>.</p>
+             <p>Emits the values inside <code>Some</code> elements and ends the stream at the first <code>None</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Terminates the pipeline when encountering the first <code>None</code>.</p>
+              <p>Emits the values inside <code>Some</code> elements and ends the stream at the first <code>None</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L239" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L265" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -817,17 +838,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Terminates the pipeline when encountering the first <code>Exit.Failure</code>.</p>
+             <p>Emits the values of <code>Exit.Success</code> elements and ends the stream at the first <code>Exit.Failure</code>, without failing.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Terminates the pipeline when encountering the first <code>Exit.Failure</code>.</p>
+              <p>Emits the values of <code>Exit.Success</code> elements and ends the stream at the first <code>Exit.Failure</code>, without failing.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L245" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L272" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -860,7 +881,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L255" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L282" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -893,7 +914,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L263" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L290" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -926,7 +947,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L272" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L299" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -959,7 +980,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L292" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L323" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -982,15 +1003,19 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Converts this pipeline to a pipeline that executes its effects but emits no elements. Useful for sequencing effects using pipeline:</p>
+             <p>Converts this pipeline to a pipeline that executes its effects but emits no elements. Useful for running a pipeline only for its effects:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Converts this pipeline to a pipeline that executes its effects but emits no elements. Useful for sequencing effects using pipeline:</p>
+              <p>Converts this pipeline to a pipeline that executes its effects but emits no elements. Useful for running a pipeline only for its effects:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>(Stream(1, 2, 3).tap(i =&gt; ZIO(println(i))) ++
-</span><span line-number="2" class=""><span class="tooltip-container"></span> (Stream.fromZIO(ZIO(println("Done!"))) &gt;&gt;&gt; ZPipeline.drain) ++
-</span><span line-number="3" class=""><span class="tooltip-container"></span> Stream(4, 5, 6).tap(i =&gt; ZIO(println(i)))).run(Sink.drain)
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val logOnly: ZPipeline[Any, Nothing, Int, Nothing] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZPipeline.tap[Any, Nothing, Int](i =&gt; Console.printLine(s"got $i").orDie).drain
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val result: UIO[Chunk[Nothing]] = ZStream(1, 2, 3).via(logOnly).runCollect
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// prints got 1, got 2, got 3; result is Chunk()
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -999,7 +1024,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L285" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L316" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1032,7 +1057,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L298" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L329" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1073,7 +1098,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L323" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L355" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1096,17 +1121,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Drops all elements of the pipeline until the specified predicate evaluates to <code>true</code>.</p>
+             <p>Drops elements up to and including the first element for which the predicate is <code>true</code>, then emits the rest.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Drops all elements of the pipeline until the specified predicate evaluates to <code>true</code>.</p>
+              <p>Drops elements up to and including the first element for which the predicate is <code>true</code>, then emits the rest.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L305" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L336" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1129,17 +1154,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Drops incoming elements until the effectful predicate <code>p</code> is satisfied.</p>
+             <p>Drops elements up to and including the first element for which the effectful predicate <code>f</code> returns <code>true</code>, then emits the rest.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Drops incoming elements until the effectful predicate <code>p</code> is satisfied.</p>
+              <p>Drops elements up to and including the first element for which the effectful predicate <code>f</code> returns <code>true</code>, then emits the rest.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L311" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L343" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1172,7 +1197,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L330" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L362" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1195,17 +1220,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Drops incoming elements as long as the effectful predicate <code>p</code> is satisfied.</p>
+             <p>Drops elements for as long as the effectful predicate <code>f</code> returns <code>true</code>, then emits the rest.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Drops incoming elements as long as the effectful predicate <code>p</code> is satisfied.</p>
+              <p>Drops elements for as long as the effectful predicate <code>f</code> returns <code>true</code>, then emits the rest.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L337" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L369" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1238,7 +1263,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L345" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L377" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1271,7 +1296,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L351" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L383" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1294,17 +1319,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Submerges the chunks carried by this pipeline into the pipeline's structure, while still preserving them.</p>
+             <p>Flattens the chunks emitted by this pipeline into their elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Submerges the chunks carried by this pipeline into the pipeline's structure, while still preserving them.</p>
+              <p>Flattens the chunks emitted by this pipeline into their elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L360" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L391" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1337,7 +1362,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L367" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L398" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1360,17 +1385,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Submerges the iterables carried by this pipeline into the pipeline's structure, while still preserving them.</p>
+             <p>Flattens the iterables emitted by this pipeline into their elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Submerges the iterables carried by this pipeline into the pipeline's structure, while still preserving them.</p>
+              <p>Flattens the iterables emitted by this pipeline into their elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L374" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L404" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1393,17 +1418,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Flattens take values.</p>
+             <p>Flattens the <code>Take</code> values emitted by this pipeline: emits the elements of each successful <code>Take</code>, fails with the cause of a failed <code>Take</code> and ends the stream at <code>Take.end</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Flattens take values.</p>
+              <p>Flattens the <code>Take</code> values emitted by this pipeline: emits the elements of each successful <code>Take</code>, fails with the cause of a failed <code>Take</code> and ends the stream at <code>Take.end</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L380" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L412" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1426,11 +1451,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Partitions the pipeline with specified chunkSize</p>
+             <p>Groups the elements emitted by this pipeline into chunks of <code>chunkSize</code> elements; the last chunk can be smaller. A <code>chunkSize</code> less than 1 is treated as 1.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Partitions the pipeline with specified chunkSize</p>
+              <p>Groups the elements emitted by this pipeline into chunks of <code>chunkSize</code> elements; the last chunk can be smaller. A <code>chunkSize</code> less than 1 is treated as 1.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1443,7 +1468,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L392" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L426" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1476,7 +1501,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L399" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L433" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1509,7 +1534,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L408" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L442" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1542,7 +1567,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L414" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L448" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1575,7 +1600,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L422" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L456" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1608,7 +1633,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L428" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L462" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1641,7 +1666,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L437" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L471" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1674,7 +1699,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L445" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L479" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1707,7 +1732,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L453" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L487" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1740,7 +1765,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L537" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L577" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1763,17 +1788,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A more powerful version of <a href="ZPipeline#mapError-fffff78f">mapError</a> which also surfaces the <a href="../Cause">Cause</a> of the channel failure</p>
+             <p>Transforms the full <a href="../Cause">Cause</a> of this pipeline's failures using <code>f</code>, so that defects and interruptions can be seen and changed as well.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A more powerful version of <a href="ZPipeline#mapError-fffff78f">mapError</a> which also surfaces the <a href="../Cause">Cause</a> of the channel failure</p>
+              <p>Transforms the full <a href="../Cause">Cause</a> of this pipeline's failures using <code>f</code>, so that defects and interruptions can be seen and changed as well.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L546" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L586" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1796,17 +1821,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms the errors emitted by this pipeline using <code>f</code>.</p>
+             <p>Transforms the errors emitted by this pipeline using the effectful function <code>f</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms the errors emitted by this pipeline using <code>f</code>.</p>
+              <p>Transforms the errors emitted by this pipeline using the effectful function <code>f</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L554" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L595" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1839,7 +1864,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L462" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L496" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1872,7 +1897,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L471" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L505" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1906,7 +1931,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L490" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L524" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1947,7 +1972,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L504" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L538" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -1969,13 +1994,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps over elements of the stream with the specified effectful function, executing up to <code>n</code> invocations of <code>f</code> concurrently. Transformed elements are emitted in the original order, each in its own chunk. <code>bufferSize</code> is the number of elements that can be buffered downstream.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps over elements of the stream with the specified effectful function, executing up to <code>n</code> invocations of <code>f</code> concurrently. Transformed elements are emitted in the original order, each in its own chunk. <code>bufferSize</code> is the number of elements that can be buffered downstream.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L509" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L549" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2008,7 +2038,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L519" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L559" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2041,7 +2071,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L529" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L569" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2074,7 +2104,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L563" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L604" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2097,17 +2127,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Keeps none of the errors, and terminates the fiber with them, using the specified function to convert the <code>E</code> into a <code>Throwable</code>.</p>
+             <p>Converts the failure of this pipeline into a defect, using <code>f</code> to turn the <code>Err</code> value into a <code>Throwable</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Keeps none of the errors, and terminates the fiber with them, using the specified function to convert the <code>E</code> into a <code>Throwable</code>.</p>
+              <p>Converts the failure of this pipeline into a defect, using <code>f</code> to turn the <code>Err</code> value into a <code>Throwable</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L573" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L614" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2140,7 +2170,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L579" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L620" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2163,17 +2193,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all elements of the pipeline until the specified predicate evaluates to <code>true</code>.</p>
+             <p>Emits elements up to and including the first element for which the predicate is <code>true</code>, then ends the stream.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all elements of the pipeline until the specified predicate evaluates to <code>true</code>.</p>
+              <p>Emits elements up to and including the first element for which the predicate is <code>true</code>, then ends the stream.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L586" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L627" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2196,17 +2226,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all elements of the pipeline until the specified effectual predicate evaluates to <code>true</code>.</p>
+             <p>Emits elements up to and including the first element for which the effectful predicate returns <code>true</code>, then ends the stream.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all elements of the pipeline until the specified effectual predicate evaluates to <code>true</code>.</p>
+              <p>Emits elements up to and including the first element for which the effectful predicate returns <code>true</code>, then ends the stream.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L593" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L634" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2239,7 +2269,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L602" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L643" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2272,7 +2302,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L609" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L650" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2305,7 +2335,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L617" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L658" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2338,7 +2368,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L630" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L671" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2371,7 +2401,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L643" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L684" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2404,7 +2434,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L655" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L696" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2437,7 +2467,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L667" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L708" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2470,7 +2500,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L673" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L714" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2493,17 +2523,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Zips this pipeline together with the index of elements.</p>
+             <p>Pairs each element emitted by this pipeline with its index, starting at 0.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Zips this pipeline together with the index of elements.</p>
+              <p>Pairs each element emitted by this pipeline with its index, starting at 0.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L679" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L720" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2525,13 +2555,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Pairs each element emitted by this pipeline with the next one, or with <code>None</code> for the last element.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Pairs each element emitted by this pipeline with the next one, or with <code>None</code> for the last element.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L682" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L727" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2553,13 +2588,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Pairs each element emitted by this pipeline with the previous one, or with <code>None</code> for the first element.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Pairs each element emitted by this pipeline with the previous one, or with <code>None</code> for the first element.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L685" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L734" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2581,13 +2621,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Pairs each element emitted by this pipeline with the previous and the next element, using <code>None</code> where there is no such element.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Pairs each element emitted by this pipeline with the previous and the next element, using <code>None</code> where there is no such element.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L688" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L741" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>
@@ -2623,7 +2668,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L60" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L77" target="_blank">ZPipeline.scala</a>
               </dd>
              </dl>
             </div>

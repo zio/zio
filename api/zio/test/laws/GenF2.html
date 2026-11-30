@@ -15,18 +15,35 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>GenF</code> knows how to construct a generator of <code>F[A,B]</code> values given a generator of <code>A</code> and generator of <code>B</code> values. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions A =&gt; B with elements given a generator of elements of that type <code>B</code>.</p>
+  <p>A <code>GenF2</code> knows how to construct a generator of <code>F[A, B]</code> values given a generator of <code>B</code> values, for any <code>A</code> and <code>B</code>. For example, a <code>GenF2</code> of <code>Function1</code> values knows how to generate functions <code>A =&gt; B</code> given a generator of their results of type <code>B</code>.</p>
+  <p>The laws in <code>ZLawsF2</code> take a <code>GenF2</code> to build the <code>F[A, B]</code> values they check.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val lengths: Gen[Any, String =&gt; Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> GenF2.function1[Any, String, Int](Gen.int(0, 100))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GenF2$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L29" target="_blank">GenF2.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L42" target="_blank">GenF2.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,17 +119,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Construct a generator of <code>F[A,B]</code> values given a generator of <code>B</code> values.</p>
+             <p>Construct a generator of <code>F[A, B]</code> values given a generator of <code>B</code> values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Construct a generator of <code>F[A,B]</code> values given a generator of <code>B</code> values.</p>
+              <p>Construct a generator of <code>F[A, B]</code> values given a generator of <code>B</code> values.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L34" target="_blank">GenF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/GenF2.scala#L47" target="_blank">GenF2.scala</a>
               </dd>
              </dl>
             </div>

@@ -26,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L27" target="_blank">Sample.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L27" target="_blank">Sample.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -129,17 +129,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A symbolic alias for <code>zip</code>.</p>
+             <p>Combines this sample with <code>that</code> sample. A symbolic alias for <code>zip</code>. The values are combined with <code>Zippable</code>, which flattens nested tuples and drops <code>Unit</code> values, so a pair sample combined with an <code>Int</code> sample gives a triple.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A symbolic alias for <code>zip</code>.</p>
+              <p>Combines this sample with <code>that</code> sample. A symbolic alias for <code>zip</code>. The values are combined with <code>Zippable</code>, which flattens nested tuples and drops <code>Unit</code> values, so a pair sample combined with an <code>Int</code> sample gives a triple.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L32" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L35" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,7 +172,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L41" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L44" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -194,13 +194,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies <code>f</code> to the value of this sample. The shrinks of the result are the shrinks of the sample that <code>f</code> returns, followed by the shrinks of this sample with <code>f</code> applied to each of them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies <code>f</code> to the value of this sample. The shrinks of the result are the shrinks of the sample that <code>f</code> returns, followed by the shrinks of this sample with <code>f</code> applied to each of them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L45" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L53" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -222,13 +227,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies the effectual function <code>f</code> to the value of this sample, and to each shrink when the shrink tree is explored.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies the effectual function <code>f</code> to the value of this sample, and to each shrink when the shrink tree is explored.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L50" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L62" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -250,13 +260,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies <code>f</code> to the value of this sample and to every shrink.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies <code>f</code> to the value of this sample and to every shrink.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L53" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L66" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -289,7 +304,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L62" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L75" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -312,17 +327,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Composes this sample with the specified sample to create a cartesian product of values and shrinkings.</p>
+             <p>Combines this sample with <code>that</code> sample. The shrinks of the result are the shrinks of <code>that</code> paired with this value, followed by the shrinks of this sample paired with <code>that</code> sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Composes this sample with the specified sample to create a cartesian product of values and shrinkings.</p>
+              <p>Combines this sample with <code>that</code> sample. The shrinks of the result are the shrinks of <code>that</code> paired with this value, followed by the shrinks of this sample paired with <code>that</code> sample.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L72" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L86" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -345,17 +360,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Composes this sample with the specified sample to create a cartesian product of values and shrinkings with the specified function.</p>
+             <p>Combines this sample with <code>that</code> sample using <code>f</code>. The shrinks of the result are the shrinks of <code>that</code> combined with this value, followed by the shrinks of this sample combined with <code>that</code> sample, all with <code>f</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Composes this sample with the specified sample to create a cartesian product of values and shrinkings with the specified function.</p>
+              <p>Combines this sample with <code>that</code> sample using <code>f</code>. The shrinks of the result are the shrinks of <code>that</code> combined with this value, followed by the shrinks of this sample combined with <code>that</code> sample, all with <code>f</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L81" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L96" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>

@@ -5,7 +5,7 @@
 ```
 scalaJSUseMainModuleInitializer := true
 resolvers += Resolver.sonatypeRepo("snapshots")
-libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+133-44f37fea-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+144-d4edbf78-SNAPSHOT"
 ```
 
 ## Example

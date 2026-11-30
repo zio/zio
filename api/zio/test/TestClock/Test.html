@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <code>TestClock</code> implementation that the test environment installs. It keeps the clock time, the pending sleeps and the time zone in <code>clockState</code>, and reads the fibers of the current test from <code>annotations</code> to wait for them to suspend. <code>warningState</code> and <code>suspendedWarningState</code> track the warnings it prints when a test uses time without adjusting the clock, or adjusts the clock while a fiber keeps running.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L116" target="_blank">TestClock.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L178" target="_blank">TestClock.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -151,7 +153,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Clock.scala#L109" target="_blank">Clock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Clock.scala#L109" target="_blank">Clock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -207,17 +209,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+             <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order. Before it moves the clock, and again after it resumes each sleeping fiber, it waits until the other fibers of the test are done or suspended. A negative <code>duration</code> moves the clock time back.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+              <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order. Before it moves the clock, and again after it resumes each sleeping fiber, it waits until the other fibers of the test are done or suspended. A negative <code>duration</code> moves the clock time back.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L135" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L200" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -240,17 +242,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+             <p>Runs <code>zio</code> and, in parallel, increments the current clock time by the specified duration as <code>adjust</code> does. Returns the result of <code>zio</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Increments the current clock time by the specified duration. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+              <p>Runs <code>zio</code> and, in parallel, increments the current clock time by the specified duration as <code>adjust</code> does. Returns the result of <code>zio</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L143" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L207" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -283,7 +285,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L149" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L213" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -316,7 +318,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L155" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L219" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -339,17 +341,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns the current time as the number of whole <code>unit</code>s since the Unix epoch. <code>ClockLive</code> and <code>ClockJava</code> accept units from <code>NANOS</code> to <code>DAYS</code>; with a longer unit such as <code>ChronoUnit.WEEKS</code> the effect dies with <code>java.time.temporal.UnsupportedTemporalTypeException</code>.</p>
+             <p>Returns the current clock time as the number of whole <code>unit</code>s since the epoch.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns the current time as the number of whole <code>unit</code>s since the Unix epoch. <code>ClockLive</code> and <code>ClockJava</code> accept units from <code>NANOS</code> to <code>DAYS</code>; with a longer unit such as <code>ChronoUnit.WEEKS</code> the effect dies with <code>java.time.temporal.UnsupportedTemporalTypeException</code>.</p>
+              <p>Returns the current clock time as the number of whole <code>unit</code>s since the epoch.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L158" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L226" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -382,7 +384,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L170" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L238" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -405,17 +407,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a <code>java.time.Clock</code> backed by the <code>Clock</code> service.</p>
+             <p>Constructs a <code>java.time.Clock</code> backed by this <code>TestClock</code>. Its <code>instant</code> reads the current clock time each time it is called, so it follows later adjustments; its zone is the time zone at the moment <code>javaClock</code> runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a <code>java.time.Clock</code> backed by the <code>Clock</code> service.</p>
+              <p>Constructs a <code>java.time.Clock</code> backed by this <code>TestClock</code>. Its <code>instant</code> reads the current clock time each time it is called, so it follows later adjustments; its zone is the time zone at the moment <code>javaClock</code> runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L176" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L246" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -448,7 +450,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L193" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L263" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -481,7 +483,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L164" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L232" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -504,17 +506,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Saves the <code>TestClock</code>'s current state in an effect which, when run, will restore the <code>TestClock</code> state to the saved state</p>
+             <p>Saves the <code>TestClock</code>'s current state (clock time, time zone and pending sleeps) in an effect which, when run, will restore the <code>TestClock</code> state to the saved state. A sleep that started after the save is dropped from the pending sleeps when the state is restored, and later adjustments do not resume its fiber.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Saves the <code>TestClock</code>'s current state in an effect which, when run, will restore the <code>TestClock</code> state to the saved state</p>
+              <p>Saves the <code>TestClock</code>'s current state (clock time, time zone and pending sleeps) in an effect which, when run, will restore the <code>TestClock</code> state to the saved state. A sleep that started after the save is dropped from the pending sleeps when the state is restored, and later adjustments do not resume its fiber.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L200" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L273" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -537,17 +539,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the current clock time to the specified <code>Instant</code>. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+             <p>Sets the current clock time to the specified <code>Instant</code>. Any effects that were scheduled to occur on or before the new time will be run in order, as <code>adjust</code> runs them. An instant earlier than the current clock time moves the clock back and runs no effect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the current clock time to the specified <code>Instant</code>. Any effects that were scheduled to occur on or before the new time will be run in order.</p>
+              <p>Sets the current clock time to the specified <code>Instant</code>. Any effects that were scheduled to occur on or before the new time will be run in order, as <code>adjust</code> runs them. An instant earlier than the current clock time moves the clock back and runs no effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L209" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L284" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -580,7 +582,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L217" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L292" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -603,17 +605,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Semantically blocks the current fiber until the clock time is equal to or greater than the specified duration. Once the clock time is adjusted to on or after the duration, the fiber will automatically be resumed.</p>
+             <p>Semantically blocks the current fiber until the clock time is equal to or greater than the current clock time plus the specified duration. Once <code>adjust</code> or <code>setTime</code> moves the clock time to or past that time, the fiber is resumed. Returns at once when the duration is zero or negative, and never returns when it is <code>Duration.Infinity</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Semantically blocks the current fiber until the clock time is equal to or greater than the specified duration. Once the clock time is adjusted to on or after the duration, the fiber will automatically be resumed.</p>
+              <p>Semantically blocks the current fiber until the clock time is equal to or greater than the current clock time plus the specified duration. Once <code>adjust</code> or <code>setTime</code> moves the clock time to or past that time, the fiber is resumed. Returns at once when the duration is zero or negative, and never returns when it is <code>Duration.Infinity</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L225" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L302" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -636,17 +638,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a list of the times at which all queued effects are scheduled to resume.</p>
+             <p>Returns a list of the times at which the queued effects are scheduled to resume. Sleeps scheduled since the last <code>adjust</code> or <code>setTime</code> come first, most recently scheduled first; <code>adjust</code> and <code>setTime</code> sort the remaining ones by end time. A sleep whose fiber was interrupted stays in the list until the clock time reaches its end time.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a list of the times at which all queued effects are scheduled to resume.</p>
+              <p>Returns a list of the times at which the queued effects are scheduled to resume. Sleeps scheduled since the last <code>adjust</code> or <code>setTime</code> come first, most recently scheduled first; <code>adjust</code> and <code>setTime</code> sort the remaining ones by end time. A sleep whose fiber was interrupted stays in the list until the clock time reaches its end time.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L244" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L324" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -669,17 +671,17 @@ node0 -> node6;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a set of all fibers in this test.</p>
+             <p>Returns the set of fibers in this test, other than the calling fiber.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a set of all fibers in this test.</p>
+              <p>Returns the set of fibers in this test, other than the calling fiber.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L374" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L458" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -712,7 +714,7 @@ node0 -> node6;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L250" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L330" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -751,7 +753,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L253" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L333" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -837,8 +839,13 @@ node0 -> node6;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Scheduler</code> driven by this <code>TestClock</code>. A task scheduled with a delay runs on a forked fiber once <code>adjust</code> or <code>setTime</code> moves the clock time to or past the clock time at scheduling plus the delay; a zero or negative delay runs it without an adjustment. The cancel token interrupts that fiber and returns <code>true</code> when the task had not run yet, and <code>false</code> after it ran. On the JVM and Scala Native, the scheduler's <code>asScheduledExecutorService</code> also runs its tasks on this clock; on Scala.js a <code>Scheduler</code> has no <code>asScheduledExecutorService</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Scheduler</code> driven by this <code>TestClock</code>. A task scheduled with a delay runs on a forked fiber once <code>adjust</code> or <code>setTime</code> moves the clock time to or past the clock time at scheduling plus the delay; a zero or negative delay runs it without an adjustment. The cancel token interrupts that fiber and returns <code>true</code> when the task had not run yet, and <code>false</code> after it ran. On the JVM and Scala Native, the scheduler's <code>asScheduledExecutorService</code> also runs its tasks on this clock; on Scala.js a <code>Scheduler</code> has no <code>asScheduledExecutorService</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -847,7 +854,7 @@ node0 -> node6;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/jvm-native/src/main/scala/zio/test/TestClockPlatformSpecific.scala#L30" target="_blank">TestClockPlatformSpecific.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/jvm-native/src/main/scala/zio/test/TestClockPlatformSpecific.scala#L43" target="_blank">TestClockPlatformSpecific.scala</a>
               </dd>
              </dl>
             </div>

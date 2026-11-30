@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Provides <code>fallback</code>, the <code>Diff</code> for types that have no instance and cannot be derived.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L29" target="_blank">DeriveDiff.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L95" target="_blank">DeriveDiff.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -103,13 +105,18 @@ node4 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>Diff</code> that compares two values with <code>==</code>: it returns <code>DiffResult.Identical(x)</code> when they are equal and <code>DiffResult.Different(x, y)</code> otherwise. Its <code>isLowPriority</code> is <code>true</code>, so a failing <code>assertTrue(x == y)</code> whose <code>Diff</code> is this one shows the two values instead of a diff. On Scala 2, Magnolia uses it for field types that it cannot derive, and, in the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, for a <code>Diff</code> summoned directly for such a type, such as <code>Diff[String]</code>. On Scala 3 it is a <code>given</code>, imported with <code>import zio.test.magnolia.DeriveDiff.given</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>Diff</code> that compares two values with <code>==</code>: it returns <code>DiffResult.Identical(x)</code> when they are equal and <code>DiffResult.Different(x, y)</code> otherwise. Its <code>isLowPriority</code> is <code>true</code>, so a failing <code>assertTrue(x == y)</code> whose <code>Diff</code> is this one shows the two values instead of a diff. On Scala 2, Magnolia uses it for field types that it cannot derive, and, in the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, for a <code>Diff</code> summoned directly for such a type, such as <code>Diff[String]</code>. On Scala 3 it is a <code>given</code>, imported with <code>import zio.test.magnolia.DeriveDiff.given</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L30" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L107" target="_blank">DeriveDiff.scala</a>
               </dd>
              </dl>
             </div>

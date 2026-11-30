@@ -15,20 +15,44 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. Read locks may be upgraded into write locks. A fiber that has a write lock may acquire other write locks or read locks.</p>
+  <p>A <code>TReentrantLock</code> is a reentrant read/write lock. Multiple readers may all concurrently acquire read locks. Only one writer is allowed to acquire a write lock at any given time. A fiber's read lock is upgraded into a write lock when it acquires a write lock while no other fiber holds a read lock; when two readers both try to upgrade, they wait for each other and neither upgrade completes. A fiber that has a write lock may acquire other write locks or read locks.</p>
+  <p>Locks belong to the fiber that commits the acquiring transaction, so release them on that same fiber. A fiber forked while its parent holds a lock does not share it, and operators that run an effect on another fiber, such as <code>timeout</code>, acquire the lock for that other fiber.</p>
   <p>The two primary methods of this structure are <code>readLock</code>, which acquires a read lock in a scoped context, and <code>writeLock</code>, which acquires a write lock in a scoped context.</p>
-  <p>Although located in the STM package, there is no need for locks within STM transactions. However, this lock can be quite useful in effectful code, to provide consistent read/write access to mutable state; and being in STM allows this structure to be composed into more complicated concurrent structures that are consumed from effectful code.</p>
+  <p>Although located in the STM package, there is no need for locks within STM transactions. However, this lock can be useful in effectful code, to provide consistent read/write access to mutable state; and being in STM allows this structure to be composed into more complicated concurrent structures that are consumed from effectful code.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Int, Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   lock
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                lock.withWriteLock(counter.update(_ + 1))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>              }
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   readers  lock.readLock)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   total   &amp;lt;- counter.get
+</span><span line-number="10" class=""><span class="tooltip-container"></span> } yield (readers, total)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// (2,10)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/treentrantlock/">TReentrantLock</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TReentrantLock$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L39" target="_blank">TReentrantLock.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L66" target="_blank">TReentrantLock.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,17 +128,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the number of acquired read locks for this fiber.</p>
+             <p>Retrieves the number of read locks held by the fiber that commits the transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the number of acquired read locks for this fiber.</p>
+              <p>Retrieves the number of read locks held by the fiber that commits the transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L97" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L126" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -137,17 +161,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the number of acquired write locks for this fiber.</p>
+             <p>Retrieves the number of write locks held by the fiber that commits the transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the number of acquired write locks for this fiber.</p>
+              <p>Retrieves the number of write locks held by the fiber that commits the transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L103" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L133" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -170,18 +194,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Just a convenience method for applications that only need reentrant locks, without needing a distinction between readers / writers.</p>
+             <p>Acquires a write lock in a scoped context, for applications that only need a reentrant lock, without a distinction between readers and writers. The same as <code>writeLock</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Just a convenience method for applications that only need reentrant locks, without needing a distinction between readers / writers.</p>
-              <p>See <a href="TReentrantLock#writeLock-63f">writeLock</a>.</p>
+              <p>Acquires a write lock in a scoped context, for applications that only need a reentrant lock, without a distinction between readers and writers. The same as <code>writeLock</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L75" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L101" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -214,7 +237,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L80" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L106" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -237,17 +260,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Obtains a read lock in a scoped context.</p>
+             <p>Obtains a read lock in a scoped context, waiting while another fiber holds a write lock, and releases it when the scope is closed. Succeeds with the number of read locks the fiber holds.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Obtains a read lock in a scoped context.</p>
+              <p>Obtains a read lock in a scoped context, waiting while another fiber holds a write lock, and releases it when the scope is closed. Succeeds with the number of read locks the fiber holds.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L86" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L114" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -280,7 +303,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L109" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L139" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -303,17 +326,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the total number of acquired read locks.</p>
+             <p>Retrieves the total number of acquired read locks, across all fibers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the total number of acquired read locks.</p>
+              <p>Retrieves the total number of acquired read locks, across all fibers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L92" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L120" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -336,17 +359,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified workflow with a lock.</p>
+             <p>Runs the specified workflow with a write lock. The same as <code>withWriteLock</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified workflow with a lock.</p>
+              <p>Runs the specified workflow with a write lock. The same as <code>withWriteLock</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L136" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L169" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -369,17 +392,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified workflow with a read lock.</p>
+             <p>Runs the specified workflow with a read lock, waiting while another fiber holds a write lock. The lock is released when the workflow completes, whether by success, failure, or interruption.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified workflow with a read lock.</p>
+              <p>Runs the specified workflow with a read lock, waiting while another fiber holds a write lock. The lock is released when the workflow completes, whether by success, failure, or interruption.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L142" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L177" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -402,17 +425,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified workflow with a write lock.</p>
+             <p>Runs the specified workflow with a write lock, waiting while another fiber holds a read or write lock. The lock is released when the workflow completes, whether by success, failure, or interruption.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified workflow with a write lock.</p>
+              <p>Runs the specified workflow with a write lock, waiting while another fiber holds a read or write lock. The lock is released when the workflow completes, whether by success, failure, or interruption.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L148" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L185" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,17 +458,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Obtains a write lock in a scoped context.</p>
+             <p>Obtains a write lock in a scoped context, waiting while another fiber holds a read or write lock, and releases it when the scope is closed. Succeeds with the number of write locks the fiber holds.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Obtains a write lock in a scoped context.</p>
+              <p>Obtains a write lock in a scoped context, waiting while another fiber holds a read or write lock, and releases it when the scope is closed. Succeeds with the number of write locks the fiber holds.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L154" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L193" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -478,7 +501,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L160" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L199" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -501,17 +524,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Computes the number of write locks held by fibers.</p>
+             <p>Computes the number of write locks held. At most one fiber holds write locks, and it may hold several by reentrancy; the result is 0 when no fiber holds one.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Computes the number of write locks held by fibers.</p>
+              <p>Computes the number of write locks held. At most one fiber holds write locks, and it may hold several by reentrancy; the result is 0 when no fiber holds one.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L165" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L206" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -542,17 +565,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires a read lock. The transaction will suspend until no other fiber is holding a write lock. Succeeds with the number of read locks held by this fiber.</p>
+             <p>Acquires a read lock. The transaction will suspend until no other fiber is holding a write lock. Succeeds with the number of read locks held by the fiber that commits it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires a read lock. The transaction will suspend until no other fiber is holding a write lock. Succeeds with the number of read locks held by this fiber.</p>
+              <p>Acquires a read lock. The transaction will suspend until no other fiber is holding a write lock. Succeeds with the number of read locks held by the fiber that commits it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L46" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L73" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -575,17 +598,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires a write lock. The transaction will suspend until no other fibers are holding read or write locks. Succeeds with the number of write locks held by this fiber.</p>
+             <p>Acquires a write lock. The transaction will suspend until no other fibers are holding read or write locks. Succeeds with the number of write locks held by the fiber that commits it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires a write lock. The transaction will suspend until no other fibers are holding read or write locks. Succeeds with the number of write locks held by this fiber.</p>
+              <p>Acquires a write lock. The transaction will suspend until no other fibers are holding read or write locks. Succeeds with the number of write locks held by the fiber that commits it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L53" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L80" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -608,17 +631,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Releases a read lock held by this fiber. Succeeds with the outstanding number of read locks held by this fiber.</p>
+             <p>Releases a read lock held by the fiber that commits the transaction. Succeeds with the number of read locks that fiber still holds.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Releases a read lock held by this fiber. Succeeds with the outstanding number of read locks held by this fiber.</p>
+              <p>Releases a read lock held by the fiber that commits the transaction. Succeeds with the number of read locks that fiber still holds.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L115" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L145" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -641,17 +664,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Releases a write lock held by this fiber. Succeeds with the outstanding number of write locks held by this fiber.</p>
+             <p>Releases a write lock held by the fiber that commits the transaction. Succeeds with the number of write locks that fiber still holds. Releasing the last write lock keeps the read locks the fiber holds. When the fiber holds no write lock, the transaction dies with a <code>java.lang.RuntimeException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Releases a write lock held by this fiber. Succeeds with the outstanding number of write locks held by this fiber.</p>
+              <p>Releases a write lock held by the fiber that commits the transaction. Succeeds with the number of write locks that fiber still holds. Releasing the last write lock keeps the read locks the fiber holds. When the fiber holds no write lock, the transaction dies with a <code>java.lang.RuntimeException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L121" target="_blank">TReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TReentrantLock.scala#L154" target="_blank">TReentrantLock.scala</a>
               </dd>
              </dl>
             </div>

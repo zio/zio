@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An event that the test executor emits while it runs a spec: a suite starting or ending, a test starting or finishing, a failure outside a test, or the end of the run. The test runner builds its output and the <a href="Summary">Summary</a> from these events.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L59" target="_blank">ExecutionEvent.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L121" target="_blank">ExecutionEvent.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,13 +137,18 @@ node9 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The ids of the suites that enclose the suite <code>id</code>, the innermost first.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The ids of the suites that enclose the suite <code>id</code>, the innermost first.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L61" target="_blank">ExecutionEvent.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L134" target="_blank">ExecutionEvent.scala</a>
               </dd>
              </dl>
             </div>
@@ -163,13 +170,18 @@ node9 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The id of the suite the event belongs to: the suite itself for <code>SectionStart</code> and <code>SectionEnd</code>, and the enclosing suite for test events and <code>RuntimeFailure</code>. The <code>RuntimeFailure</code> for a failed top-level layer carries <code>SuiteId(-1)</code>, and <code>TopLevelFlush</code> carries <code>SuiteId.global</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The id of the suite the event belongs to: the suite itself for <code>SectionStart</code> and <code>SectionEnd</code>, and the enclosing suite for test events and <code>RuntimeFailure</code>. The <code>RuntimeFailure</code> for a failed top-level layer carries <code>SuiteId(-1)</code>, and <code>TopLevelFlush</code> carries <code>SuiteId.global</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L60" target="_blank">ExecutionEvent.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L129" target="_blank">ExecutionEvent.scala</a>
               </dd>
              </dl>
             </div>
@@ -191,13 +203,18 @@ node9 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The labels from the outermost suite down to this event.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The labels from the outermost suite down to this event.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L62" target="_blank">ExecutionEvent.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEvent.scala#L139" target="_blank">ExecutionEvent.scala</a>
               </dd>
              </dl>
             </div>

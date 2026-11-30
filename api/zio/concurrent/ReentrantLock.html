@@ -14,17 +14,40 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A lock that the fiber holding it can acquire again. Ownership belongs to a fiber, identified by its <code>FiberId</code>: another fiber, including a child of the owner, cannot release it. Each <code>lock</code> or successful <code>tryLock</code> by the owner adds one hold, and the lock is released when the owner has called <code>unlock</code> as many times.</p>
+  <p>When the lock is released and fibers are waiting, a fair lock (<code>ReentrantLock.make(true)</code>) passes it to the fiber that has waited longest; the default unfair lock passes it to a randomly chosen waiting fiber.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val holds: UIO[(Int, Boolean)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   lock    lock.lock
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   count   lock.unlock
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   locked &amp;lt;- lock.locked
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield (count, locked) // (2,false)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/sync/reentrantlock/">ReentrantLock</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ReentrantLock$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L6" target="_blank">ReentrantLock.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L33" target="_blank">ReentrantLock.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -110,7 +133,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L10" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L37" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -143,7 +166,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L27" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L57" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -184,7 +207,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L14" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L41" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -207,17 +230,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Queries the number of holds on this lock by the current fiber.</p>
+             <p>Queries the number of holds on this lock by the current fiber. Returns <code>0</code> when the current fiber does not hold the lock.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Queries the number of holds on this lock by the current fiber.</p>
+              <p>Queries the number of holds on this lock by the current fiber. Returns <code>0</code> when the current fiber does not hold the lock.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L18" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L48" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -250,7 +273,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L30" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L60" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -281,12 +304,13 @@ node3 -> node2;
               <p>Acquires the lock if it is not held by another fiber and returns immediately, setting the lock hold count to one.</p>
               <p>If the current fiber already holds the lock then the hold count is incremented by one and the method returns immediately.</p>
               <p>If the lock is held by another fiber then the current fiber is put to sleep until the lock has been acquired, at which time the lock hold count is set to one.</p>
+              <p>Interrupting a waiting fiber removes it from the queue of waiting fibers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L51" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L83" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -319,7 +343,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L69" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L101" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -352,7 +376,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L76" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L108" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -385,7 +409,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L86" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L118" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -418,7 +442,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L82" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L114" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -441,17 +465,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires the lock only if it is not held by another fiber at the time of invocation.</p>
+             <p>Acquires the lock only if it is not held by another fiber at the time of invocation. Returns <code>true</code> when the current fiber holds the lock afterwards; when it already held the lock, its hold count goes up by one. Returns <code>false</code> without waiting when another fiber holds the lock.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires the lock only if it is not held by another fiber at the time of invocation.</p>
+              <p>Acquires the lock only if it is not held by another fiber at the time of invocation. Returns <code>true</code> when the current fiber holds the lock afterwards; when it already held the lock, its hold count goes up by one. Returns <code>false</code> without waiting when another fiber holds the lock.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L93" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L127" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -479,13 +503,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Attempts to release this lock.</p>
-              <p>If the current fiber is the holder of this lock then the hold count is decremented. If the hold count is now zero then the lock is released. If the current thread is not the holder of this lock then nothing happens.</p>
+              <p>If the current fiber is the holder of this lock then the hold count is decremented. If the hold count is now zero then the lock is released. If the current fiber is not the holder of this lock then nothing happens.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L112" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L146" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>
@@ -508,17 +532,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires and releases the lock as a managed effect.</p>
+             <p>Acquires the lock and adds an <code>unlock</code> to the scope, which runs when the scope closes. Returns the current fiber's hold count after acquiring.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires and releases the lock as a managed effect.</p>
+              <p>Acquires the lock and adds an <code>unlock</code> to the scope, which runs when the scope closes. Returns the current fiber's hold count after acquiring.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L125" target="_blank">ReentrantLock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/ReentrantLock.scala#L162" target="_blank">ReentrantLock.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The assertion functions that need a macro: <code>assertTrue</code>, <code>assert</code>, <code>assertZIO</code> and <code>typeCheck</code>. The <code>zio.test</code> package object extends this trait, so <code>import zio.test._</code> brings them into scope.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L26" target="_blank">CompileVariants.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L31" target="_blank">CompileVariants.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -99,13 +101,34 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks the assertion holds for the given value. The value is evaluated inside the check, so an exception it throws becomes part of the result (see <code>Assertion.throws</code>) instead of escaping. A macro records the source code of the value and of the assertion for the failure report.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks the assertion holds for the given value. The value is evaluated inside the check, so an exception it throws becomes part of the result (see <code>Assertion.throws</code>) instead of escaping. A macro records the source code of the value and of the assertion for the failure report.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: TestResult = assert(List(1, 2, 3))(contains(2) &amp;&amp; hasSize[Int](equalTo(3)))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/assertions/classic-assertions/">Classic Assertions</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L48" target="_blank">CompileVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L111" target="_blank">CompileVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -127,13 +150,37 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks that every given Boolean expression is <code>true</code>, and returns a <a href="TestResult">TestResult</a> that fails when one of them is <code>false</code>. This is a smart assertion: a macro records the source code of each expression, so a failure report can name the part that failed and the values it had, without a separate <a href="Assertion">Assertion</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks that every given Boolean expression is <code>true</code>, and returns a <a href="TestResult">TestResult</a> that fails when one of them is <code>false</code>. This is a smart assertion: a macro records the source code of each expression, so a failure report can name the part that failed and the values it had, without a separate <a href="Assertion">Assertion</a>.</p>
+              <p>Each expression is checked, also those after a <code>false</code> one. An expression that throws an exception makes the result fail instead of throwing. At least one expression is required. Inside <code>assertTrue</code>, the <code>is</code> extension method opens a <a href="TestLens">TestLens</a> that looks into an <code>Option</code>, <code>Either</code>, <code>Exit</code>, <code>Try</code> or <code>Cause</code>, as in <code>opt.is(_.some) == 42</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Ref
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>test("updating a ref") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ref    0)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/assertions/smart-assertions/">Smart Assertions</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L45" target="_blank">CompileVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L92" target="_blank">CompileVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -155,13 +202,36 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks the assertion holds for the given effectfully-computed value. The returned effect fails when <code>effect</code> fails; to check a failure, assert on <code>effect.exit</code> with <code>Assertion.fails</code>, <code>Assertion.dies</code> or <code>Assertion.isInterrupted</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks the assertion holds for the given effectfully-computed value. The returned effect fails when <code>effect</code> fails; to check a failure, assert on <code>effect.exit</code> with <code>Assertion.fails</code>, <code>Assertion.dies</code> or <code>Assertion.isInterrupted</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.ZIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>test("sum of a list") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> assertZIO(ZIO.succeed(List(1, 2, 3)).map(_.sum))(equalTo(6))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/assertions/classic-assertions/">Classic Assertions</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L53" target="_blank">CompileVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L134" target="_blank">CompileVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -184,17 +254,27 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns either <code>Right</code> if the specified string type checks as valid Scala code or <code>Left</code> with an error message otherwise. Dies with a runtime exception if specified string cannot be parsed or is not a known value at compile time.</p>
+             <p>Returns either <code>Right</code> if the specified string type checks as valid Scala code or <code>Left</code> with an error message otherwise. The code is checked at compile time, in the scope of the call. On Scala 3, local values of the calling method are not visible to the checked code (it returns a <code>Left</code>); imports and members of the enclosing class or object are.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns either <code>Right</code> if the specified string type checks as valid Scala code or <code>Left</code> with an error message otherwise. Dies with a runtime exception if specified string cannot be parsed or is not a known value at compile time.</p>
+              <p>Returns either <code>Right</code> if the specified string type checks as valid Scala code or <code>Left</code> with an error message otherwise. The code is checked at compile time, in the scope of the call. On Scala 3, local values of the calling method are not visible to the checked code (it returns a <code>Left</code>); imports and members of the enclosing class or object are.</p>
+              <p>On Scala 2, the returned effect dies with a <code>RuntimeException</code> when the string cannot be parsed or is not known at compile time. On Scala 3, a parse error is returned as a <code>Left</code>, and a string that is not known at compile time does not compile.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>test("Int has no ++ method") {
+</span><span line-number="4" class=""><span class="tooltip-container"></span> assertZIO(typeCheck("1 ++ 1"))(isLeft(anything))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L34" target="_blank">CompileVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/CompileVariants.scala#L53" target="_blank">CompileVariants.scala</a>
               </dd>
              </dl>
             </div>

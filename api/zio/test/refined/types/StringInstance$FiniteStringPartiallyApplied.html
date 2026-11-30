@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Generates strings whose length is between <code>min</code> and the witness <code>N</code>. The <code>apply</code> method takes the character generator.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L15" target="_blank">StringInstance.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L33" target="_blank">StringInstance.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -92,13 +94,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Refined[String, P]</code>: a length drawn with <code>Gen.int(min, N)</code>, both inclusive, then a string of exactly that length from <code>charGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Refined[String, P]</code>: a length drawn with <code>Gen.int(min, N)</code>, both inclusive, then a string of exactly that length from <code>charGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L16" target="_blank">StringInstance.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/StringInstance.scala#L39" target="_blank">StringInstance.scala</a>
               </dd>
              </dl>
             </div>

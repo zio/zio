@@ -15,18 +15,45 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>THub</code> is a transactional message hub. Publishers can publish messages to the hub and subscribers can subscribe to take messages from the hub.</p>
+  <p>A <code>THub</code> is a transactional message hub. Publishers publish messages to the hub, and subscribers subscribe to take messages from it; a subscription only sees messages published after it subscribed. It works like <code>Hub</code>, but its operations are STM transactions, so publishing and taking can be combined with other transactional operations and commit together.</p>
+  <p>A subscription is a <a href="TDequeue">TDequeue</a>. What <code>publish</code> does when the hub is full depends on the constructor: <code>bounded</code> waits for room, <code>dropping</code> discards the new message, and <code>sliding</code> discards the oldest message.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Chunk[String], Chunk[String])] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZIO.scoped {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   for {
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     hub        &amp;lt;- THub.bounded[String](8).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>     first      &amp;lt;- hub.subscribeScoped
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     second     &amp;lt;- hub.subscribeScoped
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     _          &amp;lt;- hub.publishAll(List("a", "b")).commit
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     fromFirst  &amp;lt;- first.takeAll.commit
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     fromSecond &amp;lt;- second.takeAll.commit
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   } yield (fromFirst, fromSecond)
+</span><span line-number="13" class=""><span class="tooltip-container"></span> }
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// (Chunk(a,b),Chunk(a,b))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/thub/">THub</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="THub$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L26" target="_blank">THub.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L53" target="_blank">THub.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -114,17 +141,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Publishes a message to the hub, returning whether the message was published to the hub.</p>
+             <p>Publishes a message to the hub. With no subscribers, the message is discarded and the result is <code>true</code>. When the hub is full, a bounded hub retries, so the fiber suspends until the subscribers have taken enough messages to make room; a dropping hub discards the message and succeeds with <code>false</code>; a sliding hub drops the oldest message and succeeds with <code>true</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Publishes a message to the hub, returning whether the message was published to the hub.</p>
+              <p>Publishes a message to the hub. With no subscribers, the message is discarded and the result is <code>true</code>. When the hub is full, a bounded hub retries, so the fiber suspends until the subscribers have taken enough messages to make room; a dropping hub discards the message and succeeds with <code>false</code>; a sliding hub drops the oldest message and succeeds with <code>true</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L32" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L63" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -147,17 +174,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Publishes all of the specified messages to the hub, returning whether they were published to the hub.</p>
+             <p>Publishes the messages one by one in a single transaction, and succeeds with <code>true</code> when every one of them was published. When there is not room for all of them, a bounded hub with subscribers retries, so the fiber suspends until the hub changes. A dropping hub publishes the messages that fit and succeeds with <code>false</code> when it discards any. A sliding hub drops the oldest messages to make room and succeeds with <code>true</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Publishes all of the specified messages to the hub, returning whether they were published to the hub.</p>
+              <p>Publishes the messages one by one in a single transaction, and succeeds with <code>true</code> when every one of them was published. When there is not room for all of them, a bounded hub with subscribers retries, so the fiber suspends until the hub changes. A dropping hub publishes the messages that fit and succeeds with <code>false</code> when it discards any. A sliding hub drops the oldest messages to make room and succeeds with <code>true</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L38" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L73" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -180,17 +207,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Subscribes to receive messages from the hub. The resulting subscription can be evaluated multiple times to take a message from the hub each time. The caller is responsible for unsubscribing from the hub by shutting down the queue.</p>
+             <p>Subscribes to the hub. The subscription is a <a href="TDequeue">TDequeue</a> that only sees messages published after it was created. The caller unsubscribes by shutting the subscription down; until then, the messages it has not taken count toward the hub's size and capacity.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Subscribes to receive messages from the hub. The resulting subscription can be evaluated multiple times to take a message from the hub each time. The caller is responsible for unsubscribing from the hub by shutting down the queue.</p>
+              <p>Subscribes to the hub. The subscription is a <a href="TDequeue">TDequeue</a> that only sees messages published after it was created. The caller unsubscribes by shutting the subscription down; until then, the messages it has not taken count toward the hub's size and capacity.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L46" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L81" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -221,11 +248,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Waits for the hub to be shut down.</p>
+             <p>Retries until the queue is shut down, so the fiber suspends until another fiber shuts it down.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Waits for the hub to be shut down.</p>
+              <p>Retries until the queue is shut down, so the fiber suspends until another fiber shuts it down.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -237,7 +264,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L48" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L83" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -260,11 +287,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks if the queue is empty.</p>
+             <p>Checks if the hub is empty, that is, its <code>size</code> is 0.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks if the queue is empty.</p>
+              <p>Checks if the hub is empty, that is, its <code>size</code> is 0.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -276,7 +303,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L54" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L89" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -299,11 +326,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks if the queue is at capacity.</p>
+             <p>Checks if the hub is at capacity, that is, its size equals <code>capacity</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks if the queue is at capacity.</p>
+              <p>Checks if the hub is at capacity, that is, its size equals <code>capacity</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -315,7 +342,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L60" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L95" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -338,17 +365,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Offers a value to the queue, returning whether the value was offered to the queue.</p>
+             <p>Publishes a message to the hub. The same as <code>publish</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Offers a value to the queue, returning whether the value was offered to the queue.</p>
+              <p>Publishes a message to the hub. The same as <code>publish</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L63" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L101" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -371,17 +398,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Offers all of the specified values to the queue, returning whether they were offered to the queue.</p>
+             <p>Publishes the messages to the hub. The same as <code>publishAll</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Offers all of the specified values to the queue, returning whether they were offered to the queue.</p>
+              <p>Publishes the messages to the hub. The same as <code>publishAll</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L66" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L107" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -404,17 +431,17 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Subscribes to receive messages from the hub. The resulting subscription can be evaluated multiple times within the scope to take a message from the hub each time.</p>
+             <p>Subscribes to the hub, committing the subscription right away, and shuts the subscription down when the scope closes. The subscription only sees messages published after it was created, as with <code>subscribe</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Subscribes to receive messages from the hub. The resulting subscription can be evaluated multiple times within the scope to take a message from the hub each time.</p>
+              <p>Subscribes to the hub, committing the subscription right away, and shuts the subscription down when the scope closes. The subscription only sees messages published after it was created, as with <code>subscribe</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/THub.scala#L74" target="_blank">THub.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/THub.scala#L115" target="_blank">THub.scala</a>
               </dd>
              </dl>
             </div>
@@ -445,11 +472,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The maximum capacity of the queue.</p>
+             <p>The capacity the queue was created with, or <code>Int.MaxValue</code> for an unbounded queue.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The maximum capacity of the queue.</p>
+              <p>The capacity the queue was created with, or <code>Int.MaxValue</code> for an unbounded queue.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -459,7 +486,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L29" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L40" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -496,7 +523,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L34" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L45" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -519,11 +546,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Shuts down the queue.</p>
+             <p>Shuts down the queue. Shutting down a <a href="THub">THub</a> also shuts down its subscriptions.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Shuts down the queue.</p>
+              <p>Shuts down the queue. Shutting down a <a href="THub">THub</a> also shuts down its subscriptions.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -533,7 +560,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L51" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L69" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -570,7 +597,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L56" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L74" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>

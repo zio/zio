@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds <code>reserve</code> to the <code>ZIO</code> companion object.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L93" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L127" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,18 +95,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Acquires a resource, uses the resource, and then releases the resource. However, unlike <code>acquireReleaseWith</code>, the separation of these phases allows the acquisition to be interruptible.</p>
+             <p>Acquires a resource, uses the resource, and then releases the resource. However, unlike <code>acquireReleaseWith</code>, the separation of these phases allows the acquisition to be interruptible: the effect that produces the <code>Reservation</code> runs uninterruptibly, while the reservation's <code>acquire</code> action is interruptible, and its release action runs after the use completes, and also when the acquisition fails or is interrupted.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Acquires a resource, uses the resource, and then releases the resource. However, unlike <code>acquireReleaseWith</code>, the separation of these phases allows the acquisition to be interruptible.</p>
+              <p>Acquires a resource, uses the resource, and then releases the resource. However, unlike <code>acquireReleaseWith</code>, the separation of these phases allows the acquisition to be interruptible: the effect that produces the <code>Reservation</code> runs uninterruptibly, while the reservation's <code>acquire</code> action is interruptible, and its release action runs after the use completes, and also when the acquisition fails or is interrupted.</p>
               <p>Useful for concurrent data structures and other cases where the 'deallocator' can tell if the allocation succeeded or not just by inspecting internal / external state.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/package.scala#L104" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/package.scala#L141" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

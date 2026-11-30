@@ -19,7 +19,7 @@
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L72" target="_blank">ZLawsF2.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L131" target="_blank">ZLawsF2.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +108,18 @@ node4 -> node3;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks the law for <code>fa</code> and the functions <code>f</code> and <code>g</code>, returning a successful <code>TestResult</code> when the law holds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks the law for <code>fa</code> and the functions <code>f</code> and <code>g</code>, returning a successful <code>TestResult</code> when the law holds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L75" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L139" target="_blank">ZLawsF2.scala</a>
               </dd>
              </dl>
             </div>
@@ -144,13 +149,18 @@ node4 -> node3;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks this law with <code>check</code>, drawing <code>fa</code> from <code>genF</code> applied to <code>genB</code>, <code>f</code> from <code>Gen.function(genA1)</code> and <code>g</code> from <code>Gen.function(genA2)</code> for each sample (200 samples by default). The result is labelled with the law's name.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks this law with <code>check</code>, drawing <code>fa</code> from <code>genF</code> applied to <code>genB</code>, <code>f</code> from <code>Gen.function(genA1)</code> and <code>g</code> from <code>Gen.function(genA2)</code> for each sample (200 samples by default). The result is labelled with the law's name.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L81" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L151" target="_blank">ZLawsF2.scala</a>
               </dd>
              </dl>
             </div>
@@ -186,6 +196,7 @@ node4 -> node3;
             <div class="cover">
              <div class="doc">
               <p>Combine these laws with the specified laws to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p><code>run</code> on the result runs these laws, then <code>that</code>, and joins the two results with <code>&amp;&amp;</code>. The laws of <code>that</code> still run when these laws fail.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -195,7 +206,7 @@ node4 -> node3;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L45" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L99" target="_blank">ZLawsF2.scala</a>
               </dd>
              </dl>
             </div>
@@ -226,11 +237,12 @@ node4 -> node3;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Test that values of type <code>F[+_,-_]</code> satisfy the laws using the specified function to construct a generator of <code>F[A,B]</code> values given a generator of <code>B</code> values.</p>
+             <p>Test that values of type <code>F[A, B]</code>, for a type constructor <code>F[-_, +_]</code>, satisfy the laws, using <code>genF</code> to construct a generator of <code>F[A, B]</code> values from the generator <code>gen</code> of <code>B</code> values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Test that values of type <code>F[+_,-_]</code> satisfy the laws using the specified function to construct a generator of <code>F[A,B]</code> values given a generator of <code>B</code> values.</p>
+              <p>Test that values of type <code>F[A, B]</code>, for a type constructor <code>F[-_, +_]</code>, satisfy the laws, using <code>genF</code> to construct a generator of <code>F[A, B]</code> values from the generator <code>gen</code> of <code>B</code> values.</p>
+              <p><code>A</code> appears only in the required <code>CapsLeft[A]</code> instance, so callers usually pass the type arguments explicitly. The effect itself does not fail; a failed law gives a failed <code>TestResult</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -240,7 +252,7 @@ node4 -> node3;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L36" target="_blank">ZLawsF2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLawsF2.scala#L87" target="_blank">ZLawsF2.scala</a>
               </dd>
              </dl>
             </div>

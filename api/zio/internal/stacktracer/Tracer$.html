@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates and reads the traces that ZIO records in execution traces. <code>zio.Trace</code> is <code>Tracer.instance.Type with Tracer.Traced</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L3" target="_blank">Tracer.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L7" target="_blank">Tracer.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The marker that <code>zio.Trace</code> adds to <code>Tracer.instance.Type</code>. It is a trait on Scala 2 and an alias for <code>Any</code> on Scala 3.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The marker that <code>zio.Trace</code> adds to <code>Tracer.instance.Type</code>. It is a trait on Scala 2 and an alias for <code>Any</code> on Scala 3.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L4" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L13" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -152,17 +159,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Explicitly generate a new trace</p>
+             <p>Generates a trace for the call site, in the same form as <code>autoTrace</code>. It also works where <code>zio.stacktracer.TracingImplicits.disableAutoTrace</code> is imported.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Explicitly generate a new trace</p>
+              <p>Generates a trace for the call site, in the same form as <code>autoTrace</code>. It also works where <code>zio.stacktracer.TracingImplicits.disableAutoTrace</code> is imported.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L19" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L34" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -192,13 +199,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Tracer</code> that ZIO uses. Its traces are interned strings of the form <code>location(file:line)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Tracer</code> that ZIO uses. Its traces are interned strings of the form <code>location(file:line)</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L22" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L41" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>
@@ -236,18 +248,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>This implicit is always in scope and will generate a new Trace any time one is implicitly required (or the method is explicitly called)</p>
+             <p>Generates a trace for the call site whenever a <code>zio.Trace</code> is required implicitly and no other implicit <code>Trace</code> is in scope (an implicit <code>Trace</code> parameter, for example, is used instead). The trace reads <code>owner.path(File.scala:line)</code>, where the owner path names the enclosing package, objects, classes, methods and vals, and <code>File.scala</code> is the file name without its directory.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>This implicit is always in scope and will generate a new Trace any time one is implicitly required (or the method is explicitly called)</p>
-              <p>This can be disabled by importing <code>import zio.stacktracer.TracingImplicits.disableAutoTrace</code></p>
+              <p>Generates a trace for the call site whenever a <code>zio.Trace</code> is required implicitly and no other implicit <code>Trace</code> is in scope (an implicit <code>Trace</code> parameter, for example, is used instead). The trace reads <code>owner.path(File.scala:line)</code>, where the owner path names the enclosing package, objects, classes, methods and vals, and <code>File.scala</code> is the file name without its directory.</p>
+              <p>Importing <code>zio.stacktracer.TracingImplicits.disableAutoTrace</code> makes such a call site fail to compile instead.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L13" target="_blank">Tracer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/stacktracer/src/main/scala-3/zio/internal/stacktracer/Tracer.scala#L26" target="_blank">Tracer.scala</a>
               </dd>
              </dl>
             </div>

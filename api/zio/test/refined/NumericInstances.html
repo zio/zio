@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Instances for the <code>Greater[N]</code> and <code>Less[N]</code> predicates of <code>eu.timepit.refined.numeric</code> on <code>Int</code>, <code>Long</code>, <code>Short</code>, <code>Byte</code> and <code>Double</code>. <code>N</code> is the literal type that <code>WitnessAs</code> reads as the bound. On Scala 3, implicit search does not find these instances for a literal <code>N</code> such as <code>Int Refined Greater[5]</code>; on Scala 2 it does.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L27" target="_blank">NumericInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L38" target="_blank">NumericInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Byte Refined Greater[N]</code> built with <code>Gen.byte(N, Byte.MaxValue)</code>: from N to Byte.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Byte Refined Greater[N]</code> built with <code>Gen.byte(N, Byte.MaxValue)</code>: from N to Byte.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L41" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L72" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -136,13 +143,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Byte Refined Less[N]</code> built with <code>Gen.byte(Byte.MinValue, N)</code>: from Byte.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Byte Refined Less[N]</code> built with <code>Gen.byte(Byte.MinValue, N)</code>: from Byte.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L61" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L116" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -164,13 +176,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Double Refined Greater[N]</code> built with <code>Gen.double(N, Double.MaxValue)</code>: from N (inclusive) to Double.MaxValue (exclusive).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Double Refined Greater[N]</code> built with <code>Gen.double(N, Double.MaxValue)</code>: from N (inclusive) to Double.MaxValue (exclusive).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L45" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L80" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -192,13 +209,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Double Refined Less[N]</code> built with <code>Gen.double(Double.MinValue, N)</code>: from Double.MinValue (inclusive) to N (exclusive).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Double Refined Less[N]</code> built with <code>Gen.double(Double.MinValue, N)</code>: from Double.MinValue (inclusive) to N (exclusive).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L65" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L125" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -220,13 +242,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Int Refined Greater[N]</code> built with <code>Gen.int(N, Int.MaxValue)</code>: from N to Int.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Int Refined Greater[N]</code> built with <code>Gen.int(N, Int.MaxValue)</code>: from N to Int.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L29" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L45" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -248,13 +275,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Int Refined Less[N]</code> built with <code>Gen.int(Int.MinValue, N)</code>: from Int.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Int Refined Less[N]</code> built with <code>Gen.int(Int.MinValue, N)</code>: from Int.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L49" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L89" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -276,13 +308,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Long Refined Greater[N]</code> built with <code>Gen.long(N, Long.MaxValue)</code>: from N to Long.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Long Refined Greater[N]</code> built with <code>Gen.long(N, Long.MaxValue)</code>: from N to Long.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L33" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L54" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -304,13 +341,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Long Refined Less[N]</code> built with <code>Gen.long(Long.MinValue, N)</code>: from Long.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Long Refined Less[N]</code> built with <code>Gen.long(Long.MinValue, N)</code>: from Long.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L53" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L98" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -332,13 +374,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Short Refined Greater[N]</code> built with <code>Gen.short(N, Short.MaxValue)</code>: from N to Short.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Short Refined Greater[N]</code> built with <code>Gen.short(N, Short.MaxValue)</code>: from N to Short.MaxValue, both inclusive. It can produce N itself, which does not satisfy <code>Greater[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L37" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L63" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -360,13 +407,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Short Refined Less[N]</code> built with <code>Gen.short(Short.MinValue, N)</code>: from Short.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Short Refined Less[N]</code> built with <code>Gen.short(Short.MinValue, N)</code>: from Short.MinValue to N, both inclusive. It can produce N itself, which does not satisfy <code>Less[N]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L57" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L107" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -403,13 +455,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Byte Refined Greater[N]</code>; it wraps <code>byteGreaterThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Byte Refined Greater[N]</code>; it wraps <code>byteGreaterThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L83" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L159" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -431,13 +488,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Byte Refined Less[N]</code>; it wraps <code>byteLessThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Byte Refined Less[N]</code>; it wraps <code>byteLessThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L108" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L204" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -459,13 +521,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Double Refined Greater[N]</code>; it wraps <code>doubleGreaterThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Double Refined Greater[N]</code>; it wraps <code>doubleGreaterThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L88" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L168" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -487,13 +554,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Double Refined Less[N]</code>; it wraps <code>doubleLessThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Double Refined Less[N]</code>; it wraps <code>doubleLessThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L113" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L213" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -515,13 +587,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Int Refined Greater[N]</code>; it wraps <code>intGreaterThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Int Refined Greater[N]</code>; it wraps <code>intGreaterThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L69" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L133" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -543,13 +620,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Int Refined Less[N]</code>; it wraps <code>intLessThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Int Refined Less[N]</code>; it wraps <code>intLessThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L93" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L177" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -571,13 +653,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Long Refined Greater[N]</code>; it wraps <code>longGreaterThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Long Refined Greater[N]</code>; it wraps <code>longGreaterThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L73" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L141" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -599,13 +686,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Long Refined Less[N]</code>; it wraps <code>longLessThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Long Refined Less[N]</code>; it wraps <code>longLessThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L98" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L186" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -627,13 +719,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Short Refined Greater[N]</code>; it wraps <code>shortGreaterThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Short Refined Greater[N]</code>; it wraps <code>shortGreaterThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L78" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L150" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -655,13 +752,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Short Refined Less[N]</code>; it wraps <code>shortLessThanGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Short Refined Less[N]</code>; it wraps <code>shortLessThanGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L103" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L195" target="_blank">NumericInstances.scala</a>
               </dd>
              </dl>
             </div>

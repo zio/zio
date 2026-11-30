@@ -11,13 +11,31 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The type of a value inside <code>value.is(...)</code> in <code>assertTrue</code>. Its extension methods look into the value: <code>some</code> for an <code>Option</code>, <code>left</code> and <code>right</code> for an <code>Either</code>, <code>success</code>, <code>failure</code>, <code>die</code>, <code>cause</code> and <code>interrupted</code> for an <code>Exit</code>, <code>failure</code>, <code>die</code> and <code>interrupted</code> for a <code>Cause</code>, <code>success</code> and <code>failure</code> for a <code>Try</code>, and <code>anything</code>, <code>subtype</code> and <code>custom</code> for any value. The <code>assertTrue</code> macro rewrites these calls; called anywhere else, they throw an exception.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>test("nested values") {
+</span><span line-number="2" class=""><span class="tooltip-container"></span> val result: Either[String, Option[Int]] = Right(Some(42))
+</span><span line-number="3" class=""><span class="tooltip-container"></span> assertTrue(result.is(_.right.some) == 42)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/assertions/smart-assertions/">Smart Assertions</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestLens.scala#L60" target="_blank">TestLens.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestLens.scala#L92" target="_blank">TestLens.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -113,15 +131,20 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Always returns true as long the chain of preceding transformations has succeeded.</p>
+             <p>Returns <code>true</code> as long as the chain of preceding transformations has succeeded.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Always returns true as long the chain of preceding transformations has succeeded.</p>
+              <p>Returns <code>true</code> as long as the chain of preceding transformations has succeeded.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>val option: Either[Int, Option[String]] = Right(Some("Cool"))
-</span><span line-number="2" class=""><span class="tooltip-container"></span><span class="hideable"> </span>assertTrue(option.is(_.right.some.anything)) // returns true
-</span><span line-number="3" class=""><span class="tooltip-container"></span><span class="hideable"> </span>assertTrue(option.is(_.left.anything)) // will fail because of `.left`.
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val value: Either[Int, Option[String]] = Right(Some("Cool"))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// succeeds
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val passes: TestResult = assertTrue(value.is(_.right.some.anything))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// fails because of `.left`
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val fails: TestResult = assertTrue(value.is(_.left.anything))
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -130,7 +153,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1286" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1419" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -165,7 +188,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1244" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1370" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -190,17 +213,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a></p>
+             <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a>, failing when the custom assertion returns a <code>Left</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a></p>
+              <p>Transforms a value with the given <a href="CustomAssertion">CustomAssertion</a>, failing when the custom assertion returns a <code>Left</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1308" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1447" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -225,17 +248,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+             <p>Transforms a <a href="../Cause">Cause</a> to the <span data-unresolved-link="">scala.Throwable</span> of its first <code>Die</code> when it contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+              <p>Transforms a <a href="../Cause">Cause</a> to the <span data-unresolved-link="">scala.Throwable</span> of its first <code>Die</code> when it contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1259" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1386" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -260,17 +283,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms an <a href="../Exit">Exit</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+             <p>Transforms an <a href="../Exit">Exit</a> to the <span data-unresolved-link="">scala.Throwable</span> of the first <code>Die</code> in its cause when the cause contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms an <a href="../Exit">Exit</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+              <p>Transforms an <a href="../Exit">Exit</a> to the <span data-unresolved-link="">scala.Throwable</span> of the first <code>Die</code> in its cause when the cause contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1226" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1352" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -295,17 +318,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+             <p>Transforms a <a href="../Cause">Cause</a> to the error (<code>E</code>) of its first <code>Fail</code> when it contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+              <p>Transforms a <a href="../Cause">Cause</a> to the error (<code>E</code>) of its first <code>Fail</code> when it contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1265" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1392" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -330,17 +353,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms an <a href="../Exit">Exit</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+             <p>Transforms an <a href="../Exit">Exit</a> to the error (<code>E</code>) of the first <code>Fail</code> in its cause when the cause contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms an <a href="../Exit">Exit</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+              <p>Transforms an <a href="../Exit">Exit</a> to the error (<code>E</code>) of the first <code>Fail</code> in its cause when the cause contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1232" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1358" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -375,7 +398,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1202" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1326" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -400,17 +423,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to a boolean value representing whether or not it was interrupted.</p>
+             <p>Succeeds with <code>true</code> when the <a href="../Cause">Cause</a> contains an interruption, and fails otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to a boolean value representing whether or not it was interrupted.</p>
+              <p>Succeeds with <code>true</code> when the <a href="../Cause">Cause</a> contains an interruption, and fails otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1271" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1398" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,17 +458,17 @@ node6 -> node2;
            </div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms an <a href="../Exit">Exit</a> to a boolean value representing whether or not it was interrupted.</p>
+             <p>Succeeds with <code>true</code> when the <a href="../Exit">Exit</a> is a failure whose cause contains an interruption, and fails otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms an <a href="../Exit">Exit</a> to a boolean value representing whether or not it was interrupted.</p>
+              <p>Succeeds with <code>true</code> when the <a href="../Exit">Exit</a> is a failure whose cause contains an interruption, and fails otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1250" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1376" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -480,7 +503,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1211" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1336" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -515,7 +538,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1217" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1342" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -550,7 +573,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1187" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1310" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -581,14 +604,19 @@ node6 -> node2;
              <div class="doc">
               <p>Transforms a value of some type into the given <code>Subtype</code> if possible, otherwise fails.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span> sealed trait CustomError
-</span><span line-number="2" class=""><span class="tooltip-container"></span> case class Explosion(blastRadius: Int) extends CustomError
-</span><span line-number="3" class=""><span class="tooltip-container"></span> case class Melting(degrees: Double) extends CustomError
-</span><span line-number="4" class=""><span class="tooltip-container"></span> case class Fulminating(wow: Boolean) extends CustomError
-</span><span line-number="5" class=""><span class="tooltip-container"></span>
-</span><span line-number="6" class=""><span class="tooltip-container"></span> val error: CustomError = Melting(100)
-</span><span line-number="7" class=""><span class="tooltip-container"></span> assertTrue(option.is(_.subtype[Melting]).degrees &gt; 10) // succeeds
-</span><span line-number="8" class=""><span class="tooltip-container"></span> assertTrue(option.is(_.subtype[Explosion]).blastRadius == 12) // fails
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>sealed trait CustomError
+</span><span line-number="4" class=""><span class="tooltip-container"></span>case class Explosion(blastRadius: Int) extends CustomError
+</span><span line-number="5" class=""><span class="tooltip-container"></span>case class Melting(degrees: Double)    extends CustomError
+</span><span line-number="6" class=""><span class="tooltip-container"></span>case class Fulminating(wow: Boolean)   extends CustomError
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val error: CustomError = Melting(100)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// succeeds
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val passes: TestResult = assertTrue(error.is(_.subtype[Melting]).degrees &gt; 10)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// fails
+</span><span line-number="13" class=""><span class="tooltip-container"></span>val fails: TestResult = assertTrue(error.is(_.subtype[Explosion]).blastRadius == 12)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -597,7 +625,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1303" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1441" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -632,7 +660,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1238" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1364" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -667,7 +695,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1196" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1320" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

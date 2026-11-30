@@ -2,7 +2,7 @@
 
 > `ZioSbtCiPlugin` generates the GitHub Actions workflows of a project from its `build.sbt`, so continuous integration (CI) is configured in one place. The default workflow builds, tests, lints and publishes the project, and every part of it can be changed with sbt settings or replaced by custom jobs. The model of workflows, jobs and steps lives in [ZIO SBT GitHub Actions](./githubactions.md).
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.12")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.13")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
 
 The plugin declares `trigger = allRequirements`, so having it on the classpath is enough, and `enablePlugins(ZioSbtCiPlugin)` is not strictly required. Its settings are defined at `ThisBuild` level, so set them as `ThisBuild / ciSomething := ...`, or inside `inThisBuild(...)`.
 
@@ -29,7 +29,7 @@ The generated `ci.yml` contains these jobs:
 
 | Job | What it does |
 | --- | --- |
-| `build` | Compiles everything, publishes locally, and builds the website |
+| `build` | Compiles everything, publishes locally, and builds the website. With `ciCheckScaladocExamples`, also compiles the Scaladoc examples |
 | `lint` | Checks the generated workflow is up to date, then runs `sbt lint` |
 | `test` | Runs the test suite across the target Java versions |
 | `update-readme` | Regenerates `README.md` from `docs/index.md` and opens a PR |
@@ -65,6 +65,7 @@ All settings are `ThisBuild`-scoped.
 | `ciWorkflowPermissions` | `Option[Map[String, String]]` | `Some(id-token: write, contents: read)` | Workflow-level `permissions`. `None` omits the block, so the workflow runs with the repository's default token permissions; `Some(Map.empty)` instead renders `permissions: {}`, which grants nothing |
 | `ciSwapSizeGB` | `Int` | `0` | Adds a swap-space step to every job when greater than zero |
 | `ciBackgroundJobs` | `Seq[String]` | `Seq.empty` | Commands prefixed to each `run`, for daemons a job needs |
+| `ciCheckScaladocExamples` | `Boolean` | `false` | Adds a "Check Scaladoc examples" step to `build` that runs `sbt +scaladocCheck`. Needs the [ZIO SBT Scaladoc](./scaladoc.md) plugin |
 | `ciEnableDeployPreview` | `Boolean` | `false` | Adds website-artifact upload steps to `build` and generates `deploy-preview.yml`. Requires `NETLIFY_AUTH_TOKEN`/`NETLIFY_SITE_ID` secrets |
 | `ciDeployPreviewMode` | `DeployPreviewMode` | `DeployPreviewMode.Automatic` | Only used with `ciEnableDeployPreview`. `Automatic` deploys every successful pull-request CI run; `OnDemand` posts a "Deploy preview" checkbox comment and deploys only when it is ticked |
 | `ciEnableReleaseDrafter` | `Boolean` | `true` | Generates `release-drafter.yml` and scaffolds `.github/release-drafter.yml` (once). Overwrites a hand-written `release-drafter.yml` when on; when off, only deletes a copy it generated itself |
@@ -82,6 +83,7 @@ All settings are `ThisBuild`-scoped.
 | `ciEnableDependabot` | `Boolean` | `true` | Generates `.github/dependabot.yml`. Overwrites a hand-written one when on; when off, only deletes a copy it generated itself |
 | `ciEnableRegenerateWorkflows` | `Boolean` | `true` | Generates `regenerate-workflows.yml`, which re-runs `ciGenerateGithubWorkflow` on bot PRs and pushes the result to the PR branch. When off, only deletes a copy it generated itself |
 | `ciDependabotConfig` | `DependabotConfig` | one weekly `github-actions` update at `/` | Content of the generated `dependabot.yml` |
+| `ciDependabotExcludeGenerated` | `Boolean` | `true` | Adds the generated workflows to the `exclude-paths` of each `github-actions` update, since their action versions come from the plugin |
 
 ### Test Matrix
 
@@ -119,7 +121,7 @@ All settings are `ThisBuild`-scoped.
 | `ciPublishSnapshots` | `Boolean` | `true` | Also publish SNAPSHOTs on pushes to the default branch |
 | `ciUpdateReadmeCondition` | `Option[Condition]` | `None` | When to run the README job. Defaults to published releases |
 | `ciDocsVersioningScheme` | `DocsVersioning` | `SemanticVersioning` | `SemanticVersioning` or `HashVersioning` |
-| `ciDependencyUpdateBots` | `Seq[DependencyBot]` | Dependabot, Renovate, `ScalaSteward("zio-scala-steward")` | Bots whose PRs are auto-approved and auto-merged |
+| `ciDependencyUpdateBots` | `Seq[DependencyBot]` | Dependabot, Renovate, `ScalaSteward("zio-scala-steward")`, `Custom("zio-assistant[bot]")` | Bots whose PRs are auto-approved and auto-merged |
 
 ### Tasks
 

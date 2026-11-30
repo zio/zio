@@ -45,21 +45,45 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>GenFractionalPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Fractional[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+             <p><code>GenFractionalPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Fractional[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that divide generated values of a type that changes from sample to sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>GenFractionalPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Fractional[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+              <p><code>GenFractionalPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Fractional[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that divide generated values of a type that changes from sample to sample.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val divideByOne =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> test("dividing by one keeps the value") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   check(GenFractionalPoly.genFractionalPoly) { poly =&gt;
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     val num = poly.numT
+</span><span line-number="7" class=""><span class="tooltip-container"></span>     check(poly.genT) { a =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>       val divided = num.div(a, num.one)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>       assertTrue(divided == a)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="12" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenFractionalPoly$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L27" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L47" target="_blank">GenFractionalPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -105,17 +129,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="poly/GenFractionalPoly">GenFractionalPoly</a> instances for <code>Double</code> and <code>Float</code>, and <code>genFractionalPoly</code>, a generator that picks between them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="poly/GenFractionalPoly">GenFractionalPoly</a> instances for <code>Double</code> and <code>Float</code>, and <code>genFractionalPoly</code>, a generator that picks between them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenFractionalPoly">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L31" target="_blank">GenFractionalPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenFractionalPoly.scala#L58" target="_blank">GenFractionalPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -161,17 +198,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="poly/GenIntegralPoly">GenIntegralPoly</a> instances for <code>Byte</code>, <code>Char</code>, <code>Int</code>, <code>Long</code> and <code>Short</code>, and <code>genIntegralPoly</code>, a generator that picks among them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="poly/GenIntegralPoly">GenIntegralPoly</a> instances for <code>Byte</code>, <code>Char</code>, <code>Int</code>, <code>Long</code> and <code>Short</code>, and <code>genIntegralPoly</code>, a generator that picks among them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenIntegralPoly">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenIntegralPoly.scala#L31" target="_blank">GenIntegralPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenIntegralPoly.scala#L58" target="_blank">GenIntegralPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -218,21 +268,45 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>GenIntegralPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Integral[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+             <p><code>GenIntegralPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Integral[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties of integer arithmetic, such as division with remainder, on a type that changes from sample to sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>GenIntegralPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Integral[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+              <p><code>GenIntegralPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Integral[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties of integer arithmetic, such as division with remainder, on a type that changes from sample to sample.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val division =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> test("quotient and remainder rebuild the dividend") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   check(GenIntegralPoly.genIntegralPoly) { poly =&gt;
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     val num = poly.numT
+</span><span line-number="7" class=""><span class="tooltip-container"></span>     check(poly.genT, poly.genT.filter(_ != num.zero)) { (a, b) =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>       val rebuilt = num.plus(num.times(num.quot(a, b), b), num.rem(a, b))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>       assertTrue(rebuilt == a)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="12" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenIntegralPoly$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenIntegralPoly.scala#L27" target="_blank">GenIntegralPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenIntegralPoly.scala#L47" target="_blank">GenIntegralPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -279,21 +353,46 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>GenNumericPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Numeric[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+             <p><code>GenNumericPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Numeric[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that do arithmetic on generated values of a type that changes from sample to sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>GenNumericPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Numeric[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+              <p><code>GenNumericPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Numeric[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that do arithmetic on generated values of a type that changes from sample to sample.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val addition =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> test("addition is commutative") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   check(GenNumericPoly.genNumericPoly) { poly =&gt;
+</span><span line-number="6" class=""><span class="tooltip-container"></span>     val num = poly.numT
+</span><span line-number="7" class=""><span class="tooltip-container"></span>     check(poly.genT, poly.genT) { (a, b) =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>       val ab = num.plus(a, b)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>       val ba = num.plus(b, a)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>       assertTrue(ab == ba)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="13" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenNumericPoly$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L27" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L48" target="_blank">GenNumericPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -348,17 +447,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="poly/GenNumericPoly">GenNumericPoly</a> instances for <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code> and <code>Long</code> (its <code>short</code> also gives <code>Long</code> values), and <code>genNumericPoly</code>, a generator that picks among them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="poly/GenNumericPoly">GenNumericPoly</a> instances for <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code> and <code>Long</code> (its <code>short</code> also gives <code>Long</code> values), and <code>genNumericPoly</code>, a generator that picks among them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenNumericPoly">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L32" target="_blank">GenNumericPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenNumericPoly.scala#L65" target="_blank">GenNumericPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -405,21 +517,47 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+             <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that sort or compare generated values of a type that changes from sample to sample.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>.</p>
+              <p><code>GenOrderingPoly</code> provides evidence that instances of <code>Gen[T]</code> and <code>Ordering[T]</code> exist for some concrete but unknown type <code>T</code>. Use it for properties that sort or compare generated values of a type that changes from sample to sample.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val polys =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> Gen.elements(GenOrderingPoly.string, GenOrderingPoly.boolean, GenOrderingPoly.list(GenOrderingPoly.string))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val sortTwice =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> test("sorting a sorted list keeps it unchanged") {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   check(polys) { poly =&gt;
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     check(Gen.listOf(poly.genT)) { values =&gt;
+</span><span line-number="10" class=""><span class="tooltip-container"></span>       val once = values.sorted(poly.ordT)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>       assertTrue(once.sorted(poly.ordT) == once)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="14" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenOrderingPoly$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L29" target="_blank">GenOrderingPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L51" target="_blank">GenOrderingPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -474,17 +612,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="poly/GenOrderingPoly">GenOrderingPoly</a> instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code>, <code>Long</code>, <code>String</code> and <code>Unit</code> (its <code>short</code> also gives <code>Long</code> values) and for <code>List</code>, <code>Option</code> and <code>Vector</code> of another <code>GenOrderingPoly</code>, and <code>genOrderingPoly</code>, a generator that picks among them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="poly/GenOrderingPoly">GenOrderingPoly</a> instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code>, <code>Long</code>, <code>String</code> and <code>Unit</code> (its <code>short</code> also gives <code>Long</code> values) and for <code>List</code>, <code>Option</code> and <code>Vector</code> of another <code>GenOrderingPoly</code>, and <code>genOrderingPoly</code>, a generator that picks among them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenOrderingPoly">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L33" target="_blank">GenOrderingPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenOrderingPoly.scala#L69" target="_blank">GenOrderingPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -530,17 +681,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="poly/GenPoly">GenPoly</a> instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code>, <code>Long</code>, <code>String</code> and <code>Unit</code> (its <code>short</code> also gives <code>Long</code> values) and for <code>List</code>, <code>Option</code> and <code>Vector</code> of another <code>GenPoly</code>, and <code>genPoly</code>, a generator that picks among them.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="poly/GenPoly">GenPoly</a> instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Double</code>, <code>Float</code>, <code>Int</code>, <code>Long</code>, <code>String</code> and <code>Unit</code> (its <code>short</code> also gives <code>Long</code> values) and for <code>List</code>, <code>Option</code> and <code>Vector</code> of another <code>GenPoly</code>, and <code>genPoly</code>, a generator that picks among them.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenPoly">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L97" target="_blank">GenPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L120" target="_blank">GenPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -587,66 +751,78 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>GenPoly</code> provides evidence that an instance of <code>Gen[T]</code> exists for some concrete but unknown type <code>T</code>. Subtypes of <code>GenPoly</code> provide additional constraints on the type of <code>T</code>, such as that an instance of <code>Ordering[T]</code> or <code>Numeric[T]</code> exists. Users can also extend <code>GenPoly</code> to add their own constraints.</p>
+             <p><code>GenPoly</code> provides evidence that an instance of <code>Gen[T]</code> exists for some concrete but unknown type <code>T</code>. Subtypes of <code>GenPoly</code> provide additional constraints on the type of <code>T</code>: <a href="poly/GenOrderingPoly">GenOrderingPoly</a> adds an <code>Ordering[T]</code>, <a href="poly/GenNumericPoly">GenNumericPoly</a> a <code>Numeric[T]</code>, and <a href="poly/GenIntegralPoly">GenIntegralPoly</a> and <a href="poly/GenFractionalPoly">GenFractionalPoly</a> an <code>Integral[T]</code> or a <code>Fractional[T]</code>. Users can also extend <code>GenPoly</code> to add their own constraints.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>GenPoly</code> provides evidence that an instance of <code>Gen[T]</code> exists for some concrete but unknown type <code>T</code>. Subtypes of <code>GenPoly</code> provide additional constraints on the type of <code>T</code>, such as that an instance of <code>Ordering[T]</code> or <code>Numeric[T]</code> exists. Users can also extend <code>GenPoly</code> to add their own constraints.</p>
-              <p>This allows construction of polymorphic generators where the the type is known to satisfy certain constraints even though the type itself is unknown.</p>
-              <p>For instance, consider the following generalized algebraic data type:</p>
+              <p><code>GenPoly</code> provides evidence that an instance of <code>Gen[T]</code> exists for some concrete but unknown type <code>T</code>. Subtypes of <code>GenPoly</code> provide additional constraints on the type of <code>T</code>: <a href="poly/GenOrderingPoly">GenOrderingPoly</a> adds an <code>Ordering[T]</code>, <a href="poly/GenNumericPoly">GenNumericPoly</a> a <code>Numeric[T]</code>, and <a href="poly/GenIntegralPoly">GenIntegralPoly</a> and <a href="poly/GenFractionalPoly">GenFractionalPoly</a> an <code>Integral[T]</code> or a <code>Fractional[T]</code>. Users can also extend <code>GenPoly</code> to add their own constraints.</p>
+              <p>This allows construction of polymorphic generators, where the type is known to satisfy certain constraints even though the type itself is unknown.</p>
+              <p>For instance, consider a generalized algebraic data type <code>Expr</code> of values and mappings, and the property that fusing two nested mappings into one keeps the value of an expression. The property should hold for expressions with several layers of nested mappings and with mappings between different types. Since the generated types need no constraints, <code>GenPoly</code> is enough: <code>GenPoly.genPoly</code> picks a type for each layer, and the generators in the example make sure that the types of each mapping line up:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>sealed trait Expr[+A] extends Product with Serializable
-</span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Value[+A](value: A) extends Expr[A]
-</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Mapping[A, +B](expr: Expr[A], f: A =&gt; B) extends Expr[B]
-</span></code></pre>
-               <div class="buttons"></div>
-              </div>
-              <p>We would like to test that for any expression we can fuse two mappings. We want to create instances of <code>Expr</code> that reflect the full range of values that an <code>Expr</code> can take, including multiple layers of nested mappings and mappings between different types.</p>
-              <p>Since we do not need any constraints on the generated types we can simply use <code>GenPoly</code>. <code>GenPoly</code> includes a convenient generator in its companion object, <code>genPoly</code>, that generates instances of 40 different types including primitive types and various collections.</p>
-              <p>Using it we can define polymorphic generators for expressions:</p>
-              <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def genValue(t: GenPoly): Gen[Any, Expr[t.T]] =
-</span><span line-number="2" class=""><span class="tooltip-container"></span> t.genT.map(Value(_))
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
 </span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>def genMapping(t: GenPoly): Gen[Any, Expr[t.T]] =
-</span><span line-number="5" class=""><span class="tooltip-container"></span> Gen.suspend {
-</span><span line-number="6" class=""><span class="tooltip-container"></span>   GenPoly.genPoly.flatMap { t0 =&gt;
-</span><span line-number="7" class=""><span class="tooltip-container"></span>     genExpr(t0).flatMap { expr =&gt;
-</span><span line-number="8" class=""><span class="tooltip-container"></span>       val genFunction: Gen[Any, t0.T =&gt; t.T] = Gen.function(t.genT)
-</span><span line-number="9" class=""><span class="tooltip-container"></span>       val genExpr1: Gen[Any, Expr[t.T]]      = genFunction.map(f =&gt; Mapping(expr, f))
-</span><span line-number="10" class=""><span class="tooltip-container"></span>       genExpr1
-</span><span line-number="11" class=""><span class="tooltip-container"></span>     }
-</span><span line-number="12" class=""><span class="tooltip-container"></span>   }
-</span><span line-number="13" class=""><span class="tooltip-container"></span> }
-</span><span line-number="14" class=""><span class="tooltip-container"></span>
-</span><span line-number="15" class=""><span class="tooltip-container"></span>def genExpr(t: GenPoly): Gen[Any, Expr[t.T]] =
-</span><span line-number="16" class=""><span class="tooltip-container"></span> Gen.oneOf(genMapping(t), genValue(t))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>sealed trait Expr[+A] extends Product with Serializable
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>final case class Value[+A](value: A) extends Expr[A]
+</span><span line-number="7" class=""><span class="tooltip-container"></span>final case class Mapping[A, +B](expr: Expr[A], f: A =&gt; B) extends Expr[B]
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>def eval[A](expr: Expr[A]): A = expr match {
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case Value(a)      =&gt; a
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case Mapping(x, f) =&gt; f(eval(x))
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>def fuse[A](expr: Expr[A]): Expr[A] = expr match {
+</span><span line-number="15" class=""><span class="tooltip-container"></span> case Mapping(Mapping(x, f), g) =&gt; fuse(Mapping(x, f andThen g))
+</span><span line-number="16" class=""><span class="tooltip-container"></span> case x                         =&gt; x
+</span><span line-number="17" class=""><span class="tooltip-container"></span>}
+</span><span line-number="18" class=""><span class="tooltip-container"></span>
+</span><span line-number="19" class=""><span class="tooltip-container"></span>def genValue(t: GenPoly): Gen[Any, Expr[t.T]] =
+</span><span line-number="20" class=""><span class="tooltip-container"></span> t.genT.map(Value(_))
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>def genMapping(t: GenPoly): Gen[Any, Expr[t.T]] =
+</span><span line-number="23" class=""><span class="tooltip-container"></span> Gen.suspend {
+</span><span line-number="24" class=""><span class="tooltip-container"></span>   GenPoly.genPoly.flatMap { t0 =&gt;
+</span><span line-number="25" class=""><span class="tooltip-container"></span>     genExpr(t0).flatMap { expr =&gt;
+</span><span line-number="26" class=""><span class="tooltip-container"></span>       val genFunction: Gen[Any, t0.T =&gt; t.T] = Gen.function(t.genT)
+</span><span line-number="27" class=""><span class="tooltip-container"></span>       val genExpr1: Gen[Any, Expr[t.T]]      = genFunction.map(f =&gt; Mapping(expr, f))
+</span><span line-number="28" class=""><span class="tooltip-container"></span>       genExpr1
+</span><span line-number="29" class=""><span class="tooltip-container"></span>     }
+</span><span line-number="30" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="31" class=""><span class="tooltip-container"></span> }
+</span><span line-number="32" class=""><span class="tooltip-container"></span>
+</span><span line-number="33" class=""><span class="tooltip-container"></span>def genExpr(t: GenPoly): Gen[Any, Expr[t.T]] =
+</span><span line-number="34" class=""><span class="tooltip-container"></span> Gen.oneOf(genMapping(t), genValue(t))
+</span><span line-number="35" class=""><span class="tooltip-container"></span>
+</span><span line-number="36" class=""><span class="tooltip-container"></span>val mapFusion =
+</span><span line-number="37" class=""><span class="tooltip-container"></span> test("map fusion") {
+</span><span line-number="38" class=""><span class="tooltip-container"></span>   check(GenPoly.genPoly.flatMap(genExpr(_))) { expr =&gt;
+</span><span line-number="39" class=""><span class="tooltip-container"></span>     assert(eval(fuse(expr)))(equalTo(eval(expr)))
+</span><span line-number="40" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="41" class=""><span class="tooltip-container"></span> }
 </span></code></pre>
                <div class="buttons"></div>
               </div>
-              <p>Finally, we can test our property:</p>
-              <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>test("map fusion") {
-</span><span line-number="2" class=""><span class="tooltip-container"></span> check(GenPoly.genPoly.flatMap(genExpr(_))) { expr =&gt;
-</span><span line-number="3" class=""><span class="tooltip-container"></span>   assert(eval(fuse(expr)))(equalTo(eval(expr)))
-</span><span line-number="4" class=""><span class="tooltip-container"></span> }
-</span><span line-number="5" class=""><span class="tooltip-container"></span>}
-</span></code></pre>
-               <div class="buttons"></div>
-              </div>
-              <p>This will generate expressions with multiple levels of nesting and polymorphic mappings between different types, making sure that the types line up for each mapping. This provides a higher level of confidence in properties than testing with a monomorphic value.</p>
+              <p>This generates expressions with several levels of nesting and polymorphic mappings between different types. This provides a higher level of confidence in properties than testing with a monomorphic value.</p>
               <p>Inspired by Erik Osheim's presentation "Galaxy Brain: type-dependence and state-dependence in property-based testing" <a href="http://plastic-idolatry.com/erik/oslo2019.pdf">http://plastic-idolatry.com/erik/oslo2019.pdf</a>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="poly/GenPoly$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L92" target="_blank">GenPoly.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/poly/GenPoly.scala#L97" target="_blank">GenPoly.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Predefined aspects: <code>annotated</code>, <code>rechunk</code> and <code>tagged</code>. Each accepts streams of any environment, error and element type.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L59" target="_blank">ZStreamAspect.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L101" target="_blank">ZStreamAspect.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,17 +111,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that annotates each log in this stream with the specified log annotation.</p>
+             <p>An aspect that adds the specified log annotation while the stream runs. Logs from the stream, and from operators applied after the aspect (for example a later <code>mapZIO</code>), carry the annotation; it is removed when the stream ends.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that annotates each log in this stream with the specified log annotation.</p>
+              <p>An aspect that adds the specified log annotation while the stream runs. Logs from the stream, and from operators applied after the aspect (for example a later <code>mapZIO</code>), carry the annotation; it is removed when the stream ends.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L65" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L109" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,17 +144,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that annotates each log in this stream with the specified log annotations.</p>
+             <p>An aspect that adds the specified log annotations while the stream runs. Logs from the stream, and from operators applied after the aspect (for example a later <code>mapZIO</code>), carry the annotations; they are removed when the stream ends.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that annotates each log in this stream with the specified log annotations.</p>
+              <p>An aspect that adds the specified log annotations while the stream runs. Logs from the stream, and from operators applied after the aspect (for example a later <code>mapZIO</code>), carry the annotations; they are removed when the stream ends.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L75" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L121" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -175,17 +177,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that rechunks the stream into chunks of the specified size.</p>
+             <p>An aspect that rechunks the stream into chunks of <code>n</code> elements. The last chunk may hold fewer. When <code>n</code> is less than 1, the chunks hold one element each.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that rechunks the stream into chunks of the specified size.</p>
+              <p>An aspect that rechunks the stream into chunks of <code>n</code> elements. The last chunk may hold fewer. When <code>n</code> is less than 1, the chunks hold one element each.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L84" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L132" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -208,17 +210,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that tags each metric in this stream with the specified tag.</p>
+             <p>An aspect that adds the specified metric tag while the stream runs. Metrics updated by the stream, and by operators applied after the aspect (for example a later <code>mapZIO</code>), carry the tag; it is removed when the stream ends.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that tags each metric in this stream with the specified tag.</p>
+              <p>An aspect that adds the specified metric tag while the stream runs. Metrics updated by the stream, and by operators applied after the aspect (for example a later <code>mapZIO</code>), carry the tag; it is removed when the stream ends.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L93" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L144" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -241,17 +243,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An aspect that tags each metric in this stream with the specified tags.</p>
+             <p>An aspect that adds the specified metric tags while the stream runs. Metrics updated by the stream, and by operators applied after the aspect (for example a later <code>mapZIO</code>), carry the tags; they are removed when the stream ends.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An aspect that tags each metric in this stream with the specified tags.</p>
+              <p>An aspect that adds the specified metric tags while the stream runs. Metrics updated by the stream, and by operators applied after the aspect (for example a later <code>mapZIO</code>), carry the tags; they are removed when the stream ends.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L102" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L156" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>

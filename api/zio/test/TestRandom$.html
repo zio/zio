@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors, layers and accessors for <a href="TestRandom">TestRandom</a>. The accessors such as <code>feedInts</code> and <code>setSeed</code> use the <code>TestRandom</code> of the current fiber, which ZIO Test installs for each test.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L94" target="_blank">TestRandom.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L238" target="_blank">TestRandom.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -115,17 +117,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The buffer of the <code>TestRandom</code>.</p>
+             <p>The buffer of the <code>TestRandom</code>: one list of fed values per type, taken from the head.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The buffer of the <code>TestRandom</code>.</p>
+              <p>The buffer of the <code>TestRandom</code>: one list of fed values per type, taken from the head.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L849" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L1022" target="_blank">TestRandom.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -172,17 +174,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The seed of the <code>TestRandom</code>.</p>
+             <p>The seed of the <code>TestRandom</code>, split into its upper half (<code>seed1</code>) and its lower half (<code>seed2</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The seed of the <code>TestRandom</code>.</p>
+              <p>The seed of the <code>TestRandom</code>, split into its upper half (<code>seed1</code>) and its lower half (<code>seed2</code>).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L654" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L823" target="_blank">TestRandom.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -229,17 +231,18 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Adapted from @gzmo work in Scala.js (https://github.com/scala-js/scala-js/pull/780)</p>
+             <p>The implementation of <a href="TestRandom">TestRandom</a>, which keeps the seed in <code>randomState</code> and the fed values in <code>bufferState</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
+              <p>The implementation of <a href="TestRandom">TestRandom</a>, which keeps the seed in <code>randomState</code> and the fed values in <code>bufferState</code>.</p>
               <p>Adapted from @gzmo work in Scala.js (<a href="https://github.com/scala-js/scala-js/pull/780">https://github.com/scala-js/scala-js/pull/780</a>)</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L107" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L257" target="_blank">TestRandom.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -310,17 +313,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of booleans.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of booleans.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of booleans.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of booleans.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L664" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L832" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -343,17 +346,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of bytes.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of bytes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of bytes.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of bytes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L671" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L838" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -376,17 +379,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of characters.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of characters.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of characters.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of characters.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L678" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L844" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -409,17 +412,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of doubles.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of doubles.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of doubles.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of doubles.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L685" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L850" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -442,17 +445,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of floats.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of floats.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of floats.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of floats.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L692" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L856" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,17 +478,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of integers.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of integers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of integers.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of integers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L699" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L862" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -508,17 +511,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of longs.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of longs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of longs.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of longs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L706" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L868" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -541,17 +544,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of strings.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of strings.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of strings.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of strings.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L713" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L874" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -574,17 +577,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of UUIDs.</p>
+             <p>Accesses the current <code>TestRandom</code> and clears the buffer of UUIDs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and clears the buffer of UUIDs.</p>
+              <p>Accesses the current <code>TestRandom</code> and clears the buffer of UUIDs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L720" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L880" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -607,17 +610,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of booleans.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of booleans.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of booleans.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of booleans.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L727" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L887" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -640,17 +643,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of chunks of bytes.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of chunks of bytes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of chunks of bytes.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of chunks of bytes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L734" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L894" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -673,17 +676,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of characters.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of characters.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of characters.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of characters.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L741" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L901" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -706,17 +709,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of doubles.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of doubles.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of doubles.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of doubles.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L748" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L908" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -739,17 +742,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of floats.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of floats.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of floats.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of floats.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L755" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L915" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -772,17 +775,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of integers.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of integers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of integers.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of integers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L762" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L922" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -805,17 +808,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of longs.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of longs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of longs.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of longs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L769" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L929" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -838,17 +841,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of strings.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of strings.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of strings.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of strings.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L776" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L936" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -871,17 +874,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of UUIDs.</p>
+             <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of UUIDs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and feeds the buffer with the specified sequence of UUIDs.</p>
+              <p>Accesses the current <code>TestRandom</code> and feeds the buffer with the specified sequence of UUIDs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L783" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L943" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -904,17 +907,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and gets the seed.</p>
+             <p>Accesses the current <code>TestRandom</code> and gets its current seed, which changes each time a pseudo-random value is generated.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and gets the seed.</p>
+              <p>Accesses the current <code>TestRandom</code> and gets its current seed, which changes each time a pseudo-random value is generated.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L789" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L950" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -937,17 +940,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a new <code>TestRandom</code> with the specified initial state. This can be useful for providing the required environment to an effect that requires a <code>Random</code>, such as with <code>ZIO#provide</code>.</p>
+             <p>Constructs a new <code>TestRandom</code> with the specified initial state. This can be useful for providing the required environment to an effect that requires a <code>Random</code>, such as with <code>ZIO#provideLayer</code>. While the layer is in scope, <code>Random</code> methods and the <code>TestRandom</code> accessors use the new service.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a new <code>TestRandom</code> with the specified initial state. This can be useful for providing the required environment to an effect that requires a <code>Random</code>, such as with <code>ZIO#provide</code>.</p>
+              <p>Constructs a new <code>TestRandom</code> with the specified initial state. This can be useful for providing the required environment to an effect that requires a <code>Random</code>, such as with <code>ZIO#provideLayer</code>. While the layer is in scope, <code>Random</code> methods and the <code>TestRandom</code> accessors use the new service.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L797" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L959" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -970,17 +973,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a new <code>Test</code> object that implements the <code>TestRandom</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+             <p>Constructs a new <code>Test</code> object that implements the <code>TestRandom</code> interface, with the specified initial state. It is not installed as the <code>Random</code> service; run an effect with it through <code>ZIO.withRandom</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a new <code>Test</code> object that implements the <code>TestRandom</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+              <p>Constructs a new <code>Test</code> object that implements the <code>TestRandom</code> interface, with the specified initial state. It is not installed as the <code>Random</code> service; run an effect with it through <code>ZIO.withRandom</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L827" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L1001" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1003,17 +1006,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and saves the random state in an effect which, when run, will restore the <code>TestRandom</code> to the saved state.</p>
+             <p>Accesses the current <code>TestRandom</code> and saves the random state in an effect which, when run, will restore the <code>TestRandom</code> to the saved state.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and saves the random state in an effect which, when run, will restore the <code>TestRandom</code> to the saved state.</p>
+              <p>Accesses the current <code>TestRandom</code> and saves the random state in an effect which, when run, will restore the <code>TestRandom</code> to the saved state.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L836" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L1009" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1036,17 +1039,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestRandom</code> instance in the environment and sets the seed to the specified value.</p>
+             <p>Accesses the current <code>TestRandom</code> and sets the seed to the specified value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestRandom</code> instance in the environment and sets the seed to the specified value.</p>
+              <p>Accesses the current <code>TestRandom</code> and sets the seed to the specified value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L843" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L1015" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1077,17 +1080,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>An arbitrary initial seed for the <code>TestRandom</code>.</p>
+             <p>An arbitrary initial seed for the <code>TestRandom</code>. ZIO Test creates the <code>TestRandom</code> of each test from it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>An arbitrary initial seed for the <code>TestRandom</code>.</p>
+              <p>An arbitrary initial seed for the <code>TestRandom</code>. ZIO Test creates the <code>TestRandom</code> of each test from it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L649" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L817" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1109,13 +1112,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that passes on the <code>TestRandom</code> already in its input environment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that passes on the <code>TestRandom</code> already in its input environment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L805" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L970" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1137,13 +1145,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that constructs a <code>TestRandom</code> from <a href="TestRandom$#DefaultData-0">TestRandom.DefaultData</a>, so it generates the same values on every run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that constructs a <code>TestRandom</code> from <a href="TestRandom$#DefaultData-0">TestRandom.DefaultData</a>, so it generates the same values on every run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L808" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L977" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1165,13 +1178,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that constructs a <code>TestRandom</code> and sets its seed to the <code>nanoTime</code> of the <code>Clock</code> in its input, so each run generates different values.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that constructs a <code>TestRandom</code> and sets its seed to the <code>nanoTime</code> of the <code>Clock</code> in its input, so each run generates different values.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L811" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L984" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -1208,13 +1226,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Tag</code> that identifies the <code>TestRandom</code> service in a <code>ZEnvironment</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Tag</code> that identifies the <code>TestRandom</code> service in a <code>ZEnvironment</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRandom.scala#L96" target="_blank">TestRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRandom.scala#L243" target="_blank">TestRandom.scala</a>
               </dd>
              </dl>
             </div>

@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Smart-assertion syntax for a <code>Cause</code> inside <code>assertTrue</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1253" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1380" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,17 +95,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+             <p>Transforms a <a href="../Cause">Cause</a> to the <span data-unresolved-link="">scala.Throwable</span> of its first <code>Die</code> when it contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to a <span data-unresolved-link="">scala.Throwable</span> if it is a <code>die</code>, otherwise fails.</p>
+              <p>Transforms a <a href="../Cause">Cause</a> to the <span data-unresolved-link="">scala.Throwable</span> of its first <code>Die</code> when it contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1259" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1386" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -126,17 +128,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+             <p>Transforms a <a href="../Cause">Cause</a> to the error (<code>E</code>) of its first <code>Fail</code> when it contains one, otherwise fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to its failure type (<code>E</code>) if it is a <code>fail</code>, otherwise fails.</p>
+              <p>Transforms a <a href="../Cause">Cause</a> to the error (<code>E</code>) of its first <code>Fail</code> when it contains one, otherwise fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1265" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1392" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -159,17 +161,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Transforms a <a href="../Cause">Cause</a> to a boolean value representing whether or not it was interrupted.</p>
+             <p>Succeeds with <code>true</code> when the <a href="../Cause">Cause</a> contains an interruption, and fails otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Transforms a <a href="../Cause">Cause</a> to a boolean value representing whether or not it was interrupted.</p>
+              <p>Succeeds with <code>true</code> when the <a href="../Cause">Cause</a> contains an interruption, and fails otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/package.scala#L1271" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/package.scala#L1398" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

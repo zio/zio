@@ -15,18 +15,26 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Wraps array of <a href="TRef">TRef</a> and adds methods for convenience.</p>
+  <p>A <code>TArray</code> is a fixed-size array whose elements are read and changed inside STM transactions. Each element lives in its own <a href="TRef">TRef</a>, so transactions that read and change only different indexes do not conflict.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tarray/">TArray</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TArray$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L25" target="_blank">TArray.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L30" target="_blank">TArray.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,17 +110,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Extracts value from ref in array.</p>
+             <p>Returns the element at <code>index</code>. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>, a defect that <code>orElse</code> does not recover from.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Extracts value from ref in array.</p>
+              <p>Returns the element at <code>index</code>. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>, a defect that <code>orElse</code> does not recover from.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L30" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L37" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -145,7 +153,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L40" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L47" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -168,17 +176,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Finds the result of applying an transactional partial function to the first value in its domain.</p>
+             <p>Finds the result of applying a transactional partial function to the first value in its domain.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Finds the result of applying an transactional partial function to the first value in its domain.</p>
+              <p>Finds the result of applying a transactional partial function to the first value in its domain.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L47" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L54" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -201,17 +209,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Determine if the array contains a specified value.</p>
+             <p>Returns whether the array contains an element equal to <code>a</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Determine if the array contains a specified value.</p>
+              <p>Returns whether the array contains an element equal to <code>a</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L56" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L63" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,17 +242,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Count the values in the array matching a predicate.</p>
+             <p>Counts the elements that satisfy <code>p</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Count the values in the array matching a predicate.</p>
+              <p>Counts the elements that satisfy <code>p</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L61" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L68" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,17 +275,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Count the values in the array matching a transactional predicate.</p>
+             <p>Counts the elements that satisfy the transactional predicate <code>p</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Count the values in the array matching a transactional predicate.</p>
+              <p>Counts the elements that satisfy the transactional predicate <code>p</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L67" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L74" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -300,17 +308,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Determine if the array contains a value satisfying a predicate.</p>
+             <p>Returns whether an element satisfies <code>p</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Determine if the array contains a value satisfying a predicate.</p>
+              <p>Returns whether an element satisfies <code>p</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L73" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L80" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -333,17 +341,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Determine if the array contains a value satisfying a transactional predicate.</p>
+             <p>Returns whether an element satisfies the transactional predicate <code>p</code>. Runs <code>p</code> on every element, also after a match, so a failure of <code>p</code> on a later element fails the transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Determine if the array contains a value satisfying a transactional predicate.</p>
+              <p>Returns whether an element satisfies the transactional predicate <code>p</code>. Runs <code>p</code> on every element, also after a match, so a failure of <code>p</code> on a later element fails the transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L79" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L87" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -366,17 +374,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Find the first element in the array matching a predicate.</p>
+             <p>Returns the first element that satisfies <code>p</code>, or <code>None</code> when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Find the first element in the array matching a predicate.</p>
+              <p>Returns the first element that satisfies <code>p</code>, or <code>None</code> when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L85" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L93" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -399,17 +407,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Find the last element in the array matching a predicate.</p>
+             <p>Returns the last element that satisfies <code>p</code>, or <code>None</code> when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Find the last element in the array matching a predicate.</p>
+              <p>Returns the last element that satisfies <code>p</code>, or <code>None</code> when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L105" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L113" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -432,17 +440,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Find the last element in the array matching a transactional predicate.</p>
+             <p>Returns the last element that satisfies the transactional predicate <code>p</code>, or <code>None</code> when there is none. Runs <code>p</code> from the last element backwards and stops at the first match.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Find the last element in the array matching a transactional predicate.</p>
+              <p>Returns the last element that satisfies the transactional predicate <code>p</code>, or <code>None</code> when there is none. Runs <code>p</code> from the last element backwards and stops at the first match.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L125" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L135" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -465,17 +473,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Find the first element in the array matching a transactional predicate.</p>
+             <p>Returns the first element that satisfies the transactional predicate <code>p</code>, or <code>None</code> when there is none. Stops at the first match.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Find the first element in the array matching a transactional predicate.</p>
+              <p>Returns the first element that satisfies the transactional predicate <code>p</code>, or <code>None</code> when there is none. Stops at the first match.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L140" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L151" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -498,17 +506,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The first entry of the array, if it exists.</p>
+             <p>Returns the first element, or <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The first entry of the array, if it exists.</p>
+              <p>Returns the first element, or <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L155" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L166" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -531,17 +539,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically folds using a pure function.</p>
+             <p>Folds the elements from first to last into one value with <code>op</code>, starting from <code>zero</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically folds using a pure function.</p>
+              <p>Folds the elements from first to last into one value with <code>op</code>, starting from <code>zero</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L161" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L173" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -564,17 +572,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically folds using a transactional function.</p>
+             <p>Folds the elements from first to last into one value with the transactional function <code>op</code>, starting from <code>zero</code>. Stops at the first failure of <code>op</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically folds using a transactional function.</p>
+              <p>Folds the elements from first to last into one value with the transactional function <code>op</code>, starting from <code>zero</code>. Stops at the first failure of <code>op</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L178" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L191" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -597,17 +605,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically evaluate the conjunction of a predicate across the members of the array.</p>
+             <p>Returns whether every element satisfies <code>p</code>; <code>true</code> for an empty array.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically evaluate the conjunction of a predicate across the members of the array.</p>
+              <p>Returns whether every element satisfies <code>p</code>; <code>true</code> for an empty array.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L185" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L197" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -630,17 +638,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically evaluate the conjunction of a transactional predicate across the members of the array.</p>
+             <p>Returns whether every element satisfies the transactional predicate <code>p</code>; <code>true</code> for an empty array. Runs <code>p</code> on every element, also after one that does not satisfy it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically evaluate the conjunction of a transactional predicate across the members of the array.</p>
+              <p>Returns whether every element satisfies the transactional predicate <code>p</code>; <code>true</code> for an empty array. Runs <code>p</code> on every element, also after one that does not satisfy it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L191" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L204" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -663,17 +671,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically performs transactional effect for each item in array.</p>
+             <p>Runs the transaction <code>f</code> for each element, from first to last. Stops at the first failure of <code>f</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically performs transactional effect for each item in array.</p>
+              <p>Runs the transaction <code>f</code> for each element, from first to last. Stops at the first failure of <code>f</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L197" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L211" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -696,17 +704,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the first index of a specific value in the array or -1 if it does not occur.</p>
+             <p>Returns the first index of an element equal to <code>a</code>, or -1 when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the first index of a specific value in the array or -1 if it does not occur.</p>
+              <p>Returns the first index of an element equal to <code>a</code>, or -1 when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L204" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L218" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -729,17 +737,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the first index of a specific value in the array, starting at a specific index, or -1 if it does not occur.</p>
+             <p>Returns the first index at or after <code>from</code> of an element equal to <code>a</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the first index of a specific value in the array, starting at a specific index, or -1 if it does not occur.</p>
+              <p>Returns the first index at or after <code>from</code> of an element equal to <code>a</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L210" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L224" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -762,17 +770,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the index of the first entry in the array matching a predicate.</p>
+             <p>Returns the index of the first element that satisfies <code>p</code>, or -1 when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the index of the first entry in the array matching a predicate.</p>
+              <p>Returns the index of the first element that satisfies <code>p</code>, or -1 when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L215" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L230" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -795,17 +803,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the index of the first entry in the array, starting at a specific index, matching a predicate.</p>
+             <p>Returns the index of the first element at or after <code>from</code> that satisfies <code>p</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the index of the first entry in the array, starting at a specific index, matching a predicate.</p>
+              <p>Returns the index of the first element at or after <code>from</code> that satisfies <code>p</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L221" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L236" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -828,17 +836,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the index of the first entry in the array matching a transactional predicate.</p>
+             <p>Returns the index of the first element that satisfies the transactional predicate <code>p</code>, or -1 when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the index of the first entry in the array matching a transactional predicate.</p>
+              <p>Returns the index of the first element that satisfies the transactional predicate <code>p</code>, or -1 when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L242" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L257" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -861,17 +869,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Starting at specified index, get the index of the next entry that matches a transactional predicate.</p>
+             <p>Returns the index of the first element at or after <code>from</code> that satisfies the transactional predicate <code>p</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Starting at specified index, get the index of the next entry that matches a transactional predicate.</p>
+              <p>Returns the index of the first element at or after <code>from</code> that satisfies the transactional predicate <code>p</code>, or -1 when there is none. Returns -1 when <code>from</code> is negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L249" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L265" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -894,17 +902,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the last index of a specific value in the array or -1 if it does not occur.</p>
+             <p>Returns the last index of an element equal to <code>a</code>, or -1 when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the last index of a specific value in the array or -1 if it does not occur.</p>
+              <p>Returns the last index of an element equal to <code>a</code>, or -1 when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L263" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L279" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -927,17 +935,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Get the first index of a specific value in the array, bounded above by a specific index, or -1 if it does not occur.</p>
+             <p>Returns the last index at or before <code>end</code> of an element equal to <code>a</code>, or -1 when there is none. Returns -1 when <code>end</code> is negative, and also when <code>end</code> is <code>size</code> or more.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Get the first index of a specific value in the array, bounded above by a specific index, or -1 if it does not occur.</p>
+              <p>Returns the last index at or before <code>end</code> of an element equal to <code>a</code>, or -1 when there is none. Returns -1 when <code>end</code> is negative, and also when <code>end</code> is <code>size</code> or more.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L270" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L287" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -960,17 +968,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The last entry in the array, if it exists.</p>
+             <p>Returns the last element, or <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The last entry in the array, if it exists.</p>
+              <p>Returns the last element, or <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L289" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L306" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -993,17 +1001,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically compute the greatest element in the array, if it exists.</p>
+             <p>Returns the greatest element by <code>ord</code>, or <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically compute the greatest element in the array, if it exists.</p>
+              <p>Returns the greatest element by <code>ord</code>, or <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L295" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L312" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1026,17 +1034,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically compute the least element in the array, if it exists.</p>
+             <p>Returns the least element by <code>ord</code>, or <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically compute the least element in the array, if it exists.</p>
+              <p>Returns the least element by <code>ord</code>, or <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L301" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L318" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1059,17 +1067,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically reduce the array, if non-empty, by a binary operator.</p>
+             <p>Combines the elements from first to last with <code>op</code>, or returns <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically reduce the array, if non-empty, by a binary operator.</p>
+              <p>Combines the elements from first to last with <code>op</code>, or returns <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L307" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L325" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1092,17 +1100,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically reduce the non-empty array using a transactional binary operator.</p>
+             <p>Combines the elements from first to last with the transactional function <code>op</code>, or returns <code>None</code> when the array is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically reduce the non-empty array using a transactional binary operator.</p>
+              <p>Combines the elements from first to last with the transactional function <code>op</code>, or returns <code>None</code> when the array is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L330" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L348" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1135,7 +1143,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L341" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L359" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1168,7 +1176,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L353" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L371" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1201,7 +1209,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L347" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L365" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1224,17 +1232,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all elements using a pure function.</p>
+             <p>Replaces every element with <code>f</code> applied to it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all elements using a pure function.</p>
+              <p>Replaces every element with <code>f</code> applied to it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L359" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L377" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1257,17 +1265,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all elements using a transactional effect.</p>
+             <p>Replaces every element with the result of the transactional function <code>f</code>. When <code>f</code> fails, the transaction fails with that error.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all elements using a transactional effect.</p>
+              <p>Replaces every element with the result of the transactional function <code>f</code>. When <code>f</code> fails, the transaction fails with that error.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L375" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L394" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1290,17 +1298,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates element in the array with given function.</p>
+             <p>Replaces the element at <code>index</code> with <code>fn</code> applied to it. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates element in the array with given function.</p>
+              <p>Replaces the element at <code>index</code> with <code>fn</code> applied to it. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L393" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L414" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>
@@ -1323,17 +1331,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates element in the array with given transactional effect.</p>
+             <p>Replaces the element at <code>index</code> with the result of the transactional function <code>fn</code>. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates element in the array with given transactional effect.</p>
+              <p>Replaces the element at <code>index</code> with the result of the transactional function <code>fn</code>. When <code>index</code> is outside <code>0 until size</code>, the transaction dies with a <code>java.lang.ArrayIndexOutOfBoundsException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TArray.scala#L402" target="_blank">TArray.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TArray.scala#L425" target="_blank">TArray.scala</a>
               </dd>
              </dl>
             </div>

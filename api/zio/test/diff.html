@@ -44,17 +44,45 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A type class that compares two values of type <code>A</code> and describes how they differ as a <a href="diff/DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A type class that compares two values of type <code>A</code> and describes how they differ as a <a href="diff/DiffResult">DiffResult</a>.</p>
+              <p>Smart assertions use it: when <code>assertTrue(actual == expected)</code> fails and a <code>Diff</code> for the compared type is in implicit scope, the failure message shows the difference between <code>expected</code> (the old value) and <code>actual</code> (the new value). It does not show one when the instance is low priority (see <code>isLowPriority</code>), or when the result is a <a href="diff/DiffResult/Different">DiffResult.Different</a> with no custom rendering, as for two single-line <code>String</code>s when either is shorter than 20 characters.</p>
+              <p>The companion object has instances for <code>String</code>, <code>Map</code>, <code>Option</code>, <code>Set</code>, <code>List</code>, <code>Vector</code>, <code>Seq</code>, <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>Array</code>, <code>ArrayBuffer</code> and <code>ListBuffer</code>, and a low-priority instance for <code>AnyVal</code> types such as <code>Int</code> and <code>Double</code>. <code>DeriveDiff</code> from the zio-test-magnolia module derives instances for case classes and sealed traits. A new instance can be built from an existing one with <code>contramap</code>:</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>final case class Celsius(degrees: Double)
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>implicit val celsiusDiff: Diff[Celsius] = Diff[Double].contramap(_.degrees)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val readings = Diff[List[Celsius]].diff(List(Celsius(20.5), Celsius(21.0)), List(Celsius(20.5), Celsius(22.0)))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>// Nested(List,List((Some(0),Identical(20.5)), (Some(1),Different(21.0,22.0,None))))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val changed = readings.hasDiff
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="diff/Diff$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L3" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L37" target="_blank">Diff.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -100,17 +128,30 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Summons <a href="diff/Diff">Diff</a> instances, renders differences, and holds the instances of <a href="diff/DiffInstances">DiffInstances</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Summons <a href="diff/Diff">Diff</a> instances, renders differences, and holds the instances of <a href="diff/DiffInstances">DiffInstances</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="diff/Diff">trait</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L12" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L69" target="_blank">Diff.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -162,13 +203,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <a href="diff/Diff">Diff</a> instances that the <code>Diff</code> companion object provides, for <code>String</code>, <code>Map</code>, <code>Option</code>, <code>List</code>, <code>Vector</code>, <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>Array</code>, <code>ArrayBuffer</code>, <code>ListBuffer</code>, <code>Seq</code>, <code>Set</code> and <code>Nothing</code>. <a href="diff/LowPriDiff">LowPriDiff</a> adds a fallback for <code>AnyVal</code> types.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <a href="diff/Diff">Diff</a> instances that the <code>Diff</code> companion object provides, for <code>String</code>, <code>Map</code>, <code>Option</code>, <code>List</code>, <code>Vector</code>, <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>Array</code>, <code>ArrayBuffer</code>, <code>ListBuffer</code>, <code>Seq</code>, <code>Set</code> and <code>Nothing</code>. <a href="diff/LowPriDiff">LowPriDiff</a> adds a fallback for <code>AnyVal</code> types.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L11" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L17" target="_blank">DiffInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -217,8 +263,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The cases of <a href="diff/DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The cases of <a href="diff/DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -227,7 +278,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L59" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L93" target="_blank">DiffResult.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -279,17 +330,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The result of comparing an old value with a new one using a <a href="diff/Diff">Diff</a>. It is a tree: <a href="diff/DiffResult/Nested">DiffResult.Nested</a> holds the results for the labelled parts of a collection or a record, and the leaves say whether a value is <a href="diff/DiffResult/Identical">DiffResult.Identical</a>, <a href="diff/DiffResult/Different">DiffResult.Different</a>, <a href="diff/DiffResult/Removed">DiffResult.Removed</a> or <a href="diff/DiffResult/Added">DiffResult.Added</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The result of comparing an old value with a new one using a <a href="diff/Diff">Diff</a>. It is a tree: <a href="diff/DiffResult/Nested">DiffResult.Nested</a> holds the results for the labelled parts of a collection or a record, and the leaves say whether a value is <a href="diff/DiffResult/Identical">DiffResult.Identical</a>, <a href="diff/DiffResult/Different">DiffResult.Different</a>, <a href="diff/DiffResult/Removed">DiffResult.Removed</a> or <a href="diff/DiffResult/Added">DiffResult.Added</a>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val result = Diff[Map[String, Int]].diff(Map("a" -&gt; 1, "b" -&gt; 2), Map("a" -&gt; 3, "c" -&gt; 4))
+</span><span line-number="2" class=""><span class="tooltip-container"></span>// Nested(Map,List((Some(a),Different(1,3,None)), (Some(b),Removed(2)), (Some(c),Added(4))))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val changed = result.hasDiff
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="diff/DiffResult$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L8" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L26" target="_blank">DiffResult.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -356,13 +429,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Fallback <a href="diff/Diff">Diff</a> instances that compare values with <code>==</code>, with a lower implicit priority than those of <a href="diff/DiffInstances">DiffInstances</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Fallback <a href="diff/Diff">Diff</a> instances that compare values with <code>==</code>, with a lower implicit priority than those of <a href="diff/DiffInstances">DiffInstances</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L127" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L207" target="_blank">DiffInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

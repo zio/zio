@@ -15,18 +15,41 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TQueue</code> is a transactional queue. Offerors can offer values to the queue and takers can take values from the queue.</p>
+  <p>A <code>TQueue</code> is a transactional first-in, first-out queue. Its operations are STM transactions, so an offer or a take can be combined with changes to other transactional data structures and commit together. Use it instead of <code>Queue</code> when queue operations are part of a larger transaction.</p>
+  <p>A take on an empty queue retries the transaction, so the fiber suspends until a value arrives. What an offer does on a full queue depends on the constructor: <code>bounded</code> waits for room, <code>dropping</code> discards the new value, and <code>sliding</code> discards the oldest value.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[(Int, Chunk[Int])] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   queue &amp;lt;- TQueue.bounded[Int](4).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _     &amp;lt;- queue.offerAll(List(1, 2, 3)).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   first &amp;lt;- queue.take.commit
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   rest  &amp;lt;- queue.takeAll.commit
+</span><span line-number="9" class=""><span class="tooltip-container"></span> } yield (first, rest)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// (1,Chunk(2,3))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tqueue/">TQueue</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TQueue$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L28" target="_blank">TQueue.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L51" target="_blank">TQueue.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -121,11 +144,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Waits for the hub to be shut down.</p>
+             <p>Retries until the queue is shut down, so the fiber suspends until another fiber shuts it down.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Waits for the hub to be shut down.</p>
+              <p>Retries until the queue is shut down, so the fiber suspends until another fiber shuts it down.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -137,7 +160,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L30" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L53" target="_blank">TQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -176,7 +199,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L36" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L59" target="_blank">TQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -215,7 +238,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L42" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L65" target="_blank">TQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -238,17 +261,17 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Views all elements in the queue without removing them</p>
+             <p>Views all elements in the queue, oldest first, without removing them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Views all elements in the queue without removing them</p>
+              <p>Views all elements in the queue, oldest first, without removing them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TQueue.scala#L48" target="_blank">TQueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TQueue.scala#L71" target="_blank">TQueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -293,7 +316,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L95" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L112" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -316,11 +339,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Drops elements from the queue while they do not satisfy the predicate, taking and returning the first element that does satisfy the predicate. Retries if no elements satisfy the predicate.</p>
+             <p>Drops elements from the queue while they do not satisfy the predicate, taking and returning the first element that does satisfy the predicate. When no element satisfies it, the transaction retries, which also undoes the drops, and the fiber suspends until the queue changes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Drops elements from the queue while they do not satisfy the predicate, taking and returning the first element that does satisfy the predicate. Retries if no elements satisfy the predicate.</p>
+              <p>Drops elements from the queue while they do not satisfy the predicate, taking and returning the first element that does satisfy the predicate. When no element satisfies it, the transaction retries, which also undoes the drops, and the fiber suspends until the queue changes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -330,7 +353,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L103" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L121" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -353,11 +376,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes a number of elements from the queue between the specified minimum and maximum. If there are fewer than the minimum number of elements available, retries until at least the minimum number of elements have been collected.</p>
+             <p>Takes at least <code>min</code> and at most <code>max</code> elements from the queue. If fewer than <code>min</code> elements are available, the transaction retries without taking any, so the fiber suspends until at least <code>min</code> elements are in the queue. When <code>max</code> is less than <code>min</code>, the result is empty and nothing is taken.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes a number of elements from the queue between the specified minimum and maximum. If there are fewer than the minimum number of elements available, retries until at least the minimum number of elements have been collected.</p>
+              <p>Takes at least <code>min</code> and at most <code>max</code> elements from the queue. If fewer than <code>min</code> elements are available, the transaction retries without taking any, so the fiber suspends until at least <code>min</code> elements are in the queue. When <code>max</code> is less than <code>min</code>, the result is empty and nothing is taken.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -367,7 +390,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L111" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L130" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -390,11 +413,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes the specified number of elements from the queue. If there are fewer than the specified number of elements available, it retries until they become available.</p>
+             <p>Takes the specified number of elements from the queue. If there are fewer than <code>n</code> elements available, the transaction retries without taking any, so the fiber suspends until they become available. The result is empty when <code>n</code> is 0.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes the specified number of elements from the queue. If there are fewer than the specified number of elements available, it retries until they become available.</p>
+              <p>Takes the specified number of elements from the queue. If there are fewer than <code>n</code> elements available, the transaction retries without taking any, so the fiber suspends until they become available. The result is empty when <code>n</code> is 0.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -404,7 +427,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L138" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L158" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,11 +458,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The maximum capacity of the queue.</p>
+             <p>The capacity the queue was created with, or <code>Int.MaxValue</code> for an unbounded queue.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The maximum capacity of the queue.</p>
+              <p>The capacity the queue was created with, or <code>Int.MaxValue</code> for an unbounded queue.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -449,7 +472,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L29" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L40" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -486,7 +509,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L34" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L45" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -509,11 +532,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Offers a value to the queue, returning whether the value was offered to the queue.</p>
+             <p>Offers a value to the queue. Succeeds with <code>false</code> when a dropping queue is full and discards the value, and with <code>true</code> otherwise. A full bounded queue retries, so the fiber suspends until there is room; a full sliding queue drops its oldest value to make room. A <a href="THub">THub</a> with no subscribers discards the value and succeeds with <code>true</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Offers a value to the queue, returning whether the value was offered to the queue.</p>
+              <p>Offers a value to the queue. Succeeds with <code>false</code> when a dropping queue is full and discards the value, and with <code>true</code> otherwise. A full bounded queue retries, so the fiber suspends until there is room; a full sliding queue drops its oldest value to make room. A <a href="THub">THub</a> with no subscribers discards the value and succeeds with <code>true</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -523,7 +546,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L40" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L54" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -546,11 +569,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Offers all of the specified values to the queue, returning whether they were offered to the queue.</p>
+             <p>Offers the values to the queue in order. When there is not room for all of them, a bounded queue retries, so the fiber suspends until the queue changes. A dropping queue adds the values that fit and succeeds with <code>false</code> when it discards any. A sliding queue succeeds with <code>true</code>. A <a href="THub">THub</a> with no subscribers discards the values and succeeds with <code>true</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Offers all of the specified values to the queue, returning whether they were offered to the queue.</p>
+              <p>Offers the values to the queue in order. When there is not room for all of them, a bounded queue retries, so the fiber suspends until the queue changes. A dropping queue adds the values that fit and succeeds with <code>false</code> when it discards any. A sliding queue succeeds with <code>true</code>. A <a href="THub">THub</a> with no subscribers discards the values and succeeds with <code>true</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -560,7 +583,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L46" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L63" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -583,11 +606,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Views the next element in the queue without removing it, retrying if the queue is empty.</p>
+             <p>Views the next element in the queue without removing it, retrying if the queue is empty, so the fiber suspends until a value arrives.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Views the next element in the queue without removing it, retrying if the queue is empty.</p>
+              <p>Views the next element in the queue without removing it, retrying if the queue is empty, so the fiber suspends until a value arrives.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -597,7 +620,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L40" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L52" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -634,7 +657,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L46" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L58" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -657,11 +680,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Shuts down the queue.</p>
+             <p>Shuts down the queue. Shutting down a <a href="THub">THub</a> also shuts down its subscriptions.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Shuts down the queue.</p>
+              <p>Shuts down the queue. Shutting down a <a href="THub">THub</a> also shuts down its subscriptions.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -671,7 +694,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L51" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L69" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -708,7 +731,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L56" target="_blank">TEnqueue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TEnqueue.scala#L74" target="_blank">TEnqueue.scala</a>
               </dd>
              </dl>
             </div>
@@ -731,11 +754,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes a value from the queue.</p>
+             <p>Takes the next value from the queue, retrying while the queue is empty, so the fiber suspends until a value arrives.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes a value from the queue.</p>
+              <p>Takes the next value from the queue, retrying while the queue is empty, so the fiber suspends until a value arrives.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -745,7 +768,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L61" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L75" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -768,11 +791,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all the values from the queue.</p>
+             <p>Takes all the values from the queue without waiting. The result is empty when the queue is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all the values from the queue.</p>
+              <p>Takes all the values from the queue without waiting. The result is empty when the queue is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -782,7 +805,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L66" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L81" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>
@@ -805,11 +828,11 @@ node6 -> node5;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes up to the specified number of values from the queue.</p>
+             <p>Takes up to <code>max</code> values from the queue without waiting. The result is empty when the queue is empty or <code>max</code> is 0.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes up to the specified number of values from the queue.</p>
+              <p>Takes up to <code>max</code> values from the queue without waiting. The result is empty when the queue is empty or <code>max</code> is 0.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -819,7 +842,7 @@ node6 -> node5;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TDequeue.scala#L71" target="_blank">TDequeue.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TDequeue.scala#L87" target="_blank">TDequeue.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,17 +14,36 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The result of comparing an old value with a new one using a <a href="Diff">Diff</a>. It is a tree: <a href="DiffResult/Nested">DiffResult.Nested</a> holds the results for the labelled parts of a collection or a record, and the leaves say whether a value is <a href="DiffResult/Identical">DiffResult.Identical</a>, <a href="DiffResult/Different">DiffResult.Different</a>, <a href="DiffResult/Removed">DiffResult.Removed</a> or <a href="DiffResult/Added">DiffResult.Added</a>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val result = Diff[Map[String, Int]].diff(Map("a" -&gt; 1, "b" -&gt; 2), Map("a" -&gt; 3, "c" -&gt; 4))
+</span><span line-number="2" class=""><span class="tooltip-container"></span>// Nested(Map,List((Some(a),Different(1,3,None)), (Some(b),Removed(2)), (Some(c),Added(4))))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val changed = result.hasDiff
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// true
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="DiffResult$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L8" target="_blank">DiffResult.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L26" target="_blank">DiffResult.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -139,13 +158,18 @@ node8 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when this result is a <code>Different</code>, <code>Removed</code> or <code>Added</code>, or a <code>Nested</code> with at least one field that has a difference. It returns <code>false</code> for <code>Identical</code> and for a <code>Nested</code> with no fields.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when this result is a <code>Different</code>, <code>Removed</code> or <code>Added</code>, or a <code>Nested</code> with at least one field that has a difference. It returns <code>false</code> for <code>Identical</code> and for a <code>Nested</code> with no fields.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L15" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L42" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -167,13 +191,18 @@ node8 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when no part of this result has a difference: the negation of <code>hasDiff</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when no part of this result has a difference: the negation of <code>hasDiff</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L13" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L35" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -195,13 +224,18 @@ node8 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders this result as a string, in the form that smart assertions show in a failure message.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders this result as a string, in the form that smart assertions show in a failure message.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L24" target="_blank">DiffResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffResult.scala#L55" target="_blank">DiffResult.scala</a>
               </dd>
              </dl>
             </div>

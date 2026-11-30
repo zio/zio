@@ -15,7 +15,7 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>ReleaseMap</code> represents the finalizers associated with a scope.</p>
+  <p>A <code>ReleaseMap</code> represents the finalizers associated with a scope. <code>use</code> creates one, and the <code>acquireRelease</code> constructors add their release actions to it. <code>releaseAll</code> with <code>ExecutionStrategy.Sequential</code> runs the finalizers in reverse order of insertion.</p>
   <p>The design of <code>ReleaseMap</code> is inspired by ResourceT, written by Michael Snoyman @snoyberg. (<a href="https://github.com/snoyberg/conduit/blob/master/resourcet/Control/Monad/Trans/Resource/Internal.hs">https://github.com/snoyberg/conduit/blob/master/resourcet/Control/Monad/Trans/Resource/Internal.hs</a>)</p>
  </div>
  <section id="attributes">
@@ -27,7 +27,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1370" target="_blank">ZManaged.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1691" target="_blank">ZManaged.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +119,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1375" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1696" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -162,13 +162,13 @@ node4 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Adds a finalizer to the finalizers associated with this scope. If the finalizers associated with this scope have already been run this finalizer will be run immediately.</p>
-              <p>The finalizer returned from this method will remove the original finalizer from the map and run it.</p>
+              <p>The finalizer returned from this method will remove the original finalizer from the map and run it. When the scope was already closed, the returned finalizer does nothing.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1385" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1707" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -191,17 +191,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Adds a finalizer to the finalizers associated with this scope. If the scope is still open, a <a href="ReleaseMap#Key-0">Key</a> will be returned. This is an opaque identifier that can be used to activate this finalizer and remove it from the map. from the map. If the scope has been closed, the finalizer will be executed immediately (with the <a href="../../Exit">Exit</a> value with which the scope has ended) and no Key will be returned.</p>
+             <p>Adds a finalizer to the finalizers associated with this scope. If the scope is still open, a <a href="ReleaseMap#Key-0">Key</a> will be returned. This is an opaque identifier that can be used to activate this finalizer and remove it from the map. If the scope has been closed, the finalizer will be executed immediately (with the <a href="../../Exit">Exit</a> value with which the scope has ended) and no Key will be returned.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Adds a finalizer to the finalizers associated with this scope. If the scope is still open, a <a href="ReleaseMap#Key-0">Key</a> will be returned. This is an opaque identifier that can be used to activate this finalizer and remove it from the map. from the map. If the scope has been closed, the finalizer will be executed immediately (with the <a href="../../Exit">Exit</a> value with which the scope has ended) and no Key will be returned.</p>
+              <p>Adds a finalizer to the finalizers associated with this scope. If the scope is still open, a <a href="ReleaseMap#Key-0">Key</a> will be returned. This is an opaque identifier that can be used to activate this finalizer and remove it from the map. If the scope has been closed, the finalizer will be executed immediately (with the <a href="../../Exit">Exit</a> value with which the scope has ended) and no Key will be returned.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1395" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1717" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -224,17 +224,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the finalizer associated with this key.</p>
+             <p>Retrieves the finalizer associated with this key. Returns <code>None</code> when the key is not in the map or the scope has been closed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the finalizer associated with this key.</p>
+              <p>Retrieves the finalizer associated with this key. Returns <code>None</code> when the key is not in the map or the scope has been closed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1400" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1723" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -257,17 +257,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the specified finalizer and removes it from the finalizers associated with this scope.</p>
+             <p>Runs the specified finalizer and removes it from the finalizers associated with this scope. The finalizer, wrapped by the functions given to <code>updateAll</code>, receives <code>exit</code>. Does nothing when the key is not in the map or the scope has been closed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the specified finalizer and removes it from the finalizers associated with this scope.</p>
+              <p>Runs the specified finalizer and removes it from the finalizers associated with this scope. The finalizer, wrapped by the functions given to <code>updateAll</code>, receives <code>exit</code>. Does nothing when the key is not in the map or the scope has been closed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1406" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1731" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -295,12 +295,13 @@ node4 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Runs the finalizers associated with this scope using the specified execution strategy. After this action finishes, any finalizers added to this scope will be run immediately.</p>
+              <p>With <code>ExecutionStrategy.Sequential</code> the finalizers run one at a time, in reverse order of insertion, and a finalizer that dies does not stop the ones after it. A second call does nothing.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1413" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1742" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -333,7 +334,7 @@ node4 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1418" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1747" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -356,17 +357,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Replaces the finalizer associated with this key and returns it. If the finalizers associated with this scope have already been run this finalizer will be run immediately.</p>
+             <p>Replaces the finalizer associated with this key and returns the previous one, or <code>None</code> when the key had no finalizer. If the finalizers associated with this scope have already been run, <code>finalizer</code> is run immediately with the exit value of the scope and <code>None</code> is returned.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Replaces the finalizer associated with this key and returns it. If the finalizers associated with this scope have already been run this finalizer will be run immediately.</p>
+              <p>Replaces the finalizer associated with this key and returns the previous one, or <code>None</code> when the key had no finalizer. If the finalizers associated with this scope have already been run, <code>finalizer</code> is run immediately with the exit value of the scope and <code>None</code> is returned.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1425" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1755" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>
@@ -389,17 +390,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the finalizers associated with this scope using the specified function.</p>
+             <p>Updates the finalizers associated with this scope using the specified function. The function is applied when <code>release</code> or <code>releaseAll</code> runs a finalizer, also to finalizers added after this call.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the finalizers associated with this scope using the specified function.</p>
+              <p>Updates the finalizers associated with this scope using the specified function. The function is applied when <code>release</code> or <code>releaseAll</code> runs a finalizer, also to finalizers added after this call.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1431" target="_blank">ZManaged.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L1762" target="_blank">ZManaged.scala</a>
               </dd>
              </dl>
             </div>

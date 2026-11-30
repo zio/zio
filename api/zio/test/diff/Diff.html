@@ -14,17 +14,42 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A type class that compares two values of type <code>A</code> and describes how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+  <p>Smart assertions use it: when <code>assertTrue(actual == expected)</code> fails and a <code>Diff</code> for the compared type is in implicit scope, the failure message shows the difference between <code>expected</code> (the old value) and <code>actual</code> (the new value). It does not show one when the instance is low priority (see <code>isLowPriority</code>), or when the result is a <a href="DiffResult/Different">DiffResult.Different</a> with no custom rendering, as for two single-line <code>String</code>s when either is shorter than 20 characters.</p>
+  <p>The companion object has instances for <code>String</code>, <code>Map</code>, <code>Option</code>, <code>Set</code>, <code>List</code>, <code>Vector</code>, <code>Seq</code>, <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>Array</code>, <code>ArrayBuffer</code> and <code>ListBuffer</code>, and a low-priority instance for <code>AnyVal</code> types such as <code>Int</code> and <code>Double</code>. <code>DeriveDiff</code> from the zio-test-magnolia module derives instances for case classes and sealed traits. A new instance can be built from an existing one with <code>contramap</code>:</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>final case class Celsius(degrees: Double)
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>implicit val celsiusDiff: Diff[Celsius] = Diff[Double].contramap(_.degrees)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val readings = Diff[List[Celsius]].diff(List(Celsius(20.5), Celsius(21.0)), List(Celsius(20.5), Celsius(22.0)))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>// Nested(List,List((Some(0),Identical(20.5)), (Some(1),Different(21.0,22.0,None))))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val changed = readings.hasDiff
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// true
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Diff$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L3" target="_blank">Diff.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L37" target="_blank">Diff.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -110,13 +135,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayBufferDiff-fffff0f1">arrayBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -140,13 +170,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayDiff-fffff0f1">arrayDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -170,13 +205,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#chunkDiff-fffff0f1">chunkDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -200,13 +240,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listBufferDiff-fffff0f1">listBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -230,13 +275,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listDiff-fffff0f1">listDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -260,13 +310,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#mapDiff-fffff472">mapDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -290,13 +345,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#nonEmptyChunk-fffff0f1">nonEmptyChunk</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -320,13 +380,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#optionDiff-fffff0f1">optionDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,13 +415,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#seqDiff-fffff0f1">seqDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -380,13 +450,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#setDiff-fffff0f1">setDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -410,13 +485,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#vectorDiff-fffff0f1">vectorDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -438,13 +518,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares the old value <code>x</code> with the new value <code>y</code> and returns how they differ as a <a href="DiffResult">DiffResult</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L4" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L43" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -476,13 +561,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayBufferDiff-fffff0f1">arrayBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -506,13 +596,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayDiff-fffff0f1">arrayDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -536,13 +631,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#chunkDiff-fffff0f1">chunkDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -566,13 +666,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listBufferDiff-fffff0f1">listBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -596,13 +701,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listDiff-fffff0f1">listDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -626,13 +736,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#mapDiff-fffff472">mapDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -656,13 +771,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#nonEmptyChunk-fffff0f1">nonEmptyChunk</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -686,13 +806,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#optionDiff-fffff0f1">optionDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -716,13 +841,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#seqDiff-fffff0f1">seqDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -746,13 +876,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#setDiff-fffff0f1">setDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -776,13 +911,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#vectorDiff-fffff0f1">vectorDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -804,13 +944,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Diff[B]</code> that maps both values with <code>f</code> and compares the results with this instance. The <a href="DiffResult">DiffResult</a> it returns holds the mapped values, not the <code>B</code> values, and its <code>isLowPriority</code> is <code>false</code> even when this instance's is <code>true</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L6" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L51" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -834,13 +979,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayBufferDiff-fffff0f1">arrayBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -864,13 +1014,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#arrayDiff-fffff0f1">arrayDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -894,13 +1049,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#chunkDiff-fffff0f1">chunkDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -924,13 +1084,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listBufferDiff-fffff0f1">listBufferDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -954,13 +1119,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#listDiff-fffff0f1">listDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -984,13 +1154,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#mapDiff-fffff472">mapDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1014,13 +1189,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#nonEmptyChunk-fffff0f1">nonEmptyChunk</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1044,13 +1224,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#optionDiff-fffff0f1">optionDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1074,13 +1259,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#seqDiff-fffff0f1">seqDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1104,13 +1294,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#setDiff-fffff0f1">setDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1134,13 +1329,18 @@ node3 -> node2;
             Implicitly added by <a href="Diff$#vectorDiff-fffff0f1">vectorDiff</a>
            </div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -1162,13 +1362,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> for a fallback instance that only compares with <code>==</code>, such as <code>Diff.anyDiff</code> and <code>Diff.anyValDiff</code>, and <code>false</code> by default. Smart assertions do not show a difference computed by a low-priority instance.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L9" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L59" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>

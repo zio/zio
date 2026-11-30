@@ -22,17 +22,38 @@
    <li>As a binary semaphore <code>MVar[Unit]</code>, with <code>take</code> and <code>put</code> as <code>wait</code> and <code>signal</code>.</li>
   </ul>
   <p>They were introduced in the paper "Concurrent Haskell" by Simon Peyton Jones, Andrew Gordon and Sigbjorn Finne.</p>
+  <p>The blocking operations are STM transactions that retry until the <code>MVar</code> is in the state they need. Fibers waiting on the same <code>MVar</code> are not guaranteed to be served in the order they started waiting.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val reply: UIO[String] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   box   &amp;lt;- MVar.empty[String]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _     &amp;lt;- box.put("pong").fork
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   value &amp;lt;- box.take
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield value // pong
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/sync/mvar/">MVar</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="MVar$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L21" target="_blank">MVar.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L39" target="_blank">MVar.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,18 +129,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Check whether the <code>MVar</code> is empty.</p>
+             <p>Checks whether the <code>MVar</code> is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Check whether the <code>MVar</code> is empty.</p>
+              <p>Checks whether the <code>MVar</code> is empty.</p>
               <p>Notice that the boolean value returned is just a snapshot of the state of the <code>MVar</code>. By the time you get to react on its result, the <code>MVar</code> may have been filled (or emptied) - so be extremely careful when using this operation. Use <code>tryTake</code> instead if possible.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L31" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L49" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,17 +163,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A slight variation on <code>update</code> that allows a value to be returned (<code>b</code>) in addition to the modified value of the <code>MVar</code>.</p>
+             <p>A slight variation on <code>update</code> that allows a value to be returned (<code>b</code>) in addition to the modified value of the <code>MVar</code>. Waits until the <code>MVar</code> is full.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A slight variation on <code>update</code> that allows a value to be returned (<code>b</code>) in addition to the modified value of the <code>MVar</code>.</p>
+              <p>A slight variation on <code>update</code> that allows a value to be returned (<code>b</code>) in addition to the modified value of the <code>MVar</code>. Waits until the <code>MVar</code> is full.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L38" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L57" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -175,17 +196,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Put a value into an <code>MVar</code>. If the <code>MVar</code> is currently full, <code>put</code> will wait until it becomes empty.</p>
+             <p>Puts a value into an <code>MVar</code>. If the <code>MVar</code> is currently full, <code>put</code> will wait until it becomes empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Put a value into an <code>MVar</code>. If the <code>MVar</code> is currently full, <code>put</code> will wait until it becomes empty.</p>
+              <p>Puts a value into an <code>MVar</code>. If the <code>MVar</code> is currently full, <code>put</code> will wait until it becomes empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L48" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L67" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -208,17 +229,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically read the contents of an <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>read</code> will wait until it is full. <code>read</code> is guaranteed to receive the next <code>put</code>.</p>
+             <p>Atomically reads the contents of an <code>MVar</code>, leaving it full. If the <code>MVar</code> is currently empty, <code>read</code> will wait until it is full. When a <code>take</code> is waiting too, it can empty the <code>MVar</code> first, so <code>read</code> does not always receive the next <code>put</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically read the contents of an <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>read</code> will wait until it is full. <code>read</code> is guaranteed to receive the next <code>put</code>.</p>
+              <p>Atomically reads the contents of an <code>MVar</code>, leaving it full. If the <code>MVar</code> is currently empty, <code>read</code> will wait until it is full. When a <code>take</code> is waiting too, it can empty the <code>MVar</code> first, so <code>read</code> does not always receive the next <code>put</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L56" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L76" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -241,17 +262,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Take a value from an <code>MVar</code>, put a new value into the <code>MVar</code> and return the value taken.</p>
+             <p>Takes a value from an <code>MVar</code>, puts a new value into the <code>MVar</code> and returns the value taken, in one transaction. Waits until the <code>MVar</code> is full.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Take a value from an <code>MVar</code>, put a new value into the <code>MVar</code> and return the value taken.</p>
+              <p>Takes a value from an <code>MVar</code>, puts a new value into the <code>MVar</code> and returns the value taken, in one transaction. Waits until the <code>MVar</code> is full.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L63" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L83" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -274,17 +295,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Return the contents of the <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>take</code> will wait until it is full. After a <code>take</code>, the <code>MVar</code> is left empty.</p>
+             <p>Returns the contents of the <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>take</code> will wait until it is full. After a <code>take</code>, the <code>MVar</code> is left empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Return the contents of the <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>take</code> will wait until it is full. After a <code>take</code>, the <code>MVar</code> is left empty.</p>
+              <p>Returns the contents of the <code>MVar</code>. If the <code>MVar</code> is currently empty, <code>take</code> will wait until it is full. After a <code>take</code>, the <code>MVar</code> is left empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L76" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L97" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -317,7 +338,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L84" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L105" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,7 +371,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L95" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L116" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -383,7 +404,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L103" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L124" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>
@@ -406,17 +427,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Replaces the contents of an <code>MVar</code> with the result of <code>f(a)</code>.</p>
+             <p>Replaces the contents of an <code>MVar</code> with the result of <code>f(a)</code>. Waits until the <code>MVar</code> is full.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Replaces the contents of an <code>MVar</code> with the result of <code>f(a)</code>.</p>
+              <p>Replaces the contents of an <code>MVar</code> with the result of <code>f(a)</code>. Waits until the <code>MVar</code> is full.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/MVar.scala#L115" target="_blank">MVar.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/MVar.scala#L137" target="_blank">MVar.scala</a>
               </dd>
              </dl>
             </div>

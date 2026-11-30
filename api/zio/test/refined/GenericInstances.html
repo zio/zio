@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Instances for the <code>Equal[U]</code> predicate of <code>eu.timepit.refined.generic</code>. On Scala 3, implicit search does not find the implicit instance for a literal <code>U</code> such as <code>Refined[Int, Equal[3]]</code>; on Scala 2 it does.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L27" target="_blank">GenericInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L36" target="_blank">GenericInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Refined[T, Equal[U]]</code> that always produces the value of the witness <code>U</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Refined[T, Equal[U]]</code> that always produces the value of the witness <code>U</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L29" target="_blank">GenericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L42" target="_blank">GenericInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -151,13 +158,18 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Refined[T, Equal[U]]</code>; it wraps <code>equalArbitraryGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Refined[T, Equal[U]]</code>; it wraps <code>equalArbitraryGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L34" target="_blank">GenericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L51" target="_blank">GenericInstances.scala</a>
               </dd>
              </dl>
             </div>

@@ -12,21 +12,21 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>The <code>ZIOTestClassRunner</code> is responsible for running ZIO tests within a test class and reporting their results using the given JUnit 5 <code>EngineExecutionListener</code>.</p>
+  <p>Runs the spec of one ZIO Test spec class and reports its tests to a JUnit Platform <code>EngineExecutionListener</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">descriptor</dt>
    <dd class="body-medium">
-    <p>The ZIO test class JUnit 5 descriptor</p>
+    <p>the descriptor of the spec class</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L37" target="_blank">ZIOTestClassRunner.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L36" target="_blank">ZIOTestClassRunner.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +101,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an effect that runs the spec, reports each test of <code>descriptor</code> to <code>notifier</code> as started and then as finished or, when it is ignored, as skipped with the reason <code>Test skipped</code>, and succeeds with the summary of the run. A failed test finishes with a <a href="TestFailed">TestFailed</a> for a failed assertion or an error that isn't a <code>Throwable</code>, with the <code>Throwable</code> error or the defect when the test fails or dies with one, and with a <code>java.lang.InterruptedException</code> when it is interrupted. Tests that aren't in <code>descriptor</code> (because a filter removed them) don't run and count as ignored in the summary, and suites that aren't in it are left out.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an effect that runs the spec, reports each test of <code>descriptor</code> to <code>notifier</code> as started and then as finished or, when it is ignored, as skipped with the reason <code>Test skipped</code>, and succeeds with the summary of the run. A failed test finishes with a <a href="TestFailed">TestFailed</a> for a failed assertion or an error that isn't a <code>Throwable</code>, with the <code>Throwable</code> error or the defect when the test fails or dies with one, and with a <code>java.lang.InterruptedException</code> when it is interrupted. Tests that aren't in <code>descriptor</code> (because a filter removed them) don't run and count as ignored in the summary, and suites that aren't in it are left out.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L40" target="_blank">ZIOTestClassRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassRunner.scala#L50" target="_blank">ZIOTestClassRunner.scala</a>
               </dd>
              </dl>
             </div>

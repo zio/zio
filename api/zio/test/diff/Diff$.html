@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Summons <a href="Diff">Diff</a> instances, renders differences, and holds the instances of <a href="DiffInstances">DiffInstances</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/zio-test-diff/">Diff</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Diff">trait</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L12" target="_blank">Diff.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L69" target="_blank">Diff.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -120,13 +130,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>diffed</code> to values of type <code>A</code> when a <code>Diff[A]</code> is in implicit scope.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>diffed</code> to values of type <code>A</code> when a <code>Diff[A]</code> is in implicit scope.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L18" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L86" target="_blank">Diff.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -178,13 +193,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the <code>Diff[A]</code> in implicit scope.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the <code>Diff[A]</code> in implicit scope.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L13" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L74" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -206,13 +226,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares <code>oldValue</code> with <code>newValue</code> using the implicit <code>Diff[A]</code> and renders the resulting <a href="DiffResult">DiffResult</a> as a string.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares <code>oldValue</code> with <code>newValue</code> using the implicit <code>Diff[A]</code> and renders the resulting <a href="DiffResult">DiffResult</a> as a string.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L15" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L80" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -242,8 +267,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a low-priority <code>Diff[A]</code> that compares with <code>==</code>: <code>Identical</code> when the values are equal, and <code>Different</code> with no custom rendering otherwise. It is not implicit.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a low-priority <code>Diff[A]</code> that compares with <code>==</code>: <code>Identical</code> when the values are equal, and <code>Different</code> with no custom rendering otherwise. It is not implicit.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -252,7 +282,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L131" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L222" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -274,8 +304,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>Diff[F[A]]</code> that converts both values to a <code>Seq</code> with <code>f</code> and compares the elements at the same index. The result is a <code>Nested</code> labelled <code>name</code> with one field per index, labelled with the index: the elements' diff where both values have an element, <code>Removed</code> for an index only in <code>x</code>, and <code>Added</code> for an index only in <code>y</code>. Elements are paired by position only: an inserted element is not detected as an insertion, and it shifts the pairing of each element after it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>Diff[F[A]]</code> that converts both values to a <code>Seq</code> with <code>f</code> and compares the elements at the same index. The result is a <code>Nested</code> labelled <code>name</code> with one field per index, labelled with the index: the elements' diff where both values have an element, <code>Removed</code> for an index only in <code>x</code>, and <code>Added</code> for an index only in <code>y</code>. Elements are paired by position only: an inserted element is not detected as an insertion, and it shifts the pairing of each element after it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -284,7 +319,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L91" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L158" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -321,13 +356,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>diffed</code> to values of type <code>A</code> when a <code>Diff[A]</code> is in implicit scope.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>diffed</code> to values of type <code>A</code> when a <code>Diff[A]</code> is in implicit scope.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L18" target="_blank">Diff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/diff/Diff.scala#L86" target="_blank">Diff.scala</a>
               </dd>
              </dl>
             </div>
@@ -357,8 +397,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two <code>AnyVal</code> values, such as <code>Int</code>, <code>Double</code> or <code>Boolean</code> values, with <code>==</code>: <code>Identical</code> when they are equal, and <code>Different</code> with no custom rendering otherwise. The instance is low priority (see <code>Diff.isLowPriority</code>), so smart assertions do not show its result.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two <code>AnyVal</code> values, such as <code>Int</code>, <code>Double</code> or <code>Boolean</code> values, with <code>==</code>: <code>Identical</code> when they are equal, and <code>Different</code> with no custom rendering otherwise. The instance is low priority (see <code>Diff.isLowPriority</code>), so smart assertions do not show its result.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -367,7 +412,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L129" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L215" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -389,8 +434,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two <code>ArrayBuffer</code>s index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>ArrayBuffer</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two <code>ArrayBuffer</code>s index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>ArrayBuffer</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -399,7 +449,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L86" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L134" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -421,8 +471,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two arrays index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Array</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two arrays index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Array</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -431,7 +486,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L85" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L128" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -453,8 +508,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two chunks index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Chunk</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two chunks index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Chunk</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -463,7 +523,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L83" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L116" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -485,8 +545,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two <code>ListBuffer</code>s index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>ListBuffer</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two <code>ListBuffer</code>s index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>ListBuffer</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -495,7 +560,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L88" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L141" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -517,8 +582,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two lists index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>List</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two lists index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>List</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -527,7 +597,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L81" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L104" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -549,8 +619,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two maps key by key. The result is a <code>Nested</code> labelled <code>Map</code> with one field per key in either map, labelled with the key's <code>toString</code>: the values' diff for a key in both maps, <code>Removed</code> for a key only in <code>x</code>, and <code>Added</code> for a key only in <code>y</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two maps key by key. The result is a <code>Nested</code> labelled <code>Map</code> with one field per key in either map, labelled with the key's <code>toString</code>: the values' diff for a key in both maps, <code>Removed</code> for a key only in <code>x</code>, and <code>Added</code> for a key only in <code>y</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -559,7 +634,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L55" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L69" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -581,8 +656,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two non-empty chunks index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>NonEmptyChunk</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two non-empty chunks index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>NonEmptyChunk</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -591,7 +671,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L84" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L122" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -613,8 +693,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Diff</code> instance for <code>Nothing</code>, which has no values to compare.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Diff</code> instance for <code>Nothing</code>, which has no values to compare.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -623,7 +708,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L123" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L199" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -645,8 +730,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two options. Two <code>Some</code> values give a <code>Nested</code> labelled <code>Some</code> holding the diff of their contents, a <code>Some</code> against a <code>None</code> (in either order) gives <code>Different</code>, and two <code>None</code> values give <code>Identical</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two options. Two <code>Some</code> values give a <code>Nested</code> labelled <code>Some</code> holding the diff of their contents, a <code>Some</code> against a <code>None</code> (in either order) gives <code>Different</code>, and two <code>None</code> values give <code>Identical</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -655,7 +745,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L73" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L92" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -677,8 +767,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two sequences index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Seq</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two sequences index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Seq</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -687,7 +782,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L89" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L147" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -709,8 +804,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two sets by membership. The result is a <code>Nested</code> labelled <code>Set</code> with an unlabelled <code>Removed</code> for each element only in <code>x</code> and an unlabelled <code>Added</code> for each element only in <code>y</code>. Elements in both sets are left out, and the <code>Diff[A]</code> of the elements is not used.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two sets by membership. The result is a <code>Nested</code> labelled <code>Set</code> with an unlabelled <code>Removed</code> for each element only in <code>x</code> and an unlabelled <code>Added</code> for each element only in <code>y</code>. Elements in both sets are left out, and the <code>Diff[A]</code> of the elements is not used.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -719,7 +819,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L113" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L186" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -742,19 +842,15 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The default String renderer attempts to clever render the resulting diff according to its inputs.</p>
+             <p>Compares two strings, choosing how to diff them from their inputs:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The default String renderer attempts to clever render the resulting diff according to its inputs.</p>
+              <p>Compares two strings, choosing how to diff them from their inputs:</p>
               <ul>
-               <li>Short strings are rendered as: "this" was not equal to "something else"</li>
-               <li>Single line strings are determined (based on word to length ratio) to be either structured word-based sentences or less structured dat.
-                <ul>
-                 <li>Sentence-like strings are diffed per word</li>
-                 <li>Unstructured strings are diffed per character</li>
-                </ul></li>
-               <li>Multi-line strings are diffed per line</li>
+               <li>Equal strings give <code>Identical</code>, and a <code>null</code> against a non-<code>null</code> string gives a <code>Different</code> with no custom rendering.</li>
+               <li>Two single-line strings give a <code>Different</code> with no custom rendering when either is shorter than 20 characters. Otherwise they are diffed word by word when each of them has more than one word (splitting on whitespace) and its length divided by its number of words is less than 12, and character by character otherwise.</li>
+               <li>When either string has more than one line, they are diffed line by line.</li>
               </ul>
              </div>
              <h2 class="h200">Attributes</h2>
@@ -765,7 +861,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L24" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L32" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -787,8 +883,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two vectors index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Vector</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two vectors index by index, as <code>mkSeqDiff</code> does, giving a <code>Nested</code> labelled <code>Vector</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -797,7 +898,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L82" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L110" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>

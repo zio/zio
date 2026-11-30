@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <a href="IntelliJRenderer">IntelliJRenderer</a> instance that ZIO Test uses.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L149" target="_blank">IntelliJRenderer.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L167" target="_blank">IntelliJRenderer.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -130,7 +132,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L132" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L147" target="_blank">IntelliJRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -152,8 +154,20 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders <code>reporterEvent</code> as strings: <code>renderEvent</code> builds the results, and this renderer's output step turns them into text.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders <code>reporterEvent</code> as strings: <code>renderEvent</code> builds the results, and this renderer's output step turns them into text.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">includeCause</dt>
+              <dd class="body-medium">
+               <p>whether the output for a runtime failure includes the rendered cause</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -162,7 +176,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L29" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L51" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -184,8 +198,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>Failed</code> test result for the failed assertion in <code>result</code>. The streaming lines use the last of <code>labels</code>, and the summary lines use the whole label path. With no labels, the streaming lines use a fixed label that names a top-level defect.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>Failed</code> test result for the failed assertion in <code>result</code>. The streaming lines use the last of <code>labels</code>, and the summary lines use the whole label path. With no labels, the streaming lines use a fixed label that names a top-level defect.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -194,7 +213,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L95" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L145" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -216,8 +235,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders the failures in <code>assertionResult</code> as a message, with lines at the offset <code>offset + 1</code> or deeper. For a failed property test it also includes the generated input that made it fail. When rendering throws a <code>Throwable</code> other than a <code>java.lang.VirtualMachineError</code>, that throwable is rendered as a defect instead.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders the failures in <code>assertionResult</code> as a message, with lines at the offset <code>offset + 1</code> or deeper. For a failed property test it also includes the generated input that made it fail. When rendering throws a <code>Throwable</code> other than a <code>java.lang.VirtualMachineError</code>, that throwable is rendered as a defect instead.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -226,7 +250,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L141" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L208" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -248,8 +272,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders <code>cause</code> as a message. Defects of type <a href="../TestTimeoutException">zio.test.TestTimeoutException</a> come first and show only their message; the rest of the cause follows, pretty-printed one level deeper than <code>offset</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders <code>cause</code> as a message. Defects of type <a href="../TestTimeoutException">zio.test.TestTimeoutException</a> come first and show only their message; the rest of the cause follows, pretty-printed one level deeper than <code>offset</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -258,7 +287,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L184" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L264" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -280,8 +309,20 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a <code>Started</code> suite result when a suite with a label starts, a <code>Passed</code> suite result when it ends, one result when a test finishes (with its duration) and one for a runtime failure, and no results for the other events.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a <code>Started</code> suite result when a suite with a label starts, a <code>Passed</code> suite result when it ends, one result when a test finishes (with its duration) and one for a runtime failure, and no results for the other events.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">includeCause</dt>
+              <dd class="body-medium">
+               <p>whether the result for a runtime failure (an error rather than a failed assertion) includes the rendered cause</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -296,7 +337,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L14" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L29" target="_blank">IntelliJRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -318,8 +359,20 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders one <a href="../FailureCase">zio.test.FailureCase</a> and its nested failure cases as lines. The lines of the case itself get the offset <code>offset + 1</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders one <a href="../FailureCase">zio.test.FailureCase</a> and its nested failure cases as lines. The lines of the case itself get the offset <code>offset + 1</code>.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">testLabel</dt>
+              <dd class="body-medium">
+               <p>a label shown with the assertion code, when defined</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -328,7 +381,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L155" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L229" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,8 +403,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a line at <code>offset</code> that shows <code>label</code> in the <code>Error</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a line at <code>offset</code> that shows <code>label</code> in the <code>Error</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -360,7 +418,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L233" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L314" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -382,8 +440,20 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>Failed</code> test result for a test that failed with <code>cause</code>. The streaming lines use the last of <code>labels</code>, and the summary lines use the whole label path. With no labels, the streaming lines use a fixed label that names a top-level defect.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>Failed</code> test result for a test that failed with <code>cause</code>. The streaming lines use the last of <code>labels</code>, and the summary lines use the whole label path. With no labels, the streaming lines use a fixed label that names a top-level defect.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">includeCause</dt>
+              <dd class="body-medium">
+               <p>whether the result includes the rendered cause; when false, it only names the test</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -392,7 +462,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L115" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L175" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -414,8 +484,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an empty string.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an empty string.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -424,7 +499,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L147" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L163" target="_blank">IntelliJRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -446,8 +521,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a result that uses <code>lines</code> as both its streaming lines and its summary lines, with no annotations and no duration.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a result that uses <code>lines</code> as both its streaming lines and its summary lines, with no annotations and no duration.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -456,7 +536,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L255" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L340" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -478,8 +558,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a result with separate streaming lines (<code>lines</code>) and <code>summaryLines</code>, with no annotations and no duration.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a result with separate streaming lines (<code>lines</code>) and <code>summaryLines</code>, with no annotations and no duration.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -488,7 +573,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L264" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L353" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -510,8 +595,25 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders the outcome of one test as a pair of streaming lines and summary lines (see <a href="ExecutionResult">ExecutionResult</a>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders the outcome of one test as a pair of streaming lines and summary lines (see <a href="ExecutionResult">ExecutionResult</a>).</p>
+              <p>Throws a <code>java.util.NoSuchElementException</code> when <code>labels</code> is empty.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">includeCause</dt>
+              <dd class="body-medium">
+               <p>whether the lines for a runtime failure include the rendered cause</p>
+              </dd>
+              <dt class="body-small">labels</dt>
+              <dd class="body-medium">
+               <p>the label path from the outermost suite to the test</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -520,7 +622,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L37" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L81" target="_blank">TestRenderer.scala</a>
               </dd>
              </dl>
             </div>
@@ -550,13 +652,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders the first entry of the source-location trace recorded for a test, which <a href="IntelliJRenderer">IntelliJRenderer</a> gives the IDE as the location of the test. Renders nothing when the recorded trace is empty.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders the first entry of the source-location trace recorded for a test, which <a href="IntelliJRenderer">IntelliJRenderer</a> gives the IDE as the location of the test. Renders nothing when the recorded trace is empty.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L150" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L174" target="_blank">IntelliJRenderer.scala</a>
               </dd>
              </dl>
             </div>

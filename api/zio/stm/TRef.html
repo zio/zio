@@ -15,19 +15,39 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TRef</code> is a purely functional description of a mutable reference that can be modified as part of a transactional effect. The fundamental operations of a <code>TRef</code> are <code>set</code> and <code>get</code>. <code>set</code> transactionally sets the reference to a new value. <code>get</code> gets the current value of the reference.</p>
-  <p>NOTE: While <code>TRef</code> provides the transactional equivalent of a mutable reference, the value inside the <code>TRef</code> should be immutable. For performance reasons <code>TRef</code> is implemented in terms of compare and swap operations rather than synchronization. These operations are not safe for mutable values that do not support concurrent access.</p>
+  <p>A <code>TRef</code> is a mutable reference that is read and changed inside STM transactions. <code>get</code> reads the value, and <code>set</code>, <code>update</code> and <code>modify</code> change it. Other fibers see the changes when the transaction commits; a transaction that fails, dies or retries leaves the <code>TRef</code> unchanged.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val balances: UIO[(Int, Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   from  to.update(_ + 30)).commit
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   both &amp;lt;- from.get.zip(to.get).commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield both
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// (70,30)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+  <p>The value inside a <code>TRef</code> should be immutable. A transaction that fails, dies or retries restores the old value of the <code>TRef</code>, but it does not undo in-place changes to a mutable object (an <code>ArrayBuffer</code>, for example) held in it, and a transaction that runs again makes those changes again.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tref/">TRef</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TRef$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L37" target="_blank">TRef.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L52" target="_blank">TRef.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -117,8 +137,13 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>TRef</code> that holds <code>versioned.value</code>, with the callbacks of the suspended transactions in <code>todo</code>. Kept for binary compatibility only; use <code>TRef.make</code> instead.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>TRef</code> that holds <code>versioned.value</code>, with the callbacks of the suspended transactions in <code>todo</code>. Kept for binary compatibility only; use <code>TRef.make</code> instead.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Deprecated</dt>
@@ -127,7 +152,7 @@ node4 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L43" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L63" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -158,17 +183,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the value of the <code>TRef</code>.</p>
+             <p>Reads the value of the <code>TRef</code>, including changes made earlier in the same transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the value of the <code>TRef</code>.</p>
+              <p>Reads the value of the <code>TRef</code>, including changes made earlier in the same transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L57" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L78" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -191,17 +216,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the value of the <code>TRef</code> and returns the old value.</p>
+             <p>Sets the value of the <code>TRef</code> to <code>a</code> and returns the old value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the value of the <code>TRef</code> and returns the old value.</p>
+              <p>Sets the value of the <code>TRef</code> to <code>a</code> and returns the old value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L63" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L84" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -224,17 +249,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the value of the variable and returns the old value.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it and returns the old value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the value of the variable and returns the old value.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it and returns the old value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L74" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L96" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -257,17 +282,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates some values of the variable but leaves others alone, returning the old value.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise. Returns the old value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates some values of the variable but leaves others alone, returning the old value.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise. Returns the old value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L86" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L108" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -312,7 +337,7 @@ node4 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L52" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L72" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -335,17 +360,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the value of the variable, returning a function of the specified value.</p>
+             <p>Applies <code>f</code> to the value of the <code>TRef</code>, stores the second element of the result as the new value and returns the first element.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the value of the variable, returning a function of the specified value.</p>
+              <p>Applies <code>f</code> to the value of the <code>TRef</code>, stores the second element of the result as the new value and returns the first element.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L93" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L115" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -368,17 +393,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the value of the variable, returning a function of the specified value.</p>
+             <p>Works like <code>modify</code> when <code>f</code> is defined at the value of the <code>TRef</code>. When it is not, leaves the value unchanged and returns <code>default</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the value of the variable, returning a function of the specified value.</p>
+              <p>Works like <code>modify</code> when <code>f</code> is defined at the value of the <code>TRef</code>. When it is not, leaves the value unchanged and returns <code>default</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L105" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L127" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -401,17 +426,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the value of the <code>TRef</code>.</p>
+             <p>Sets the value of the <code>TRef</code> to <code>a</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the value of the <code>TRef</code>.</p>
+              <p>Sets the value of the <code>TRef</code> to <code>a</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L111" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L133" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -455,7 +480,7 @@ node4 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L118" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L140" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -478,17 +503,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the value of the variable.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the value of the variable.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L124" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L146" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -511,17 +536,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the value of the variable and returns the new value.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it and returns the new value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the value of the variable and returns the new value.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it and returns the new value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L134" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L157" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -544,17 +569,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates some values of the variable but leaves others alone.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates some values of the variable but leaves others alone.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L145" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L169" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -577,17 +602,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates some values of the variable but leaves others alone, returning the new value.</p>
+             <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise. Returns the value the <code>TRef</code> holds afterwards.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates some values of the variable but leaves others alone, returning the new value.</p>
+              <p>Replaces the value of the <code>TRef</code> with <code>f</code> applied to it when <code>f</code> is defined at the value, and leaves it unchanged otherwise. Returns the value the <code>TRef</code> holds afterwards.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRef.scala#L152" target="_blank">TRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRef.scala#L177" target="_blank">TRef.scala</a>
               </dd>
              </dl>
             </div>

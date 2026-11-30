@@ -11,13 +11,42 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors and combinators for <code>STM</code> transactions, which need no environment. Each member forwards to the <a href="ZSTM">ZSTM</a> member of the same name. <code>ZSTM</code> also has the members that read the environment (<code>environment</code>, <code>service</code> and others), <code>acquireReleaseWith</code>, <code>collect</code>, <code>interrupt</code> and <code>interruptAs</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def transfer(
+</span><span line-number="4" class=""><span class="tooltip-container"></span> from: TRef[Long],
+</span><span line-number="5" class=""><span class="tooltip-container"></span> to: TRef[Long],
+</span><span line-number="6" class=""><span class="tooltip-container"></span> amount: Long
+</span><span line-number="7" class=""><span class="tooltip-container"></span>): IO[String, Long] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> STM.atomically {
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   for {
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     balance  &amp;lt;- from.get
+</span><span line-number="11" class=""><span class="tooltip-container"></span>     _        &amp;lt;- STM.when(balance &amp;lt; amount)(STM.fail("Not enough money"))
+</span><span line-number="12" class=""><span class="tooltip-container"></span>     _        &amp;lt;- from.update(_ - amount)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>     received &amp;lt;- to.updateAndGet(_ + amount)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   } yield received
+</span><span line-number="15" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/">Software Transactional Memory</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L24" target="_blank">STM.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L52" target="_blank">STM.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -115,7 +144,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L30" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L58" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -151,7 +180,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L37" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L65" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -181,13 +210,13 @@ node3 -> node2;
               <dd class="body-medium">
                <div>
                 <div>
-                 <p>See <a href="ZSTM$#partition-fffff677">zio.stm.ZSTM.partition</a></p>
+                 <p>See <a href="ZSTM$#attempt-6c1">zio.stm.ZSTM.attempt</a></p>
                 </div>
                </div>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L44" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L72" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -223,7 +252,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L51" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L79" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -259,7 +288,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L58" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L86" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -295,7 +324,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L67" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L95" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -331,7 +360,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L74" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L102" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -367,7 +396,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L81" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L109" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -403,7 +432,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L88" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L116" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -439,7 +468,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L95" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L123" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,7 +504,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L102" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L130" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -511,7 +540,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L109" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L137" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -541,13 +570,13 @@ node3 -> node2;
               <dd class="body-medium">
                <div>
                 <div>
-                 <p>See <a href="ZSTM$#done-57f">zio.stm.ZSTM.done</a></p>
+                 <p>See <a href="ZSTM$#exists-ffffff4c">zio.stm.ZSTM.exists</a></p>
                 </div>
                </div>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L116" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L144" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -583,7 +612,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L123" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L151" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -619,7 +648,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L137" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L165" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -655,7 +684,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L146" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L174" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -691,7 +720,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L153" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L181" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -727,7 +756,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L162" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L190" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -763,7 +792,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L169" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L197" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -799,7 +828,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L176" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L204" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -835,7 +864,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L183" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L211" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -871,7 +900,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L190" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L218" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -907,7 +936,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L198" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L226" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -943,7 +972,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L207" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L235" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -979,7 +1008,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L214" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L242" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1015,7 +1044,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L221" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L249" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1051,7 +1080,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L228" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L256" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1087,7 +1116,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L235" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L263" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1123,7 +1152,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L242" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L270" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1159,7 +1188,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L249" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L277" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1195,7 +1224,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L256" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L284" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1231,7 +1260,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L263" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L291" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1267,7 +1296,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L270" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L298" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1303,7 +1332,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L277" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L305" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1339,7 +1368,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L291" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L319" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1375,7 +1404,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L298" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L326" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1411,7 +1440,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L307" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L335" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1447,7 +1476,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L315" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L343" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1483,7 +1512,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L322" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L350" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1519,7 +1548,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L329" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L357" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1555,7 +1584,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L343" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L371" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1591,7 +1620,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L350" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L378" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1627,7 +1656,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L357" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L385" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1663,7 +1692,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L364" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L392" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1699,7 +1728,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L378" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L406" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1735,7 +1764,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L385" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L413" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1771,7 +1800,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L393" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L421" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1807,7 +1836,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L402" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L430" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1843,7 +1872,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L411" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L439" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1879,7 +1908,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L420" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L448" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1915,7 +1944,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L427" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L455" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1951,7 +1980,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L434" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L462" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1987,7 +2016,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L441" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L469" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2031,7 +2060,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L130" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L158" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2067,7 +2096,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L285" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L313" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2103,7 +2132,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L336" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L364" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2139,7 +2168,7 @@ node3 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/STM.scala#L371" target="_blank">STM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/STM.scala#L399" target="_blank">STM.scala</a>
               </dd>
              </dl>
             </div>

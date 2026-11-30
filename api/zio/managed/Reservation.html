@@ -12,15 +12,15 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>Reservation[-R, +E, +A]</code> encapsulates resource acquisition and disposal without specifying when or how that resource might be used.</p>
-  <p>See <a href="ZManaged#reserve-63f">ZManaged#reserve</a> and <span data-unresolved-link="" title="Problem linking ZIO#reserve: Couldn't resolve a member for the given link query">ZIO#reserve</span> for details of usage.</p>
+  <p>A <code>Reservation[-R, +E, +A]</code> pairs the effect that acquires a resource with the function that releases it, without saying when or how the resource is used. <code>release</code> receives the <code>Exit</code> value that the resource is released with.</p>
+  <p><a href="ZManaged#reserve-63f">ZManaged#reserve</a> splits a <code>ZManaged</code> into a <code>Reservation</code>, and <code>ZManaged.fromReservation</code> turns a <code>Reservation</code> back into a <code>ZManaged</code>. The <code>ZManaged</code> built by <code>fromReservation</code> registers <code>release</code> before it runs <code>acquire</code>, so <code>release</code> also runs when <code>acquire</code> fails or is interrupted.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L33" target="_blank">ZManaged.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/managed/shared/src/main/scala/zio/managed/ZManaged.scala#L37" target="_blank">ZManaged.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">

@@ -10,6 +10,15 @@
   <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="render" t="n" class="documentableName ">zio.test.render</a>
  </div>
 </div>
+<div class="cover">
+ <div class="doc">
+  <p>Rendering of test results: the <a href="render/TestRenderer">zio.test.render.TestRenderer</a> implementations, the <a href="render/LogLine$">zio.test.render.LogLine</a> values they build, and helpers that create styled fragments.</p>
+ </div>
+ <section id="attributes">
+  <h2 class="h500">Attributes</h2>
+  <dl class="attributes"></dl>
+ </section>
+</div>
 <section id="members-list">
  <h2 class="h500">Members list</h2>
  <div class="documentableFilter">
@@ -44,8 +53,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <a href="render/ConsoleRenderer">ConsoleRenderer</a> instance that ZIO Test uses.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <a href="render/ConsoleRenderer">ConsoleRenderer</a> instance that ZIO Test uses.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -54,7 +68,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ConsoleRenderer.scala#L235" target="_blank">ConsoleRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ConsoleRenderer.scala#L274" target="_blank">ConsoleRenderer.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -106,8 +120,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="render/TestRenderer">TestRenderer</a> that renders test results as styled text for a terminal. It is the default renderer. The failure details of a run's <a href="Summary">zio.test.Summary</a> are built with its <code>renderForSummary</code>, whichever renderer is selected.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="render/TestRenderer">TestRenderer</a> that renders test results as styled text for a terminal. It is the default renderer. The failure details of a run's <a href="Summary">zio.test.Summary</a> are built with its <code>renderForSummary</code>, whichever renderer is selected.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -116,7 +135,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ConsoleRenderer.scala#L28" target="_blank">ConsoleRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ConsoleRenderer.scala#L34" target="_blank">ConsoleRenderer.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -165,8 +184,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A constructor for <a href="render/ExecutionResult">ExecutionResult</a>, and its <a href="render/ExecutionResult/Status">ExecutionResult.Status</a> and <a href="render/ExecutionResult/ResultType">ExecutionResult.ResultType</a> cases.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A constructor for <a href="render/ExecutionResult">ExecutionResult</a>, and its <a href="render/ExecutionResult/Status">ExecutionResult.Status</a> and <a href="render/ExecutionResult/ResultType">ExecutionResult.ResultType</a> cases.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -175,7 +199,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L68" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L127" target="_blank">ExecutionResult.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -227,8 +251,41 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The output of a <a href="render/TestRenderer">TestRenderer</a> for one suite or test event, before it is turned into text.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The output of a <a href="render/TestRenderer">TestRenderer</a> for one suite or test event, before it is turned into text.</p>
+              <p><code>streamingLines</code> are shown while the tests run, and <code>summaryLines</code> are used for the summary at the end of the run.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">annotations</dt>
+              <dd class="body-medium">
+               <p>the annotations of the test, used for the summary and for the source location</p>
+              </dd>
+              <dt class="body-small">duration</dt>
+              <dd class="body-medium">
+               <p>the run time of the test in milliseconds, when the renderer records it</p>
+              </dd>
+              <dt class="body-small">label</dt>
+              <dd class="body-medium">
+               <p>the label of the test or suite; for a finished test, <a href="render/IntelliJRenderer">IntelliJRenderer</a> stores the test's own label and <a href="render/ConsoleRenderer">ConsoleRenderer</a> the outermost label of its path, and for a runtime failure with a non-empty path both store its last label</p>
+              </dd>
+              <dt class="body-small">offset</dt>
+              <dd class="body-medium">
+               <p>the indentation level, taken from the nesting depth of the test or suite</p>
+              </dd>
+              <dt class="body-small">resultType</dt>
+              <dd class="body-medium">
+               <p>whether the result describes a test, a suite or other output</p>
+              </dd>
+              <dt class="body-small">status</dt>
+              <dd class="body-medium">
+               <p>the state of the test or suite</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -237,7 +294,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L25" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L49" target="_blank">ExecutionResult.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -292,8 +349,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <a href="render/IntelliJRenderer">IntelliJRenderer</a> instance that ZIO Test uses.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <a href="render/IntelliJRenderer">IntelliJRenderer</a> instance that ZIO Test uses.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -302,7 +364,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L149" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L167" target="_blank">IntelliJRenderer.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -354,8 +416,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="render/TestRenderer">TestRenderer</a> that renders test events as messages for the test runner of IntelliJ IDEA, so that the IDE can show the suites and tests of a run. The test runner selects it with the <code>-renderer intellij</code> test argument.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="render/TestRenderer">TestRenderer</a> that renders test events as messages for the test runner of IntelliJ IDEA, so that the IDE can show the suites and tests of a run. The test runner selects it with the <code>-renderer intellij</code> test argument.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -364,7 +431,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L11" target="_blank">IntelliJRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/IntelliJRenderer.scala#L16" target="_blank">IntelliJRenderer.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -413,13 +480,19 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The building blocks of rendered test output: a <a href="render/LogLine/Message">LogLine.Message</a> is a sequence of <a href="render/LogLine/Line">LogLine.Line</a>s, and a line is a sequence of styled <a href="render/LogLine/Fragment">LogLine.Fragment</a>s with an indentation offset.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The building blocks of rendered test output: a <a href="render/LogLine/Message">LogLine.Message</a> is a sequence of <a href="render/LogLine/Line">LogLine.Line</a>s, and a line is a sequence of styled <a href="render/LogLine/Fragment">LogLine.Fragment</a>s with an indentation offset.</p>
+              <p>Renderers such as <a href="render/ConsoleRenderer">ConsoleRenderer</a> turn these values into text.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/LogLine.scala#L22" target="_blank">LogLine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/LogLine.scala#L29" target="_blank">LogLine.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -465,13 +538,20 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Turns the events of a test run into text.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Turns the events of a test run into text.</p>
+              <p>ZIO Test has two implementations: <a href="render/ConsoleRenderer">ConsoleRenderer</a>, the default, which renders styled text for a terminal, and <a href="render/IntelliJRenderer">IntelliJRenderer</a>, which renders messages for the test runner of IntelliJ IDEA. The test runner picks one from the <code>-renderer</code> test argument: <code>intellij</code>, in any letter case, selects <a href="render/IntelliJRenderer">IntelliJRenderer</a>, and any other value or no argument selects <a href="render/ConsoleRenderer">ConsoleRenderer</a>.</p>
+              <p>Rendering has two steps: <code>renderEvent</code> turns a <a href="ExecutionEvent">zio.test.ExecutionEvent</a> into <a href="render/ExecutionResult">ExecutionResult</a>s built from <a href="render/LogLine$">LogLine</a> values, and <code>render</code> runs <code>renderEvent</code> and turns its results into strings.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L28" target="_blank">TestRenderer.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/TestRenderer.scala#L42" target="_blank">TestRenderer.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -541,13 +621,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Ansi</code> style with <code>ansiColor</code>, wrapping the <code>Default</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Ansi</code> style with <code>ansiColor</code>, wrapping the <code>Default</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L34" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L67" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -569,13 +654,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Bold</code> style, wrapping the <code>Default</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Bold</code> style, wrapping the <code>Default</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L32" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L55" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -597,13 +687,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Detail</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Detail</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L29" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L43" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -625,13 +720,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Dimmed</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Dimmed</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L31" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L49" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -653,13 +753,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Error</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Error</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L26" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L34" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -681,13 +786,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Default</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Default</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L30" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L46" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -709,13 +819,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Info</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Info</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L25" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L31" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -737,13 +852,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Primary</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Primary</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L28" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L40" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -765,13 +885,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Underlined</code> style, wrapping the <code>Default</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Underlined</code> style, wrapping the <code>Default</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L33" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L61" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -793,13 +918,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a fragment with <code>s</code> in the <code>Warning</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a fragment with <code>s</code> in the <code>Warning</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L27" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L37" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -821,13 +951,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>i</code> to the offset of <code>line</code>; the same as <code>line.withOffset(i)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>i</code> to the offset of <code>line</code>; the same as <code>line.withOffset(i)</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L37" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L73" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -857,13 +992,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A fragment that holds a single space in the <code>Default</code> style.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A fragment that holds a single space in the <code>Default</code> style.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/package.scala#L35" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/package.scala#L70" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -878,4 +1018,4 @@
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#members-list">Members list</a><ul><li><a href="#Type-members">Type members</a><ul><li><a href="#Classlikes">Classlikes</a></li></ul></li><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Type-members">Type members</a><ul><li><a href="#Classlikes">Classlikes</a></li></ul></li><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

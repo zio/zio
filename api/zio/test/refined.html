@@ -63,13 +63,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for refined values whose predicate is <code>A Or B</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for refined values whose predicate is <code>A Or B</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L27" target="_blank">BooleanInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L34" target="_blank">BooleanInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -118,13 +123,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for the <code>Char</code> predicates of <code>eu.timepit.refined.char</code>: <code>Digit</code>, <code>Letter</code>, <code>LowerCase</code>, <code>UpperCase</code> and <code>Whitespace</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for the <code>Char</code> predicates of <code>eu.timepit.refined.char</code>: <code>Digit</code>, <code>Letter</code>, <code>LowerCase</code>, <code>UpperCase</code> and <code>Whitespace</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CharInstances.scala#L26" target="_blank">CharInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CharInstances.scala#L34" target="_blank">CharInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -173,13 +183,19 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for refined <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>List</code> and <code>Vector</code> values: the <code>NonEmpty</code> predicate and the <code>Size[P]</code> predicate.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for refined <code>Chunk</code>, <code>NonEmptyChunk</code>, <code>List</code> and <code>Vector</code> values: the <code>NonEmpty</code> predicate and the <code>Size[P]</code> predicate.</p>
+              <p>The <code>Size[P]</code> instances draw the collection size from the generator of <code>Int Refined P</code>, so a size generator without a small upper bound, such as the one for <code>Greater[N]</code> (up to <code>Int.MaxValue</code>), gives very large collections.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L28" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L40" target="_blank">CollectionInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -228,13 +244,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for the <code>Equal[U]</code> predicate of <code>eu.timepit.refined.generic</code>. On Scala 3, implicit search does not find the implicit instance for a literal <code>U</code> such as <code>Refined[Int, Equal[3]]</code>; on Scala 2 it does.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for the <code>Equal[U]</code> predicate of <code>eu.timepit.refined.generic</code>. On Scala 3, implicit search does not find the implicit instance for a literal <code>U</code> such as <code>Refined[Int, Equal[3]]</code>; on Scala 2 it does.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L27" target="_blank">GenericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L36" target="_blank">GenericInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -283,13 +304,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for the <code>Greater[N]</code> and <code>Less[N]</code> predicates of <code>eu.timepit.refined.numeric</code> on <code>Int</code>, <code>Long</code>, <code>Short</code>, <code>Byte</code> and <code>Double</code>. <code>N</code> is the literal type that <code>WitnessAs</code> reads as the bound. On Scala 3, implicit search does not find these instances for a literal <code>N</code> such as <code>Int Refined Greater[5]</code>; on Scala 2 it does.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for the <code>Greater[N]</code> and <code>Less[N]</code> predicates of <code>eu.timepit.refined.numeric</code> on <code>Int</code>, <code>Long</code>, <code>Short</code>, <code>Byte</code> and <code>Double</code>. <code>N</code> is the literal type that <code>WitnessAs</code> reads as the bound. On Scala 3, implicit search does not find these instances for a literal <code>N</code> such as <code>Int Refined Greater[5]</code>; on Scala 2 it does.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L27" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L38" target="_blank">NumericInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -338,13 +364,19 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances for the <code>EndsWith[S]</code>, <code>StartsWith[S]</code> and <code>Uuid</code> predicates of <code>eu.timepit.refined.string</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances for the <code>EndsWith[S]</code>, <code>StartsWith[S]</code> and <code>Uuid</code> predicates of <code>eu.timepit.refined.string</code>.</p>
+              <p>For <code>EndsWith[S]</code> and for <code>StartsWith[S]</code> there are three implicit <code>DeriveGen</code> members (plain, <code>1</code> and <code>N</code>) with the same result type, so on Scala 2 an implicit search for <code>DeriveGen[Refined[String, EndsWith[S]]]</code> or <code>DeriveGen[Refined[String, StartsWith[S]]]</code> with all of them in scope, for example through <code>import zio.test.refined.all._</code>, reports an ambiguous implicit. On Scala 3, implicit search finds none of them for a literal <code>S</code> such as <code>StartsWith["ab"]</code>. Call the <code>*Gen</code> members to pick one.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/StringInstances.scala#L27" target="_blank">StringInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/StringInstances.scala#L43" target="_blank">StringInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -393,13 +425,34 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the implicit <code>DeriveGen</code> instances of this module into scope. <code>import zio.test.refined.all._</code> lets <code>DeriveGen</code> derive generators for refined types such as <code>Int Refined Greater[N]</code>, <code>Char Refined Digit</code>, <code>List[A] Refined NonEmpty</code>, <code>Refined[T, A Or B]</code>, <code>Refined[T, Equal[U]]</code> and the aliases of <code>eu.timepit.refined.types</code> (for example <code>PosInt</code>, <code>NonEmptyString</code>, <code>Month</code> and <code>MD5</code>). The <code>*Gen</code> members (for example <code>intGreaterThanGen</code>) return plain <code>Gen</code> values, and the implicit members wrap them as <code>DeriveGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the implicit <code>DeriveGen</code> instances of this module into scope. <code>import zio.test.refined.all._</code> lets <code>DeriveGen</code> derive generators for refined types such as <code>Int Refined Greater[N]</code>, <code>Char Refined Digit</code>, <code>List[A] Refined NonEmpty</code>, <code>Refined[T, A Or B]</code>, <code>Refined[T, Equal[U]]</code> and the aliases of <code>eu.timepit.refined.types</code> (for example <code>PosInt</code>, <code>NonEmptyString</code>, <code>Month</code> and <code>MD5</code>). The <code>*Gen</code> members (for example <code>intGreaterThanGen</code>) return plain <code>Gen</code> values, and the implicit members wrap them as <code>DeriveGen</code>.</p>
+              <p>For <code>String Refined StartsWith[S]</code> and <code>String Refined EndsWith[S]</code> this import makes the implicit search ambiguous on Scala 2 and finds no instance on Scala 3; call a <code>*Gen</code> member such as <code>startsWithStringGen</code> instead.</p>
+              <p>On Scala 3, implicit search does not find the instances whose bound is a literal type, such as <code>Int Refined Greater[5]</code>, <code>Refined[Int, Equal[3]]</code> and <code>FiniteString[5]</code>; the aliases with fixed predicates, such as <code>PosInt</code>, <code>NonEmptyString</code> and <code>Month</code>, work on Scala 2 and Scala 3.</p>
+              <p>The generators build the refined value with <code>Refined.unsafeApply</code>, so the predicate is not checked. The documentation of each member gives the range or shape it produces.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import eu.timepit.refined.types.numeric.PosInt
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.test.magnolia.DeriveGen
+</span><span line-number="4" class=""><span class="tooltip-container"></span>import zio.test.refined.all._
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val spec: Spec[Any, Nothing] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> test("a PosInt is positive") {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   check(DeriveGen[PosInt])(n =&gt; assertTrue(n.value &gt; 0))
+</span><span line-number="9" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/all.scala#L21" target="_blank">all.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/all.scala#L55" target="_blank">all.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -484,13 +537,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>BooleanInstances</code> into scope: <code>import zio.test.refined.boolean._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>BooleanInstances</code> into scope: <code>import zio.test.refined.boolean._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L25" target="_blank">BooleanInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/BooleanInstances.scala#L29" target="_blank">BooleanInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -539,13 +597,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>CharInstances</code> into scope: <code>import zio.test.refined.char._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>CharInstances</code> into scope: <code>import zio.test.refined.char._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CharInstances.scala#L24" target="_blank">CharInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CharInstances.scala#L28" target="_blank">CharInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -594,13 +657,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>CollectionInstances</code> into scope: <code>import zio.test.refined.collection._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>CollectionInstances</code> into scope: <code>import zio.test.refined.collection._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L26" target="_blank">CollectionInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/CollectionInstances.scala#L30" target="_blank">CollectionInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -649,13 +717,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>GenericInstances</code> into scope: <code>import zio.test.refined.generic._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>GenericInstances</code> into scope: <code>import zio.test.refined.generic._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L25" target="_blank">GenericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/GenericInstances.scala#L29" target="_blank">GenericInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -704,13 +777,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>NumericInstances</code> into scope: <code>import zio.test.refined.numeric._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>NumericInstances</code> into scope: <code>import zio.test.refined.numeric._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L25" target="_blank">NumericInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/NumericInstances.scala#L29" target="_blank">NumericInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -759,13 +837,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Brings the instances of <code>StringInstances</code> into scope: <code>import zio.test.refined.string._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Brings the instances of <code>StringInstances</code> into scope: <code>import zio.test.refined.string._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/StringInstances.scala#L25" target="_blank">StringInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/StringInstances.scala#L29" target="_blank">StringInstances.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

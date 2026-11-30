@@ -12,14 +12,37 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TestRunner[R, E]</code> encapsulates all the logic necessary to run specs that require an environment <code>R</code> and may fail with an error <code>E</code>. Test runners require a test executor, a runtime configuration, and a reporter.</p>
+  <p>A <code>TestRunner[R, E]</code> encapsulates all the logic necessary to run specs that require an environment <code>R</code> and may fail with an error <code>E</code>. A test runner needs only a <a href="TestExecutor">TestExecutor</a>, which provides each test with its environment and reports the results; the runner adds the timing of the whole run. <code>defaultTestRunner</code> is a runner for specs that need only the <code>TestEnvironment</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.{test, _}
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val spec: Spec[TestEnvironment, Any] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> suite("arithmetic")(
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   test("addition")(assertTrue(1 + 1 == 2)),
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   test("multiplication")(assertTrue(2 * 3 == 6))
+</span><span line-number="8" class=""><span class="tooltip-container"></span> )
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val summary: UIO[Summary] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> defaultTestRunner.run("example.ArithmeticSpec", spec)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/running-tests/">Running Tests</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRunner.scala#L30" target="_blank">TestRunner.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRunner.scala#L50" target="_blank">TestRunner.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -121,13 +144,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Methods that run a spec outside of a ZIO effect, on <code>runtime</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Methods that run a spec outside of a ZIO effect, on <code>runtime</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRunner.scala#L46" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRunner.scala#L76" target="_blank">TestRunner.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -180,17 +208,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the spec, producing the execution results.</p>
+             <p>Runs the spec, producing the execution results. The returned <code>Summary</code> counts the passed, failed and ignored tests, and its duration is measured with the live clock. <code>fullyQualifiedName</code> names the spec in the execution events, and <code>defExec</code> is the execution strategy for suites that do not set their own.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the spec, producing the execution results.</p>
+              <p>Runs the spec, producing the execution results. The returned <code>Summary</code> counts the passed, failed and ignored tests, and its duration is measured with the live clock. <code>fullyQualifiedName</code> names the spec in the execution events, and <code>defExec</code> is the execution strategy for suites that do not set their own.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRunner.scala#L37" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRunner.scala#L64" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,13 +312,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The runtime that the <code>unsafe</code> methods run the spec on, <code>Runtime.default</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The runtime that the <code>unsafe</code> methods run the spec on, <code>Runtime.default</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRunner.scala#L32" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRunner.scala#L55" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -312,13 +345,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs specs outside of a ZIO effect. Each method requires an implicit <code>Unsafe</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs specs outside of a ZIO effect. Each method requires an implicit <code>Unsafe</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestRunner.scala#L52" target="_blank">TestRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestRunner.scala#L101" target="_blank">TestRunner.scala</a>
               </dd>
              </dl>
             </div>

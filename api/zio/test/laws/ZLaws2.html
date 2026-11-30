@@ -14,17 +14,65 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p><code>ZLaws2[CapsBoth, CapsLeft, CapsRight, R]</code> represents a set of laws about a pair of types <code>A</code> and <code>B</code>: <code>CapsBoth[A, B]</code> is a capability relating the two types (for example an equivalence between them), and <code>CapsLeft</code> and <code>CapsRight</code> are the capabilities required of <code>A</code> and <code>B</code>. Laws are run by providing a generator for each type, and can be combined using <code>+</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.UIO
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>trait Equal[-A] {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> def equal(a1: A, a2: A): Boolean
+</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>final case class Equivalence[A, B](to: A =&gt; B, from: B =&gt; A)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val leftIdentity: Laws2.Law1Left[Equivalence, Equal, Equal] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> new Laws2.Law1Left[Equivalence, Equal, Equal]("leftIdentity") {
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   def apply[A: Equal, B: Equal](a1: A)(implicit eqv: Equivalence[A, B]): TestResult =
+</span><span line-number="13" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[A]].equal(eqv.from(eqv.to(a1)), a1))
+</span><span line-number="14" class=""><span class="tooltip-container"></span> }
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val rightIdentity: Laws2.Law1Right[Equivalence, Equal, Equal] =
+</span><span line-number="17" class=""><span class="tooltip-container"></span> new Laws2.Law1Right[Equivalence, Equal, Equal]("rightIdentity") {
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   def apply[A: Equal, B: Equal](b1: B)(implicit eqv: Equivalence[A, B]): TestResult =
+</span><span line-number="19" class=""><span class="tooltip-container"></span>     assertTrue(implicitly[Equal[B]].equal(eqv.to(eqv.from(b1)), b1))
+</span><span line-number="20" class=""><span class="tooltip-container"></span> }
+</span><span line-number="21" class=""><span class="tooltip-container"></span>
+</span><span line-number="22" class=""><span class="tooltip-container"></span>val equivalenceLaws: Laws2[Equivalence, Equal, Equal] = leftIdentity + rightIdentity
+</span><span line-number="23" class=""><span class="tooltip-container"></span>
+</span><span line-number="24" class=""><span class="tooltip-container"></span>implicit val charsEqual: Equal[List[Char]] = new Equal[List[Char]] {
+</span><span line-number="25" class=""><span class="tooltip-container"></span> def equal(a1: List[Char], a2: List[Char]): Boolean = a1 == a2
+</span><span line-number="26" class=""><span class="tooltip-container"></span>}
+</span><span line-number="27" class=""><span class="tooltip-container"></span>implicit val stringEqual: Equal[String] = new Equal[String] {
+</span><span line-number="28" class=""><span class="tooltip-container"></span> def equal(a1: String, a2: String): Boolean = a1 == a2
+</span><span line-number="29" class=""><span class="tooltip-container"></span>}
+</span><span line-number="30" class=""><span class="tooltip-container"></span>implicit val charsString: Equivalence[List[Char], String] =
+</span><span line-number="31" class=""><span class="tooltip-container"></span> Equivalence(_.mkString, _.toList)
+</span><span line-number="32" class=""><span class="tooltip-container"></span>
+</span><span line-number="33" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] =
+</span><span line-number="34" class=""><span class="tooltip-container"></span> equivalenceLaws.run(Gen.listOf(Gen.char), Gen.string)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZLaws2$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L23" target="_blank">ZLaws2.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L70" target="_blank">ZLaws2.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -124,13 +172,19 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Test that pairs of values drawn from <code>left</code> and <code>right</code> satisfy the laws, given the <code>CapsBoth[A, B]</code> instance that relates the two types.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Test that pairs of values drawn from <code>left</code> and <code>right</code> satisfy the laws, given the <code>CapsBoth[A, B]</code> instance that relates the two types.</p>
+              <p>The constructors in <code>ZLaws2</code> implement it with <code>check</code>, which draws a value from each generator for each sample (200 samples by default) and stops a law at its first failing sample. The effect itself does not fail; a failed law gives a failed <code>TestResult</code> labelled with the law's name.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L25" target="_blank">ZLaws2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L81" target="_blank">ZLaws2.scala</a>
               </dd>
              </dl>
             </div>
@@ -160,13 +214,19 @@ node5 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combine these laws with the specified laws to produce a set of laws that require both sets of laws to be satisfied.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combine these laws with the specified laws to produce a set of laws that require both sets of laws to be satisfied.</p>
+              <p><code>run</code> on the result runs these laws, then <code>that</code>, and joins the two results with <code>&amp;&amp;</code>. The laws of <code>that</code> still run when these laws fail.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L30" target="_blank">ZLaws2.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/laws/ZLaws2.scala#L93" target="_blank">ZLaws2.scala</a>
               </dd>
              </dl>
             </div>

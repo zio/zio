@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The default implementation of <a href="../Annotations">Annotations</a>, which keeps the annotation map in <code>ref</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Annotations.scala#L39" target="_blank">Annotations.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Annotations.scala#L80" target="_blank">Annotations.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -117,13 +119,18 @@ node0 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines <code>value</code> with the current value of the annotation <code>key</code> in this service's map, using the annotation's <code>combine</code> function.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines <code>value</code> with the current value of the annotation <code>key</code> in this service's map, using the annotation's <code>combine</code> function.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Annotations.scala#L40" target="_blank">Annotations.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Annotations.scala#L86" target="_blank">Annotations.scala</a>
               </dd>
              </dl>
             </div>
@@ -145,13 +152,18 @@ node0 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the current value of the annotation <code>key</code> in this service's map, or its initial value when nothing has been added to it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the current value of the annotation <code>key</code> in this service's map, or its initial value when nothing has been added to it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Annotations.scala#L42" target="_blank">Annotations.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Annotations.scala#L93" target="_blank">Annotations.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,13 +185,18 @@ node0 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the fibers that ZIO Test has recorded for the current test in the <code>TestAnnotation.fibers</code> annotation, without the calling fiber. The set is empty when no fibers are recorded.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the fibers that ZIO Test has recorded for the current test in the <code>TestAnnotation.fibers</code> annotation, without the calling fiber. The set is empty when no fibers are recorded.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Annotations.scala#L48" target="_blank">Annotations.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Annotations.scala#L111" target="_blank">Annotations.scala</a>
               </dd>
              </dl>
             </div>
@@ -201,13 +218,18 @@ node0 -> node5;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an effect that runs <code>zio</code> and, when it finishes, adds this service's current annotation map to the annotations of its result, whether it succeeds or fails. Values of the same annotation are combined.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an effect that runs <code>zio</code> and, when it finishes, adds this service's current annotation map to the annotations of its result, whether it succeeds or fails. Values of the same annotation are combined.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Annotations.scala#L44" target="_blank">Annotations.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Annotations.scala#L101" target="_blank">Annotations.scala</a>
               </dd>
              </dl>
             </div>

@@ -17,18 +17,38 @@
  <div class="doc">
   <p>A synchronization aid that allows a set of fibers to all wait for each other to reach a common barrier point.</p>
   <p>CyclicBarriers are useful in programs involving a fixed sized party of fibers that must occasionally wait for each other. The barrier is called cyclic because it can be re-used after the waiting fibers are released.</p>
-  <p>A CyclicBarrier supports an optional action command that is run once per barrier point, after the last fiber in the party arrives, but before any fibers are released. This barrier action is useful for updating shared-state before any of the parties continue.</p>
+  <p>A CyclicBarrier supports an optional action command that is run once per barrier point, after the last fiber in the party arrives, but before any fibers are released. This barrier action is useful for updating shared-state before any of the parties continue. A fiber that calls <code>await</code> while the action is still running joins the cycle that is finishing and is released with it.</p>
+  <p>When a waiting party is interrupted, the barrier breaks: the other waiting parties fail with <code>()</code>, and later calls to <code>await</code> fail with <code>()</code> until <code>reset</code> is called. If the barrier breaks while the barrier action is running, the cycle that runs it clears the broken state when it finishes.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val tickets: UIO[List[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   barrier  barrier.await)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                .orElseSucceed(Nil)
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield arrived.sorted // List(0, 1, 2)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/sync/cyclicbarrier/">CyclicBarrier</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="CyclicBarrier$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L19" target="_blank">CyclicBarrier.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L41" target="_blank">CyclicBarrier.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,17 +124,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Queries if this barrier is in a broken state.</p>
+             <p>Queries if this barrier is in a broken state. It becomes <code>true</code> when a waiting party is interrupted, and <code>false</code> again after <code>reset</code> or when a cycle whose barrier action was running finishes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Queries if this barrier is in a broken state.</p>
+              <p>Queries if this barrier is in a broken state. It becomes <code>true</code> when a waiting party is interrupted, and <code>false</code> again after <code>reset</code> or when a cycle whose barrier action was running finishes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L90" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L121" target="_blank">CyclicBarrier.scala</a>
               </dd>
              </dl>
             </div>
@@ -142,12 +162,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Resets the barrier to its initial state. Breaks any waiting party.</p>
+              <p>The waiting parties fail with <code>()</code>. Afterwards the barrier is not broken and no party is waiting.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L98" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L139" target="_blank">CyclicBarrier.scala</a>
               </dd>
              </dl>
             </div>
@@ -170,17 +191,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The number of parties currently waiting at the barrier.</p>
+             <p>The number of parties currently waiting at the barrier. After a waiting party is interrupted, it still counts the parties that were waiting when the barrier broke, until <code>reset</code> or until a cycle whose barrier action was running finishes.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The number of parties currently waiting at the barrier.</p>
+              <p>The number of parties currently waiting at the barrier. After a waiting party is interrupted, it still counts the parties that were waiting when the barrier broke, until <code>reset</code> or until a cycle whose barrier action was running finishes.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L94" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L130" target="_blank">CyclicBarrier.scala</a>
               </dd>
              </dl>
             </div>
@@ -216,12 +237,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>Waits until all parties have invoked await on this barrier. Fails if the barrier is broken.</p>
+              <p>Returns the number of parties that had still to arrive when this one did: <code>parties - 1</code> for the first party of a cycle and <code>0</code> for the last. Fails with <code>()</code> when the barrier is already broken, and when it breaks while waiting (because of <code>reset</code> or the interruption of another waiting party).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L63" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L90" target="_blank">CyclicBarrier.scala</a>
               </dd>
              </dl>
             </div>
@@ -249,7 +271,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L21" target="_blank">CyclicBarrier.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/concurrent/src/main/scala/zio/concurrent/CyclicBarrier.scala#L43" target="_blank">CyclicBarrier.scala</a>
               </dd>
              </dl>
             </div>

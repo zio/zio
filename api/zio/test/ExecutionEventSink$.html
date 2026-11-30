@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors and accessors for <a href="ExecutionEventSink">ExecutionEventSink</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L10" target="_blank">ExecutionEventSink.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L26" target="_blank">ExecutionEventSink.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a sink that adds each event to its summary and then passes it to <code>testOutput</code> for printing.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a sink that adds each event to its summary and then passes it to <code>testOutput</code> for printing.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L17" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L44" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -136,13 +143,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the summary of the <code>ExecutionEventSink</code> in the environment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the summary of the <code>ExecutionEventSink</code> in the environment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L11" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L31" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -164,13 +176,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A sink that prints the events to <code>console</code> with <code>eventRenderer</code>. On the JVM and Scala Native it also writes the test results as JSON to <code>target/test-reports-zio/output.json</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A sink that prints the events to <code>console</code> with <code>eventRenderer</code>. On the JVM and Scala Native it also writes the test results as JSON to <code>target/test-reports-zio/output.json</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L30" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L62" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -192,13 +209,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A sink that prints the events to <code>console</code> with <code>eventRenderer</code>. On the JVM and Scala Native it also writes the test results as JSON to <code>test-reports-zio/output.json</code> under the <code>reportsParent</code> directory.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A sink that prints the events to <code>console</code> with <code>eventRenderer</code>. On the JVM and Scala Native it also writes the test results as JSON to <code>test-reports-zio/output.json</code> under the <code>reportsParent</code> directory.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L33" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L70" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -220,13 +242,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sends <code>event</code> to the <code>ExecutionEventSink</code> in the environment.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sends <code>event</code> to the <code>ExecutionEventSink</code> in the environment.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L14" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L37" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -256,13 +283,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A sink that prints the events through the <code>TestOutput</code> in the environment. The sbt test runner uses it with a <code>TestOutput</code> shared by the specs of a run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A sink that prints the events through the <code>TestOutput</code> in the environment. The sbt test runner uses it with a <code>TestOutput</code> shared by the specs of a run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L44" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L86" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,13 +316,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A sink that ignores every event. Its summary is always <code>Summary.empty</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A sink that ignores every event. Its summary is always <code>Summary.empty</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L47" target="_blank">ExecutionEventSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/ExecutionEventSink.scala#L92" target="_blank">ExecutionEventSink.scala</a>
               </dd>
              </dl>
             </div>

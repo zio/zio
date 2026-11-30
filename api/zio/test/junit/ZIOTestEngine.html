@@ -12,14 +12,15 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A JUnit platform test engine implementation designed for running ZIO tests.</p>
+  <p>A JUnit Platform test engine that discovers and runs ZIO Test specs; its id is <code>zio</code>. It is registered as a <code>TestEngine</code> service, so build tools that run tests on the JUnit Platform, such as Maven Surefire, find it when <code>zio-test-junit-engine</code> is on the test class path. Specs need no annotation.</p>
+  <p>Discovery finds the spec classes (see <a href="ZIOTestClassSelectorResolver">ZIOTestClassSelectorResolver</a>) in the selected classes, packages, modules and class path roots, such as <code>object MySpec extends ZIOSpecDefault</code>. Each spec becomes a container, each suite a nested container and each test a test, and the ZIO Test tags of a test become its JUnit tags (a tag must be a valid JUnit tag name, for example without spaces), so tag filters (for example Surefire's <code>groups</code>) select tests by tag.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L36" target="_blank">ZIOTestEngine.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L47" target="_blank">ZIOTestEngine.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -100,8 +101,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns an engine descriptor named <code>ZIO EngineDescriptor</code> with a <a href="ZIOTestClassDescriptor">ZIOTestClassDescriptor</a> for each spec class that <code>discoveryRequest</code> selects. Creating a class descriptor runs the effects that build the suites of its spec. When the <code>bootstrap</code> layer of the spec fails, when one of these effects dies, or when one that isn't inside another suite fails, the selector is reported as failed; a suite whose effect fails inside another suite is left out.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns an engine descriptor named <code>ZIO EngineDescriptor</code> with a <a href="ZIOTestClassDescriptor">ZIOTestClassDescriptor</a> for each spec class that <code>discoveryRequest</code> selects. Creating a class descriptor runs the effects that build the suites of its spec. When the <code>bootstrap</code> layer of the spec fails, when one of these effects dies, or when one that isn't inside another suite fails, the selector is reported as failed; a suite whose effect fails inside another suite is left out.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -112,7 +118,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L45" target="_blank">ZIOTestEngine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L66" target="_blank">ZIOTestEngine.scala</a>
               </dd>
              </dl>
             </div>
@@ -134,8 +140,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs the spec classes of <code>request</code> one after another with <a href="ZIOTestClassRunner">ZIOTestClassRunner</a>, and reports each class as successful when its run ends, whatever the results of its tests, which are reported one by one. Descriptors that aren't spec classes don't run and aren't reported; a warning is logged for each. When the run of a class fails, this method throws and the remaining classes don't run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs the spec classes of <code>request</code> one after another with <a href="ZIOTestClassRunner">ZIOTestClassRunner</a>, and reports each class as successful when its run ends, whatever the results of its tests, which are reported one by one. Descriptors that aren't spec classes don't run and aren't reported; a warning is logged for each. When the run of a class fails, this method throws and the remaining classes don't run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -146,7 +157,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L51" target="_blank">ZIOTestEngine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L80" target="_blank">ZIOTestEngine.scala</a>
               </dd>
              </dl>
             </div>
@@ -168,8 +179,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>zio</code>, the id of this engine.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>zio</code>, the id of this engine.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -180,7 +196,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L38" target="_blank">ZIOTestEngine.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestEngine.scala#L50" target="_blank">ZIOTestEngine.scala</a>
               </dd>
              </dl>
             </div>

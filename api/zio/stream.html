@@ -83,7 +83,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/jvm/target/scala-3.3.9/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/jvm/target/scala-3.3.9/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -147,8 +147,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="stream/SubscriptionRef">SubscriptionRef</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="stream/SubscriptionRef">SubscriptionRef</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -157,7 +162,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L35" target="_blank">SubscriptionRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L69" target="_blank">SubscriptionRef.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -204,21 +209,48 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>SubscriptionRef[A]</code> is a <code>Ref</code> that can be subscribed to in order to receive the current value as well as all changes to the value.</p>
+             <p>A <code>SubscriptionRef[A]</code> is a <code>Ref.Synchronized</code> that can be subscribed to in order to receive the current value as well as all changes to the value. Use it for shared state that one or more observers react to.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>SubscriptionRef[A]</code> is a <code>Ref</code> that can be subscribed to in order to receive the current value as well as all changes to the value.</p>
+              <p>A <code>SubscriptionRef[A]</code> is a <code>Ref.Synchronized</code> that can be subscribed to in order to receive the current value as well as all changes to the value. Use it for shared state that one or more observers react to.</p>
+              <p>Read and update it with the usual <code>Ref</code> operations (<code>get</code>, <code>set</code>, <code>update</code>, <code>modify</code>, <code>updateZIO</code>, ...). Each run of <code>changes</code> emits the value current when the run starts, followed by the value written by every later update, in order. Every update publishes the value it writes, even when it equals the previous value; an update whose effect fails publishes nothing.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[Chunk[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ref      started.succeed(()))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                .take(3)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>                .runCollect
+</span><span line-number="8" class=""><span class="tooltip-container"></span>                .fork
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   _       &amp;lt;- started.await
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   _       &amp;lt;- ref.set(1)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   _       &amp;lt;- ref.update(_ + 1)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   values  &amp;lt;- fiber.join
+</span><span line-number="13" class=""><span class="tooltip-container"></span> } yield values
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// program succeeds with Chunk(0, 1, 2)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/subscription-ref/">SubscriptionRef</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/SubscriptionRef$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L26" target="_blank">SubscriptionRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L56" target="_blank">SubscriptionRef.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -265,11 +297,28 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>Take[E, A]</code> represents a single <code>take</code> from a queue modeling a stream of values. A <code>Take</code> may be a failure cause <code>Cause[E]</code>, an chunk value <code>A</code> or an end-of-stream marker.</p>
+             <p>A <code>Take[E, A]</code> is one signal of a stream, as it travels through a queue: a chunk of values (<code>Take.chunk</code>, <code>Take.single</code>), a failure (<code>Take.fail</code>, <code>Take.failCause</code>, <code>Take.die</code>) or the end-of-stream marker (<code>Take.end</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>Take[E, A]</code> represents a single <code>take</code> from a queue modeling a stream of values. A <code>Take</code> may be a failure cause <code>Cause[E]</code>, an chunk value <code>A</code> or an end-of-stream marker.</p>
+              <p>A <code>Take[E, A]</code> is one signal of a stream, as it travels through a queue: a chunk of values (<code>Take.chunk</code>, <code>Take.single</code>), a failure (<code>Take.fail</code>, <code>Take.failCause</code>, <code>Take.die</code>) or the end-of-stream marker (<code>Take.end</code>).</p>
+              <p>It wraps an <code>Exit[Option[E], Chunk[A]]</code>: a success holds the chunk, a failure with <code>Some(e)</code> is an error, and a failure with <code>None</code> is the end of the stream. <code>ZStream#runIntoQueue</code> and <code>ZStream#toQueue</code> write a stream into a queue as takes, ending with <code>Take.end</code>; <code>ZStream.fromQueue</code> followed by <code>ZStream#flattenTake</code> turns such a queue back into a stream. Inspect a single take with <code>fold</code>, <code>foldZIO</code>, <code>isSuccess</code>, <code>isFailure</code> and <code>isDone</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val takes: List[Take[String, Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> List(Take.chunk(Chunk(1, 2)), Take.single(3), Take.end)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val program: ZIO[Any, String, Chunk[Int]] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   queue  &amp;lt;- Queue.unbounded[Take[String, Int]]
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   _      &amp;lt;- queue.offerAll(takes)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   result &amp;lt;- ZStream.fromQueue(queue).flattenTake.runCollect
+</span><span line-number="11" class=""><span class="tooltip-container"></span> } yield result
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// program succeeds with Chunk(1, 2, 3)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -279,7 +328,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L27" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L49" target="_blank">Take.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -325,8 +374,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="stream/Take">Take</a>: chunks (<code>chunk</code>, <code>single</code>), failures (<code>fail</code>, <code>failCause</code>, <code>die</code>, <code>dieMessage</code>), the end-of-stream marker (<code>end</code>), and conversions from an <code>Exit</code> or the result of an effect.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="stream/Take">Take</a>: chunks (<code>chunk</code>, <code>single</code>), failures (<code>fail</code>, <code>failCause</code>, <code>die</code>, <code>dieMessage</code>), the end-of-stream marker (<code>end</code>), and conversions from an <code>Exit</code> or the result of an effect.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -335,7 +389,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/Take.scala#L87" target="_blank">Take.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/Take.scala#L120" target="_blank">Take.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -381,8 +435,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stream/ZChannel">ZChannel</a> values, and the types that configure how channels are merged (<a href="stream/ZChannel/MergeDecision">ZChannel.MergeDecision</a> and <a href="stream/ZChannel/MergeStrategy">ZChannel.MergeStrategy</a>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stream/ZChannel">ZChannel</a> values, and the types that configure how channels are merged (<a href="stream/ZChannel/MergeDecision">ZChannel.MergeDecision</a> and <a href="stream/ZChannel/MergeStrategy">ZChannel.MergeStrategy</a>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -391,7 +450,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1582" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L1674" target="_blank">ZChannel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -456,16 +515,41 @@
                <li>Sequencing. The terminal value of one channel can be used to create another channel, and both the first channel and the function that makes the second channel can be composed into a channel.</li>
                <li>Concating. The output of one channel can be used to create other channels, which are all concatenated together. The first channel and the function that makes the other channels can be composed into a channel.</li>
               </ul>
+              <p>This example pipes three elements into a channel that reads each element and writes it doubled:</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>lazy val doubler: ZChannel[Any, String, Int, Any, String, Int, Any] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZChannel.readWith(
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   (n: Int) =&gt; ZChannel.write(n * 2) *&gt; doubler,
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   (err: String) =&gt; ZChannel.fail(err),
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   (done: Any) =&gt; ZChannel.succeed(done)
+</span><span line-number="8" class=""><span class="tooltip-container"></span> )
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val result: IO[String, (Chunk[Int], Any)] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> (ZChannel.writeAll(1, 2, 3) &gt;&gt;&gt; doubler).runCollect
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// (Chunk(2,4,6),())
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zchannel/">ZChannel</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZChannel$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L36" target="_blank">ZChannel.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZChannel.scala#L57" target="_blank">ZChannel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -511,8 +595,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stream/ZPipeline">ZPipeline</a>: from functions and effects (<code>map</code>, <code>mapZIO</code>, <code>filter</code>), from a sink, channel, push function or stream transformation (<code>fromSink</code>, <code>fromChannel</code>, <code>fromPush</code>, <code>fromFunction</code>), text decoders, encoders and line splitting (<code>utf8Decode</code>, <code>utf8Encode</code>, <code>splitLines</code>), and pipelines that mirror methods of <a href="stream/ZStream">ZStream</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stream/ZPipeline">ZPipeline</a>: from functions and effects (<code>map</code>, <code>mapZIO</code>, <code>filter</code>), from a sink, channel, push function or stream transformation (<code>fromSink</code>, <code>fromChannel</code>, <code>fromPush</code>, <code>fromFunction</code>), text decoders, encoders and line splitting (<code>utf8Decode</code>, <code>utf8Encode</code>, <code>splitLines</code>), and pipelines that mirror methods of <a href="stream/ZStream">ZStream</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -521,7 +610,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L693" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L753" target="_blank">ZPipeline.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -579,19 +668,40 @@
 </span></code></pre>
                <div class="buttons"></div>
               </div>
-              <p>This encoding of a pipeline with a type alias is not used because it does not infer well. In its place, this trait captures the polymorphism inherent to many pipelines, which can therefore be more flexible about the environment and error types of the streams they transform.</p>
+              <p>This encoding of a pipeline with a type alias is not used because it does not infer well. In its place, this class captures the polymorphism inherent to many pipelines, which can therefore be more flexible about the environment and error types of the streams they transform.</p>
               <p>There is no fundamental requirement for pipelines to exist, because everything pipelines do can be done directly on a stream. However, because pipelines separate the stream transformation from the source stream itself, it becomes possible to abstract over stream transformations at the level of values, creating, storing, and passing around reusable transformation pipelines that can be applied to many different streams.</p>
-              <p>The most common way to create a pipeline is to convert a sink into a pipeline (in general, transforming elements of a stream requires the power of a sink). However, the companion object has lots of other pipeline constructors based on the methods of stream.</p>
+              <p>A pipeline wraps a <a href="stream/ZChannel">ZChannel</a> (see <code>toChannel</code>). The companion object builds pipelines from functions (<code>map</code>, <code>mapZIO</code>, <code>filter</code>), from a sink (<code>fromSink</code>), from a channel (<code>fromChannel</code>), from a push function (<code>fromPush</code>) or from a stream transformation (<code>fromFunction</code>), and has many constructors that mirror methods of <a href="stream/ZStream">ZStream</a>. Pipelines compose with <code>&gt;&gt;&gt;</code> and are applied to a stream with <code>ZStream#via</code> or <code>apply</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import java.nio.charset.CharacterCodingException
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val lines: ZPipeline[Any, CharacterCodingException, Byte, String] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZPipeline.utf8Decode &gt;&gt;&gt; ZPipeline.splitLines
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val result: IO[CharacterCodingException, Chunk[String]] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ZStream.fromChunk(Chunk.fromArray("one\r\ntwo\n".getBytes("UTF-8"))).via(lines).runCollect
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(one,two)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zpipeline/">ZPipeline</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZPipeline$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L59" target="_blank">ZPipeline.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZPipeline.scala#L76" target="_blank">ZPipeline.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -637,8 +747,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="stream/ZSink">ZSink</a>: sinks that collect (<code>collectAll</code>, <code>take</code>, <code>head</code>, <code>last</code>), fold (<code>foldLeft</code>, <code>fold</code>), count and sum (<code>count</code>, <code>sum</code>), run an effect per element (<code>foreach</code>), or are built from an effect or a value (<code>fromZIO</code>, <code>succeed</code>, <code>fail</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="stream/ZSink">ZSink</a>: sinks that collect (<code>collectAll</code>, <code>take</code>, <code>head</code>, <code>last</code>), fold (<code>foldLeft</code>, <code>fold</code>), count and sum (<code>count</code>, <code>sum</code>), run an effect per element (<code>foreach</code>), or are built from an effect or a value (<code>fromZIO</code>, <code>succeed</code>, <code>fail</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -647,7 +762,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L683" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L742" target="_blank">ZSink.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -693,17 +808,40 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZSink[R, E, In, L, Z]</code> consumes elements of type <code>In</code> from a stream and produces a result of type <code>Z</code>. It needs an environment <code>R</code>, may fail with an error <code>E</code>, and can hand back the elements it read but did not use as leftovers of type <code>L</code>. Run a stream into a sink with <code>ZStream#run</code>, or apply a sink repeatedly to a stream with <code>ZStream#transduce</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZSink[R, E, In, L, Z]</code> consumes elements of type <code>In</code> from a stream and produces a result of type <code>Z</code>. It needs an environment <code>R</code>, may fail with an error <code>E</code>, and can hand back the elements it read but did not use as leftovers of type <code>L</code>. Run a stream into a sink with <code>ZStream#run</code>, or apply a sink repeatedly to a stream with <code>ZStream#transduce</code>.</p>
+              <p>A sink stops reading once it has its result. Sinks compose in sequence (<code>zip</code>, <code>flatMap</code>: the next sink first receives the leftovers of the previous one) and in parallel (<code>zipPar</code>, <code>race</code>).</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val firstTwoAndSum: UIO[(Chunk[Int], Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZStream(3, 1, 4, 1, 5).run(ZSink.take[Int](2).zip(ZSink.sum[Int]))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// (Chunk(3,1),10)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zsink/">ZSink</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZSink$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L29" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L51" target="_blank">ZSink.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -749,17 +887,53 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors of <a href="stream/ZStream">ZStream</a> values, and the types they use.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors of <a href="stream/ZStream">ZStream</a> values, and the types they use.</p>
+              <p>The main entry points:</p>
+              <ul>
+               <li>from values and collections: <code>apply</code>, <code>succeed</code>, <code>fromIterable</code>, <code>fromChunk</code>, <code>fromChunks</code>, <code>range</code></li>
+               <li>from effects: <code>fromZIO</code>, <code>fromZIOOption</code>, <code>repeatZIO</code>, <code>unwrap</code></li>
+               <li>from queues and hubs: <code>fromQueue</code>, <code>fromHub</code>, <code>fromTQueue</code></li>
+               <li>by unfolding a state: <code>iterate</code>, <code>unfold</code>, <code>unfoldZIO</code>, <code>paginate</code>, <code>paginateZIO</code></li>
+               <li>over time: <code>tick</code>, <code>fromSchedule</code>, <code>repeatWithSchedule</code></li>
+               <li>from resources: <code>acquireReleaseWith</code>, <code>scoped</code>, <code>unwrapScoped</code></li>
+               <li>from callbacks: <code>async</code>, <code>asyncZIO</code>, <code>asyncScoped</code></li>
+               <li>from any supported input: <code>from</code>, which picks the constructor from the type of its argument</li>
+               <li>from several streams: <code>concatAll</code>, <code>mergeAll</code></li>
+              </ul>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val numbers: ZStream[Any, Nothing, Int] = ZStream(1, 2, 3)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val squares: ZStream[Any, Nothing, Int] = ZStream.range(1, 4).map(n =&gt; n * n)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val all: ZIO[Any, Nothing, Chunk[Int]] = (numbers ++ squares).runCollect
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// Chunk(1, 2, 3, 1, 4, 9)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zstream/creating-zio-streams/">Creating ZIO Streams</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZStream">class</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L4074" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L4701" target="_blank">ZStream.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -805,17 +979,47 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZStream[R, E, A]</code> describes a program that, when run, emits zero or more values of type <code>A</code>, needs an environment of type <code>R</code>, and may fail with an error of type <code>E</code>. A stream is lazy: creating it runs nothing. It is pull-based: the consumer pulls values, and the stream produces them in chunks (<code>Chunk[A]</code>), so most operators process a whole chunk at a time.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZStream[R, E, A]</code> describes a program that, when run, emits zero or more values of type <code>A</code>, needs an environment of type <code>R</code>, and may fail with an error of type <code>E</code>. A stream is lazy: creating it runs nothing. It is pull-based: the consumer pulls values, and the stream produces them in chunks (<code>Chunk[A]</code>), so most operators process a whole chunk at a time.</p>
+              <p>Run a stream with <code>run</code> and a <a href="stream/ZSink">ZSink</a>, or with one of the shortcuts such as <code>runCollect</code>, <code>runForeach</code> or <code>runDrain</code>. Each of them returns a <a href="ZIO">ZIO</a> effect.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val numbers: ZStream[Any, Nothing, Int] = ZStream.range(1, 11)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val evenSquares: ZStream[Any, Nothing, Int] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> numbers.filter(_ % 2 == 0).map(n =&gt; n * n)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val collected: ZIO[Any, Nothing, Chunk[Int]] = evenSquares.runCollect
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(4, 16, 36, 64, 100)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val total: ZIO[Any, Nothing, Int] = evenSquares.run(ZSink.sum[Int])
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// 220
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zstream/">ZStream</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZStream$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L31" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L60" target="_blank">ZStream.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -861,17 +1065,42 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ZStreamAspect</code> transforms a stream into a stream with the same environment, error and element types. Apply one with <code>stream @@ aspect</code>. The type parameters bound the environment (<code>LowerR</code>, <code>UpperR</code>), error (<code>LowerE</code>, <code>UpperE</code>) and element (<code>LowerA</code>, <code>UpperA</code>) types of the streams that the aspect accepts.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ZStreamAspect</code> transforms a stream into a stream with the same environment, error and element types. Apply one with <code>stream @@ aspect</code>. The type parameters bound the environment (<code>LowerR</code>, <code>UpperR</code>), error (<code>LowerE</code>, <code>UpperE</code>) and element (<code>LowerA</code>, <code>UpperA</code>) types of the streams that the aspect accepts.</p>
+              <p>The companion object has aspects that rechunk a stream (<code>rechunk</code>) and that add log annotations (<code>annotated</code>) or metric tags (<code>tagged</code>) while it runs. Compose aspects with <code>@@</code>, <code>&gt;&gt;&gt;</code> or <code>andThen</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val stream: ZStream[Any, Nothing, Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZStream.range(1, 8) @@ ZStreamAspect.rechunk(3)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val chunkSizes: UIO[Chunk[Int]] = stream.chunks.map(_.size).runCollect
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// chunkSizes succeeds with Chunk(3, 3, 1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/stream/zstream/">ZStream</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="stream/ZStreamAspect$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L7" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L31" target="_blank">ZStreamAspect.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -917,8 +1146,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Predefined aspects: <code>annotated</code>, <code>rechunk</code> and <code>tagged</code>. Each accepts streams of any environment, error and element type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Predefined aspects: <code>annotated</code>, <code>rechunk</code> and <code>tagged</code>. Each accepts streams of any environment, error and element type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -927,7 +1161,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L59" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L101" target="_blank">ZStreamAspect.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -987,7 +1221,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/package.scala#L26" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/package.scala#L26" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1015,7 +1249,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/package.scala#L22" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/package.scala#L22" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1043,7 +1277,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/package.scala#L24" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/package.scala#L24" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

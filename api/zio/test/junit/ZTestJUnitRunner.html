@@ -12,14 +12,38 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Custom JUnit 4 runner for ZIO Test Specs. Any instance of <a href="../ZIOSpecAbstract">zio.test.ZIOSpecAbstract</a>, that is a class (JUnit won't run objects), if annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> can be run by IDEs and build tools that support JUnit. Your spec can also extend <a href="JUnitRunnableSpec">JUnitRunnableSpec</a> to inherit the annotation. In order to expose the structure of the test to JUnit (and the external tools), <code>getDescription</code> has to execute Suite level effects. This means that these effects will be executed twice (first in <code>getDescription</code> and then in <code>run</code>). Scala.JS is not supported, as JUnit TestFramework for SBT under Scala.JS doesn't support custom runners.</p>
+  <p>A JUnit 4 runner for ZIO Test specs. A spec class that extends <code>zio.test.ZIOSpecAbstract</code> (such as <code>ZIOSpecDefault</code>) and is annotated with <code>@RunWith(classOf[ZTestJUnitRunner])</code> runs in IDEs and build tools that run JUnit 4 tests, such as Maven and Gradle. A spec class can also extend <a href="JUnitRunnableSpec">JUnitRunnableSpec</a>, which carries the annotation.</p>
+  <p>The runner creates the spec with its public no-argument constructor, so the spec must be a class: a Scala object can't be run this way.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import org.junit.runner.RunWith
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>@RunWith(classOf[ZTestJUnitRunner])
+</span><span line-number="5" class=""><span class="tooltip-container"></span>class AdditionSpec extends ZIOSpecDefault {
+</span><span line-number="6" class=""><span class="tooltip-container"></span> def spec = suite("AdditionSpec")(
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   test("adds two numbers")(assertTrue(1 + 1 == 2))
+</span><span line-number="8" class=""><span class="tooltip-container"></span> )
+</span><span line-number="9" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+  <p>To show the structure of the spec to JUnit, <code>getDescription</code> runs the effects that build suites (for example, a suite built from a ZIO effect). <code>run</code> runs these effects again, so they run twice.</p>
+  <p>The module is available on the JVM only.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/junit-integration/">JUnit Integration</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L44" target="_blank">ZTestJUnitRunner.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L63" target="_blank">ZTestJUnitRunner.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -111,8 +135,13 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sets the filter that selects the tests to describe and run: each label of the spec is passed to <code>filter</code> as a test description whose class is the spec class and whose method name is the label, and a test is kept when its label or the label of an enclosing suite is accepted. When the filter accepts no label, a spec with no part built by an effect is kept whole, and a spec with such a part (for example a suite built from an effect, or a <code>provideShared</code> layer) keeps no test.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sets the filter that selects the tests to describe and run: each label of the spec is passed to <code>filter</code> as a test description whose class is the spec class and whose method name is the label, and a test is kept when its label or the label of an enclosing suite is accepted. When the filter accepts no label, a spec with no part built by an effect is kept whole, and a spec with such a part (for example a suite built from an effect, or a <code>provideShared</code> layer) keeps no test.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -123,7 +152,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L195" target="_blank">ZTestJUnitRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L242" target="_blank">ZTestJUnitRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -145,8 +174,14 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs the spec and reports each test to <code>notifier</code> only when the test ends: a passed test as started and finished, a failed test as started, failed and finished (the failure of a test that dies has the defect as its cause), and an ignored test as ignored.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs the spec and reports each test to <code>notifier</code> only when the test ends: a passed test as started and finished, a failed test as started, failed and finished (the failure of a test that dies has the defect as its cause), and an ignored test as ignored.</p>
+              <p>The spec runs with the live environment, the test environment and its <code>bootstrap</code> layer. Tests that the filter (see <code>filter</code>) removes don't run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -157,7 +192,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L92" target="_blank">ZTestJUnitRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L130" target="_blank">ZTestJUnitRunner.scala</a>
               </dd>
              </dl>
             </div>
@@ -223,13 +258,19 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the JUnit description of the spec: a suite named after the spec class, with a child suite for each suite of the spec and a child test for each test, whose method name is the test label.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the JUnit description of the spec: a suite named after the spec class, with a child suite for each suite of the spec and a child test for each test, whose method name is the test label.</p>
+              <p>It is computed the first time it is used, with the live environment, the test environment and the <code>bootstrap</code> layer of the spec, and it runs the effects that build suites. Tests that the filter (see <code>filter</code>) removed before that first use are left out.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L56" target="_blank">ZTestJUnitRunner.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit/src/main/scala/zio/test/junit/ZTestJUnitRunner.scala#L85" target="_blank">ZTestJUnitRunner.scala</a>
               </dd>
              </dl>
             </div>

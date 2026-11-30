@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The built-in assertions. Import <code>zio.test.Assertion._</code> to use them without the <code>Assertion.</code> prefix.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/assertions/built-in-assertions/">Built-in Assertions</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Assertion">class</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L47" target="_blank">Assertion.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L117" target="_blank">Assertion.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,8 +136,13 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors and cases of <code>Arguments</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors and cases of <code>Arguments</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -136,7 +151,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L989" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1170" target="_blank">Assertion.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -188,8 +203,13 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An argument of a built-in assertion (a value, a type or a nested assertion), kept so that <code>render</code> can show how the assertion was built.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An argument of a built-in assertion (a value, a type or a nested assertion), kept so that <code>render</code> can show how the assertion was built.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -198,7 +218,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L979" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1156" target="_blank">Assertion.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -282,7 +302,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -319,7 +339,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -357,17 +377,23 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a given numeric value to match a value with some tolerance.</p>
+             <p>Makes a new assertion that requires a numeric value to be within <code>tolerance</code> of <code>reference</code>, both bounds included: the value must be at least <code>reference - tolerance</code> and at most <code>reference + tolerance</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a given numeric value to match a value with some tolerance.</p>
+              <p>Makes a new assertion that requires a numeric value to be within <code>tolerance</code> of <code>reference</code>, both bounds included: the value must be at least <code>reference - tolerance</code> and at most <code>reference + tolerance</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.3, 0.0001))
+</span><span line-number="2" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L139" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L232" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -390,17 +416,25 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new <code>Assertion</code> from a function.</p>
+             <p>Makes a new assertion named <code>name</code> from a predicate: it succeeds when <code>run</code> returns <code>true</code> for the value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new <code>Assertion</code> from a function.</p>
+              <p>Makes a new assertion named <code>name</code> from a predicate: it succeeds when <code>run</code> returns <code>true</code> for the value.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val isEven: Assertion[Int] = Assertion.assertion[Int]("isEven")(_ % 2 == 0)
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: TestResult = assert(4)(isEven)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L89" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L167" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -422,13 +456,18 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes a new assertion named <code>name</code> that extracts a value with <code>get</code> and checks it with <code>assertion</code>. It fails when <code>get</code> returns <code>None</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes a new assertion named <code>name</code> that extracts a value with <code>get</code> and checks it with <code>assertion</code>. It fails when <code>get</code> returns <code>None</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L101" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L183" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -451,17 +490,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable contain the specified element. See <a href="Assertion$#exists-fffff8d9">Assertion.exists</a> if you want to require an Iterable to contain an element satisfying an assertion.</p>
+             <p>Makes a new assertion that requires an Iterable to contain the specified element, compared with <code>==</code>. See <a href="Assertion$#exists-fffff8d9">Assertion.exists</a> to require an element that satisfies an assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable contain the specified element. See <a href="Assertion$#exists-fffff8d9">Assertion.exists</a> if you want to require an Iterable to contain an element satisfying an assertion.</p>
+              <p>Makes a new assertion that requires an Iterable to contain the specified element, compared with <code>==</code>. See <a href="Assertion$#exists-fffff8d9">Assertion.exists</a> to require an element that satisfies an assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L151" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L244" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -484,17 +523,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a <code>Cause</code> contain the specified cause.</p>
+             <p>Makes a new assertion that requires a <code>Cause</code> to contain the specified cause.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a <code>Cause</code> contain the specified cause.</p>
+              <p>Makes a new assertion that requires a <code>Cause</code> to contain the specified cause.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L159" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L253" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -517,17 +556,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a substring to be present.</p>
+             <p>Makes a new assertion that requires a string to contain <code>element</code> as a substring.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a substring to be present.</p>
+              <p>Makes a new assertion that requires a string to contain <code>element</code> as a substring.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L167" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L262" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -550,17 +589,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to die.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a defect that satisfies <code>assertion</code>. When the cause holds several defects, the first one is checked; a cause that also holds a typed failure still satisfies it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to die.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a defect that satisfies <code>assertion</code>. When the cause holds several defects, the first one is checked; a cause that also holds a typed failure still satisfies it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L175" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L273" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -583,17 +622,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to die with an instance of given type (or its subtype).</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a defect, the first of which is of type <code>E</code> (or a subtype). The typed error of the <code>Exit</code> does not matter.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to die with an instance of given type (or its subtype).</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a defect, the first of which is of type <code>E</code> (or a subtype). The typed error of the <code>Exit</code> does not matter.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L184" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L283" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -616,17 +655,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a given string to end with the specified suffix.</p>
+             <p>Makes a new assertion that requires a sequence to end with the specified suffix.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a given string to end with the specified suffix.</p>
+              <p>Makes a new assertion that requires a sequence to end with the specified suffix.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L191" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L290" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -649,17 +688,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a given string to end with the specified suffix.</p>
+             <p>Makes a new assertion that requires a string to end with the specified suffix.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a given string to end with the specified suffix.</p>
+              <p>Makes a new assertion that requires a string to end with the specified suffix.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L200" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L299" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -682,17 +721,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a given string to equal another ignoring case.</p>
+             <p>Makes a new assertion that requires a string to equal <code>other</code>, ignoring case.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a given string to equal another ignoring case.</p>
+              <p>Makes a new assertion that requires a string to equal <code>other</code>, ignoring case.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L209" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L308" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -715,17 +754,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable contain an element satisfying the given assertion. See <a href="Assertion$#contains-fffffbd8">Assertion.contains</a> if you only need an Iterable to contain a given element.</p>
+             <p>Makes a new assertion that requires an Iterable to contain an element satisfying the given assertion; an empty Iterable fails. See <a href="Assertion$#contains-fffffbd8">Assertion.contains</a> if you only need an Iterable to contain a given element.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable contain an element satisfying the given assertion. See <a href="Assertion$#contains-fffffbd8">Assertion.contains</a> if you only need an Iterable to contain a given element.</p>
+              <p>Makes a new assertion that requires an Iterable to contain an element satisfying the given assertion; an empty Iterable fails. See <a href="Assertion$#contains-fffffbd8">Assertion.contains</a> if you only need an Iterable to contain a given element.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L546" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L671" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -748,17 +787,27 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to fail.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a typed error that satisfies <code>assertion</code>. When the cause holds several typed errors, the first one is checked; a cause that also holds a defect still satisfies it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to fail.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a typed error that satisfies <code>assertion</code>. When the cause holds several typed errors, the first one is checked; a cause that also holds a defect still satisfies it.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val effect: IO[String, Int] = ZIO.fail("not found")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val result: UIO[TestResult] = assertZIO(effect.exit)(fails(equalTo("not found")))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L569" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L706" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -781,17 +830,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to fail with a cause that meets the specified assertion.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause satisfies <code>assertion</code>. Any failure qualifies: typed errors, defects and interruptions.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to fail with a cause that meets the specified assertion.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause satisfies <code>assertion</code>. Any failure qualifies: typed errors, defects and interruptions.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L585" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L724" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -814,17 +863,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the expression to fail with an instance of given type (or its subtype).</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a typed error, the first of which is of type <code>E</code> (or a subtype). A cause that also holds a defect still satisfies it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the expression to fail with an instance of given type (or its subtype).</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains a typed error, the first of which is of type <code>E</code> (or a subtype). A cause that also holds a defect still satisfies it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L578" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L716" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -847,17 +896,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable contain only elements satisfying the given assertion.</p>
+             <p>Makes a new assertion that requires every element of an Iterable to satisfy the given assertion. An empty Iterable succeeds.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable contain only elements satisfying the given assertion.</p>
+              <p>Makes a new assertion that requires every element of an Iterable to satisfy the given assertion. An empty Iterable succeeds.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L594" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L733" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -879,13 +928,18 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes a new assertion that requires a sequence to have an element at index <code>pos</code> that satisfies <code>assertion</code>. It fails when <code>pos</code> is negative or not less than the size of the sequence.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes a new assertion that requires a sequence to have an element at index <code>pos</code> that satisfies <code>assertion</code>. It fails when <code>pos</code> is negative or not less than the size of the sequence.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L129" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L216" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -918,7 +972,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L651" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L791" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -941,17 +995,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable contain at most one of the specified elements.</p>
+             <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code>, duplicates included, to have at most one element.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable contain at most one of the specified elements.</p>
+              <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code>, duplicates included, to have at most one element.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L658" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L798" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -974,13 +1028,20 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that focuses in on a field in a case class.</p>
+             <p>Makes a new assertion that extracts a field with <code>proj</code> and checks it with <code>assertion</code>. <code>name</code> is the field name shown in the failure report.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that focuses in on a field in a case class.</p>
+              <p>Makes a new assertion that extracts a field with <code>proj</code> and checks it with <code>assertion</code>. <code>name</code> is the field name shown in the failure report.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>hasField("age", _.age, within(0, 10))
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class User(name: String, age: Int)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val adult: Assertion[User] = hasField("age", (_: User).age, isGreaterThanEqualTo(18))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val result: TestResult = assert(User("Ann", 26))(adult)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// result.isSuccess == true
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -989,7 +1050,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L229" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L336" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1012,17 +1073,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable to contain the first element satisfying the given assertion.</p>
+             <p>Makes a new assertion that requires the first element of an Iterable to satisfy the given assertion. An empty Iterable fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable to contain the first element satisfying the given assertion.</p>
+              <p>Makes a new assertion that requires the first element of an Iterable to satisfy the given assertion. An empty Iterable fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L665" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L805" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1045,17 +1106,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the intersection of two Iterables satisfy the given assertion.</p>
+             <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code> to satisfy the given assertion. The intersection keeps duplicates, as <code>Seq#intersect</code> does.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the intersection of two Iterables satisfy the given assertion.</p>
+              <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code> to satisfy the given assertion. The intersection keeps duplicates, as <code>Seq#intersect</code> does.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L640" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L780" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1078,17 +1139,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Map to have the specified key with value satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires a Map to have the specified key with value satisfying the specified assertion. The value is looked up with <code>Map#apply</code>, so a map with a default value (<code>withDefaultValue</code>) satisfies it for a missing key too.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Map to have the specified key with value satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires a Map to have the specified key with value satisfying the specified assertion. The value is looked up with <code>Map#apply</code>, so a map with a default value (<code>withDefaultValue</code>) satisfies it for a missing key too.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L699" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L841" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1111,17 +1172,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Map to have the specified key.</p>
+             <p>Makes a new assertion that requires a Map to have the specified key. The key is looked up with <code>Map#apply</code>, so a map with a default value (<code>withDefaultValue</code>) satisfies it for a missing key too.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Map to have the specified key.</p>
+              <p>Makes a new assertion that requires a Map to have the specified key. The key is looked up with <code>Map#apply</code>, so a map with a default value (<code>withDefaultValue</code>) satisfies it for a missing key too.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L709" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L853" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1144,17 +1205,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Map have keys satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires the keys of a Map to satisfy the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Map have keys satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires the keys of a Map to satisfy the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L716" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L860" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1177,17 +1238,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable to contain the last element satisfying the given assertion.</p>
+             <p>Makes a new assertion that requires the last element of an Iterable to satisfy the given assertion. An empty Iterable fails.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable to contain the last element satisfying the given assertion.</p>
+              <p>Makes a new assertion that requires the last element of an Iterable to satisfy the given assertion. An empty Iterable fails.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L674" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L814" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1210,17 +1271,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exception to have a certain message.</p>
+             <p>Makes a new assertion that requires an exception's message to satisfy <code>message</code>. It fails when the message is <code>null</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exception to have a certain message.</p>
+              <p>Makes a new assertion that requires an exception's message to satisfy <code>message</code>. It fails when the message is <code>null</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L412" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L533" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1253,7 +1314,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L725" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L869" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1276,17 +1337,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable contain exactly one of the specified elements.</p>
+             <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code>, duplicates included, to have exactly one element.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable contain exactly one of the specified elements.</p>
+              <p>Makes a new assertion that requires the intersection of an Iterable with <code>other</code>, duplicates included, to have exactly one element.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L732" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L876" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1309,17 +1370,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order.</p>
+             <p>Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order. Duplicates count: <code>Seq(1, 1, 2)</code> and <code>Seq(1, 2, 2)</code> differ.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order.</p>
+              <p>Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order. Duplicates count: <code>Seq(1, 1, 2)</code> and <code>Seq(1, 2, 2)</code> differ.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L739" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L884" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1352,7 +1413,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L603" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L742" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1385,7 +1446,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L618" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L757" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1408,17 +1469,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the size of a string be satisfied by the specified assertion.</p>
+             <p>Makes a new assertion that requires the length of a string be satisfied by the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the size of a string be satisfied by the specified assertion.</p>
+              <p>Makes a new assertion that requires the length of a string be satisfied by the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L629" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L768" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1441,17 +1502,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the specified Iterable to be a subset of the other Iterable.</p>
+             <p>Makes a new assertion that requires an Iterable to contain every element of <code>other</code>, so that <code>other</code> is a subset of it. Duplicates count: <code>Seq(1)</code> does not satisfy <code>hasSubset(Seq(1, 1))</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the specified Iterable to be a subset of the other Iterable.</p>
+              <p>Makes a new assertion that requires an Iterable to contain every element of <code>other</code>, so that <code>other</code> is a subset of it. Duplicates count: <code>Seq(1)</code> does not satisfy <code>hasSubset(Seq(1, 1))</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L759" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L905" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1474,17 +1535,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exception to have certain suppressed exceptions.</p>
+             <p>Makes a new assertion that requires the suppressed exceptions of an exception to satisfy <code>cause</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exception to have certain suppressed exceptions.</p>
+              <p>Makes a new assertion that requires the suppressed exceptions of an exception to satisfy <code>cause</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L428" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L549" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1507,17 +1568,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exception to have a certain cause.</p>
+             <p>Makes a new assertion that requires an exception to have a cause that satisfies <code>cause</code>. It fails when the cause is <code>null</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exception to have a certain cause.</p>
+              <p>Makes a new assertion that requires an exception to have a cause that satisfies <code>cause</code>. It fails when the cause is <code>null</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L438" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L560" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1540,17 +1601,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Map have values satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires the values of a Map to satisfy the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Map have values satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires the values of a Map to satisfy the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L766" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L912" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1573,13 +1634,23 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the sum type be a specified term.</p>
+             <p>Makes a new assertion that requires a value to be the case named <code>termName</code>: <code>term</code> extracts the case's content, or returns <code>None</code> for other cases, and <code>assertion</code> checks the content.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the sum type be a specified term.</p>
+              <p>Makes a new assertion that requires a value to be the case named <code>termName</code>: <code>term</code> extracts the case's content, or returns <code>None</code> for other cases, and <code>assertion</code> checks the content.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>isCase("Some", Some.unapply, anything)
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>sealed trait Payment
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Card(last4: String) extends Payment
+</span><span line-number="5" class=""><span class="tooltip-container"></span>case object Cash                     extends Payment
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val card: Assertion[Payment] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> isCase[Payment, String]("Card", { case Card(last4) =&gt; Some(last4); case _ =&gt; None }, equalTo("4242"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val result: TestResult = assert(Card("4242"): Payment)(card)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// result.isSuccess == true
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1588,7 +1659,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L780" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L938" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1611,17 +1682,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Failure value satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires a <code>Failure</code> value satisfying the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Failure value satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires a <code>Failure</code> value satisfying the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L356" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L476" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1654,7 +1725,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L503" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L626" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1687,7 +1758,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L512" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L635" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1710,17 +1781,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to be interrupted.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains an interruption. A cause that also holds a typed error or a defect satisfies it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to be interrupted.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause contains an interruption. A cause that also holds a typed error or a defect satisfies it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L946" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1118" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1743,17 +1814,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to be interrupted.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause is a single interruption and nothing else.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to be interrupted.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a failure whose cause is a single interruption and nothing else.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L965" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1138" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1776,17 +1847,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Left value satisfying a specified assertion.</p>
+             <p>Makes a new assertion that requires a <code>Left</code> value satisfying the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Left value satisfying a specified assertion.</p>
+              <p>Makes a new assertion that requires a <code>Left</code> value satisfying the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L238" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L345" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1819,7 +1890,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L485" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L608" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1852,7 +1923,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L494" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L617" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1875,17 +1946,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a numeric value is negative.</p>
+             <p>Makes a new assertion that requires a numeric value to be less than zero.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a numeric value is negative.</p>
+              <p>Makes a new assertion that requires a numeric value to be less than zero.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L520" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L643" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1908,17 +1979,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a value to be equal to one of the specified values.</p>
+             <p>Makes a new assertion that requires a value to be equal (with <code>==</code>) to one of the specified values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a value to be equal to one of the specified values.</p>
+              <p>Makes a new assertion that requires a value to be equal (with <code>==</code>) to one of the specified values.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L398" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L518" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1941,17 +2012,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a numeric value is positive.</p>
+             <p>Makes a new assertion that requires a numeric value to be greater than zero.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a numeric value is positive.</p>
+              <p>Makes a new assertion that requires a numeric value to be greater than zero.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L532" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L656" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1974,17 +2045,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Right value satisfying a specified assertion.</p>
+             <p>Makes a new assertion that requires a <code>Right</code> value satisfying the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Right value satisfying a specified assertion.</p>
+              <p>Makes a new assertion that requires a <code>Right</code> value satisfying the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L247" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L354" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2007,17 +2078,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Some value satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires a <code>Some</code> value satisfying the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Some value satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires a <code>Some</code> value satisfying the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L268" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L375" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2040,17 +2111,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable is sorted.</p>
+             <p>Makes a new assertion that requires an Iterable to be sorted in ascending order of <code>ord</code>; equal neighbours are allowed. An empty Iterable is sorted.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable is sorted.</p>
+              <p>Makes a new assertion that requires an Iterable to be sorted in ascending order of <code>ord</code>; equal neighbours are allowed. An empty Iterable is sorted.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L282" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L390" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2073,17 +2144,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable is sorted in reverse order.</p>
+             <p>Makes a new assertion that requires an Iterable to be sorted in descending order of <code>ord</code>; equal neighbours are allowed.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable is sorted in reverse order.</p>
+              <p>Makes a new assertion that requires an Iterable to be sorted in descending order of <code>ord</code>; equal neighbours are allowed.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L312" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L421" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2106,14 +2177,23 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a value have the specified type.</p>
+             <p>Makes a new assertion that requires a value to be an instance of <code>A</code> and checks it, as an <code>A</code>, with <code>assertion</code>. The check uses the runtime class from the <code>ClassTag</code>, so the type arguments of <code>A</code> are not checked.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a value have the specified type.</p>
-              <p>Example:</p>
+              <p>Makes a new assertion that requires a value to be an instance of <code>A</code> and checks it, as an <code>A</code>, with <code>assertion</code>. The check uses the runtime class from the <code>ClassTag</code>, so the type arguments of <code>A</code> are not checked.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>assert(Duration.fromNanos(1))(isSubtype[Duration.Finite](Assertion.anything))
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>sealed trait Shape
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Circle(radius: Double) extends Shape
+</span><span line-number="5" class=""><span class="tooltip-container"></span>final case class Square(side: Double)   extends Shape
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val shape: Shape = Circle(1.5)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val result: TestResult =
+</span><span line-number="10" class=""><span class="tooltip-container"></span> assert(shape)(isSubtype[Circle](hasField("radius", (_: Circle).radius, equalTo(1.5))))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// result.isSuccess == true
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -2122,7 +2202,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L323" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L443" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2145,17 +2225,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Success value satisfying the specified assertion.</p>
+             <p>Makes a new assertion that requires a <code>Success</code> value satisfying the specified assertion.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Success value satisfying the specified assertion.</p>
+              <p>Makes a new assertion that requires a <code>Success</code> value satisfying the specified assertion.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L377" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L497" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2188,7 +2268,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L555" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L680" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2221,7 +2301,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L844" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1003" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2244,17 +2324,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a given string to match the specified regular expression.</p>
+             <p>Makes a new assertion that requires the whole string to match the specified regular expression, as <code>String#matches</code> does: <code>"abc"</code> does not match <code>"b"</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a given string to match the specified regular expression.</p>
+              <p>Makes a new assertion that requires the whole string to match the specified regular expression, as <code>String#matches</code> does: <code>"abc"</code> does not match <code>"b"</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L859" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1018" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2277,17 +2357,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a numeric value is non negative.</p>
+             <p>Makes a new assertion that requires a numeric value to be zero or greater.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a numeric value is non negative.</p>
+              <p>Makes a new assertion that requires a numeric value to be zero or greater.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L873" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1032" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2310,17 +2390,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a numeric value is non positive.</p>
+             <p>Makes a new assertion that requires a numeric value to be zero or less.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a numeric value is non positive.</p>
+              <p>Makes a new assertion that requires a numeric value to be zero or less.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L879" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1038" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2353,7 +2433,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L885" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1044" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2386,7 +2466,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L904" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1063" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2419,7 +2499,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L915" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1074" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2442,17 +2522,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an exit value to succeed.</p>
+             <p>Makes a new assertion that requires an <code>Exit</code> to be a success whose value satisfies <code>assertion</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an exit value to succeed.</p>
+              <p>Makes a new assertion that requires an <code>Exit</code> to be a success whose value satisfies <code>assertion</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L923" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1083" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2475,17 +2555,26 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the expression to throw.</p>
+             <p>Makes a new assertion that requires the expression to throw an exception that satisfies <code>assertion</code>. Use it with <code>assert</code>, which evaluates the expression inside the check.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the expression to throw.</p>
+              <p>Makes a new assertion that requires the expression to throw an exception that satisfies <code>assertion</code>. Use it with <code>assert</code>, which evaluates the expression inside the check.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: TestResult =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> assert(Integer.parseInt("forty-two"))(throws(isSubtype[NumberFormatException](anything)))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L931" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1101" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2518,7 +2607,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L940" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1110" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2549,11 +2638,20 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a value equal the specified value.</p>
+             <p>Makes a new assertion that requires a value to equal <code>expected</code>. Arrays are compared element by element, one level deep (nested arrays are compared by reference); two <code>CharSequence</code> values are compared by their string content; other values are compared with <code>==</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a value equal the specified value.</p>
+              <p>Makes a new assertion that requires a value to equal <code>expected</code>. Arrays are compared element by element, one level deep (nested arrays are compared by reference); two <code>CharSequence</code> values are compared by their string content; other values are compared with <code>==</code>.</p>
+              <p>On Scala 2, an implicit <code>Eql[A, B]</code> must show that one of the two types is a subtype of the other, so comparing unrelated types such as <code>Int</code> and <code>String</code> does not compile. On Scala 3 there is no such check: the comparison compiles and fails when it runs.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: TestResult = assert(List(1, 2, 3).map(_ * 2))(equalTo(List(2, 4, 6)))
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -2563,7 +2661,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L71" target="_blank">AssertionVariants.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala-3/zio/test/AssertionVariants.scala#L90" target="_blank">AssertionVariants.scala</a>
               </dd>
              </dl>
             </div>
@@ -2594,17 +2692,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that always succeeds.</p>
+             <p>Makes a new assertion that succeeds for any value, <code>null</code> included.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that always succeeds.</p>
+              <p>Makes a new assertion that succeeds for any value, <code>null</code> included.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L124" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L206" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2627,17 +2725,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable is distinct.</p>
+             <p>Makes a new assertion that requires an Iterable to have no duplicate elements.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable is distinct.</p>
+              <p>Makes a new assertion that requires an Iterable to have no duplicate elements.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L798" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L957" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2670,7 +2768,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L682" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L822" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2703,7 +2801,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L690" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L830" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2726,17 +2824,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Try value is Failure.</p>
+             <p>Makes a new assertion that requires a <code>Try</code> value to be a <code>Failure</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Try value is Failure.</p>
+              <p>Makes a new assertion that requires a <code>Try</code> value to be a <code>Failure</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L370" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L490" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2769,7 +2867,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L343" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L463" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2792,17 +2890,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Either is Left.</p>
+             <p>Makes a new assertion that requires an <code>Either</code> to be a <code>Left</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Either is Left.</p>
+              <p>Makes a new assertion that requires an <code>Either</code> to be a <code>Left</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L261" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L368" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2825,17 +2923,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Iterable to be non empty.</p>
+             <p>Makes a new assertion that requires an Iterable to be non-empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Iterable to be non empty.</p>
+              <p>Makes a new assertion that requires an Iterable to be non-empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L463" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L585" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2868,7 +2966,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L821" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L980" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2891,17 +2989,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a None value.</p>
+             <p>Makes a new assertion that requires a <code>None</code> value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a None value.</p>
+              <p>Makes a new assertion that requires a <code>None</code> value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L454" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L576" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2934,7 +3032,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L830" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L989" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2957,17 +3055,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Either is Right.</p>
+             <p>Makes a new assertion that requires an <code>Either</code> to be a <code>Right</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Either is Right.</p>
+              <p>Makes a new assertion that requires an <code>Either</code> to be a <code>Right</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L255" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L362" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -2990,17 +3088,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires an Option is Some.</p>
+             <p>Makes a new assertion that requires an <code>Option</code> to be a <code>Some</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires an Option is Some.</p>
+              <p>Makes a new assertion that requires an <code>Option</code> to be a <code>Some</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L276" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L383" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -3023,17 +3121,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires a Try value is Success.</p>
+             <p>Makes a new assertion that requires a <code>Try</code> value to be a <code>Success</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires a Try value is Success.</p>
+              <p>Makes a new assertion that requires a <code>Try</code> value to be a <code>Success</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L391" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L511" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -3066,7 +3164,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L331" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L451" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -3089,17 +3187,17 @@ node6 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Makes a new assertion that requires the value be unit.</p>
+             <p>Makes a new assertion that requires the value be unit. The type <code>Assertion[Unit]</code> does the check, so it succeeds for any value it accepts.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Makes a new assertion that requires the value be unit.</p>
+              <p>Makes a new assertion that requires the value be unit. The type <code>Assertion[Unit]</code> does the check, so it succeeds for any value it accepts.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L472" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L595" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -3132,7 +3230,7 @@ node6 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L891" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L1050" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>

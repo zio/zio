@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors of <a href="Sample">Sample</a> values, including the shrinkers for numbers.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L85" target="_blank">Sample.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L101" target="_blank">Sample.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,7 +137,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -172,7 +174,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -220,7 +222,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L90" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L106" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -242,13 +244,27 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a sample of <code>a</code> that shrinks toward <code>smallest</code>. The first shrink is halfway between <code>smallest</code> and <code>a</code>, and each next one halves the remaining distance to <code>a</code>. Once that distance is below <code>0.001</code>, the list ends by repeating its previous shrink. When <code>a</code> differs from <code>smallest</code> by less than <code>0.002</code>, the only shrink is <code>smallest</code>, and when <code>a</code> equals <code>smallest</code> there are no shrinks. Following the shrinks of the shrinks reaches <code>smallest</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a sample of <code>a</code> that shrinks toward <code>smallest</code>. The first shrink is halfway between <code>smallest</code> and <code>a</code>, and each next one halves the remaining distance to <code>a</code>. Once that distance is below <code>0.001</code>, the list ends by repeating its previous shrink. When <code>a</code> differs from <code>smallest</code> by less than <code>0.002</code>, the only shrink is <code>smallest</code>, and when <code>a</code> equals <code>smallest</code> there are no shrinks. Following the shrinks of the shrinks reaches <code>smallest</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// The shrinks of 1.0 start with 0.5, 0.75, 0.875, ...
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val shrinks: UIO[List[Double]] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> Sample.shrinkFractional(0.0)(1.0).shrink.map(_.value).runCollect.map(_.toList)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L93" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L126" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -270,13 +286,27 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a sample of <code>a</code> that shrinks toward <code>smallest</code>. The first shrink is halfway between <code>smallest</code> and <code>a</code> (rounded toward <code>smallest</code>), and each next one halves the remaining distance to <code>a</code>. Following the shrinks of the shrinks reaches <code>smallest</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a sample of <code>a</code> that shrinks toward <code>smallest</code>. The first shrink is halfway between <code>smallest</code> and <code>a</code> (rounded toward <code>smallest</code>), and each next one halves the remaining distance to <code>a</code>. Following the shrinks of the shrinks reaches <code>smallest</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// List(50, 75, 87, 93, 96, 98, 99)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val shrinks: UIO[List[Int]] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> Sample.shrinkIntegral(0)(100).shrink.map(_.value).runCollect.map(_.toList)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L106" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L153" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>
@@ -298,13 +328,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a sample from a seed. <code>f</code> returns the value for a seed and the stream of seeds for its shrinks, and each shrink is built from its seed in the same way.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a sample from a seed. <code>f</code> returns the value for a seed and the stream of seeds for its shrinks, and each shrink is built from its seed in the same way.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Sample.scala#L119" target="_blank">Sample.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Sample.scala#L171" target="_blank">Sample.scala</a>
               </dd>
              </dl>
             </div>

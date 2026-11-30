@@ -15,15 +15,27 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>TestSystem</code> supports deterministic testing of effects involving system properties. Internally, <code>TestSystem</code> maintains mappings of environment variables and system properties that can be set and accessed. No actual environment variables or system properties will be accessed or set as a result of these actions.</p>
+  <p><code>TestSystem</code> lets a test check effects that read environment variables and system properties. Internally, <code>TestSystem</code> maintains mappings of environment variables and system properties that can be set and accessed. No actual environment variables or system properties will be accessed or set as a result of these actions.</p>
+  <p>ZIO Test gives each test its own <code>TestSystem</code>, created from <a href="TestSystem$#DefaultData-0">TestSystem.DefaultData</a>, so every test starts with no environment variables, no system properties and <code>"\n"</code> as the line separator. The accessors on the companion object use the <code>TestSystem</code> of the current fiber; outside a test, where <code>System</code> is the live service, they die with a <code>java.lang.Error</code> saying that <code>TestSystem</code> could not be found.</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.system
-</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.TestSystem
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.{test, _}
 </span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>for {
-</span><span line-number="5" class=""><span class="tooltip-container"></span> _      &amp;lt;- TestSystem.putProperty("java.vm.name", "VM")
-</span><span line-number="6" class=""><span class="tooltip-container"></span> result &amp;lt;- system.property("java.vm.name")
-</span><span line-number="7" class=""><span class="tooltip-container"></span>} yield result == Some("VM")
+</span><span line-number="4" class=""><span class="tooltip-container"></span>test("reads a property set by the test") {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   _      &amp;lt;- TestSystem.putProperty("java.vm.name", "VM")
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   result &amp;lt;- System.property("java.vm.name")
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield assertTrue(result == Some("VM"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>}
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>test("reads an environment variable set by the test") {
+</span><span line-number="12" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   _      &amp;lt;- TestSystem.putEnv("APP_PORT", "8080")
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   port   &amp;lt;- System.env("APP_PORT")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>   _      &amp;lt;- TestSystem.clearEnv("APP_PORT")
+</span><span line-number="16" class=""><span class="tooltip-container"></span>   absent &amp;lt;- System.env("APP_PORT")
+</span><span line-number="17" class=""><span class="tooltip-container"></span> } yield assertTrue(port == Some("8080"), absent.isEmpty)
+</span><span line-number="18" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
    <div class="buttons"></div>
   </div>
@@ -31,13 +43,24 @@
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/services/system/">TestSystem</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/aspects/restoring-state-of-test-services/">Restoring State of Test Services</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TestSystem$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L40" target="_blank">TestSystem.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L63" target="_blank">TestSystem.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -157,7 +180,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L116" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L116" target="_blank">System.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -212,13 +235,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Removes the specified environment variable from the mapping of environment variables. Other variables are kept.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Removes the specified environment variable from the mapping of environment variables. Other variables are kept.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L44" target="_blank">TestSystem.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L86" target="_blank">TestSystem.scala</a>
               </dd>
              </dl>
             </div>
@@ -240,13 +268,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Removes the specified property from the mapping of system properties. Other properties are kept.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Removes the specified property from the mapping of system properties. Other properties are kept.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L45" target="_blank">TestSystem.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L92" target="_blank">TestSystem.scala</a>
               </dd>
              </dl>
             </div>
@@ -268,13 +301,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the specified name and value to the mapping of environment variables, replacing any value already mapped to that name.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the specified name and value to the mapping of environment variables, replacing any value already mapped to that name.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L41" target="_blank">TestSystem.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L69" target="_blank">TestSystem.scala</a>
               </dd>
              </dl>
             </div>
@@ -296,13 +334,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the specified name and value to the mapping of system properties, replacing any value already mapped to that name.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the specified name and value to the mapping of system properties, replacing any value already mapped to that name.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L42" target="_blank">TestSystem.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L75" target="_blank">TestSystem.scala</a>
               </dd>
              </dl>
             </div>
@@ -324,13 +367,18 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sets the line separator that <code>lineSeparator</code> returns.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sets the line separator that <code>lineSeparator</code> returns.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestSystem.scala#L43" target="_blank">TestSystem.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestSystem.scala#L80" target="_blank">TestSystem.scala</a>
               </dd>
              </dl>
             </div>
@@ -376,7 +424,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L180" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L180" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -422,7 +470,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L53" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L53" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -459,7 +507,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L59" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L59" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -496,7 +544,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L65" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L65" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -533,7 +581,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L72" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L72" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -570,7 +618,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L78" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L78" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -607,7 +655,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L85" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L85" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -645,7 +693,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L95" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L95" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -682,7 +730,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L100" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L100" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -719,7 +767,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/System.scala#L105" target="_blank">System.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/System.scala#L105" target="_blank">System.scala</a>
               </dd>
              </dl>
             </div>
@@ -741,8 +789,13 @@ node7 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Saves the current state of the service and returns an effect that, when run, restores the service to that state.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -751,7 +804,7 @@ node7 -> node0;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Restorable.scala#L23" target="_blank">Restorable.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Restorable.scala#L37" target="_blank">Restorable.scala</a>
               </dd>
              </dl>
             </div>

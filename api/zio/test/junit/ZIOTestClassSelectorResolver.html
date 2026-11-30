@@ -12,14 +12,15 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>JUnit 5 platform test class resolver for ZIO test implementation</p>
+  <p>Resolves JUnit Platform class, package, module and class path root selectors to <a href="ZIOTestClassDescriptor">ZIOTestClassDescriptor</a>s.</p>
+  <p>It accepts the public, non-abstract classes that aren't inner classes and that extend <code>zio.test.ZIOSpecAbstract</code> or have a companion object that does. An object's class and its companion class (<code>MySpec$</code> and <code>MySpec</code>) resolve to one descriptor.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L36" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L42" target="_blank">ZIOTestClassSelectorResolver.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -100,8 +101,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Resolves the spec classes in the class path root of <code>selector</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Resolves the spec classes in the class path root of <code>selector</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -112,7 +118,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L73" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L80" target="_blank">ZIOTestClassSelectorResolver.scala</a>
               </dd>
              </dl>
             </div>
@@ -134,8 +140,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Resolves the spec classes in the package of <code>selector</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Resolves the spec classes in the package of <code>selector</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -146,7 +157,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L86" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L94" target="_blank">ZIOTestClassSelectorResolver.scala</a>
               </dd>
              </dl>
             </div>
@@ -168,8 +179,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Resolves the spec classes in the Java module of <code>selector</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Resolves the spec classes in the Java module of <code>selector</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -180,7 +196,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L96" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L105" target="_blank">ZIOTestClassSelectorResolver.scala</a>
               </dd>
              </dl>
             </div>
@@ -202,8 +218,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Resolves the class of <code>selector</code> when it is a spec class, and leaves it unresolved otherwise.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Resolves the class of <code>selector</code> when it is a spec class, and leaves it unresolved otherwise.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -214,7 +235,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L106" target="_blank">ZIOTestClassSelectorResolver.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestClassSelectorResolver.scala#L119" target="_blank">ZIOTestClassSelectorResolver.scala</a>
               </dd>
              </dl>
             </div>

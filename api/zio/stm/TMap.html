@@ -15,18 +15,36 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Transactional map implemented on top of <a href="TRef">TRef</a> and <a href="TArray">TArray</a>. Resolves conflicts via chaining.</p>
+  <p>A <code>TMap</code> is a mutable hash map that is read and changed inside STM transactions. It keeps its bindings in a <a href="TArray">TArray</a> of buckets held in a <a href="TRef">TRef</a>, and keys whose hashes fall in the same bucket share a list in that bucket. Keys are compared with <code>==</code> and hashed with <code>hashCode</code>. Methods that visit several bindings (<code>fold</code>, <code>foreach</code>, <code>toList</code>, <code>find</code>, <code>takeFirst</code>, ...) visit them in an unspecified order.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val wordCounts: UIO[Map[String, Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> (for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   counts  counts.merge(w, 1)(_ + _))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   result  2, b -&gt; 1)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/tmap/">TMap</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TMap$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L28" target="_blank">TMap.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L47" target="_blank">TMap.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,17 +120,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Tests whether or not map contains a key.</p>
+             <p>Returns whether the map has a binding for the key <code>k</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Tests whether or not map contains a key.</p>
+              <p>Returns whether the map has a binding for the key <code>k</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L41" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L60" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -135,17 +153,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Removes binding for given key.</p>
+             <p>Removes the binding for the key <code>k</code>. Does nothing when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Removes binding for given key.</p>
+              <p>Removes the binding for the key <code>k</code>. Does nothing when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L53" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L72" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -178,7 +196,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L73" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L92" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -201,17 +219,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Finds the key/value pair matching the specified predicate, and uses the provided function to extract a value out of it.</p>
+             <p>Returns <code>pf</code> applied to the first binding at which <code>pf</code> is defined, or <code>None</code> when there is no such binding.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Finds the key/value pair matching the specified predicate, and uses the provided function to extract a value out of it.</p>
+              <p>Returns <code>pf</code> applied to the first binding at which <code>pf</code> is defined, or <code>None</code> when there is no such binding.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L94" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L113" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,17 +252,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Finds all the key/value pairs matching the specified predicate, and uses the provided function to extract values out them.</p>
+             <p>Returns <code>pf</code> applied to every binding at which <code>pf</code> is defined.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Finds all the key/value pairs matching the specified predicate, and uses the provided function to extract values out them.</p>
+              <p>Returns <code>pf</code> applied to every binding at which <code>pf</code> is defined.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L115" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L135" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,17 +285,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Finds all the key/value pairs matching the specified predicate, and uses the provided effectful function to extract values out of them..</p>
+             <p>Runs <code>pf</code> on every binding and returns the results of the bindings where it succeeds. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Finds all the key/value pairs matching the specified predicate, and uses the provided effectful function to extract values out of them..</p>
+              <p>Runs <code>pf</code> on every binding and returns the results of the bindings where it succeeds. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L125" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L146" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -300,17 +318,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Finds the key/value pair matching the specified predicate, and uses the provided effectful function to extract a value out of it.</p>
+             <p>Runs <code>f</code> on the bindings until it succeeds, and returns that result in a <code>Some</code>, or <code>None</code> when <code>f</code> succeeds for no binding. <code>f</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Finds the key/value pair matching the specified predicate, and uses the provided effectful function to extract a value out of it.</p>
+              <p>Runs <code>f</code> on the bindings until it succeeds, and returns that result in a <code>Some</code>, or <code>None</code> when <code>f</code> succeeds for no binding. <code>f</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L104" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L125" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -333,17 +351,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically folds using a pure function.</p>
+             <p>Folds the bindings into one value with <code>op</code>, starting from <code>zero</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically folds using a pure function.</p>
+              <p>Folds the bindings into one value with <code>op</code>, starting from <code>zero</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L139" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L160" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -366,17 +384,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically folds using a transactional function.</p>
+             <p>Folds the bindings into one value with the transactional function <code>op</code>, starting from <code>zero</code>. Stops at the first failure of <code>op</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically folds using a transactional function.</p>
+              <p>Folds the bindings into one value with the transactional function <code>op</code>, starting from <code>zero</code>. Stops at the first failure of <code>op</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L160" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L182" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -399,17 +417,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically performs transactional-effect for each binding present in map.</p>
+             <p>Runs the transaction <code>f</code> for each binding. Stops at the first failure of <code>f</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically performs transactional-effect for each binding present in map.</p>
+              <p>Runs the transaction <code>f</code> for each binding. Stops at the first failure of <code>f</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L166" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L189" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -432,17 +450,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves value associated with given key.</p>
+             <p>Returns the value bound to the key <code>k</code>, or <code>None</code> when there is none.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves value associated with given key.</p>
+              <p>Returns the value bound to the key <code>k</code>, or <code>None</code> when there is none.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L172" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L195" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,7 +493,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L185" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L208" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -508,7 +526,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L192" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L215" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -531,17 +549,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Tests if the map is empty or not</p>
+             <p>Returns <code>true</code> when <code>size</code> is 0.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Tests if the map is empty or not</p>
+              <p>Returns <code>true</code> when <code>size</code> is 0.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L47" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L66" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -574,7 +592,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L198" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L221" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -597,17 +615,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>If the key <code>k</code> is not already associated with a value, stores the provided value, otherwise merge the existing value with the new one using function <code>f</code> and store the result</p>
+             <p>Binds <code>k</code> to <code>v</code> when the map has no binding for <code>k</code>; otherwise binds <code>k</code> to <code>f(existing, v)</code>. Returns the value now bound to <code>k</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>If the key <code>k</code> is not already associated with a value, stores the provided value, otherwise merge the existing value with the new one using function <code>f</code> and store the result</p>
+              <p>Binds <code>k</code> to <code>v</code> when the map has no binding for <code>k</code>; otherwise binds <code>k</code> to <code>f(existing, v)</code>. Returns the value now bound to <code>k</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L206" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L228" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -630,17 +648,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>If the key <code>k</code> is not already associated with a value, stores the provided value, otherwise merge the existing value with the new one using transactional function <code>f</code> and store the result</p>
+             <p>Binds <code>k</code> to <code>v</code> when the map has no binding for <code>k</code>; otherwise binds <code>k</code> to the result of the transactional function <code>f(existing, v)</code>. Returns the value now bound to <code>k</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>If the key <code>k</code> is not already associated with a value, stores the provided value, otherwise merge the existing value with the new one using transactional function <code>f</code> and store the result</p>
+              <p>Binds <code>k</code> to <code>v</code> when the map has no binding for <code>k</code>; otherwise binds <code>k</code> to the result of the transactional function <code>f(existing, v)</code>. Returns the value now bound to <code>k</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L217" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L239" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -663,17 +681,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Stores new binding into the map.</p>
+             <p>Binds the key <code>k</code> to <code>v</code>, replacing the value of an existing binding for <code>k</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Stores new binding into the map.</p>
+              <p>Binds the key <code>k</code> to <code>v</code>, replacing the value of an existing binding for <code>k</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L226" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L249" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -706,7 +724,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L299" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L322" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -739,7 +757,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L305" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L328" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -772,7 +790,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L342" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L365" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -805,7 +823,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L376" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L399" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -838,7 +856,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L382" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L405" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -861,17 +879,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes the first matching value, or retries until there is one.</p>
+             <p>Removes the first binding at which <code>pf</code> is defined and returns <code>pf</code> applied to it. When no binding matches, the transaction retries, so the fiber waits until another transaction changes the map.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes the first matching value, or retries until there is one.</p>
+              <p>Removes the first binding at which <code>pf</code> is defined and returns <code>pf</code> applied to it. When no binding matches, the transaction retries, so the fiber waits until another transaction changes the map.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L394" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L419" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -893,13 +911,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Removes the first binding for which <code>pf</code> succeeds and returns that result. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>. When <code>pf</code> succeeds for no binding, the transaction retries, so the fiber waits until another transaction changes the map.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Removes the first binding for which <code>pf</code> succeeds and returns that result. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>. When <code>pf</code> succeeds for no binding, the transaction retries, so the fiber waits until another transaction changes the map.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L436" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L468" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -922,17 +945,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all matching values, or retries until there is at least one.</p>
+             <p>Removes every binding at which <code>pf</code> is defined and returns <code>pf</code> applied to each of them. When no binding matches, the transaction retries, so the fiber waits until another transaction changes the map.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all matching values, or retries until there is at least one.</p>
+              <p>Removes every binding at which <code>pf</code> is defined and returns <code>pf</code> applied to each of them. When no binding matches, the transaction retries, so the fiber waits until another transaction changes the map.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L446" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L480" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -955,17 +978,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Takes all matching values, or retries until there is at least one.</p>
+             <p>Removes every binding for which <code>pf</code> succeeds and returns those results. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>. When <code>pf</code> succeeds for no binding, the transaction retries, so the fiber waits until another transaction changes the map.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Takes all matching values, or retries until there is at least one.</p>
+              <p>Removes every binding for which <code>pf</code> succeeds and returns those results. <code>pf</code> fails with <code>None</code> to skip a binding; when it fails with <code>Some(e)</code>, the transaction fails with <code>e</code>. When <code>pf</code> succeeds for no binding, the transaction retries, so the fiber waits until another transaction changes the map.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L492" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L530" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -998,7 +1021,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L510" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L548" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1031,7 +1054,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L504" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L542" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1064,7 +1087,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L532" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L570" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1087,17 +1110,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all bindings using a pure function.</p>
+             <p>Replaces every binding with <code>f</code> applied to it. When <code>f</code> gives several bindings the same key, the map keeps only one of them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all bindings using a pure function.</p>
+              <p>Replaces every binding with <code>f</code> applied to it. When <code>f</code> gives several bindings the same key, the map keeps only one of them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L539" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L578" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1120,17 +1143,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all bindings using a transactional function.</p>
+             <p>Replaces every binding with the result of the transactional function <code>f</code>. When <code>f</code> gives several bindings the same key, the map keeps only one of them. When <code>f</code> fails, the transaction fails with that error.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all bindings using a transactional function.</p>
+              <p>Replaces every binding with the result of the transactional function <code>f</code>. When <code>f</code> gives several bindings the same key, the map keeps only one of them. When <code>f</code> fails, the transaction fails with that error.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L583" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L624" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1153,17 +1176,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all values using a pure function.</p>
+             <p>Replaces every value with <code>f</code> applied to it, keeping the keys.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all values using a pure function.</p>
+              <p>Replaces every value with <code>f</code> applied to it, keeping the keys.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L621" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L662" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1186,17 +1209,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically updates all values using a transactional function.</p>
+             <p>Replaces every value with the result of the transactional function <code>f</code>, keeping the keys. When <code>f</code> fails, the transaction fails with that error.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically updates all values using a transactional function.</p>
+              <p>Replaces every value with the result of the transactional function <code>f</code>, keeping the keys. When <code>f</code> fails, the transaction fails with that error.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L627" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L669" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1219,17 +1242,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the mapping for the specified key with the specified function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the updated value or <code>None</code> if the value was removed from the map.</p>
+             <p>Updates the mapping for the specified key with the specified function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the new value, or <code>None</code> when <code>f</code> returns <code>None</code> (the key then has no binding).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the mapping for the specified key with the specified function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the updated value or <code>None</code> if the value was removed from the map.</p>
+              <p>Updates the mapping for the specified key with the specified function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the new value, or <code>None</code> when <code>f</code> returns <code>None</code> (the key then has no binding).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L637" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L679" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1252,17 +1275,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Updates the mapping for the specified key with the specified transactional function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the updated value or <code>None</code> if the value was removed from the map.</p>
+             <p>Updates the mapping for the specified key with the specified transactional function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the new value, or <code>None</code> when <code>f</code> returns <code>None</code> (the key then has no binding).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Updates the mapping for the specified key with the specified transactional function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the updated value or <code>None</code> if the value was removed from the map.</p>
+              <p>Updates the mapping for the specified key with the specified transactional function, which takes the current value of the key as an input, if it exists, and either returns <code>Some</code> with a new value to indicate to update the value in the map or <code>None</code> to remove the value from the map. Returns <code>Some</code> with the new value, or <code>None</code> when <code>f</code> returns <code>None</code> (the key then has no binding).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L648" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L690" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1295,7 +1318,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L657" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L699" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>
@@ -1336,7 +1359,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TMap.scala#L388" target="_blank">TMap.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TMap.scala#L411" target="_blank">TMap.scala</a>
               </dd>
              </dl>
             </div>

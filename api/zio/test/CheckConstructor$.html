@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <code>CheckConstructor</code> instances, in priority order: a <code>TestResult</code>, then a <code>ZIO</code>, then a <code>ZSTM</code>, then an <code>Either</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L13" target="_blank">CheckConstructor.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L34" target="_blank">CheckConstructor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,13 +128,18 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>CheckConstructor</code> whose output environment and output error types are fixed to <code>OutEnvironment0</code> and <code>OutError0</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>CheckConstructor</code> whose output environment and output error types are fixed to <code>OutEnvironment0</code> and <code>OutError0</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L15" target="_blank">CheckConstructor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L40" target="_blank">CheckConstructor.scala</a>
               </dd>
              </dl>
             </div>
@@ -169,13 +176,18 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Turns a <code>TestResult</code> into an effect that succeeds with it. The result is computed when the effect runs.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Turns a <code>TestResult</code> into an effect that succeeds with it. The result is computed when the effect runs.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L21" target="_blank">CheckConstructor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L50" target="_blank">CheckConstructor.scala</a>
               </dd>
              </dl>
             </div>
@@ -205,8 +217,13 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Turns an <code>Either</code> into an effect that fails with the <code>Left</code> value or succeeds with the <code>TestResult</code> in the <code>Right</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Turns an <code>Either</code> into an effect that fails with the <code>Left</code> value or succeeds with the <code>TestResult</code> in the <code>Right</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -215,7 +232,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L56" target="_blank">CheckConstructor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L101" target="_blank">CheckConstructor.scala</a>
               </dd>
              </dl>
             </div>
@@ -237,8 +254,13 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Uses an effect that produces a <code>TestResult</code> as it is. Its environment is added to the generator's environment, and its error type becomes the output error type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Uses an effect that produces a <code>TestResult</code> as it is. Its environment is added to the generator's environment, and its error type becomes the output error type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -247,7 +269,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L32" target="_blank">CheckConstructor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L67" target="_blank">CheckConstructor.scala</a>
               </dd>
              </dl>
             </div>
@@ -269,8 +291,13 @@ node6 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Turns a transaction that produces a <code>TestResult</code> into an effect that commits it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Turns a transaction that produces a <code>TestResult</code> into an effect that commits it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -279,7 +306,7 @@ node6 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L44" target="_blank">CheckConstructor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/CheckConstructor.scala#L84" target="_blank">CheckConstructor.scala</a>
               </dd>
              </dl>
             </div>

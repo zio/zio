@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <code>TestConsole</code> service: its <code>Test</code> implementation, the layers that build it, and accessors that run a <code>TestConsole</code> method on the current <code>TestConsole</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L73" target="_blank">TestConsole.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L116" target="_blank">TestConsole.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -115,17 +117,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The state of the <code>TestConsole</code>.</p>
+             <p>The state of the <code>TestConsole</code>: the lines left to read, the output buffer and the error output buffer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The state of the <code>TestConsole</code>.</p>
+              <p>The state of the <code>TestConsole</code>: the lines left to read, the output buffer and the error output buffer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L318" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L391" target="_blank">TestConsole.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -171,13 +173,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>TestConsole</code> implementation that the test environment installs. It keeps the input, output and error output buffers in <code>consoleState</code>, writes to the live console through <code>live</code> while <code>debugState</code> is <code>true</code>, and records the lines read by <code>readLine</code> and written by <code>printLine</code> as annotations of the current test.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>TestConsole</code> implementation that the test environment installs. It keeps the input, output and error output buffers in <code>consoleState</code>, writes to the live console through <code>live</code> while <code>debugState</code> is <code>true</code>, and records the lines read by <code>readLine</code> and written by <code>printLine</code> as annotations of the current test.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L82" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L133" target="_blank">TestConsole.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -248,17 +255,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and clears the input buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and clears the input buffer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and clears the input buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and clears the input buffer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L259" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L321" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -281,17 +288,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and clears the output buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and clears the output buffer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and clears the output buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and clears the output buffer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L266" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L327" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -314,17 +321,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is rendered to standard output in addition to being written to the output buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is written to the live console in addition to being written to the output buffers.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is rendered to standard output in addition to being written to the output buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and runs the specified effect with the <code>TestConsole</code> set to debug mode, so that console output is written to the live console in addition to being written to the output buffers.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L275" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L335" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -347,17 +354,31 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and writes the specified sequence of strings to the input buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and writes the specified sequence of strings to the input buffer, ahead of any strings already there.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and writes the specified sequence of strings to the input buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and writes the specified sequence of strings to the input buffer, ahead of any strings already there.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> _      &amp;lt;- TestConsole.feedLines("Alice", "42")
+</span><span line-number="6" class=""><span class="tooltip-container"></span> name   &amp;lt;- Console.readLine
+</span><span line-number="7" class=""><span class="tooltip-container"></span> age    &amp;lt;- Console.readLine
+</span><span line-number="8" class=""><span class="tooltip-container"></span> _      &amp;lt;- Console.printLine(name + " is " + age)
+</span><span line-number="9" class=""><span class="tooltip-container"></span> output &amp;lt;- TestConsole.output
+</span><span line-number="10" class=""><span class="tooltip-container"></span>} yield assertTrue(output == Vector("Alice is 42\n"))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L282" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L355" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -380,17 +401,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a new <code>Test</code> object that implements the <code>TestConsole</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+             <p>Returns a layer that constructs a new <code>Test</code> object from <code>data</code>, installs it as the <code>Console</code> service for the layer's scope, and provides it as the <code>TestConsole</code>. With <code>debug = true</code> (the default) output is also written to the live console.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a new <code>Test</code> object that implements the <code>TestConsole</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+              <p>Returns a layer that constructs a new <code>Test</code> object from <code>data</code>, installs it as the <code>Console</code> service for the layer's scope, and provides it as the <code>TestConsole</code>. With <code>debug = true</code> (the default) output is also written to the live console.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L233" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L287" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -413,17 +434,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and returns the contents of the output buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and returns the contents of the output buffer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and returns the contents of the output buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and returns the contents of the output buffer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L289" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L362" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -446,17 +467,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and returns the contents of the error buffer.</p>
+             <p>Accesses the current <code>TestConsole</code> and returns the contents of the error buffer.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and returns the contents of the error buffer.</p>
+              <p>Accesses the current <code>TestConsole</code> and returns the contents of the error buffer.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L296" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L369" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -479,17 +500,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and saves the console state in an effect which, when run, will restore the <code>TestConsole</code> to the saved state.</p>
+             <p>Accesses the current <code>TestConsole</code> and saves the console state in an effect which, when run, will restore the <code>TestConsole</code> to the saved state.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and saves the console state in an effect which, when run, will restore the <code>TestConsole</code> to the saved state.</p>
+              <p>Accesses the current <code>TestConsole</code> and saves the console state in an effect which, when run, will restore the <code>TestConsole</code> to the saved state.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L304" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L376" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -512,17 +533,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestConsole</code> instance in the environment and runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffer and not rendered to standard output.</p>
+             <p>Accesses the current <code>TestConsole</code> and runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffers and not to the live console.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestConsole</code> instance in the environment and runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffer and not rendered to standard output.</p>
+              <p>Accesses the current <code>TestConsole</code> and runs the specified effect with the <code>TestConsole</code> set to silent mode, so that console output is only written to the output buffers and not to the live console.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L312" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L384" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -552,13 +573,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that passes on the <code>TestConsole</code> that its input already holds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that passes on the <code>TestConsole</code> that its input already holds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L243" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L298" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -580,13 +606,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer built with <code>make</code> that starts with empty buffers in debug mode, so output is also written to the live console.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer built with <code>make</code> that starts with empty buffers in debug mode, so output is also written to the live console.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L249" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L308" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -608,13 +639,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer built with <code>make</code> that starts with empty buffers in silent mode, so output is written only to the buffers.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer built with <code>make</code> that starts with empty buffers in silent mode, so output is written only to the buffers.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L252" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L315" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>
@@ -651,13 +687,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Tag</code> of <code>TestConsole</code>, used to find it in a <code>ZEnvironment</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Tag</code> of <code>TestConsole</code>, used to find it in a <code>ZEnvironment</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestConsole.scala#L75" target="_blank">TestConsole.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestConsole.scala#L119" target="_blank">TestConsole.scala</a>
               </dd>
              </dl>
             </div>

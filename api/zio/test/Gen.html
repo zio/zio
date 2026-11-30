@@ -15,18 +15,51 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>Gen[R, A]</code> represents a generator of values of type <code>A</code>, which requires an environment <code>R</code>. Generators may be random or deterministic.</p>
+  <p>A <code>Gen[R, A]</code> generates values of type <code>A</code> for property-based tests, using an environment <code>R</code>. Each value comes as a <a href="Sample">Sample</a> that also carries a tree of simpler values, which <code>check</code> uses to shrink a failing input.</p>
+  <p>A generator is a stream of samples. A random generator such as <code>Gen.int</code> produces one sample each time it runs, and <code>check</code> runs it repeatedly. A deterministic generator such as <code>Gen.fromIterable</code> produces a fixed sequence of samples, and <code>checkAll</code> tests each of them.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class User(id: Int, name: String)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val users: Gen[Any, User] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   id   &amp;lt;- Gen.int(1, 1000)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   name &amp;lt;- Gen.alphaNumericStringBounded(1, 8)
+</span><span line-number="9" class=""><span class="tooltip-container"></span> } yield User(id, name)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val threeUsers: UIO[List[User]] = users.runCollectN(3)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/built-in-generators/">Built-in Generators</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/how-generators-work/">How Generators Work</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/property-testing/shrinking/">Shrinking</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Gen$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L34" target="_blank">Gen.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L63" target="_blank">Gen.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -129,17 +162,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A symbolic alias for <code>concat</code>.</p>
+             <p>Concatenates this generator with <code>that</code> generator. A symbolic alias for <code>concat</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A symbolic alias for <code>concat</code>.</p>
+              <p>Concatenates this generator with <code>that</code> generator. A symbolic alias for <code>concat</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L39" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L69" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -162,17 +195,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A symbolic alias for <code>zip</code>.</p>
+             <p>Combines this generator with <code>that</code> generator into a generator of pairs. A symbolic alias for <code>zip</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A symbolic alias for <code>zip</code>.</p>
+              <p>Combines this generator with <code>that</code> generator into a generator of pairs. A symbolic alias for <code>zip</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L45" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L76" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -205,7 +238,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L62" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L94" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -228,17 +261,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Concatenates the specified deterministic generator with this determinstic generator, resulting in a deterministic generator that generates the values from this generator and then the values from the specified generator.</p>
+             <p>Returns a generator that generates the values of this generator and then the values of <code>that</code> generator. For two deterministic generators the result is a deterministic generator of both sequences; two random generators give one value from each.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Concatenates the specified deterministic generator with this determinstic generator, resulting in a deterministic generator that generates the values from this generator and then the values from the specified generator.</p>
+              <p>Returns a generator that generates the values of this generator and then the values of <code>that</code> generator. For two deterministic generators the result is a deterministic generator of both sequences; two random generators give one value from each.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L55" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L87" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -261,11 +294,11 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters the values produced by this generator, discarding any values that do not meet the specified predicate. Using <code>filter</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead.</p>
+             <p>Filters the values produced by this generator, discarding any values that do not meet the specified predicate. Shrinks that do not meet the predicate are discarded too. Using <code>filter</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead, as in this generator of even numbers:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters the values produced by this generator, discarding any values that do not meet the specified predicate. Using <code>filter</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead.</p>
+              <p>Filters the values produced by this generator, discarding any values that do not meet the specified predicate. Shrinks that do not meet the predicate are discarded too. Using <code>filter</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead, as in this generator of even numbers:</p>
               <div class="snippet mono-small-block">
                <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val evens: Gen[Any, Int] = Gen.int.map(_ * 2)
 </span></code></pre>
@@ -276,7 +309,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L78" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L111" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -309,7 +342,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L99" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L133" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -332,11 +365,11 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Filters the values produced by this generator, discarding any values that do not meet the specified effectual predicate. Using <code>filterZIO</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead.</p>
+             <p>Filters the values produced by this generator, discarding any values that do not meet the specified effectual predicate. Using <code>filterZIO</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead, as in this generator of even numbers:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Filters the values produced by this generator, discarding any values that do not meet the specified effectual predicate. Using <code>filterZIO</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead.</p>
+              <p>Filters the values produced by this generator, discarding any values that do not meet the specified effectual predicate. Using <code>filterZIO</code> can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as <code>map</code> and <code>flatMap</code> to create generators of the desired values instead, as in this generator of even numbers:</p>
               <div class="snippet mono-small-block">
                <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val evens: Gen[Any, Int] = Gen.int.map(_ * 2)
 </span></code></pre>
@@ -347,7 +380,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L92" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L126" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -369,13 +402,25 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a generator that uses each value of this generator to choose the generator <code>f</code> returns, and generates its values. Shrinking first tries the shrinks of the outer value, then the shrinks of the inner value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a generator that uses each value of this generator to choose the generator <code>f</code> returns, and generates its values. Shrinking first tries the shrinks of the outer value, then the shrinks of the inner value.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>// A list whose length is between 1 and 5.
+</span><span line-number="2" class=""><span class="tooltip-container"></span>val lists: Gen[Any, List[Int]] =
+</span><span line-number="3" class=""><span class="tooltip-container"></span> Gen.int(1, 5).flatMap(n =&gt; Gen.listOfN(n)(Gen.int(0, 9)))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L104" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L153" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -397,13 +442,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Flattens a generator of generators into a generator of their values.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Flattens a generator of generators into a generator of their values.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L113" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L163" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -425,13 +475,23 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies <code>f</code> to each value of this generator. The shrinks are mapped with <code>f</code> as well.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies <code>f</code> to each value of this generator. The shrinks are mapped with <code>f</code> as well.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val evens: Gen[Any, Int] = Gen.int(0, 50).map(_ * 2)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L116" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L174" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -454,17 +514,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Maps an effectual function over a generator.</p>
+             <p>Maps an effectual function over a generator. The function is applied to the shrinks as well.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Maps an effectual function over a generator.</p>
+              <p>Maps an effectual function over a generator. The function is applied to the shrinks as well.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L122" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L181" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -487,17 +547,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Discards the shrinker for this generator.</p>
+             <p>Discards the shrinker for this generator, so a failing value is reported as it was generated.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Discards the shrinker for this generator.</p>
+              <p>Discards the shrinker for this generator, so a failing value is reported as it was generated.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L128" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L188" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -530,7 +590,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L137" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L197" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -563,7 +623,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L143" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L203" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -586,17 +646,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the generator and collects all of its values in a list.</p>
+             <p>Runs the generator once and collects all of its values in a list. A random generator such as <code>Gen.int</code> gives a list of one value.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the generator and collects all of its values in a list.</p>
+              <p>Runs the generator once and collects all of its values in a list. A random generator such as <code>Gen.int</code> gives a list of one value.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L149" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L210" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -619,17 +679,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Repeatedly runs the generator and collects the specified number of values in a list.</p>
+             <p>Repeatedly runs the generator and collects the specified number of values in a list. A deterministic generator repeats its sequence. If the generator produces no values and <code>n</code> is positive, the effect does not complete.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Repeatedly runs the generator and collects the specified number of values in a list.</p>
+              <p>Repeatedly runs the generator and collects the specified number of values in a list. A deterministic generator repeats its sequence. If the generator produces no values and <code>n</code> is positive, the effect does not complete.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L156" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L218" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -652,17 +712,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs the generator returning the first value of the generator.</p>
+             <p>Runs the generator and returns its first value, or <code>None</code> if it produces no values.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs the generator returning the first value of the generator.</p>
+              <p>Runs the generator and returns its first value, or <code>None</code> if it produces no values.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L162" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L225" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -684,13 +744,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The same as <code>filter</code>. A <code>for</code> comprehension over generators calls it for an <code>if</code> guard.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The same as <code>filter</code>. A <code>for</code> comprehension over generators calls it for an <code>if</code> guard.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L102" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L140" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -713,17 +778,17 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Composes this generator with the specified generator to create a cartesian product of elements.</p>
+             <p>Composes this generator with the specified generator to create a cartesian product of elements. Shrinking first tries the shrinks of the first value, then the shrinks of the second.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Composes this generator with the specified generator to create a cartesian product of elements.</p>
+              <p>Composes this generator with the specified generator to create a cartesian product of elements. Shrinking first tries the shrinks of the first value, then the shrinks of the second.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L169" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L233" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>
@@ -756,7 +821,7 @@ node6 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Gen.scala#L178" target="_blank">Gen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Gen.scala#L242" target="_blank">Gen.scala</a>
               </dd>
              </dl>
             </div>

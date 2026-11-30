@@ -14,17 +14,39 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <code>ZStreamAspect</code> transforms a stream into a stream with the same environment, error and element types. Apply one with <code>stream @@ aspect</code>. The type parameters bound the environment (<code>LowerR</code>, <code>UpperR</code>), error (<code>LowerE</code>, <code>UpperE</code>) and element (<code>LowerA</code>, <code>UpperA</code>) types of the streams that the aspect accepts.</p>
+  <p>The companion object has aspects that rechunk a stream (<code>rechunk</code>) and that add log annotations (<code>annotated</code>) or metric tags (<code>tagged</code>) while it runs. Compose aspects with <code>@@</code>, <code>&gt;&gt;&gt;</code> or <code>andThen</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val stream: ZStream[Any, Nothing, Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZStream.range(1, 8) @@ ZStreamAspect.rechunk(3)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val chunkSizes: UIO[Chunk[Int]] = stream.chunks.map(_.size).runCollect
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// chunkSizes succeeds with Chunk(3, 3, 1)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stream/zstream/">ZStream</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZStreamAspect$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L7" target="_blank">ZStreamAspect.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L31" target="_blank">ZStreamAspect.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +130,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Applies this aspect to the specified stream.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Applies this aspect to the specified stream.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L9" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L36" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -144,13 +171,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a new aspect that applies this aspect to the stream first, then <code>that</code> to the result. An alias for <code>andThen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a new aspect that applies this aspect to the stream first, then <code>that</code> to the result. An alias for <code>andThen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L13" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L44" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,17 +205,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one.</p>
+             <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one: it applies this aspect to the stream first, then <code>that</code> to the result. An alias for <code>andThen</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one.</p>
+              <p>Returns a new aspect that represents the sequential composition of this aspect with the specified one: it applies this aspect to the stream first, then <code>that</code> to the result. An alias for <code>andThen</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L29" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L61" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>
@@ -205,13 +237,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a new aspect that applies this aspect to the stream first, then <code>that</code> to the result. When both aspects add an effect in front of the stream, the effect of <code>that</code> runs first, because <code>that</code> wraps the stream that this aspect returns.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a new aspect that applies this aspect to the stream first, then <code>that</code> to the result. When both aspects add an effect in front of the stream, the effect of <code>that</code> runs first, because <code>that</code> wraps the stream that this aspect returns.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L41" target="_blank">ZStreamAspect.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStreamAspect.scala#L79" target="_blank">ZStreamAspect.scala</a>
               </dd>
              </dl>
             </div>

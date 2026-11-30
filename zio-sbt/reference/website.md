@@ -2,7 +2,7 @@
 
 > `WebsitePlugin` compiles the documentation in the `docs` directory with mdoc, scaffolds, builds and previews a Docusaurus website, publishes the docs to npm and generates the `README.md` of the project. `UnifiedScaladocPlugin` is a small companion that publishes one Scaladoc for several modules.
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.12")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.13")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
 
 ## Tasks
 
@@ -59,9 +59,9 @@ The plugin adds these variables to `mdocVariables`, so a documentation page can 
 
 | Variable           | Value                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------- |
-| `0.8.12`        | The latest release version, or the project version when there is no release                  |
-| `0.8.12` | The latest release version, or `NOT RELEASED YET`                                            |
-| `0.8.12` | The current project version                                                                 |
+| `0.8.13`        | The latest release version, or the project version when there is no release                  |
+| `0.8.13` | The latest release version, or `NOT RELEASED YET`                                            |
+| `0.8.13` | The current project version                                                                 |
 | `[![Production Ready](https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg)](https://github.com/zio/zio/wiki/Project-Stages) ![CI Badge](https://github.com/zio/zio-sbt/workflows/CI/badge.svg) [![Sonatype Releases](https://img.shields.io/maven-central/v/dev.zio/zio-sbt-website_2.12_1.0.svg?label=Sonatype%20Release)](https://central.sonatype.com/artifact/dev.zio/zio-sbt-website_2.12_1.0) [![Sonatype Snapshots](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fzio-sbt-website_2.12_1.0%2Fmaven-metadata.xml&label=Sonatype%20Snapshot)](https://central.sonatype.com/repository/maven-snapshots/dev/zio/zio-sbt-website_2.12_1.0/) [![javadoc](https://javadoc.io/badge2/dev.zio/zio-sbt-website_2.12_1.0/javadoc.svg)](https://javadoc.io/doc/dev.zio/zio-sbt-website_2.12_1.0) [![ZIO SBT](https://img.shields.io/github/stars/zio/zio-sbt?style=social)](https://github.com/zio/zio-sbt)` | The stage, CI, snapshot and GitHub star badges, plus the release and javadoc badges once a release exists |
 
 The plugin also passes `--markdown-extensions` for `md`, `html` and `mdx` to mdoc, so `docs/index.mdx` is processed like `docs/index.md`.

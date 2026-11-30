@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Generators of <code>ZIO</code> effects and <code>Cause</code> values, mixed into the <a href="Gen">Gen</a> companion object.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L22" target="_blank">GenZIO.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L26" target="_blank">GenZIO.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,17 +106,17 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of <code>Cause</code> values</p>
+             <p>A generator of <code>Cause</code> values built from failures of <code>e</code>, defects of <code>t</code>, interruptions and empty causes, combined sequentially and in parallel. Their size is drawn as in <code>Gen.small</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of <code>Cause</code> values</p>
+              <p>A generator of <code>Cause</code> values built from failures of <code>e</code>, defects of <code>t</code>, interruptions and empty causes, combined sequentially and in parallel. Their size is drawn as in <code>Gen.small</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L27" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L33" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -137,17 +139,17 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of effects that are the result of chaining the specified effect with itself a random number of times.</p>
+             <p>Calls <code>chainedN</code> with a count drawn as in <code>Gen.small</code>, which can be 0. For a count of 0 the generator dies with an <code>UnsupportedOperationException</code>, and for any other count it generates one effect of <code>gen</code>, not a chain.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of effects that are the result of chaining the specified effect with itself a random number of times.</p>
+              <p>Calls <code>chainedN</code> with a count drawn as in <code>Gen.small</code>, which can be 0. For a count of 0 the generator dies with an <code>UnsupportedOperationException</code>, and for any other count it generates one effect of <code>gen</code>, not a chain.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L68" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L75" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -170,17 +172,17 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of effects that are the result of chaining the specified effect with itself a given number of times.</p>
+             <p>A generator of effects of <code>zio</code>. For <code>n</code> of 1 or more it generates one effect of <code>zio</code>, not a chain of <code>n</code> effects. For <code>n</code> of 0 or less the generator dies with an <code>UnsupportedOperationException</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of effects that are the result of chaining the specified effect with itself a given number of times.</p>
+              <p>A generator of effects of <code>zio</code>. For <code>n</code> of 1 or more it generates one effect of <code>zio</code>, not a chain of <code>n</code> effects. For <code>n</code> of 0 or less the generator dies with an <code>UnsupportedOperationException</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L77" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L85" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -203,17 +205,17 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of effects that are the result of applying concurrency combinators to the specified effect that are guaranteed not to change its value.</p>
+             <p>A generator of the specified effect raced with <code>ZIO.never</code>. When the effect succeeds the result is the same as the effect's. When the effect fails or dies, the race waits for <code>ZIO.never</code>, so the result does not complete.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of effects that are the result of applying concurrency combinators to the specified effect that are guaranteed not to change its value.</p>
+              <p>A generator of the specified effect raced with <code>ZIO.never</code>. When the effect succeeds the result is the same as the effect's. When the effect fails or dies, the race waits for <code>ZIO.never</code>, so the result does not complete.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L87" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L95" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -246,7 +248,7 @@ node4 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L93" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L101" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -279,7 +281,7 @@ node4 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L99" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L107" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -302,17 +304,17 @@ node4 -> node0;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A generator of effects that are the result of applying parallelism combinators to the specified effect that are guaranteed not to change its value.</p>
+             <p>A generator of the specified effect run in parallel with an effect that succeeds with <code>()</code>, keeping the result of the specified effect, including its failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A generator of effects that are the result of applying parallelism combinators to the specified effect that are guaranteed not to change its value.</p>
+              <p>A generator of the specified effect run in parallel with an effect that succeeds with <code>()</code>, keeping the result of the specified effect, including its failure.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L107" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L115" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>
@@ -345,7 +347,7 @@ node4 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/GenZIO.scala#L113" target="_blank">GenZIO.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/GenZIO.scala#L121" target="_blank">GenZIO.scala</a>
               </dd>
              </dl>
             </div>

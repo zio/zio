@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The <code>TestClock</code> service: its <code>Test</code> implementation, the layers that build it, and accessors that run a <code>TestClock</code> method on the current <code>TestClock</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L100" target="_blank">TestClock.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L153" target="_blank">TestClock.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -115,17 +117,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>Data</code> represents the state of the <code>TestClock</code>, including the clock time and time zone.</p>
+             <p><code>Data</code> represents the state of the <code>TestClock</code>: the clock time, the pending sleeps (each an end time and the promise that resumes the sleeping fiber) and the time zone.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>Data</code> represents the state of the <code>TestClock</code>, including the clock time and time zone.</p>
+              <p><code>Data</code> represents the state of the <code>TestClock</code>: the clock time, the pending sleeps (each an end time and the promise that resumes the sleeping fiber) and the time zone.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L526" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L635" target="_blank">TestClock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -172,17 +174,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>Sleep</code> represents the state of a scheduled effect, including the time the effect is scheduled to run, a promise that can be completed to resume execution of the effect, and the fiber executing the effect.</p>
+             <p><code>Sleep</code> represents a scheduled effect: a duration, a promise that can be completed to resume execution of the effect, and the id of the fiber executing the effect. <code>TestClock</code> keeps its own pending sleeps in <code>Data.sleeps</code> and does not use this type.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>Sleep</code> represents the state of a scheduled effect, including the time the effect is scheduled to run, a promise that can be completed to resume execution of the effect, and the fiber executing the effect.</p>
+              <p><code>Sleep</code> represents a scheduled effect: a duration, a promise that can be completed to resume execution of the effect, and the id of the fiber executing the effect. <code>TestClock</code> keeps its own pending sleeps in <code>Data.sleeps</code> and does not use this type.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L540" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L655" target="_blank">TestClock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -228,13 +230,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>TestClock</code> implementation that the test environment installs. It keeps the clock time, the pending sleeps and the time zone in <code>clockState</code>, and reads the fibers of the current test from <code>annotations</code> to wait for them to suspend. <code>warningState</code> and <code>suspendedWarningState</code> track the warnings it prints when a test uses time without adjusting the clock, or adjusts the clock while a fiber keeps running.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>TestClock</code> implementation that the test environment installs. It keeps the clock time, the pending sleeps and the time zone in <code>clockState</code>, and reads the fibers of the current test from <code>annotations</code> to wait for them to suspend. <code>warningState</code> and <code>suspendedWarningState</code> track the warnings it prints when a test uses time without adjusting the clock, or adjusts the clock while a fiber keeps running.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L116" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L178" target="_blank">TestClock.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -308,17 +315,29 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment and increments the time by the specified duration, running any actions scheduled for on or before the new time in order.</p>
+             <p>Accesses the current <code>TestClock</code> and increments the time by the specified duration, running any actions scheduled for on or before the new time in order.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment and increments the time by the specified duration, running any actions scheduled for on or before the new time in order.</p>
+              <p>Accesses the current <code>TestClock</code> and increments the time by the specified duration, running any actions scheduled for on or before the new time in order.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> fiber  &amp;lt;- ZIO.sleep(10.seconds).as("done").fork
+</span><span line-number="6" class=""><span class="tooltip-container"></span> _      &amp;lt;- TestClock.adjust(10.seconds)
+</span><span line-number="7" class=""><span class="tooltip-container"></span> result &amp;lt;- fiber.join
+</span><span line-number="8" class=""><span class="tooltip-container"></span>} yield assertTrue(result == "done")
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L475" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L580" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -340,13 +359,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Accesses the current <code>TestClock</code>, runs <code>zio</code> and, in parallel, increments the time by the specified duration. Returns the result of <code>zio</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Accesses the current <code>TestClock</code>, runs <code>zio</code> and, in parallel, increments the time by the specified duration. Returns the result of <code>zio</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L478" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L587" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -369,17 +393,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Constructs a new <code>Test</code> object that implements the <code>TestClock</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+             <p>Returns a layer that constructs a new <code>Test</code> object from <code>data</code>, installs it as the <code>Clock</code> service for the layer's scope, and provides it as the <code>TestClock</code>. When the scope closes, any pending warning message is cancelled.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Constructs a new <code>Test</code> object that implements the <code>TestClock</code> interface. This can be useful for mixing in with implementations of other interfaces.</p>
+              <p>Returns a layer that constructs a new <code>Test</code> object from <code>data</code>, installs it as the <code>Clock</code> service for the layer's scope, and provides it as the <code>TestClock</code>. When the scope closes, any pending warning message is cancelled.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L448" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L537" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -402,17 +426,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment and saves the clock state in an effect which, when run, will restore the <code>TestClock</code> to the saved state.</p>
+             <p>Accesses the current <code>TestClock</code> and saves the clock state (clock time, time zone and pending sleeps) in an effect which, when run, will restore the <code>TestClock</code> to the saved state.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment and saves the clock state in an effect which, when run, will restore the <code>TestClock</code> to the saved state.</p>
+              <p>Accesses the current <code>TestClock</code> and saves the clock state (clock time, time zone and pending sleeps) in an effect which, when run, will restore the <code>TestClock</code> to the saved state.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L488" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L597" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,17 +459,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment and sets the clock time to the specified <code>Instant</code>, running any actions scheduled for on or before the new time in order.</p>
+             <p>Accesses the current <code>TestClock</code> and sets the clock time to the specified <code>Instant</code>, running any actions scheduled for on or before the new time in order.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment and sets the clock time to the specified <code>Instant</code>, running any actions scheduled for on or before the new time in order.</p>
+              <p>Accesses the current <code>TestClock</code> and sets the clock time to the specified <code>Instant</code>, running any actions scheduled for on or before the new time in order.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L496" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L605" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -468,17 +492,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment, setting the time zone to the specified time zone. The clock time in terms of nanoseconds since the epoch will not be altered and no scheduled actions will be run as a result of this effect.</p>
+             <p>Accesses the current <code>TestClock</code>, setting the time zone to the specified time zone. The clock time in terms of nanoseconds since the epoch will not be altered and no scheduled actions will be run as a result of this effect.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment, setting the time zone to the specified time zone. The clock time in terms of nanoseconds since the epoch will not be altered and no scheduled actions will be run as a result of this effect.</p>
+              <p>Accesses the current <code>TestClock</code>, setting the time zone to the specified time zone. The clock time in terms of nanoseconds since the epoch will not be altered and no scheduled actions will be run as a result of this effect.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L505" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L613" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -501,17 +525,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment and returns a list of times that effects are scheduled to run.</p>
+             <p>Accesses the current <code>TestClock</code> and returns the end times of its pending sleeps: those scheduled since the last <code>adjust</code> or <code>setTime</code> first, most recently scheduled first, then the rest sorted by end time.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment and returns a list of times that effects are scheduled to run.</p>
+              <p>Accesses the current <code>TestClock</code> and returns the end times of its pending sleeps: those scheduled since the last <code>adjust</code> or <code>setTime</code> first, most recently scheduled first, then the rest sorted by end time.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L512" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L621" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -534,17 +558,17 @@ node4 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses a <code>TestClock</code> instance in the environment and returns the current time zone.</p>
+             <p>Accesses the current <code>TestClock</code> and returns the current time zone.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses a <code>TestClock</code> instance in the environment and returns the current time zone.</p>
+              <p>Accesses the current <code>TestClock</code> and returns the current time zone.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L519" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L627" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -574,13 +598,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer that passes on the <code>TestClock</code> that its input already holds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer that passes on the <code>TestClock</code> that its input already holds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L461" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L551" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -602,13 +631,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A layer built with <code>live</code> whose clock time starts at the epoch (1970-01-01T00:00:00Z) in the <code>UTC</code> time zone, with no pending sleeps.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A layer built with <code>live</code> whose clock time starts at the epoch (1970-01-01T00:00:00Z) in the <code>UTC</code> time zone, with no pending sleeps.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L467" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L561" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>
@@ -645,13 +679,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>Tag</code> of <code>TestClock</code>, used to find it in a <code>ZEnvironment</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>Tag</code> of <code>TestClock</code>, used to find it in a <code>ZEnvironment</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/TestClock.scala#L102" target="_blank">TestClock.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/TestClock.scala#L156" target="_blank">TestClock.scala</a>
               </dd>
              </dl>
             </div>

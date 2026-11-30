@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds <code>toGenZIO</code> to a ScalaCheck <code>Gen</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L86" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L95" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -93,17 +95,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Converts a legacy ScalaCheck <code>Gen</code> to a ZIO Test <code>Gen</code>.</p>
+             <p>Converts this ScalaCheck <code>Gen</code> to a ZIO Test <code>Gen</code>. Each sample runs the ScalaCheck generator with a seed taken from ZIO's <code>Random</code> service and with the size from ZIO Test's <code>Sized</code> service (100 in the default test environment), so the samples are the same for the same <code>TestRandom</code> seed. The resulting generator does not shrink. When the ScalaCheck generator yields no value, for example because a <code>suchThat</code> filter rejects every candidate, the effect dies with <code>org.scalacheck.Gen.RetrievalError</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Converts a legacy ScalaCheck <code>Gen</code> to a ZIO Test <code>Gen</code>.</p>
+              <p>Converts this ScalaCheck <code>Gen</code> to a ZIO Test <code>Gen</code>. Each sample runs the ScalaCheck generator with a seed taken from ZIO's <code>Random</code> service and with the size from ZIO Test's <code>Sized</code> service (100 in the default test environment), so the samples are the same for the same <code>TestRandom</code> seed. The resulting generator does not shrink. When the ScalaCheck generator yields no value, for example because a <code>suchThat</code> filter rejects every candidate, the effect dies with <code>org.scalacheck.Gen.RetrievalError</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L91" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-scalacheck/src/main/scala/zio/test/scalacheck/package.scala#L106" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

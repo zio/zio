@@ -14,17 +14,45 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <code>Assertion[A]</code> is a check on a value of type <code>A</code> that reports why it failed. The companion object holds the built-in assertions (<code>equalTo</code>, <code>contains</code>, <code>isSome</code>, <code>fails</code>, ...). Combine assertions with <code>&amp;&amp;</code>, <code>||</code> and <code>!</code>, check a value with <code>assert(value)(assertion)</code>, and check the result of an effect with <code>assertZIO(effect)(assertion)</code>.</p>
+  <p><code>assertTrue</code> with ordinary Scala expressions is the shorter way to write most checks; an <code>Assertion</code> is a value, so it can be named, reused and combined.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Assertion._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val inRange: Assertion[Int] = isGreaterThanEqualTo(0) &amp;&amp; isLessThan(100)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val result: TestResult = assert(42)(inRange)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>// result.isSuccess == true
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Value parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">arrow</dt>
+   <dd class="body-medium">
+    <p>the <a href="TestArrow">TestArrow</a> that runs the check</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/assertions/">Assertions</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Assertion$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L14" target="_blank">Assertion.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L39" target="_blank">Assertion.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,13 +154,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines this assertion with <code>that</code> by logical and: the result succeeds when both succeed. Both assertions run on the value.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines this assertion with <code>that</code> by logical and: the result succeeds when both succeed. Both assertions run on the value.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L18" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L51" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -154,13 +187,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Labels this assertion with <code>message</code>. The same as <code>label</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Labels this assertion with <code>message</code>. The same as <code>label</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L37" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L95" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -182,13 +220,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns this assertion with <code>message</code> as its label. The label is part of the failure report; it does not change whether the assertion succeeds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns this assertion with <code>message</code> as its label. The label is part of the failure report; it does not change whether the assertion succeeds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L34" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L89" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -210,13 +253,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Negates this assertion: the result succeeds when this assertion is not satisfied. The same as <code>!</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Negates this assertion: the result succeeds when this assertion is not satisfied. The same as <code>!</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L27" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L75" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -238,13 +286,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a description of this assertion, built from the names and arguments of the assertions it combines.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a description of this assertion, built from the names and arguments of the assertions it combines.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L16" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L45" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -266,13 +319,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Checks <code>value</code> against this assertion and returns the <a href="TestResult">TestResult</a>. <code>value</code> is evaluated inside the check, so an exception it throws becomes part of the result (see <code>throws</code>) instead of escaping.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Checks <code>value</code> against this assertion and returns the <a href="TestResult">TestResult</a>. <code>value</code> is evaluated inside the check, so an exception it throws becomes part of the result (see <code>throws</code>) instead of escaping.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L40" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L103" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -294,13 +352,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>true</code> when <code>value</code> satisfies this assertion.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>true</code> when <code>value</code> satisfies this assertion.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L30" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L81" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -322,13 +385,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Negates this assertion by logical not: the result succeeds when this assertion is not satisfied. An assertion that throws an exception still fails after negation. The same as <code>negate</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Negates this assertion by logical not: the result succeeds when this assertion is not satisfied. An assertion that throws an exception still fails after negation. The same as <code>negate</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L24" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L68" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,13 +418,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines this assertion with <code>that</code> by logical or: the result succeeds when at least one of them succeeds. Both assertions run on the value, and the result fails when either of them throws an exception, even if the other one succeeds.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines this assertion with <code>that</code> by logical or: the result succeeds when at least one of them succeeds. Both assertions run on the value, and the result fails when either of them throws an exception, even if the other one succeeds.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/Assertion.scala#L21" target="_blank">Assertion.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/Assertion.scala#L60" target="_blank">Assertion.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,4 +508,4 @@ node6 -> node2;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Value parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

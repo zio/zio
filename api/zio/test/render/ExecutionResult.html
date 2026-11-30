@@ -14,8 +14,38 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The output of a <a href="TestRenderer">TestRenderer</a> for one suite or test event, before it is turned into text.</p>
+  <p><code>streamingLines</code> are shown while the tests run, and <code>summaryLines</code> are used for the summary at the end of the run.</p>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Value parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">annotations</dt>
+   <dd class="body-medium">
+    <p>the annotations of the test, used for the summary and for the source location</p>
+   </dd>
+   <dt class="body-small">duration</dt>
+   <dd class="body-medium">
+    <p>the run time of the test in milliseconds, when the renderer records it</p>
+   </dd>
+   <dt class="body-small">label</dt>
+   <dd class="body-medium">
+    <p>the label of the test or suite; for a finished test, <a href="IntelliJRenderer">IntelliJRenderer</a> stores the test's own label and <a href="ConsoleRenderer">ConsoleRenderer</a> the outermost label of its path, and for a runtime failure with a non-empty path both store its last label</p>
+   </dd>
+   <dt class="body-small">offset</dt>
+   <dd class="body-medium">
+    <p>the indentation level, taken from the nesting depth of the test or suite</p>
+   </dd>
+   <dt class="body-small">resultType</dt>
+   <dd class="body-medium">
+    <p>whether the result describes a test, a suite or other output</p>
+   </dd>
+   <dt class="body-small">status</dt>
+   <dd class="body-medium">
+    <p>the state of the test or suite</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Companion</dt>
@@ -24,7 +54,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L25" target="_blank">ExecutionResult.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L49" target="_blank">ExecutionResult.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -126,13 +156,25 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines two results, keeping a failure over a pass. The cases are checked in this order:</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines two results, keeping a failure over a pass. The cases are checked in this order:</p>
+              <ul>
+               <li>this result is <code>Started</code> or <code>Ignored</code>: returns <code>that</code></li>
+               <li><code>that</code> is <code>Ignored</code>: returns this result</li>
+               <li>both are <code>Failed</code>: returns this result with the streaming lines of <code>that</code>, except its first line, appended</li>
+               <li>this result is <code>Passed</code>: returns <code>that</code></li>
+               <li><code>that</code> is <code>Passed</code>: returns this result</li>
+              </ul>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L37" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L72" target="_blank">ExecutionResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -154,13 +196,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Swaps <code>Passed</code> and <code>Failed</code>, and returns <code>Started</code> and <code>Ignored</code> results unchanged. Only the status changes; the lines stay the same.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Swaps <code>Passed</code> and <code>Failed</code>, and returns <code>Started</code> and <code>Ignored</code> results unchanged. Only the status changes; the lines stay the same.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L57" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L107" target="_blank">ExecutionResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -182,13 +229,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this result with its annotations replaced by <code>annotations</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this result with its annotations replaced by <code>annotations</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L65" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L119" target="_blank">ExecutionResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -210,13 +262,25 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines two results, keeping a pass over a failure. The cases are checked in this order:</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines two results, keeping a pass over a failure. The cases are checked in this order:</p>
+              <ul>
+               <li>this result is <code>Started</code> or <code>Ignored</code>: returns <code>that</code></li>
+               <li><code>that</code> is <code>Ignored</code>: returns this result</li>
+               <li>both are <code>Failed</code>: returns this result with the streaming lines of <code>that</code>, except its first line, appended</li>
+               <li>this result is <code>Passed</code>: returns this result</li>
+               <li><code>that</code> is <code>Passed</code>: returns <code>that</code></li>
+              </ul>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L47" target="_blank">ExecutionResult.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/render/ExecutionResult.scala#L93" target="_blank">ExecutionResult.scala</a>
               </dd>
              </dl>
             </div>
@@ -295,4 +359,4 @@ node6 -> node2;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Value parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

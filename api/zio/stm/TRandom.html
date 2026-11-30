@@ -14,17 +14,36 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A pseudo-random number generator whose operations are transactions, so they can be combined with other <code>STM</code> operations and committed together. The generator keeps its seed in a <a href="TRef">TRef</a>. When a transaction that drew a value fails or retries, the seed keeps its old value.</p>
+  <p><code>TRandom</code> is not part of the default ZIO environment: provide it with <code>TRandom.live</code>. The accessors on the companion object, such as <code>TRandom.nextInt</code>, call the <code>TRandom</code> service in the environment.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val roll: UIO[Int] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> TRandom.nextIntBetween(1, 7).commit.provide(TRandom.live)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/trandom/">TRandom</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TRandom$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L23" target="_blank">TRandom.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L43" target="_blank">TRandom.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -99,13 +118,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Boolean</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Boolean</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L24" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L46" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -127,13 +151,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>length</code> pseudo-random bytes. On the JVM, dies with a <code>java.lang.NegativeArraySizeException</code> when <code>length</code> is negative.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>length</code> pseudo-random bytes. On the JVM, dies with a <code>java.lang.NegativeArraySizeException</code> when <code>length</code> is negative.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L25" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L52" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -155,13 +184,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random, uniformly distributed <code>Double</code> from 0.0 (inclusive) to 1.0 (exclusive).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random, uniformly distributed <code>Double</code> from 0.0 (inclusive) to 1.0 (exclusive).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L26" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L58" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -183,13 +217,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Double</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Double</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L27" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L65" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -211,13 +250,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random, uniformly distributed <code>Float</code> from 0.0 (inclusive) to 1.0 (exclusive).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random, uniformly distributed <code>Float</code> from 0.0 (inclusive) to 1.0 (exclusive).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L28" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L71" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -239,13 +283,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Float</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Float</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L29" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L78" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,13 +316,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Double</code> from a normal distribution with mean 0.0 and standard deviation 1.0.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Double</code> from a normal distribution with mean 0.0 and standard deviation 1.0.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L30" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L84" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -295,13 +349,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Int</code> from the whole <code>Int</code> range.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Int</code> from the whole <code>Int</code> range.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L31" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L87" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -323,13 +382,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Int</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Int</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L32" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L94" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -351,13 +415,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Int</code> from 0 (inclusive) to <code>n</code> (exclusive). Dies with a <code>java.lang.IllegalArgumentException</code> when <code>n</code> is 0 or negative.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Int</code> from 0 (inclusive) to <code>n</code> (exclusive). Dies with a <code>java.lang.IllegalArgumentException</code> when <code>n</code> is 0 or negative.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L33" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L100" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -379,13 +448,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Long</code> from the whole <code>Long</code> range.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Long</code> from the whole <code>Long</code> range.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L34" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L103" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -407,13 +481,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Long</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Long</code> from <code>minInclusive</code> to <code>maxExclusive</code>. Dies with a <code>java.lang.IllegalArgumentException</code> when <code>minInclusive</code> is greater than or equal to <code>maxExclusive</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L35" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L110" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -435,13 +514,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random <code>Long</code> from 0 (inclusive) to <code>n</code> (exclusive). Dies with a <code>java.lang.IllegalArgumentException</code> when <code>n</code> is 0 or negative.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random <code>Long</code> from 0 (inclusive) to <code>n</code> (exclusive). Dies with a <code>java.lang.IllegalArgumentException</code> when <code>n</code> is 0 or negative.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L36" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L116" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -463,13 +547,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pseudo-random printable ASCII character, from code 33 (<code>!</code>) to code 126 (<code>~</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pseudo-random printable ASCII character, from code 33 (<code>!</code>) to code 126 (<code>~</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L37" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L122" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -491,13 +580,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a string of <code>length</code> pseudo-random characters, or an empty string when <code>length</code> is 0 or negative.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a string of <code>length</code> pseudo-random characters, or an empty string when <code>length</code> is 0 or negative.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L38" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L128" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -519,13 +613,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Sets the seed of this generator.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Sets the seed of this generator.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L39" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L133" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>
@@ -547,13 +646,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the elements of <code>collection</code> in a pseudo-random order, in a collection of the same type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the elements of <code>collection</code> in a pseudo-random order, in a collection of the same type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/TRandom.scala#L40" target="_blank">TRandom.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/TRandom.scala#L139" target="_blank">TRandom.scala</a>
               </dd>
              </dl>
             </div>

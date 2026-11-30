@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Fallback <a href="Diff">Diff</a> instances that compare values with <code>==</code>, with a lower implicit priority than those of <a href="DiffInstances">DiffInstances</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L127" target="_blank">DiffInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L207" target="_blank">DiffInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node5 -> node4;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a low-priority <code>Diff[A]</code> that compares with <code>==</code>: <code>Identical</code> when the values are equal, and <code>Different</code> with no custom rendering otherwise. It is not implicit.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a low-priority <code>Diff[A]</code> that compares with <code>==</code>: <code>Identical</code> when the values are equal, and <code>Different</code> with no custom rendering otherwise. It is not implicit.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L131" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L222" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -151,13 +158,18 @@ node5 -> node4;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compares two <code>AnyVal</code> values, such as <code>Int</code>, <code>Double</code> or <code>Boolean</code> values, with <code>==</code>: <code>Identical</code> when they are equal, and <code>Different</code> with no custom rendering otherwise. The instance is low priority (see <code>Diff.isLowPriority</code>), so smart assertions do not show its result.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compares two <code>AnyVal</code> values, such as <code>Int</code>, <code>Double</code> or <code>Boolean</code> values, with <code>==</code>: <code>Identical</code> when they are equal, and <code>Different</code> with no custom rendering otherwise. The instance is low priority (see <code>Diff.isLowPriority</code>), so smart assertions do not show its result.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L129" target="_blank">DiffInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test/shared/src/main/scala/zio/test/diff/DiffInstances.scala#L215" target="_blank">DiffInstances.scala</a>
               </dd>
              </dl>
             </div>

@@ -12,41 +12,27 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Note: this doc comment seems outdated/misplaced.</p>
-  <p>=General Test Pieces=</p>
-  <p><a href="../ZIOSpecAbstract">zio.test.ZIOSpecAbstract</a></p>
-  <p>Contains test logic and how it should be executed. The most important method is:</p>
-  <p><code>runSpec</code> is the most significant method in this class. It:</p>
-  <ul>
-   <li>Interacts with the Runtime</li>
-   <li>Builds TestRunner</li>
-   <li>Folds aspects into logic</li>
-   <li>Builds <code>TestExecutor</code> and passes spec to it</li>
-   <li>Returns summary</li>
-  </ul>
-  <p><a href="../TestExecutor">zio.test.TestExecutor</a></p>
-  <p>Capable of executing specs that require an environment <code>R</code> and may fail with an <code>E</code> Recursively traverses tree of specs, executing suites/tests in parallel</p>
-  <p><a href="../TestRunner">zio.test.TestRunner</a></p>
-  <p>Encapsulates the logic necessary to run specs that require an environment <code>R</code> and may fail with an error <code>E</code>.</p>
-  <p>==SBT-specific pieces==</p>
-  <p><a href="https://javadoc.io/page/org.scala-sbt/test-interface/1.0/sbt/testing/Task.html">sbt.testing.Task</a></p>
-  <p>SBT needs everything packaged in these to run tests/suites</p>
-  <p><a href="ZTestTask">zio.test.sbt.ZTestTask</a> extends <a href="../../../zio#Task-0">Task</a></p>
-  <p>Contains a ZIOSpecAbstract and everything that SBT needs to run/report it.</p>
-  <p><a href="https://javadoc.io/page/org.scala-sbt/test-interface/1.0/sbt/testing/Runner.html">sbt.testing.Runner</a></p>
-  <p>SBT delegates to <code>Runner</code> clients for managing/executing test</p>
-  <p><a href="ZioSpecFingerprint$">zio.test.sbt.ZioSpecFingerprint</a> What SBT needs to find your tests. Finds <code>ZIOSpecAbstract</code> implementations in your codebase.</p>
-  <p><a href="ZTestRunner">zio.test.sbt.ZTestRunner</a> extends <a href="https://javadoc.io/page/org.scala-sbt/test-interface/1.0/sbt/testing/Runner.html">sbt.testing.Runner</a></p>
-  <p>Receives all Specs found by the <code>FingerPrint</code> and merges them into a single <code>ZTestTask</code></p>
-  <p><a href="https://javadoc.io/page/org.scala-sbt/test-interface/1.0/sbt/testing/Framework.html">sbt.testing.Framework</a> We need to implement this for SBT to recognize ZIO-test as a legitimate test framework.</p>
-  <p><a href="ZTestFramework">zio.test.sbt.ZTestFramework</a> extends <a href="https://javadoc.io/page/org.scala-sbt/test-interface/1.0/sbt/testing/Framework.html">sbt.testing.Framework</a> Defines <code>ZIOSpecFingerPrint</code> &amp; <code>ZTestRunner</code> and passes them to SBT</p>
+  <p>The sbt test framework of ZIO Test. sbt uses it to find the spec objects (objects that extend <code>zio.test.ZIOSpecAbstract</code>, such as <code>ZIOSpecDefault</code>) and to run them with <code>sbt test</code> and <code>sbt testOnly</code>. sbt 1.8.0 and later register it when <code>zio-test-sbt</code> is on the test classpath; older versions need <code>zio.test.sbt.ZTestFramework</code> in the <code>testFrameworks</code> setting.</p>
+  <p>On the JVM, <code>runner</code> returns a <a href="ZTestRunner">ZTestRunner</a>. The runner builds one runtime from the <code>bootstrap</code> layers of the specs in each <code>tasks</code> call, so a layer that several of those specs share is built once. It prints the summary when sbt calls <code>done()</code>. The framework's own class loader is used when no test class loader is given.</p>
+  <p>On Scala.js and Scala Native, <code>runner</code> returns a <code>ZTestRunner.Master</code> and <code>slaveRunner</code> returns a <code>ZTestRunner.Slave</code>. Slave runners send the summaries of their specs to the master runner. There is no shared runtime: each spec runs as its own application with its own <code>bootstrap</code> layer. The master runner's <code>done()</code> returns the summary instead of printing it. The class loader used when none is given is <code>null</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/installation/">Installation</a></p>
+     </div>
+     <div>
+      <p><a href="https://zio.dev/reference/test/running-tests/">Running Tests</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L75" target="_blank">ZTestFramework.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L44" target="_blank">ZTestFramework.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -133,8 +119,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the class loader that this framework uses to load specs when no test class loader is given: the framework's own class loader on the JVM, and <code>null</code> on Scala.js and Scala Native.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the class loader that this framework uses to load specs when no test class loader is given: the framework's own class loader on the JVM, and <code>null</code> on Scala.js and Scala Native.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -145,7 +136,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L76" target="_blank">ZTestFramework.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L45" target="_blank">ZTestFramework.scala</a>
               </dd>
              </dl>
             </div>
@@ -167,8 +158,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a new runner for one sbt test run: a <a href="ZTestRunner">ZTestRunner</a> on the JVM, and a <code>ZTestRunner.Master</code> on Scala.js and Scala Native.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a new runner for one sbt test run: a <a href="ZTestRunner">ZTestRunner</a> on the JVM, and a <code>ZTestRunner.Master</code> on Scala.js and Scala Native.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -179,7 +175,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L78" target="_blank">ZTestFramework.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/jvm/src/main/scala/zio/test/sbt/ZTestFramework.scala#L51" target="_blank">ZTestFramework.scala</a>
               </dd>
              </dl>
             </div>
@@ -209,8 +205,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <a href="ZioSpecFingerprint$">ZioSpecFingerprint</a> as the only fingerprint.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <a href="ZioSpecFingerprint$">ZioSpecFingerprint</a> as the only fingerprint.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -225,7 +226,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestFramework.scala#L8" target="_blank">TestFramework.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestFramework.scala#L16" target="_blank">TestFramework.scala</a>
               </dd>
              </dl>
             </div>
@@ -247,8 +248,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the framework name, ZIO Test.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the framework name, ZIO Test.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -263,7 +269,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestFramework.scala#L6" target="_blank">TestFramework.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestFramework.scala#L13" target="_blank">TestFramework.scala</a>
               </dd>
              </dl>
             </div>

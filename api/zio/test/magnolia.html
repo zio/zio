@@ -44,13 +44,43 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Derives a <code>zio.test.diff.Diff</code> for case classes and sealed traits, so that a failing <code>assertTrue(x == y)</code> on them shows which fields differ. Bring the derivation into scope with <code>import zio.test.magnolia.DeriveDiff._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Derives a <code>zio.test.diff.Diff</code> for case classes and sealed traits, so that a failing <code>assertTrue(x == y)</code> on them shows which fields differ. Bring the derivation into scope with <code>import zio.test.magnolia.DeriveDiff._</code>.</p>
+              <p>A derived <code>Diff</code> for a case class compares each field with that field's <code>Diff</code> and returns a <code>DiffResult.Nested</code> with one entry per field. For a sealed trait, two values of the same subtype are compared with that subtype's <code>Diff</code>, and values of different subtypes give <code>DiffResult.Different(x, y)</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.diff.Diff
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.test.magnolia.DeriveDiff._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Address(city: String, zip: Int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>final case class Customer(name: String, address: Address)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val diffCustomer: Diff[Customer] = Diff[Customer]
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val result = diffCustomer.diff(Customer("Ann", Address("Oslo", 150)), Customer("Ann", Address("Bergen", 150)))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// Nested(Customer,List((Some(name),Identical(Ann)), (Some(address),Nested(Address,List((Some(city),Different(Oslo,Bergen,None)), (Some(zip),Identical(150)))))))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+              <p>On Scala 2, nested case classes and sealed traits are derived as well, and a field whose type has no <code>Diff</code> and cannot be derived, such as <code>java.time.Instant</code>, is compared with <code>fallback</code>. Calling <code>DeriveDiff.gen[A]</code> without the import also derives nested types on Scala 2. On Scala 3, each field type needs a <code>Diff</code> instance or must itself be a case class or sealed trait; for other field types, also import <code>fallback</code> with <code>import zio.test.magnolia.DeriveDiff.given</code>. In the scope of that import, <code>fallback</code> also replaces the instances of the <code>Diff</code> companion for types such as <code>String</code>.</p>
+              <p>In the scope of <code>import zio.test.magnolia.DeriveDiff._</code>, <code>Diff[List[Int]]</code> and <code>Diff[Option[Int]]</code> are derived as sealed types (from <code>::</code> and <code>Nil</code>, and from <code>Some</code> and <code>None</code>) instead of coming from the <code>Diff</code> companion. On Scala 3, this also applies to the <code>List</code> fields of a derived case class. On Scala 2, in that scope, a <code>Diff</code> summoned directly for a type that Magnolia cannot derive, such as <code>String</code> or <code>Map[Int, Int]</code>, is <code>fallback</code> instead of the companion instance, while the fields of derived case classes still use the companion instances.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/zio-test-diff">zio.test.diff.Diff</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L8" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L53" target="_blank">DeriveDiff.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -111,8 +141,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates and derives <code>DeriveGen</code> instances. <code>DeriveGen[A]</code> returns the generator of the <code>DeriveGen[A]</code> instance in scope, and <code>DeriveGen.instance</code> creates an instance from a generator. The companion holds the instances for standard types and the derivation for case classes and sealed traits, so the compiler finds them without an import.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates and derives <code>DeriveGen</code> instances. <code>DeriveGen[A]</code> returns the generator of the <code>DeriveGen[A]</code> instance in scope, and <code>DeriveGen.instance</code> creates an instance from a generator. The companion holds the instances for standard types and the derivation for case classes and sealed traits, so the compiler finds them without an import.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -121,7 +156,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveGen.scala#L32" target="_blank">DeriveGen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveGen.scala#L85" target="_blank">DeriveGen.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -167,17 +202,48 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>DeriveGen[A]</code> derives a generator of <code>A</code> values. <code>DeriveGen</code> has instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Short</code>, <code>Int</code>, <code>Long</code>, <code>Float</code>, <code>Double</code>, <code>Unit</code>, <code>String</code>, <code>UUID</code>, <code>Instant</code>, <code>LocalDate</code>, <code>LocalDateTime</code>, <code>LocalTime</code>, <code>BigDecimal</code>, <code>Option</code>, <code>Either</code>, functions, partial functions, tuples, and the <code>List</code>, <code>Vector</code>, <code>Seq</code>, <code>Set</code>, <code>Iterable</code>, <code>Chunk</code> and <code>Map</code> collections. It derives instances for case classes and sealed traits whose fields and subtypes have instances. For example, here is how you can derive generators for a case class and a sealed trait:</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>DeriveGen[A]</code> derives a generator of <code>A</code> values. <code>DeriveGen</code> has instances for <code>Boolean</code>, <code>Byte</code>, <code>Char</code>, <code>Short</code>, <code>Int</code>, <code>Long</code>, <code>Float</code>, <code>Double</code>, <code>Unit</code>, <code>String</code>, <code>UUID</code>, <code>Instant</code>, <code>LocalDate</code>, <code>LocalDateTime</code>, <code>LocalTime</code>, <code>BigDecimal</code>, <code>Option</code>, <code>Either</code>, functions, partial functions, tuples, and the <code>List</code>, <code>Vector</code>, <code>Seq</code>, <code>Set</code>, <code>Iterable</code>, <code>Chunk</code> and <code>Map</code> collections. It derives instances for case classes and sealed traits whose fields and subtypes have instances. For example, here is how you can derive generators for a case class and a sealed trait:</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.test.Gen
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Point(x: Double, y: Double)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val genPoint: Gen[Any, Point] = DeriveGen[Point]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>sealed trait Color
+</span><span line-number="8" class=""><span class="tooltip-container"></span>case object Red   extends Color
+</span><span line-number="9" class=""><span class="tooltip-container"></span>case object Green extends Color
+</span><span line-number="10" class=""><span class="tooltip-container"></span>case object Blue  extends Color
+</span><span line-number="11" class=""><span class="tooltip-container"></span>
+</span><span line-number="12" class=""><span class="tooltip-container"></span>val genColor: Gen[Any, Color] = DeriveGen[Color]
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+              <p>A derived generator for a case class generates each field with that field's instance, and shrinks the fields with their own generators. A derived generator for a sealed trait picks one of its subtypes with equal probability: on Scala 2 among the case classes and objects at the leaves of the hierarchy, and on Scala 3 among the direct subtypes, so a nested sealed trait counts as one subtype. To use a type that is neither a case class nor a sealed trait, give it an implicit <code>DeriveGen</code> with <code>DeriveGen.instance</code>.</p>
+              <p>On Scala 2, derivation uses Magnolia; on Scala 3, it uses the type's <code>scala.deriving.Mirror</code>. Scala 3 has no instances for <code>BigInt</code>, <code>java.math.BigInteger</code> and <code>java.math.BigDecimal</code>, derives tuples through its <code>EmptyTuple</code> and <code>*:</code> instances instead of one instance per tuple size, and derives union types with <code>DeriveGen.unionType</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/reference/test/property-testing/">Property Testing</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="magnolia/DeriveGen$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveGen.scala#L28" target="_blank">DeriveGen.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveGen.scala#L70" target="_blank">DeriveGen.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -214,13 +280,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Provides <code>fallback</code>, the <code>Diff</code> for types that have no instance and cannot be derived.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Provides <code>fallback</code>, the <code>Diff</code> for types that have no instance and cannot be derived.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L29" target="_blank">DeriveDiff.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/DeriveDiff.scala#L95" target="_blank">DeriveDiff.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -267,10 +338,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Implementation copied/adapted from Caliban</p>
+             <p>Derives <code>DeriveGen</code> instances for union types at compile time. <code>DeriveGen.unionType</code> calls it.</p>
             </div>
             <div class="cover">
              <div class="doc">
+              <p>Derives <code>DeriveGen</code> instances for union types at compile time. <code>DeriveGen.unionType</code> calls it.</p>
               <p>Implementation copied/adapted from Caliban</p>
               <p>See:</p>
               <ul>
@@ -282,7 +354,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-magnolia/src/main/scala-3/zio/test/magnolia/TypeUnionDerivation.scala#L14" target="_blank">TypeUnionDerivation.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-magnolia/src/main/scala-3/zio/test/magnolia/TypeUnionDerivation.scala#L17" target="_blank">TypeUnionDerivation.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

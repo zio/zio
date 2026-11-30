@@ -11,13 +11,17 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The sbt task that runs one ZIO Test spec, created by <a href="TestRunner">TestRunner</a>. It runs the spec on the shared runtime of its runner when there is one, and on <code>Runtime.default</code> otherwise. Failed tests are reported to sbt as events; they don't make the task throw.</p>
+  <p>On the JVM and Scala Native, <code>execute</code> blocks until the spec finishes and returns no further tasks. When running the spec fails (for example, on Scala Native, when its <code>bootstrap</code> layer fails), <code>execute</code> logs the full stack trace to each sbt logger and rethrows the error.</p>
+  <p>On Scala.js, the <code>execute</code> overload with a continuation starts the spec on a new fiber and returns at once. When the fiber ends, it prints the cause to the standard error stream if the fiber failed, then calls the continuation with no further tasks. The overload without a continuation throws a <code>java.lang.IllegalStateException</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/jvm-native/src/main/scala/zio/test/sbt/ZTestTask.scala#L26" target="_blank">ZTestTask.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/jvm-native/src/main/scala/zio/test/sbt/ZTestTask.scala#L43" target="_blank">ZTestTask.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -115,7 +119,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/jvm-native/src/main/scala/zio/test/sbt/ZTestTask.scala#L40" target="_blank">ZTestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/jvm-native/src/main/scala/zio/test/sbt/ZTestTask.scala#L57" target="_blank">ZTestTask.scala</a>
               </dd>
              </dl>
             </div>
@@ -145,8 +149,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns no tags.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns no tags.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -161,7 +170,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L21" target="_blank">TestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L32" target="_blank">TestTask.scala</a>
               </dd>
              </dl>
             </div>
@@ -183,8 +192,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the unsafe API of the shared runtime of this task, or of <code>Runtime.default</code> when the task has no shared runtime.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the unsafe API of the shared runtime of this task, or of <code>Runtime.default</code> when the task has no shared runtime.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -193,7 +207,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L23" target="_blank">TestTask.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-sbt/shared/src/main/scala/zio/test/sbt/TestTask.scala#L38" target="_blank">TestTask.scala</a>
               </dd>
              </dl>
             </div>

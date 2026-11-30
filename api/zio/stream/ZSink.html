@@ -14,17 +14,37 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <code>ZSink[R, E, In, L, Z]</code> consumes elements of type <code>In</code> from a stream and produces a result of type <code>Z</code>. It needs an environment <code>R</code>, may fail with an error <code>E</code>, and can hand back the elements it read but did not use as leftovers of type <code>L</code>. Run a stream into a sink with <code>ZStream#run</code>, or apply a sink repeatedly to a stream with <code>ZStream#transduce</code>.</p>
+  <p>A sink stops reading once it has its result. Sinks compose in sequence (<code>zip</code>, <code>flatMap</code>: the next sink first receives the leftovers of the previous one) and in parallel (<code>zipPar</code>, <code>race</code>).</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val firstTwoAndSum: UIO[(Chunk[Int], Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZStream(3, 1, 4, 1, 5).run(ZSink.take[Int](2).zip(ZSink.sum[Int]))
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// (Chunk(3,1),10)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stream/zsink/">ZSink</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZSink$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L29" target="_blank">ZSink.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L51" target="_blank">ZSink.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +139,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L72" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L94" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -152,7 +172,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L64" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L86" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -185,7 +205,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L88" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L110" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -218,7 +238,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L56" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L78" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -251,7 +271,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L80" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L102" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,7 +304,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L44" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L66" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -317,7 +337,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L96" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L118" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -350,7 +370,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L100" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L122" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -383,7 +403,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L108" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L130" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -416,7 +436,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L147" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L169" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -449,7 +469,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L153" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L175" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -482,7 +502,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L159" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L181" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -515,7 +535,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L175" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L197" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -548,7 +568,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L190" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L212" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -581,7 +601,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L199" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L221" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -614,7 +634,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L206" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L228" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -637,17 +657,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Effectfully transforms both input chunks and result of this sink using the provided functions. <code>f</code> and <code>g</code> must preserve chunking-invariance</p>
+             <p>Effectfully transforms both input chunks and result of this sink using the provided functions. <code>f</code> must preserve chunking-invariance.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Effectfully transforms both input chunks and result of this sink using the provided functions. <code>f</code> and <code>g</code> must preserve chunking-invariance</p>
+              <p>Effectfully transforms both input chunks and result of this sink using the provided functions. <code>f</code> must preserve chunking-invariance.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L215" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L237" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -680,7 +700,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L225" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L247" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -713,7 +733,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L248" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L270" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -746,7 +766,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L236" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L258" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -779,7 +799,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L256" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L278" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -812,7 +832,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L260" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L282" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -835,17 +855,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates a sink that produces values until one verifies the predicate <code>f</code>.</p>
+             <p>Runs this sink repeatedly until one of its results satisfies <code>f</code>, and returns that result in a <code>Some</code>. Returns <code>None</code> when the input ends before a result satisfies <code>f</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates a sink that produces values until one verifies the predicate <code>f</code>.</p>
+              <p>Runs this sink repeatedly until one of its results satisfies <code>f</code>, and returns that result in a <code>Some</code>. Returns <code>None</code> when the input ends before a result satisfies <code>f</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L268" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L292" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -879,7 +899,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L312" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L336" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -901,13 +921,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Like <code>foldSink</code>, but <code>failure</code> receives the full <code>Cause</code> of the failure, including defects and interruptions. On success, the leftovers of this sink are fed to the sink returned by <code>success</code> first.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Like <code>foldSink</code>, but <code>failure</code> receives the full <code>Cause</code> of the failure, including defects and interruptions. On success, the leftovers of this sink are fed to the sink returned by <code>success</code> first.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L330" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L365" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -930,17 +955,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds over the result of the sink</p>
+             <p>Continues with the sink returned by <code>success</code> when this sink succeeds, or with the sink returned by <code>failure</code> when it fails with a typed error. On success, the leftovers of this sink are fed to the next sink first. A cause that holds no typed failure (a defect or an interruption) fails the resulting sink with that cause.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds over the result of the sink</p>
+              <p>Continues with the sink returned by <code>success</code> when this sink succeeds, or with the sink returned by <code>failure</code> when it fails with a typed error. On success, the leftovers of this sink are fed to the next sink first. A cause that holds no typed failure (a defect or an interruption) fails the resulting sink with that cause.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L318" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L348" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -963,17 +988,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Drains the remaining elements from the stream after the sink finishes</p>
+             <p>Discards the leftovers of this sink. It does not read the rest of the stream; the discarded elements are lost to any sink that runs after it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Drains the remaining elements from the stream after the sink finishes</p>
+              <p>Discards the leftovers of this sink. It does not read the rest of the stream; the discarded elements are lost to any sink that runs after it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L360" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L398" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1006,7 +1031,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L366" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L404" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1039,7 +1064,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L371" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L409" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1072,7 +1097,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L377" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L415" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1105,7 +1130,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L383" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L421" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1138,7 +1163,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L389" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L427" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1171,7 +1196,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L395" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L433" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1194,17 +1219,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Switch to another sink in case of failure</p>
+             <p>Switches to <code>that</code> sink when this sink fails with a typed error. Input that this sink already consumed is not fed to <code>that</code>. A failure without a typed error (a defect or an interruption) is passed on unchanged.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Switch to another sink in case of failure</p>
+              <p>Switches to <code>that</code> sink when this sink fails with a typed error. Input that this sink already consumed is not fed to <code>that</code>. A failure without a typed error (a defect or an interruption) is passed on unchanged.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L401" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L443" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1237,7 +1262,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L410" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L452" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1260,17 +1285,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Provides a layer to the sink, which translates it to another level.</p>
+             <p>Provides a layer to the sink, which builds the environment <code>R</code> from <code>R0</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Provides a layer to the sink, which translates it to another level.</p>
+              <p>Provides a layer to the sink, which builds the environment <code>R</code> from <code>R0</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L427" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L469" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1303,7 +1328,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L419" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L461" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1332,11 +1357,13 @@ node3 -> node2;
              <div class="doc">
               <p>Splits the environment into two parts, providing one part using the specified layer and leaving the remainder <code>R0</code>.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val loggingLayer: ZLayer[Any, Nothing, Logging] = ???
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
 </span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>val sink: ZSink[Logging with Database, Nothing, Unit] = ???
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span>val sink2 = sink.provideSomeLayer[Database](loggingLayer)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val sink: ZSink[String with Int, Nothing, Any, Nothing, String] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZSink.serviceWith[String](identity).zipWith(ZSink.service[Int])((s, n) =&gt; s + n)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val sink2: ZSink[Int, Nothing, Any, Nothing, String] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> sink.provideSomeLayer[Int](ZLayer.succeed("id-"))
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1345,7 +1372,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L444" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L488" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1368,17 +1395,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs both sinks in parallel on the input, , returning the result or the error from the one that finishes first.</p>
+             <p>Runs both sinks in parallel on the input, returning the result or the error from the one that finishes first.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs both sinks in parallel on the input, , returning the result or the error from the one that finishes first.</p>
+              <p>Runs both sinks in parallel on the input, returning the result or the error from the one that finishes first.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L451" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L495" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1411,7 +1438,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L460" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L504" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1444,7 +1471,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L473" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L517" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1466,13 +1493,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Keeps the typed errors for which <code>pf</code> is defined, mapped by <code>pf</code>, and turns the other typed errors into defects.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Keeps the typed errors for which <code>pf</code> is defined, mapped by <code>pf</code>, and turns the other typed errors into defects.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L499" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L547" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1494,13 +1526,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Keeps the typed errors for which <code>pf</code> is defined, mapped by <code>pf</code>, and turns the other typed errors into defects, using <code>f</code> to convert each of them to the <code>Throwable</code> the sink dies with.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Keeps the typed errors for which <code>pf</code> is defined, mapped by <code>pf</code>, and turns the other typed errors into defects, using <code>f</code> to convert each of them to the <code>Throwable</code> the sink dies with.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L504" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L557" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1533,7 +1570,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L520" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L573" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1566,7 +1603,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L570" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L623" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1599,7 +1636,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L512" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L565" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1622,17 +1659,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Converts ths sink to its underlying channel</p>
+             <p>Converts this sink to its underlying channel.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Converts ths sink to its underlying channel</p>
+              <p>Converts this sink to its underlying channel.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L588" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L641" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1665,7 +1702,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L596" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L649" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1688,17 +1725,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from the <code>that</code> sink.</p>
+             <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from this sink.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from the <code>that</code> sink.</p>
+              <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from this sink.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L608" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L661" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1731,7 +1768,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L617" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L670" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1764,7 +1801,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L625" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L678" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1797,7 +1834,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L633" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L686" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1820,17 +1857,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from this sink.</p>
+             <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from the <code>that</code> sink.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from this sink.</p>
+              <p>Like <a href="ZSink#zip-1d2">zip</a>, but keeps only the result from the <code>that</code> sink.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L641" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L694" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1863,7 +1900,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L651" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L704" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1896,7 +1933,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L660" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L713" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1929,7 +1966,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L36" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L58" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>
@@ -1965,7 +2002,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZSink.scala#L29" target="_blank">ZSink.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZSink.scala#L51" target="_blank">ZSink.scala</a>
               </dd>
              </dl>
             </div>

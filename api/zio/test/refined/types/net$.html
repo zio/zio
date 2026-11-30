@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Brings the instances of <code>NetInstances</code> into scope: <code>import zio.test.refined.types.net._</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L8" target="_blank">NetInstances.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L12" target="_blank">NetInstances.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -107,8 +109,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>DynamicPortNumber</code> built with <code>Gen.int(49152, 65535)</code>: from 49152 to 65535, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>DynamicPortNumber</code> built with <code>Gen.int(49152, 65535)</code>: from 49152 to 65535, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -117,7 +124,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L16" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L45" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -139,8 +146,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>NonSystemPortNumber</code> built with <code>Gen.int(1024, 65535)</code>: from 1024 to 65535, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>NonSystemPortNumber</code> built with <code>Gen.int(1024, 65535)</code>: from 1024 to 65535, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -149,7 +161,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L17" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L51" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -171,8 +183,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>PortNumber</code> built with <code>Gen.int(0, 656535)</code>: from 0 to 656535, both inclusive. The upper bound is 656535, not 65535, so values above 65535 do not satisfy <code>PortNumber</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>PortNumber</code> built with <code>Gen.int(0, 656535)</code>: from 0 to 656535, both inclusive. The upper bound is 656535, not 65535, so values above 65535 do not satisfy <code>PortNumber</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -181,7 +198,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L13" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L27" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -203,8 +220,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>PrivateNetwork</code>: one of the addresses of <code>rfc1918PrivateGen</code>, <code>rfc5737TestnetGen</code>, <code>rfc3927LocalLinkGen</code> and <code>rfc2544BenchmarkGen</code>, each chosen with equal probability.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>PrivateNetwork</code>: one of the addresses of <code>rfc1918PrivateGen</code>, <code>rfc5737TestnetGen</code>, <code>rfc3927LocalLinkGen</code> and <code>rfc2544BenchmarkGen</code>, each chosen with equal probability.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -213,7 +235,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L38" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L132" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -235,8 +257,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc1918ClassAPrivate</code>: an address <code>10.a.b.c</code> with a, b and c each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc1918ClassAPrivate</code>: an address <code>10.a.b.c</code> with a, b and c each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -245,7 +272,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L18" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L57" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,8 +294,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc1918ClassBPrivate</code>: an address <code>172.a.b.c</code> with a from <code>Gen.int(16, 31)</code> and b and c each from <code>Gen.int(0, 255)</code>, all both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc1918ClassBPrivate</code>: an address <code>172.a.b.c</code> with a from <code>Gen.int(16, 31)</code> and b and c each from <code>Gen.int(0, 255)</code>, all both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -277,7 +309,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L20" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L65" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -299,8 +331,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc1918ClassCPrivate</code>: an address <code>192.168.a.b</code> with a and b each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc1918ClassCPrivate</code>: an address <code>192.168.a.b</code> with a and b each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -309,7 +346,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L22" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L72" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -331,8 +368,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc1918Private</code>: one of the class A, class B and class C private addresses of <code>rfc1918ClassAPrivateGen</code>, <code>rfc1918ClassBPrivateGen</code> and <code>rfc1918ClassCPrivateGen</code>, each chosen with equal probability.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc1918Private</code>: one of the class A, class B and class C private addresses of <code>rfc1918ClassAPrivateGen</code>, <code>rfc1918ClassBPrivateGen</code> and <code>rfc1918ClassCPrivateGen</code>, each chosen with equal probability.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -341,7 +383,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L24" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L80" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -363,8 +405,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc2544Benchmark</code>: an address <code>198.a.b.c</code> with a from <code>Gen.int(18, 19)</code> and b and c each from <code>Gen.int(0, 255)</code>, all both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc2544Benchmark</code>: an address <code>198.a.b.c</code> with a from <code>Gen.int(18, 19)</code> and b and c each from <code>Gen.int(0, 255)</code>, all both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -373,7 +420,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L36" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L124" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -395,8 +442,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc3927LocalLink</code>: an address <code>169.254.a.b</code> with a and b each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc3927LocalLink</code>: an address <code>169.254.a.b</code> with a and b each from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -405,7 +457,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L34" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L116" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -427,8 +479,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc5737Testnet1</code>: an address <code>192.0.2.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc5737Testnet1</code>: an address <code>192.0.2.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -437,7 +494,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L28" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L89" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -459,8 +516,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc5737Testnet2</code>: an address <code>198.51.100.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc5737Testnet2</code>: an address <code>198.51.100.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -469,7 +531,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L29" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L95" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -491,8 +553,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc5737Testnet3</code>: an address <code>203.0.113.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc5737Testnet3</code>: an address <code>203.0.113.a</code> with a from <code>Gen.int(0, 255)</code>, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -501,7 +568,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L30" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L101" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -523,8 +590,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>Rfc5737Testnet</code>: one of the addresses of <code>rfc5737Testnet1Gen</code>, <code>rfc5737Testnet2Gen</code> and <code>rfc5737Testnet3Gen</code>, each chosen with equal probability.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>Rfc5737Testnet</code>: one of the addresses of <code>rfc5737Testnet1Gen</code>, <code>rfc5737Testnet2Gen</code> and <code>rfc5737Testnet3Gen</code>, each chosen with equal probability.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -533,7 +605,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L31" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L108" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -555,8 +627,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>SystemPortNumber</code> built with <code>Gen.int(0, 1023)</code>: from 0 to 1023, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>SystemPortNumber</code> built with <code>Gen.int(0, 1023)</code>: from 0 to 1023, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -565,7 +642,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L14" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L33" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -587,8 +664,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A generator of <code>UserPortNumber</code> built with <code>Gen.int(1024, 49151)</code>: from 1024 to 49151, both inclusive.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A generator of <code>UserPortNumber</code> built with <code>Gen.int(1024, 49151)</code>: from 1024 to 49151, both inclusive.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -597,7 +679,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L15" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L39" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -634,8 +716,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>DynamicPortNumber</code>; it wraps <code>dynamicPortNumberGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>DynamicPortNumber</code>; it wraps <code>dynamicPortNumberGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -644,7 +731,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L46" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L158" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -666,8 +753,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>NonSystemPortNumber</code>; it wraps <code>nonSystemPortNumberGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>NonSystemPortNumber</code>; it wraps <code>nonSystemPortNumberGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -676,7 +768,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L47" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L164" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -698,8 +790,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>PortNumber</code>; it wraps <code>portNumberGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>PortNumber</code>; it wraps <code>portNumberGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -708,7 +805,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L43" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L140" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -730,8 +827,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>PrivateNetwork</code>; it wraps <code>privateNetworkGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>PrivateNetwork</code>; it wraps <code>privateNetworkGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -740,7 +842,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L68" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L240" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -762,8 +864,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassAPrivate</code>; it wraps <code>rfc1918ClassAPrivateGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassAPrivate</code>; it wraps <code>rfc1918ClassAPrivateGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -772,7 +879,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L48" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L170" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -794,8 +901,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassBPrivate</code>; it wraps <code>rfc1918ClassBPrivateGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassBPrivate</code>; it wraps <code>rfc1918ClassBPrivateGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -804,7 +916,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L50" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L177" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -826,8 +938,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassCPrivate</code>; it wraps <code>rfc1918ClassCPrivateGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc1918ClassCPrivate</code>; it wraps <code>rfc1918ClassCPrivateGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -836,7 +953,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L52" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L184" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -858,8 +975,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc1918Private</code>; it wraps <code>rfc1918PrivateGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc1918Private</code>; it wraps <code>rfc1918PrivateGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -868,7 +990,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L54" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L191" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -890,8 +1012,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc2544Benchmark</code>; it wraps <code>rfc2544BenchmarkGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc2544Benchmark</code>; it wraps <code>rfc2544BenchmarkGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -900,7 +1027,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L66" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L233" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -922,8 +1049,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc3927LocalLink</code>; it wraps <code>rfc3927LocalLinkGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc3927LocalLink</code>; it wraps <code>rfc3927LocalLinkGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -932,7 +1064,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L64" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L226" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -954,8 +1086,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet1</code>; it wraps <code>rfc5737Testnet1Gen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet1</code>; it wraps <code>rfc5737Testnet1Gen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -964,7 +1101,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L56" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L198" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -986,8 +1123,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet2</code>; it wraps <code>rfc5737Testnet2Gen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet2</code>; it wraps <code>rfc5737Testnet2Gen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -996,7 +1138,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L58" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L205" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -1018,8 +1160,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet3</code>; it wraps <code>rfc5737Testnet3Gen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet3</code>; it wraps <code>rfc5737Testnet3Gen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1028,7 +1175,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L60" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L212" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -1050,8 +1197,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet</code>; it wraps <code>rfc5737TestnetGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>Rfc5737Testnet</code>; it wraps <code>rfc5737TestnetGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1060,7 +1212,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L62" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L219" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -1082,8 +1234,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>SystemPortNumber</code>; it wraps <code>systemPortNumberGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>SystemPortNumber</code>; it wraps <code>systemPortNumberGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1092,7 +1249,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L44" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L146" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>
@@ -1114,8 +1271,13 @@ node4 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The implicit <code>DeriveGen</code> for <code>UserPortNumber</code>; it wraps <code>userPortNumberGen</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The implicit <code>DeriveGen</code> for <code>UserPortNumber</code>; it wraps <code>userPortNumberGen</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1124,7 +1286,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L45" target="_blank">NetInstances.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-refined/src/main/scala/zio/test/refined/types/NetInstances.scala#L152" target="_blank">NetInstances.scala</a>
               </dd>
              </dl>
             </div>

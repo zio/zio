@@ -14,17 +14,27 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors and combinators for <a href="ZSTM">ZSTM</a> transactions: lifting values, errors and defects into a transaction, retrying, running transactions over collections, reading the environment, and committing a transaction with <code>atomically</code>. <code>STM</code> has versions of most of them with an <code>Any</code> environment.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stm/">Software Transactional Memory</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZSTM">trait</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L875" target="_blank">ZSTM.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L968" target="_blank">ZSTM.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -120,13 +130,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The first step of <code>ZSTM.acquireReleaseWith</code>: holds the <code>acquire</code> transaction and takes the <code>release</code> workflow.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The first step of <code>ZSTM.acquireReleaseWith</code>: holds the <code>acquire</code> transaction and takes the <code>release</code> workflow.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1502" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1771" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -163,13 +178,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.environmentWith</code>: fixes the environment type <code>R</code> so that <code>apply</code> takes only the function.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.environmentWith</code>: fixes the environment type <code>R</code> so that <code>apply</code> takes only the function.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1538" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1827" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -206,13 +226,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.environmentWithSTM</code>: fixes the environment type <code>R</code> so that <code>apply</code> takes only the function.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.environmentWithSTM</code>: fixes the environment type <code>R</code> so that <code>apply</code> takes only the function.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1543" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1838" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -249,13 +274,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.ifSTM</code>: holds the condition <code>b</code> and takes the two branches.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.ifSTM</code>: holds the condition <code>b</code> and takes the two branches.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1569" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1897" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -292,13 +322,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The second step of <code>ZSTM.acquireReleaseWith</code>: holds the <code>acquire</code> transaction and the <code>release</code> workflow, and takes the <code>use</code> workflow.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The second step of <code>ZSTM.acquireReleaseWith</code>: holds the <code>acquire</code> transaction and the <code>release</code> workflow, and takes the <code>use</code> workflow.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1506" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1785" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -335,13 +370,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.serviceAt</code>: fixes the service type so that <code>apply</code> takes only the key.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.serviceAt</code>: fixes the service type so that <code>apply</code> takes only the key.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1548" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1852" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -378,13 +418,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.serviceWith</code>: fixes the service type so that <code>apply</code> takes only the function.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.serviceWith</code>: fixes the service type so that <code>apply</code> takes only the function.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1555" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1868" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -421,13 +466,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.serviceWithSTM</code>: fixes the service type so that <code>apply</code> takes only the function.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.serviceWithSTM</code>: fixes the service type so that <code>apply</code> takes only the function.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1562" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1881" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -464,13 +514,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.unlessSTM</code>: holds the condition <code>b</code> and takes the transaction to run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.unlessSTM</code>: holds the condition <code>b</code> and takes the transaction to run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1574" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1911" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -507,13 +562,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM#updateService</code>: holds the transaction and takes the function that updates the service of type <code>M</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM#updateService</code>: holds the transaction and takes the function that updates the service of type <code>M</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1579" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1925" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -550,13 +610,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM#updateServiceAt</code>: holds the transaction and takes the key and the function that updates the service at that key.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM#updateServiceAt</code>: holds the transaction and takes the key and the function that updates the service at that key.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1584" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1939" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -593,13 +658,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returned by <code>ZSTM.whenSTM</code>: holds the condition <code>b</code> and takes the transaction to run.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returned by <code>ZSTM.whenSTM</code>: holds the condition <code>b</code> and takes the transaction to run.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1591" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1955" target="_blank">ZSTM.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -659,7 +729,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -696,7 +766,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -734,17 +804,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Submerges the error case of an <code>Either</code> into the <code>STM</code>. The inverse operation of <code>STM.either</code>.</p>
+             <p>Submerges the error case of an <code>Either</code> into the transaction: a <code>Left(e)</code> result fails with <code>e</code> and a <code>Right(a)</code> result succeeds with <code>a</code>. The inverse of <code>ZSTM#either</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Submerges the error case of an <code>Either</code> into the <code>STM</code>. The inverse operation of <code>STM.either</code>.</p>
+              <p>Submerges the error case of an <code>Either</code> into the transaction: a <code>Left(e)</code> result fails with <code>e</code> and a <code>Right(a)</code> result succeeds with <code>a</code>. The inverse of <code>ZSTM#either</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L882" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L976" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -767,17 +837,28 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Treats the specified <code>acquire</code> transaction as the acquisition of a resource. The <code>acquire</code> transaction will be executed interruptibly. If it is a success and is committed the specified <code>release</code> workflow will be executed uninterruptibly as soon as the <code>use</code> workflow completes execution.</p>
+             <p>Treats the <code>acquire</code> transaction as the acquisition of a resource, and returns a <code>ZSTM.Acquire</code> that takes the <code>release</code> workflow and then the <code>use</code> workflow: <code>acquireReleaseWith(acquire)(release)(use)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Treats the specified <code>acquire</code> transaction as the acquisition of a resource. The <code>acquire</code> transaction will be executed interruptibly. If it is a success and is committed the specified <code>release</code> workflow will be executed uninterruptibly as soon as the <code>use</code> workflow completes execution.</p>
+              <p>Treats the <code>acquire</code> transaction as the acquisition of a resource, and returns a <code>ZSTM.Acquire</code> that takes the <code>release</code> workflow and then the <code>use</code> workflow: <code>acquireReleaseWith(acquire)(release)(use)</code>.</p>
+              <p>The <code>acquire</code> transaction is committed interruptibly, so a fiber waiting on its retry can be interrupted. When <code>acquire</code> commits successfully, <code>use</code> runs interruptibly, and <code>release</code> runs uninterruptibly after <code>use</code> succeeds, fails or is interrupted. When <code>acquire</code> fails, or the fiber is interrupted while <code>acquire</code> waits, <code>release</code> does not run.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def withPermit[A](permits: TRef[Int])(work: UIO[A]): UIO[A] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> ZSTM.acquireReleaseWith(
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   permits.get.flatMap(n =&gt; ZSTM.check(n &gt; 0) *&gt; permits.set(n - 1))
+</span><span line-number="6" class=""><span class="tooltip-container"></span> )(_ =&gt; permits.update(_ + 1).commit)(_ =&gt; work)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L891" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L999" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -800,17 +881,29 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Atomically performs a batch of operations in a single transaction.</p>
+             <p>Commits the transaction: returns a <code>ZIO</code> effect that runs it. The <code>TRef</code> values a successful transaction commits become visible to other fibers together, and none of the transaction's changes are committed when it fails or dies. When the transaction retries, the fiber waits until one of the <code>TRef</code>s it read changes, then runs it again. The transaction can run several times before it commits, so it should not perform side effects. <code>stm.commit</code> is the same operation.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Atomically performs a batch of operations in a single transaction.</p>
+              <p>Commits the transaction: returns a <code>ZIO</code> effect that runs it. The <code>TRef</code> values a successful transaction commits become visible to other fibers together, and none of the transaction's changes are committed when it fails or dies. When the transaction retries, the fiber waits until one of the <code>TRef</code>s it read changes, then runs it again. The transaction can run several times before it commits, so it should not perform side effects. <code>stm.commit</code> is the same operation.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val balances: UIO[(Int, Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   from  to.update(_ + 30))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   both &amp;lt;- ZSTM.atomically(from.get.zip(to.get))
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield both
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// (70,30)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L897" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1024" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -833,17 +926,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Creates an <code>STM</code> value from a partial (but pure) function.</p>
+             <p>Returns a transaction that evaluates <code>a</code> each time it runs, and succeeds with its value or fails with the non-fatal exception it throws (caught with <code>scala.util.Try</code>). <code>a</code> should not have side effects.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Creates an <code>STM</code> value from a partial (but pure) function.</p>
+              <p>Returns a transaction that evaluates <code>a</code> each time it runs, and succeeds with its value or fails with the non-fatal exception it throws (caught with <code>scala.util.Try</code>). <code>a</code> should not have side effects.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L954" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1083" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -866,17 +959,26 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Checks the condition, and if it's true, returns unit, otherwise, retries.</p>
+             <p>Succeeds with <code>Unit</code> when <code>p</code> is <code>true</code>, and retries the transaction otherwise (see <code>retry</code>). <code>p</code> is evaluated each time the transaction runs, so the fiber that commits the transaction waits until a <code>TRef</code> it read changes and <code>p</code> becomes <code>true</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Checks the condition, and if it's true, returns unit, otherwise, retries.</p>
+              <p>Succeeds with <code>Unit</code> when <code>p</code> is <code>true</code>, and retries the transaction otherwise (see <code>retry</code>). <code>p</code> is evaluated each time the transaction runs, so the fiber that commits the transaction waits until a <code>TRef</code> it read changes and <code>p</code> becomes <code>true</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def withdraw(balance: TRef[Int], amount: Int): USTM[Unit] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="3" class=""><span class="tooltip-container"></span>   current = amount)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>   _       &amp;lt;- balance.set(current - amount)
+</span><span line-number="5" class=""><span class="tooltip-container"></span> } yield ()
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L960" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1101" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -899,17 +1001,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Evaluate each effect in the structure from left to right, collecting the successful values and discarding the empty cases.</p>
+             <p>Applies <code>f</code> to each element from left to right and collects the results of the elements where <code>f</code> succeeds, skipping the elements where <code>f</code> fails with <code>None</code>. When <code>f</code> fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Evaluate each effect in the structure from left to right, collecting the successful values and discarding the empty cases.</p>
+              <p>Applies <code>f</code> to each element from left to right and collects the results of the elements where <code>f</code> succeeds, skipping the elements where <code>f</code> fails with <code>None</code>. When <code>f</code> fails with <code>Some(e)</code>, the transaction fails with <code>e</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L967" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1109" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -932,17 +1034,30 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all the transactional effects in a collection, returning a single transactional effect that produces a collection of values.</p>
+             <p>Runs the transactions in the collection from left to right and collects their results into a collection of the same type.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all the transactional effects in a collection, returning a single transactional effect that produces a collection of values.</p>
+              <p>Runs the transactions in the collection from left to right and collects their results into a collection of the same type.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val values: UIO[List[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   a   &amp;lt;- TRef.makeCommit(1)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   b   &amp;lt;- TRef.makeCommit(2)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   all &amp;lt;- ZSTM.collectAll(List(a.get, b.get, a.get)).commit
+</span><span line-number="8" class=""><span class="tooltip-container"></span> } yield all
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// List(1, 2, 1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L976" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1130" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -965,17 +1080,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all the transactional effects in a set, returning a single transactional effect that produces a set of values.</p>
+             <p>Runs the transactions in the set and collects their results into a <code>Set</code>, so equal results appear once.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all the transactional effects in a set, returning a single transactional effect that produces a set of values.</p>
+              <p>Runs the transactions in the set and collects their results into a <code>Set</code>, so equal results appear once.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L985" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1139" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -998,18 +1113,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects all the transactional effects, returning a single transactional effect that produces <code>Unit</code>.</p>
+             <p>Collects the transactional effects into a single transactional effect that runs them in order and produces <code>Unit</code>, without the cost of building the collection of results.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects all the transactional effects, returning a single transactional effect that produces <code>Unit</code>.</p>
-              <p>Equivalent to <code>collectAll(i).unit</code>, but without the cost of building the list of results.</p>
+              <p>Collects the transactional effects into a single transactional effect that runs them in order and produces <code>Unit</code>, without the cost of building the collection of results.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L995" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1147" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1032,17 +1146,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Collects the first element of the <code>Iterable[A]</code> for which the effectual function <code>f</code> returns <code>Some</code>.</p>
+             <p>Applies <code>f</code> to the elements of <code>as</code> in order and succeeds with the first <code>Some</code> it returns, without applying <code>f</code> to the elements after it. Succeeds with <code>None</code> when <code>f</code> returns <code>None</code> for each element it is applied to.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Collects the first element of the <code>Iterable[A]</code> for which the effectual function <code>f</code> returns <code>Some</code>.</p>
+              <p>Applies <code>f</code> to the elements of <code>as</code> in order and succeeds with the first <code>Some</code> it returns, without applying <code>f</code> to the elements after it. Succeeds with <code>None</code> when <code>f</code> returns <code>None</code> for each element it is applied to.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1002" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1155" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1065,17 +1179,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Similar to Either.cond, evaluate the predicate, return the given A as success if predicate returns true, and the given E as error otherwise</p>
+             <p>Like <code>Either.cond</code>: succeeds with <code>result</code> when <code>predicate</code> is <code>true</code>, and fails with <code>error</code> otherwise. <code>result</code> and <code>error</code> are evaluated when the transaction runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Similar to Either.cond, evaluate the predicate, return the given A as success if predicate returns true, and the given E as error otherwise</p>
+              <p>Like <code>Either.cond</code>: succeeds with <code>result</code> when <code>predicate</code> is <code>true</code>, and fails with <code>error</code> otherwise. <code>result</code> and <code>error</code> are evaluated when the transaction runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1014" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1168" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1098,17 +1212,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Kills the fiber running the effect.</p>
+             <p>Returns a transaction that dies with the defect <code>t</code>. Committing it gives an effect that dies with <code>t</code>, and none of the transaction's changes are committed. <code>orElse</code>, <code>catchAll</code> and <code>either</code> do not recover from it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Kills the fiber running the effect.</p>
+              <p>Returns a transaction that dies with the defect <code>t</code>. Committing it gives an effect that dies with <code>t</code>, and none of the transaction's changes are committed. <code>orElse</code>, <code>catchAll</code> and <code>either</code> do not recover from it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1020" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1176" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1131,17 +1245,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Kills the fiber running the effect with a <code>RuntimeException</code> that contains the specified message.</p>
+             <p>Returns a transaction that dies with a <code>java.lang.RuntimeException</code> whose message is <code>m</code> (see <code>die</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Kills the fiber running the effect with a <code>RuntimeException</code> that contains the specified message.</p>
+              <p>Returns a transaction that dies with a <code>java.lang.RuntimeException</code> whose message is <code>m</code> (see <code>die</code>).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1027" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1183" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1164,17 +1278,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a value modelled on provided exit status.</p>
+             <p>Takes an exit value of the <code>TExit</code> type, which is private to the <code>zio.stm</code> package.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a value modelled on provided exit status.</p>
+              <p>Takes an exit value of the <code>TExit</code> type, which is private to the <code>zio.stm</code> package.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1033" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1190" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1197,17 +1311,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieves the environment inside an stm.</p>
+             <p>Returns a transaction that succeeds with the environment it runs in.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieves the environment inside an stm.</p>
+              <p>Returns a transaction that succeeds with the environment it runs in.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1039" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1196" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1230,17 +1344,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses the environment of the transaction to perform a transaction.</p>
+             <p>Accesses the environment of the transaction and applies the function <code>f</code> to it: <code>ZSTM.environmentWith[R](f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses the environment of the transaction to perform a transaction.</p>
+              <p>Accesses the environment of the transaction and applies the function <code>f</code> to it: <code>ZSTM.environmentWith[R](f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1044" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1202" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1263,17 +1377,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses the environment of the transaction to perform a transaction.</p>
+             <p>Accesses the environment of the transaction and runs the transaction that <code>f</code> returns for it: <code>ZSTM.environmentWithSTM[R](f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses the environment of the transaction to perform a transaction.</p>
+              <p>Accesses the environment of the transaction and runs the transaction that <code>f</code> returns for it: <code>ZSTM.environmentWithSTM[R](f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1050" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1209" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1296,17 +1410,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Determines whether any element of the <code>Iterable[A]</code> satisfies the effectual predicate <code>f</code>.</p>
+             <p>Applies the transactional predicate <code>f</code> to the elements of <code>as</code> in order and succeeds with <code>true</code> at the first element for which it returns <code>true</code>, without applying <code>f</code> to the elements after it. Succeeds with <code>false</code> when <code>f</code> returns <code>false</code> for each element it is applied to.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Determines whether any element of the <code>Iterable[A]</code> satisfies the effectual predicate <code>f</code>.</p>
+              <p>Applies the transactional predicate <code>f</code> to the elements of <code>as</code> in order and succeeds with <code>true</code> at the first element for which it returns <code>true</code>, without applying <code>f</code> to the elements after it. Succeeds with <code>false</code> when <code>f</code> returns <code>false</code> for each element it is applied to.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1057" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1218" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1329,17 +1443,29 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns a value that models failure in the transaction.</p>
+             <p>Returns a transaction that fails with the error <code>e</code>. When the error reaches the end of the transaction, none of the transaction's changes are committed. <code>orElse</code> runs its alternative with the changes of the failed side undone.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns a value that models failure in the transaction.</p>
+              <p>Returns a transaction that fails with the error <code>e</code>. When the error reaches the end of the transaction, none of the transaction's changes are committed. <code>orElse</code> runs its alternative with the changes of the failed side undone.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val result: UIO[(Either[String, Unit], Int)] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ref  ZSTM.fail("invalid")).commit.either
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   now &amp;lt;- ref.get.commit
+</span><span line-number="7" class=""><span class="tooltip-container"></span> } yield (res, now)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// (Left(invalid),5)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1068" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1244" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1372,7 +1498,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1078" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1254" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1405,7 +1531,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1092" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1268" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1438,7 +1564,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1099" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1275" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1471,7 +1597,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1108" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1284" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1504,7 +1630,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1116" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1292" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1527,17 +1653,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds an Iterable[A] using an effectual function f, working sequentially from left to right.</p>
+             <p>Folds <code>in</code> with the transactional function <code>f</code>, starting from <code>zero</code> and working sequentially from left to right.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds an Iterable[A] using an effectual function f, working sequentially from left to right.</p>
+              <p>Folds <code>in</code> with the transactional function <code>f</code>, starting from <code>zero</code> and working sequentially from left to right.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1123" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1299" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1560,17 +1686,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Folds an Iterable[A] using an effectual function f, working sequentially from right to left.</p>
+             <p>Folds <code>in</code> with the transactional function <code>f</code>, starting from <code>zero</code> and working sequentially from right to left (the last element first).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Folds an Iterable[A] using an effectual function f, working sequentially from right to left.</p>
+              <p>Folds <code>in</code> with the transactional function <code>f</code>, starting from <code>zero</code> and working sequentially from right to left (the last element first).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1140" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1316" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1593,17 +1719,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Determines whether all elements of the <code>Iterable[A]</code> satisfy the effectual predicate <code>f</code>.</p>
+             <p>Applies the transactional predicate <code>f</code> to the elements of <code>as</code> in order and succeeds with <code>false</code> at the first element for which it returns <code>false</code>, without applying <code>f</code> to the elements after it. Succeeds with <code>true</code> when <code>f</code> returns <code>true</code> for each element it is applied to.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Determines whether all elements of the <code>Iterable[A]</code> satisfy the effectual predicate <code>f</code>.</p>
+              <p>Applies the transactional predicate <code>f</code> to the elements of <code>as</code> in order and succeeds with <code>false</code> at the first element for which it returns <code>false</code>, without applying <code>f</code> to the elements after it. Succeeds with <code>true</code> when <code>f</code> returns <code>true</code> for each element it is applied to.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1149" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1327" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1626,17 +1752,24 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Applies the function <code>f</code> to each element of the <code>Collection[A]</code> and returns a transactional effect that produces a new <code>Collection[B]</code>.</p>
+             <p>Applies the function <code>f</code> to each element of the <code>Collection[A]</code> from left to right and returns a transactional effect that produces a new <code>Collection[B]</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Applies the function <code>f</code> to each element of the <code>Collection[A]</code> and returns a transactional effect that produces a new <code>Collection[B]</code>.</p>
+              <p>Applies the function <code>f</code> to each element of the <code>Collection[A]</code> from left to right and returns a transactional effect that produces a new <code>Collection[B]</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def depositAll(account: TRef[Int], amounts: List[Int]): USTM[List[Int]] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ZSTM.foreach(amounts)(amount =&gt; account.updateAndGet(_ + amount))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// with the account at 0 and List(10, 20, 30): List(10, 30, 60)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1161" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1346" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1659,17 +1792,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Applies the function <code>f</code> to each element of the <code>Set[A]</code> and returns a transactional effect that produces a new <code>Set[B]</code>.</p>
+             <p>Applies the function <code>f</code> to each element of the <code>Set[A]</code> and returns a transactional effect that produces a new <code>Set[B]</code>, so equal results appear once.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Applies the function <code>f</code> to each element of the <code>Set[A]</code> and returns a transactional effect that produces a new <code>Set[B]</code>.</p>
+              <p>Applies the function <code>f</code> to each element of the <code>Set[A]</code> and returns a transactional effect that produces a new <code>Set[B]</code>, so equal results appear once.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1179" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1365" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1692,18 +1825,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Applies the function <code>f</code> to each element of the <code>Iterable[A]</code> and returns a transactional effect that produces <code>Unit</code>.</p>
+             <p>Returns a transactional effect that applies the function <code>f</code> to the elements of the <code>Iterable[A]</code> in order and produces <code>Unit</code>, without the cost of building the collection of results.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Applies the function <code>f</code> to each element of the <code>Iterable[A]</code> and returns a transactional effect that produces <code>Unit</code>.</p>
-              <p>Equivalent to <code>foreach(as)(f).unit</code>, but without the cost of building the list of results.</p>
+              <p>Returns a transactional effect that applies the function <code>f</code> to the elements of the <code>Iterable[A]</code> in order and produces <code>Unit</code>, without the cost of building the collection of results.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1189" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1373" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1726,17 +1858,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Lifts an <code>Either</code> into a <code>STM</code>.</p>
+             <p>Lifts an <code>Either</code> into a <code>STM</code>: fails with <code>e</code> for <code>Left(e)</code> and succeeds with <code>a</code> for <code>Right(a)</code>. <code>e</code> is evaluated when the transaction runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Lifts an <code>Either</code> into a <code>STM</code>.</p>
+              <p>Lifts an <code>Either</code> into a <code>STM</code>: fails with <code>e</code> for <code>Left(e)</code> and succeeds with <code>a</code> for <code>Right(a)</code>. <code>e</code> is evaluated when the transaction runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1200" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1385" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1759,17 +1891,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Lifts an <code>Option</code> into a <code>STM</code>.</p>
+             <p>Lifts an <code>Option</code> into a <code>STM</code>: succeeds with the value of a <code>Some</code> and fails with <code>None</code> for <code>None</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Lifts an <code>Option</code> into a <code>STM</code>.</p>
+              <p>Lifts an <code>Option</code> into a <code>STM</code>: succeeds with the value of a <code>Some</code> and fails with <code>None</code> for <code>None</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1211" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1397" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1792,17 +1924,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Lifts a <code>Try</code> into a <code>STM</code>.</p>
+             <p>Lifts a <code>Try</code> into a <code>STM</code>: succeeds with the value of a <code>Success</code> and fails with the exception of a <code>Failure</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Lifts a <code>Try</code> into a <code>STM</code>.</p>
+              <p>Lifts a <code>Try</code> into a <code>STM</code>: succeeds with the value of a <code>Success</code> and fails with the exception of a <code>Failure</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1217" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1404" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1825,17 +1957,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs <code>onTrue</code> if the result of <code>b</code> is <code>true</code> and <code>onFalse</code> otherwise.</p>
+             <p>Runs <code>onTrue</code> if the result of <code>b</code> is <code>true</code> and <code>onFalse</code> otherwise: <code>ZSTM.ifSTM(b)(onTrue, onFalse)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs <code>onTrue</code> if the result of <code>b</code> is <code>true</code> and <code>onFalse</code> otherwise.</p>
+              <p>Runs <code>onTrue</code> if the result of <code>b</code> is <code>true</code> and <code>onFalse</code> otherwise: <code>ZSTM.ifSTM(b)(onTrue, onFalse)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1228" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1416" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1858,17 +1990,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Interrupts the fiber running the effect with the specified fiber id.</p>
+             <p>Returns a transaction that ends as interrupted by the fiber with the id <code>fiberId</code> (see <code>interrupt</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Interrupts the fiber running the effect with the specified fiber id.</p>
+              <p>Returns a transaction that ends as interrupted by the fiber with the id <code>fiberId</code> (see <code>interrupt</code>).</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1240" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1432" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1891,19 +2023,22 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Iterates with the specified transactional function. The moral equivalent of:</p>
+             <p>Iterates with the specified transactional function: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, and succeeds with the final state. The moral equivalent of a <code>while</code> loop:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Iterates with the specified transactional function. The moral equivalent of:</p>
+              <p>Iterates with the specified transactional function: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, and succeeds with the final state. The moral equivalent of a <code>while</code> loop:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>var s = initial
-</span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>while (cont(s)) {
-</span><span line-number="4" class=""><span class="tooltip-container"></span> s = body(s)
-</span><span line-number="5" class=""><span class="tooltip-container"></span>}
-</span><span line-number="6" class=""><span class="tooltip-container"></span>
-</span><span line-number="7" class=""><span class="tooltip-container"></span>s
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val powerOfTwo: USTM[Int] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ZSTM.iterate(1)(_ &amp;lt; 100)(s =&gt; ZSTM.succeed(s * 2))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// commits to 128, the same result as:
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def powerOfTwoLoop(): Int = {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> var s = 1
+</span><span line-number="6" class=""><span class="tooltip-container"></span> while (s &amp;lt; 100) {
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   s = s * 2
+</span><span line-number="8" class=""><span class="tooltip-container"></span> }
+</span><span line-number="9" class=""><span class="tooltip-container"></span> s
+</span><span line-number="10" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1912,7 +2047,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1257" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1453" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1935,17 +2070,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect with the value on the left part.</p>
+             <p>Returns a transaction that succeeds with <code>Left(a)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect with the value on the left part.</p>
+              <p>Returns a transaction that succeeds with <code>Left(a)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1264" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1460" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -1968,21 +2103,24 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Loops with the specified transactional function, collecting the results into a list. The moral equivalent of:</p>
+             <p>Loops with the specified transactional function: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, moving to the next state with <code>inc</code>, and collects the results of <code>body</code> into a list, in order. The moral equivalent of a <code>while</code> loop:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Loops with the specified transactional function, collecting the results into a list. The moral equivalent of:</p>
+              <p>Loops with the specified transactional function: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, moving to the next state with <code>inc</code>, and collects the results of <code>body</code> into a list, in order. The moral equivalent of a <code>while</code> loop:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>var s  = initial
-</span><span line-number="2" class=""><span class="tooltip-container"></span>var as = List.empty[A]
-</span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span>while (cont(s)) {
-</span><span line-number="5" class=""><span class="tooltip-container"></span> as = body(s) :: as
-</span><span line-number="6" class=""><span class="tooltip-container"></span> s  = inc(s)
-</span><span line-number="7" class=""><span class="tooltip-container"></span>}
-</span><span line-number="8" class=""><span class="tooltip-container"></span>
-</span><span line-number="9" class=""><span class="tooltip-container"></span>as.reverse
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>val tens: USTM[List[Int]] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ZSTM.loop(1)(_  ZSTM.succeed(s * 10))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// commits to List(10, 20, 30), the same result as:
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def tensLoop(): List[Int] = {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> var s  = 1
+</span><span line-number="6" class=""><span class="tooltip-container"></span> var as = List.empty[Int]
+</span><span line-number="7" class=""><span class="tooltip-container"></span> while (s &amp;lt;= 3) {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   as = (s * 10) :: as
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   s = s + 1
+</span><span line-number="10" class=""><span class="tooltip-container"></span> }
+</span><span line-number="11" class=""><span class="tooltip-container"></span> as.reverse
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1991,7 +2129,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1283" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1484" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2014,18 +2152,24 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Loops with the specified transactional function purely for its transactional effects. The moral equivalent of:</p>
+             <p>Loops with the specified transactional function purely for its transactional effects: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, moving to the next state with <code>inc</code>. The moral equivalent of a <code>while</code> loop:</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Loops with the specified transactional function purely for its transactional effects. The moral equivalent of:</p>
+              <p>Loops with the specified transactional function purely for its transactional effects: starting from <code>initial</code>, runs <code>body</code> on the state while <code>cont</code> holds, moving to the next state with <code>inc</code>. The moral equivalent of a <code>while</code> loop:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>var s = initial
-</span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span>while (cont(s)) {
-</span><span line-number="4" class=""><span class="tooltip-container"></span> body(s)
-</span><span line-number="5" class=""><span class="tooltip-container"></span> s = inc(s)
-</span><span line-number="6" class=""><span class="tooltip-container"></span>}
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def addUpTo4(total: TRef[Int]): USTM[Unit] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ZSTM.loopDiscard(1)(_  total.update(_ + s))
+</span><span line-number="3" class=""><span class="tooltip-container"></span>// adds 1 + 2 + 3 + 4 = 10 to total, like:
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def addUpTo4Loop(start: Int): Int = {
+</span><span line-number="5" class=""><span class="tooltip-container"></span> var total = start
+</span><span line-number="6" class=""><span class="tooltip-container"></span> var s     = 1
+</span><span line-number="7" class=""><span class="tooltip-container"></span> while (s &amp;lt;= 4) {
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   total = total + s
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   s = s + 1
+</span><span line-number="10" class=""><span class="tooltip-container"></span> }
+</span><span line-number="11" class=""><span class="tooltip-container"></span> total
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -2034,7 +2178,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1302" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1511" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2057,17 +2201,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Merges an <code>Iterable[ZSTM]</code> to a single ZSTM, working sequentially.</p>
+             <p>Merges an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially: runs the transactions from left to right and combines their results with <code>f</code>, starting from <code>zero</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Merges an <code>Iterable[ZSTM]</code> to a single ZSTM, working sequentially.</p>
+              <p>Merges an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially: runs the transactions from left to right and combines their results with <code>f</code>, starting from <code>zero</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1309" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1520" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2090,17 +2234,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Executes the specified workflow when this transaction is committed.</p>
+             <p>Registers the workflow <code>zio</code> with the transaction. Workflows registered in one transaction run in the order they were registered.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Executes the specified workflow when this transaction is committed.</p>
+              <p>Registers the workflow <code>zio</code> with the transaction. Workflows registered in one transaction run in the order they were registered.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1322" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1534" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2123,17 +2267,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Feeds elements of type <code>A</code> to a function <code>f</code> that returns an effect. Collects all successes and failures in a tupled fashion.</p>
+             <p>Feeds elements of type <code>A</code> to a function <code>f</code> that returns an effect, from left to right. Collects all failures and successes as a pair <code>(failures, successes)</code>; the transaction itself does not fail.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Feeds elements of type <code>A</code> to a function <code>f</code> that returns an effect. Collects all successes and failures in a tupled fashion.</p>
+              <p>Feeds elements of type <code>A</code> to a function <code>f</code> that returns an effect, from left to right. Collects all failures and successes as a pair <code>(failures, successes)</code>; the transaction itself does not fail.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1329" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1542" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2156,17 +2300,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Reduces an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially.</p>
+             <p>Reduces an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially: runs <code>a</code> and then the transactions in <code>as</code> from left to right, combining the results with <code>f</code>. Succeeds with the result of <code>a</code> when <code>as</code> is empty.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Reduces an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially.</p>
+              <p>Reduces an <code>Iterable[ZSTM]</code> to a single <code>ZSTM</code>, working sequentially: runs <code>a</code> and then the transactions in <code>as</code> from left to right, combining the results with <code>f</code>. Succeeds with the result of <code>a</code> when <code>as</code> is empty.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1337" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1552" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2189,17 +2333,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Replicates the given effect n times. If 0 or negative numbers are given, an empty <code>Iterable</code> will return.</p>
+             <p>Returns an <code>Iterable</code> that holds the transaction <code>tx</code> <code>n</code> times, without running it. The <code>Iterable</code> is empty when <code>n</code> is 0 or negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Replicates the given effect n times. If 0 or negative numbers are given, an empty <code>Iterable</code> will return.</p>
+              <p>Returns an <code>Iterable</code> that holds the transaction <code>tx</code> <code>n</code> times, without running it. The <code>Iterable</code> is empty when <code>n</code> is 0 or negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1346" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1561" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2222,17 +2366,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Performs this transaction the specified number of times and collects the results.</p>
+             <p>Performs the transaction <code>n</code> times and collects the results. Succeeds with an empty <code>Iterable</code> when <code>n</code> is 0 or negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Performs this transaction the specified number of times and collects the results.</p>
+              <p>Performs the transaction <code>n</code> times and collects the results. Succeeds with an empty <code>Iterable</code> when <code>n</code> is 0 or negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1355" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1570" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2255,17 +2399,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Performs this transaction the specified number of times, discarding the results.</p>
+             <p>Performs the transaction repeatedly, at most <code>n</code> times, discarding the results. Does nothing when <code>n</code> is 0 or negative.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Performs this transaction the specified number of times, discarding the results.</p>
+              <p>Performs the transaction repeatedly, at most <code>n</code> times, discarding the results. Does nothing when <code>n</code> is 0 or negative.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1362" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1577" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2288,17 +2432,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect with the value on the right part.</p>
+             <p>Returns a transaction that succeeds with <code>Right(a)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect with the value on the right part.</p>
+              <p>Returns a transaction that succeeds with <code>Right(a)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1374" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1605" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2321,17 +2465,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses the specified service in the environment of the effect.</p>
+             <p>Accesses the service of type <code>A</code> in the environment of the transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses the specified service in the environment of the effect.</p>
+              <p>Accesses the service of type <code>A</code> in the environment of the transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1380" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1611" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2354,17 +2498,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Accesses the service corresponding to the specified key in the environment.</p>
+             <p>Accesses the service corresponding to the specified key in the <code>Map[Key, Service]</code> of the environment: <code>ZSTM.serviceAt[Service](key)</code>. Succeeds with <code>None</code> when the map has no entry for the key.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Accesses the service corresponding to the specified key in the environment.</p>
+              <p>Accesses the service corresponding to the specified key in the <code>Map[Key, Service]</code> of the environment: <code>ZSTM.serviceAt[Service](key)</code>. Succeeds with <code>None</code> when the map has no entry for the key.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1386" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1619" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2387,17 +2531,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Effectfully accesses the specified service in the environment of the effect.</p>
+             <p>Accesses the specified service in the environment of the transaction and applies the function <code>f</code> to it: <code>ZSTM.serviceWith[Service](f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Effectfully accesses the specified service in the environment of the effect.</p>
+              <p>Accesses the specified service in the environment of the transaction and applies the function <code>f</code> to it: <code>ZSTM.serviceWith[Service](f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1393" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1626" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2420,17 +2564,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Effectfully accesses the specified service in the environment of the effect.</p>
+             <p>Accesses the specified service in the environment of the transaction and runs the transaction that <code>f</code> returns for it: <code>ZSTM.serviceWithSTM[Service](f)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Effectfully accesses the specified service in the environment of the effect.</p>
+              <p>Accesses the specified service in the environment of the transaction and runs the transaction that <code>f</code> returns for it: <code>ZSTM.serviceWithSTM[Service](f)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1400" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1634" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2453,17 +2597,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect with the optional value.</p>
+             <p>Returns a transaction that succeeds with <code>Some(a)</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect with the optional value.</p>
+              <p>Returns a transaction that succeeds with <code>Some(a)</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1406" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1640" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2486,17 +2630,25 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an <code>STM</code> effect that succeeds with the specified value.</p>
+             <p>Returns an <code>STM</code> effect that succeeds with the specified value. <code>a</code> is evaluated each time the transaction runs, which can be more than once when the transaction retries or conflicts with another fiber, so it should not have side effects. An exception thrown by <code>a</code> makes the transaction die.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an <code>STM</code> effect that succeeds with the specified value.</p>
+              <p>Returns an <code>STM</code> effect that succeeds with the specified value. <code>a</code> is evaluated each time the transaction runs, which can be more than once when the transaction retries or conflicts with another fiber, so it should not have side effects. An exception thrown by <code>a</code> makes the transaction die.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val total: UIO[Int] = ZSTM.succeed(List(1, 2, 3)).map(_.sum).commit
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// 6
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1412" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1656" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2519,17 +2671,27 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Suspends creation of the specified transaction lazily.</p>
+             <p>Suspends creation of the specified transaction lazily: <code>stm</code> is built when the transaction runs, and built again each time it runs, for example after a retry. Useful for recursive transactions.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Suspends creation of the specified transaction lazily.</p>
+              <p>Suspends creation of the specified transaction lazily: <code>stm</code> is built when the transaction runs, and built again each time it runs, for example after a retry. Useful for recursive transactions.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def countdown(ref: TRef[Int]): USTM[Unit] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ZSTM.suspend {
+</span><span line-number="3" class=""><span class="tooltip-container"></span>   ref.get.flatMap { n =&gt;
+</span><span line-number="4" class=""><span class="tooltip-container"></span>     if (n  countdown(ref)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="6" class=""><span class="tooltip-container"></span> }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1417" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1672" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2552,17 +2714,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The moral equivalent of <code>if (!p) exp</code></p>
+             <p>The moral equivalent of <code>if (!b) stm</code>: runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> is <code>false</code>, and succeeds with <code>None</code> without running <code>stm</code> when <code>b</code> is <code>true</code>. <code>b</code> is evaluated when the transaction runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The moral equivalent of <code>if (!p) exp</code></p>
+              <p>The moral equivalent of <code>if (!b) stm</code>: runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> is <code>false</code>, and succeeds with <code>None</code> without running <code>stm</code> when <code>b</code> is <code>true</code>. <code>b</code> is evaluated when the transaction runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1428" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1685" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2585,17 +2747,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The moral equivalent of <code>if (!p) exp</code> when <code>p</code> has side-effects</p>
+             <p>The moral equivalent of <code>if (!b) stm</code> when <code>b</code> is a transaction: <code>ZSTM.unlessSTM(b)(stm)</code> runs <code>b</code>, then runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> succeeds with <code>false</code>, and succeeds with <code>None</code> otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The moral equivalent of <code>if (!p) exp</code> when <code>p</code> has side-effects</p>
+              <p>The moral equivalent of <code>if (!b) stm</code> when <code>b</code> is a transaction: <code>ZSTM.unlessSTM(b)(stm)</code> runs <code>b</code>, then runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> succeeds with <code>false</code>, and succeeds with <code>None</code> otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1434" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1693" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2618,18 +2780,18 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Feeds elements of type <code>A</code> to <code>f</code> and accumulates all errors in error channel or successes in success channel.</p>
+             <p>Feeds elements of type <code>A</code> to <code>f</code> from left to right and accumulates all errors in error channel, in element order, or successes in success channel.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Feeds elements of type <code>A</code> to <code>f</code> and accumulates all errors in error channel or successes in success channel.</p>
+              <p>Feeds elements of type <code>A</code> to <code>f</code> from left to right and accumulates all errors in error channel, in element order, or successes in success channel.</p>
               <p>This combinator is lossy meaning that if there are errors all successes will be lost. To retain all information please use <a href="ZSTM$#partition-fffff677">partition</a>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1444" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1703" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2652,18 +2814,18 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Feeds elements of type <code>A</code> to <code>f</code> and accumulates all errors in error channel or successes in success channel.</p>
+             <p>Feeds elements of type <code>A</code> to <code>f</code> from left to right and accumulates all errors in error channel, in element order, or successes in success channel.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Feeds elements of type <code>A</code> to <code>f</code> and accumulates all errors in error channel or successes in success channel.</p>
+              <p>Feeds elements of type <code>A</code> to <code>f</code> from left to right and accumulates all errors in error channel, in element order, or successes in success channel.</p>
               <p>This combinator is lossy meaning that if there are errors all successes will be lost. To retain all information please use <a href="ZSTM$#partition-fffff677">partition</a>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1459" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1718" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2686,17 +2848,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Feeds elements of type <code>A</code> to <code>f</code> until it succeeds. Returns first success or the accumulation of all errors.</p>
+             <p>Feeds elements of type <code>A</code> to <code>f</code>, from left to right, until it succeeds. Returns first success, without feeding the remaining elements, or the accumulation of all errors when <code>f</code> fails for every element.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Feeds elements of type <code>A</code> to <code>f</code> until it succeeds. Returns first success or the accumulation of all errors.</p>
+              <p>Feeds elements of type <code>A</code> to <code>f</code>, from left to right, until it succeeds. Returns first success, without feeding the remaining elements, or the accumulation of all errors when <code>f</code> fails for every element.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1471" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1731" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2719,17 +2881,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The moral equivalent of <code>if (p) exp</code></p>
+             <p>The moral equivalent of <code>if (b) stm</code>: runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> is <code>true</code>, and succeeds with <code>None</code> without running <code>stm</code> when <code>b</code> is <code>false</code>. <code>b</code> is evaluated when the transaction runs.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The moral equivalent of <code>if (p) exp</code></p>
+              <p>The moral equivalent of <code>if (b) stm</code>: runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> is <code>true</code>, and succeeds with <code>None</code> without running <code>stm</code> when <code>b</code> is <code>false</code>. <code>b</code> is evaluated when the transaction runs.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1479" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1741" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2752,17 +2914,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given value, otherwise does nothing.</p>
+             <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given value and wraps its result in <code>Some</code>; otherwise succeeds with <code>None</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given value, otherwise does nothing.</p>
+              <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given value and wraps its result in <code>Some</code>; otherwise succeeds with <code>None</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1486" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1748" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2785,17 +2947,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given effectful value, otherwise does nothing.</p>
+             <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given effectful value and wraps its result in <code>Some</code>; otherwise succeeds with <code>None</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given effectful value, otherwise does nothing.</p>
+              <p>Runs an effect when the supplied <code>PartialFunction</code> matches for the given effectful value and wraps its result in <code>Some</code>; otherwise succeeds with <code>None</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1493" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1756" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2818,17 +2980,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>The moral equivalent of <code>if (p) exp</code> when <code>p</code> has side-effects</p>
+             <p>The moral equivalent of <code>if (b) stm</code> when <code>b</code> is a transaction: <code>ZSTM.whenSTM(b)(stm)</code> runs <code>b</code>, then runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> succeeds with <code>true</code>, and succeeds with <code>None</code> otherwise.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>The moral equivalent of <code>if (p) exp</code> when <code>p</code> has side-effects</p>
+              <p>The moral equivalent of <code>if (b) stm</code> when <code>b</code> is a transaction: <code>ZSTM.whenSTM(b)(stm)</code> runs <code>b</code>, then runs <code>stm</code> and wraps its result in <code>Some</code> when <code>b</code> succeeds with <code>true</code>, and succeeds with <code>None</code> otherwise.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1499" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1764" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2859,17 +3021,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns the fiber id of the fiber committing the transaction.</p>
+             <p>Returns the id of the fiber that commits the transaction.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns the fiber id of the fiber committing the transaction.</p>
+              <p>Returns the id of the fiber that commits the transaction.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1073" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1249" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2892,17 +3054,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Interrupts the fiber running the effect.</p>
+             <p>Returns a transaction that ends as interrupted by the fiber that commits it. Committing it gives an effect that fails with an interruption cause carrying that fiber's id, and none of the transaction's changes are committed. <code>orElse</code> does not recover from it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Interrupts the fiber running the effect.</p>
+              <p>Returns a transaction that ends as interrupted by the fiber that commits it. Committing it gives an effect that fails with an interruption cause carrying that fiber's id, and none of the transaction's changes are committed. <code>orElse</code> does not recover from it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1234" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1425" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2925,17 +3087,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Returns an effect with the empty value.</p>
+             <p>Returns a transaction that succeeds with <code>None</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Returns an effect with the empty value.</p>
+              <p>Returns a transaction that succeeds with <code>None</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1317" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1528" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -2958,17 +3120,28 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Abort and retry the whole transaction when any of the underlying transactional variables have changed.</p>
+             <p>Signals that the transaction cannot go on yet. When the retry reaches the top of the transaction, none of the transaction's changes are committed, and the committing fiber waits until one of the <code>TRef</code>s the transaction read changes, then runs the transaction again. A transaction that read no <code>TRef</code> keeps waiting until the fiber is interrupted.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Abort and retry the whole transaction when any of the underlying transactional variables have changed.</p>
+              <p>Signals that the transaction cannot go on yet. When the retry reaches the top of the transaction, none of the transaction's changes are committed, and the committing fiber waits until one of the <code>TRef</code>s the transaction read changes, then runs the transaction again. A transaction that read no <code>TRef</code> keeps waiting until the fiber is interrupted.</p>
+              <p><code>orElse</code> and <code>orElseEither</code> catch a retry and run their alternative with the changes of the retried side undone. <code>orTry</code> also catches a retry and runs its alternative.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>def takePositive(ref: TRef[Int]): USTM[Int] =
+</span><span line-number="2" class=""><span class="tooltip-container"></span> ref.get.flatMap(n =&gt; if (n &gt; 0) ZSTM.succeed(n) else ZSTM.retry)
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// succeeds with -1 instead of waiting when ref holds 0 or less
+</span><span line-number="5" class=""><span class="tooltip-container"></span>def takePositiveOrDefault(ref: TRef[Int]): USTM[Int] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> takePositive(ref) orElse ZSTM.succeed(-1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1369" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1600" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>
@@ -3001,7 +3174,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1423" target="_blank">ZSTM.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/stm/ZSTM.scala#L1678" target="_blank">ZSTM.scala</a>
               </dd>
              </dl>
             </div>

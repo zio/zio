@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p><a href="ZStreamConstructor">zio.stream.ZStream.ZStreamConstructor</a> instances for chunks, hubs, iterables, queues and effects that fail with an <code>Option</code>, used when no instance of <code>ZStreamConstructor</code> matches.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5581" target="_blank">ZStream.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6481" target="_blank">ZStream.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,7 +121,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5674" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6582" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -167,7 +169,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5586" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6486" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -200,7 +202,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5596" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6496" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -233,7 +235,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5606" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6506" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -266,7 +268,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5617" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6517" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -299,7 +301,7 @@ node5 -> node1;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5627" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6527" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -322,17 +324,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Option[E], A]</code>.</p>
+             <p>Construct a <code>ZStream[R, Nothing, A]</code> from a <code>ZIO[R, None.type, A]</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Option[E], A]</code>.</p>
+              <p>Construct a <code>ZStream[R, Nothing, A]</code> from a <code>ZIO[R, None.type, A]</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5637" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6537" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -355,17 +357,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Option[E], A]</code>.</p>
+             <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Some[E], A]</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Option[E], A]</code>.</p>
+              <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, Some[E], A]</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5647" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6547" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -396,11 +398,11 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, E, A]</code>.</p>
+             <p>Construct a single-element <code>ZStream[Any, Nothing, A]</code> from a value of any type <code>A</code> that no other constructor matches.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Construct a <code>ZStream[R, E, A]</code> from a <code>ZIO[R, E, A]</code>.</p>
+              <p>Construct a single-element <code>ZStream[Any, Nothing, A]</code> from a value of any type <code>A</code> that no other constructor matches.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -410,7 +412,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5679" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6588" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>
@@ -447,7 +449,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/ZStream.scala#L5660" target="_blank">ZStream.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/ZStream.scala#L6564" target="_blank">ZStream.scala</a>
               </dd>
              </dl>
             </div>

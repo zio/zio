@@ -15,45 +15,41 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Describes a JUnit 5 test descriptor for a single ZIO tests.</p>
+  <p>The JUnit Platform descriptor of one ZIO test, whose display name is the test label. Its tags are the <code>TestAnnotation.tagged</code> tags of the test (a tag must be a valid JUnit tag name, for example without spaces). Its source is the file and line where the test is defined (from <code>TestAnnotation.trace</code>), or the spec class when that location is missing.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">annotations</dt>
    <dd class="body-medium">
-    <p>A map of annotations applied to this test descriptor.</p>
+    <p>the annotations of the test</p>
    </dd>
    <dt class="body-small">label</dt>
    <dd class="body-medium">
-    <p>The display name or label for this test descriptor.</p>
+    <p>the test label, used as the display name</p>
    </dd>
    <dt class="body-small">parent</dt>
    <dd class="body-medium">
-    <p>The parent descriptor of this test descriptor.</p>
+    <p>the parent descriptor</p>
    </dd>
    <dt class="body-small">testClass</dt>
    <dd class="body-medium">
-    <p>The test class associated with this descriptor.</p>
+    <p>the spec class</p>
    </dd>
    <dt class="body-small">uniqueId</dt>
    <dd class="body-medium">
-    <p>A unique identifier for this test descriptor.</p>
+    <p>the unique id of this descriptor</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
-   <dt class="body-small">Constructor</dt>
-   <dd class="body-medium">
-    <p>Creates a new ZIOTestDescriptor instance.</p>
-   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZIOTestDescriptor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L42" target="_blank">ZIOTestDescriptor.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L44" target="_blank">ZIOTestDescriptor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -139,8 +135,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the <code>TestAnnotation.tagged</code> tags of the test as JUnit tags. Throws an <code>org.junit.platform.commons.PreconditionViolationException</code> when a tag isn't a valid JUnit tag name, for example when it contains a space.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the <code>TestAnnotation.tagged</code> tags of the test as JUnit tags. Throws an <code>org.junit.platform.commons.PreconditionViolationException</code> when a tag isn't a valid JUnit tag name, for example when it contains a space.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -151,7 +152,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L52" target="_blank">ZIOTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L61" target="_blank">ZIOTestDescriptor.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,8 +174,13 @@ node5 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns <code>TEST</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns <code>TEST</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Definition Classes</dt>
@@ -185,7 +191,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L50" target="_blank">ZIOTestDescriptor.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/test-junit-engine/src/main/scala/zio/test/junit/ZIOTestDescriptor.scala#L54" target="_blank">ZIOTestDescriptor.scala</a>
               </dd>
              </dl>
             </div>

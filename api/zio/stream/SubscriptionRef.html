@@ -15,18 +15,45 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>SubscriptionRef[A]</code> is a <code>Ref</code> that can be subscribed to in order to receive the current value as well as all changes to the value.</p>
+  <p>A <code>SubscriptionRef[A]</code> is a <code>Ref.Synchronized</code> that can be subscribed to in order to receive the current value as well as all changes to the value. Use it for shared state that one or more observers react to.</p>
+  <p>Read and update it with the usual <code>Ref</code> operations (<code>get</code>, <code>set</code>, <code>update</code>, <code>modify</code>, <code>updateZIO</code>, ...). Each run of <code>changes</code> emits the value current when the run starts, followed by the value written by every later update, in order. Every update publishes the value it writes, even when it equals the previous value; an update whose effect fails publishes nothing.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val program: UIO[Chunk[Int]] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> for {
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   ref      started.succeed(()))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>                .take(3)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>                .runCollect
+</span><span line-number="8" class=""><span class="tooltip-container"></span>                .fork
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   _       &amp;lt;- started.await
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   _       &amp;lt;- ref.set(1)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   _       &amp;lt;- ref.update(_ + 1)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   values  &amp;lt;- fiber.join
+</span><span line-number="13" class=""><span class="tooltip-container"></span> } yield values
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// program succeeds with Chunk(0, 1, 2)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/reference/stream/subscription-ref/">SubscriptionRef</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="SubscriptionRef$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L26" target="_blank">SubscriptionRef.scala</a>
+    <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L56" target="_blank">SubscriptionRef.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -118,17 +145,17 @@ node6 -> node4;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A stream containing the current value of the <code>Ref</code> as well as all changes to that value.</p>
+             <p>A stream containing the current value of the <code>Ref</code> as well as all changes to that value. Each run emits the value current when the run starts, then the value written by each later update. The stream does not end on its own.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A stream containing the current value of the <code>Ref</code> as well as all changes to that value.</p>
+              <p>A stream containing the current value of the <code>Ref</code> as well as all changes to that value. Each run emits the value current when the run starts, then the value written by each later update. The stream does not end on its own.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L32" target="_blank">SubscriptionRef.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/streams/shared/src/main/scala/zio/stream/SubscriptionRef.scala#L63" target="_blank">SubscriptionRef.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,7 +200,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L209" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L209" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -210,7 +237,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L202" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L202" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -247,7 +274,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L188" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L188" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -284,7 +311,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L181" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L181" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -321,7 +348,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L174" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L174" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -358,7 +385,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L100" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L100" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -395,7 +422,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L107" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L107" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -432,7 +459,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L115" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L115" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -469,7 +496,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L318" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L318" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -506,7 +533,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L310" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L310" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -543,7 +570,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L195" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L195" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -580,7 +607,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L328" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L328" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -617,7 +644,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L127" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L127" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -654,7 +681,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L337" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L337" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -692,7 +719,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L136" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L136" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -729,7 +756,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L143" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L143" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -766,7 +793,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L352" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L352" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -803,7 +830,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L153" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L153" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -840,7 +867,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L164" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L164" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -877,7 +904,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L370" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L370" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -914,7 +941,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L360" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L360" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -951,7 +978,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L345" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L345" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -996,7 +1023,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L280" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L280" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -1033,7 +1060,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L290" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L290" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -1070,7 +1097,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L297" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L297" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
@@ -1107,7 +1134,7 @@ node6 -> node4;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio/blob/44f37feaa9be5474f743457e1285a488085e35ed/core/shared/src/main/scala/zio/Ref.scala#L304" target="_blank">Ref.scala</a>
+               <a href="https://github.com/zio/zio/blob/d4edbf78ffcc62b7382fb4355ed2a9c7dc1105ca/core/shared/src/main/scala/zio/Ref.scala#L304" target="_blank">Ref.scala</a>
               </dd>
              </dl>
             </div>
