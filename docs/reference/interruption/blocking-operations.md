@@ -57,10 +57,11 @@ for {
 } yield ()
 ```
 
-Two notes on choosing between the blocking constructors:
+Three notes on choosing between the blocking constructors:
 
 1. If we are converting a blocking I/O to a ZIO effect, it would be better to use `ZIO.attemptBlockingIO` which refines the error type to `java.io.IOException`.
 2. The `ZIO.attemptBlockingInterrupt` method adds significant overhead. So for performance-sensitive applications, it is better to handle interruptions manually using `ZIO.attemptBlockingCancelable`.
+3. On Scala.js, `ZIO.attemptBlockingInterrupt` is the same as `ZIO.attemptBlocking` and interrupts no thread.
 
 ## Cancellation of Blocking Operation
 
