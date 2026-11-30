@@ -94,7 +94,7 @@ In ZIO 2, transitive fiber interruption is instantaneous: interrupting a fiber s
 
 There is no operator that restores the old ordering. What we can control is the scope a child is forked into, and each forking operator gives a different guarantee:
 
-- `ZIO#fork` issues interrupt signals to children before interrupting the parent, but gives no guarantee that the children are interrupted *before* the parent is.
+- `ZIO#fork` signals the children as soon as the parent receives an interrupt, even while the parent is in an uninterruptible region, so the children's finalizers run at the same time as the parent's. The parent completes only after every child has ended.
 - `ZIO#forkScoped` ties the child to the enclosing `Scope`, and a scope releases in reverse order of what was added to it.
 - `ZIO#forkDaemon` detaches the child entirely, so it is not interrupted when the parent is.
 
@@ -103,14 +103,17 @@ When cleanup really must happen in a specific order, create the child scope expl
 ```scala mdoc:compile-only
 import zio._
 
-def orderedTeardown(work: UIO[Unit]): ZIO[Scope, Nothing, Unit] =
+def orderedTeardown(first: UIO[Unit], second: UIO[Unit]): ZIO[Scope, Nothing, Unit] =
   for {
-    childScope <- ZIO.scope.flatMap(_.fork)
-    _          <- work.forkIn(childScope)
+    scope       <- ZIO.scope
+    firstScope  <- scope.fork
+    secondScope <- scope.fork
+    _           <- first.forkIn(firstScope)
+    _           <- second.forkIn(secondScope)
   } yield ()
 ```
 
-Closing `childScope` interrupts the fiber and runs its finalizers, and the outer scope closes each of its children in reverse order of creation, so the teardown order is under our control rather than the runtime's.
+Closing a child scope interrupts the fiber forked into it and runs its finalizers. The outer scope closes its children in reverse order of creation, so `secondScope` is closed before `firstScope`, and the teardown order is under our control rather than the runtime's.
 
 ## Canceler Shape in `ZIO.asyncInterrupt`
 
