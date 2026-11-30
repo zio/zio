@@ -93,7 +93,7 @@ closed
 
 ## Self-Interruption
 
-A fiber can interrupt itself. `ZIO.interrupt` fails the current fiber with an interruption cause attributed to the current fiber, and `ZIO.interruptAs` does the same but attributes it to a `FiberId` we supply. Self-interruption behaves like any other interruption, running finalizers and reporting interruption in the fiber's `Exit`:
+A fiber can interrupt itself. `ZIO.interrupt` fails the current fiber with an interruption cause attributed to the current fiber, and `ZIO.interruptAs` does the same but attributes it to a `FiberId` we supply. Unlike an interruption from another fiber, self-interruption is an ordinary failure: finalizers run, `ZIO#exit` turns it into an `Exit`, and `ZIO#catchAllCause` can recover from it so that the fiber keeps running. Inspecting the `Exit` shows the interruption:
 
 ```scala mdoc:compile-only
 import zio._
@@ -112,6 +112,15 @@ Both the finalizer and the exit inspection run, because `ZIO#exit` converts the 
 ```
 cleanup ran
 interrupted: true
+```
+
+Recovering from a self-interruption works like recovering from any other failure, which is not possible for an interruption from another fiber (see [Interruption Is Not a Typed Error](interruption-and-finalizers.md#interruption-is-not-a-typed-error)). This effect succeeds with `1`:
+
+```scala mdoc:compile-only
+import zio._
+
+val recovered: UIO[Int] =
+  ZIO.interrupt.catchAllCause(_ => ZIO.succeed(1))
 ```
 
 `ZIO.allowInterrupt` is the cooperative version of the same idea. It checks whether anybody has signalled an interrupt to this fiber and, if so, self-interrupts; otherwise it does nothing. It is useful in the middle of a long uninterruptible stretch, at a point where stopping is safe.
