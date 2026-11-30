@@ -152,10 +152,10 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The interruptor is whichever fiber invokes `Fiber#interrupt`, which here is the main fiber:
+The interruptor is whichever fiber invokes `Fiber#interrupt`, which here is the main fiber. Its id is a random number that differs on every run:
 
 ```
-interruptors: Set(Runtime(2,...))
+interruptors: Set(Runtime(1248866842,...))
 that includes us: true
 ```
 

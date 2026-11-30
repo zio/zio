@@ -20,7 +20,7 @@ Interruption is only safe because of what happens on the way out. A fiber that i
 
 `ZIO#ensuring` attaches a finalizer that runs on every exit — success, typed failure, defect, or interruption. `ZIO#onExit` is the same operator, except that it hands the `Exit` value to the finalizer, so the cleanup can branch on how the effect ends.
 
-Both are built on `ZIO.uninterruptibleMask`: the effect itself is `restore`d so that it stays as interruptible as its caller made it, while the finalizer runs in the surrounding uninterruptible region. A finalizer therefore cannot be interrupted away, which is what allows ZIO to promise that cleanup happens even when the interrupt arrives in the middle of the work:
+`ZIO#onExit` is built on `ZIO.uninterruptibleMask`, and `ZIO#ensuring` is built on `ZIO#onExit`. The effect itself is `restore`d so that it stays as interruptible as its caller made it, while the finalizer runs in the surrounding uninterruptible region. A finalizer therefore cannot be interrupted away, which is what allows ZIO to promise that cleanup happens even when the interrupt arrives in the middle of the work:
 
 ```scala mdoc:compile-only
 import zio._
@@ -41,8 +41,11 @@ object MainApp extends ZIOAppDefault {
 The finalizer receives the interrupted `Exit` and runs to completion before `Fiber#interrupt` returns:
 
 ```
-finalizer sees: Failure(Interrupt(Runtime(2,...),Stack trace for thread "zio-fiber-2":...))
+finalizer sees: Failure(Interrupt(Runtime(522231216,...),Stack trace for thread "zio-fiber-1348226817":
+	at ...))
 ```
+
+The `FiberId` inside `Interrupt` is the fiber that sent the interrupt, here the main fiber, while the stack trace names the interrupted fiber. Fiber ids are random numbers, so they differ on every run.
 
 A finalizer that itself takes a long time therefore delays the fiber's death, and with it every caller waiting on `Fiber#interrupt`. Keep finalizers short, and use `ZIO#disconnect` when a slow cleanup must not hold up a race or a timeout.
 
