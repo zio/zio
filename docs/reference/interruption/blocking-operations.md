@@ -32,11 +32,7 @@ for {
   }.ensuring(
     Console.printLine("End of a blocking operation").orDie
   ).fork
-  _ <- fiber.interrupt.schedule(
-    Schedule.delayed(
-      Schedule.duration(1.seconds)
-    )
-  )
+  _ <- fiber.interrupt.delay(1.second)
 } yield ()
 ```
 
@@ -57,11 +53,7 @@ for {
   }.ensuring(
      Console.printLine("End of the blocking operation").orDie
    ).fork
-  _ <- fiber.interrupt.schedule(
-    Schedule.delayed(
-      Schedule.duration(3.seconds)
-    )
-  )
+  _ <- fiber.interrupt.delay(3.seconds)
 } yield ()
 ```
 
@@ -114,11 +106,7 @@ val myApp =
     )(
       cancel = ZIO.succeed(service.close())
     ).fork
-    _       <- fiber.interrupt.schedule(
-      Schedule.delayed(
-        Schedule.duration(3.seconds)
-      )
-    )
+    _       <- fiber.interrupt.delay(3.seconds)
   } yield ()
 ```
 
