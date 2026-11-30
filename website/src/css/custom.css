@@ -920,6 +920,13 @@ html.homepage-snap .fp-section {
   border: 1px solid var(--ifm-color-emphasis-400);
 }
 
+/* ── Blog titles: heading colour and the same size as the docs H1 ───────── */
+.blog-wrapper article h2,
+.blog-wrapper article h2 a {
+  color: var(--ifm-heading-color);
+  font-size: var(--ifm-h1-font-size);
+}
+
 /* ── Resources / Events: single centred column (no sidebars) ────────────── */
 html.docs-doc-id-resources\/index main .container > .row > .col,
 html.docs-doc-id-events\/index main .container > .row > .col {
