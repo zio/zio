@@ -1292,7 +1292,7 @@ The no-arg `Schedule#jittered` form keeps the *average* delay unchanged (factor 
 :::
 
 :::note
-`Schedule#jittered` no longer requires `Random` in `Env`. In ZIO 2, `Random` is a built-in runtime service and is used internally without appearing in the schedule's environment type.
+`Schedule#jittered` uses ZIO's built-in `Random` service, so it adds nothing to the schedule's `Env`.
 :::
 
 ```scala mdoc:compile-only
@@ -1364,10 +1364,6 @@ trait Schedule[-Env, -In, +Out] { self =>
 
 `resetAfter(d)` resets the schedule to its initial state once cumulative elapsed time since the current cycle's first step (or the last reset) reaches `d` — this is total elapsed wall-clock time, not a gap/inactivity timer, so it will also fire under continuous, back-to-back activity if the cycle simply runs longer than `d`. `resetWhen(f)` resets whenever `f(output)` is `true`.
 
-:::note
-In early ZIO 2, `resetWhen` reset the schedule only once rather than on every trigger, causing a regression from ZIO 1 behaviour. This regression is now fixed: the schedule resets on every step where the predicate returns `true`.
-:::
-
 ```scala mdoc:compile-only
 import zio._
 
@@ -1412,7 +1408,7 @@ trait Schedule[-Env, -In, +Out] { self =>
 Unlike the companion-object `Schedule.collectAll[A]` which collects *inputs* passed to the schedule, these instance methods collect the *outputs* of the wrapped schedule `self`. `Schedule#collectWhile(f)` stops and emits the accumulated `Chunk` when `f(output)` is `false`. `Schedule#collectUntil(f)` stops when `f(output)` is `true`.
 
 :::note
-The first output emitted by `Schedule#collectAll` and related folding operations is never an empty `Chunk`. An earlier implementation emitted the initial accumulator immediately, producing an empty chunk before any real outputs accumulated. This has been corrected.
+`Schedule#collectAll` outputs the chunk including the current step's output, so its first output has one element. `Schedule#collectWhile` and `Schedule#collectUntil` output the chunk collected so far when they stop, which is empty if the first output already stops them. `Schedule#fold` (below) outputs its initial value first.
 :::
 
 ```scala mdoc:compile-only
