@@ -9,6 +9,7 @@ import {
   LOGO,
   NAV_LINKS,
   STYLESHEET,
+  VENDORED_SCRIPTS,
   breadcrumbsHtml,
   checkSideMenu,
   extensionless,
@@ -16,6 +17,7 @@ import {
   extensionlessSearchData,
   extensionlessUxJs,
   folderIndexRedirect,
+  librarySite,
   navbarHtml,
   nestedTypePaths,
   relocatePage,
@@ -30,7 +32,11 @@ const config = require('../docusaurus.config.js');
 const PAGE =
   '<!DOCTYPE html><html data-pathToRoot="../../" data-rawLocation="zio/stream/ZStream" data-dynamicSideMenu="true"><head><meta charset="utf-8"></meta><title>ZStream</title>' +
   '<link rel="shortcut icon" type="image/x-icon" href="../../favicon.ico"></link><script type="text/javascript" src="../../scripts/theme.js"></script>' +
-  '<link rel="stylesheet" href="../../styles/theme/bundle.css"></link><script>var pathToRoot = "../../";</script></head>' +
+  '<link rel="stylesheet" href="../../styles/theme/bundle.css"></link><script>var pathToRoot = "../../";</script>' +
+  '<script type="text/javascript" src="https://d3js.org/d3.v6.min.js" defer="true"></script>' +
+  '<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/graphlib-dot@0.6.2/dist/graphlib-dot.min.js" defer="true"></script>' +
+  '<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/dagre-d3/0.6.1/dagre-d3.min.js" defer="true"></script>' +
+  '<script type="text/javascript" src="https://scastie.scala-lang.org/embedded.js" defer="true"></script></head>' +
   '<body><div id=""><div id="header" class="body-small"><div class="header-container-left"><a href="../../" class="logo-container">' +
   '<span class="project-name h300">ZIO</span></a><span onclick="dropdownHandler(event)" class="text-button with-arrow" id="dropdown-trigger">' +
   '<a><div class="projectVersion">2.1.26-SNAPSHOT</div></a></span><div id="version-dropdown" class="dropdown-menu"></div></div>' +
@@ -80,7 +86,7 @@ test('the navbar links match the Docusaurus navbar, with API as the current page
   assert.deepEqual(NAV_LINKS.map(({ label, href, position }) => ({ label, href, position })), site);
   const nav = navbarHtml({ prompt: PROMPT });
   assert.match(nav, /<a class="za-navbar__link za-navbar__link--active" href="\/api\/" aria-current="page">API<\/a>/);
-  assert.match(nav, /<a class="za-navbar__link" href="http:\/\/chat\.zio\.dev" target="_blank" rel="noopener noreferrer">Chat Bot<\/a>/);
+  assert.ok(!nav.includes('Chat Bot') && !nav.includes('chat.zio.dev'));
   assert.match(
     nav,
     /<a class="za-navbar__link za-navbar__link--github" href="https:\/\/github\.com\/zio\/zio" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><svg/,
@@ -111,7 +117,7 @@ test('the mobile menu gets the site logo and links, and the stylesheet comes las
   assert.match(html, /<a class="mobile-menu-logo" href="\/"><img class="za-logo" src="\/img\/navbar_brand\.png" [^>]*><\/a><button id="mobile-menu-close"/);
   assert.match(
     html,
-    /<nav class="za-mobile-links"><a class="za-mobile-link" href="\/overview\/getting-started">Overview<\/a>.*<a class="za-mobile-link za-mobile-link--active" href="\/api\/" aria-current="page">API<\/a>.*<\/nav><span id="mobile-theme-toggle"/,
+    /<nav class="za-mobile-links"><a class="za-mobile-link" href="\/overview\/getting-started">Getting Started<\/a>.*<a class="za-mobile-link za-mobile-link--active" href="\/api\/" aria-current="page">API<\/a>.*<\/nav><span id="mobile-theme-toggle"/,
   );
   assert.ok(html.includes(`<link rel="stylesheet" href="${STYLESHEET}"></head>`));
   assert.equal(count(html, 'project-name'), 0);
@@ -283,9 +289,23 @@ test('the API index sends /api to /api/ before anything loads', () => {
   assert.equal(run('/api/'), null);
 });
 
+test('the API pages load no script from another host', () => {
+  const html = themeApiPage(PAGE, { prompt: PROMPT });
+  assert.doesNotMatch(html, /<script[^>]+src="https?:/);
+  assert.doesNotMatch(html, /scastie/);
+  for (const local of Object.values(VENDORED_SCRIPTS)) {
+    assert.equal(count(html, `src="${local}" defer="true"`), 1);
+    // The pinned copy is in the folder theme-api.mjs publishes, next to its license.
+    const file = new URL(`../src/api-theme/${local.replace('/api/scripts/', '')}`, import.meta.url);
+    assert.ok(readFileSync(file).length > 0);
+    assert.ok(readFileSync(new URL('LICENSE', file)).length > 0);
+  }
+});
+
 test('a page whose markup no longer matches fails loudly', () => {
   assert.throws(() => themeApiPage(PAGE.replace('<div id="mobile-menu">', '<div id="menu">'), { prompt: PROMPT }), /header/);
   assert.throws(() => themeApiPage(PAGE.replace('<span id="mobile-theme-toggle"', '<span'), { prompt: PROMPT }), /mobile theme toggle/);
+  assert.throws(() => themeApiPage(PAGE.replace('d3js.org', 'example.org'), { prompt: PROMPT }), /d3js\.org/);
 });
 
 // Runs src/api-theme/theme.js against a minimal browser stand-in.
@@ -298,8 +318,11 @@ function loadThemeScript({ stored = null } = {}) {
   const document = {
     documentElement: {
       classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
       setAttribute: (k, v) => (attrs[k] = v),
+      style: { setProperty() {} },
     },
+    querySelector: () => null,
     querySelectorAll: () => [toggle],
     getElementById: () => null,
     addEventListener() {},
@@ -338,4 +361,18 @@ test('every click flips the mode, and is stored in localStorage "theme" like Doc
     seen.push([t.store.get('theme'), t.classes.has('theme-dark')]);
   }
   assert.deepEqual(seen, [['dark', true], ['light', false], ['dark', true]]);
+});
+
+test("a library's API pages start the left menu with a link back to its docs; zio's /api does not", () => {
+  const library = themeApiPage(PAGE, { prompt: PROMPT, site: librarySite({ lib: 'zio-json', title: 'ZIO JSON' }) });
+  assert.match(library, /<div id="leftColumn" class="body-small"><a class="za-back-link" href="\/zio-json\/">← ZIO JSON docs<\/a><\/div>/);
+  assert.doesNotMatch(themeApiPage(PAGE, { prompt: PROMPT }), /za-back-link/);
+});
+
+test("the API pages show the site's announcement bar, the one docusaurus.config.js declares for the docs pages", () => {
+  const bar = config.themeConfig.announcementBar;
+  const html = themeApiPage(PAGE, { prompt: PROMPT, announcement: bar });
+  assert.ok(html.includes(`<div class="za-announcement__content">${bar.content}</div>`));
+  assert.ok(html.includes(`data-za-announcement-id="${bar.id}"`));
+  assert.doesNotMatch(themeApiPage(PAGE, { prompt: PROMPT }), /za-announcement/);
 });

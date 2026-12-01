@@ -231,7 +231,7 @@ case class DocRepoImpl() extends DocRepo {
 
 **Finally, in the business logic we should use the ZIO environment to consume services.**
 
-Therefore, in the last example, if we inline all accessor methods whenever we are using services, we are using the ZIO environment:
+In business logic, we read services from the environment with `ZIO.serviceWithZIO`, as in this program:
 
 ```scala mdoc:compile-only
 import zio._
@@ -404,7 +404,7 @@ object MainDatabaseApp extends ZIOAppDefault {
   val myApp: ZIO[Database, Throwable, Unit] =
     for {
       _ <- Database.atomically(DatabaseTransaction.put("counter", 0))
-      _ <- ZIO.foreachPar(List(1 to 10)) { _ =>
+      _ <- ZIO.foreachParDiscard(1 to 10) { _ =>
         Database.atomically(
           for {
             value <- DatabaseTransaction.get("counter")

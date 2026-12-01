@@ -281,7 +281,7 @@ Sometimes instead of accessing a service, we need to access the capabilities (me
 - **ZIO.serviceWith**
 - **ZIO.serviceWithZIO**
 
-In [Service Pattern](../service-pattern/service-pattern.md), we use these accessors to write "accessor methods" for ZIO services.
+These accessors can also be used to write [accessor methods](../service-pattern/accessor-methods.md), which are no longer recommended; the [Service Pattern](../service-pattern/service-pattern.md) uses `ZIO.service` instead.
 
 Let's look at each one in more detail:
 

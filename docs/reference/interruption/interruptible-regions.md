@@ -135,8 +135,8 @@ This is what makes masks nest safely. A combinator that builds on `ZIO.uninterru
 
 `ZIO.interruptibleMask` is the mirror image: it makes the region interruptible and gives a `restore` that returns to the enclosing status in the same way.
 
-:::note[Known limitations]
-`ZIO.uninterruptibleMask` interacts with asynchronous effects in ways that have historically hidden defects. Before building a data structure on top of `ZIO.uninterruptibleMask` plus `ZIO.asyncInterrupt`, read [Known Limitations](common-pitfalls.md#known-limitations), which tracks the open defects in this area.
+:::note
+Before building a data structure on top of `ZIO.uninterruptibleMask` plus `ZIO.asyncInterrupt`, read [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt): a canceler given as a pure `Exit` value leaves interruption disabled after it runs.
 :::
 
 ## Choosing Between Them
@@ -147,6 +147,7 @@ Reach for the highest-level tool that solves the problem, and treat the region o
 - For "run this cleanup on the way out", use `ZIO#ensuring`, `ZIO#onExit` or `ZIO#onInterrupt`. Finalizers registered this way already run uninterruptibly.
 - For "this small block must not be torn down halfway", use `ZIO#uninterruptible` around that block only.
 - For "this combinator must be atomic except for the part the caller supplied", use `ZIO.uninterruptibleMask` with `restore` around the caller's effect. This is the pattern `ZIO#onExit`, `ZIO#disconnect` and `ZIO.acquireReleaseWith` themselves are built from.
+- Avoid `ZIO#interruptible` in a combinator. It makes its effect interruptible even inside a caller's critical section, while `restore` from `ZIO.uninterruptibleMask` never widens the caller's region.
 
 If we find ourselves writing `ZIO#uninterruptible` or `ZIO.uninterruptibleMask` in application code rather than in a combinator, it is usually a sign that a higher-level operator — `ZIO.acquireRelease*`, `ZIO#ensuring`, `ZIO#onInterrupt`, `ZIO#race`, `ZIO.foreachPar` — already expresses what we want, with the regions placed correctly.
 
@@ -154,6 +155,4 @@ If we find ourselves writing `ZIO#uninterruptible` or `ZIO.uninterruptibleMask` 
 
 A forked fiber inherits the interruptibility status of the region it was forked from, and this includes fibers forked with `ZIO#forkDaemon`. Forking inside `ZIO.uninterruptible` therefore produces a child that starts life uninterruptible, so calling `Fiber#interrupt` on it hangs. This is intended behaviour, and the fix is to make the forked effect interruptible explicitly, either with `ZIO#interruptible` or with `restore` from a surrounding `ZIO.uninterruptibleMask`. Both forms are documented, with runnable examples, in [fork and join](../fiber/fiber.md#fork-and-join).
 
-:::warning[Do not manipulate the interruption runtime flags directly]
-`RuntimeFlag.Interruption` and `RuntimeFlag.WindDown` are the runtime's internal representation of the current region, and they are the only runtime flags that are not propagated back to a parent fiber after a fork. Setting them through a `Runtime.enableFlags` layer produces results that depend on whether layers were composed sequentially or in parallel, and almost always breaks interruption somewhere else in the application. Use `ZIO#uninterruptible`, `ZIO#interruptible` and the mask operators instead.
-:::
+A fiber's interruptibility is internal runtime state: the runtime flags that hold it are private to ZIO, so `Runtime.enableFlags` and `Runtime.disableFlags` cannot change it. Change it with `ZIO#uninterruptible`, `ZIO#interruptible`, `ZIO#interruptStatus` and the mask operators.

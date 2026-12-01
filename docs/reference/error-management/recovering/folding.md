@@ -62,7 +62,7 @@ import zio._
 
 val result: ZIO[Any, Nothing, Unit] =
   ZIO
-    .fail("Uh oh!")         // ZIO[Any, String, Int]
+    .fail("Uh oh!")         // ZIO[Any, String, Nothing]
     .as(5)                  // ZIO[Any, String, Int]
     .fold(_ => (), _ => ()) // ZIO[Any, Nothing, Unit]
 ```
@@ -75,6 +75,18 @@ import zio._
 val result: ZIO[Any, Nothing, Unit] = ZIO.fail("Uh oh!").as(5).ignore
 ```
 
+`ZIO#ignore` drops typed failures only, so a defect still ends the effect. `ZIO#ignoreLogged` drops defects too: whenever the effect fails or dies, it logs the `Cause` at the `Debug` level and succeeds with `()`. The default loggers print `Info` and above, so the message shows only with a logger that keeps `Debug`:
+
+```scala mdoc:compile-only
+import zio._
+
+val cleanup: ZIO[Any, String, Unit] =
+  ZIO.die(new IllegalStateException("temp directory missing"))
+
+val ignored: ZIO[Any, Nothing, Unit]       = cleanup.ignore       // still dies
+val ignoredLogged: ZIO[Any, Nothing, Unit] = cleanup.ignoreLogged // succeeds with ()
+```
+
 Now let's try the effectful version of the fold operation. In this example, in case of failure on reading from the primary file, we will fallback to another effectful operation which will read data from the secondary file:
 
 ```scala mdoc:compile-only
@@ -85,7 +97,7 @@ val primaryOrSecondaryData: IO[IOException, Array[Byte]] =
   )
 ```
 
-Nearly all error handling methods are defined in terms of `foldZIO`, because it is both powerful and fast.
+Nearly all error handling methods are defined in terms of `ZIO#foldCauseZIO`, because it is both powerful and fast. `ZIO#foldZIO` is `ZIO#foldCauseZIO` restricted to typed failures: its `failure` handler runs only when the cause holds a typed failure.
 
 In the following example, `foldZIO` is used to handle both failure and success of the `readUrls` method:
 
@@ -140,7 +152,9 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-Among the fold operators, these are the most powerful combinators. They can recover from any error, even fiber interruptions.
+Among the fold operators, these are the most powerful combinators. They can recover from failures, defects, and an interruption the effect raises itself, for example with `ZIO.interrupt`.
+
+They do not recover when the fiber is interrupted from outside, for example by `Fiber#interrupt` or by losing a race, while it is interruptible. In that case the `failure` handler does not run, and the fiber ends with the interruption. The same holds for `ZIO#catchAllCause`, `ZIO#sandbox`, and `ZIO#absorb`, which use the same mechanism. To run code when a fiber is interrupted from outside, use a finalizer such as `ZIO#onInterrupt` or `ZIO#ensuring` (see [Interruption, Finalizers, and Resource Safety](../../interruption/interruption-and-finalizers.md)).
 
 In the following example, we are printing the proper message according to what cause occurred due to failure:
 

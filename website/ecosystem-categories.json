@@ -1,0 +1,163 @@
+{
+  "categories": [
+    {
+      "id": "web",
+      "label": "Web & APIs",
+      "collapsed": false,
+      "official": [],
+      "external": [
+        {
+          "label": "ZIO HTTP",
+          "href": "https://ziohttp.com"
+        }
+      ],
+      "community": [
+        "caliban",
+        "tapir",
+        "zio-grpc"
+      ]
+    },
+    {
+      "id": "data",
+      "label": "Data Access",
+      "official": [
+        "zio-dynamodb",
+        "zio-quill",
+        "zio-query",
+        "zio-redis",
+        "zio-rocksdb"
+      ],
+      "community": [
+        "decrel",
+        "mongo4cats",
+        "tranzactio",
+        "zio-elasticsearch",
+        "zio-lmdb",
+        "zio-mongodb"
+      ]
+    },
+    {
+      "id": "streaming",
+      "label": "Streaming & Messaging",
+      "official": [
+        "zio-amqp",
+        "zio-kafka",
+        "zio-sqs"
+      ],
+      "community": [
+        "tamer",
+        "zio-kinesis",
+        "zio-spark"
+      ]
+    },
+    {
+      "id": "serialization",
+      "label": "Schemas & Serialization",
+      "official": [
+        "zio-bson",
+        "zio-json",
+        "zio-parser",
+        "zio-schema",
+        "zio-streams-compress"
+      ],
+      "community": [
+        "zio-apache-parquet"
+      ]
+    },
+    {
+      "id": "observability",
+      "label": "Observability",
+      "official": [
+        "zio-logging",
+        "zio-metrics-connectors",
+        "zio-profiling",
+        "zio-telemetry"
+      ],
+      "community": [
+        "logstage",
+        "tofu-zio2-logging"
+      ]
+    },
+    {
+      "id": "config",
+      "label": "Configuration & CLI",
+      "official": [
+        "zio-cli",
+        "zio-config",
+        "zio-process"
+      ],
+      "community": []
+    },
+    {
+      "id": "resources",
+      "label": "Resource Management",
+      "official": [],
+      "community": []
+    },
+    {
+      "id": "di",
+      "label": "Dependency Injection",
+      "official": [],
+      "community": [
+        "distage"
+      ]
+    },
+    {
+      "id": "concurrency",
+      "label": "Concurrency & Resilience",
+      "official": [
+        "zio-cache"
+      ],
+      "community": [
+        "rezilience",
+        "shard"
+      ]
+    },
+    {
+      "id": "types",
+      "label": "Types & Abstractions",
+      "official": [
+        "interop-cats",
+        "izumi-reflect",
+        "zio-constraintless",
+        "zio-direct",
+        "zio-prelude",
+        "zio2-interop-cats2"
+      ],
+      "community": [
+        "neotype"
+      ]
+    },
+    {
+      "id": "cloud",
+      "label": "Cloud & Infrastructure",
+      "official": [
+        "zio-aws",
+        "zio-ftp",
+        "zio-lambda",
+        "zio-s3"
+      ],
+      "community": [
+        "scala-k8s",
+        "zio-k8s"
+      ]
+    },
+    {
+      "id": "tooling",
+      "label": "Tooling & Testing",
+      "official": [
+        "zio-sbt"
+      ],
+      "external": [
+        {
+          "label": "ZIO IntelliJ",
+          "href": "https://github.com/zio/zio-intellij"
+        }
+      ],
+      "community": [
+        "munit-zio",
+        "zio-test-akka-http"
+      ]
+    }
+  ]
+}

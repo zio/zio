@@ -1,0 +1,106 @@
+name: Deploy Website
+
+on:
+  # A published release also deploys the site, so zio.dev follows each release without a manual step.
+  release:
+    types: [published]
+  # Manual start: Actions tab, or `gh workflow run site.yml -R zio/zio --ref series/2.x`.
+  workflow_dispatch:
+
+# Pushes no longer deploy the site. The PR check that the website still builds is `build-website` in ci.yml.
+# The deploy only runs when someone starts this workflow, so a flaky test in the full CI cannot block it.
+permissions: {}
+
+# One production deploy at a time. A running deploy is never cancelled half-way through a push to gh-pages.
+concurrency:
+  group: deploy-website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build website
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # Only a release or a run on series/2.x reaches production: a manual run on another branch is refused here.
+    if: ${{ (github.event_name == 'release') || (github.ref == 'refs/heads/series/2.x') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      # sbt-dynver computes the docs' VERSION (build.sbt `mdocVariables`) with `git describe`, so the build needs the
+      # history of the deployed commit and the release tags. `fetch-depth: 0` would also download every other branch,
+      # including the whole gh-pages history; fetching only this commit and the tags avoids that.
+      - name: Fetch history and tags of the deployed commit
+        run: git fetch --unshallow --tags --no-recurse-submodules origin "$GITHUB_SHA"
+      - name: Setup Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          check-latest: true
+      - name: Setup sbt
+        uses: sbt/setup-sbt@v1
+      - name: Install NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.14.1
+      - name: Compile Docs
+        run: |
+          while true; do free -h; sleep 5; done &
+          sbt -v docs/mdoc
+      - name: Generate API Docs
+        run: sbt -v apiDocs
+      # The ecosystem libraries' API references (zioApiDocs in website/package.json), built from their published jars
+      # by `yarn build-ecosystem-api`, which needs Coursier. A built library is cached under its pinned version.
+      - name: Setup Coursier
+        uses: coursier/setup-action@v3
+        with:
+          apps: ''
+      - name: Cache Ecosystem API Docs
+        uses: actions/cache@v6
+        with:
+          path: website/.cache/ecosystem-api
+          key: ecosystem-api-${{ hashFiles('website/package.json', 'website/scripts/build-ecosystem-api.mjs', 'website/scripts/lib/*.mjs') }}
+          restore-keys: ecosystem-api-
+      - name: Build The Website
+        working-directory: ./website
+        run: |
+          rm -Rf node_modules
+          yarn install
+          yarn test
+          # A deploy never ships a sidebar or ecosystem-list link to an API that did not build: a failed library fails
+          # the deploy (build-ecosystem-api.mjs, ECOSYSTEM_API_STRICT). Pull requests (ci.yml) stay lenient.
+          ECOSYSTEM_API_STRICT=1 yarn build-ecosystem-api
+          yarn build
+      - name: Upload website build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: website-build
+          path: ./website/build
+          overwrite: true
+          retention-days: 7
+
+  deploy:
+    name: Deploy website to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Pushing the gh-pages branch needs write access to contents; nothing else in this job needs it.
+    permissions:
+      contents: write
+    steps:
+      # A shallow checkout is enough: the deploy action fetches the tip of gh-pages itself (`--depth=1`).
+      # A full checkout would also download the whole gh-pages history, about four minutes per deploy.
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Download website build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: website-build
+          path: website-build
+      - name: Release to GitHub Pages
+        uses: JamesIves/github-pages-deploy-action@v4.9.0
+        with:
+          branch: gh-pages
+          folder: ./website-build

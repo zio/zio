@@ -60,9 +60,9 @@ val result: ZIO[Any, ::[String], Nothing] =
   (ZIO.fail("Oh uh!") <&> ZIO.fail("Oh Error!")).parallelErrors
 ```
 
-Note that this operator is only for failures, not defects or interruptions.
+Note that this operator is only for failures, not defects or interruptions. When the cause contains at least one typed failure, `parallelErrors` keeps the failures and drops any defects and interruptions in the cause. When the cause contains no typed failure, it passes through unchanged.
 
-Resource-safety operators like `ZIO#ensuring` can also produce multiple sequential errors. Regardless of whether the original effect succeeds or fails, the finalizer always runs and is uninterruptible. If the finalizer is not an unexceptional effect (`URIO`) and it encounters a defect, both the original error and the finalizer's defect are recorded — creating multiple sequential errors:
+Resource-safety operators like `ZIO#ensuring` can also produce multiple sequential errors. Regardless of whether the original effect succeeds or fails, the finalizer always runs and is uninterruptible. The finalizer is an unexceptional effect (`URIO`), so it cannot fail with a typed error, but it can die. If it dies, both the original error and the finalizer's defect are recorded — creating multiple sequential errors:
 
 ```scala mdoc:compile-only
 import zio._
@@ -72,7 +72,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-When we run this application, we can see that the original failure (`Oh uh!`) was suppressed by another defect (`Boom!`):
+When we run this application, we can see that the original failure (`Oh uh!`) is reported first, and the finalizer's defect (`Boom!`) is listed after it as `Suppressed`:
 
 ```scala
 timestamp=2022-03-09T08:30:56.563179230Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
