@@ -35,7 +35,8 @@ const config = {
       textColor: 'var(--ifm-font-color-base)',
       isCloseable: true,
     },
-    image: 'https://zio.dev/img/zio.png',
+    // Link preview card: 1200x630, built by static/img/social/src/build_cards.py.
+    image: 'https://zio.dev/img/social/zio-social-og-light.png',
     algolia: {
       // The application ID provided by Algolia
       appId: 'IAX8GRSWEQ',
