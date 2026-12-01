@@ -437,3 +437,10 @@ Initialized A
 result: 3
 ```
 
+## See Also
+
+- [Converting a Layer to a Scoped Value](../contextual/zlayer.md#converting-a-layer-to-a-scoped-value) — build a layer inside a scope with `ZLayer#build`.
+- [Converting a Layer to a ZIO Application](../contextual/zlayer.md#converting-a-layer-to-a-zio-application) — `ZLayer#launch`.
+- [Falling Back to an Alternate Layer](../contextual/zlayer.md#falling-back-to-an-alternate-layer) — `orElse` and `<>`.
+- [Retrying](../contextual/zlayer.md#retrying) — retry building a layer when it fails.
+- [Reloadable Services](../service-pattern/reloadable-services.md) — services that can be reloaded while the application runs.

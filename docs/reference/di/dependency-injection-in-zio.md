@@ -232,6 +232,16 @@ object C {
 }
 ```
 
+The same layer can be written with `ZLayer.fromFunction` or `ZLayer.derive`:
+
+```scala mdoc:compile-only
+val fromFunction: ZLayer[A with B, Nothing, C] = ZLayer.fromFunction(C.apply _)
+
+val derived: ZLayer[A with B, Nothing, C] = ZLayer.derive[C]
+```
+
+See [ZLayer](../contextual/zlayer.md#from-functions) and [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md).
+
 Now, assume we have the following application logic:
 
 ```scala mdoc:silent

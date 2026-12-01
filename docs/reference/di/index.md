@@ -109,3 +109,10 @@ We can still use other DI solutions. Here are some other options:
 - [Guice](https://github.com/google/guice)
 - [izumi distage](https://izumi.7mind.io/distage/index.html)
 - [MacWire](https://github.com/softwaremill/macwire)
+
+## See Also
+
+- [ZLayer](../contextual/zlayer.md) — the constructors and operators of `ZLayer`, such as `ZLayer.fromFunction`, `launch`, `orElse`, `retry` and `tap`.
+- [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md) — write a layer for a class with `ZLayer.derive`.
+- [ZEnvironment](../contextual/zenvironment.md) — the type-level map that holds the services.
+- [Reloadable Services](../service-pattern/reloadable-services.md) — services that can be reloaded while the application runs.
