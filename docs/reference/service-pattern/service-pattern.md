@@ -168,6 +168,20 @@ object DocRepoLive {
 
 And voila! We have implemented the `DocRepo` service using the _Service Pattern_.
 
+Writing the layer by hand is the most flexible way, but ZIO can also build it for us. `ZLayer.derive` derives the layer from the constructor of `DocRepoLive`, reading each constructor parameter from the environment, and `ZLayer.fromFunction` turns a function of the dependencies into a layer:
+
+```scala mdoc:compile-only
+val derived: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.derive[DocRepoLive]
+
+val fromFunction: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.fromFunction((metadataRepo: MetadataRepo, blobStorage: BlobStorage) =>
+    new DocRepoLive(metadataRepo, blobStorage)
+  )
+```
+
+When a service acquires resources, such as connections or files, we build its layer with `ZLayer.scoped`: the resources are released when the layer is released. The [reloadable services](reloadable-services.md) page uses it. [ZLayer](../contextual/zlayer.md) and [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md) cover all the constructors.
+
 ## Assembling the application
 
 Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services:
