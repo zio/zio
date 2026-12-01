@@ -13,42 +13,42 @@ keywords:
 
 A `ZEnvironment[R]` is a built-in type-level map for the [`ZIO`](../core/zio/zio.md) data type which is responsible for maintaining the environment of a `ZIO` effect. The `ZIO` data type uses this map to maintain all the environmental services and their implementations.
 
-For example, assume we have written a `ZEnvironment` containing all [built-in services](../services/index.md) as below:
+For example, an environment that holds an `AppConfig` and a `Database` service:
 
-```scala mdoc:silent
+```scala mdoc:compile-only
 import zio._
 
-val environment: ZEnvironment[Console & Clock & Random & System] =
-  ZEnvironment[Console, Clock, Random, System](
-    Console.ConsoleLive,
-    Clock.ClockLive,
-    Random.RandomLive,
-    System.SystemLive
+final case class AppConfig(host: String, port: Int)
+
+trait Database
+final case class InMemoryDatabase() extends Database
+
+val environment: ZEnvironment[AppConfig & Database] =
+  ZEnvironment[AppConfig, Database](
+    AppConfig("localhost", 8080),
+    InMemoryDatabase()
   )
 ```
 
-This map contains all built-in services and their corresponding implementations. If we evaluate the `ZEnvironment#toString` method, we can see the underlying type-level map something like this.
+This map holds each service under its type, in the order the services were added. Calling `ZEnvironment#toString` on it gives something like this:
 
 ```scala
-ZEnvironment(
-  Map(
-    Console -> (zio.Console$ConsoleLive$@76a3e297, 0),
-    Clock   -> (zio.Clock$ClockLive$@4d3167f4, 1), 
-    Random  -> (zio.Random$RandomLive$@4eb7f003, 2), 
-    System  -> (zio.System$SystemLive$@eafc191, 3)
-  )
-)
+ZEnvironment(AppConfig -> AppConfig(localhost,8080), Database -> InMemoryDatabase())
 ```
+
+:::note
+[Built-in services](../services/index.md) such as `Clock` and `Console` are not part of the environment. ZIO reads them from the fiber's default services, so putting them in a `ZEnvironment` does not change what `Clock.*` or `Console.*` use; see [Replacing a Built-in Service](../services/anatomy.md#replacing-a-built-in-service).
+:::
 
 From a ZIO environment point of view, we can think of `ZIO` as the following function:
 
 ```scala
 type ZIO[R, E, A] = ZEnvironment[R] => Either[E, A]
-or 
+// or, as an effect:
 type ZIO[R, E, A] = ZEnvironment[R] => IO[E, A]
 ```
 
-For example, the `ZIO[Foo & Bar, Throwable, String]` can be thought of as a function from `ZEnvironment[Foo & Bar]` to `Either[Throwable, String]`:
+For example, the `ZIO[Foo & Bar, Throwable, String]` can be thought of as a function from `ZEnvironment[Foo & Bar]` to `Either[Throwable, String]`.
 
 :::note
 
