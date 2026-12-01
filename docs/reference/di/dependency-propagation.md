@@ -5,9 +5,9 @@ title: "Dependency Propagation"
 
 When we write an application, our application has a lot of dependencies. We need a way to provide implementations and to feed and propagate all dependencies throughout the whole application. We can solve the propagation problem by using _ZIO environment_.
 
-During the development of an application, we don't care about implementations. Incrementally, when we use various effects with different requirements on their environment, all parts of our application compose together, and at the end of the day we have a ZIO effect which requires some services as an environment. Before running this effect by `unsafeRun` we should provide an implementation of these services into the ZIO Environment of that effect.
+During the development of an application, we don't care about implementations. Incrementally, when we use various effects with different requirements on their environment, all parts of our application compose together, and at the end of the day we have a ZIO effect which requires some services as an environment. Before we run this effect, for example as the `run` of a `ZIOAppDefault`, we provide implementations of these services.
 
-ZIO has some facilities for doing this. `ZIO#provide` is the core function that allows us to _feed_ an `R` to an effect that requires an `R`.
+ZIO has some facilities for doing this. `ZIO#provideEnvironment` is the core operation: it feeds a `ZEnvironment[R]` to an effect that requires `R`. The other `provide*` methods build that environment from layers.
 
 Notice that the act of `provide`ing an effect with its environment, eliminates the environment dependency in the resulting effect type, represented by type `Any` of the resulting environment.
 
@@ -55,11 +55,11 @@ val loggingImpl = new EmailService {
 val effect = app.provideEnvironment(ZEnvironment(loggingImpl))
 ```
 
-Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our services; instead, we use `ZLayer` to construct the dependency graph of our application, then we use methods like `ZIO#provide`, `ZIO#provideSome`, `ZIO#provideSomeAuto` and `ZIO#provideCustom` to propagate dependencies into the environment of our ZIO effect.
+Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our services; instead, we use `ZLayer` to construct the dependency graph of our application, then we use `ZIO#provide`, `ZIO#provideSome`, `ZIO#provideLayer` and `ZIO#provideSomeLayer` (and `ZIO#provideSomeAuto` on Scala 3) to propagate dependencies into the environment of our ZIO effect.
 
 ## Using `ZIO#provide` Method
 
-Unlike the `ZIO#provideEnvironment` which takes a `ZEnvironment[R]`, the `ZIO#provide` takes a `ZLayer` to the ZIO effect and translates it to another level.
+Unlike `ZIO#provideEnvironment`, which takes a `ZEnvironment[R]`, `ZIO#provide` takes the layers the effect needs, in any order, wires them into one layer at compile time, and returns an effect that needs nothing.
 
 Assume we have written this piece of program that requires `Foo` and `Bar` services:
 
@@ -120,11 +120,11 @@ In the previous example, if we just want to provide the `Foo`, we should use `ZI
 
 ```scala mdoc:compile-only
 val mainEffectSome: ZIO[Bar, Nothing, Unit] = 
-  myApp.provideSome(FooLive.layer)
+  myApp.provideSome[Bar](FooLive.layer)
 ```
 
 :::caution
-When using `ZIO#provideSome[R0]`, we should provide the remaining type as `R0` type parameter. This workaround helps the compiler to infer the proper types.
+Pass the part of the environment you do not provide as the type argument, here `Bar`. On Scala 3, `ZIO#provideSomeAuto` infers it.
 :::
 
 ## Using `ZIO#provideSomeAuto` Method

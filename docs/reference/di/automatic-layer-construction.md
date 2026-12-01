@@ -9,7 +9,7 @@ The automatic layer construction takes place at the _compile-time_, so if there 
 
 ## Providing Individual Layers to a ZIO Application
 
-When we provide individual layers using `ZIO#provide`, `ZIO#provideCustom`, or `ZIO#provideSome` to a ZIO application, the compiler will create the dependency graph automatically from the provided layers:
+When we provide individual layers using `ZIO#provide` or `ZIO#provideSome` (and `ZIO#provideSomeAuto` on Scala 3) to a ZIO application, the compiler will create the dependency graph automatically from the provided layers:
 
 :::info
 We have a [separate section](dependency-propagation.md) that describes different methods for providing layers to the ZIO application.

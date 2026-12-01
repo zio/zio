@@ -333,7 +333,7 @@ val workflow: ZIO[Compiler with Formatter, Nothing, String] =
 
 This is a much better solution. We just declare that we need the `Compiler` and the `Formatter` services using `ZIO.service` and then we compose pieces of our program to create the final application. The final workflow has all requirements in its type signature. For example, the `ZIO[Compiler with Formatter, Nothing, String]` type says that I need the `Compiler` and the `Formatter` services to produce the final result as a `String`.
 
-Finally, we can provide all the dependencies through the `ZIO#provideEnvironment` method:
+Finally, we can provide all the dependencies with `ZIO#provideLayer`:
 
 ```scala mdoc:compile-only
 workflow.provideLayer(ScalaCompiler.layer ++ ScalaFormatter.layer)
