@@ -24,7 +24,35 @@ trait KeyValueStore[K, V, E, F[_, _]] {
 }
 ```
 
-In the next step, we are going to write its accessors (note: [accessor methods](accessor-methods.md) are no longer recommended). We might end up with the following snippet code:
+The simplest way to use a polymorphic service is to name its full type when we read it from the environment. A concrete type such as `KeyValueStore[String, Int, String, IO]` always has a `Tag`, so no extra evidence is needed:
+
+```scala mdoc:compile-only
+import zio._
+
+val program: ZIO[KeyValueStore[String, Int, String, IO], String, Int] =
+  ZIO.serviceWithZIO[KeyValueStore[String, Int, String, IO]](_.set("key", 1))
+```
+
+Code that is itself polymorphic needs a `Tag` for each type parameter. For example, a layer constructor that works for any key and value type takes `Tag` evidence for both, because `ZLayer` needs the `Tag` of the service it builds:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class MapStore[K, V](ref: Ref[Map[K, V]]) extends KeyValueStore[K, V, String, IO] {
+  def get(key: K): IO[String, V]           = ref.get.map(_.get(key)).someOrFail(s"$key not found")
+  def set(key: K, value: V): IO[String, V] = ref.update(_.updated(key, value)).as(value)
+  def remove(key: K): IO[String, Unit]     = ref.update(_ - key)
+}
+
+object MapStore {
+  def layer[K: Tag, V: Tag]: ULayer[KeyValueStore[K, V, String, IO]] =
+    ZLayer(Ref.make(Map.empty[K, V]).map(MapStore(_)))
+}
+```
+
+The `zio` package exports the tag types of izumi-reflect: `Tag` for proper types, `TagK`, `TagKK` and `TagK3` for type constructors with one, two and three type parameters, and `EnvironmentTag`. On Scala 3, `Tag` accepts types of any kind, and `TagKK[F]` is another name for `Tag[F]`; see [Scala 2 vs Scala 3](https://zio.dev/izumi-reflect/reference/scala-2-vs-scala-3/) in the izumi-reflect documentation.
+
+If you still write accessor methods, they need `Tag` evidence too. In the next step, we are going to write its accessors (note: [accessor methods](accessor-methods.md) are no longer recommended). We might end up with the following snippet code:
 
 ```scala mdoc:fail:silent
 import zio._
