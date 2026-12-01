@@ -143,7 +143,7 @@ val app: ZIO[Reloadable[Counter], Any, Unit] =
   } yield ()
 ```
 
-`Reloadable#reloadFork` and `Reloadable.reloadFork[Service]` start the reload on a daemon fiber and return at once. When that reload fails, the failure is logged and otherwise ignored.
+`Reloadable#reloadFork` and `Reloadable.reloadFork[Service]` start the reload on a daemon fiber and return at once. When that reload fails, the failure is logged at the `Debug` level and otherwise ignored.
 
 ### Creating Reloadable Services
 
@@ -269,7 +269,7 @@ object AutoReloadableExample extends ZIOAppDefault {
 }
 ```
 
-`Reloadable.auto` runs the reloads on a daemon fiber. When a scheduled reload fails, the failure is logged and the schedule continues. The fiber is interrupted when the scope of the layer closes.
+`Reloadable.auto` runs the reloads on a daemon fiber. When a scheduled reload fails, the failure is logged at the `Debug` level and the schedule continues. The fiber is interrupted when the scope of the layer closes.
 
 3. **`Reloadable.autoFromConfig`** - This constructor works like `Reloadable.auto`, but it computes the schedule from the input of the layer when the layer is built. The `ZLayer#reloadableAutoFromConfig` method does the same and adds the services the function reads to the inputs of the layer. For example, to read the reload interval from a configuration service:
 
