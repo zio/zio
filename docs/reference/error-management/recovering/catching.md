@@ -243,9 +243,9 @@ exceptionalEffect.catchAllCause {
   case Cause.Stackless(cause: Cause.Die, _) =>
     ZIO.debug(s"a stackless defect caught: ${cause.value}")
   case Cause.Stackless(cause: Cause[_], _) =>
-    ZIO.debug(s"an unknown stackless defect caught: ${cause.squashWith(identity)}")
+    ZIO.debug(s"a stackless cause caught: ${cause.squashWith(identity)}")
   case Cause.Then(left, right) =>
-    ZIO.debug(s"two consequence causes caught")
+    ZIO.debug(s"two sequential causes caught")
   case Cause.Both(left, right) =>
     ZIO.debug(s"two parallel causes caught")
 }

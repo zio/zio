@@ -104,11 +104,11 @@ def divide10By(b: Int): Option[Int] =
 
 In this case, if we call `divide10By(0)`, we will get the `None` value. The behavior of the function will be changed. We cannot reason about the behavior of our program by substituting expressions with their values. In this style of error handling, the behavior of the program is dependent on where we call our expressions, inside or outside the `try` block.
 
-When we model our programs with the `ZIO`, we sure that our programs are referentially transparent. We can reason about our programs very easily without having to worry about changing the behavior of our programs.
+When we model our programs with the `ZIO`, we are sure that our programs are referentially transparent. We can reason about our programs very easily without having to worry about changing the behavior of our programs.
 
 ### Type-safety
 
-There is no way to know what errors can be thrown by looking at the function signature. The only way to find out in which circumstance a method may throw an exception is to read and investigate its implementation. So the compiler cannot prevent us from writing unsafe codes. It is also hard for a developer to read the documentation event through reading the documentation is not sufficient as it may be obsolete, or it may don't reflect the exact exceptions.
+There is no way to know what errors can be thrown by looking at the function signature. The only way to find out in which circumstance a method may throw an exception is to read and investigate its implementation. So the compiler cannot prevent us from writing unsafe codes. It is also hard for a developer to read the documentation even though reading the documentation is not sufficient as it may be obsolete, or it may not reflect the exact exceptions.
 
 In ZIO when we see the type of the effect, we can determine what kind of error it can fail with. This helps us to have compile-time type-safety on our programs not only on success values but also on failure values.
 

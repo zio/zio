@@ -53,15 +53,15 @@ object MainApp extends ZIOAppDefault {
       if (n < 4)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 4")
+        ZIO.fail(s"$n is not less than 4")
     }
 
   def run = myApp.debug
 }
 
 // Output:
-// <FAIL> 4 is not less that 4
-// timestamp=2022-03-13T08:28:53.865690767Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: 4 is not less that 4
+// <FAIL> 4 is not less than 4
+// timestamp=2022-03-13T08:28:53.865690767Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: 4 is not less than 4
 //	at <empty>.MainApp.myApp(MainApp.scala:9)
 //	at <empty>.MainApp.run(MainApp.scala:12)"
 ```
@@ -86,7 +86,7 @@ trait ZIO[-R, +E, +A] {
 
 Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`. `ZIO#validatePar` does not flatten: it returns `(A, B)`, so chained calls give nested tuples.
 
-If any of effecful operations doesn't fail, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until reach the final effect while combining:
+If none of the effectful operations fails, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until it reaches the final effect while combining:
 
 ```scala mdoc:compile-only
 import zio._
@@ -184,14 +184,14 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 
 // Output:
-// <FAIL> List(5 is not less that 5, 6 is not less that 5)
-// timestamp=2022-03-12T07:34:36.510227783Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less that 5, 6 is not less that 5)
+// <FAIL> List(5 is not less than 5, 6 is not less than 5)
+// timestamp=2022-03-12T07:34:36.510227783Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less than 5, 6 is not less than 5)
 //	at <empty>.MainApp.res(MainApp.scala:5)
 //	at <empty>.MainApp.run(MainApp.scala:11)"
 ```
@@ -207,12 +207,12 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 
-// Ouput:
+// Output:
 // List(1, 2, 3)
 ```
 
@@ -253,13 +253,13 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 // Output:
-// <FAIL> List(5 is not less that 5, 6 is not less that 5, 7 is not less that 5, 8 is not less that 5, 9 is not less that 5)
-// timestamp=2022-03-12T07:50:15.632883494Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less that 5, 6 is not less that 5, 7 is not less that 5, 8 is not less that 5, 9 is not less that 5)
+// <FAIL> List(5 is not less than 5, 6 is not less than 5, 7 is not less than 5, 8 is not less than 5, 9 is not less than 5)
+// timestamp=2022-03-12T07:50:15.632883494Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less than 5, 6 is not less than 5, 7 is not less than 5, 8 is not less than 5, 9 is not less than 5)
 // 	at <empty>.MainApp.res(MainApp.scala:5)
 //	at <empty>.MainApp.run(MainApp.scala:11)"
 ```
@@ -275,7 +275,7 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }

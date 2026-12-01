@@ -51,7 +51,7 @@ timestamp=2022-03-08T17:55:50.002161369Z level=ERROR thread=#zio-fiber-0 message
 
 We can also model a failure using `Exception`:
 
-```
+```scala
 val f3: ZIO[Any, Exception, Nothing] =
   ZIO.fail(new Exception("Oh uh!"))
 ```

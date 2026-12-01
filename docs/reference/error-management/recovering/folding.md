@@ -254,7 +254,7 @@ val result: ZIO[Any, Nothing, Int] =
         )
       case (_: IllegalAgeException, trace) =>
         ZIO.succeed(0).debug(
-          "The entered age in not legal\n" +
+          "The entered age is not legal\n" +
             s"trace info: ${trace.stackTrace.mkString("\n")}"
         )
     },
