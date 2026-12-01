@@ -97,3 +97,90 @@ object AdditionSpec extends ZIOSpecDefault {
 }
 ```
 
+
+## Check Functions
+
+The `zio.test` package has five families of functions that run a property against generated values. They differ in where the values come from and in how many are checked:
+
+| Function                                        | Generators | Values checked                                                                  |
+|-------------------------------------------------|------------|---------------------------------------------------------------------------------|
+| `check(gen1, ...)(property)`                    | 1 to 8     | `samples` samples, 200 by default                                               |
+| `checkN(n)(gen1, ...)(property)`                | 1 to 6     | exactly `n` samples                                                             |
+| `checkAll(gen1, ...)(property)`                 | 1 to 8     | every value of a finite, deterministic generator, once                          |
+| `checkPar(gen1, ..., parallelism)(property)`    | 1 to 8     | `samples` samples, running up to `parallelism` of them at the same time         |
+| `checkAllPar(gen1, ..., parallelism)(property)` | 1 to 8     | every value of a finite, deterministic generator, up to `parallelism` at a time |
+
+All of them stop at the first failing value and shrink it, as described on the [shrinking](shrinking.md) page.
+
+`checkN` runs a property for a number of samples that does not depend on the `samples` setting:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("addition is commutative") {
+  checkN(50)(Gen.int, Gen.int) { (a, b) =>
+    assertTrue(a + b == b + a)
+  }
+}
+```
+
+`checkAll` is for deterministic generators, such as `Gen.fromIterable`, whose values we want to check exhaustively. A random generator such as `Gen.int` produces one value each time it runs, so `checkAll` checks one sample of it. With several generators, `checkAll` checks the cartesian product of their values:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("every digit is below ten") {
+  checkAll(Gen.fromIterable(0 to 9)) { digit =>
+    assertTrue(digit < 10)
+  }
+}
+```
+
+`checkPar` and `checkAllPar` take the number of values to run at the same time as the last generator argument. They are useful when each run of the property is slow:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("parallel checks") {
+  checkPar(Gen.int, 4) { n =>
+    assertTrue(n + 0 == n)
+  }
+}
+```
+
+### Effectful Properties
+
+The function that we pass to a `check` function can return a `TestResult`, as `assertTrue` does, or an effect that produces one. The accepted types are `ZIO`, `ZSTM` and `Either`. The `ZIO` and `ZSTM` environments are added to the environment of the generators, and the error of the `ZIO`, of the `ZSTM` or the `Left` of the `Either` becomes the error of the check:
+
+```scala mdoc:compile-only
+import zio.Queue
+import zio.test._
+
+test("a queue returns the elements that we offered, in order") {
+  check(Gen.listOf(Gen.int)) { xs =>
+    for {
+      queue  <- Queue.unbounded[Int]
+      _      <- queue.offerAll(xs)
+      popped <- queue.takeAll
+    } yield assertTrue(popped.toList == xs)
+  }
+}
+
+def parse(s: String): Either[String, Int] =
+  s.toIntOption.toRight(s"not a number: $s")
+
+test("parsing the string of an integer gives the integer") {
+  check(Gen.int) { n =>
+    parse(n.toString).map(parsed => assertTrue(parsed == n))
+  }
+}
+```
+
+If an effect fails with an error, the check treats the sample as failing and shrinks its input. If an effect dies, the check dies with that defect and does not shrink.
+
+### Test Aspects for Property Tests
+
+Two test aspects change how the check functions run:
+
+* `TestAspect.samples(n)` sets the number of samples of `check` and `checkPar`. `checkN` has its own `n`, and `checkAll` and `checkAllPar` use every value of their generators, so they ignore `samples`.
+* `TestAspect.shrinks(n)` sets the maximum number of shrinking steps of all the check functions. See the [shrinking](shrinking.md) page.
