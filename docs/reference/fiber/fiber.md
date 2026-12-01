@@ -481,7 +481,7 @@ fib(100) race fib(200)
 
 The `race` combinator is resource-safe, which means that if one of the two actions returns a value, the other one will be interrupted, to prevent wasting resources.
 
-The `race` and even `zipPar` combinators are a specialization of a much-more powerful combinator called `raceWith`, which allows executing user-defined logic when the first of two actions succeeds.
+The `race` combinator is a specialization of a much-more powerful combinator called `raceWith`, which allows executing user-defined logic when the first of two actions completes.
 
 On the JVM, fibers will use threads, but will not consume *unlimited* threads. Instead, fibers yield cooperatively during periods of high-contention.
 
@@ -511,7 +511,7 @@ val errorEither: ZIO[Any, Nothing, Either[Throwable, String]] = error.either
 
 Separately from errors of type `E`, a fiber may be terminated for the following reasons:
 
-* **The fiber self-terminated or was interrupted by another fiber**. The "main" fiber cannot be interrupted because it was not forked from any other fiber.
+* **The fiber self-terminated or was interrupted by another fiber**. On the JVM, the main fiber of a `ZIOApp` is interrupted when the process receives a shutdown signal such as SIGINT; see [Graceful Shutdown Timeout](../core/zioapp.md#graceful-shutdown-timeout).
 
 * **The fiber failed to handle some error of type `E`**. This can happen only when an `ZIO.fail` is not handled. For values of type `UIO[A]`, this type of failure is impossible.
 
@@ -522,19 +522,19 @@ Separately from errors of type `E`, a fiber may be terminated for the following 
 
 When a fiber is terminated, the reason for the termination, expressed as a `Throwable`, is passed to the fiber's supervisor, which may choose to log, print the stack trace, restart the fiber, or perform some other action appropriate to the context.
 
-A fiber cannot stop its own interruption. However, all finalizers will be run during termination, even when some finalizers throw non-recoverable errors. Errors thrown by finalizers are passed to the fiber's supervisor.
+A fiber cannot stop an interruption that comes from outside, from another fiber. All finalizers are run during termination, even when some finalizers throw non-recoverable errors, and a defect thrown by a finalizer is added to the fiber's `Cause`.
 
 There are no circumstances in which any errors will be "lost", which makes the `ZIO` error model more diagnostic-friendly than the `try`/`catch`/`finally` construct that is baked into both Scala and Java, which can easily lose errors.
 
 ## Fiber Interruption
 
-In Java, a thread can be interrupted via `Thread#interrupt` from another thread, but it may refuse the interruption request and continue processing. Unlike Java, in ZIO when a fiber interrupts another fiber, we know that the interruption occurs, and it always works.
+In Java, a thread can be interrupted via `Thread#interrupt` from another thread, but it may refuse the interruption request and continue processing. Unlike Java, in ZIO an interrupt is never lost: it takes effect as soon as the target fiber leaves any uninterruptible region, and `Fiber#interrupt` returns once the target's finalizers have run.
 
 When working with ZIO fibers, we should consider these notes about fiber interruptions:
 
 ### Interruptible/Uninterruptible Regions
 
-All fibers are interruptible by default. To make an effect uninterruptible we can use `Fiber#uninterruptible`, `ZIO#uninterruptible` or `ZIO.uninterruptible`. ZIO provides also the reverse direction of these methods to make an uninterruptible effect interruptible.
+All fibers are interruptible by default. To make an effect uninterruptible we can use `ZIO#uninterruptible` or `ZIO.uninterruptible`; `ZIO#interruptible` and `ZIO.interruptible` do the reverse and make an uninterruptible effect interruptible.
 
 ```scala mdoc:silent:nest
 for {
@@ -597,13 +597,13 @@ for {
 
 ### Interrupting Blocking Operations
 
-The `ZIO#attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO#attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](../interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
+`ZIO.attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO.attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](../interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
 
 ### Automatic Interruption
 
 If we never _cancel_ a running effect explicitly, ZIO performs **automatic interruption** for several reasons:
 
-1. **Structured Concurrency** — If a parent fiber terminates, then by default, all child fibers are interrupted, and they cannot outlive their parent. We can prevent this behavior by using `ZIO#forkDaemon` or `ZIO#forkIn` instead of `ZIO#fork`.
+1. **Structured Concurrency** — If a parent fiber terminates, then by default, all child fibers are interrupted, and they cannot outlive their parent. We can prevent this behavior by using `ZIO#forkDaemon`, `ZIO#forkScoped` or `ZIO#forkIn` instead of `ZIO#fork`.
 
 2. **Parallelism** — If one effect fails during the execution of many effects in parallel, the others will be canceled. Examples include `foreachPar`, `zipPar`, and all other parallel operators.
 
@@ -613,7 +613,7 @@ If we never _cancel_ a running effect explicitly, ZIO performs **automatic inter
 
 ### Joining an Interrupted Fiber
 
-We can join an interrupted fiber, which will cause our fiber to become interrupted. This process preserves the proper finalization of the caller. So, **ZIO's concurrency model respects brackets even when we _join_ an interrupted fiber**:
+Joining an interrupted fiber fails our fiber with the same interruption cause. Unlike an interruption that comes from outside, this is an ordinary failure, so `ZIO#catchAllCause` can recover from it. If we do not recover, our fiber fails and its finalizers run. So, **ZIO's concurrency model respects brackets even when we _join_ an interrupted fiber**:
 
 ```scala mdoc:silent:nest
 val myApp =
@@ -630,7 +630,7 @@ val myApp =
   )
 ```
 
-A fiber that is interrupted because of joining another interrupted fiber will properly finalize; this is a distinction between ZIO and the other effect systems, which _deadlock_ the joining fiber.
+A fiber that fails because it joined an interrupted fiber will properly finalize; this is a distinction between ZIO and the other effect systems, which _deadlock_ the joining fiber.
 
 ## Thread Shifting - JVM
 By default, fibers give no guarantees as to which thread they execute on. They may shift between threads, especially as they execute for long periods of time.
