@@ -135,3 +135,39 @@ In Scala 3 enhanced version of `ZIO#provideSome` is introduced. The `ZIO#provide
 val mainEffectSomeAuto =
   myApp.provideSomeAuto(FooLive.layer) // No need to provide `Bar` anywhere
 ```
+
+## Using `ZIO#provideLayer` Method
+
+`ZIO#provideLayer` takes one layer that outputs everything the effect needs. It builds the layer and provides its output to the effect. We compose the layer by hand, so the compiler does not check the graph for us as it does for `ZIO#provide`:
+
+```scala mdoc:compile-only
+val mainEffectLayer: ZIO[Any, Nothing, Unit] =
+  myApp.provideLayer(FooLive.layer ++ BarLive.layer)
+```
+
+## Using `ZIO#provideSomeLayer` Method
+
+`ZIO#provideSomeLayer[R0]` provides part of the environment with one layer and leaves the remainder `R0` in the environment of the resulting effect:
+
+```scala mdoc:compile-only
+val mainEffectSomeLayer: ZIO[Bar, Nothing, Unit] =
+  myApp.provideSomeLayer[Bar](FooLive.layer)
+```
+
+## Using `ZIO#provideSomeEnvironment` Method
+
+`ZIO#provideSomeEnvironment[R0]` takes a function from the `ZEnvironment[R0]` that the resulting effect will require to the `ZEnvironment[R]` that the original effect needs. It is useful for adding to, or changing, the environment without a layer:
+
+```scala mdoc:compile-only
+val mainEffectSomeEnv: ZIO[Bar, Nothing, Unit] =
+  myApp.provideSomeEnvironment[Bar](_.add[Foo](FooLive()))
+```
+
+## Providing With a Layer Directly
+
+A layer can also be applied to an effect directly. `layer(effect)` provides the services that the layer outputs and keeps the layer's own requirements in the environment of the result:
+
+```scala mdoc:compile-only
+val mainEffectApply: ZIO[Bar, Nothing, Unit] =
+  FooLive.layer(myApp)
+```
