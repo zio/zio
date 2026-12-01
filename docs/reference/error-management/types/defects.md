@@ -43,13 +43,11 @@ object MainApp extends ZIOAppDefault {
 If we run this effect, ZIO runtime will print the stack trace that belongs to this defect. So, here is the output:
 
 ```scala
-timestamp=2022-02-16T13:02:44.057191215Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.ArithmeticException: divide by zero
+timestamp=2026-12-01T17:41:29.991234824Z level=ERROR thread=#zio-fiber-275885258 message="" cause="java.lang.ArithmeticException: divide by zero
 	at MainApp$.$anonfun$run$1(MainApp.scala:4)
-	at zio.ZIO$.$anonfun$die$1(ZIO.scala:3384)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:255)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-	at <empty>.MainApp.run(MainApp.scala:4)"
+	...
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 The `ZIO.die` constructor is used to manually describe a dying effect because of a defect inside the code.

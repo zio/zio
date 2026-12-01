@@ -44,14 +44,8 @@ The output will be something like this:
 
 ```scala
 java.lang.StackOverflowError: The call stack pointer exceeds the stack bound.
-at zio.examples.MainApp$.$anonfun$run$1(MainApp.scala:10)
-at zio.ZIO$.liftedTree1$1(ZIO.scala:2603)
-at zio.ZIO$.$anonfun$attempt$1(ZIO.scala:2603)
-at zio.ZIO$.$anonfun$isFatalWith$1(ZIO.scala:3571)
-at zio.internal.FiberContext.runUntil(FiberContext.scala:410)
-at zio.internal.FiberContext.run(FiberContext.scala:111)
-at zio.Runtime.unsafeRunWithRefs(Runtime.scala:400)
-  ...
+	at MainApp$.$anonfun$run$1(MainApp.scala:8)
+	...
 **** WARNING ****
 Catastrophic error encountered. Application not safely interrupted. Resources may be leaked. Check the logs for more details and consider providing `Runtime.setReportFatal` to capture context.
 ```

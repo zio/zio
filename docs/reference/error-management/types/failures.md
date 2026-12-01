@@ -45,8 +45,9 @@ object MainApp extends ZIOAppDefault {
 This will crash the application and print the following stack trace:
 
 ```scala
-timestamp=2022-03-08T17:55:50.002161369Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
-	at <empty>.MainApp.run(MainApp.scala:4)"
+timestamp=2026-12-01T17:41:22.789702990Z level=ERROR thread=#zio-fiber-1751414725 message="" cause="java.lang.String: Oh uh!
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 We can also model a failure using `Exception`:
