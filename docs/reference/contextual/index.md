@@ -283,7 +283,7 @@ Sometimes instead of accessing a service, we need to access the capabilities (me
 - **ZIO.serviceWith**
 - **ZIO.serviceWithZIO**
 
-We call these accessors directly where we need a service. Wrapping them in companion-object "accessor methods" is a [deprecated pattern](../service-pattern/accessor-methods.md).
+These accessors can also be used to write [accessor methods](../service-pattern/accessor-methods.md), which are no longer recommended; the [Service Pattern](../service-pattern/service-pattern.md) uses `ZIO.service` instead.
 
 Let's look at each one in more detail:
 
