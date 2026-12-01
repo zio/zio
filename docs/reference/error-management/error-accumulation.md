@@ -7,6 +7,9 @@ keywords:
   - "validate"
   - "validatePar"
   - "validateFirst"
+  - "validateFirstPar"
+  - "validateWithPar"
+  - "partitionPar"
   - "fail-fast"
   - "NonEmptyList"
   - "parallel validation"
@@ -75,9 +78,13 @@ It is similar to the `ZIO#zip` operator, it sequentially zips two ZIO effects to
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  def validate[R1 <: R, E1 >: E, B](that: => ZIO[R1, E1, B]): ZIO[R1, E1, (A, B)]
+  def validate[R1 <: R, E1 >: E, B](that: => ZIO[R1, E1, B])(implicit
+    zippable: Zippable[A, B]
+  ): ZIO[R1, E1, zippable.Out]
 }
 ```
+
+Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`. `ZIO#validatePar` does not flatten: it returns `(A, B)`, so chained calls give nested tuples.
 
 If any of effecful operations doesn't fail, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until reach the final effect while combining:
 
@@ -137,7 +144,14 @@ object MainApp extends ZIOAppDefault {
 //  	at <empty>.MainApp.run(MainApp.scala:13)"
 ```
 
-In addition, it has a `ZIO#validateWith` variant, which is useful for providing combiner function (`f: (A, B) => C`) to combine pair values.
+In addition, it has a `ZIO#validateWith` variant, which is useful for providing combiner function (`f: (A, B) => C`) to combine pair values. `ZIO#validateWithPar` is its parallel version; when both effects fail, it combines their causes with `Cause.Both`:
+
+```scala
+trait ZIO[-R, +E, +A] {
+  def validateWith[R1 <: R, E1 >: E, B, C](that: => ZIO[R1, E1, B])(f: (A, B) => C): ZIO[R1, E1, C]
+  def validateWithPar[R1 <: R, E1 >: E, B, C](that: => ZIO[R1, E1, B])(f: (A, B) => C): ZIO[R1, E1, C]
+}
+```
 
 ## `ZIO.validate`
 
@@ -204,12 +218,21 @@ object MainApp extends ZIOAppDefault {
 
 Two more notes:
 
-1. The `ZIO.validate` operator is sequential, so we can use the `ZIO.validatePar` version to do the computation in parallel.
+1. The `ZIO.validate` operator is sequential, so we can use the `ZIO.validatePar` version to do the computation in parallel. It has the same signature and also fails with all the errors:
+
+   ```scala
+   object ZIO {
+     def validatePar[R, E, A, B](in: Collection[A])(
+       f: A => ZIO[R, E, B]
+     ): ZIO[R, ::[E], Collection[B]]
+   }
+   ```
+
 2. The `ZIO.validateDiscard` and `ZIO.validateParDiscard` operators are mostly similar to their non-discard versions, except they discard the successes. So the type of the success channel will be `Unit`.
 
 ## `ZIO.validateFirst`
 
-Like the `ZIO.validate` in the success scenario, it will collect all errors in the error channel except in the success scenario it will return only the first success:
+It runs `f` on each element in order and stops at the first success, which it returns. When every element fails, it fails with all the errors:
 
 ```scala
 object ZIO {
@@ -261,6 +284,16 @@ object MainApp extends ZIOAppDefault {
 // 1
 ```
 
+`ZIO.validateFirstPar` runs `f` on all elements in parallel. It succeeds with the first success to complete and interrupts the other fibers; when every element fails, it fails with all the errors:
+
+```scala
+object ZIO {
+  def validateFirstPar[R, E, A, B](in: Collection[A])(
+    f: A => ZIO[R, E, B]
+  ): ZIO[R, Collection[E], B]
+}
+```
+
 ## `ZIO.partition`
 
 The partition operator takes an iterable and effectful function that transforms each value of the iterable and finally creates a tuple of both failures and successes in the success channel.
@@ -291,4 +324,14 @@ res.debug
 
 // Output:
 // (List(1 is not even, 3 is not even, 5 is not even),List(0, 2, 4, 6))
+```
+
+`ZIO.partitionPar` has the same signature and runs `f` on the elements in parallel:
+
+```scala
+object ZIO {
+  def partitionPar[R, E, A, B](in: => Iterable[A])(
+    f: A => ZIO[R, E, B]
+  ): ZIO[R, Nothing, (Iterable[E], Iterable[B])]
+}
 ```

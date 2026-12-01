@@ -142,7 +142,7 @@ object MainApp extends ZIOAppDefault {
 
 If we want to catch and recover from only some types of exceptions and effectfully attempt recovery, we can use the `ZIO#catchSome` method:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def catchSome[R1 <: R, E1 >: E, A1 >: A](pf: PartialFunction[E, ZIO[R1, E1, A1]]): ZIO[R1, E1, A1]
 }

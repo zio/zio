@@ -26,7 +26,7 @@ Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior
 This operator **narrows** down the type of the error channel from `E` to the `E1`. It leaves the rest errors untyped, so everything that doesn't fit is turned into a defect. So it makes the error space **smaller**.
 
 ```scala
-ZIO[-R, +E, +A] {
+trait ZIO[-R, +E, +A] {
   def refineToOrDie[E1 <: E]: ZIO[R, E1, A]
 }
 ```
@@ -47,7 +47,7 @@ In this example, if the `input.toInt` throws any other exceptions other than `Nu
 
 It is the more powerful version of the previous operator. Instead of refining to one specific error type, we can refine to multiple error types using a partial function:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def refineOrDie[E1](pf: PartialFunction[E, E1]): ZIO[R, E1, A]
 }
@@ -84,7 +84,7 @@ object MainApp extends ZIOAppDefault {
 
 In the two previous refine combinators, we were dealing with exceptional effects whose error channel type was `Throwable` or a subtype of that. The `ZIO#refineOrDieWith` operator is a more powerful version of refining operators. It can work with any exceptional effect whether they are `Throwable` or not. When we narrow down the failure space, some failures become defects. To convert those failures to defects, it takes a function from `E` to `Throwable`:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def refineOrDieWith[E1](pf: PartialFunction[E, E1])(f: E => Throwable): ZIO[R, E1, A]
 }
@@ -117,7 +117,7 @@ object MainApp extends ZIOAppDefault {
 
 This operator **broadens** the type of the error channel from `E` to the `E1` and embeds some defects into it. So it is going from some fiber failures back to errors and thus making the error type **larger**:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def unrefineTo[E1 >: E]: ZIO[R, E1, A]
 }
@@ -137,7 +137,7 @@ def parseInt(input: String): ZIO[Any, NumberFormatException, Int] =
 
 It is a more powerful version of the previous operator. It takes a partial function from `Throwable` to `E1` and converts those defects to recoverable errors:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def unrefine[E1 >: E](pf: PartialFunction[Throwable, E1]): ZIO[R, E1, A]
 }
