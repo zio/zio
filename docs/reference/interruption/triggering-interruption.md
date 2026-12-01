@@ -93,7 +93,7 @@ closed
 
 ## Self-Interruption
 
-A fiber can interrupt itself. `ZIO.interrupt` fails the current fiber with an interruption cause attributed to the current fiber, and `ZIO.interruptAs` does the same but attributes it to a `FiberId` we supply. Self-interruption behaves like any other interruption, running finalizers and reporting interruption in the fiber's `Exit`:
+A fiber can interrupt itself. `ZIO.interrupt` fails the current fiber with an interruption cause attributed to the current fiber, and `ZIO.interruptAs` does the same but attributes it to a `FiberId` we supply. Unlike an interruption from another fiber, self-interruption is an ordinary failure: finalizers run, `ZIO#exit` turns it into an `Exit`, and `ZIO#catchAllCause` can recover from it so that the fiber keeps running. Inspecting the `Exit` shows the interruption:
 
 ```scala mdoc:compile-only
 import zio._
@@ -114,7 +114,16 @@ cleanup ran
 interrupted: true
 ```
 
-`ZIO.allowInterrupt` is the cooperative version of the same idea. It checks whether anybody has signalled an interrupt to this fiber and, if so, self-interrupts; otherwise it does nothing. It is useful in the middle of a long uninterruptible stretch, at a point where stopping is safe.
+Recovering from a self-interruption works like recovering from any other failure, which is not possible for an interruption from another fiber (see [Interruption Is Not a Typed Error](interruption-and-finalizers.md#interruption-is-not-a-typed-error)). This effect succeeds with `1`:
+
+```scala mdoc:compile-only
+import zio._
+
+val recovered: UIO[Int] =
+  ZIO.interrupt.catchAllCause(_ => ZIO.succeed(1))
+```
+
+`ZIO.allowInterrupt` is the cooperative version of the same idea. It checks whether anybody has signalled an interrupt to this fiber and, if so, self-interrupts; otherwise it does nothing. It is useful in the middle of a long uninterruptible stretch, at a point where stopping is safe. The interruption it raises names the current fiber; the fibers that sent the interrupt are added to the cause when the surrounding uninterruptible region ends.
 
 ## Who Interrupted This Fiber?
 
@@ -143,14 +152,14 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The interruptor is whichever fiber invokes `Fiber#interrupt`, which here is the main fiber:
+The interruptor is whichever fiber invokes `Fiber#interrupt`, which here is the main fiber. Its id is a random number that differs on every run:
 
 ```
-interruptors: Set(Runtime(2,...))
+interruptors: Set(Runtime(1248866842,...))
 that includes us: true
 ```
 
-More than one fiber can interrupt the same workflow, and ZIO never drops an interruptor: every fiber that signalled an interrupt appears in the final `Cause`, because new interruption causes are accumulated onto the existing ones rather than replacing them. Structured operators also combine the ids of several participating fibers into a `FiberId.Composite`, which is why a single `Cause.Interrupt` can name more than one fiber. Both cases show up in `Cause#interruptors` as a set:
+More than one fiber can interrupt the same workflow, and ZIO never drops an interruptor: every fiber that signalled an interrupt appears in the final `Cause`, because new interruption causes are accumulated onto the existing ones rather than replacing them. Each `Cause.Interrupt` names one `FiberId`, and `Cause#interruptors` collects those ids into a set. A `FiberId.Composite`, such as the id of a fiber built with `Fiber#zip`, stays one element of that set; `FiberId#toSet` lists the fibers inside it. Combining two interruption causes keeps both interruptors:
 
 ```scala mdoc:compile-only
 import zio._
