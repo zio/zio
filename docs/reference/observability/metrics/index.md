@@ -48,10 +48,14 @@ import utils._
 printSource("examples/jvm/src/main/scala/zio/examples/metrics/MetricAppExample.scala")
 ```
 
-To run this example we need to add following lines to our `build.sbt` file:
+To run this example we need to add the following lines to our `build.sbt` file:
 
 ```scala
-
+libraryDependencies ++= Seq(
+  "dev.zio" %% "zio-metrics-connectors"            % "@ZIO_METRICS_CONNECTORS_VERSION@",
+  "dev.zio" %% "zio-metrics-connectors-prometheus" % "@ZIO_METRICS_CONNECTORS_VERSION@",
+  "dev.zio" %% "zio-http"                          % "@ZIO_HTTP_VERSION@"
+)
 ```
 
 ZIO Metrics Connectors currently supports the following backends:
