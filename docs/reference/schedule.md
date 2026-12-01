@@ -2082,7 +2082,7 @@ pot — the timer doesn't know or care what's actually in the pot, it just rings
 it doesn't bother calling at all; if not, every call after that looks at the real, current status to
 decide whether to check again.
 
-`ZIO#schedule` and `ZIO#scheduleFork` run an effect on a schedule whose input is `Any` — the effect's output genuinely never reaches the schedule, so it can only make its decisions from timing and count. `ZIO#scheduleFrom` is different: its schedule's input is `A1`, the effect's *own* success type, so after the first step it reacts to the real output exactly like `ZIO#repeat` does. The seed value it takes isn't "irrelevant output" either — it stands in for the output the effect hasn't produced yet, letting the schedule make its very first decision before running the effect even once:
+`ZIO#schedule` and `ZIO#scheduleFork` run an effect on a schedule whose input is `Any` — the effect's output reaches the schedule only as `Any`, so the schedule can only make its decisions from timing and count. `ZIO#scheduleFrom` is different: its schedule's input is `A1`, the effect's *own* success type, so after the first step it reacts to the real output exactly like `ZIO#repeat` does. The seed value it takes isn't "irrelevant output" either — it stands in for the output the effect hasn't produced yet, letting the schedule make its very first decision before running the effect even once:
 
 ```scala
 trait ZIO[-R, +E, +A] { self =>
@@ -2098,7 +2098,7 @@ trait ZIO[-R, +E, +A] { self =>
 }
 ```
 
-`ZIO#schedule(s)` runs the effect according to `s`, discarding the effect's output (the schedule takes `Any` as input) and returning the last schedule output `B`. `ZIO#scheduleFrom(a)(s)` is similar but provides an explicit initial value `a` that the *first* schedule step receives, allowing the schedule's initial decision to depend on a prior result. `ZIO#scheduleFork(s)` runs the schedule in a new fiber attached to the current `Scope` — the fiber terminates when the scope closes.
+`ZIO#schedule(s)` runs the effect according to `s`, passing the effect's output to the schedule as `Any` and returning the last schedule output `B`. Because the schedule is asked first, `ZIO#schedule` also waits for the schedule's first delay before the first run: `effect.schedule(Schedule.spaced(1.second))` first runs after one second, while `effect.repeat(Schedule.spaced(1.second))` runs at once. `ZIO#scheduleFrom(a)(s)` is similar but provides an explicit initial value `a` that the *first* schedule step receives, allowing the schedule's initial decision to depend on a prior result. `ZIO#scheduleFork(s)` runs the schedule in a new fiber attached to the current `Scope` — the fiber terminates when the scope closes.
 
 ```scala mdoc:compile-only
 import zio._
