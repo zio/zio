@@ -408,6 +408,23 @@ val cakeLayer: ZLayer[Spoon, Nothing, Cake] =
   )
 ```
 
+3. **ZLayer#runWith** — When a layer's output is `Unit`, for example a layer that starts a server, `layer.runWith(layers*)` wires the layer's requirements from the given layers, as `ZLayer.make` does, and returns an effect that builds the layer. The work of the layer happens while it is built. Its resources are released as soon as the build completes, and then those of the given layers:
+
+```scala mdoc:compile-only
+import zio._
+
+val server: ZLayer[Cake, Nothing, Unit] =
+  ZLayer.fromZIO(ZIO.service[Cake].flatMap(cake => ZIO.debug(s"Serving $cake")))
+
+val program: ZIO[Any, Nothing, Unit] =
+  server.runWith(
+    Cake.live,
+    Chocolate.live,
+    Flour.live,
+    Spoon.live
+  )
+```
+
 ## ZLayer Debugging
 
 To debug ZLayer construction, we have two built-in layers, i.e., `ZLayer.Debug.tree` and `ZLayer.Debug.mermaid`.
