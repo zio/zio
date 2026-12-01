@@ -276,9 +276,11 @@ Recall from [Usage](#usage) that a `Schedule[-Env, -In, +Out]` produces an `Out`
 ```scala mdoc:compile-only
 import zio._
 
-// `tapOutput` receives each Duration the schedule produces — here, we just log it
+// `tapOutput` receives each Duration the schedule produces — here, we just log it.
+// `<* Schedule.recurs(5)` stops after 5 retries; `exponential` alone never stops.
 val loggedBackoff: Schedule[Any, Any, Duration] =
-  Schedule.exponential(100.millis).tapOutput(delay => ZIO.logInfo(s"retrying in $delay"))
+  Schedule.exponential(100.millis).tapOutput(delay => ZIO.logInfo(s"retrying in ${delay.render}")) <*
+    Schedule.recurs(5)
 
 val result: ZIO[Any, Nothing, String] =
   ZIO.fail(new RuntimeException("service unavailable"))
@@ -286,7 +288,7 @@ val result: ZIO[Any, Nothing, String] =
     .orElse(ZIO.succeed("gave up after all attempts"))
 ```
 
-Running `result` logs `retrying in 100ms`, then `retrying in 200ms`, then `retrying in 400ms`, … right before each retry — the exact `Duration` values `Schedule.exponential` is producing as its `Out`, read straight off the schedule with no separate tracking of your own.
+Running `result` logs `retrying in 100 ms`, then `retrying in 200 ms`, `retrying in 400 ms`, `retrying in 800 ms` and `retrying in 1 s 600 ms` before the five retries — the exact `Duration` values `Schedule.exponential` is producing as its `Out`, read straight off the schedule with no separate tracking of your own. `tapOutput` sees every step, so it also logs `retrying in 3 s 200 ms` on the sixth step, where `Schedule.recurs(5)` stops the schedule; `retry` then fails with the last error, and `orElse` returns `"gave up after all attempts"`. `Duration#render` gives the readable form; interpolating a `Duration` directly prints the ISO-8601 form, such as `PT0.1S`.
 
 The following block shows these schedules as candidates for retry policies with progressively longer backoffs:
 
@@ -516,7 +518,8 @@ trait CiApi {
   def statusOf(runId: String): Task[PipelineStatus]
 }
 
-// Poll every 5 seconds, up to 10 times, extracting the deploy URL once the run succeeds
+// Poll every 5 seconds, at most 11 times (the first poll plus 10 repeats),
+// extracting the deploy URL once the run succeeds
 def awaitDeployUrl(runId: String): ZIO[CiApi, Throwable, Option[String]] =
   ZIO
     .serviceWithZIO[CiApi](_.statusOf(runId))
@@ -527,7 +530,7 @@ def awaitDeployUrl(runId: String): ZIO[CiApi, Throwable, Option[String]] =
     )
 ```
 
-`<*` behaves like `&&` — both schedules still run and still gate when recurrence stops — but keeps only the *left* schedule's output, so the result stays `Option[String]` instead of a nested tuple. If the run never reaches `Succeeded` within 10 polls, `awaitDeployUrl` completes with `None` rather than polling forever.
+`<*` behaves like `&&` — both schedules still run and still gate when recurrence stops — but keeps only the *left* schedule's output, so the result stays `Option[String]` instead of a nested tuple. `ZIO#repeat` runs the effect once before it consults the schedule, so `Schedule.recurs(10)` allows 11 polls in total. If the run never reaches `Succeeded` within those 11 polls, `awaitDeployUrl` completes with `None` rather than polling forever.
 
 ### Collecting Inputs
 
@@ -1716,13 +1719,15 @@ sealed trait Message
 final case class Payload(body: String) extends Message
 
 trait MessageBus {
+  // Calls `onMessage` for one message at a time, never concurrently
   def subscribe(onMessage: Message => UIO[Unit]): UIO[Unit]
   def unsubscribe: UIO[Unit]
 }
 
-// Auto-unsubscribe after 100 messages, deciding one message at a time via driver.next
+// Unsubscribe on the 100th message: `recurs(99)` continues for messages 1 to 99,
+// so `driver.next` fails on message 100
 def consumeUpTo100(bus: MessageBus): UIO[Unit] =
-  Schedule.recurs(100).driver.flatMap { driver =>
+  Schedule.recurs(99).driver.flatMap { driver =>
     bus.subscribe { msg =>
       driver.next(msg).foldZIO(
         _ => bus.unsubscribe,
@@ -1731,6 +1736,8 @@ def consumeUpTo100(bus: MessageBus): UIO[Unit] =
     }
   }
 ```
+
+A `Driver` must be stepped from one fiber at a time. `next` reads the current state, runs one step and then stores the new state, so two `next` calls running at the same time can both step from the same state. That is why the example relies on a bus that delivers one message at a time; with a bus that runs callbacks concurrently, put a `Semaphore` with one permit around `driver.next`.
 
 ## Nested Types
 
@@ -1983,7 +1990,9 @@ val fiveTicks: ZIO[Any, Nothing, Long] =
 val scheduled: ZIO[Any, Nothing, (Long, Duration)] =
   tick.repeat(Schedule.recurs(5) && Schedule.exponential(100.millis))
 
-// Repeat a failing effect, recovering on exhaustion
+// On the first failure, recover from the error and the last schedule output.
+// The effect fails on its first run, before the schedule has produced anything,
+// so `lastOut` is None and the result is -1L.
 val withFallback: ZIO[Any, Nothing, Long] =
   ZIO.fail("oops").repeatOrElse(
     Schedule.recurs(3),
