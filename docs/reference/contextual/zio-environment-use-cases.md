@@ -11,7 +11,7 @@ keywords:
   - "Dependency Injection"
 ---
 
-ZIO Environment allows us to describe workflows which carry some context that is used in the course of executing the workflow. This context can be dived into two categories:
+ZIO Environment allows us to describe workflows which carry some context that is used in the course of executing the workflow. This context can be divided into two categories:
 
 1. Local Capabilities, e.g. scopes and transactions
 2. Business Logic, e.g. services and repositories
@@ -25,7 +25,7 @@ The most idiomatic use of the ZIO environment is for:
 - Describing as values workflows that use capabilities that are "local" to a particular context
 - Where tracking the use of this context at the type level is helpful for reasoning about programs
 
-Let's look at [`Scope`](../resource/scope.md), which I would say is the most idiomatic usage of the environment in ZIO itself, to see what each of these mean:
+Let's look at [`Scope`](../resource/scope.md), which is the most idiomatic use of the environment in ZIO itself, to see what each of these mean:
 
 ### 1. Local Contexts
 
@@ -96,14 +96,17 @@ There are two approaches to this.
 
 The first approach is just that everything is a service:
 
-```scala
-sealed trait ApplicationService {
+```scala mdoc:compile-only
+import zio._
+
+trait ApplicationService {
   def run: ZIO[Any, Nothing, Unit]
 }
 
 object ApplicationService {
-  val live: ZLayer[Any, Nothing, LowLevelService] = ???
-  
+  val live: ZLayer[HighLevelService, Nothing, ApplicationService] =
+    ZLayer.fromFunction(ApplicationServiceLive(_))
+
   final case class ApplicationServiceLive(highLevelService: HighLevelService) extends ApplicationService {
     val run: ZIO[Any, Nothing, Unit] = ??? // business logic implemented in terms of high level services
   }
@@ -125,9 +128,9 @@ This style avoids any usage of the ZIO environment that is not a local capabilit
 
 ### Using ZIO Environment
 
-There can be a feeling that defining this final `ApplicationLevelService` is unnecessary, and we would like to be able to write our business logic in terms of high level services directly without making it another service:
+There can be a feeling that defining this final `ApplicationService` is unnecessary, and we would like to be able to write our business logic in terms of high level services directly without making it another service:
 
-```scala
+```scala mdoc:compile-only
 import zio._
 
 object Main extends ZIOAppDefault {
@@ -135,12 +138,12 @@ object Main extends ZIOAppDefault {
   val myProgramLogic: ZIO[HighLevelService, Nothing, Unit] =
     for {
       _ <- ZIO.serviceWithZIO[HighLevelService](_.doSomething)
-      - <- otherLogicHere
+      _ <- ZIO.logInfo("other logic here")
     } yield ()
 
   val run =
     myProgramLogic.provide(
-      HighLevelSevice.live,
+      HighLevelService.live,
       LowLevelService.live
     )
 }
