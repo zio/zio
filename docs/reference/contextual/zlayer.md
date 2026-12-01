@@ -444,6 +444,42 @@ val databaseLayer: ZLayer[Any, Throwable, Database] =
   postgresDatabaseLayer.orElse(inmemoryDatabaseLayer)
 ```
 
+## Handling Errors
+
+Besides `ZLayer#orElse` and `ZLayer#retry`, layers have the error operators we know from `ZIO`. `ZLayer#catchAll`, `ZLayer#foldLayer`, `ZLayer#mapError`, `ZLayer#orElse` and `ZLayer#tapError` react to failures of type `E` only. `ZLayer#catchAllCause`, `ZLayer#foldCauseLayer`, `ZLayer#mapErrorCause` and `ZLayer#tapErrorCause` receive the full `Cause`, so they also see defects:
+
+| Operator                                  | What it does                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `ZLayer#catchAll(f)`                      | on a failure `e`, builds the layer `f(e)` instead                              |
+| `ZLayer#catchAllCause(f)`                 | like `catchAll`, with the full `Cause`                                         |
+| `ZLayer#foldLayer(failure, success)`      | builds `failure(e)` on a failure, or `success(environment)` with the outputs   |
+| `ZLayer#foldCauseLayer(failure, success)` | like `foldLayer`, with the full `Cause`                                        |
+| `ZLayer#mapError(f)`                      | changes the error with `f`                                                     |
+| `ZLayer#mapErrorCause(f)`                 | changes the whole `Cause` with `f`                                             |
+| `ZLayer#orDie`, `ZLayer#!`                | turns a `Throwable` failure into a defect, so the error type becomes `Nothing` |
+| `ZLayer#<>`                               | an alias for `ZLayer#orElse`                                                   |
+
+The following example recovers from a config file that cannot be read in three ways: with defaults, with a typed error, and by turning the failure into a defect:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class AppConfig(host: String, port: Int)
+final case class ConfigUnavailable(reason: String)
+
+val fileConfig: ZLayer[Any, Throwable, AppConfig] =
+  ZLayer.fromZIO(ZIO.attempt(???)) // reads the config from a file
+
+val withDefaults: ZLayer[Any, Nothing, AppConfig] =
+  fileConfig.catchAll(_ => ZLayer.succeed(AppConfig("localhost", 8080)))
+
+val typed: ZLayer[Any, ConfigUnavailable, AppConfig] =
+  fileConfig.mapError(e => ConfigUnavailable(e.getMessage))
+
+val unchecked: ZLayer[Any, Nothing, AppConfig] =
+  fileConfig.orDie
+```
+
 ## Converting a Layer to a ZIO Application
 
 Sometimes our entire application is a layer, for example an HTTP server. `ZLayer#launch` converts such a layer into a ZIO application: it builds the layer and keeps it running until it is interrupted, then releases its resources. To run a server layer as the whole application:
@@ -514,6 +550,36 @@ case class DBConfig(
 val connection: ZLayer[DBConfig, Nothing, Connection] = 
   ZLayer.service[DBConfig].project(_.connection)
 ```
+
+## Transforming and Debugging Layers
+
+To change what a layer outputs, or to see what it builds, use these operators:
+
+| Operator                               | What it does                                                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZLayer#map(f)`                        | transforms the output `ZEnvironment` with `f`                                                                                                   |
+| `ZLayer#flatMap(f)`                    | builds the layer `f(environment)` from the outputs of this layer                                                                                |
+| `ZLayer#flatten`                       | builds this layer, then builds the layer it outputs                                                                                             |
+| `ZLayer#update[A](f)`                  | replaces the output service `A` with `f(service)`                                                                                               |
+| `ZLayer#project(f)`                    | outputs a part of the service, as shown in [Layer Projection](#layer-projection)                                                                |
+| `ZLayer#unit`                          | replaces the output with `Unit`; `ZIO#provide` and `ZLayer.make` then build the layer for its side effects instead of warning that it is unused |
+| `ZLayer#debug`, `ZLayer#debug(prefix)` | prints the output `ZEnvironment` when the layer is built, or the `Cause` when it fails                                                          |
+| `ZLayer#@@(aspect)`                    | applies a `ZLayerAspect`, such as `ZLayerAspect.retry(schedule)` or `ZLayerAspect.debug(prefix)`                                                |
+
+To derive a test configuration from the production one and print it when it is built:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class AppConfig(host: String, port: Int)
+
+val config: ULayer[AppConfig] = ZLayer.succeed(AppConfig("localhost", 8080))
+
+val testConfig: ULayer[AppConfig] =
+  config.update[AppConfig](_.copy(port = 0)).debug("test config")
+```
+
+Building `testConfig` prints a line such as `test config: ZEnvironment(AppConfig -> AppConfig(localhost,0))`.
 
 ## Tapping
 
