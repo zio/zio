@@ -74,7 +74,7 @@ In this example, we created a pool of 3 resources. When we call `pool.get`, it r
 
 The `make` constructor is a common way to create a `ZPool`:
 
-```scala mdoc:silent
+```scala
 object ZPool {
   def make[R, E, A](get: => ZIO[R, E, A], size: => Int): ZIO[R with Scope, Nothing, ZPool[E, A]] = ???
 }
@@ -158,7 +158,7 @@ Here is how it works behind the scenes:
 
 In case of failure, we can retry a failed acquisition. It will repeat the acquisition attempt:
 
-```scala mdoc:invisible
+```scala mdoc:invisible:nest
 val acquireDbConnection: ZIO[Any, String, Connection] = 
   ZIO.fail("Boom!")
 ```
