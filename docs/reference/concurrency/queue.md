@@ -55,7 +55,7 @@ To create an unbounded queue:
 val unboundedQueue: UIO[Queue[Int]] = Queue.unbounded[Int]
 ```
 
-The capacity of a bounded, dropping or sliding queue is used as given, without rounding, and the effect that creates the queue dies when the capacity is less than 1. Capacities that are powers of two give better performance. An unbounded queue has a `capacity` of `Int.MaxValue`.
+The capacity of a bounded, dropping or sliding queue is used as given, without rounding, and the effect that creates the queue dies when the capacity is less than 1. Capacities that are powers of two give better performance. An unbounded queue has a `Queue#capacity` of `Int.MaxValue`.
 
 ## Adding items to a queue
 
@@ -90,7 +90,7 @@ val res3: UIO[Unit] = for {
 } yield ()
 ```
 
-`Queue#offer` returns `true` when it places the value and `false` when a dropping queue drops it. `Queue#offerAll` returns the values it did not place, and only a dropping queue returns any: a bounded queue suspends until every value is placed, and a sliding queue given more values than its capacity keeps the last ones. When a fiber suspended in `Queue#offerAll` on a bounded queue is interrupted, the values it already placed stay in the queue. On a dropping queue of capacity 2, `offerAll` returns the two values that did not fit:
+`Queue#offer` returns `true` when it places the value and `false` when a dropping queue drops it. `Queue#offerAll` returns the values it did not place, and only a dropping queue returns any: a bounded queue suspends until every value is placed, and a sliding queue given more values than its capacity keeps the last ones. When a fiber suspended in `Queue#offerAll` on a bounded queue is interrupted, the values it already placed stay in the queue. On a dropping queue of capacity 2, `Queue#offerAll` returns the two values that did not fit:
 
 ```scala mdoc:silent
 val leftovers: UIO[Chunk[Int]] = for {
@@ -145,7 +145,7 @@ val all: UIO[Chunk[Int]] = for {
 } yield chunk
 ```
 
-To wait for a number of items, use `Queue#takeN(n)`, which suspends until `n` items are available, or `Queue#takeBetween(min, max)`, which suspends until at least `min` items are available and takes at most `max`. Here the forked `takeN` waits for both offers:
+To wait for a number of items, use `Queue#takeN(n)`, which suspends until `n` items are available, or `Queue#takeBetween(min, max)`, which suspends until at least `min` items are available and takes at most `max`. Here the forked `Queue#takeN` waits for both offers:
 
 ```scala mdoc:silent
 val firstTwo: UIO[Chunk[Int]] = for {
@@ -159,7 +159,7 @@ val firstTwo: UIO[Chunk[Int]] = for {
 
 ## Shutting Down a Queue
 
-It is possible with `Queue#shutdown` to interrupt all the fibers that are suspended on `offer*` or `take*`. After `shutdown`, calls to `offer*`, `take*`, `poll` and `size` are interrupted, so the values left in the queue can no longer be taken; `isShutdown`, `awaitShutdown` and `shutdown` still succeed. In the following example, joining the interrupted taker interrupts the joining effect too:
+It is possible with `Queue#shutdown` to interrupt all the fibers that are suspended on `offer*` or `take*`. After `Queue#shutdown`, calls to `offer*`, `take*`, `poll` and `Queue#size` are interrupted, so the values left in the queue can no longer be taken; `Queue#isShutdown`, `Queue#awaitShutdown` and `Queue#shutdown` still succeed. In the following example, joining the interrupted taker interrupts the joining effect too:
 
 ```scala mdoc:silent
 val takeFromShutdownQueue: UIO[Unit] = for {
@@ -185,13 +185,13 @@ val awaitShutdown: UIO[Unit] = for {
 
 To check the state of a queue without changing it, use these operations:
 
-| Operation          | What it returns                                                                                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `Queue#size`       | The number of values in the queue: negative while fibers wait in `take`, above `capacity` while fibers wait in `offer` |
-| `Queue#capacity`   | The capacity set at creation, as an `Int` rather than an effect; `Int.MaxValue` for an unbounded queue                 |
-| `Queue#isEmpty`    | `true` when `size` is 0 or less                                                                                        |
-| `Queue#isFull`     | `true` when `size` is `capacity` or more                                                                               |
-| `Queue#isShutdown` | `true` once `shutdown` has been called                                                                                 |
+| Operation          | What it returns                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `Queue#size`       | The number of values in the queue: negative while fibers wait in `take`, above `Queue#capacity` while fibers wait in `Queue#offer` |
+| `Queue#capacity`   | The capacity set at creation, as an `Int` rather than an effect; `Int.MaxValue` for an unbounded queue                             |
+| `Queue#isEmpty`    | `true` when `Queue#size` is 0 or less                                                                                              |
+| `Queue#isFull`     | `true` when `Queue#size` is `Queue#capacity` or more                                                                               |
+| `Queue#isShutdown` | `true` once `Queue#shutdown` has been called                                                                                       |
 
 ## Offer-Only and Take-Only Views
 
@@ -211,7 +211,7 @@ val handedOver: UIO[Chunk[Int]] = for {
 } yield items
 ```
 
-`Queue.unsafe.bounded`, `Queue.unsafe.dropping`, `Queue.unsafe.sliding` and `Queue.unsafe.unbounded` create a queue outside of a ZIO effect; they need an implicit `Unsafe` and the `FiberId` that `awaitShutdown` waits on.
+`Queue.unsafe.bounded`, `Queue.unsafe.dropping`, `Queue.unsafe.sliding` and `Queue.unsafe.unbounded` create a queue outside of a ZIO effect; they need an implicit `Unsafe` and the `FiberId` that `Queue#awaitShutdown` waits on.
 
 ## Additional Resources
 

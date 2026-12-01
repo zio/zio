@@ -19,7 +19,7 @@ Unlike a `Queue`, where each value offered to the [Queue](queue.md) can be taken
 import zio._
 ```
 
-The fundamental operators on a `Hub` are `publish` and `subscribe`:
+The fundamental operators on a `Hub` are `Hub#publish` and `Hub#subscribe`:
 
 ```scala
 sealed abstract class Hub[A] extends Enqueue[A] {
@@ -56,7 +56,7 @@ Of course, in many cases such as subscribing to receive real time data we may no
 
 ## Constructing Hubs
 
-The most common way to create a hub is with the `bounded` constructor, which returns an effect that creates a new hub with the specified requested capacity.
+The most common way to create a hub is with `Hub.bounded`, which returns an effect that creates a new hub with the specified requested capacity:
 
 ```scala
 object Hub {
@@ -70,7 +70,7 @@ Just like a bounded queue, a bounded hub applies back pressure to publishers whe
 
 The advantage of the back pressure strategy is that it guarantees that all subscribers will receive all messages published to the hub while they are subscribed. However, it does create the risk that a slow subscriber will slow down the rate at which messages are published and received by other subscribers.
 
-If you do not want this you can create a hub with the `dropping` constructor.
+If you do not want this you can create a hub with `Hub.dropping`:
 
 ```scala
 object Hub {
@@ -82,7 +82,7 @@ A dropping hub will simply drop values published to it if the hub is at capacity
 
 The advantage of the dropping strategy is that publishers can continue to publish new values so when there is space in the hub the newest values can be published to the hub. However, subscribers are no longer guaranteed to receive all values published to the hub and a slow subscriber can still prevent messages from being published to the hub and received by other subscribers.
 
-You can also create a hub with the `sliding` constructor.
+You can also create a hub with `Hub.sliding`:
 
 ```scala
 object Hub {
@@ -94,7 +94,7 @@ A sliding hub will drop the oldest value if a new value is published to it and t
 
 The advantage of the sliding strategy is that a slow subscriber cannot slow down that rate at which messages are published to the hub or received by other subscribers. However, it creates the risk that slow subscribers may not receive all messages published to the hub.
 
-Finally, you can create a hub with the `unbounded` constructor.
+Finally, you can create a hub with `Hub.unbounded`:
 
 ```scala
 object Hub {
@@ -122,7 +122,7 @@ sealed abstract class Hub[A] extends Enqueue[A] {
 
 Only a dropping hub returns messages: a bounded hub suspends the publisher until every message is published, and a sliding hub drops older messages to make room.
 
-We can check the capacity of the hub as well as the number of messages currently in the hub using the `size` and `capacity` operators.
+We can check the capacity of the hub as well as the number of messages currently in the hub using `Hub#size` and `Hub#capacity`:
 
 ```scala
 sealed abstract class Hub[A] extends Enqueue[A] {
@@ -133,7 +133,7 @@ sealed abstract class Hub[A] extends Enqueue[A] {
 
 Note that `capacity` returns an `Int` because the capacity is set at hub creation and never changes. In contrast, `size` returns a `ZIO` effect that determines the current size of the hub since the number of messages in the hub can change over time.
 
-We can also shut down the hub, check whether it has been shut down, or await its shut down. Shutting down a hub will shut down all the queues associated with subscriptions to the hub, properly propagating the shut down signal.
+We can also shut down the hub, check whether it has been shut down, or await its shut down. Shutting down a hub will shut down all the queues associated with subscriptions to the hub, properly propagating the shut down signal:
 
 ```scala
 sealed abstract class Hub[A] extends Enqueue[A] {
@@ -145,7 +145,7 @@ sealed abstract class Hub[A] extends Enqueue[A] {
 
 After `Hub#shutdown`, publishers suspended by back pressure resume with `true`, fibers suspended in `take` on a subscription are interrupted, and later calls to `Hub#publish` and `Hub#size` are interrupted. `Hub#subscribe` on a hub that is shut down returns a subscription that is already shut down.
 
-A subscription is a `Dequeue`, so it has the taking operators of a queue: `take`, `takeAll`, `takeUpTo`, `takeN`, `takeBetween`, `poll`, `size` and `isEmpty`. To take exactly three of the messages published after subscribing:
+A subscription is a `Dequeue`, so it has the taking operators of a queue: `Dequeue#take`, `Dequeue#takeAll`, `Dequeue#takeUpTo`, `Dequeue#takeN`, `Dequeue#takeBetween`, `Dequeue#poll`, `Dequeue#size` and `Dequeue#isEmpty`. To take exactly three of the messages published after subscribing:
 
 ```scala mdoc:silent
 val firstThree: UIO[Chunk[Int]] =
@@ -160,7 +160,7 @@ val firstThree: UIO[Chunk[Int]] =
 
 A `Hub` has the offering operators of a [`Queue`](queue.md): `Hub#offer` and `Hub#offerAll` are aliases of `Hub#publish` and `Hub#publishAll`. The taking operators (`take`, `takeAll`, `poll`, and so on) are on the `Dequeue` that `Hub#subscribe` returns, so if you know how to use a `Queue` you already know how to use a `Hub`.
 
-In fact, a `Hub` can be viewed as a `Queue` that can only be written to.
+In fact, a `Hub` can be viewed as a `Queue` that can only be written to:
 
 ```scala
 sealed abstract class Hub[A] extends Enqueue[A]
@@ -277,7 +277,7 @@ final class ZStream[-R, +E, +A] {
 }
 ```
 
-The hub will be constructed with the `bounded` constructor using the specified capacity, and it is shut down when the scope closes.
+The hub will be constructed with the `Hub.bounded` constructor using the specified capacity, and it is shut down when the scope closes.
 
 If you want to send values emitted by a stream to an existing hub or a hub created using one of the other hub constructors you can use `ZStream#runIntoHub`:
 
@@ -312,7 +312,7 @@ Notice that we created a `Hub` of `Take` values this time. `Take` is an algebrai
 
 Here we automatically unwrapped the `Take` values using the `flattenTake` operator on `ZStream`. In other cases where the subscriber was not a `ZStream` the `Take` value would allow the subscriber to observe whether the stream had emitted a value, failed with an error, or ended, and handle it appropriately.
 
-You can also create a sink that sends values to a hub.
+You can also create a sink that sends values to a hub with `ZSink.fromHub`:
 
 ```scala
 object ZSink {
@@ -322,7 +322,7 @@ object ZSink {
 
 The sink will publish each value sent to the sink to the specified hub. Again there is a `fromHubWithShutdown` variant that will shut down the hub when the stream ends.
 
-Finally, `Hub` is used internally to provide a highly efficient implementation of the `broadcast` family of operators, including `broadcast` and `broadcastDynamic`.
+Finally, `Hub` is used internally to provide a highly efficient implementation of the `broadcast` family of operators, including `ZStream#broadcast` and `ZStream#broadcastDynamic`:
 
 ```scala
 final class ZStream[-R, +E, +A] {

@@ -40,7 +40,7 @@ object Ref {
 }
 ```
 
-The output is wrapped in `UIO`: creating a `Ref` is effectful. Whenever we `make`, `update`, or `modify` the `Ref`, we are performing an effectful operation.
+The output is wrapped in `UIO`: creating a `Ref` is effectful. Whenever we `Ref.make`, `Ref#update`, or `Ref#modify` the `Ref`, we are performing an effectful operation.
 
 `Ref.make(0)` is a description, not a `Ref`: each time it runs, it evaluates its argument and creates a new `Ref`. To share state, create the `Ref` once and pass it to every fiber that uses it. The values below are named `make…` for that reason.
 
@@ -210,7 +210,7 @@ def repeat[E, A](n: Int)(io: IO[E, A]): IO[E, Unit] =
 ```
 
 ### modify
-`modify` is a more powerful version of `update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `Ref#modify` needs to be a pure function for the same reason: it can run more than once for one call. Its signature:
+`Ref#modify` is a more powerful version of `Ref#update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `Ref#modify` needs to be a pure function for the same reason: it can run more than once for one call. Its signature:
 
 ```scala
 sealed abstract class Ref[A] {
@@ -218,7 +218,7 @@ sealed abstract class Ref[A] {
 }
 ```
 
-Remember the `CountRequests` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `update` and `get` methods:
+Remember the `CountRequests` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `Ref#update` and `Ref#get` methods:
 
 ```scala mdoc:silent:nest
 // Unsafe in Concurrent Environment
@@ -244,7 +244,7 @@ def request(counter: Ref[Int]) = {
 
 ### Other Operations
 
-Besides `get`, `set`, `update` and `modify`, a `Ref` has operations that return the value from before or after the change, update only the values a partial function is defined on, or skip the consistency guarantee of `set`. All of them are atomic:
+Besides `Ref#get`, `Ref#set`, `Ref#update` and `Ref#modify`, a `Ref` has operations that return the value from before or after the change, update only the values a partial function is defined on, or skip the consistency guarantee of `Ref#set`. All of them are atomic:
 
 | Operation                     | What it does                                                                                        |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- |

@@ -94,7 +94,7 @@ val ioIsItDone: UIO[Option[IO[Exception, String]]] = ioPromise4.flatMap(p => p.p
 val ioIsItDone2: IO[Option[Nothing], IO[Exception, String]] = ioPromise4.flatMap(p => p.poll.some)
 ```
 
-`poll` does not wait. It succeeds with `None` when the Promise is not completed yet, and with `Some(io)` otherwise, where `io` is an `IO[E, A]` that fails with `E` if the Promise completed with an error and succeeds with `A` if it completed with a value. With `.some`, as in `ioIsItDone2`, the effect fails with `None` instead when the Promise is not completed.
+`poll` does not wait. It succeeds with `None` when the Promise is not completed yet, and with `Some(io)` otherwise, where `io` is an `IO[E, A]` that fails with `E` if the Promise completed with an error and succeeds with `A` if it completed with a value. With `ZIO#some`, as in `ioIsItDone2`, the effect fails with `None` instead when the Promise is not completed.
 
 `isDone` returns `UIO[Boolean]` that evaluates to `true` if Promise is already completed.
 

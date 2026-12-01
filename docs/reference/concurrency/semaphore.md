@@ -52,13 +52,13 @@ val programN = for {
 } yield ()
 ```
 
-Permits are handed to waiting fibers in the order they asked. A request for more permits than the semaphore was created with never completes, and the fibers that ask after it wait behind it. `withPermits(0)` runs the effect without waiting, and a negative number of permits makes the effect die with an `IllegalArgumentException`. `Semaphore.make` does not check its argument: with a negative number of permits, `Semaphore#available` returns that number and `withPermit` waits.
+Permits are handed to waiting fibers in the order they asked. A request for more permits than the semaphore was created with never completes, and the fibers that ask after it wait behind it. `withPermits(0)` runs the effect without waiting, and a negative number of permits makes the effect die with an `IllegalArgumentException`. `Semaphore.make` does not check its argument: with a negative number of permits, `Semaphore#available` returns that number and `Semaphore#withPermit` waits.
 
-The guarantee of `withPermit` (and its corresponding counting version `withPermits`) is that each acquisition will be followed by the equivalent number of releases, regardless of whether the task succeeds, fails, or is interrupted. A fiber that is interrupted while it waits for permits does not keep any of them.
+The guarantee of `Semaphore#withPermit` (and its corresponding counting version `Semaphore#withPermits`) is that each acquisition will be followed by the equivalent number of releases, regardless of whether the task succeeds, fails, or is interrupted. A fiber that is interrupted while it waits for permits does not keep any of them.
 
 ### Trying Without Waiting
 
-`Semaphore#tryWithPermit` and `Semaphore#tryWithPermits(n)` run the effect only when the permits are available right now, and return `None` without waiting otherwise. Here the outer `withPermit` holds the only permit, so `tryWithPermit` returns `None`:
+`Semaphore#tryWithPermit` and `Semaphore#tryWithPermits(n)` run the effect only when the permits are available right now, and return `None` without waiting otherwise. Here the outer `Semaphore#withPermit` holds the only permit, so `Semaphore#tryWithPermit` returns `None`:
 
 ```scala mdoc:silent
 val tried: UIO[Option[String]] = for {
