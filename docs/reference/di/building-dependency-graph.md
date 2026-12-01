@@ -135,7 +135,7 @@ val res: ZIO[Any, Throwable, Unit] =
 
 If we miss some dependencies, it doesn't compile, and the compiler gives us the clue:
 
-```scala mdoc:silent:fail
+```scala mdoc:fail
 val app: ZIO[Any, Throwable, Unit] =
   myApp.provide(
     DocRepo.live,
@@ -144,16 +144,6 @@ val app: ZIO[Any, Throwable, Unit] =
     Database.live,
     UserRepo.live
   )
-```
-
-```
-  ZLayer Wiring Error  
-
-❯ missing Logging
-❯     for DocRepo.live
-
-❯ missing Logging
-❯     for UserRepo.live
 ```
 
 :::note
