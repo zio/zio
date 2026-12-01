@@ -10,7 +10,7 @@ In the [motivation](motivation.md) section, we find out that the ordinary Scala 
 
 We can think of `ZLayer` as an alternative to constructors but with the following powerful features:
 - Composable with a nice ergonomic API
-- Asynchronous so it doesn't block the thread
+- Built from ZIO effects, so slow or blocking setup can run asynchronously or on the blocking thread pool (`ZIO.attemptBlocking`)
 - Effectful and resourceful
 - Support for concurrency and parallelism
 
@@ -80,9 +80,11 @@ While Scala constructors are a type of Scala function. Composable functions in S
 With ZLayer we can compose them using operators like `++` and `>>>`:
 
 ```scala mdoc:compile-only
-val editor: ZLayer[Formatter with Compiler, Nothing, Editor] = 
+val editor: ZLayer[Any, Nothing, Editor] = 
   (Formatter.layer ++ Compiler.layer) >>> Editor.layer
 ```
+
+The result needs nothing: `++` builds `Formatter` and `Compiler`, and `>>>` feeds them to `Editor.layer`.
 
 Also, we can compose `Formatter` and `Editor` layers to create a new layer that takes the `Compiler` service and returns the` Editor` service:
 
@@ -384,7 +386,7 @@ object KafkaProducer {
 
 ## Parallel Constructors
 
-With `Zlayer` all layers in the dependency graph are executed in parallel:
+With `ZLayer`, layers that do not depend on each other are built in parallel. Here `A` and `B` are independent, so `provide` builds them at the same time:
 
 ```scala mdoc:compile-only
 import zio._

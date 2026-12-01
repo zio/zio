@@ -108,7 +108,7 @@ Dependency injection in ZIO is very powerful, which increases developer producti
 
 4. **Resourceful**— It also helps us to have resourceful dependencies, where we can manage the creation and release phases of the dependencies.
 
-5. **Parallelism**— All dependencies are created in parallel, and will be provided to our application.
+5. **Parallelism**— Layers that do not depend on each other are built in parallel; a layer is built after the layers it depends on.
 
 ## Other Frameworks
 
