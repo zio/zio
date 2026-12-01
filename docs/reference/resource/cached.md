@@ -234,7 +234,7 @@ Retrieves the currently cached value.
 
 **Signature:**
 ```scala
-trait Cached[Error, Resource] {
+sealed trait Cached[+Error, +Resource] {
   def get: IO[Error, Resource]
 }
 ```
@@ -273,7 +273,7 @@ Manually refreshes the cached value by re-executing the `acquire` effect.
 
 **Signature:**
 ```scala
-trait Cached[Error, Resource] {
+sealed trait Cached[+Error, +Resource] {
   def refresh: IO[Error, Unit]
 }
 ```
@@ -376,7 +376,15 @@ object ScopedCacheExample extends ZIOAppDefault {
 }
 ```
 
-The `ZIO.scoped` combinator creates a `Scope`, passes it to the cache creation, and ensures cleanup when the scope exits. For `auto` caches, this ensures the daemon fiber that manages automatic refresh is properly terminated.
+The `ZIO.scoped` combinator creates a `Scope`, passes it to the cache creation, and ensures cleanup when the scope exits: the resources of the current value are released, and for `auto` caches, the daemon fiber that runs the scheduled refreshes is interrupted.
+
+## Behavior Details
+
+- **Environment**: the constructors read the environment of `acquire` once, when the cache is created, and every refresh runs `acquire` with that environment.
+- **First scheduled refresh**: in an `auto` cache, the first scheduled refresh runs after the first delay of the policy, not at creation.
+- **Concurrent reads**: `get` does not wait for a refresh in progress; it returns the value from before that refresh.
+- **Interruption**: interrupting `refresh` while `acquire` runs takes effect after `acquire` finishes. The cache then keeps the previous value, whose resources were already released, and the resources of the new value stay acquired until the enclosing `Scope` closes.
+- **Implementation**: `Cached` is a sealed trait, created only by `Cached.manual` and `Cached.auto`, and it is built on [`ScopedRef`](scopedref.md).
 
 ## Integration with Schedule
 
@@ -523,13 +531,13 @@ def cachedInvalidate(timeToLive: => Duration): ZIO[R, Nothing, (IO[E, A], UIO[Un
 
 **Differences from `Cached`:**
 
-| Feature | `Cached` | `ZIO#cached()` |
+| Feature | `Cached` | `ZIO#cached` |
 |---------|----------|---|
 | Refresh Strategy | Manual or Scheduled | Time-based expiration only |
-| Graceful Degradation | Yes (failed refresh keeps old value) | No (expired cache re-runs effect) |
-| Resource Management | Explicit scope | Implicit Promise-based |
-| Refresh Control | Explicit `refresh()` method | Implicit on timeout |
-| Error Retrying | Must apply to acquire | N/A (re-runs on expiration) |
+| Failures | A failed refresh keeps the previous value | A failure is cached like a success until `timeToLive` passes |
+| Resources | The current value's resources are tied to the enclosing `Scope` | No resource handling; only the result is kept |
+| Refresh Control | Explicit `refresh` method | The effect runs again on the first access after `timeToLive` |
+| Error Retrying | Must apply to acquire | Must apply to the effect |
 
 Use `Cached` when you need:
 - Scheduled (not just time-based) refresh patterns
@@ -537,7 +545,7 @@ Use `Cached` when you need:
 - Explicit refresh control
 - Fine-grained resource lifecycle management
 
-Use `ZIO#cached()` when you need:
+Use `ZIO#cached` when you need:
 - Simple time-based caching without complexity
 - Automatic cache invalidation after a duration
 - Minimal overhead and configuration
