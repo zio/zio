@@ -46,7 +46,7 @@ val effect2 =
 
 So what is the difference between `ZIO#absorb` and `ZIO#resurrect` operators?
 
-The `ZIO#absorb` can recover from both `Die` and `Interruption` causes. Using this operator we can absorb failures, defects and interruptions using `ZIO#absorb` operation. It attempts to convert all causes into a failure, throwing away all information about the cause of the error:
+The `ZIO#absorb` can recover from both `Die` and `Interrupt` causes, as long as the interruption comes from the effect itself (for example `ZIO.interrupt`); when the fiber is interrupted from outside, there is nothing to absorb and the fiber ends with the interruption. Using this operator we can absorb failures, defects and interruptions using `ZIO#absorb` operation. It attempts to convert all causes into a failure, throwing away all information about the cause of the error:
 
 ```scala mdoc:compile-only
 import zio._

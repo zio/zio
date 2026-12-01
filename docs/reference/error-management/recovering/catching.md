@@ -224,7 +224,7 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-With the help of the `ZIO#catchAllCause` operator we can catch all errors of an effect and recover from them:
+With the help of the `ZIO#catchAllCause` operator we can catch all errors of an effect and recover from them. "All errors" means failures, defects, and an interruption the effect raises itself; when the fiber is interrupted from outside, the handler does not run (see [Folding](folding.md)):
 
 ```scala mdoc:compile-only
 import zio._
