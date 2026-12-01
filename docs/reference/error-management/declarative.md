@@ -164,20 +164,29 @@ In the following example, we are going to show this behavior:
 
 The above program just prints the `e2` while it is not the primary cause of failure. That is why we say the `try`/`catch` model is lossy.
 
-In ZIO, all the errors will still be reported. So even though we are only able to catch one error, the other ones will be reported which we have full control over them. They don't get lost.
+In ZIO, all the errors are kept in the `Cause` of the failure. Even when a handler receives only one error, the other ones are still recorded, and we have full access to them. They don't get lost.
 
-Let's write a ZIO version:
+Let's write a ZIO version, where the effect fails with `e1` and its finalizer throws `e2`:
 
 ```scala mdoc:silent
-ZIO.fail("e1")
-  .ensuring(ZIO.succeed(throw new Exception("e2")))
-  .catchAll {
-    case "e1" => Console.printLine("e1")
-    case "e2" => Console.printLine("e2")
-  }
+val failedTwice: ZIO[Any, String, Nothing] =
+  ZIO.fail("e1")
+    .ensuring(ZIO.succeed(throw new Exception("e2")))
+
+val fullCause = failedTwice.cause.map(_.untraced).debug
+
+// Output:
+// Then(Fail(e1,StackTrace.none),Die(java.lang.Exception: e2,StackTrace.none))
+```
+
+The cause holds both errors in sequence: the failure `e1`, and after it the defect `e2` from the finalizer. A typed-error handler such as `catchAll` receives only the failure `e1`. The defect `e2` is not a `String`, so it never reaches the handler, and `catchAll` discards it:
+
+```scala mdoc:silent
+val handled =
+  failedTwice.catchAll(e => Console.printLine(e))
 
 // Output:
 // e1
 ```
 
-ZIO guarantees that no errors are lost. It has a _lossless error model_. This guarantee is provided via a hierarchy of supervisors and information made available via data types such as `Exit` and `Cause`. All errors will be reported. If there's a bug in the code, ZIO enables us to find out about it.
+ZIO keeps every error until we choose to handle it. It has a _lossless error model_. This guarantee is provided via a hierarchy of supervisors and information made available via data types such as `Exit` and `Cause`. An error we don't handle stays in the fiber's `Exit` with its full cause, and to handle every error, including defects, we can work with the `Cause` itself, for example with `ZIO#catchAllCause` or `ZIO#sandbox`. If our code has a defect, ZIO enables us to find out about it.
