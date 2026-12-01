@@ -218,7 +218,7 @@ sealed abstract class Ref[A] {
 }
 ```
 
-Remember the `CountRequest` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `update` and `get` methods:
+Remember the `CountRequests` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `update` and `get` methods:
 
 ```scala mdoc:silent:nest
 // Unsafe in Concurrent Environment
@@ -242,6 +242,43 @@ def request(counter: Ref[Int]) = {
 }
 ```
 
+### Other Operations
+
+Besides `get`, `set`, `update` and `modify`, a `Ref` has operations that return the value from before or after the change, update only the values a partial function is defined on, or skip the consistency guarantee of `set`. All of them are atomic:
+
+| Operation                     | What it does                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Ref#getAndSet(a)`            | Sets the value to `a` and returns the previous value                                                |
+| `Ref#getAndUpdate(f)`         | Updates the value with `f` and returns the previous value                                           |
+| `Ref#updateAndGet(f)`         | Updates the value with `f` and returns the new value                                                |
+| `Ref#updateSome(pf)`          | Updates the value with `pf` where it is defined, and leaves it unchanged otherwise                  |
+| `Ref#getAndUpdateSome(pf)`    | Like `Ref#updateSome`, returning the previous value                                                 |
+| `Ref#updateSomeAndGet(pf)`    | Like `Ref#updateSome`, returning the new or unchanged value                                         |
+| `Ref#modifySome(default)(pf)` | Like `Ref#modify` where `pf` is defined; otherwise returns `default` and leaves the value unchanged |
+| `Ref#setAsync(a)`             | Sets the value without a guarantee of immediate consistency, at a lower cost than `Ref#set`         |
+
+When the value has a `Numeric` instance, such as `Int`, `Long` or `BigDecimal`, there are also `Ref#incrementAndGet`, `Ref#decrementAndGet`, `Ref#addAndGet(delta)`, `Ref#getAndIncrement`, `Ref#getAndDecrement` and `Ref#getAndAdd(delta)`. With them, the safe `request` function above becomes:
+
+```scala mdoc:silent:nest
+def request(counter: Ref[Int]) = {
+  for {
+    rn <- counter.incrementAndGet
+    _  <- Console.printLine(s"request number received: $rn")
+  } yield ()
+}
+```
+
+You rarely need to create a `Ref` outside of a ZIO effect. When you do, for example for a global value, `Ref.unsafe.make` creates one and needs an implicit `Unsafe`, which `Unsafe.unsafe` provides:
+
+```scala mdoc:silent
+val globalCounter: Ref[Int] =
+  Unsafe.unsafe { implicit unsafe =>
+    Ref.unsafe.make(0)
+  }
+```
+
+Prefer `Ref.make` everywhere else.
+
 ## AtomicReference in Java 
 For Java programmers, we can think of `Ref` as an `AtomicReference`. Java has a `java.util.concurrent.atomic` package which contains `AtomicReference`, `AtomicLong`, `AtomicBoolean` and so forth. `Ref` has roughly the same power, guarantees, and limitations as `AtomicReference`, but is higher-level and ZIO-friendly. 
  
@@ -255,7 +292,7 @@ Basically `Ref` allows us to have all the power of State Monad inside ZIO. State
 State Monad is an effect system that only includes state. It allows us to do pure stateful computations. We can only get, set, and update (and related computations) state. State Monad updates its state with series of stateful computations sequentially, but **it can't be used to do async or concurrent computations**. `Ref`, in contrast, has great support for concurrent and async programming.
 
 ### Error Handling
-In most real-life,stateful applications, we will involve some database IO and API calls and/or some concurrent and sync operations which can fail in different ways along the path of execution. So besides state management, we need a way to handle errors. The State Monad doesn't have the ability to model error management. We can combine State Monad and Either Monad with StateT monad transformer, but it imposes massive performance overhead. It doesn't buy us anything that we can't do with `Ref`. So it is an anti-pattern. In the ZIO model, errors are encoded in effects and `Ref` utilizes that. So, in addition to state management, we have the ability to handle errors without additional work.
+In most real-life, stateful applications, we will involve some database IO and API calls and/or some concurrent and sync operations which can fail in different ways along the path of execution. So besides state management, we need a way to handle errors. The State Monad doesn't have the ability to model error management. We can combine State Monad and Either Monad with StateT monad transformer, but it imposes massive performance overhead. It doesn't buy us anything that we can't do with `Ref`. So it is an anti-pattern. In the ZIO model, errors are encoded in effects and `Ref` utilizes that. So, in addition to state management, we have the ability to handle errors without additional work.
 
 ## State Transformers
 
@@ -336,7 +373,7 @@ val party = for {
 } yield ()
 ```
 
-It goes without saying you should take a look at ZIO's own `Semaphore`, it does all this and more without wasting all those CPU cycles while waiting.
+You should take a look at ZIO's own [`Semaphore`](semaphore.md): it does all this and more without wasting all those CPU cycles while waiting.
 
 ## Atomic Modify with Continuation
 
