@@ -104,13 +104,15 @@ In general you should prefer bounded, dropping, or sliding hubs for this reason.
 
 In addition to `publish` and `subscribe`, many of the same operators that are available on queues are available on hubs.
 
-We can publish multiple values to the hub using the `publishAll` operator.
+We can publish multiple values to the hub with `Hub#publishAll`, which publishes them in order and returns the ones it did not publish:
 
 ```scala
 sealed abstract class Hub[A] extends Enqueue[A] {
   def publishAll[A1 <: A](as: Iterable[A1]): UIO[Chunk[A1]]
 }
 ```
+
+Only a dropping hub returns messages: a bounded hub suspends the publisher until every message is published, and a sliding hub drops older messages to make room.
 
 We can check the capacity of the hub as well as the number of messages currently in the hub using the `size` and `capacity` operators.
 
@@ -133,7 +135,7 @@ sealed abstract class Hub[A] extends Enqueue[A] {
 }
 ```
 
-As you can see, the operators on `Hub` are identical to the ones on `Queue` with the exception of `publish` and `subscribe` replacing `offer` and `take`. So if you know how to use a `Queue` you already know how to use a `Hub`.
+A `Hub` has the offering operators of a [`Queue`](queue.md): `Hub#offer` and `Hub#offerAll` are aliases of `Hub#publish` and `Hub#publishAll`. The taking operators (`take`, `takeAll`, `poll`, and so on) are on the `Dequeue` that `Hub#subscribe` returns, so if you know how to use a `Queue` you already know how to use a `Hub`.
 
 In fact, a `Hub` can be viewed as a `Queue` that can only be written to.
 
@@ -145,34 +147,27 @@ Here the `Enqueue` type represents a queue that can only be enqueued. Enqueing t
 
 This can be extremely useful because it allows us to use a `Hub` anywhere we are currently using a `Queue` that we only write to.
 
-For example, say we are using the `into` operator on `ZStream` to send all elements of a stream of financial transactions to a `Queue` for processing by a downstream consumer.
+For example, say we are using `ZStream#runIntoQueue` to send all elements of a stream of financial transactions to a `Queue` for processing by a downstream consumer:
 
-```scala mdoc
-import zio.stream._
-
-trait ZStream[-R, +E, +O] {
-  def into(
-    queue: Enqueue[Take[E, O]]
-  ): ZIO[R, E, Unit]
+```scala
+final class ZStream[-R, +E, +A] {
+  def runIntoQueue(queue: => Enqueue[Take[E, A]]): ZIO[R, Nothing, Unit]
 }
 ```
 
-We would now like to have multiple downstream consumers process each of these transactions, for example to persist them and log them in addition to applying our business logic to them. With `Hub` this is easy because we can just use the `toQueue` operator to view any `Hub` as a `Queue` that can only be written to.
-
-```scala mdoc:invisible
-type ??? = Nothing
-```
+We would now like to have multiple downstream consumers process each of these transactions, for example to persist them and log them in addition to applying our business logic to them. With `Hub` this is easy, because a `Hub[A]` is an `Enqueue[A]`: we pass the hub where the queue was:
 
 ```scala mdoc:compile-only
-type Transaction = ???
+import zio._
+import zio.stream._
 
-val transactionStream: ZStream[Any, Nothing, Transaction] =
-  ???
+final case class Transaction(id: Long, amount: BigDecimal)
 
-val hub: Hub[Take[Nothing, Transaction]] =
-  ???
-
-transactionStream.into(hub)
+def publishTransactions(
+  transactions: ZStream[Any, Nothing, Transaction],
+  hub: Hub[Take[Nothing, Transaction]]
+): UIO[Unit] =
+  transactions.runIntoQueue(hub)
 ```
 
 All of the elements from the transaction stream will now be published to the hub. We can now have multiple downstream consumers process elements from the financial transactions stream with the guarantee that all downstream consumers will see all transactions in the stream, changing the topology of our data flow from one-to-one to one-to-many with a single line change.
@@ -250,7 +245,7 @@ final class ZStream[-R, +E, +A] {
 
 The hub will be constructed with the `bounded` constructor using the specified capacity.
 
-If you want to send values emitted by a stream to an existing hub or a hub created using one of the other hub constructors you can use the `runIntoHub` operator.
+If you want to send values emitted by a stream to an existing hub or a hub created using one of the other hub constructors you can use `ZStream#runIntoHub`:
 
 ```scala
 final class ZStream[-R, +E, +A] {
@@ -259,6 +254,8 @@ final class ZStream[-R, +E, +A] {
   ): ZIO[R, Nothing, Unit]
 }
 ```
+
+A failure of the stream is published to the hub as a failed `Take`, so `ZStream#runIntoHub` itself does not fail.
 
 There is an `runIntoHubScoped` variant of this if you want to send values to the hub in the context of a `Scope`.
 
@@ -305,7 +302,15 @@ final class ZStream[-R, +E, +A] {
 }
 ```
 
-The `broadcast` operator generates the specified number of new streams and broadcasts each value from the original stream to each of the new streams. The `broadcastDynamic` operator returns a new `ZIO` value that you can use to dynamically subscribe and unsubscribe to receive values broadcast from the original stream.
+The `ZStream#broadcast` operator generates the specified number of new streams and broadcasts each value from the original stream to each of the new streams. The `ZStream#broadcastDynamic` operator yields one stream subscribed to the broadcast. To subscribe several consumers at different times, use `ZStream#broadcastedQueuesDynamic`, whose inner effect subscribes a new queue each time it runs:
+
+```scala
+final class ZStream[-R, +E, +A] {
+  def broadcastedQueuesDynamic(
+    maximumLag: => Int
+  ): ZIO[R with Scope, Nothing, ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]]]
+}
+```
 
 You don't have to do anything with `Hub` to take advantage of these operators other than enjoy their optimized implementation in terms of `Hub`.
 
