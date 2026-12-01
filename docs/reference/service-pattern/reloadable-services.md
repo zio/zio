@@ -13,7 +13,7 @@ keywords:
   - "Scheduled Reloading"
 ---
 
-Reloadable services are a feature in ZIO that allow us to reload services when necessary. With ZIO When we reload a service, it will automatically deallocate any resources that the service was using. This includes any open files, network connections, or database connections. ZIO will then reallocate new resources for the new service. This process of deallocation and reallocation is handled automatically by ZIO, so you don't need to worry about it. 
+Reloadable services are a feature in ZIO that allow us to reload services when necessary. When we reload a service, it will automatically deallocate any resources that the service was using. This includes any open files, network connections, or database connections. ZIO will then reallocate new resources for the new service. This process of deallocation and reallocation is handled automatically by ZIO, so you don't need to worry about it. 
 
 Here are some examples of how we might use reloadable services:
 
@@ -26,7 +26,7 @@ This article explores two methods for implementing reloadable services in ZIO:
 1. The first method is a non-trivial method that uses the `Reloadable` service, which requires some boilerplate code.
 2. The second method is a simpler method introduced by `zio-macros` that uses the `ServiceReloader` service.
 
-Before going into further detail, through this article whenever we use `Counter` class, we refere to this source code:
+Before going into further detail, through this article whenever we use `Counter` class, we refer to this source code:
 
 ```scala mdoc:silent
 import zio._
@@ -397,7 +397,7 @@ On Scala 3, the `IsReloadable` instance that `ZLayer#reloadable` needs is marked
 
 ## Conclusion
 
-Int this article we introduced two methods for implementing reloadable services in ZIO. The first method involves using the `Reloadable` service, which requires some boilerplate code. With this approach, services can be manually reloaded using the reload method. The second method, introduced by `zio-macros`, simplifies the process by utilizing the `ServiceReloader` service. This approach eliminates the need for retrieving the reloadable service from the environment and allows direct access to the service.
+In this article we introduced two methods for implementing reloadable services in ZIO. The first method involves using the `Reloadable` service, which requires some boilerplate code. With this approach, services can be manually reloaded using the reload method. The second method, introduced by `zio-macros`, simplifies the process by utilizing the `ServiceReloader` service. This approach eliminates the need for retrieving the reloadable service from the environment and allows direct access to the service.
 
 Overall, reloadable services in ZIO offer a powerful tool for managing services that require reloading, enabling seamless integration within the ZIO environment and simplifying service management in complex applications.
 
