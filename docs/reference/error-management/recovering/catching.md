@@ -300,12 +300,16 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-In case of occurring any [fatal error](#catching-traces), it will die.
+A fatal error is never caught. When a fatal error is thrown, no handler and no finalizer runs; by default, the runtime reports the error and ends the program (see [Fatal Errors](../types/fatals.md)). In the following example, `ZIO#catchAll` recovers when reading the primary file fails, but a fatal error thrown while reading it still ends the program:
 
-```scala
-openFile("data.json").catchAll(_ => openFile("backup.json"))
+```scala mdoc:compile-only
+import zio._
+import java.io.IOException
+
+val data: ZIO[Any, IOException, Array[Byte]] =
+  readFile("data.json").catchAll(_ => readFile("backup.json"))
 ```
 
 :::caution[`catchNonFatalOrDie` is deprecated]
-`ZIO#catchNonFatalOrDie` was deprecated in ZIO 2.1.21. It is an alias for `catchAll` — their behavior is identical because fatal errors (`VirtualMachineError` and its subtypes) are never reachable through ZIO's typed error channel regardless of which operator you use. Replace any use of `catchNonFatalOrDie` with `catchAll`.
+`ZIO#catchNonFatalOrDie` was deprecated in ZIO 2.1.21. It is an alias for `catchAll` — their behavior is identical because ZIO never moves a thrown fatal error (`VirtualMachineError` and its subtypes) into the typed error channel. A fatal value that you place there yourself, for example with `ZIO.fail(new StackOverflowError)`, is an ordinary failure, and both operators handle it like any other. Replace any use of `catchNonFatalOrDie` with `catchAll`.
 :::
