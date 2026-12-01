@@ -203,7 +203,8 @@ Here are all the operators that compose two layers, with `fooLayer: ZLayer[A, E,
 | `fooLayer <*> barLayer` (and `zipWith`) | inputs of both | outputs of both (`zipWith` combines them with a function) | sequential, `fooLayer` first |
 | `fooLayer >>> barLayer` (alias `to`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of `barLayer` | sequential, `fooLayer` first |
 | `fooLayer >>> barLayer`, `barLayer: ZLayer[B & C, E, D]` | inputs of `fooLayer` and the `C` that `barLayer` needs | outputs of `barLayer` | sequential, `fooLayer` first |
-| `fooLayer >+> barLayer` (alias `andTo`) | inputs of `fooLayer` | outputs of both | sequential, `fooLayer` first |
+| `fooLayer >+> barLayer` (alias `andTo`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of both | sequential, `fooLayer` first |
+| `fooLayer >+> barLayer`, `barLayer: ZLayer[B & D, E, C]` | inputs of `fooLayer` and the `D` that `barLayer` needs | outputs of both | sequential, `fooLayer` first |
 
 ## Updating Local Dependencies
 

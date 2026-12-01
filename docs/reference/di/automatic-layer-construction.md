@@ -359,7 +359,7 @@ The compiler prints the following warning:
 ──────────────────────────────────────────────────────────────────────
 ```
 
-Two more warnings concern `ZIO#provideSome`. If the effect is fully satisfied by the provided layers, the macro says that `provideSome` is unnecessary and suggests `provide`:
+Two more warnings concern `ZIO#provideSome`. If the remainder type of `provideSome` is empty (for example `provideSome[Any]`), the macro says that `provideSome` is unnecessary and suggests `provide`:
 
 ```
 ──── ZLAYER WARNING ──────────────────────────────────────────────────
@@ -371,7 +371,7 @@ Two more warnings concern `ZIO#provideSome`. If the effect is fully satisfied by
 ──────────────────────────────────────────────────────────────────────
 ```
 
-If the remainder type names a type that no provided layer needs, it lists that type:
+If the remainder type names a type that neither the effect nor any provided layer needs, it lists that type:
 
 ```
 ──── ZLAYER WARNING ──────────────────────────────────────────────────
