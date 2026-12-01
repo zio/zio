@@ -390,56 +390,54 @@ val databaseLayer: ZLayer[Any, Throwable, Database] =
 
 ## Converting a Layer to a ZIO Application
 
-Sometimes our entire application is a ZIO Layer, e.g. an HTTP Server, so by calling the `ZLayer#launch` we can convert that to a ZIO application. This will build the layer and use it until it is interrupted.
-
-```scala mdoc:invisible
-import zio._
-
-trait HttpServer
-trait JsonParser
-trait TemplateEngine
-
-object JsonParserLive {
-  val layer: ULayer[JsonParser] = ZLayer.succeed(???)
-}
-
-object TemplateEngineLive {
-  val layer: ULayer[TemplateEngine] = ZLayer.succeed(???)
-}
-```
-
-```scala
-object MainApp extends ZIOAppDefault {
-
-  val httpServer: ZLayer[Any, Nothing, HttpServer] =
-    ZLayer.make[HttpServer](
-      JsonParserLive.layer,
-      TemplateEngineLive.layer 
-    )
-
-  def run = httpServer.launch
-
-}
-``` 
-
-```scala mdoc:invisible:reset
-
-```
-
-## Retrying
-
-We can retry constructing a layer in case of failure:
-
-```scala mdoc:invisible
-trait DatabaseConnection
-```
+Sometimes our entire application is a layer, for example an HTTP server. `ZLayer#launch` converts such a layer into a ZIO application: it builds the layer and keeps it running until it is interrupted, then releases its resources. To run a server layer as the whole application:
 
 ```scala mdoc:compile-only
 import zio._
 
-val databaseLayer: ZLayer[Any, Throwable, DatabaseConnection]   = ???
+trait JsonParser
+trait TemplateEngine
+trait HttpServer
 
-val retriedLayer : ZLayer[Clock, Throwable, DatabaseConnection] = databaseLayer.retry(Schedule.fibonacci(1.second))
+object JsonParserLive {
+  val layer: ULayer[JsonParser] = ZLayer.succeed(new JsonParser {})
+}
+
+object TemplateEngineLive {
+  val layer: ULayer[TemplateEngine] = ZLayer.succeed(new TemplateEngine {})
+}
+
+object HttpServerLive {
+  val layer: URLayer[JsonParser & TemplateEngine, HttpServer] =
+    ZLayer.fromFunction((_: JsonParser, _: TemplateEngine) => new HttpServer {})
+}
+
+object MainApp extends ZIOAppDefault {
+
+  val httpServer: ZLayer[Any, Nothing, HttpServer] =
+    ZLayer.make[HttpServer](
+      HttpServerLive.layer,
+      JsonParserLive.layer,
+      TemplateEngineLive.layer
+    )
+
+  def run = httpServer.launch
+}
+```
+
+## Retrying
+
+To retry building a layer when it fails, pass a `Schedule` to `ZLayer#retry`. Only failures of type `E` are retried; a layer that dies is not. Each attempt after the first builds the layer, and the layers inside it, again. The delays between attempts use the fiber's `Clock`, so retrying does not change the layer's input type:
+
+```scala mdoc:compile-only
+import zio._
+
+trait DatabaseConnection
+
+val databaseLayer: ZLayer[Any, Throwable, DatabaseConnection] = ???
+
+val retriedLayer: ZLayer[Any, Throwable, DatabaseConnection] =
+  databaseLayer.retry(Schedule.fibonacci(1.second))
 ```
 
 ## Layer Projection
