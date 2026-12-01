@@ -110,6 +110,38 @@ val result: ZIO[Any, Nothing, Int] =
   validate(3).orElseSucceed(0)
 ```
 
+## What Triggers the Fallback
+
+`ZIO#orElse`, `ZIO#orElseEither`, `ZIO#orElseFail`, and `ZIO#orElseSucceed` decide whether to use the fallback by looking at the whole cause of the original effect, not only at the typed error. The fallback runs when the cause holds no defect:
+
+| Cause of the original effect                                                         | Fallback runs | Result                                |
+| ------------------------------------------------------------------------------------ | ------------- | ------------------------------------- |
+| Typed failures only                                                                  | Yes           | The fallback's result                 |
+| An interruption the effect raised itself (`ZIO.interrupt`), with or without failures | Yes           | The fallback's result                 |
+| At least one defect, alone or with failures or interruptions                         | No            | The effect dies with the defects only |
+| The fiber is interrupted from outside                                                | No            | The fiber ends with the interruption  |
+
+This is different from [`ZIO#catchAll`](catching.md), which runs its handler when the cause holds a typed failure even if it also holds a defect, and never runs it for an interruption alone. In the following example, `ZIO#catchAll` recovers from a cause that mixes a failure and a defect while `ZIO#orElse` does not, and `ZIO#orElse` recovers from a self-interruption:
+
+```scala mdoc:compile-only
+import zio._
+
+val failAndDie: ZIO[Any, String, Int] =
+  ZIO.failCause(Cause.fail("Oh uh!") ++ Cause.die(new RuntimeException("Boom!")))
+
+val viaCatchAll: ZIO[Any, Nothing, Int] =
+  failAndDie.catchAll(_ => ZIO.succeed(0)) // succeeds with 0
+
+val viaOrElse: ZIO[Any, Nothing, Int] =
+  failAndDie.orElse(ZIO.succeed(0))        // dies with Boom!
+
+val interrupted: ZIO[Any, String, Int] =
+  ZIO.interrupt
+
+val selfInterrupted: ZIO[Any, Nothing, Int] =
+  interrupted.orElse(ZIO.succeed(0))       // succeeds with 0
+```
+
 ## `ZIO#orElseOptional`
 
 When dealing with optional failure types, we might need to fall back to another effect when the failure value is `None`. This operator helps to do so:
@@ -159,7 +191,7 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-These methods use `orElse` to reduce the non-empty iterable of effects into a single effect.
+These methods try each effect in order until one succeeds. When an effect fails and its cause holds a typed failure, even alongside a defect, the next effect runs. When the cause holds no typed failure, for example only a defect or an interruption, the search stops and the combined effect fails with that cause. If every effect fails, the combined effect fails with the cause of the last one. This rule is the one `ZIO#catchAll` follows, not the [`ZIO#orElse` rule](#what-triggers-the-fallback).
 
 In the following example, we are trying to get the config from the master node, and if it fails, we will try successively to retrieve the config from the next available node:
 
