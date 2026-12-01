@@ -32,11 +32,7 @@ for {
   }.ensuring(
     Console.printLine("End of a blocking operation").orDie
   ).fork
-  _ <- fiber.interrupt.schedule(
-    Schedule.delayed(
-      Schedule.duration(1.seconds)
-    )
-  )
+  _ <- fiber.interrupt.delay(1.second)
 } yield ()
 ```
 
@@ -57,22 +53,19 @@ for {
   }.ensuring(
      Console.printLine("End of the blocking operation").orDie
    ).fork
-  _ <- fiber.interrupt.schedule(
-    Schedule.delayed(
-      Schedule.duration(3.seconds)
-    )
-  )
+  _ <- fiber.interrupt.delay(3.seconds)
 } yield ()
 ```
 
-Two notes on choosing between the blocking constructors:
+Three notes on choosing between the blocking constructors:
 
 1. If we are converting a blocking I/O to a ZIO effect, it would be better to use `ZIO.attemptBlockingIO` which refines the error type to `java.io.IOException`.
 2. The `ZIO.attemptBlockingInterrupt` method adds significant overhead. So for performance-sensitive applications, it is better to handle interruptions manually using `ZIO.attemptBlockingCancelable`.
+3. On Scala.js, `ZIO.attemptBlockingInterrupt` is the same as `ZIO.attemptBlocking` and interrupts no thread.
 
 ## Cancellation of Blocking Operation
 
-Some blocking operations do not respect `Thread#interrupt` by swallowing `InterruptedException`. So they will not be interrupted via `ZIO.attemptBlockingInterrupt`. Instead, they may provide us an API to signal them to _cancel_ their operation.
+Some blocking operations do not respect `Thread#interrupt` by swallowing `InterruptedException`. So they will not be interrupted via `ZIO.attemptBlockingInterrupt`: it keeps interrupting the thread, and the fiber that interrupts them waits until the code returns on its own. Instead, they may provide us an API to signal them to _cancel_ their operation.
 
 The following `BlockingService` will not be interrupted in case of a `Thread#interrupt` call, but it checks the `released` flag constantly. If this flag becomes true, the blocking service will finish its job:
 
@@ -114,11 +107,7 @@ val myApp =
     )(
       cancel = ZIO.succeed(service.close())
     ).fork
-    _       <- fiber.interrupt.schedule(
-      Schedule.delayed(
-        Schedule.duration(3.seconds)
-      )
-    )
+    _       <- fiber.interrupt.delay(3.seconds)
   } yield ()
 ```
 
@@ -132,4 +121,8 @@ def accept(ss: ServerSocket): Task[Socket] =
   ZIO.attemptBlockingCancelable(ss.accept())(ZIO.succeed(ss.close()))
 ```
 
-The `cancel` effect plays the same role for blocking code that the `Left` canceler of `ZIO.asyncInterrupt` plays for callback-based code, and it is subject to the same guarantee: it runs when the fiber is interrupted, and the fiber's own finalizers run afterwards. See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.
+The `cancel` effect plays the same role for blocking code that the `Left` canceler of `ZIO.asyncInterrupt` plays for callback-based code, and it is subject to the same guarantee: it runs when the fiber is interrupted, and the fiber's own finalizers run afterwards.
+
+`ZIO.attemptBlockingCancelable` runs the blocking code on a child fiber. When the fiber that waits for that code is interrupted, `cancel` runs as a `ZIO#onInterrupt` finalizer, and the finalizers after it run without waiting for the blocking code to stop. The waiting fiber still waits for its child fiber before it ends, so in the `BlockingService` example, `fiber.interrupt` returns only after `BlockingService#start` returns.
+
+See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.
