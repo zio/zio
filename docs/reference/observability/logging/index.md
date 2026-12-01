@@ -23,8 +23,8 @@ val app =
   for {
     _ <- ZIO.log("Application started!")
     name <- Console.readLine("Please enter your name: ")
-    _ <- ZIO.log("User entered its name: $name")
-    _ <- Console.printLine("Hello, $name")
+    _ <- ZIO.log(s"User entered their name: $name")
+    _ <- Console.printLine(s"Hello, $name")
   } yield ()
 ```
 
@@ -110,7 +110,7 @@ Using [ZIO Logging](https://zio.dev/zio-logging), we can define typed log annota
 
 ```scala
 // ZIO Logging core
-libraryDependencies += "dev.zio" %% "zio-logging" % "@ZIO_CONFIG_VERSION@"
+libraryDependencies += "dev.zio" %% "zio-logging" % "@ZIO_LOGGING_VERSION@"
 
 // ZIO JSON: JSON encoders, decoders and codecs
 libraryDependencies += "dev.zio" %% "zio-json"    % "@ZIO_JSON_VERSION@"
