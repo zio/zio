@@ -62,6 +62,10 @@ object MainApp extends ZIOAppDefault {
 // initialized: MainApp$$anon$1@62c8b8d3
 ```
 
+### How `provide` Shares a Layer
+
+When we pass individual layers to `provide`, the [debug tree](automatic-layer-construction.md#zlayer-debugging) shows a shared layer under every layer that needs it. For example, `Spoon.live` appears under both `Chocolate.live` and `Flour.live`. The tree only describes who needs whom: `provide` builds a shared layer once.
+
 ## Acquiring a Fresh Version
 
 If we don't want to share a module, we should create a fresh, non-shared version of it through `ZLayer#fresh`.
@@ -83,6 +87,8 @@ object MainApp extends ZIOAppDefault {
 // initialized: MainApp$$anon$1@7eb282da
 // initialized: MainApp$$anon$1@6397a26a
 ```
+
+`fresh` also builds every layer inside it again, not just the layer it is applied to. A shared layer is released after the last layer that uses it is released.
 
 ## Layers Are Not Memoized When Providing Locally
 
