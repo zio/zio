@@ -2199,3 +2199,10 @@ object PollingSpec extends ZIOSpecDefault {
 
 See [TestClock](test/services/clock.md) for the rest of the test clock API.
 
+## See Also
+
+- [Schedule Step by Step — Retry and Repeat Policies in ZIO](../guides/tutorials/retry-and-repeat-policies-with-schedule.md), a tutorial that builds schedules one combinator at a time
+- [Retrying](error-management/recovering/retrying.md), the `retry*` operators and which failures they retry
+- [Scheduling](stream/zstream/scheduling.md) a stream
+- [TestClock](test/services/clock.md)
+
