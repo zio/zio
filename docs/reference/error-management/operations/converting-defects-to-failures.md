@@ -98,10 +98,17 @@ object MainApp extends ZIOAppDefault {
 And, here is the output:
 
 ```scala
-timestamp=2022-02-18T14:21:52.559872464Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
+<FAIL> couldn't recover from fiber interruption: Interrupt(Runtime(158410124,1796146976128,),Stack trace for thread "zio-fiber-158410124":
 	at <empty>.MainApp.effect2(MainApp.scala:10)
 	at <empty>.MainApp.effect2(MainApp.scala:11)
 	at <empty>.MainApp.effect2(MainApp.scala:12)
 	at <empty>.MainApp.run(MainApp.scala:15)
-	at <empty>.MainApp.run(MainApp.scala:16)"
+	at <empty>.MainApp.run(MainApp.scala:16))
+timestamp=2026-12-01T17:42:56.212833650Z level=ERROR thread=#zio-fiber-501539086 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-158410124"
+	at <empty>.MainApp.effect2(MainApp.scala:10)
+	at <empty>.MainApp.effect2(MainApp.scala:11)
+	at <empty>.MainApp.effect2(MainApp.scala:12)
+	at <empty>.MainApp.run(MainApp.scala:15)
+	at <empty>.MainApp.run(MainApp.scala:16)
+"
 ```

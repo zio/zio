@@ -130,8 +130,9 @@ object MainApp extends ZIOAppDefault {
 And here is the output:
 
 ```scala
-timestamp=2022-02-24T13:41:01.696273024Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
-   at <empty>.MainApp.run(MainApp.scala:4)"
+timestamp=2026-12-01T17:42:29.405271564Z level=ERROR thread=#zio-fiber-1727076858 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-215693710"
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 ## `ZIO#foldCause`/`ZIO#foldCauseZIO`
@@ -202,14 +203,12 @@ object MainApp extends ZIOAppDefault {
 The output:
 
 ```scala
-timestamp=2022-02-24T11:05:40.241436257Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.MatchError: Interrupt(Runtime(2,1645700739),Trace(Runtime(2,1645700739),Chunk(<empty>.MainApp.exceptionalEffect(MainApp.scala:6),<empty>.MainApp.myApp(MainApp.scala:9)))) (of class zio.Cause$Interrupt)
+timestamp=2026-12-01T17:42:38.502371951Z level=ERROR thread=#zio-fiber-563070928 message="" cause="scala.MatchError: Interrupt(Runtime(1515997871,1796146958457,),Stack trace for thread "zio-fiber-1515997871":
+	at <empty>.MainApp.exceptionalEffect(MainApp.scala:6)
+	at <empty>.MainApp.myApp(MainApp.scala:9)) (of class zio.Cause$Interrupt$$anon$6)
 	at MainApp$.$anonfun$myApp$1(MainApp.scala:10)
-	at zio.ZIO$TracedCont$$anon$33.apply(ZIO.scala:6167)
-	at zio.ZIO$TracedCont$$anon$33.apply(ZIO.scala:6165)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:885)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:538)"
+	at <empty>.MainApp.exceptionalEffect(MainApp.scala:6)
+"
 ```
 
 ## `ZIO#foldTraceZIO`

@@ -90,24 +90,14 @@ Converting literal "five" String to Int by calling `toInt` is a side effecting o
 
 ```scala
 Please enter a number: five
-timestamp=2022-03-17T14:01:33.323639073Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.NumberFormatException: For input string: "five"
-	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
-	at java.base/java.lang.Integer.parseInt(Integer.java:660)
-	at java.base/java.lang.Integer.parseInt(Integer.java:778)
-	at scala.collection.StringOps$.toInt$extension(StringOps.scala:910)
+timestamp=2026-12-01T17:43:45.430343865Z level=ERROR thread=#zio-fiber-581352346 message="" cause="java.lang.NumberFormatException: For input string: "five"
+	...
 	at MainApp$.$anonfun$myApp$3(MainApp.scala:7)
 	at MainApp$.$anonfun$myApp$3$adapted(MainApp.scala:7)
-	at zio.ZIO.$anonfun$map$1(ZIO.scala:1168)
-	at zio.ZIO$FlatMap.apply(ZIO.scala:6182)
-	at zio.ZIO$FlatMap.apply(ZIO.scala:6171)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:885)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1130)
-	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:630)
-	at java.base/java.lang.Thread.run(Thread.java:831)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:538)
+	at <empty>.MainApp.myApp(MainApp.scala:6)
 	at <empty>.MainApp.myApp(MainApp.scala:8)
-	at <empty>.MainApp.myApp(MainApp.scala:9)"
+	at <empty>.MainApp.myApp(MainApp.scala:9)
+"
 ```
 
 We can see that the error channel of `myApp` is typed as `Nothing`, so it's not an exceptional error. If we want typed effects, this behavior is not intended. So instead of `ZIO#map` we can use the `mapAttempt` combinator which is a safe map operator that translates all thrown exceptions into typed exceptional effect.
