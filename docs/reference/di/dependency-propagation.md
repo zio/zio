@@ -17,7 +17,7 @@ The `ZIO#provideEnvironment` takes an instance of `ZEnvironment[R]` and provides
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  def provideEnvironment(r: => ZEnvironment[R]): IO[E, A]
+  def provideEnvironment(r: => ZEnvironment[R])(implicit trace: Trace): IO[E, A]
 }
 ```
 
@@ -48,11 +48,11 @@ val app: ZIO[EmailService, Nothing, Unit] = EmailService.send("john@doe.com", "H
 We can `provide` implementation of `EmailService` service into the `app` effect:
 
 ```scala mdoc:silent:nest
-val loggingImpl = new EmailService {
+val emailService = new EmailService {
   override def send(email: String, content: String): UIO[Unit] = ???
 }
 
-val effect = app.provideEnvironment(ZEnvironment(loggingImpl))
+val effect = app.provideEnvironment(ZEnvironment(emailService))
 ```
 
 Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our services; instead, we use `ZLayer` to construct the dependency graph of our application, then we use `ZIO#provide`, `ZIO#provideSome`, `ZIO#provideLayer` and `ZIO#provideSomeLayer` (and `ZIO#provideSomeAuto` on Scala 3) to propagate dependencies into the environment of our ZIO effect.

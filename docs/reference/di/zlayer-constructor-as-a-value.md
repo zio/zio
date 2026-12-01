@@ -35,7 +35,7 @@ We can say that each constructor is a function that takes some arguments as depe
 - `() => Compiler`
 - `(Formatter, Compiler) => Editor`
 
-The `ZLayer` reifies the conceptual idea of scala constructor and turned it into typed value which is equipped with lots of compositional operators and also supporting asynchronous operations.
+The `ZLayer` reifies the conceptual idea of scala constructor and turns it into a typed value which is equipped with lots of compositional operators and also supporting asynchronous operations.
 
 So in other words, `ZLayer` is a type-safe data type that describes the asynchronous, effectful and resourceful process of building the dependency graph. We can say that a `ZLayer[Input, E, Output]` is a recipe that takes some services as input and returns some services as output.
 
@@ -258,7 +258,7 @@ object A {
     }
 }
 
-object ZIOApp extends ZIOAppDefault {
+object MainApp extends ZIOAppDefault {
   val myApp: ZIO[A, Nothing, Int] =
     for {
       a <- ZIO.serviceWith[A](_.a)
@@ -279,7 +279,7 @@ result: 25
 Releasing A
 ```
 
-We can see that the `A` service is initialized and carefull released when the application is shut down.
+We can see that the `A` service is initialized and carefully released when the application is shut down.
 
 Here is another example that uses auto closeable resources:
 
@@ -299,8 +299,6 @@ Finally, let's see a real-world example of creating a layer from scoped resource
 
 ```scala mdoc:silent
 import zio._
-import scala.io.Source._
-import java.io.{FileInputStream, FileOutputStream, Closeable}
 
 trait DBConfig
 trait Transactor
@@ -332,8 +330,8 @@ def scoped: ZIO[Scope, Throwable, UserRepository] =
 
 We can convert that to `ZLayer` with `ZLayer.scoped`:
 
-```scala mdoc:nest
-object UserRepositoyLive {
+```scala mdoc:silent:nest
+object UserRepositoryLive {
   val layer : ZLayer[Any, Throwable, UserRepository] =
     ZLayer.scoped(scoped)
 }
@@ -415,7 +413,7 @@ object B {
     }
 }
 
-object ZIOApp extends ZIOAppDefault {
+object MainApp extends ZIOAppDefault {
   val myApp: ZIO[A with B, Nothing, Int] =
     for {
       a <- ZIO.serviceWith[A](_.a)

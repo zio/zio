@@ -64,19 +64,20 @@ ZIO has a full solution to the dependency injection problem. It provides a built
 
 1. **ZIO Environment**
 
-    1. We use the `ZIO.serviceXYZ` to access services inside the ZIO environment, without having any knowledge of how the services are created or implemented. Using `ZIO.serviceXYZ` helps us to decouple our usage of services from the implementation of the services.
-  
-     Consequently, all dependencies will be encoded inside the `R` type parameter of our ZIO application. This specifies which services are required to fulfill the application's functionality.
-  
-    2. We use the `ZIO.provideXYZ` to provide services to the ZIO environment. This is the opposite operation of `ZIO.serviceXYZ`. It allows us to inject all dependencies into the ZIO environment.
-    
+    1. We access services with `ZIO.service`, `ZIO.serviceWith` and `ZIO.serviceWithZIO`, without having any knowledge of how the services are created or implemented. This helps us to decouple our usage of services from the implementation of the services.
+
+       Consequently, all dependencies will be encoded inside the `R` type parameter of our ZIO application. This specifies which services are required to fulfill the application's functionality.
+
+    2. We provide services with `ZIO#provide` and its variants. This is the opposite operation of accessing a service. It allows us to inject all dependencies into the ZIO environment.
+
 2. **ZLayer**— We use layers to create the dependency graph that our application depends on.
 
-We can have dependency injection through three simple steps:
+We can have dependency injection in four steps:
 
 1. Accessing services from the ZIO environment
-2. Building the dependency graph
-3. Providing services to the ZIO environment
+2. Writing application logic using services and composing them together
+3. Building the dependency graph using manual or automatic layer construction (optional)
+4. Providing dependencies to the ZIO environment
 
 We will discuss them in more detail throughout [this page](dependency-injection-in-zio.md).
 

@@ -100,7 +100,7 @@ trait Cache {
   def remove(key: String): Task[Unit]
 }
 
-class InmemeoryCache() extends Cache {
+class InmemoryCache() extends Cache {
   override def save(key: String, value: Array[Byte]): Task[Unit] = ???
 
   override def get(key: String): Task[Array[Byte]] = ???
@@ -110,7 +110,7 @@ class InmemeoryCache() extends Cache {
 
 object InmemoryCache {
   val layer: ZLayer[Any, Throwable, Cache] =
-    ZLayer(ZIO.attempt(new InmemeoryCache).debug("initialized"))
+    ZLayer(ZIO.attempt(new InmemoryCache).debug("initialized"))
 }
 
 class PersistentCache() extends Cache {
@@ -193,7 +193,7 @@ import zio._
 
 object MainApp extends ZIOAppDefault {
 
-  val layers: ZLayer[Any, Any, DocumentRepo with UserRepo] =
+  val layers: ZLayer[Any, Throwable, DocumentRepo with UserRepo] =
     (BlobStorageLive.layer ++ InmemoryCache.layer ++ DatabaseLive.layer) >>>
       (DocumentRepoLive.layer >+> UserRepoLive.layer)
 
@@ -238,14 +238,14 @@ object MainApp extends ZIOAppDefault {
   def run = myApp.provideLayer(layers)
 }
 
-// Output:
+// Output (the two layers are built in parallel, so the order of the two lines can vary):
 // initialized: zio.examples.PersistentCache@6e899128
-// initialized: zio.examples.InmemeoryCache@852e20a
+// initialized: zio.examples.InmemoryCache@852e20a
 ```
 
 ## An Example of How to Get Fresh Layers
 
-Having covered the topic of [acquiring fresh layers](../../reference/di/dependency-memoization.md#acquiring-a-fresh-version), let's see an example of using the `ZLayer#fresh` operator.
+Having covered the topic of [acquiring fresh layers](dependency-memoization.md#acquiring-a-fresh-version), let's see an example of using the `ZLayer#fresh` operator.
 
 `DocumentRepo` and `UserRepo` services are dependent on an in-memory cache service. On the other hand, let's assume the cache service is quite simple, and we might be prone to cache conflicts between services. While sharing the cache service may cause some problems for our business logic, we should separate the cache service for both `DocumentRepo` and `UserRepo`:
 
@@ -261,14 +261,14 @@ object MainApp extends ZIOAppDefault {
   def run = myApp.provideLayer(layers)
 }
 
-// Output:
+// Output (the order of the two lines can vary):
 // initialized: zio.examples.InmemoryCache@13c9672b
 // initialized: zio.examples.InmemoryCache@26d79027
 ```
 
 ## An Example of Pass-through Dependencies
 
-Notice that in the previous examples, both `UserRepo` and `DocuemntRepo` have some [hidden dependencies](../../reference/di/manual-layer-construction.md#hidden-versus-passed-through-dependencies), such as `Cache`, `Database`, and `BlobStorage`.  So these hidden dependencies are no longer expressed in the type signature of the `layers`. From the perspective of a caller, `layers` just outputs a `UserRepo` and `DocuemntRepo` and requires no inputs. The caller does not need to be concerned with the internal implementation details of how the `UserRepo` and `DocumentRepo` are constructed.
+Notice that in the previous examples, both `UserRepo` and `DocumentRepo` have some [hidden dependencies](manual-layer-construction.md#hidden-versus-passed-through-dependencies), such as `Cache`, `Database`, and `BlobStorage`.  So these hidden dependencies are no longer expressed in the type signature of the `layers`. From the perspective of a caller, `layers` just outputs a `UserRepo` and `DocumentRepo` and requires no inputs. The caller does not need to be concerned with the internal implementation details of how the `UserRepo` and `DocumentRepo` are constructed.
 
 An upstream dependency that is used by many other services can be "passed-through" and included in a layer's output. This can be done with the `>+>` operator, which provides the output of one layer to another layer, returning a new layer that outputs the services of _both_.
 

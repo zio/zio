@@ -24,10 +24,7 @@ trait Cake
 
 object Cake {
   val live: ZLayer[Chocolate & Flour, Nothing, Cake] =
-    for {
-      _ <- ZLayer.environment[Chocolate & Flour]
-      cake <- ZLayer.succeed(new Cake {})
-    } yield cake
+    ZLayer.fromFunction((_: Chocolate, _: Flour) => new Cake {})
 }
 
 trait Spoon

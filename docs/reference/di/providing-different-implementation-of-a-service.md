@@ -29,7 +29,7 @@ object AppConfig {
   val appArgsLayer: ZLayer[ZIOAppArgs, Nothing, AppConfig] =
     ZLayer {
       ZIOAppArgs.getArgs
-        .map(_.headOption.map(_.toInt).getOrElse(8))
+        .map(_.headOption.flatMap(_.toIntOption).getOrElse(8))
         .map(poolSize => AppConfig(poolSize))
     }
 
@@ -37,7 +37,7 @@ object AppConfig {
     ZLayer.fromZIO(
       System
         .env("POOL_SIZE")
-        .map(_.headOption.map(_.toInt).getOrElse(8))
+        .map(_.flatMap(_.toIntOption).getOrElse(8))
         .map(poolSize => AppConfig(poolSize))
     )
 }

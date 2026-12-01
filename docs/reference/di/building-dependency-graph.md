@@ -107,7 +107,7 @@ val appLayer: URLayer[Any, DocRepo with UserRepo] =
 val res: ZIO[Any, Throwable, Unit] = myApp.provideLayer(appLayer)
 ```
 
-2. As the development of our application progress, the number of layers will grow, and maintaining the dependency graph manually could be tedious and hard to debug. So, we can automatically construct dependencies with friendly compile-time hints, using `ZIO#provide` operator:
+2. As our application grows, the number of layers will grow, and maintaining the dependency graph manually could be tedious and hard to debug. So, we can automatically construct dependencies with friendly compile-time hints, using `ZIO#provide` operator:
 
 ```scala mdoc:silent:nest
 val res: ZIO[Any, Throwable, Unit] =
