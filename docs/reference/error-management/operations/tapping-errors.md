@@ -10,6 +10,9 @@ keywords:
   - "tapBoth"
   - "tapEither"
   - "tapSomeError"
+  - "onError"
+  - "onTermination"
+  - "onDoneCause"
   - "error inspection"
 ---
 
@@ -100,3 +103,47 @@ val withEither: ZIO[Any, Throwable, Int] =
 ```
 
 Like `ZIO#tapError`, both operators see typed failures only; they do not run when the effect dies.
+
+## Running Cleanup on Failure
+
+A tap is an error handler: it runs inside the effect, its own failure replaces the original one, and, like `ZIO#catchAllCause`, it does not run when another fiber interrupts the effect. To run cleanup whenever the effect ends badly, interruption included, ZIO has finalizers: their cleanup cannot fail with a typed error, and the effect keeps its outcome. They are built on `ZIO#onExit`, so they run uninterruptibly, as [Interruption, Finalizers, and Resource Safety](../../interruption/interruption-and-finalizers.md#finalizers-always-run-and-run-uninterruptibly) describes:
+
+| Operator            | Cleanup Runs When                                                      | Cleanup Receives                        |
+| ------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| `ZIO#onError`       | The effect fails, dies or is interrupted.                              | The full `Cause[E]`.                    |
+| `ZIO#onTermination` | The effect dies or is interrupted, and the cause has no typed failure. | The `Cause[Nothing]`.                   |
+| `ZIO#onExit`        | The effect ends in any way.                                            | The `Exit[E, A]`.                       |
+| `ZIO#onInterrupt`   | The effect is interrupted, and nothing else.                           | Nothing, or the interrupting fiber ids. |
+
+When the cleanup itself dies after a failure, the returned effect ends with the original cause followed by that defect. The interruption pages describe [`ZIO#onInterrupt`](../../interruption/interruption-and-finalizers.md#oninterrupt) in detail.
+
+In the following example, `ZIO#onError` removes a partial file when the upload fails for any reason, while the upload keeps its `String` error:
+
+```scala mdoc:compile-only
+import zio._
+
+def upload(name: String): ZIO[Any, String, Unit] =
+  ZIO.fail(s"disk full while writing $name")
+
+def removePartial(name: String): UIO[Unit] =
+  ZIO.debug(s"removing partial $name")
+
+val safeUpload: ZIO[Any, String, Unit] =
+  upload("report.csv").onError(cause =>
+    ZIO.logErrorCause("upload failed", cause) *> removePartial("report.csv")
+  )
+```
+
+`ZIO#onDoneCause` takes two hooks, `error` for the `Cause` and `success` for the value, and returns `ZIO[R, Nothing, Unit]`. When the cause holds a typed failure, the returned effect succeeds with `()`, dropping any defect in the same cause. When the cause holds no typed failure, only defects or interruptions, `error` runs and the returned effect then fails with that cause:
+
+```scala mdoc:compile-only
+import zio._
+
+val job: ZIO[Any, String, Int] = ZIO.fail("quota exceeded")
+
+val reported: ZIO[Any, Nothing, Unit] =
+  job.onDoneCause(
+    error = cause => ZIO.logErrorCause("job failed", cause),
+    success = n => ZIO.logInfo(s"job produced $n")
+  )
+```

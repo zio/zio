@@ -5,6 +5,7 @@ description: "Learn why unexpected errors should not be typed, and use orDie and
 keywords:
   - "Unexpected Error Handling"
   - "orDie Operator"
+  - "orDieWith Operator"
   - "refineOrDie Operator"
   - "Error Refinement"
   - "Let It Crash Philosophy"
@@ -23,6 +24,17 @@ import zio._
 
 Console.printLine("Hello, World") // ZIO[Any, IOException, Unit]
   .orDie                          // ZIO[Any, Nothing, Unit]
+```
+
+`ZIO#orDie` needs an error type that is a `Throwable`. For any other error type, `ZIO#orDieWith` takes a function that turns the error into the `Throwable` the fiber dies with:
+
+```scala mdoc:compile-only
+import zio._
+
+val port: ZIO[Any, String, Int] = ZIO.fail("PORT is not set")
+
+val portOrDie: ZIO[Any, Nothing, Int] =
+  port.orDieWith(message => new IllegalStateException(message))
 ```
 
 If we have an effect that fails for some `Throwable` we can pick certain recoverable errors out of that, and then we can just let the rest of them kill the fiber that is running that effect. The ZIO effect has a method called `ZIO#refineOrDie` that allows us to do that.
