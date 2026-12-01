@@ -33,7 +33,7 @@ val effect: ZIO[DatabaseConnection, IOException, String] = ???
 // A layer that produces DatabaseConnection service
 val dbConnection: ZLayer[Any, IOException, DatabaseConnection] = ???
 
-// After applying dbConnection to our environmental effect the reurned
+// After applying dbConnection to our environmental effect the returned
 // effect has no dependency on the DatabaseConnection
 val eliminated: ZIO[Any, IOException, String] = 
   dbConnection { // Provides DatabaseConnection context
@@ -46,7 +46,7 @@ ZIO provides this facility through the following concepts and data types:
 2. [ZEnvironment](#2-zenvironment) — Built-in type-level map for maintaining the environment of a `ZIO` data type. 
 3. [ZLayer](#3-zlayer) — Describes how to build one or more services in our application.
 
-Next, we will discuss _ZIO Environment_ and _ZLayer_ and finally how to write ZIO services using the _Service Pattern_.
+Next, we discuss the _ZIO Environment_, _ZEnvironment_ and _ZLayer_; the [Service Pattern](../service-pattern/service-pattern.md) section shows how to write ZIO services.
 
 ## 1. ZIO Environment
 
@@ -116,7 +116,7 @@ object TerminalLive extends Terminal {
 
 Finally, we can provide the `TerminalLive` to our application and run the whole:
 
-```scala mdoc:fail:silent
+```scala mdoc:compile-only
 import zio._
 
 object MainApp extends ZIOAppDefault {
@@ -140,6 +140,7 @@ In the above example, we discard the fact that we could use the ZIO environment 
 **While this technique works for small programs, it doesn't scale.** Assume we have multiple services, and we use them in our application logic like below:
 
 ```scala
+// sketch, not compilable
 def foo(
    s1: Service1,
    s2: Service2,
@@ -164,6 +165,7 @@ def myApp(s1: Service1, s2: Service2, ..., sn: ServiceN): Task[Unit] =
 Writing real applications using this technique is tedious and cumbersome because all dependencies have to be passed across all methods. We can simplify the process of writing our application by using the ZIO environment and [Service Pattern](../service-pattern/service-pattern.md).
 
 ```scala
+// sketch, not compilable
 def foo(arg1: String, arg2: String, arg3: Int): ZIO[Service1 & Service2 & Service3, Throwable, Int] = 
   for {
     s1 <- ZIO.service[Service1]
@@ -183,7 +185,7 @@ def bar(arg1: Int, arg2: String, arg3: Double, arg4: Int): ZIO[Service1 & Servic
 
 ZIO environment facility enables us to:
 
-1. **Code to Interface** — Like object-oriented paradigm, in ZIO we are encouraged to code to interface and defer the implementation. It is the best practice, but ZIO does not enforce us to do that.
+1. **Code to Interface** — Like object-oriented paradigm, in ZIO we are encouraged to code to interface and defer the implementation. It is the best practice, but ZIO does not force us to do that.
 
 2. **Write a Testable Code** — By coding to an interface, whenever we want to test our effects, we can easily mock any external services, by providing a _test_ version of those instead of the _live_ version.
 
@@ -202,7 +204,7 @@ def foo: ZIO[ServiceA, Nothing, Int] = ???
 // Requires ServiceB and ServiceC and produces a value of type String
 def bar: ZIO[ServiceB & ServiceC, Throwable, String] = ???
 
-// Requires ServicB and produces a value of type Double
+// Requires ServiceB and produces a value of type Double
 def baz(a: Int, b: String): ZIO[ServiceB, Nothing, Double] = ???
 
 // Requires ServiceA and ServiceB and ServiceC and produces a value of type Double
@@ -269,7 +271,7 @@ trait Baz
 for {
   foo <- ZIO.service[Foo]  
   bar <- ZIO.service[Bar]
-  bax <- ZIO.service[Baz]
+  baz <- ZIO.service[Baz]
 } yield ()
 ```
 
@@ -287,39 +289,26 @@ Let's look at each one in more detail:
 
 1. **ZIO.serviceWith** — When we are accessing service members whose return type is an ordinary value, we should use the `ZIO.serviceWith`.
 
-In the following example, we need to use the `ZIO.serviceWith` to write accessor methods for all of the `AppConfig` members:
-
-<!-- accessor methods are now deprecated, TODO: rewrite the following so it no longer needs accessor methods -->
+In the following example, we use `ZIO.serviceWith` to read the members of the `AppConfig` service:
 
 ```scala mdoc:compile-only
 import zio._
 
 case class AppConfig(host: String, port: Int, poolSize: Int)
 
-object AppConfig {
-  // Accessor Methods
-  def host: ZIO[AppConfig, Nothing, String]  = ZIO.serviceWith(_.host) 
-  def port: ZIO[AppConfig, Nothing, Int]     = ZIO.serviceWith(_.port)
-  def poolSize: ZIO[AppConfig, Nothing, Int] = ZIO.serviceWith(_.poolSize)
-}
-
 val myApp: ZIO[AppConfig, Nothing, Unit] =
   for {
-    host     <- AppConfig.host
-    port     <- AppConfig.port
-    _        <- ZIO.logInfo(s"The service will be service at $host:$port")
-    poolSize <- AppConfig.poolSize
+    host     <- ZIO.serviceWith[AppConfig](_.host)
+    port     <- ZIO.serviceWith[AppConfig](_.port)
+    _        <- ZIO.logInfo(s"The service will be served at $host:$port")
+    poolSize <- ZIO.serviceWith[AppConfig](_.poolSize)
     _        <- ZIO.logInfo(s"Application started with $poolSize pool size")
   } yield ()
 ```
 
 2. **ZIO.serviceWithZIO** — When we are accessing service members whose return type is a ZIO effect, we should use the `ZIO.serviceWithZIO`.
 
-For example, in order to write the accessor method for the `foo` member of the `Foo` service, we need to use the `ZIO.serviceWithZIO` function:
-
-<!-- accessor methods are now deprecated, TODO: rewrite the following so it no longer needs accessor methods
-perhaps we can simply remove this?
--->
+For example, to call the `foo` member of the `Foo` service, we use `ZIO.serviceWithZIO`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -328,11 +317,8 @@ trait Foo {
   def foo(input: String): Task[Unit]
 }
 
-object Foo {
-  // Accessor Method
-  def foo(input: String): ZIO[Foo, Throwable, Unit] =
-    ZIO.serviceWithZIO(_.foo(input))
-}
+val callFoo: ZIO[Foo, Throwable, Unit] =
+  ZIO.serviceWithZIO[Foo](_.foo("hello"))
 ```
 
 ## 2. ZEnvironment
@@ -341,5 +327,5 @@ object Foo {
 
 ## 3. ZLayer
 
-`ZLayer[-RIn, +E, +ROut]` is a recipe to build an environment of type `ROut`, starting from a value `RIn`, and possibly producing an error `E` during creation.
+`ZLayer[-RIn, +E, +ROut]` is a recipe to build an environment of type `ROut`, starting from a value `RIn`, and possibly producing an error `E` during creation. See [ZLayer](zlayer.md) for constructing, composing and running layers, [Automatic ZLayer Derivation](automatic-zlayer-derivation.md) for deriving a layer from a class constructor, and the type aliases [`ULayer`](ulayer.md), [`URLayer`](urlayer.md), [`Layer`](layer.md), [`RLayer`](rlayer.md) and [`TaskLayer`](task-layer.md).
 
