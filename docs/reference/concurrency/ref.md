@@ -35,7 +35,9 @@ import zio._
 ```
 
 ```scala
-def make[A](a: A): UIO[Ref[A]]
+object Ref {
+  def make[A](a: => A): UIO[Ref[A]]
+}
 ```
 
 As we can see, the output is wrapped in`UIO`, which means creating a `Ref` is effectful. Whenever we `make`, `update`, or `modify` the `Ref`, we are performing an effectful operation.
@@ -51,8 +53,10 @@ case object Active  extends State
 case object Changed extends State
 case object Closed  extends State
 
-val stateRef = Ref.make(Active) 
+val stateRef = Ref.make[State](Active)
 ```
+
+The type parameter on `stateRef` matters: without it, Scala infers `Ref[Active.type]`, a `Ref` that can never hold `Changed` or `Closed`. Give the type parameter whenever the initial value is a subtype of the type the `Ref` should hold.
 
 > _**Warning**_:  
 >
@@ -74,10 +78,12 @@ val counterRef = Ref.make(init)
 ```
 
 ### get
-The `get` method returns the current value of the reference. Its return type is `IO[EB, B]` in which `B` is the value type of the effect and in the failure case, `EB` is the error type of that effect.
+The `Ref#get` method returns the current value of the reference. Operations on a `Ref` cannot fail, so it returns a `UIO`:
 
 ```scala
-def get: IO[EB, B]
+sealed abstract class Ref[A] {
+  def get: UIO[A]
+}
 ```
 
 As the `make` and `get` methods of `Ref` are effectful, we can chain them together with `flatMap`. In the following example, we create a `Ref` with `initial` value, and then we acquire the current state with the `get` method:
@@ -114,7 +120,9 @@ for {
 With `update`, we can atomically update the state of `Ref` with a given **pure** function, that is, it needs to be deterministic and free of side effects.
 
 ```scala
-def update(f: A => A): IO[E, Unit]
+sealed abstract class Ref[A] {
+  def update(f: A => A): UIO[Unit]
+}
 ```
 
 Assume we have a counter, we can increase its value with the `update` method:
@@ -203,7 +211,9 @@ def repeat[E, A](n: Int)(io: IO[E, A]): IO[E, Unit] =
 `modify` is a more powerful version of `update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `modify` needs to be a pure function; it needs to be deterministic and free of side effects.
 
 ```scala
-def modify[B](f: A => (B, A)): IO[E, B]
+sealed abstract class Ref[A] {
+  def modify[B](f: A => (B, A)): UIO[B]
+}
 ```
 
 Remember the `CountRequest` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `update` and `get` methods:
@@ -279,9 +289,9 @@ Ref.make(0).flatMap { idCounter =>
 
 `Ref` is low-level enough that it can serve as the foundation for other concurrency data types.
 
-For example, semaphores are a classic abstract data type for controlling access to shared resources. They are defined as a triplet `S = (v, P, V)` where `v` is the number of units of the resource that are currently available, and `P` and `V` are operations that decrement and increment `v`, respectively. `P` will only complete when `v` is non-negative and must wait if it isn't.
+For example, semaphores are a classic abstract data type for controlling access to shared resources. They are defined as a triplet `S = (v, P, V)` where `v` is the number of units of the resource that are currently available, and `P` and `V` are operations that decrement and increment `v`, respectively. `P` will only complete when `v` is positive and must wait while it is 0.
 
-With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is negative, or its value has changed between the moment we read it and the moment we try to update it. A naive implementation could look like:
+With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is 0, or its value has changed between the moment we read it and the moment we try to update it. A naive implementation could look like:
 
 ```scala mdoc:silent
 sealed trait S {
@@ -296,7 +306,7 @@ object S {
         def V = vref.update(_ + 1).unit
 
         def P = (vref.get.flatMap { v =>
-          if (v < 0)
+          if (v <= 0)
             ZIO.fail(())
           else
             vref.modify(v0 => if (v0 == v) (true, v - 1) else (false, v)).flatMap {
