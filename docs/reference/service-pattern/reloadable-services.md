@@ -128,26 +128,48 @@ val app: ZIO[Reloadable[Counter], Any, Unit] =
 ```
 
 
+The `Reloadable` companion object also has accessors that read the `Reloadable[Service]` from the environment: `Reloadable.get[Service]`, `Reloadable.reload[Service]` and `Reloadable.reloadFork[Service]`. With them, the previous example becomes shorter:
+
+```scala mdoc:compile-only
+import zio._
+
+val app: ZIO[Reloadable[Counter], Any, Unit] =
+  for {
+    counter <- Reloadable.get[Counter]
+    _       <- counter.increment
+    _       <- Reloadable.reload[Counter]
+    counter <- Reloadable.get[Counter]
+    _       <- counter.get.debug("Counter value")
+  } yield ()
+```
+
+`Reloadable#reloadFork` and `Reloadable.reloadFork[Service]` start the reload on a daemon fiber and return at once. When that reload fails, the failure is logged and otherwise ignored.
+
 ### Creating Reloadable Services
 
 Up to this point, we have explored the process of acquiring reloadable services from the ZIO environment and interacting with them. However, these workflows cannot be executed without fulfilling their requirements. For instance, in the previous example, the type of our workflow is `ZIO[Reloadable[Counter], Any, Unit]`. This implies that we need to provide a layer of type `Reloadable[Counter]`. It is necessary to create reloadable services and `provide` them as a [`ZLayer`](../contextual/zlayer.md). In this section, we will delve into the creation of such services.
 
-First, let's explore the definition of the two primary constructors for Reloadable:
+First, let's look at the constructors of `Reloadable` (implicit `Trace` parameters are omitted):
 
 ```scala
 object Reloadable {
-  def manual[In, E, Out](
-      layer: ZLayer[In, E, Out]
-    ): ZLayer[In, E, Reloadable[Out]] = ???
-    
-  def auto[In, E, Out](
-      layer: ZLayer[In, E, Out],
-      schedule: Schedule[In, Any, Any]
-    ): ZLayer[In, E, Reloadable[Out]] = ???
+  def manual[In, E, Out: Tag](
+    layer: ZLayer[In, E, Out]
+  ): ZLayer[In, E, Reloadable[Out]] = ???
+
+  def auto[In, E, Out: Tag](
+    layer: ZLayer[In, E, Out],
+    schedule: Schedule[In, Any, Any]
+  ): ZLayer[In, E, Reloadable[Out]] = ???
+
+  def autoFromConfig[In, E, Out: Tag](
+    layer: ZLayer[In, E, Out],
+    scheduleFromConfig: ZEnvironment[In] => Schedule[In, Any, Any]
+  ): ZLayer[In, E, Reloadable[Out]] = ???
 }
 ```
 
-There are two fundamental approaches to creating reloadable services:
+There are three ways to create reloadable services:
 
 1. **`Reloadable.manual`** - Using the manual constructor, we can create a reloadable service and subsequently reload it whenever needed by explicitly invoking the `Reloadable#reload` method. This method accepts a layer of type `ZLayer[In, E, Out]` and returns a layer of type `ZLayer[In, E, Reloadable[Out]]`.
 
@@ -205,7 +227,7 @@ Released counter bc66ba00-0b50-4e6e-9f60-c38b6e140a82
 
 Observing the behavior, we notice that the service undergoes reloading, causing the counter to reset and begin incrementing from zero once more.
 
-2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule. Additionally, there is another constructor called `Reloadable.autoFromConfig` which can be used to extract the schedule from the ZIO environment.
+2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule.
 
 Let's change the previous example to reload the `Counter` service automatically every 5 seconds. First, we create an auto-reloadable layer with `Reloadable.auto`:
 
@@ -245,6 +267,21 @@ object AutoReloadableExample extends ZIOAppDefault {
 
   def run = app.provide(autoCounter)
 }
+```
+
+`Reloadable.auto` runs the reloads on a daemon fiber. When a scheduled reload fails, the failure is logged and the schedule continues. The fiber is interrupted when the scope of the layer closes.
+
+3. **`Reloadable.autoFromConfig`** - This constructor works like `Reloadable.auto`, but it computes the schedule from the input of the layer when the layer is built. The `ZLayer#reloadableAutoFromConfig` method does the same and adds the services the function reads to the inputs of the layer. For example, to read the reload interval from a configuration service:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class ReloadConfig(interval: Duration)
+
+val configuredCounter: ZLayer[ReloadConfig, Nothing, Reloadable[Counter]] =
+  Counter.live.reloadableAutoFromConfig[ReloadConfig] { env =>
+    Schedule.fixed(env.get[ReloadConfig].interval)
+  }
 ```
 
 ### What Happens During a Reload
