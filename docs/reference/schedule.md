@@ -731,6 +731,8 @@ trait Schedule[-Env, -In, +Out] { self =>
 
 `&&` (and therefore `zip`) delegates to `intersectWith` with `_.intersect(_)`.
 
+When the two windows do not overlap, `&&` steps the schedule whose window comes first again, until the windows overlap or one schedule is done; each extra step advances that schedule's state. Delay schedules such as `spaced` and `exponential` continue with windows that never end, so they always overlap; the extra steps happen with bounded windows, such as those of the calendar schedules. For example, `Schedule.hourOfDay(9) && Schedule.minuteOfHour(30)` first stepped at 08:10 steps `minuteOfHour(30)` twice, from 08:30 to 09:30, and outputs `(0, 1)` with a first delay of 1 hour 20 minutes. If the windows never overlap, as with `Schedule.secondOfMinute(10) && Schedule.secondOfMinute(20)`, `&&` keeps stepping and never continues or stops.
+
 ```scala mdoc:compile-only
 import zio._
 
@@ -749,7 +751,7 @@ val labeled: Schedule[Any, Any, String] =
 
 #### Union (OR)
 
-`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
+`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). When one window lies inside the other, the merged window ends where the inner one ends; delay schedules are not affected, because their windows never end. `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
 
 ```scala
 trait Schedule[-Env, -In, +Out] { self =>
@@ -1847,7 +1849,7 @@ object Schedule {
 
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
-| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`                     |
+| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; throws `java.lang.ArithmeticException` for intervals over about 292 years, such as `Interval.after(t)` |
 | `intersect(that)`      | Overlapping sub-interval; `Interval.empty` if the two intervals do not overlap |
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
@@ -1885,7 +1887,7 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union, except that when one interval lies inside another, the merged interval ends where the inner one ends (the union of 0–10 s and 2–5 s is 0–5 s). `nonEmpty` is `true` when the set holds at least one interval, even an empty one such as `Interval.empty`. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
 
 ### `Driver`
 
