@@ -13,7 +13,7 @@ keywords:
   - "Service Dependencies"
 ---
 
-Writing services in ZIO using the _Service Pattern_ is very similar to the object-oriented way of defining services. We use scala traits to define services, classes to implement services, and constructors to define service dependencies. Finally, we lift the class constructor into the `ZLayer`.
+Writing services in ZIO using the _Service Pattern_ is very similar to the object-oriented way of defining services. We use Scala traits to define services, classes to implement services, and constructors to define service dependencies. Finally, we lift the class constructor into the `ZLayer`.
 
 Let's start learning this service pattern by writing a `DocRepo` service:
 

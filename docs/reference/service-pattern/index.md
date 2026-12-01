@@ -88,3 +88,13 @@ In object-oriented programming:
 - **Defining Dependencies** is done by using _constructors_. They allow us to build classes, given their dependencies. This is called constructor-based dependency injection.
 
 The Service Pattern follows the same steps. It keeps _constructors_ for dependencies, and wraps each constructor in a **`ZLayer`**, so that ZIO can build the service and wire its dependencies for us. So in ZIO fashion, we can think of `ZLayer` as a service constructor.
+
+## In This Section
+
+The rest of this section covers these topics:
+
+- [The Four Elements of Service Pattern](service-pattern.md) — define and implement a service, take its dependencies in the constructor, and build its `ZLayer`.
+- [Polymorphic Services](defining-polymorphic-services-in-zio.md) — services with type parameters, and the `Tag` evidence they need.
+- [The Three Laws of ZIO Environment](the-three-laws-of-zio-environment.md) — when to use the environment and when to use constructors.
+- [Reloadable Services](reloadable-services.md) — services that can be rebuilt while the application runs.
+- [Accessor Methods](accessor-methods.md) — the older accessor style and the macros that generate it, which are no longer recommended.
