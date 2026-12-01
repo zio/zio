@@ -284,6 +284,8 @@ def zipScoped[R <: Scope, E, A, B](
 
 The `zipPar` operator on `ZIO` takes care of acquiring the resources in parallel and the `parallelFinalizers` operator handles releasing them in parallel. This makes it easy for us to do parallel resource acquisition by leveraging the powerful concurrency operators that already exist on `ZIO`.
 
+`ZIO.parallelFinalizers` runs the effect in a child scope whose finalizers run in parallel; the child scope is closed with the enclosing scope, at its place among the enclosing scope's finalizers. Without a `Scope` in the environment, it runs the effect unchanged. `ZIO.sequentialFinalizers` does the opposite inside a parallel scope, and `ZIO.parallelFinalizersMask` passes a restorer that runs part of the effect with the finalizer order of the enclosing scope. The first two also exist as methods: `zio.parallelFinalizers` and `zio.sequentialFinalizers`.
+
 ## Advanced Scope Operators
 
 So far we have seen that while `Scope` is the foundation of safe and composable resource handling in ZIO, we don't actually need to work with the `Scope` data type directly other than being able to inspect the type signature to see if a workflow is scoped.
@@ -393,6 +395,98 @@ trait Closeable extends Scope {
 `Scope.make`, `Scope.makeWith`, `Scope.parallel` and `Scope#fork` return a `Scope.Closeable`. Code that receives a scope, for example from the environment, only gets a `Scope`.
 
 This way the creator of a `Scope` can be sure that someone else will not "pull the rug out from under them" by closing the scope prematurely.
+
+## More Scope Operations
+
+| Member | What it does |
+|---|---|
+| `Scope.make` | Makes a `Scope.Closeable` whose finalizers run one after another, in the reverse of the order in which they were added. |
+| `Scope.parallel` | Makes a `Scope.Closeable` whose finalizers run in parallel. |
+| `Scope.makeWith(strategy)` | Makes a `Scope.Closeable` whose finalizers run with the given `ExecutionStrategy`. |
+| `Scope.default` | A `ZLayer[Any, Nothing, Scope]` that makes a scope and closes it when the workflow the layer is provided to completes. |
+| `Scope.global` | A scope that is never closed: finalizers added to it are discarded, and closing it does nothing. |
+| `Scope.addFinalizer` / `Scope.addFinalizerExit` | Add a finalizer to the `Scope` in the environment; both return `ZIO[Scope, Nothing, Unit]`. |
+| `scope.fork` / `scope.forkWith(strategy)` | Make a child `Scope.Closeable`. It is closed when the parent closes, at its place among the parent's finalizers; closing the child first removes it from the parent. `fork` uses the parent's strategy. |
+| `closeable.size` | The number of finalizers added to the scope and not yet run. |
+| `Scope.unsafe.make` / `Scope.unsafe.makeWith` | Make a scope at once, outside of a `ZIO` effect; they need an `Unsafe` value. |
+
+A child scope lets part of a program release its resources early while still being covered by the parent. In this example the child's finalizer runs before the parent's, because the child was added to the parent after the parent's own finalizer:
+
+```scala mdoc:compile-only
+import zio._
+
+val closingOrder: UIO[List[String]] =
+  for {
+    log    <- Ref.make(List.empty[String])
+    parent <- Scope.make
+    _      <- parent.addFinalizer(log.update(_ :+ "parent: close pool"))
+    child  <- parent.fork
+    _      <- child.addFinalizer(log.update(_ :+ "child: close connection"))
+    _      <- parent.close(Exit.unit)
+    result <- log.get
+  } yield result
+// List(child: close connection, parent: close pool)
+```
+
+## Scope Operators on ZIO
+
+Besides `acquireRelease` and `ZIO.scoped`, `ZIO` has several operators that work with the `Scope` in the environment:
+
+| Operator | What it does |
+|---|---|
+| `ZIO.addFinalizer(finalizer)` / `ZIO.addFinalizerExit(f)` | Add a finalizer to the current scope; the `Exit` variant receives the `Exit` value the scope is closed with. |
+| `ZIO.scope` / `ZIO.scopeWith(f)` | Return the current scope, or pass it to `f`. |
+| `ZIO.scopedWith(f)` | Makes a new scope, passes it to `f`, and closes it when the effect `f` returns completes. |
+| `ZIO.using(resource)(use)` | Acquires `resource` in a new scope, runs `use` with it, and closes that scope when `use` completes; resources acquired by `use` itself are not affected. |
+| `zio.withFinalizer(f)` / `zio.withFinalizerExit(f)` | Treat `zio` as the acquisition of a resource: run it uninterruptibly and add `f(a)` as a finalizer, like `ZIO.acquireRelease(zio)(f)`. |
+| `zio.withEarlyRelease` | Runs `zio` in a child scope and returns the result together with an effect that closes that child scope early. |
+| `ZIO.fromAutoCloseable(effect)` | Acquires an `AutoCloseable` and calls its `close` method when the scope closes; `zio.withFinalizerAuto` does the same as a method. |
+| `zio.acquireReleaseWithAuto(use)` | `acquireReleaseWith` for an effect that produces an `AutoCloseable`, closing it after `use`. |
+| `ZIO.acquireReleaseExitWith(acquire)(release)(use)` | `acquireReleaseWith` whose `release` also receives the `Exit` value of `use`. |
+| `zio.forkScoped` / `zio.forkIn(scope)` | Fork a fiber that is interrupted when the scope closes; see [Fork in Local Scope](../fiber/fiber.md#fork-in-local-scope). |
+| `ZIO.withClockScoped`, `ZIO.logAnnotateScoped`, `ZIO.withRuntimeFlagsScoped`, … | Change a setting for the rest of the scope and restore it when the scope closes. |
+| `HasNoScope[R]` | Evidence that the environment `R` does not contain `Scope`; a context bound for methods that must not receive scoped effects. |
+
+Here is how `ZIO.addFinalizer` and `withEarlyRelease` look in use. `addFinalizer` adds a finalizer to the scope of `ZIO.scoped`; `withEarlyRelease` lets us close the connection before the rest of the work runs:
+
+```scala mdoc:compile-only
+import zio._
+
+val connection: ZIO[Scope, Nothing, String] =
+  ZIO.acquireRelease(ZIO.debug("Opening the connection").as("connection"))(_ =>
+    ZIO.debug("Closing the connection")
+  )
+
+val program: UIO[Unit] =
+  ZIO.scoped {
+    ZIO.addFinalizer(ZIO.debug("Leaving the scope")) *>
+      connection.withEarlyRelease.flatMap { case (release, conn) =>
+        ZIO.debug(s"Using the $conn") *>
+          release *>
+          ZIO.debug("Doing more work without the connection")
+      }
+  }
+```
+
+Its output:
+
+```
+Opening the connection
+Using the connection
+Closing the connection
+Doing more work without the connection
+Leaving the scope
+```
+
+`ZIO.fromAutoCloseable` turns any `java.lang.AutoCloseable` into a scoped resource:
+
+```scala mdoc:compile-only
+import zio._
+import java.io.{BufferedReader, FileReader}
+
+def reader(path: String): ZIO[Scope, Throwable, BufferedReader] =
+  ZIO.fromAutoCloseable(ZIO.attempt(new BufferedReader(new FileReader(path))))
+```
 
 ## See Also
 
