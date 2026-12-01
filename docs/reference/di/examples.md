@@ -224,7 +224,9 @@ object MainApp extends ZIOAppDefault {
 
 ## An Example of Providing Different Implementations of the Same Service
 
-Let's say we want to provide different versions of the same service to different services. In this example, both `UserRepo` and `DocumentRepo` services require the `Cache` service. However, we want to provide different cache implementations for these two services. Our goal is to provide an `InmemoryCache` layer for `UserRepo` and a `PersistentCache` layer for the `DocumentRepo` service:
+Let's say we want to provide different versions of the same service to different services. In this example, both `UserRepo` and `DocumentRepo` services require the `Cache` service. However, we want to provide different cache implementations for these two services. Our goal is to provide an `InmemoryCache` layer for `UserRepo` and a `PersistentCache` layer for the `DocumentRepo` service.
+
+`provide` accepts only one layer per type and reports two as [ambiguous](automatic-layer-construction.md#ambiguous-layers), so we compose these two sub-graphs by hand and pass the result to `provideLayer`:
 
 ```scala mdoc:compile-only
 import zio._

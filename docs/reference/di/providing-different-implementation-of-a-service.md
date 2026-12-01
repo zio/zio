@@ -136,3 +136,5 @@ object MainApp extends ZIOAppDefault {
   def run = myApp.provide(DateTimeLogger.live)
 }
 ```
+
+These examples provide one implementation per run. To use two implementations of the same type in one dependency graph, for example a different cache for each of two services, we cannot pass both layers to `provide`, because it reports two layers for one type as ambiguous. We compose the parts by hand instead, as shown in [An Example of Providing Different Implementations of the Same Service](examples.md#an-example-of-providing-different-implementations-of-the-same-service).
