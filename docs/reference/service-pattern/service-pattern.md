@@ -184,26 +184,51 @@ When a service acquires resources, such as connections or files, we build its la
 
 ## Assembling the application
 
-Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services:
+Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services. For this example, simple in-memory implementations backed by a `Ref` are enough:
 
 ```scala mdoc:silent
 object InmemoryBlobStorage {
   /**
    * An in-memory implementation of the `BlobStorage` service.
    */
-  val layer = 
+  val layer: ULayer[BlobStorage] =
     ZLayer {
-      ???
-    } 
+      Ref.make(Map.empty[String, Array[Byte]]).map { ref =>
+        new BlobStorage {
+          def get(id: String): ZIO[Any, Throwable, Array[Byte]] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"blob $id not found"))
+
+          def put(content: Array[Byte]): ZIO[Any, Throwable, String] =
+            Random.nextUUID.map(_.toString).tap(id => ref.update(_.updated(id, content)))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+        }
+      }
+    }
 }
 
 object InmemoryMetadataRepo {
   /**
    * An in-memory implementation of the `MetadataRepo` service.
    */
-  val layer = 
+  val layer: ULayer[MetadataRepo] =
     ZLayer {
-      ???
+      Ref.make(Map.empty[String, Metadata]).map { ref =>
+        new MetadataRepo {
+          def get(id: String): ZIO[Any, Throwable, Metadata] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"metadata $id not found"))
+
+          def put(id: String, metadata: Metadata): ZIO[Any, Throwable, Unit] =
+            ref.update(_.updated(id, metadata))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+
+          def findByTitle(title: String): ZIO[Any, Throwable, Map[String, Metadata]] =
+            ref.get.map(_.filter { case (_, metadata) => metadata.title == title })
+        }
+      }
     }
 }
 ```
