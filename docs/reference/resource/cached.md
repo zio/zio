@@ -75,22 +75,28 @@ object ManualRefreshExample extends ZIOAppDefault {
 
 ```scala mdoc:compile-only
 import zio._
-import zio.test.TestClock
 
 object AutoRefreshExample extends ZIOAppDefault {
   def run = ZIO.scoped {
     for {
       ref <- Ref.make(0)
-      cached <- Cached.auto(ref.get, Schedule.spaced(10.seconds))
+      cached <- Cached.auto(ref.get, Schedule.spaced(1.second))
       value1 <- cached.get
       _ <- ZIO.debug(s"Current value: $value1")
       _ <- ref.set(99)
-      _ <- TestClock.adjust(15.seconds)
+      _ <- ZIO.sleep(1500.millis)
       value2 <- cached.get
       _ <- ZIO.debug(s"Value after refresh: $value2")
     } yield ()
   }
 }
+```
+
+The output:
+
+```
+Current value: 0
+Value after refresh: 99
 ```
 
 ## Construction
@@ -178,25 +184,25 @@ To create an automatic cache that refreshes on a fixed schedule:
 
 ```scala mdoc:compile-only
 import zio._
-import zio.test.TestClock
 
 object AutoCacheExample extends ZIOAppDefault {
   def run = ZIO.scoped {
     for {
-      ref <- Ref.make(java.lang.System.currentTimeMillis())
       cached <- Cached.auto(
-        ref.get.flatMap(ts => ZIO.succeed(s"Timestamp: $ts")),
-        Schedule.spaced(5.seconds)
+        Clock.instant.map(now => s"Timestamp: $now"),
+        Schedule.spaced(1.second)
       )
       value1 <- cached.get
       _ <- ZIO.debug(value1)
-      _ <- TestClock.adjust(6.seconds)
+      _ <- ZIO.sleep(1500.millis)
       value2 <- cached.get
       _ <- ZIO.debug(value2)
     } yield ()
   }
 }
 ```
+
+The second timestamp is about one second later than the first, because the scheduled refresh ran in between.
 
 ### Auto Cache with Retry Policy
 
@@ -312,11 +318,10 @@ When a refresh fails, `Cached` keeps the value from before that refresh, so `get
 - In an `auto` cache, the failed refresh ends automatic refreshing. No more scheduled refreshes run, but a later call to `refresh` still works.
 - The resources of the previous value were released before the failed acquisition started, so for a resourceful value, `get` returns a value whose resources are already released.
 
-To observe how a cache maintains the previous value when a refresh fails:
+To observe how a cache keeps the previous value when a refresh fails, and how automatic refreshing stops:
 
 ```scala mdoc:compile-only
 import zio._
-import zio.test.TestClock
 
 object GracefulDegradationExample extends ZIOAppDefault {
   def run = ZIO.scoped {
@@ -324,19 +329,34 @@ object GracefulDegradationExample extends ZIOAppDefault {
       ref <- Ref.make[Either[String, String]](Right("initial-data"))
       acquire = ref.get.absolve
       cached <- Cached.auto(acquire, Schedule.spaced(1.second))
-      _ <- cached.refresh
       v1 <- cached.get
       _ <- ZIO.debug(s"Initial value: $v1")
       _ <- ref.set(Left("error"))
-      _ <- TestClock.adjust(2.seconds)
+      _ <- ZIO.sleep(1500.millis) // the scheduled refresh fails
       v2 <- cached.get
       _ <- ZIO.debug(s"Value despite refresh failure: $v2")
+      _ <- ref.set(Right("new-data"))
+      _ <- ZIO.sleep(1500.millis) // no scheduled refresh runs any more
+      v3 <- cached.get
+      _ <- ZIO.debug(s"Value after the source recovered: $v3")
+      _ <- cached.refresh
+      v4 <- cached.get
+      _ <- ZIO.debug(s"Value after a manual refresh: $v4")
     } yield ()
   }
 }
 ```
 
-In this example, even though the refresh fails (because the ref contains a `Left`), the `Cached#get` still returns `"initial-data"`. The application continues with the stale value instead of failing.
+The output:
+
+```
+Initial value: initial-data
+Value despite refresh failure: initial-data
+Value after the source recovered: initial-data
+Value after a manual refresh: new-data
+```
+
+Even though the refresh fails (because the ref contains a `Left`), `Cached#get` still returns `"initial-data"`, so the application continues with the stale value instead of failing. The failed refresh also ended automatic refreshing, so the cache does not pick up `"new-data"` until we call `refresh` ourselves.
 
 ## Scoped Resource Management
 
