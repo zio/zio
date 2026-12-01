@@ -157,7 +157,7 @@ Finally, our application compiles without any errors:
 ```scala mdoc
 import zio._
 
-object MainApp extends ZIOAppDefault {
+object CakeApp extends ZIOAppDefault {
   def run =
     myApp.provide(
       Cake.live,
@@ -226,18 +226,35 @@ val myApp: ZIO[Cake, IOException, Unit] =
 
 When a layer needs a type that no provided layer outputs, the macro reports a compile error that lists the missing type and the layers that require it. We saw this error in the `Cake` example above. When we use `provideSome`, the message also suggests adding the missing types to the remainder type:
 
-```scala mdoc:fail
+```scala mdoc:fail:silent
 import zio._
 
 val app: ZIO[Any, Nothing, Cake] =
   ZIO.service[Cake].provideSome[Spoon](Cake.live, Flour.live)
 ```
 
+The compiler reports:
+
+```
+──── ZLAYER ERROR ────────────────────────────────────────────────────
+
+ Please provide a layer for the following type:
+
+   Required by Cake.live
+   1. Chocolate
+
+ Alternatively, you may add them to the remainder type ascription:
+
+   provideSome[Chocolate]
+
+──────────────────────────────────────────────────────────────────────
+```
+
 ### Ambiguous Layers
 
 A required type must be produced by exactly one layer. If we provide two layers that output the same type, the macro cannot decide which one to use and reports a compile error:
 
-```scala mdoc:fail
+```scala mdoc:fail:silent
 import zio._
 
 val anotherSpoon: ULayer[Spoon] = ZLayer.succeed(new Spoon {})
@@ -252,6 +269,21 @@ val app: ZIO[Any, Nothing, Cake] =
   )
 ```
 
+The compiler reports:
+
+```
+──── ZLAYER ERROR ────────────────────────────────────────────────────
+
+ Ambiguous layers! I cannot decide which to use.
+ You have provided more than one layer for the following type:
+
+   Spoon is provided by:
+      1. Spoon.live
+      2. anotherSpoon
+
+──────────────────────────────────────────────────────────────────────
+```
+
 If two different services need two different implementations of the same type, we cannot pass both layers to `provide`. We compose these parts by hand instead, as in [An Example of Providing Different Implementations of the Same Service](examples.md#an-example-of-providing-different-implementations-of-the-same-service).
 
 ### Subtype Matching
@@ -262,7 +294,7 @@ The macro matches each required type with a layer whose output is that type or a
 
 If a layer requires another layer that in turn requires the first one, the macro reports a compile error that shows the cycle:
 
-```scala mdoc:fail
+```scala mdoc:fail:silent
 import zio._
 
 trait X
@@ -271,8 +303,26 @@ trait Y
 val x: ZLayer[Y, Nothing, X] = ZLayer.fromFunction((_: Y) => new X {})
 val y: ZLayer[X, Nothing, Y] = ZLayer.fromFunction((_: X) => new Y {})
 
-val app: ZIO[Any, Nothing, Unit] =
-  ZIO.unit.provide(x, y)
+val app: ZIO[X, Nothing, Unit] = ZIO.unit
+
+val program: ZIO[Any, Nothing, Unit] =
+  app.provide(x, y)
+```
+
+The compiler reports:
+
+```
+──── ZLAYER ERROR ────────────────────────────────────────────────────
+
+  Circular Dependency Detected
+
+ A layer simultaneously requires and is required by another:
+
+   ◉ x
+   ╰─◉ y
+     ╰─ ◉ x
+
+──────────────────────────────────────────────────────────────────────
 ```
 
 ### Unused Layers

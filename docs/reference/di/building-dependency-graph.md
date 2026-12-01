@@ -135,7 +135,7 @@ val res: ZIO[Any, Throwable, Unit] =
 
 If we miss some dependencies, it doesn't compile, and the compiler gives us the clue:
 
-```scala mdoc:fail
+```scala mdoc:fail:silent
 val app: ZIO[Any, Throwable, Unit] =
   myApp.provide(
     DocRepo.live,
@@ -144,6 +144,25 @@ val app: ZIO[Any, Throwable, Unit] =
     Database.live,
     UserRepo.live
   )
+```
+
+The compiler reports every layer that needs `Logging` (the order of the groups can vary):
+
+```
+──── ZLAYER ERROR ────────────────────────────────────────────────────
+
+ Please provide a layer for the following type:
+
+   Required by BlobStorage.live
+   1. Logging
+
+   Required by UserRepo.live
+   1. Logging
+
+   Required by DocRepo.live
+   1. Logging
+
+──────────────────────────────────────────────────────────────────────
 ```
 
 :::note
