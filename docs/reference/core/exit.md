@@ -65,3 +65,8 @@ val unitExit: Exit[String, Unit] = Exit.unit
 // Using Exit.none for optional values
 val noneExit: Exit[String, Option[Nothing]] = Exit.none
 ```
+
+## See Also
+
+- [Cause](cause.md) — The full description of why a fiber failed, carried by `Exit.Failure`.
+- [Error Management](../error-management/index.md) — How ZIO represents and recovers from failures, defects, and interruptions.

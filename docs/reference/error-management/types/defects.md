@@ -124,14 +124,16 @@ def divide(a: Int, b: Int): ZIO[Any, Nothing, Int] =
   ZIO.succeed(a / b)
 ```
 
-Another important note is that if we `map`/`flatMap` a ZIO effect and then accidentally throw an exception inside the map operation, that exception will be translated to a ZIO defect:
+Another important note is that if we `map`/`flatMap` a ZIO effect and then accidentally throw an exception inside the map operation, that exception will be translated to a ZIO defect, even when the effect was created with `ZIO.attempt`:
 
 ```scala mdoc:compile-only
 import zio._
 
-val defect4 = ZIO.succeed(???).map(_ => throw new Exception("Boom!"))
-val defect5 = ZIO.attempt(???).map(_ => throw new Exception("Boom!"))
+val defect4 = ZIO.succeed(1).map(_ => throw new Exception("Boom!"))
+val defect5 = ZIO.attempt(1).map(_ => throw new Exception("Boom!"))
 ```
+
+`ZIO.attempt` turns only the exceptions thrown by its own argument into typed failures; an exception thrown later inside `map` is still a defect.
 
 ## See Also
 

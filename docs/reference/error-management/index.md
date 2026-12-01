@@ -10,7 +10,7 @@ keywords:
   - "Error Transformation"
 ---
 
-ZIO's error management model is built around three interlocking types: `Cause[E]`, `Exit[E, A]`, and the error channel of `ZIO[R, E, A]`. Together they give every ZIO program a precise, type-safe account of every failure, unhandled exception, and fiber interruption that can occur — and a rich set of operators for recovering from each. Most readers encounter `Cause[E]` through recovery operators such as `ZIO#catchAllCause` and `ZIO#sandbox` rather than by constructing it directly; it is the runtime representation that the ZIO fiber runtime manages internally. Their structural shapes are:
+ZIO's error management model is built around three interlocking types: [`Cause[E]`](../core/cause.md), [`Exit[E, A]`](../core/exit.md), and the error channel of `ZIO[R, E, A]`. Together they give every ZIO program a precise, type-safe account of every failure, unhandled exception, and fiber interruption that can occur — and a rich set of operators for recovering from each. Most readers encounter `Cause[E]` through recovery operators such as `ZIO#catchAllCause` and `ZIO#sandbox` rather than by constructing it directly; it is the runtime representation that the ZIO fiber runtime manages internally. Their structural shapes are:
 
 ```scala
 sealed abstract class Cause[+E]     // runtime error graph: failures, defects, interruptions
@@ -20,14 +20,15 @@ sealed trait ZIO[-R, +E, +A]        // effect with a typed error channel E
 
 ## Overview
 
-The error management area is organized into six topics, each covering a distinct concern:
+The error management area is organized into the following topics, each covering a distinct concern:
 
 - **[Three Types of Errors](types/index.md)** — the taxonomy of typed failures (`Failure`), untyped runtime exceptions (`Defect`), and catastrophic JVM errors (`Fatal`) that ZIO distinguishes at both the type-system and runtime levels.
-- **[Core Concepts](expected-and-unexpected-errors.md)** — the typed-error guarantee, what it means for an effect to be "unexceptional", and how sequential versus parallel composition affects the error structure.
-- **[Error Channel Operations](operations/map-operations.md)** — mapping, filtering, refining, flipping, and otherwise transforming the error channel without necessarily recovering from it.
-- **[Recovering From Errors](recovering/catching.md)** — catching typed failures, folding over results, retrying with a policy, sandboxing defects, timing out, and falling back to alternative effects.
+- **Core Concepts** — why typed errors replace `try`/`catch` ([Imperative vs. Declarative Error Handling](declarative.md)), which errors belong in the type ([Expected and Unexpected Errors](expected-and-unexpected-errors.md)), what it means for an effect to be "unexceptional" ([Exceptional and Unexceptional Effects](exceptional-and-unexceptional-effects.md)), the typed-error guarantee ([Typed Errors Guarantees](typed-errors-guarantees.md)), and how sequential versus parallel composition affects the error structure ([Sequential and Parallel Errors](sequential-and-parallel-errors.md)).
+- **[Recovering From Errors](recovering/index.md)** — catching typed failures, folding over results, retrying with a policy, sandboxing defects, timing out, and falling back to alternative effects.
 - **[Error Accumulation](error-accumulation.md)** — collecting all failures from a collection of effects without short-circuiting, using `ZIO.validate` and related combinators.
-- **[Best Practices](best-practices/algebraic-data-types.md)** — modelling domain errors as sealed ADTs, keeping defects out of the typed channel, avoiding reflexive logging, and using union types (Scala 3) for lightweight error composition.
+- **[Error Channel Operations](operations/index.md)** — mapping, filtering, refining, flipping, and otherwise transforming the error channel without necessarily recovering from it.
+- **[Best Practices](best-practices/index.md)** — modelling domain errors as sealed ADTs, keeping defects out of the typed channel, avoiding reflexive logging, and using union types (Scala 3) for lightweight error composition.
+- **[Examples](examples.md)** — an end-to-end example that separates expected errors from defects in a small console application.
 
 ## How They Work Together
 
