@@ -34,7 +34,7 @@ Gen.int(-10, +10)
   .collect { case n if n % 2 == 0 => n }
   .runCollectN(5)
   .debug
-// Smaple Output: List(-6, -8, -2, 4, -6)
+// Sample Output: List(-6, -8, -2, 4, -6)
 ```
 
 `Gen#filter` — Filters the values produced by this generator, discarding any values that do not meet the specified predicate:

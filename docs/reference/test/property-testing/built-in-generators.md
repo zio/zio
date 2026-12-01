@@ -34,7 +34,7 @@ In addition to `Gen.char`, ZIO Test offers a variety of specialized character ge
 * `Gen.alphaChar` — e.g. `Z, z, A, t, o, e, K, E, y, N`
 * `Gen.alphaNumericChar` — e.g. `b, O, X, B, 4, M, k, 9, a, p`
 * `Gen.asciiChar` — e.g. `, >, , , , 2, k, , , `
-* `Gen.unicodeChar` — e.g. `了, , 옷, 嗀, , 뮲, ﹓, 癮, , ᜣ)`
+* `Gen.unicodeChar` — e.g. `了, , 옷, 嗀, , 뮲, ﹓, 癮, , ᜣ`
 * `Gen.numericChar` — e.g. `1, 0, 1, 5, 6, 9, 4, 4, 5, 2`
 * `Gen.printableChar` — e.g. `H, J, (, Q, n, g, 4, G, 9, l`
 * `Gen.whitespaceChars` — e.g. `, ,  , , ,  ,  ,  ,  , `
@@ -193,7 +193,7 @@ import zio.test.{ test, _ }
 
 test("unfoldGen") {
   check(genCommands) { commands =>
-    val stack = scala.collection.mutable.Stack.empty[Int]
+    val stack = scala.collection.mutable.Stack.empty[Char]
     commands.foreach {
       case Pop => stack.pop()
       case Push(value) => stack.push(value)

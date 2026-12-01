@@ -88,7 +88,7 @@ assertTrue(add(a, 0) == a)
 
 ```
 
-If we test all of these properties we can be sure that the `add` function works as expected, so let's see how we can do that using the `Gen` data type:
+These properties rule out whole classes of wrong implementations, but they do not prove that `add` is correct. For example, the bitwise OR `(a, b) => a | b` is commutative, is associative and has `0` as its identity, so it passes all three. A fourth property catches it: for all `a`, `add(a, 1)` must be equal to `a + 1`. So let's see how we can check these properties using the `Gen` data type:
 
 ```scala mdoc:compile-only
 import zio.test._
@@ -108,9 +108,14 @@ object AdditionSpec extends ZIOSpecDefault {
         assertTrue(add(add(a, b), c) == add(a, add(b, c)))
       }
     },
-    test("add is identitive") {
+    test("0 is the identity of add") {
       check(Gen.int) { a =>
         assertTrue(add(a, 0) == a)
+      }
+    },
+    test("add(a, 1) is a + 1") {
+      check(Gen.int) { a =>
+        assertTrue(add(a, 1) == a + 1)
       }
     }
   )

@@ -31,14 +31,20 @@ suite("ReverseSpec"){
 }
 ```
 
-The following messages, is a sample output of the test renderer, after running the test:
+The test renderer prints a report like the following after running the test. The generated values depend on the seed, so this is an example output, abridged to the first failure:
 
 ```
-- ReverseSpec
++ ReverseSpec
   - reversing a list twice must give the original list
     Test failed after 7 iterations with input: List(0, 0, 0, 0, 0, 0, 0)
     Original input before shrinking was: List(724856966, 1976458409, -940069360, -191508820, -291932258, 1296893186, 2010410723, 1134770522, 1260002835)
-    ✗ List(0, 0, 0, 0, 0, 0) was not equal to List(0, 0, 0, 0, 0, 0, 0)
+    ✗ There was a difference
+      Expected
+      List(0, 0, 0, 0, 0, 0, 0)
+      Diff -expected +obtained
+      List(
+        6 = 0
+      )
     reverse(reverse(list)) == list
     reverse(reverse(list)) = List(0, 0, 0, 0, 0, 0)
 ```
