@@ -23,6 +23,20 @@ object UserService {
 }
 ```
 
+## How Constructor Parameters Become Requirements
+
+`ZLayer.derive[A]` reads the primary constructor of `A`. Every parameter, in every parameter list including implicit ones, becomes a service that the layer requires, unless a `ZLayer.Derive.Default` exists for its type. Scala default arguments are not used, so a parameter with a default argument is still required:
+
+```scala mdoc:compile-only
+import zio._
+
+class Mailer(retries: Int = 3)(implicit sender: String)
+
+val mailerLayer: ZLayer[Int & String, Nothing, Mailer] = ZLayer.derive[Mailer]
+```
+
+To give a parameter a value instead of requiring it, define a `ZLayer.Derive.Default` for its type, as the next section shows.
+
 ## Default Values
 
 For services that might have default values or configurations, `ZLayer.derive` can use implicit
@@ -182,3 +196,7 @@ If `acquire` fails, building the layer fails and `release` does not run.
 When manually creating `ZLayer` instances without using `ZLayer.derive`, the lifecycle hooks won't be automatically
 invoked. Refer to [Resource Management in ZIO](../resource/index.md) for more details about general resource management
 in ZIO.
+
+## Limitations
+
+`ZLayer.derive` works on concrete classes. Deriving a layer for a trait or an abstract class fails to compile with "Failed to derive a ZLayer: type `A` is not a concrete class.", and deriving one for a Java class fails to compile as well. A generic class works when we name its type arguments, as in `ZLayer.derive[Box[Int]]`.
