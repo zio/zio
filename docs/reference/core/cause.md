@@ -77,7 +77,8 @@ The `Fail` cause indicates the cause of an _expected error_ of type `E`. We can 
 import zio._
 
 ZIO.failCause(Cause.fail("Oh uh!")).cause.debug
-// Fail(Oh uh!,Trace(Runtime(2,1646395282),Chunk(<empty>.MainApp.run(MainApp.scala:4))))
+// Fail(Oh uh!,Stack trace for thread "zio-fiber-1531091476":
+// 	at <empty>.MainApp.run(MainApp.scala:4))
 ```
 
 Let's uncover the cause of some ZIO effects especially when we combine them:
@@ -86,13 +87,19 @@ Let's uncover the cause of some ZIO effects especially when we combine them:
 import zio._
 
 ZIO.fail("Oh uh!").cause.debug
-// Fail(Oh uh!,Trace(Runtime(2,1646395627),Chunk(<empty>.MainApp.run(MainApp.scala:3))))
+// Fail(Oh uh!,Stack trace for thread "zio-fiber-698715231":
+// 	at <empty>.MainApp.run(MainApp.scala:13)
+// 	at <empty>.MainApp.run(MainApp.scala:14)
+// 	at <empty>.MainApp.run(MainApp.scala:15))
 
 (ZIO.fail("Oh uh!") *> ZIO.dieMessage("Boom!") *> ZIO.interrupt).cause.debug
-// Fail(Oh uh!,Trace(Runtime(2,1646396370),Chunk(<empty>.MainApp.run(MainApp.scala:6))))
+// Fail(Oh uh!,Stack trace for thread "zio-fiber-698715231":
+// 	at <empty>.MainApp.run(MainApp.scala:14)
+// 	at <empty>.MainApp.run(MainApp.scala:15))
 
 (ZIO.fail("Oh uh!") <*> ZIO.fail("Oh Error!")).cause.debug
-// Fail(Oh uh!,Trace(Runtime(2,1646396419),Chunk(<empty>.MainApp.run(MainApp.scala:9))))
+// Fail(Oh uh!,Stack trace for thread "zio-fiber-698715231":
+// 	at <empty>.MainApp.run(MainApp.scala:15))
 
 val myApp: ZIO[Any, String, Int] =
   for {
@@ -102,7 +109,9 @@ val myApp: ZIO[Any, String, Int] =
     _ <- ZIO.interrupt
   } yield i
 myApp.cause.debug
-// Fail(Oh uh!,Trace(Runtime(2,1646397126),Chunk(<empty>.MainApp.myApp(MainApp.scala:13),<empty>.MainApp.run(MainApp.scala:17))))
+// Fail(Oh uh!,Stack trace for thread "zio-fiber-698715231":
+// 	at <empty>.MainApp.myApp(MainApp.scala:7)
+// 	at <empty>.MainApp.run(MainApp.scala:16))
 ```
 
 ### Die
@@ -113,7 +122,8 @@ The `Die` cause indicates a defect, an _unexpected failure_ of type `Throwable`.
 import zio._
 
 ZIO.failCause(Cause.die(new Throwable("Boom!"))).cause.debug
-// Die(java.lang.Throwable: Boom!,Trace(Runtime(2,1646479908),Chunk(<empty>.MainApp.run(MainApp.scala:3))))
+// Die(java.lang.Throwable: Boom!,Stack trace for thread "zio-fiber-1023562655":
+// 	at <empty>.MainApp.run(MainApp.scala:4))
 ```
 
 If we have a bug in our code and something throws an unexpected exception, that information would be described inside a `Die`. Let's try to investigate some ZIO code that will die:
@@ -122,10 +132,12 @@ If we have a bug in our code and something throws an unexpected exception, that 
 import zio._
 
 ZIO.succeed(5 / 0).cause.debug
-// Die(java.lang.ArithmeticException: / by zero,Trace(Runtime(2,1646480112),Chunk(zio.internal.FiberContext.runUntil(FiberContext.scala:538),<empty>.MainApp.run(MainApp.scala:3))))
+// Die(java.lang.ArithmeticException: / by zero,Stack trace for thread "zio-fiber-823502090":
+// 	at <empty>.MainApp.run(MainApp.scala:5))
 
 ZIO.dieMessage("Boom!").cause.debug
-// Stackless(Die(java.lang.RuntimeException: Boom!,Trace(Runtime(2,1646398246),Chunk(<empty>.MainApp.run(MainApp.scala:7)))),true)
+// Stackless(Die(java.lang.RuntimeException: Boom!,Stack trace for thread "zio-fiber-823502090":
+// 	at <empty>.MainApp.run(MainApp.scala:6)),true)
 ```
 
 It is worth noting that the latest example is wrapped by the `Stackless` cause in the previous example. We will discuss `Stackless` further, but for now, it is enough to know that `Stackless` includes fewer stack traces than the `Die` cause.
@@ -138,13 +150,15 @@ The `Interrupt` cause indicates a fiber interruption which contains information 
 import zio._
 
 ZIO.interrupt.cause.debug
-// Interrupt(Runtime(2,1646471715),Trace(Runtime(2,1646471715),Chunk(<empty>.MainApp.run(MainApp.scala:3))))
+// Interrupt(Runtime(744260102,1796149593456,),Stack trace for thread "zio-fiber-744260102":
+// 	at <empty>.MainApp.run(MainApp.scala:5))
 
 ZIO.never.fork
   .flatMap(f => f.interrupt *> f.join)
   .cause
   .debug
-// Interrupt(Runtime(2,1646472025),Trace(Runtime(13,1646472025),Chunk(<empty>.MainApp.run(MainApp.scala:7))))
+// Interrupt(Runtime(744260102,1796149593456,),Stack trace for thread "zio-fiber-834839257":
+// 	at <empty>.MainApp.run(MainApp.scala:7))
 ```
 
 ### Stackless
@@ -157,14 +171,16 @@ For example, `ZIO.dieMessage` uses `Stackless`:
 import zio._
 
 ZIO.dieMessage("Boom!").cause.debug
-// Stackless(Die(java.lang.RuntimeException: Boom!,Trace(Runtime(2,1646477970),Chunk(<empty>.MainApp.run(MainApp.scala:3)))),true)
+// Stackless(Die(java.lang.RuntimeException: Boom!,Stack trace for thread "zio-fiber-1484374156":
+// 	at <empty>.MainApp.run(MainApp.scala:4)),true)
 ```
 
 So when we run it the following stack traces will be printed:
 
 ```scala
-timestamp=2022-03-05T11:08:19.530710679Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.RuntimeException: Boom!
-at <empty>.MainApp.run(MainApp.scala:3)"
+timestamp=2026-12-01T18:26:53.706316262Z level=ERROR thread=#zio-fiber-1150183083 message="" cause="java.lang.RuntimeException: Boom!
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 While `ZIO.die` doesn't use `Stackless` cause:
@@ -173,19 +189,18 @@ While `ZIO.die` doesn't use `Stackless` cause:
 import zio._
 
 ZIO.die(new Throwable("Boom!")).cause.debug
-// Die(java.lang.Exception: Boom!,Trace(Runtime(2,1646479093),Chunk(<empty>.MainApp.run(MainApp.scala:3))))
+// Die(java.lang.Throwable: Boom!,Stack trace for thread "zio-fiber-1992608660":
+// 	at <empty>.MainApp.run(MainApp.scala:4))
 ```
 
 So it prints the full stack trace:
 
 ```scala
-timestamp=2022-03-05T11:19:12.666418357Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.Exception: Boom!
+timestamp=2026-12-01T18:27:27.543626183Z level=ERROR thread=#zio-fiber-182841700 message="" cause="java.lang.Throwable: Boom!
 	at MainApp$.$anonfun$run$1(MainApp.scala:4)
-	at zio.ZIO$.$anonfun$die$1(ZIO.scala:3384)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:255)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-	at <empty>.MainApp.run(MainApp.scala:4)"
+	...
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 ### Both
@@ -204,16 +219,19 @@ val myApp: ZIO[Any, String, Unit] =
     _ <- (f1 <*> f2).join
   } yield ()
 myApp.cause.debug
-// Both(Fail(Oh uh!,Trace(Runtime(13,1646481219),Chunk(<empty>.MainApp.myApp(MainApp.scala:5)))),Stackless(Die(java.lang.RuntimeException: Boom!,Trace(Runtime(14,1646481219),Chunk(<empty>.MainApp.myApp(MainApp.scala:6)))),true))
+// Both(Fail(Oh uh!,Stack trace for thread "zio-fiber-747408311":
+// 	at <empty>.MainApp.myApp(MainApp.scala:6)),Stackless(Die(java.lang.RuntimeException: Boom!,Stack trace for thread "zio-fiber-1032102359":
+// 	at <empty>.MainApp.myApp(MainApp.scala:7)),true))
 ```
 
-If we run the `myApp` effect, in the stack trace we can see two exception traces occurred on two separate fibers:
+If we run the `myApp` effect, the logged cause holds both errors, the failure and the defect, each with the trace of the fiber that produced it:
 
 ```scala
-timestamp=2022-03-05T12:37:46.831096692Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-13" java.lang.String: Oh uh!
-at <empty>.MainApp.myApp(MainApp.scala:5)
-  Exception in thread "zio-fiber-14" java.lang.RuntimeException: Boom!
-  at <empty>.MainApp.myApp(MainApp.scala:6)"
+timestamp=2026-12-01T18:27:50.809228459Z level=ERROR thread=#zio-fiber-1193779289 message="" cause="java.lang.RuntimeException: Boom!
+	at <empty>.MainApp.myApp(MainApp.scala:7)
+java.lang.String: Oh uh!
+	at <empty>.MainApp.myApp(MainApp.scala:6)
+"
 ```
 
 Other parallel operators are also the same, for example, ZIO encodes the underlying cause of `(ZIO.fail("Oh uh!") <&> ZIO.dieMessage("Boom!"))` with the `Both` cause.
