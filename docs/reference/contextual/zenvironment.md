@@ -114,7 +114,9 @@ val app: ZEnvironment[AppConfig] =
   ZEnvironment.empty ++ ZEnvironment(AppConfig("localhost", 8080))
 ```
 
-To **add** a service to an environment:
+`a ++ b` first prunes `b` to its static type, dropping any services `b` holds beyond that type, and prefers `b` when both environments hold a service of the same type.
+
+To **add** a service to an environment, replacing any service already stored under the same type:
 
 ```scala mdoc:compile-only
 import zio._
@@ -125,7 +127,7 @@ val app: ZEnvironment[AppConfig] =
   ZEnvironment.empty.add(AppConfig("localhost", 8080))
 ```
 
-To retrieve a service from the environment, we use `get` method:
+To retrieve a service from the environment, we use the `ZEnvironment#get` method. `get[A]` returns the most recently added service whose type is `A` or a subtype of `A`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -154,7 +156,12 @@ val database: URIO[Map[String, Database], Option[Database]] =
   ZIO.serviceAt[Database]("inmemory")
 ```
 
-A service can be updated at the specified key using the `ZIO#updateServiceAt` operator.
+To run an effect with the service at one key replaced, use the `ZIO#updateServiceAt` operator. When the map has no value for the key, the effect dies with a `NoSuchElementException`:
+
+```scala mdoc:compile-only
+val withTestDatabase: URIO[Map[String, Database], Option[Database]] =
+  database.updateServiceAt[Database]("inmemory")(_ => new Database {})
+```
 
 
 ### Multiple Config Example
@@ -249,7 +256,7 @@ object MultipleDatabaseExample extends ZIOAppDefault {
       .orElseFail("failed to find an in-memory database in the ZIO environment")
     persistent <- ZIO.serviceAt[Database]("persistent")
       .flatMap(x => ZIO.fromOption[Database](x))
-      .orElseFail("failed to find an persistent database in the ZIO environment")
+      .orElseFail("failed to find a persistent database in the ZIO environment")
     _ <- inmemory.add("key1", "value1".getBytes(StandardCharsets.UTF_8))
     _ <- persistent.add("key2", "value2".getBytes(StandardCharsets.UTF_8))
   } yield ()
