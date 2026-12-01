@@ -150,7 +150,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
 }
 ```
 
-`State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a pair of the two originals' states — `(self.State, that.State)` — and that pair's shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
+`State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a tuple of the originals' states — `(self.State, that.State)` for `&&` and `***`, `(self.State, that.State, Boolean)` for `andThen` — and its shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
 
 Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (or not, for `ZIO#schedule`), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
 
@@ -165,7 +165,7 @@ import zio._
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
 
-// Retry an HTTP call up to 5 times, waiting 100ms, 200ms, 400ms … between attempts
+// Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
   ZIO.fail(new RuntimeException("service unavailable"))
     .retry(policy)
@@ -273,7 +273,7 @@ Each of these controls timing in a different way:
 
 The boundaries of `fixed` and `windowed`, and the time measured by `Schedule.elapsed`, `Schedule.upTo` and `Schedule#resetAfter`, count from the schedule's first step. With `ZIO#repeat` and `ZIO#retry` that step happens after the first run of the effect, so the first run's duration is not counted: if the first run takes 10 seconds, `Schedule.spaced(1.second) && Schedule.upTo(5.seconds)` still allows five more runs after it.
 
-Recall from [Usage](#usage) that a `Schedule[-Env, -In, +Out]` produces an `Out` value on every step — that third type parameter. For `spaced`, `fixed`, and `windowed`, `Out` is just a `Long` counter (how many times the schedule has fired so far), which isn't very interesting on its own. But `linear`, `exponential`, and `fibonacci` set `Out` to the actual `Duration` they just waited. In other words, the delay isn't hidden inside the schedule — it *is* the schedule's output, exactly like any other `Out` value. That means any combinator that works on a schedule's output also works here, for free — including `tapOutput` (covered later, in [Tapping Inputs and Outputs](#tapping-inputs-and-outputs)), which runs an effect on every `Out` value without changing what the schedule does. Here it's used to log each backoff delay right before it's used:
+As the introduction explains, a `Schedule[-Env, -In, +Out]` produces an `Out` value on every step — that third type parameter. For `spaced`, `fixed`, and `windowed`, `Out` is just a `Long` counter (how many times the schedule has fired so far), which isn't very interesting on its own. But `linear`, `exponential`, and `fibonacci` set `Out` to the actual `Duration` they wait before the next step. In other words, the delay isn't hidden inside the schedule — it *is* the schedule's output, exactly like any other `Out` value. That means any combinator that works on a schedule's output also works here, for free — including `tapOutput` (covered later, in [Tapping Inputs and Outputs](#tapping-inputs-and-outputs)), which runs an effect on every `Out` value without changing what the schedule does. Here it's used to log each backoff delay right before it's used:
 
 ```scala mdoc:compile-only
 import zio._
@@ -340,7 +340,7 @@ val customSteps = Schedule.fromDurations(4.seconds, 7.seconds, 12.seconds, 19.se
 val thirtySeconds = Schedule.upTo(30.seconds)
 ```
 
-`Schedule.upTo` is easy to misread as "recur every 30 seconds" — it isn't. On its own it adds **no delay at all**: it just keeps recurring as fast as possible, tracking how much total time has passed, and stops once that exceeds `30.seconds`. Used by itself with `ZIO#repeat`, `thirtySeconds` would fire thousands of times in that window, back to back. `Schedule.upTo` becomes useful once you intersect it (`&&`) with a schedule that *does* provide a delay, capping that schedule's total run time without changing how often it fires in between:
+`Schedule.upTo` is easy to misread as "recur every 30 seconds" — it isn't. On its own it adds **no delay at all**: it just keeps recurring as fast as possible, tracking how much total time has passed, and stops at the first step where at least `30.seconds` have passed. Used by itself with `ZIO#repeat`, `thirtySeconds` would fire thousands of times in that window, back to back. `Schedule.upTo` becomes useful once you intersect it (`&&`) with a schedule that *does* provide a delay, capping that schedule's total run time without changing how often it fires in between:
 
 ```scala mdoc:compile-only
 import zio._
@@ -414,7 +414,7 @@ These factories produce schedules whose recurrence is controlled by inspecting e
 
 `Schedule.recurWhile`, `Schedule.recurWhileZIO`, and `Schedule.recurWhileEquals` recur as long as a condition holds; `Schedule.recurUntil`, `Schedule.recurUntilZIO`, and `Schedule.recurUntilEquals` recur until a condition holds. All pass the input through as output with no delay.
 
-The `While` family (note: `Schedule.recurWhileZIO` has no implicit `Trace` parameter):
+The `While` family:
 
 ```scala
 object Schedule {
@@ -680,7 +680,7 @@ Put together, `delayedPowers` behaves exactly like `Schedule.exponential(100.mil
 
 ## Core Operations
 
-Instance methods on `Schedule` transform, filter, combine, and observe schedules. All are `final` and return a `WithState[..., ...]` with the concrete state type visible.
+Instance methods on `Schedule` transform, filter, combine, and observe schedules. All are `final`; the combinators return a `WithState[..., ...]` with the concrete state type visible, while `driver` and `run` return effects.
 
 ### Combining Schedules
 
@@ -1144,7 +1144,7 @@ val ioRetry: Schedule[Any, Throwable, Duration] =
     case _                      => false
   }
 
-// Stop once input count reaches 50
+// Stop at the first input that is 50 or more
 val untilFifty: Schedule[Any, Int, Long] =
   Schedule.forever.untilInput[Int](_ >= 50)
 ```
@@ -1418,7 +1418,7 @@ The first output emitted by `Schedule#collectAll` and related folding operations
 ```scala mdoc:compile-only
 import zio._
 
-// Collect all delay durations over 5 exponential steps
+// Collect every delay of an exponential backoff (this schedule never stops on its own)
 val collectedDelays: Schedule[Any, Any, Chunk[Duration]] =
   Schedule.exponential(100.millis).delays.collectAll
 
@@ -1854,6 +1854,8 @@ object Schedule {
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
 | `<(that): Boolean`     | `true` if `self` would be selected by `min`                                  |
+
+The companion also has `Schedule.minOffsetDateTime(l, r)` and `Schedule.maxOffsetDateTime(l, r)`, which return the earlier or the later of two date-times (`l` when they are equal).
 
 :::note
 `min`/`<` mean "ends first" only for genuinely disjoint intervals. For overlapping intervals, the
