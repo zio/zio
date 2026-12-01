@@ -82,13 +82,18 @@ Refer to [Configuration](../configuration/index.md) for more about `Config`.
 - `Hub[A]` (using `Hub.unbounded`)
 - `Ref[A]` (when `A` has a default instance)
 
+Each derived layer gets its own new `Promise`, `Queue`, `Hub` or `Ref`: two services that both take a `Queue[Event]` receive two different queues. Each derived layer also loads its own `Config` value. To share one value between services, provide it as a layer and discard the default with `ZLayer.Derive.Default.service`, as shown in [Overriding Predefined Default Values](#overriding-predefined-default-values).
+
 ### Creating New Default Value
 
-There are three main ways to create a `ZLayer.Derive.Default`:
+There are four main ways to create a `ZLayer.Derive.Default`:
 
 1. `ZLayer.Derive.Default.succeed` for creating default values from simple values.
 2. `ZLayer.Derive.Default.fromZIO` for creating default values from effects.
 3. `ZLayer.Derive.Default.fromLayer` for creating default values from layers.
+4. `ZLayer.Derive.Default.service` for a default that requires the service from the environment instead.
+
+`ZLayer.Derive.Default[A]` summons the default for `A`, and `map` and `mapZIO` on a `Default.WithContext` build a new default from an existing one.
 
 ### Overriding Predefined Default Values
 
