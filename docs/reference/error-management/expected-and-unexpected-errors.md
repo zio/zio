@@ -62,7 +62,7 @@ That is the best practice. It helps us write better code. The code that we can r
 
 ## Conclusion
 
-1. Unexpected errors are impossible to recover, and they will eventually shut down the application but expected errors can be recovered by handling them.
+1. We do not plan to recover from unexpected errors: we let them shut down the application, and catch them only at the edges of the application (see item 4). Expected errors, on the other hand, can be recovered by handling them.
 2. We do not type unexpected errors, but we type expected errors either explicitly or using general `Throwable` error type.
 3. Unexpected errors mostly is a sign of programming errors, but expected errors part of domain errors.
 4. Even though we haven't any clue on how to handle defects, we might still need to do some operation, before letting them crash the application. So in such a situation, we can [catch defects](recovering/catching.md) do following operations, and then rethrow them again:
