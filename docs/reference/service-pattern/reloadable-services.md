@@ -383,6 +383,18 @@ object ServiceReloaderParallelWorkflowExample extends ZIOAppDefault {
 }
 ```
 
+`ServiceReloader` has these requirements and failure modes:
+
+- The service type must be a trait, or a class whose primary constructor has no term parameters. It must contain only ZIO methods or `val`s, and no abstract type members. Otherwise the compiler reports that it is unable to generate a reloadable service.
+- `ZLayer#reloadable` exists only on a layer without inputs, of type `ZLayer[Any, E, Service]`. We provide the inputs of the layer first, for example `(configLayer >>> serviceLayer).reloadable`.
+- `ServiceReloader.reload[Service]` fails with `ServiceReloader.ServiceNotRegistered` when no layer for that type was registered, and with `ServiceReloader.ServiceInitializationError` when the new service cannot be built.
+- Registered services, and their resources, live until the `ServiceReloader.live` layer is released, because `ServiceReloader` builds them in its own scope.
+- Each service type is registered once per `ServiceReloader`. Registering a second layer for a type that is already registered releases the current service and then ends the fiber with a defect.
+
+:::note
+On Scala 3, the `IsReloadable` instance that `ZLayer#reloadable` needs is marked `@experimental`, so the code that calls `reloadable` must be inside a definition annotated with `@scala.annotation.experimental`.
+:::
+
 ## Conclusion
 
 Int this article we introduced two methods for implementing reloadable services in ZIO. The first method involves using the `Reloadable` service, which requires some boilerplate code. With this approach, services can be manually reloaded using the reload method. The second method, introduced by `zio-macros`, simplifies the process by utilizing the `ServiceReloader` service. This approach eliminates the need for retrieving the reloadable service from the environment and allows direct access to the service.
