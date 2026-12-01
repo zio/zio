@@ -582,3 +582,71 @@ Sized.withSize(1000)(
 ).debug
 // Sample Output: List(467, 803, 54, 75, 474, 972, 903, 310, 268, 107)
 ```
+
+## Deriving Generators
+
+Writing a generator for every case class and sealed trait of a domain model by hand is repetitive. The `zio-test-magnolia` module, which we add as described on the [installation](../installation.md) page, derives them. `DeriveGen[A]` returns the generator of `A` values:
+
+```scala
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+final case class Point(x: Double, y: Double)
+
+val genPoint: Gen[Any, Point] = DeriveGen[Point]
+
+sealed trait Color
+case object Red   extends Color
+case object Green extends Color
+case object Blue  extends Color
+
+val genColor: Gen[Any, Color] = DeriveGen[Color]
+
+// genPoint.runCollectN(2).debug
+// Sample Output: List(Point(0.9499481035663394,0.13125094718594), Point(0.676698213883326,0.8387869263733965))
+// genColor.runCollectN(5).debug
+// Sample Output: List(Blue, Green, Red, Blue, Red)
+```
+
+`DeriveGen` has instances for `Boolean`, `Byte`, `Char`, `Short`, `Int`, `Long`, `Float`, `Double`, `Unit`, `String`, `UUID`, `Instant`, `LocalDate`, `LocalDateTime`, `LocalTime`, `BigDecimal`, `Option`, `Either`, functions, partial functions, tuples, and the `List`, `Vector`, `Seq`, `Set`, `Iterable`, `Chunk` and `Map` collections. It derives the instance of a case class or a sealed trait whose fields and subtypes have instances.
+
+* A derived generator for a case class generates each field with the instance of the field and shrinks the fields with their own generators.
+* A derived generator for a sealed trait picks one of its subtypes with the same probability. On Scala 2, it picks among the case classes and case objects at the leaves of the hierarchy. On Scala 3, it picks among the direct subtypes, so a nested sealed trait counts as one subtype. For a sealed trait `Shape` with a nested sealed trait `Polygon`, which has the case classes `Triangle` and `Square`, and a case class `Circle`, each of the three leaves has the probability `1/3` on Scala 2, while on Scala 3 `Circle` and `Polygon` have the probability `1/2`.
+
+### Custom Instances
+
+To use a type that is neither a case class nor a sealed trait, we give it an implicit `DeriveGen` with `DeriveGen.instance`, which takes a generator. The derived generators of the case classes and sealed traits that contain the type use it:
+
+```scala
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+final class Email(val address: String)
+
+implicit val deriveEmail: DeriveGen[Email] =
+  DeriveGen.instance(
+    Gen.alphaNumericStringBounded(1, 8).map(name => new Email(name + "@example.com"))
+  )
+
+final case class Account(id: Long, email: Email)
+
+val genAccount: Gen[Any, Account] = DeriveGen[Account]
+```
+
+### Union Types in Scala 3
+
+On Scala 3, `DeriveGen.unionType` derives the instance of a union type. We pass the union as a type alias, and every member type needs an instance. Each value comes from one member type, picked with the same probability:
+
+```scala
+// Scala 3 only
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+type StringOrInt = String | Int
+
+given DeriveGen[StringOrInt] = DeriveGen.unionType[StringOrInt]
+
+val genStringOrInt: Gen[Any, StringOrInt] = DeriveGen[StringOrInt]
+```
+
+On Scala 3, the module has no instances for `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal`.
