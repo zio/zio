@@ -2162,3 +2162,15 @@ val viaSchedule: UIO[Int] =
 
 `viaRepeat` evaluates to `1`: `Schedule.recurs(0)` means zero repeats *in addition to* the first execution, and `ZIO#repeat` always performs that first execution before the schedule is asked anything. `viaSchedule` evaluates to `0`: `ZIO#schedule` asks `Schedule.recurs(0)` first, using the seed `()`, and a schedule with zero budget reports `Done` immediately — `countRuns` never runs at all. This is exactly why `ZIO#schedule` fits a scheduled/cron-style job that might legitimately decide, from external state alone, to skip a cycle entirely — `ZIO#repeat` structurally cannot do that.
 
+## Schedules Elsewhere in ZIO
+
+`ZIO#repeat`, `ZIO#retry` and `ZIO#schedule` are not the only places that take a `Schedule`. The same values drive these APIs:
+
+- **Streams** — `ZStream#repeat`, `ZStream#repeatEither`, `ZStream#repeatWith`, `ZStream#repeatElements` (and its `Either`/`With` variants), `ZStream#schedule` (and its `Either`/`With` variants), `ZStream#retry`, `ZStream.fromSchedule`, `ZStream.repeatWithSchedule` and `ZStream.repeatZIOWithSchedule` repeat, pace or retry a stream; `ZStream#aggregateAsyncWithin` and `ZPipeline.aggregateAsyncWithin` use a schedule to decide when to emit a batch. See [Creating ZIO Streams](stream/zstream/creating-zio-streams.md#from-schedule), [Scheduling](stream/zstream/scheduling.md) and [Retry a Failing Stream](stream/zstream/error-handling.md#retry-a-failing-stream).
+- **Layers** — `ZLayer#retry` rebuilds a layer whose construction failed, and `ZLayerAspect.retry` does the same as an aspect. See [ZLayer: Retrying](contextual/zlayer.md#retrying).
+- **Aspects** — `ZIOAspect.retry` applies a retry policy to an effect with `@@`.
+- **Reloadable services** — `Reloadable.auto`, `Reloadable.autoFromConfig`, `ZLayer#reloadableAuto` and `ZLayer#reloadableAutoFromConfig` reload a service on a schedule. See [Reloadable Services](service-pattern/reloadable-services.md).
+- **Cached values** — `Cached.auto` refreshes a cached resource on a schedule. See [Cached](resource/cached.md).
+- **Metrics** — `PollingMetric#launch` polls a metric on a schedule in a background fiber.
+- **Tests** — `TestAspect.repeat` and `TestAspect.retry` repeat or retry a test with a schedule. See [Repeat and Retry](test/aspects/repeat-and-retry.md).
+
