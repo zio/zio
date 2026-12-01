@@ -15,20 +15,32 @@ Conceptually, a scope represents the lifetime of one or more resources. The reso
 
 The `Scope` data type takes this idea and represents it as a first class value.
 
-```scala mdoc:compile-only
-import zio._
-
-trait Scope {
+```scala
+// simplified: the implicit `Trace` parameters are left out
+sealed trait Scope {
   def addFinalizerExit(finalizer: Exit[Any, Any] => UIO[Any]): UIO[Unit]
-  def close(exit: => Exit[Any, Any]): UIO[Unit]
+  def addFinalizer(finalizer: => UIO[Any]): UIO[Unit]
+  def extend[R]: Scope.ExtendPartiallyApplied[R] // called as scope.extend(zio)
+  def fork: UIO[Scope.Closeable]
 }
 
 object Scope {
-  def make: UIO[Scope] = ???
+  sealed trait Closeable extends Scope {
+    def close(exit: => Exit[Any, Any]): UIO[Unit]
+    def use[R]: Scope.UsePartiallyApplied[R] // called as scope.use(zio)
+  }
+
+  def make: UIO[Scope.Closeable] = ???
 }
 ```
 
-The `addFinalizerExit` operator lets us add a finalizer to the `Scope`. Based on the [`Exit`](../core/exit.md) value that the `Scope` is closed with, the finalizer will be run. The finalizer is guaranteed to be run when the scope is closed. The `close` operator closes the scope, running all the finalizers that have been added to the scope. It takes an `Exit` value and runs the finalizers based on that value.
+The `addFinalizerExit` operator lets us add a finalizer to the `Scope`. Every finalizer runs when the scope is closed and receives the [`Exit`](../core/exit.md) value the scope was closed with, so it can act differently on success and failure. Only a `Scope.Closeable`, which `Scope.make` returns, can be closed: its `close` operator runs all the finalizers that have been added to the scope.
+
+A few rules apply when a scope is closed:
+
+- Closing a scope that is already closed does nothing.
+- A finalizer added after the scope has been closed runs at once, with the `Exit` value the scope was closed with.
+- When a finalizer dies, the other finalizers still run, and `close` dies with the defects of the finalizers that died.
 
 In the following example, we create a `Scope`, add a finalizer to it, and then close the scope:
 
@@ -100,8 +112,9 @@ source("cool.txt").flatMap { source =>
 Once we are finished working with the file, we can close the scope using the `ZIO.scoped` operator. This function creates a new `Scope`, provides it to the workflow, and closes the `Scope` once the workflow is complete:
 
 ```scala
+// simplified: scoped[R] is partially applied, so we write ZIO.scoped(zio)
 object ZIO {
-  def scoped[R, E, A](zio: ZIO[Scope with R, E, A]): ZIO[R, E, A] = ???
+  def scoped[R, E, A](zio: => ZIO[Scope with R, E, A]): ZIO[R, E, A] = ???
 }
 ```
 
@@ -139,7 +152,7 @@ val resourcefulApp: ZIO[Scope, Nothing, Unit] =
   } yield ()
 ```
 
-Then we can run the `app` workflow by providing the `Scope` service to it:
+Then we can run the `resourcefulApp` workflow by providing the `Scope` service to it:
 
 ```scala mdoc:compile-only
 val finalApp: ZIO[Any, Nothing, Unit] =
@@ -162,14 +175,11 @@ In real-world applications, we can easily manage resources by utilizing high-lev
 
 ## Scopes are Dynamic
 
-One important thing to note about `Scope` is that they are dynamic. This means that if we have an effect that requires a `Scope` we can `flatMap` over that effect and use its value to create a new effect. The new effect extends the lifetime of the original scope. So as we don't close the scope (by calling `ZIO.scoped`) the resources will not be released, and they can become bigger and bigger until we close them:
+One important thing to note about scopes is that they are dynamic. Every resource acquired anywhere in a `flatMap` chain inside `ZIO.scoped` stays open until that `ZIO.scoped` completes, so we can keep working with the resources for as long as the chain runs, and all of them are released together at the end:
 
 ```scala mdoc:invisible
-def file(name: String): ZIO[Any, IOException, Source] =
-  ZIO.attemptBlockingIO(Source.fromFile(name))
-
 def getLines(source: Source): ZIO[Any, Throwable, Iterator[String]] =
-  ZIO.from(source.getLines())
+  ZIO.attempt(source.getLines())
 
 def processLines(lines: Iterator[String]): ZIO[Any, Nothing, Unit] =
   ZIO.succeed(lines.foreach(println))
@@ -177,9 +187,11 @@ def processLines(lines: Iterator[String]): ZIO[Any, Nothing, Unit] =
 
 ```scala mdoc:compile-only
 ZIO.scoped {
-  file("path/to/file.txt").flatMap(getLines).flatMap(processLines) 
+  source("path/to/file.txt").flatMap(getLines).flatMap(processLines)
 }
 ```
+
+Here the `Source` opened by `source` is closed when `ZIO.scoped` completes, after `processLines` has read all the lines.
 
 ## Defining Resources
 
@@ -187,7 +199,7 @@ We have already seen the `acquireRelease` operator, which is one of the most fun
 
 ```scala mdoc:compile-only
 object ZIO {
-  def acquireRelease[R, E, A](acquire: => ZIO[R, E, A])(release: A => ZIO[R, Nothing, Any]): ZIO[R with Scope, E, A] =
+  def acquireRelease[R, R1, E, A](acquire: => ZIO[R, E, A])(release: A => ZIO[R1, Nothing, Any]): ZIO[R with R1 with Scope, E, A] =
     ???
 }
 ```
@@ -200,7 +212,7 @@ In addition to the `acquireRelease` operator, there is a more powerful variant c
 
 ```scala mdoc:compile-only
 object ZIO {
-  def acquireReleaseExit[R, E, A](acquire: => ZIO[R, E, A])(release: (A, Exit[Any, Any]) => ZIO[R, Nothing, Any]): ZIO[R with Scope, E, A] =
+  def acquireReleaseExit[R, R1, E, A](acquire: => ZIO[R, E, A])(release: (A, Exit[Any, Any]) => ZIO[R1, Nothing, Any]): ZIO[R with R1 with Scope, E, A] =
     ???
 }
 ```
@@ -209,14 +221,14 @@ There is also another family of operators to be aware of that allow the `acquire
 
 ```scala mdoc:compile-only
 object ZIO {
-  def acquireReleaseInterruptible[R, E, A](acquire: => ZIO[R, E, A])(release: ZIO[R, Nothing, Any]): ZIO[R with Scope, E, A] =
+  def acquireReleaseInterruptible[R, R1, E, A](acquire: => ZIO[R, E, A])(release: ZIO[R1, Nothing, Any]): ZIO[R with R1 with Scope, E, A] =
     ???
-  def acquireReleaseInterruptibleExit[R, E, A](acquire: => ZIO[R, E, A])(release: Exit[Any, Any] => ZIO[R, Nothing, Any]): ZIO[R with Scope, E, A] =
+  def acquireReleaseInterruptibleExit[R, R1, E, A](acquire: => ZIO[R, E, A])(release: Exit[Any, Any] => ZIO[R1, Nothing, Any]): ZIO[R with R1 with Scope, E, A] =
     ???
 }
 ```
 
-In this case the `release` workflow is not allowed to depend on the resource, since the `acquire` workflow might be interrupted after partially acquiring the resource. The `release` workflow is responsible for independently determining what finalization is required, for example by inspecting in-memory state.
+In this case the `release` workflow is not allowed to depend on the resource, since the `acquire` workflow might be interrupted after partially acquiring the resource. The `release` workflow is responsible for independently determining what finalization is required, for example by inspecting in-memory state. It is added to the scope even when `acquire` fails or is interrupted, so it runs on every outcome.
 
 This is a more advanced variant so we should generally use the standard `acquireRelease` operator. However, the `acquireReleaseInterruptible` operator can be very useful to describe more advanced resource acquisition scenarios where part of the acquisition can be interruptible.
 
@@ -224,7 +236,7 @@ This is a more advanced variant so we should generally use the standard `acquire
 
 We will commonly want to convert scoped resources into other ZIO data types, particularly [`ZLayer`](../contextual/zlayer.md) for dependency injection and `ZStream`, `ZSink`, and `ZChannel` for streaming.
 
-We can easily do this using the `scoped` constructor on each of these data types. For example, here is how we might convert the `source` resource above into a `ZStream` of the contents:
+We can do this with `ZLayer.scoped`, `ZStream.scoped` and `ZChannel.scoped`, or with `ZSink.unwrapScoped` for a sink built from a scoped resource. For example, here is how we might convert the `source` resource above into a `ZStream` of the contents:
 
 ```scala mdoc
 import zio.stream._
@@ -252,7 +264,7 @@ We should generally use the `scoped` operators on other ZIO data types to conver
 
 ## Controlling Finalizer Ordering
 
-By default, when a `Scope` is closed all finalizers added to that `Scope` will be closed in the reverse of the order in which those finalizers were added to the `Scope`.
+A scope made with `Scope.make`, which `ZIO.scoped` uses, runs its finalizers one after another in the reverse of the order in which they were added.
 
 Releasing resources in the reverse order in which they were acquired makes sense because a resource that was acquired first may be necessary for a later acquired resource to be closed.
 
@@ -274,15 +286,16 @@ The `zipPar` operator on `ZIO` takes care of acquiring the resources in parallel
 
 ## Advanced Scope Operators
 
-So far we have seen that while `Scope` is the foundation of safe and composable resource handling in ZIO, we don't actually need to work with the `Scope` data type directly other than being able to inpect the type signature to see if a workflow is scoped.
+So far we have seen that while `Scope` is the foundation of safe and composable resource handling in ZIO, we don't actually need to work with the `Scope` data type directly other than being able to inspect the type signature to see if a workflow is scoped.
 
 In most cases we just use the `acquireRelease` constructor or one of its variants to construct our resource and either work with the resource and close its scope using `ZIO.scoped` or convert the resource into another ZIO data type using an operator such as `ZStream.scoped` or `ZLayer.scoped`. However, for more advanced use cases we may need to work with scopes directly and `Scope` has several useful operators for helping us do so.
 
 ### Using a Scope
 
-First, we can `use` a `Scope` by providing it to a workflow that needs a `Scope` and closing the `Scope` immediately after. This is analogous to the `ZIO.scoped` operator:
+First, we can `use` a `Scope.Closeable` by providing it to a workflow that needs a `Scope` and closing the scope as soon as the workflow completes, whether by success, failure or interruption. This is analogous to the `ZIO.scoped` operator, which makes a new scope and uses it:
 
 ```scala
+// simplified: use[R] and scoped[R] are partially applied, so we write scope.use(zio) and ZIO.scoped(zio)
 trait Closeable extends Scope {
   def use[R, E, A](zio: => ZIO[R with Scope, E, A]): ZIO[R, E, A]
 }
@@ -292,61 +305,84 @@ object ZIO {
 }
 ```
 
-In the following example, we obtained a `Scope` and added a finalizer to it, and then extended its lifetime to the lifetime of the `resource1` and `resource2`:
+In the following example, we create a scope, add a finalizer to it, and then `use` it to run a workflow that acquires two resources. The scope is closed, and all three finalizers run, as soon as the workflow completes:
 
 ```scala mdoc:compile-only
 import zio._
 
-object ExtendingScopesExample extends ZIOAppDefault {
+object UsingScopeExample extends ZIOAppDefault {
   val resource1: ZIO[Scope, Nothing, Unit] =
-    ZIO.acquireRelease(ZIO.debug("Acquiring the resource 1"))(_ =>
-      ZIO.debug("Releasing the resource one") *> ZIO.sleep(5.seconds)
-    )
+    ZIO.acquireRelease(ZIO.debug("Acquiring the resource 1"))(_ => ZIO.debug("Releasing the resource 1"))
   val resource2: ZIO[Scope, Nothing, Unit] =
-    ZIO.acquireRelease(ZIO.debug("Acquiring the resource 2"))(_ =>
-      ZIO.debug("Releasing the resource two") *> ZIO.sleep(3.seconds)
-    )
+    ZIO.acquireRelease(ZIO.debug("Acquiring the resource 2"))(_ => ZIO.debug("Releasing the resource 2"))
 
   def run =
-    ZIO.scoped(
-      for {
-        scope <- ZIO.scope
-        _     <- ZIO.debug("Entering the main scope!")
-        _     <- scope.addFinalizer(ZIO.debug("Releasing the main resource!") *> ZIO.sleep(2.seconds))
-        _     <- scope.extend(resource1)
-        _     <- scope.extend(resource2)
-        _     <- ZIO.debug("Leaving scope!")
-      } yield ()
-    )
-
+    for {
+      scope <- Scope.make
+      _     <- scope.addFinalizer(ZIO.debug("Releasing the main resource!"))
+      _     <- scope.use(resource1 *> resource2 *> ZIO.debug("Leaving scope!"))
+      _     <- ZIO.debug("The scope is closed!")
+    } yield ()
 }
 ```
 
 output:
 
 ```
-Entering the main scope!
 Acquiring the resource 1
 Acquiring the resource 2
 Leaving scope!
-Releasing the resource two
-Releasing the resource one
+Releasing the resource 2
+Releasing the resource 1
 Releasing the main resource!
+The scope is closed!
 ```
 
 ### Extending a Scope
 
-Second, we can use the `extend` operator on `Scope` to provide a workflow with a scope without closing it afterwards. This allows us to extend the lifetime of a scoped resource to the lifetime of a scope, effectively allowing us to "extend" the lifetime of that resource:
+Second, we can use the `extend` operator on `Scope` to provide a workflow with a scope without closing it afterwards. The resources the workflow acquires get the lifetime of that scope, so they stay open after the workflow completes:
 
 ```scala
+// simplified: extend[R] is partially applied, so we write scope.extend(zio)
 trait Scope {
   def extend[R, E, A](zio: => ZIO[Scope with R, E, A]): ZIO[R, E, A]
 }
 ```
 
+In the following example, the connection stays open after `extend` returns, until we close the outer scope:
+
+```scala mdoc:compile-only
+import zio._
+
+object ExtendingScopeExample extends ZIOAppDefault {
+  val connection: ZIO[Scope, Nothing, String] =
+    ZIO.acquireRelease(ZIO.debug("Opening the connection").as("connection"))(_ =>
+      ZIO.debug("Closing the connection")
+    )
+
+  def run =
+    for {
+      outer <- Scope.make
+      conn  <- outer.extend(connection)
+      _     <- ZIO.debug(s"Still using the $conn after extend returned")
+      _     <- outer.close(Exit.unit)
+      _     <- ZIO.debug("The outer scope is closed")
+    } yield ()
+}
+```
+
+output:
+
+```
+Opening the connection
+Still using the connection after extend returned
+Closing the connection
+The outer scope is closed
+```
+
 ### Closing a Scope
 
-Third, we can `close` a `Scope`. One thing to note here is that by default only the creator of a `Scope` can close it:
+Third, we can `close` a `Scope.Closeable`. Only the code that created a scope, which holds a `Scope.Closeable`, can close it; a plain `Scope` has no `close` operator:
 
 ```scala
 trait Closeable extends Scope {
@@ -354,7 +390,7 @@ trait Closeable extends Scope {
 }
 ```
 
-Creating a new `Scope` returns a `Scope.Closeable` which can be closed. Normally users of a `Scope` will only be provided with a `Scope` which does not expose a `close` operator.
+`Scope.make`, `Scope.makeWith`, `Scope.parallel` and `Scope#fork` return a `Scope.Closeable`. Code that receives a scope, for example from the environment, only gets a `Scope`.
 
 This way the creator of a `Scope` can be sure that someone else will not "pull the rug out from under them" by closing the scope prematurely.
 
