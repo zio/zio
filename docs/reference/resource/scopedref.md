@@ -21,7 +21,7 @@ There are two basic operations: get and set:
 
 - `ScopedRef#get` returns the current value of the scoped ref.
 
-- `ScopedRef#set` sets the scoped ref to a new value by acquiring the new resource to create a new value of the scoped ref. Setting a new value releases the old resource automatically.
+- `ScopedRef#set` sets the scoped ref to a new value. It first releases the resources of the current value, then acquires the new one. When the acquisition fails, `set` fails with its error and `get` still returns the old value, whose resources have already been released.
 
 ## Construction
 
@@ -77,12 +77,14 @@ The output:
 ```
 acquiring the first resource
 5
-acquiring the second resource
 releasing the first resource
+acquiring the second resource
 10
 releasing the second resource
 ```
 
 ## Interruption
 
-The `set` operation runs in an uninterruptible block. This means that if you want to manage a `Fiber` using a `ScopedRef` by using `forkScoped`, this fiber must be explicitly made interruptible.
+`ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then keeps the old value and does not release the resources of the new one.
+
+Because the acquisition is uninterruptible, a `Fiber` that we manage with a `ScopedRef` by using `forkScoped` must be made interruptible explicitly, for example with `ZIO.interruptible(job).forkScoped`; otherwise releasing it waits for the fiber to finish.
