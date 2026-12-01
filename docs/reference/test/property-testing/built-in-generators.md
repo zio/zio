@@ -83,7 +83,7 @@ Gen.const(true).runCollectN(5)
 
 ```scala mdoc:compile-only
  Gen.constSample(Sample.noShrink(false)).runCollectN(5)
-// Output: List(true, true, true, true, true)
+// Output: List(false, false, false, false, false)
 ```
 
 * `Gen.unit` — A constant generator of the unit value.
@@ -277,7 +277,7 @@ Gen.exponential.map(x => math.round(x * 100) / 100.0)
 | `java.time.LocalDate`      | `Gen.localDate`      |
 | `java.time.LocalDateTime`  | `Gen.localDateTime`  |
 | `java.time.LocalTime`      | `Gen.localTime`      |
-| `zio.duration.Duration`    | `Gen.finiteDuration` |
+| `zio.Duration`             | `Gen.finiteDuration` |
 
 ## Function Generators
 
@@ -303,7 +303,7 @@ Two `A` values will be considered to be equal, and thus will be guaranteed to ge
 Accordingly, ZIO Test provides a variety of function generators for `Function2`, `Function3`, ..., and also the `PartialFunction`:
 
 * `Gen.function2` —  Gen[R, C] => Gen[R, (A, B) => C]
-* `Gen.functionWith2` — Gen[R, B] => ((A, B) => Int) => Gen[R, (A, B) => C]
+* `Gen.functionWith2` — Gen[R, C] => ((A, B) => Int) => Gen[R, (A, B) => C]
 * `Gen.partialFunction` — Gen[R, B] => Gen[R, PartialFunction[A, B]]
 * `Gen.partialFunctionWith` — Gen[R, B] => (A => Int) => Gen[R, PartialFunction[A, B]]
 

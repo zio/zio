@@ -66,7 +66,7 @@ import zio.test.assertTrue
 val (a, b, c) = (0, 0, 0)
 ```
 
-1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(a, b)`:
+1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(b, a)`:
 
 ```scala mdoc:compile-only
 assertTrue(add(a, b) == add(b, a))

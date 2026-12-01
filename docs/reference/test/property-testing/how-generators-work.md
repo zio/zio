@@ -5,10 +5,10 @@ title: "How Generators Work?"
 
 A `Gen[R, A]` represents a generator of values of type `A`, which requires an environment `R`. The `Gen` data type is the base functionality for generating test data for property-based testing. We use them to produce deterministic and non-deterministic (PRNG) random values.
 
-It is encoded as a stream of optional samples:
+It is encoded as a stream of samples:
 
 ```scala
-case class Gen[-R, +A](sample: ZStream[R, Nothing, Option[Sample[R, A]]])
+case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]])
 ```
 
 Before deep into the generators, let's see what property-based testing is and what problem it solves in the testing world.
@@ -217,7 +217,7 @@ import zio.stream._
 
 {
   for {
-    a <- ZStream.fromZIO(Random.nextIntBetween(1, 3))
+    a <- ZStream.fromZIO(Random.nextIntBetween(1, 4))
     b <- ZStream.fromIterable(List("a", "b", "c"))
   } yield (a, b)
 }.forever.take(5).runCollect.debug
