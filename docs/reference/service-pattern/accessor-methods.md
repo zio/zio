@@ -1,15 +1,14 @@
 ---
 id: accessor-methods
-title: "Accessor Methods (deprecated)"
-sidebar_label: "Accessor Methods (deprecated)"
+title: "Accessor Methods (not recommended)"
+sidebar_label: "Accessor Methods (not recommended)"
 ---
 
 Accessor methods are little helper methods that lookup a service from the environment, and then forward your call to
 that service.
 
 :::info
-The [service pattern](service-pattern.md) provides a better way to structure programs, and it does not need accessor
-methods. Therefore, accessor methods are now deprecated.
+Accessor methods are no longer recommended: the [service pattern](service-pattern.md) provides a better way to structure programs, and it does not need them. The accessor macros below still work on Scala 2, and they are not marked `@deprecated`, so using them produces no deprecation warning.
 :::
 
 ## What is an Accessor Method?
@@ -52,7 +51,7 @@ The service can now be used as:
 
 Notice how the `BlobStorage` trait is in the environment (the `R` channel) of the returned ZIO.
 
-## Why are accessor methods deprecated?
+## Why Are Accessor Methods Not Recommended?
 
 Accessor methods have some drawbacks:
 
