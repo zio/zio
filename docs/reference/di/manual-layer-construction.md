@@ -1,7 +1,7 @@
 ---
 id: manual-layer-construction
 title: "Manual Layer Construction"
-description: "Master manual ZLayer composition: horizontally combine layers, vertically feed outputs, manage hidden dependencies, and prevent cycles."
+description: "Master manual ZLayer composition: horizontally combine layers, vertically feed outputs, manage hidden dependencies, and understand cycle detection."
 keywords:
   - "Manual Layer Construction"
   - "Horizontal Composition"
@@ -14,7 +14,7 @@ keywords:
 We said that we can think of the `ZLayer` as a more powerful _constructor_. Constructors are not composable, because they are not values. While a constructor is not composable, `ZLayer` has a nice facility to compose with other `ZLayer`s. So we can say that a `ZLayer` turns a constructor into values.
 
 :::note
-In a regular ZIO application we are not required to build the dependency graph through composing layers tougher. Instead, we can provide all dependencies to the ZIO application using `ZIO#provide`, and the ZIO will create the dependency graph manually under the hood. Therefore, use manual layer composition if you know what you're doing.
+In most applications we do not compose layers by hand: `ZIO#provide` builds the dependency graph automatically at compile time. Use manual composition when you need control the macro does not give.
 :::
 
 ## Vertical and Horizontal Composition
@@ -56,7 +56,7 @@ import zio._
 val fooLayer: ZLayer[A, Throwable, B] = ???  // A ==> B
 val barLayer: ZLayer[B, Nothing  , C] = ???  // B ==> C
 
-val horizontal: ZLayer[A, Throwable, C] =    // A ==> C
+val vertical: ZLayer[A, Throwable, C] =      // A ==> C
   fooLayer >>> barLayer
 ```
 
@@ -81,7 +81,7 @@ val result2 : ZLayer[A, Nothing, A & B] =  // A ==> A & B
 
 By default, the `ZLayer` hides intermediate dependencies when composing vertically. For example, when we compose `fooLayer` with `barLayer` vertically, the output would be a `ZLayer[A, Throwable, C]`. This hides the dependency on the `B` layer. By using the above technique, we can pass through hidden dependencies.
 
-Let's include the `B` service into the upstream dependencies of the final layer using the `ZIO.service[B]`. We can think of `ZIO.service[B]` as an _identity function_ (`B ==> B`).
+Let's include the `B` service into the upstream dependencies of the final layer using `ZLayer.service[B]`, a layer that takes `B` and outputs it unchanged (`B ==> B`).
 
 ```scala mdoc:compile-only
 import zio._
@@ -93,7 +93,7 @@ val finalLayer: ZLayer[A & B, Throwable, C] = // A & B ==> C
   (fooLayer ++ ZLayer.service[B]) >>> barLayer
 
 // ((A ==> B) ++ (B ==> B)) >>> (B ==> C)
-// (A & B ==> B) >> (B ==> C)
+// (A & B ==> B) >>> (B ==> C)
 // (A & B ==> C)
 ```
 
@@ -133,11 +133,11 @@ import zio._
 val fooLayer: ZLayer[A    , Throwable, B] = ???   // A     ==> B
 val barLayer: ZLayer[B & C, Throwable, D] = ???   // B & C ==> D
 
-val finalLayer: ZLayer[A & C, Throwable, D] = // A & C ==> B & D
+val finalLayer: ZLayer[A & C, Throwable, D] = // A & C ==> D
   fooLayer >>> barLayer
 ```
 
-So we can defer the creation of the `C` layer using `ZLayer.service[C]`:
+`>>>` passes through any input of the right layer that the left layer does not produce: `fooLayer >>> barLayer` is already a `ZLayer[A & C, Throwable, D]`. `(fooLayer ++ ZLayer.service[C]) >>> barLayer` is the same layer written out:
 
 ```scala mdoc:compile-only
 import zio._
@@ -192,11 +192,25 @@ The `ZLayer` makes it easy to mix and match these styles. If we build our depend
 
 Using these simple operators we can build complex dependency graphs.
 
+## Composition Operators
+
+Here are all the operators that compose two layers, with `fooLayer: ZLayer[A, E, B]` as the left layer and `barLayer` as the right one:
+
+| Operator | Inputs of the result | Outputs of the result | Build order |
+|----------|----------------------|-----------------------|-------------|
+| `fooLayer ++ barLayer` (alias `and`) | inputs of both | outputs of both; for a service both produce, the right one wins | parallel |
+| `fooLayer +!+ barLayer` | inputs of both | outputs of both, including every service `barLayer` builds beyond its declared output; for a service both produce, the right one wins; needs no `EnvironmentTag` | parallel |
+| `fooLayer <*> barLayer` (and `zipWith`) | inputs of both | outputs of both (`zipWith` combines them with a function) | sequential, `fooLayer` first |
+| `fooLayer >>> barLayer` (alias `to`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of `barLayer` | sequential, `fooLayer` first |
+| `fooLayer >>> barLayer`, `barLayer: ZLayer[B & C, E, D]` | inputs of `fooLayer` and the `C` that `barLayer` needs | outputs of `barLayer` | sequential, `fooLayer` first |
+| `fooLayer >+> barLayer` (alias `andTo`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of both | sequential, `fooLayer` first |
+| `fooLayer >+> barLayer`, `barLayer: ZLayer[B & D, E, C]` | inputs of `fooLayer` and the `D` that `barLayer` needs | outputs of both | sequential, `fooLayer` first |
+
 ## Updating Local Dependencies
 
-Given a layer, it is possible to update one or more components it provides. We update a dependency in two ways:
+Given a layer, it is possible to change one or more of the services it outputs. We do it in two ways:
 
-1. **Using the `update` Method** — This method allows us to replace one requirement with a different implementation:
+1. **Using the `update` Method** — `ZLayer#update[A]` applies a function to the `A` service in the layer's output:
 
 ```scala mdoc:compile-only
 import zio._
@@ -209,7 +223,7 @@ val updated2 = origin.update[Int](_ + 5)
 val updated3 = origin.update[Double](_ - 0.3)
 ```
 
-Here is an example of updating a config layer:
+Only the output changes: a layer that was built from the old `AppConfig` keeps the old value. Here is an example of updating a config layer, where the output is the only consumer:
 
 ```scala mdoc:compile-only
 import zio._
@@ -243,7 +257,7 @@ object MainApp extends ZIOAppDefault {
 // Application config after the update operation: AppConfig(15)
 ```
 
-2. **Using Horizontal Composition** — Another way to update a requirement is to horizontally compose in a layer that provides the updated service. The resulting composition will replace the old layer with the new one:
+2. **Using Horizontal Composition** — Another way to change a service is to horizontally compose in a layer that outputs the new one. Both layers are still built; for a service both produce, the output keeps the one from the right-hand layer:
 
 ```scala mdoc:compile-only
 import zio._
@@ -287,4 +301,4 @@ object MainApp extends ZIOAppDefault {
 
 ## Cyclic Dependencies
 
-The `ZLayer` mechanism makes it impossible to build cyclic dependencies, making the initialization process very linear, by construction.
+`ZIO#provide` and `ZLayer.make` reject a cycle between layers at compile time with a "Circular Dependency Detected" error that names the two layers.
