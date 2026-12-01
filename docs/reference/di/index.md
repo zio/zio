@@ -14,17 +14,7 @@ keywords:
 
 ## What is a Dependency?
 
-When we implement a service, we might need to use other services. So a dependency is just another service that is required to fulfill its functionality:
-
-```scala
-class Editor {
- val formatter = new Formatter
- val compiler = new Compiler
- 
- def formatAndCompile(code: String): UIO[String] = 
- formatter.format(code).flatMap(compiler.compile)
-}
-```
+When we implement a service, we might need to use other services. So a dependency is just another service that is required to fulfill its functionality. For example, an `Editor` service that formats and compiles code depends on a `Formatter` and a `Compiler` service.
 
 ## What is Dependency Injection?
 
@@ -39,14 +29,14 @@ class Compiler { def compile(code: String): UIO[String] = ZIO.succeed(???) }
 ```
 
 ```scala mdoc:compile-only
-import zio._ 
+import zio._
 
 class Editor {
- private val formatter = new Formatter
- private val compiler = new Compiler
- 
- def formatAndCompile(code: String): UIO[String] =
- formatter.format(code).flatMap(compiler.compile)
+  private val formatter = new Formatter
+  private val compiler = new Compiler
+
+  def formatAndCompile(code: String): UIO[String] =
+    formatter.format(code).flatMap(compiler.compile)
 }
 ```
 

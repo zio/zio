@@ -304,7 +304,7 @@ final case class CLive(a: A, b: B) extends C {
 
 Now, we need to create layers for each of our implementations. This lets ZIO automatically wire them together. It also lets us take care of any setup or tear down. We use `ZIO.service` to grab things from the environment:
 
-```scala modc:silent
+```scala mdoc:silent
 import zio._
 
 object ALive {
@@ -342,7 +342,7 @@ val myApp: ZIO[A with C, Nothing, Unit] =
 
 Now, in order to run our application, we wire all of our services together with `ZIO#provide` and inject them to our application:
 
-```scala
+```scala mdoc:compile-only
 import zio._
 
 object MainApp extends ZIOAppDefault {
@@ -356,7 +356,7 @@ object MainApp extends ZIOAppDefault {
 
 For any purpose, if we decided to use another implementation for the `A` service, we can replace it easily without changing our application logic:
 
-```scala
+```scala mdoc:compile-only
 import zio._
 
 final case class ACustom() extends A {
