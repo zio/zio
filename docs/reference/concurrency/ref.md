@@ -330,7 +330,7 @@ Ref.make(0).flatMap { idCounter =>
 
 For example, semaphores are a classic abstract data type for controlling access to shared resources. They are defined as a triplet `S = (v, P, V)` where `v` is the number of units of the resource that are currently available, and `P` and `V` are operations that decrement and increment `v`, respectively. `P` will only complete when `v` is positive and must wait while it is 0.
 
-With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is 0, or its value has changed between the moment we read it and the moment we try to update it. A naive implementation could look like:
+With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is 0, or its value has changed between the moment we read it and the moment we try to update it. When the value has changed, `Ref#modify` must leave the current value `v0` in place, not write back the stale `v`. A naive implementation could look like:
 
 ```scala mdoc:silent
 sealed trait S {
@@ -348,7 +348,7 @@ object S {
           if (v <= 0)
             ZIO.fail(())
           else
-            vref.modify(v0 => if (v0 == v) (true, v - 1) else (false, v)).flatMap {
+            vref.modify(v0 => if (v0 == v) (true, v - 1) else (false, v0)).flatMap {
               case false => ZIO.fail(())
               case true  => ZIO.unit
             }
