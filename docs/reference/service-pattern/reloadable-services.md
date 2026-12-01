@@ -42,7 +42,7 @@ object Counter {
   val increment: ZIO[Counter, Nothing, Unit] =
     ZIO.serviceWithZIO[Counter](_.increment)
 
-  val get: ZIO[Counter, Nothing, RuntimeFlags] =
+  val get: ZIO[Counter, Nothing, Int] =
     ZIO.serviceWithZIO[Counter](_.get)
 
   val live: ZLayer[Any, Nothing, Counter] = ZLayer.scoped {
@@ -118,12 +118,12 @@ val app: ZIO[Reloadable[Counter], Any, Unit] =
     _          <- counter.increment
     _          <- counter.increment
     _          <- counter.increment
-    _          <- counter.get.debug("Counter value is")
+    _          <- counter.get.debug("Counter value")
     _          <- reloadable.reload
     counter    <- reloadable.get
     _          <- counter.increment
     _          <- counter.increment
-    _          <- counter.get.debug("Counter value is")
+    _          <- counter.get.debug("Counter value")
   } yield ()
 ```
 
@@ -151,47 +151,21 @@ There are two fundamental approaches to creating reloadable services:
 
 1. **`Reloadable.manual`** - Using the manual constructor, we can create a reloadable service and subsequently reload it whenever needed by explicitly invoking the `Reloadable#reload` method. This method accepts a layer of type `ZLayer[In, E, Out]` and returns a layer of type `ZLayer[In, E, Reloadable[Out]]`.
 
-Continuing the previous example, assume we have written the `Counter.live` as follows:
+The `Counter.live` layer at the top of this page is a scoped layer: it acquires a counter and registers a finalizer that releases it. We can turn it into a reloadable layer with `Reloadable.manual`:
 
 ```scala mdoc:compile-only
-import zio._
-
-object Counter {
-  val live: ZLayer[Any, Nothing, Counter] = ZLayer.scoped {
-    for {
-      id <- Ref.make(UUID.randomUUID())
-      ref <- Ref.make(0)
-      service = CounterLive(id, ref)
-      _ <- service.acquire
-      _ <- ZIO.addFinalizer(service.release)
-    } yield service
-  }
-}
+val reloadableCounter: ZLayer[Any, Nothing, Reloadable[Counter]] =
+  Reloadable.manual(Counter.live)
 ```
 
-We can easily convert that to reloadable layer using `Reloadable.manual`:
+Alternatively, we can call the `ZLayer#reloadableManual` method on the layer:
 
-```scala mdoc:compile-only
-object Counter {
-  val live: ZLayer[Any, Nothing, Counter] = ???
-  
-  val reloadable: ZLayer[Any, Nothing, Reloadable[Counter]] = 
-    Reloadable.manual(live)
-}
+```scala mdoc:silent
+val manualCounter: ZLayer[Any, Nothing, Reloadable[Counter]] =
+  Counter.live.reloadableManual
 ```
 
-Alternatively, we can directly utilize the `ZLayer#reloadableManual` method:
-
-```scala mdoc:silent:nest
-object Counter {
-  val live: ZLayer[Any, Nothing, Counter] = ???
-
-  val reloadable: ZLayer[Any, Nothing, Reloadable[Counter]] =
-    live.reloadableManual
-}
-```
-
-Now we can `provide` the `Counter.reloadable` layer to the app workflow and execute the application:
+Now we can `provide` the `manualCounter` layer to the app workflow and run the application:
 
 ```scala mdoc:compile-only
 import zio._
@@ -206,15 +180,15 @@ object ReloadableExample extends ZIOAppDefault {
       _ <- counter.increment
       _ <- counter.increment
       _ <- counter.increment
-      _ <- counter.get.debug("Counter value is")
+      _ <- counter.get.debug("Counter value")
       _ <- reloadable.reload *> ZIO.sleep(1.second)
       counter <- reloadable.get
       _ <- counter.increment
       _ <- counter.increment
-      _ <- counter.get.debug("Counter value is")
+      _ <- counter.get.debug("Counter value")
     } yield ()
 
-  def run = app.provide(Counter.reloadable)
+  def run = app.provide(manualCounter)
 }
 ```
 
@@ -233,33 +207,21 @@ Observing the behavior, we notice that the service undergoes reloading, causing 
 
 2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule. Additionally, there is another constructor called `Reloadable.autoFromConfig` which can be used to extract the schedule from the ZIO environment.
 
-Let's change the previous example to reload the Counter service automatically every 5 second. First we need to create auto reloadable service:
+Let's change the previous example to reload the `Counter` service automatically every 5 seconds. First, we create an auto-reloadable layer with `Reloadable.auto`:
 
 ```scala mdoc:compile-only
-import zio._
-
-object Counter {
-  val live: ZLayer[Any, Nothing, Counter] = ???
-  
-  val autoReloadable: ZLayer[Any, Nothing, Reloadable[Counter]] =
-    Reloadable.auto(live, Schedule.fixed(5.seconds))
-}
+val autoReloadableCounter: ZLayer[Any, Nothing, Reloadable[Counter]] =
+  Reloadable.auto(Counter.live, Schedule.fixed(5.seconds))
 ```
 
-Or we can use `ZLayer#reloadableAuto` to convert a layer to auto reloadable service:
+Or we can call `ZLayer#reloadableAuto` on the layer:
 
-```scala mdoc:silent:nest
-import zio._
-
-object Counter {
-  val live: ZLayer[Any, Nothing, Counter] = ???
-  
-  val autoReloadable: ZLayer[Any, Nothing, Reloadable[Counter]] =
-    live.reloadableAuto(Schedule.fixed(5.seconds))
-}
+```scala mdoc:silent
+val autoCounter: ZLayer[Any, Nothing, Reloadable[Counter]] =
+  Counter.live.reloadableAuto(Schedule.fixed(5.seconds))
 ```
 
-Finally, we don't require to manually execute `Reloadable#reload` and the service will be reloaded every 5 second:
+Now we no longer call `Reloadable#reload` ourselves: the service is reloaded every 5 seconds:
 
 ```scala mdoc:compile-only
 import zio._
@@ -273,15 +235,15 @@ object AutoReloadableExample extends ZIOAppDefault {
       _ <- counter.increment
       _ <- counter.increment
       _ <- counter.increment
-      _ <- counter.get.debug("Counter value is")
+      _ <- counter.get.debug("Counter value")
       _ <- ZIO.sleep(6.second)
       counter <- reloadable.get // getting reloadable service from environment
       _ <- counter.increment
       _ <- counter.increment
-      _ <- counter.get.debug("Counter value is")
+      _ <- counter.get.debug("Counter value")
     } yield ()
 
-  def run = app.provide(Counter.autoReloadable)
+  def run = app.provide(autoCounter)
 }
 ```
 
@@ -309,25 +271,16 @@ For example, if we require a reloadable `Counter` service, we can simply invoke 
 
 With this approach, there is no longer a need to retrieve `Reloadable[Counter]` from the ZIO environment, eliminating the requirement to access `Counter` from an instance of the `Reloadable[Counter]` class. Instead, we can work with services in a manner consistent with the idiomatic approach used for regular services. Thus, rather than calling `ZIO.serviceWithZIO[Reloadable[Counter]](_.get)`, we can conveniently use `ZIO.service[Counter]` to obtain the `Counter` service directly from the ZIO environment.
 
-Let's see how we can rewrite the `Reloadable.manual` example with this approach:
+To create a reloadable layer, we import `zio.macros._` and call the `ZLayer#reloadable` method. It turns the `live` layer into a layer that depends on `ServiceReloader` and provides the `Counter` service:
 
-```scala mdoc:nest:invisible
-import zio._
+```scala mdoc:silent
 import zio.macros._
 
-object Counter {
-  val increment: ZIO[Counter, Nothing, Unit] =
-    ZIO.serviceWithZIO[Counter](_.increment)
-    
-  val get: ZIO[Counter, Nothing, RuntimeFlags] =
-    ZIO.serviceWithZIO[Counter](_.get)
-
-  val live: ZLayer[Any, Nothing, Counter] = ???
-
-  val reloadable: ZLayer[ServiceReloader, ServiceReloader.Error, Counter] =
-    live.reloadable
-}
+val reloaderCounter: ZLayer[ServiceReloader, ServiceReloader.Error, Counter] =
+  Counter.live.reloadable
 ```
+
+Let's rewrite the `Reloadable.manual` example with this approach:
 
 ```scala mdoc:compile-only
 import zio._
@@ -352,22 +305,7 @@ object ServiceReloaderExample extends ZIOAppDefault {
       _ <- Counter.get.debug("Counter value")
     } yield ()
 
-  def run = app.provide(Counter.reloadable, ServiceReloader.live)
-}
-```
-
-To create a reloadable layer, we need to import `zio.macros._`. Subsequently, by invoking the `ZLayer#reloadable` method, we can transform the `live` layer into a layer that depends on `ServiceReloader` and provides `Counter` services:
-
-```scala mdoc:compile-only
-import zio._
-import zio.macros._
-
-object Counter {
-
-  val live: ZLayer[Any, Nothing, Counter] = ???
-
-  val reloadable: ZLayer[ServiceReloader, ServiceReloader.Error, Counter] =
-    live.reloadable
+  def run = app.provide(reloaderCounter, ServiceReloader.live)
 }
 ```
 
@@ -375,6 +313,7 @@ We can further enhance this application by decoupling the reload process from th
 
 ```scala mdoc:compile-only
 import zio._
+import zio.macros._
 
 object ServiceReloaderParallelWorkflowExample extends ZIOAppDefault {
   def reloadWorkflow =
@@ -395,7 +334,7 @@ object ServiceReloaderParallelWorkflowExample extends ZIOAppDefault {
       _ <- Counter.get.debug("Counter value")
     } yield ()
 
-  def run = (app <&> reloadWorkflow).provide(Counter.reloadable, ServiceReloader.live)
+  def run = (app <&> reloadWorkflow).provide(reloaderCounter, ServiceReloader.live)
 }
 ```
 
