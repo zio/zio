@@ -398,6 +398,39 @@ val shards: ZLayer[Any, Nothing, List[Shard]] =
   ZLayer.foreach(List(1, 2, 3))(id => ZLayer.succeed(Shard(id)))
 ```
 
+## Composing Layers
+
+Layers combine in two directions. `ZLayer#++` (alias `ZLayer#and`) combines two layers horizontally: it builds both in parallel, and the result has the inputs and outputs of both. `ZLayer#>>>` (alias `ZLayer#to`) combines them vertically: it feeds the outputs of the first layer into the second, so the second is built after the first and its resources are released before the first one's. `ZLayer#>+>` (alias `ZLayer#andTo`) does the same and also keeps the outputs of the first layer. [Manual Layer Construction](../di/manual-layer-construction.md) shows these operators at work, and [Automatic Layer Construction](../di/automatic-layer-construction.md) shows how `ZIO#provide` and `ZLayer.make` wire layers for us.
+
+A few more operators control how two layers are combined:
+
+| Operator                     | What it does                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ZLayer#<*>`                 | combines two layers like `++`, but builds them one after the other                                                                   |
+| `ZLayer#+!+`                 | combines two layers in parallel like `++`, without pruning the right-hand output to its static type, so it needs no `EnvironmentTag` |
+| `ZLayer#zipWithPar(that)(f)` | builds both layers in parallel and merges their output environments with `f`                                                         |
+| `ZLayer#zipWith(that)(f)`    | like `zipWithPar`, but builds the layers one after the other                                                                         |
+
+Within one build, a layer value that appears several times is built once and shared. [Layers Are Shared by Default](../di/dependency-memoization.md) covers sharing, `ZLayer#fresh` and `ZLayer#memoize`.
+
+## Using a Layer Without `provide`
+
+Two more operators use a layer outside `ZIO#provide`. Applying a layer to an effect, as in `layer(effect)`, provides the layer's outputs to that effect and leaves its other requirements in place, like `ZIO#provideSomeLayer`. `ZLayer#toRuntime` builds a layer that needs no input into a scoped `Runtime`, which runs effects that need the layer's services:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class AppConfig(host: String, port: Int)
+
+val config: ULayer[AppConfig] = ZLayer.succeed(AppConfig("localhost", 8080))
+
+val program: ZIO[AppConfig, Nothing, Int] = ZIO.serviceWith[AppConfig](_.port)
+
+val provided: UIO[Int] = config(program)
+
+val runtime: ZIO[Scope, Nothing, Runtime[AppConfig]] = config.toRuntime
+```
+
 ## Converting a Layer to a Scoped Value
 
 Every `ZLayer` can be converted to a scoped `ZIO` by using `ZLayer#build`. The layer's resources are released when the `Scope` of the resulting effect closes:
