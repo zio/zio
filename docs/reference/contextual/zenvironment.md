@@ -140,6 +140,41 @@ val app: ZEnvironment[AppConfig] =
 val appConfig: AppConfig = app.get[AppConfig] 
 ```
 
+## More Operations
+
+`ZEnvironment` has a few more operations, mostly for code that builds or inspects environments by hand:
+
+| Operation                                   | What it does                                                                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ZEnvironment(a, b, ...)`                   | creates an environment from one to five services; `ZEnvironment()` is `ZEnvironment.empty`                                  |
+| `ZEnvironment#getDynamic[A]`                | returns `Some(service)` like `get`, or `None` when there is no service of type `A`; `A` need not be part of the static type |
+| `ZEnvironment#getAt(key)`                   | looks up `key` in a `Map[K, V]` service and returns an `Option[V]`                                                          |
+| `ZEnvironment#update[A](f)`                 | replaces the service `A` with `f(service)`                                                                                  |
+| `ZEnvironment#updateAt(key)(f)`             | replaces the value at `key` in a `Map[K, V]` service; throws a `NoSuchElementException` when the key is absent              |
+| `ZEnvironment#prune[R1]`                    | keeps only the services whose types are in `R1`, or subtypes of them, and drops the rest                                    |
+| `ZEnvironment#unionAll(that)`               | combines two environments like `++`, without pruning `that` first                                                           |
+| `ZEnvironment#size`, `ZEnvironment#isEmpty` | the number of services, and whether there are none                                                                          |
+| `ZEnvironment#unsafe.get(tag)`              | looks a service up by its `LightTypeTag`, without a compile-time check; it needs an `Unsafe` value                          |
+
+`ZEnvironment.Patch` describes a change from one environment to another as a value. ZIO uses it to combine the changes that different fibers make to their environments.
+
+To read or change the environment from inside an effect, `ZIO` has a few operators besides `ZIO.service` and `ZIO#provide`. `ZIO.environmentWith` and `ZIO.environmentWithZIO` apply a function to the whole environment, `ZIO#provideSomeEnvironment` transforms the environment before the effect sees it, and `ZIO#updateService` runs the effect with one service replaced:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class AppConfig(host: String, port: Int)
+
+val port: URIO[AppConfig, Int] =
+  ZIO.environmentWith[AppConfig](_.get[AppConfig].port)
+
+val testPort: URIO[AppConfig, Int] =
+  port.updateService[AppConfig](_.copy(port = 0))
+
+val defaultPort: UIO[Int] =
+  port.provideSomeEnvironment[Any](_ => ZEnvironment(AppConfig("localhost", 8080)))
+```
+
 ## Providing Multiple Instance of the Same Interface
 
 We can express an effect's dependency on multiple services of the type `A` which are keyed by type `K` with `Map[K, A]`. For example, the `ZIO[Map[String, Database], Throwable, Unit]` is an effect that depends on multiple `Database` versions.
