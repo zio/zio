@@ -36,7 +36,7 @@ This approach has problems:
 
 `Cached` solves these problems by:
 - Providing two simple refresh strategies: **manual** (you control when to refresh) and **automatic** (scheduled by a `Schedule`)
-- Ensuring failed refreshes don't invalidate previously successful cached values (graceful degradation)
+- Keeping the previous value when a refresh fails, so `get` keeps returning it (graceful degradation)
 - Properly managing the lifetime of cached resources using ZIO's resource system
 - Supporting both simple values and complex resourceful effects
 
@@ -169,9 +169,10 @@ The `Cached.auto` constructor creates a cache that refreshes automatically accor
 - The resource should be periodically reloaded (e.g., configuration, slowly-changing data)
 
 **Important Notes:**
-- Error retrying is NOT performed automatically. If you need retry logic, apply retry policies to the `acquire` effect before passing it to `auto()`.
-- Failed refreshes do NOT invalidate the cached value, allowing graceful degradation when refresh attempts fail temporarily.
-- The refresh is executed in a daemon fiber that runs until the scope is closed.
+- The acquisition runs once when the cache is created. The first scheduled refresh happens after the first delay of the policy.
+- Error retrying is NOT performed automatically. If you need retry logic, apply retry policies to the `acquire` effect before passing it to `Cached.auto`.
+- A failed refresh leaves the previous value in the cache, but it ends automatic refreshing: no more scheduled refreshes run. A later call to `refresh` still works.
+- The refreshes run in a daemon fiber, which stops when the scope is closed, when the schedule is done, or at the first failed refresh.
 
 To create an automatic cache that refreshes on a fixed schedule:
 
@@ -306,7 +307,10 @@ object RefreshExample extends ZIOAppDefault {
 
 ## Graceful Error Handling
 
-A key feature of `Cached` is that failed refreshes don't invalidate previously successful cached values. This provides graceful degradation when refresh operations temporarily fail.
+When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it. Two things change, though:
+
+- In an `auto` cache, the failed refresh ends automatic refreshing. No more scheduled refreshes run, but a later call to `refresh` still works.
+- The resources of the previous value were released before the failed acquisition started, so for a resourceful value, `get` returns a value whose resources are already released.
 
 To observe how a cache maintains the previous value when a refresh fails:
 
@@ -332,7 +336,7 @@ object GracefulDegradationExample extends ZIOAppDefault {
 }
 ```
 
-In this example, even though the refresh fails (because the ref contains a `Left`), the `Cached#get` still returns `"initial-data"`. The previous successful value is preserved, allowing the application to continue functioning with stale data rather than crashing.
+In this example, even though the refresh fails (because the ref contains a `Left`), the `Cached#get` still returns `"initial-data"`. The application continues with the stale value instead of failing.
 
 ## Scoped Resource Management
 
@@ -358,7 +362,7 @@ The `ZIO.scoped` combinator creates a `Scope`, passes it to the cache creation, 
 
 The `Schedule` type provides powerful timing policies for `auto` caches. Here are some common patterns:
 
-To set up a cache that refreshes at a fixed interval:
+To wait a fixed delay after each refresh ends before the next one starts, use `Schedule.spaced`. A refresh that takes longer does not shorten the delay:
 
 ```scala mdoc:compile-only
 import zio._
@@ -367,7 +371,7 @@ val acquire = ZIO.succeed(42)
 val cache = Cached.auto(acquire, Schedule.spaced(5.seconds))
 ```
 
-To refresh the cache after a fixed delay between successive refreshes:
+To start a refresh at a fixed interval, measured from the start of each refresh, use `Schedule.fixed`. When a refresh takes longer than the interval, the next one starts right away, and missed refreshes do not pile up:
 
 ```scala mdoc:compile-only
 import zio._
@@ -376,14 +380,16 @@ val acquire = ZIO.succeed(42)
 val cache = Cached.auto(acquire, Schedule.fixed(5.seconds))
 ```
 
-To limit automatic refreshes to a maximum number of times:
+To limit automatic refreshes to a maximum number of times, combine a delay with `Schedule.recurs`. This cache refreshes every 5 seconds, at most 10 times:
 
 ```scala mdoc:compile-only
 import zio._
 
 val acquire = ZIO.succeed(42)
-val cache = Cached.auto(acquire, Schedule.recurs(10))
+val cache = Cached.auto(acquire, Schedule.spaced(5.seconds) && Schedule.recurs(10))
 ```
+
+`Schedule.recurs(10)` alone has no delay, so it would refresh 10 times in a row right after the cache is created and then stop.
 
 **Exponential Backoff (for retrying):**
 Apply retry to the acquire effect:
