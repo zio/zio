@@ -12,13 +12,17 @@ keywords:
   - "JVM errors"
 ---
 
-In ZIO on the JVM platform, the `VirtualMachineError` and all its subtypes are the only errors considered fatal by the ZIO runtime. So if during the running application, the JVM throws any of these errors like `StackOverflowError`, the ZIO runtime considers it as a catastrophic fatal error. So it will interrupt the whole application immediately without safe resource interruption. None of the `ZIO#catchAll` and `ZIO#catchAllDefects` can catch these fatal errors. At most, if we set the `Runtime.setReportFatal`, the application will log the stack trace before interrupting the entire application.
+In ZIO on the JVM platform, the `VirtualMachineError` and all its subtypes, such as `StackOverflowError` and `OutOfMemoryError`, are the only errors considered fatal by the ZIO runtime. A fatal error never becomes a defect and never reaches a `Cause`, so no error handling operator can catch it: not `ZIO#catchAll`, not `ZIO#catchAllDefect`, and not `ZIO#sandbox`. Instead, the runtime passes the error to its report-fatal function. By default, this function prints the stack trace and, on the JVM, ends the process with `System.exit(-1)`; on Scala Native and Scala.js, it prints the stack trace and rethrows the error. The fiber does not run its finalizers, so `ensuring` finalizers and the `release` actions of `acquireRelease` are skipped, and resources may leak.
 
 :::note[Scala.js]
-On Scala.js, the JavaScript engine never throws `VirtualMachineError` instances at runtime, so in practice no error is ever classified as fatal by the ZIO runtime on Scala.js. The fatal-error category exists in ZIO's shared code (the `isFatal` check runs on every platform), but it is never triggered by the JS engine.
+On Scala.js, the JavaScript engine never throws `VirtualMachineError` instances at runtime, so in practice no error is ever classified as fatal by the ZIO runtime on Scala.js. The fatal-error category exists in ZIO's shared code (the fatal check runs on every platform), but it is never triggered by the JS engine.
 :::
 
-Here is an example of manually creating a fatal error. Although we are ignoring all expected and unexpected errors, the fatal error interrupts the whole application:
+:::note
+Which errors count as fatal is not configurable. `Runtime.addFatal` has been deprecated since ZIO 2.1.22: it leaves the runtime unchanged and only prints a deprecation message. `ZIO.isFatal` and `ZIO.isFatalWith` have been deprecated since ZIO 2.1.21. To change what happens when a fatal error occurs, use the `Runtime.setReportFatal` layer.
+:::
+
+Here is an example of manually creating a fatal error. Although we are ignoring all expected and unexpected errors, the fatal error ends the whole application:
 
 ```scala mdoc:compile-only
 import zio._
@@ -52,4 +56,4 @@ at zio.Runtime.unsafeRunWithRefs(Runtime.scala:400)
 Catastrophic error encountered. Application not safely interrupted. Resources may be leaked. Check the logs for more details and consider overriding `Runtime.reportFatal` to capture context.
 ```
 
-Note that we can change the default way to report fatal errors using the `Runtime.setReportFatal` layer.
+On the JVM and Scala Native, the `**** WARNING ****` block is printed by the shutdown hook of `ZIOApp` after a fatal error. The report-fatal function it refers to is set with the `Runtime.setReportFatal` layer, which replaces the default way to report fatal errors.
