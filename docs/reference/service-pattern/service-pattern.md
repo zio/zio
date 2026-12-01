@@ -149,14 +149,14 @@ final class DocRepoLive(
 
 ## 4. ZLayer (Constructor)
 
-Now, we create a companion object for `DocRepoLive` data type and lift the service implementation into the `ZLayer`:
+Now, we create a companion object for the `DocRepoLive` class and lift the service implementation into a `ZLayer`. The layer lives in the companion of the implementation, not of the `DocRepo` interface, because it belongs to this particular implementation:
 
 ```scala mdoc:silent
-object DocRepo {
+object DocRepoLive {
   /**
-   * The "live" implementation of the `DocRepo` service.
+   * The layer that builds the "live" implementation of the `DocRepo` service.
    */
-  val live: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  val layer: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
     ZLayer {
       for {
         metadataRepo <- ZIO.service[MetadataRepo]
@@ -229,7 +229,7 @@ object MainApp extends ZIOAppDefault {
 
   def run =
     app.provide(
-      DocRepo.live,
+      DocRepoLive.layer,
       InmemoryBlobStorage.layer,
       InmemoryMetadataRepo.layer
     )

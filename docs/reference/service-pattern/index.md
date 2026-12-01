@@ -87,4 +87,4 @@ In object-oriented programming:
 - **Service Implementation** is done by implementing interfaces using _classes_ or creating _new object_ of the interface.
 - **Defining Dependencies** is done by using _constructors_. They allow us to build classes, given their dependencies. This is called constructor-based dependency injection.
 
-We have a similar analogy in the Service Pattern, except instead of using _constructors_ we use **`ZLayer`** to define dependencies. So in ZIO fashion, we can think of `ZLayer` as a service constructor.
+The Service Pattern follows the same steps. It keeps _constructors_ for dependencies, and wraps each constructor in a **`ZLayer`**, so that ZIO can build the service and wire its dependencies for us. So in ZIO fashion, we can think of `ZLayer` as a service constructor.
