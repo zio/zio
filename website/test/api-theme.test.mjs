@@ -117,7 +117,7 @@ test('the mobile menu gets the site logo and links, and the stylesheet comes las
   assert.match(html, /<a class="mobile-menu-logo" href="\/"><img class="za-logo" src="\/img\/navbar_brand\.png" [^>]*><\/a><button id="mobile-menu-close"/);
   assert.match(
     html,
-    /<nav class="za-mobile-links"><a class="za-mobile-link" href="\/overview\/getting-started">Overview<\/a>.*<a class="za-mobile-link za-mobile-link--active" href="\/api\/" aria-current="page">API<\/a>.*<\/nav><span id="mobile-theme-toggle"/,
+    /<nav class="za-mobile-links"><a class="za-mobile-link" href="\/overview\/getting-started">Getting Started<\/a>.*<a class="za-mobile-link za-mobile-link--active" href="\/api\/" aria-current="page">API<\/a>.*<\/nav><span id="mobile-theme-toggle"/,
   );
   assert.ok(html.includes(`<link rel="stylesheet" href="${STYLESHEET}"></head>`));
   assert.equal(count(html, 'project-name'), 0);

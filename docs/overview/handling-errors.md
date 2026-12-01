@@ -11,7 +11,7 @@ keywords:
   - "Recovery"
 ---
 
-ZIO effects may fail due to foreseen or unforeseen problems. In order to help you build robust applications, ZIO tracks foreseen errors at compile-time, letting you know which effects can fail, and how they can fail. For non-recoverable problems, ZIO gives you full insight into the cause of failures (even if unexpected or catastrophic), preserving all information and automatically logging unhandled errors.
+ZIO effects may fail due to foreseen or unforeseen problems. In order to help you build robust applications, ZIO tracks foreseen errors at compile-time, letting you know which effects can fail, and how they can fail. For non-recoverable problems, ZIO gives you full insight into the cause of failures (even if unexpected), preserving all information and automatically logging unhandled errors.
 
 In this section, you will learn about some of the tools ZIO gives you to build applications with robust error management.
 
@@ -144,6 +144,8 @@ val retryOrElseOpenFile: ZIO[Any, IOException, Array[Byte]] =
 ```
 
 For more information on how to build schedules, see the documentation on [Schedule](../reference/schedule.md).
+
+For the full error model (failures, defects, fatal errors, and `Cause`), see [Error Management](../reference/error-management/index.md).
 
 ## Next Steps
 

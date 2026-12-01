@@ -250,3 +250,8 @@ timestamp=2022-03-05T13:30:17.335173071Z level=ERROR thread=#zio-fiber-0 message
 ```
 
 As we can see in the above stack trace, the _first_ failure was suppressed by the _second_ defect.
+
+## See Also
+
+- [Error Management](../error-management/index.md) — How ZIO's operators create, combine, inspect, and recover from the failures, defects, and interruptions that a `Cause` records.
+- [Exit](exit.md) — The result of a finished fiber, which carries a `Cause` when the fiber fails.

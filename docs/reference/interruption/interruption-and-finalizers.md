@@ -129,6 +129,19 @@ interrupt returned
 
 `ZIO.acquireRelease` and `Scope` give the same three-part contract with the lifetime detached from a single `use` block, and finalizers added to a `Scope` are released in reverse order when the scope closes. The [Resource Management](../resource/index.md#acquire-release) page documents those APIs from the resource-safety side; what matters here is that every one of them is already correct with respect to interruption, so hand-written `ZIO.uninterruptibleMask` code is rarely needed in application code.
 
+A few variants change which exits trigger the cleanup, what the cleanup receives, or whether the acquisition can be interrupted:
+
+| Operator                              | Cleanup Runs When                                                    | Interruption and Arguments                                                      |
+| ------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ZIO#onError`                         | The effect fails, dies or is interrupted.                            | The finalizer receives the full `Cause`.                                        |
+| `ZIO#onTermination`                   | The effect dies or is interrupted, and the cause has no typed error. | The finalizer receives the `Cause`.                                             |
+| `ZIO.acquireReleaseExitWith`          | `use` ends in any way.                                               | Same three regions as `ZIO.acquireReleaseWith`; `release` also gets the `Exit`. |
+| `ZIO.acquireReleaseExit`              | The `Scope` closes.                                                  | `acquire` is uninterruptible; `release` gets the scope's `Exit`.                |
+| `ZIO.acquireReleaseInterruptible`     | The `Scope` closes, even when `acquire` failed or was interrupted.   | `acquire` is interruptible; `release` does not get the resource.                |
+| `ZIO.acquireReleaseInterruptibleExit` | Same as `ZIO.acquireReleaseInterruptible`.                           | Same, and `release` gets the scope's `Exit`.                                    |
+
+`ZIO.acquireReleaseInterruptible` fits an acquisition that can take long, such as waiting for a connection: the wait can be interrupted, and because `acquire` may stop halfway, `release` has to find out for itself what to clean up, for example from a `Ref` that `acquire` updates.
+
 ## Interruption Is Not a Typed Error
 
 The error channel `E` of `ZIO[R, E, A]` models expected failures. Interruption is not one of them, so `ZIO#catchAll` and `ZIO#catchSome` never see it — they operate on `E`, and an interrupted effect does not fail with an `E` at all. Only the operators that expose the full `Cause` can observe interruption:
@@ -216,3 +229,44 @@ def nextEvent(feed: Feed): UIO[String] =
 ```
 
 Prefer an effect for the canceler, as above, over a pure `Exit` value such as `Left(Exit.unit)`. The two are not equivalent to the runtime, and the pure form is currently affected by an open defect — see [Known Limitations](common-pitfalls.md#known-limitations).
+
+## Interrupting Futures and Promises
+
+Two more async constructors follow the same rules. `ZIO.asyncZIO` runs its registration effect in a child fiber, so interrupting the waiting fiber also interrupts the registration; `ZIO.asyncInterruptUnsafe` is the variant of `ZIO.asyncInterrupt` that gives the registration function an `Unsafe` value.
+
+A Scala `Future` cannot be stopped from outside, so the converters differ in what interruption does to the computation behind it:
+
+| Operator                                   | What Interruption Does                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `ZIO.fromFuture` over a plain `Future`     | Stops waiting at once; the `Future` keeps running.                                                       |
+| `ZIO.fromFuture` over a `CancelableFuture` | Cancels it, and the interruption completes when the cancellation does.                                   |
+| `ZIO.fromFutureInterrupt`                  | Stops the `Future` before its next step on the given `ExecutionContext`; waits for the running step.     |
+| `Fiber.fromFuture`                         | `Fiber#interrupt` cancels a `CancelableFuture`, and waits for a plain `Future` to complete.              |
+| `ZIO#toFuture`                             | Returns a `CancelableFuture`, whose `CancelableFuture#cancel` interrupts the fiber that runs the effect. |
+
+`ZIO.fromFuture` over a plain `Future` that has not completed yet is subject to [zio/zio#11115](https://github.com/zio/zio/issues/11115); see [Common Pitfalls and Known Limitations](common-pitfalls.md).
+
+A ZIO `Promise` can also end in interruption. `Promise#interrupt` completes the promise with an interruption by the calling fiber, and `Promise#interruptAs` with an interruption by a given `FiberId`; every fiber that awaits the promise, now or later, then fails with that interruption. Both return `false` when the promise is already completed. In the other direction, `ZIO#intoPromise` completes a promise with the result of an effect, and when the effect is interrupted, it interrupts the promise:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  def run =
+    for {
+      started <- Promise.make[Nothing, Unit]
+      result  <- Promise.make[Nothing, Int]
+      fiber   <- (started.succeed(()) *> ZIO.never).intoPromise(result).fork
+      _       <- started.await
+      _       <- fiber.interrupt
+      exit    <- result.await.exit
+      _       <- ZIO.debug(s"promise interrupted: ${exit.isInterrupted}")
+    } yield ()
+}
+```
+
+The promise reports the interruption to the fiber that awaits it:
+
+```
+promise interrupted: true
+```

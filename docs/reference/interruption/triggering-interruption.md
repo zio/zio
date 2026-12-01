@@ -173,6 +173,33 @@ val interruptors: Set[FiberId] = cause.interruptors
 
 When reading a fiber dump or a failure log, this is the field that answers "who killed this fiber". A `Cause` that contains both a defect and an interruption almost always means the interruption was collateral damage from a parallel operator, which is covered in [Common Pitfalls](common-pitfalls.md#oninterrupt-can-fire-when-your-effect-was-not-the-one-interrupted).
 
+A fiber can also see an interrupt that has not been delivered yet. `ZIO.descriptor` returns the current fiber's `Fiber.Descriptor`, whose `interrupters` field holds the ids of the fibers that sent it an interrupt, for example while the fiber is inside an uninterruptible region; `ZIO.descriptorWith` passes the descriptor to a function, and `ZIO.allowInterrupt` is built on the same field. A long uninterruptible job can read it to stop at a safe point:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  def run =
+    for {
+      started <- Promise.make[Nothing, Unit]
+      fiber <- ZIO.uninterruptible(
+                 started.succeed(()) *> ZIO.sleep(1.second) *>
+                   ZIO.descriptor.flatMap(d => ZIO.debug(s"pending interrupt: ${d.interrupters.nonEmpty}"))
+               ).fork
+      _ <- started.await
+      _ <- fiber.interrupt
+    } yield ()
+}
+```
+
+The interrupt arrives during the sleep, so the descriptor reports it before the region ends:
+
+```
+pending interrupt: true
+```
+
+On the result side, `Cause#interruptOption` returns the `FiberId` of the first interruption in a cause, and `Exit#isInterrupted` and `Exit#isInterruptedOnly` answer the same questions as their `Cause` counterparts directly on an `Exit`. For tests, `Exit.interrupt(fiberId)` builds an interrupted `Exit`, and `Fiber.interruptAs(fiberId)` builds a fiber that has already ended with that interruption.
+
 ## Interrupting a Fiber That Has Already Finished
 
 Interrupting a fiber that has already completed is a no-op, not an error. The fiber already holds its `Exit` value, so `Fiber#interrupt` returns that value immediately and does not turn a success into an interruption:
