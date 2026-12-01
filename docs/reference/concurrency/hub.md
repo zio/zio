@@ -40,7 +40,7 @@ Hub.bounded[String](2).flatMap { hub =>
 }
 ```
 
-A subscriber will only receive messages that are published to the hub while it is subscribed. So if we want to make sure that a particular message is received by a subscriber we must take care that the subscription has completed before publishing the message to the hub.
+A subscriber will only receive messages that are published to the hub while it is subscribed. A message published while the hub has no subscribers is not kept, and `Hub#publish` still returns `true`. So if we want to make sure that a particular message is received by a subscriber we must take care that the subscription has completed before publishing the message to the hub.
 
 We can do this by publishing a message to the hub within the scope of the subscription as in the example above or by using other coordination mechanisms such as completing a `Promise`  when scope has been opened.
 
@@ -56,7 +56,7 @@ object Hub {
 }
 ```
 
-For maximum efficiency you should create hubs with capacities that are powers of two.
+For maximum efficiency you should create hubs with capacities that are powers of two. The capacity is used as given, without rounding. The effects returned by `Hub.bounded`, `Hub.dropping` and `Hub.sliding` die with an `IllegalArgumentException` when the capacity is less than 1.
 
 Just like a bounded queue, a bounded hub applies back pressure to publishers when it is at capacity, so publishers will semantically block on calls to `publish` if the hub is full.
 
@@ -94,7 +94,7 @@ object Hub {
 }
 ```
 
-An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds.
+An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds. Its `capacity` is `Int.MaxValue`.
 
 The advantage of an unbounded hub is that it combines the guarantees that all subscribers will receive all messages published to the hub and that a slow subscriber will not slow down the rate at which messages are published and received by other subscribers. However, it does this at the cost of potentially growing without bound if messages are published to the hub more quickly than they are taken by the slowest subscriber.
 
@@ -133,6 +133,21 @@ sealed abstract class Hub[A] extends Enqueue[A] {
   def isShutdown: UIO[Boolean]
   def shutdown: UIO[Unit]
 }
+```
+
+After `Hub#shutdown`, publishers suspended by back pressure resume with `true`, fibers suspended in `take` on a subscription are interrupted, and later calls to `Hub#publish` and `Hub#size` are interrupted. `Hub#subscribe` on a hub that is shut down returns a subscription that is already shut down.
+
+A subscription is a `Dequeue`, so it has the taking operators of a queue: `take`, `takeAll`, `takeUpTo`, `takeN`, `takeBetween`, `poll`, `size` and `isEmpty`. To take exactly three of the messages published after subscribing:
+
+```scala mdoc:silent
+val firstThree: UIO[Chunk[Int]] =
+  Hub.bounded[Int](8).flatMap { hub =>
+    ZIO.scoped {
+      hub.subscribe.flatMap { subscription =>
+        hub.publishAll(List(1, 2, 3, 4)) *> subscription.takeN(3)
+      }
+    }
+  }
 ```
 
 A `Hub` has the offering operators of a [`Queue`](queue.md): `Hub#offer` and `Hub#offerAll` are aliases of `Hub#publish` and `Hub#publishAll`. The taking operators (`take`, `takeAll`, `poll`, and so on) are on the `Dequeue` that `Hub#subscribe` returns, so if you know how to use a `Queue` you already know how to use a `Hub`.
