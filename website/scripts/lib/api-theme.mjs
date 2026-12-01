@@ -27,7 +27,7 @@ const ICONS = {
 // The navbar items of docusaurus.config.js, in the same order and on the same side, with API as the current page. The
 // version dropdown is left out: the API reference is built from the current sources, so it has one version only.
 export const NAV_LINKS = [
-  { label: 'Overview', href: '/overview/getting-started', position: 'left' },
+  { label: 'Getting Started', href: '/overview/getting-started', position: 'left' },
   { label: 'Reference', href: '/reference/', position: 'left' },
   { label: 'API', href: '/api/', position: 'left', current: true },
   { label: 'Guides', href: '/guides/', position: 'left' },
