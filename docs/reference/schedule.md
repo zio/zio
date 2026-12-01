@@ -388,6 +388,8 @@ Each one picks a fixed position inside a repeating unit of time, and fires every
 
 Each one outputs how many times it has fired so far, as a `Long` starting at `0` — the same shape as `Schedule.forever`, just triggered on a calendar position instead of a fixed cadence.
 
+Each step continues with the whole target window — the whole second, minute, hour or day — and the next run happens at its start. If the first step happens inside the target window, its start is already past, so the first recurrence runs at once: `ZIO.unit.repeat(Schedule.hourOfDay(9))` started at 09:15 runs at 09:15, again at once, and then at 09:00 the next day. Positions are read in the offset of `Clock.currentDateTime`, which for the live clock is the JVM's default time zone; with the clock in `Asia/Tehran` (UTC+03:30), `Schedule.hourOfDay(9)` fires at 05:30 UTC.
+
 ```scala mdoc:compile-only
 import zio._
 
@@ -401,7 +403,7 @@ val firstOfMonth    = Schedule.dayOfMonth(1)        // first day of each month
 :::caution
 Calendar schedules validate their argument **lazily**. A call such as `Schedule.dayOfWeek(9)` compiles without error, but the schedule dies with `IllegalArgumentException` the first time it runs. Valid ranges: `Schedule.secondOfMinute` 0–59, `Schedule.minuteOfHour` 0–59, `Schedule.hourOfDay` 0–23, `Schedule.dayOfWeek` 1–7 (ISO-8601), `Schedule.dayOfMonth` 1–31.
 
-Separately, `Schedule.dayOfMonth`'s "skip a month without this day" behavior only works when the schedule is stepped on or after the target day-of-month within the current month. Stepping on a day *earlier* in the month than the target — in a month that doesn't have that day — currently throws `java.time.DateTimeException` rather than skipping to the next valid month. For example, stepping `Schedule.dayOfMonth(31)` on essentially any day before the 31st in February, April, June, September, or November crashes with `Invalid date '<MONTH> 31'` instead of advancing to the next month that has a 31st.
+Separately, `Schedule.dayOfMonth`'s "skip a month without this day" behavior only works when the schedule is stepped on or after the target day-of-month within the current month. When a step happens on a day *earlier* in the month than the target, in a month that does not have that day, the step throws `java.time.DateTimeException` instead of skipping to the next valid month, and `ZIO#repeat` or `ZIO#retry` dies with it. For example, stepping `Schedule.dayOfMonth(31)` on February 10 dies with `Invalid date 'FEBRUARY 31'`; the same happens before the 31st in April, June, September and November.
 :::
 
 ### Conditional (Input-Driven)
