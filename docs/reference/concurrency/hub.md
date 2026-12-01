@@ -1,9 +1,17 @@
 ---
 id: hub
-title:  "Hub"
+title: "Hub"
+description: "Asynchronous message hub that broadcasts every published value to all subscribers, with back-pressured, dropping, sliding and unbounded strategies."
+keywords:
+  - "Broadcast"
+  - "Publish-Subscribe"
+  - "Message Hub"
+  - "Back-pressure"
+  - "Fiber Coordination"
+  - "ZStream Integration"
 ---
 
-A `Hub` is an asynchronous message hub. Publishers can publish messages to the hub and subscribers can subscribe to receive messagesfrom the hub.
+A `Hub` is an asynchronous message hub. Publishers can publish messages to the hub and subscribers can subscribe to receive messages from the hub.
 
 Unlike a `Queue`, where each value offered to the [Queue](queue.md) can be taken by _one_ taker, each value published to a hub can be received by _all_ subscribers. Whereas a `Queue` represents the optimal solution to the problem of how to _distribute_ values, a `Hub` represents the optimal solution to the problem of how to _broadcast_ them.
 
@@ -191,7 +199,7 @@ All of the elements from the transaction stream will now be published to the hub
 
 Hubs play extremely well with streams.
 
-We can create a `ZStream` from a subscription to a hub using the `fromHub` operator.
+We can create a `ZStream` from a subscription to a hub using `ZStream.fromHub`:
 
 ```scala
 object ZStream {
@@ -204,7 +212,7 @@ object ZStream {
 
 This will return a stream that subscribes to receive values from a hub and then emits every value published to the hub while the subscription is active. When the stream ends the subscriber will automatically be unsubscribed from the hub.
 
-There is also a `fromHubScoped` operator that returns the stream in the context of a scoped effect.
+There is also `ZStream.fromHubScoped`, which returns the stream in the context of a scoped effect:
 
 ```scala
 object ZStream {
@@ -244,11 +252,22 @@ Of course in many real applications we don't need this kind of sequencing and ju
 
 There is also a `fromHubWithShutdown` variant that shuts down the hub itself when the stream ends. This is useful when the stream represents your main application logic and you want to shut down other subscriptions to the hub when the stream ends.
 
-Each of these constructors also has `Chunk` variants, `fromChunkHub` and `fromChunkHubWithShutdown`, that allow you to preserve the chunked structure of data when working with hubs and streams.
+There are also scoped and `Chunk` variants. The `Chunk` variants read a `Hub[Chunk[A]]` and emit the elements of each chunk. The full set of `ZStream` constructors that read from a hub:
+
+| Constructor                              | Subscribes                          | Shuts the hub down when the stream ends |
+| ---------------------------------------- | ----------------------------------- | --------------------------------------- |
+| `ZStream.fromHub`                        | when the stream runs                | no                                      |
+| `ZStream.fromHubScoped`                  | in the scope of the returned effect | no                                      |
+| `ZStream.fromHubWithShutdown`            | when the stream runs                | yes                                     |
+| `ZStream.fromHubScopedWithShutdown`      | in the scope of the returned effect | yes                                     |
+| `ZStream.fromChunkHub`                   | when the stream runs                | no                                      |
+| `ZStream.fromChunkHubScoped`             | in the scope of the returned effect | no                                      |
+| `ZStream.fromChunkHubWithShutdown`       | when the stream runs                | yes                                     |
+| `ZStream.fromChunkHubScopedWithShutdown` | in the scope of the returned effect | yes                                     |
 
 In addition to being able to create streams from subscriptions to hubs, there are a variety of ways to send values emitted by streams to hubs to build more complex data flow graphs.
 
-The simplest of these is the `toHub` operator, which constructs a new hub and publishes each element emitted by the stream to that hub.
+The simplest of these is `ZStream#toHub`, which constructs a new hub and publishes each element emitted by the stream to that hub:
 
 ```scala
 final class ZStream[-R, +E, +A] {
@@ -258,7 +277,7 @@ final class ZStream[-R, +E, +A] {
 }
 ```
 
-The hub will be constructed with the `bounded` constructor using the specified capacity.
+The hub will be constructed with the `bounded` constructor using the specified capacity, and it is shut down when the scope closes.
 
 If you want to send values emitted by a stream to an existing hub or a hub created using one of the other hub constructors you can use `ZStream#runIntoHub`:
 
@@ -326,6 +345,8 @@ final class ZStream[-R, +E, +A] {
   ): ZIO[R with Scope, Nothing, ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]]]
 }
 ```
+
+`ZStream#broadcastedQueues(n, maximumLag)` is the queue-level form of `ZStream#broadcast`: it returns `n` subscriptions of `Take` values instead of `n` streams. A subscription returned by either queue-level operator stops receiving values when it is shut down.
 
 You don't have to do anything with `Hub` to take advantage of these operators other than enjoy their optimized implementation in terms of `Hub`.
 
