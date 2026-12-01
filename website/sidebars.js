@@ -374,6 +374,7 @@ module.exports = {
     {
       type: "category",
       label: "Observability",
+      link: { type: "doc", id: "reference/observability/index" },
       items: [
         {
           type: "category",
