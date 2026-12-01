@@ -35,11 +35,15 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// <FAIL> Oh uh!
-// timestamp=2022-03-13T09:26:03.447149388Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
+// <FAIL> Fail(Oh uh!,Stack trace for thread "zio-fiber-1661474628":
 // 	at <empty>.MainApp.f2(MainApp.scala:5)
 // 	at <empty>.MainApp.myApp(MainApp.scala:10)
-//	at <empty>.MainApp.run(MainApp.scala:12)"
+// 	at <empty>.MainApp.run(MainApp.scala:12))
+// timestamp=2026-12-01T17:43:57.657137409Z level=ERROR thread=#zio-fiber-1789472445 message="" cause="java.lang.String: Oh uh!
+// 	at <empty>.MainApp.f2(MainApp.scala:5)
+// 	at <empty>.MainApp.myApp(MainApp.scala:10)
+// 	at <empty>.MainApp.run(MainApp.scala:12)
+// "
 ```
 
 There is also the [`ZIO.foreach`](../control-flow/index.md) operator that takes a collection and an effectful operation, then tries to apply the transformation to all elements of the collection. This operator also has the same error management behavior. It fails when it encounters the first error:
@@ -53,17 +57,22 @@ object MainApp extends ZIOAppDefault {
       if (n < 4)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 4")
+        ZIO.fail(s"$n is not less than 4")
     }
 
   def run = myApp.debug
 }
 
 // Output:
-// <FAIL> 4 is not less that 4
-// timestamp=2022-03-13T08:28:53.865690767Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: 4 is not less that 4
-//	at <empty>.MainApp.myApp(MainApp.scala:9)
-//	at <empty>.MainApp.run(MainApp.scala:12)"
+// <FAIL> Fail(4 is not less than 4,Stack trace for thread "zio-fiber-638500817":
+// 	at <empty>.MainApp.myApp(MainApp.scala:9)
+// 	at <empty>.MainApp.myApp(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:12))
+// timestamp=2026-12-01T17:44:09.904653222Z level=ERROR thread=#zio-fiber-1893511316 message="" cause="java.lang.String: 4 is not less than 4
+// 	at <empty>.MainApp.myApp(MainApp.scala:9)
+// 	at <empty>.MainApp.myApp(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:12)
+// "
 ```
 
 There are some situations when we need to collect all potential errors in a computation rather than failing fast. In this section, we will discuss operators that accumulate errors as well as successes.
@@ -86,7 +95,7 @@ trait ZIO[-R, +E, +A] {
 
 Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`. `ZIO#validatePar` does not flatten: it returns `(A, B)`, so chained calls give nested tuples.
 
-If any of effecful operations doesn't fail, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until reach the final effect while combining:
+If none of the effectful operations fails, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until it reaches the final effect while combining:
 
 ```scala mdoc:compile-only
 import zio._
@@ -108,11 +117,22 @@ object MainApp extends ZIOAppDefault {
 // 1
 // 3
 // 5
-// Then(Fail(Oh uh!,Trace(None,Chunk())),Fail(Oh error!,Trace(None,Chunk())))
-// timestamp=2022-03-14T08:53:42.389942626Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
+// Then(Fail(Oh uh!,Stack trace for thread "zio-fiber-210610357":
+// 	at <empty>.MainApp.f2(MainApp.scala:5)
+// 	at <empty>.MainApp.myApp(MainApp.scala:11)
+// 	at <empty>.MainApp.run(MainApp.scala:13)),Fail(Oh error!,Stack trace for thread "zio-fiber-210610357":
+// 	at <empty>.MainApp.f4(MainApp.scala:7)
+// 	at <empty>.MainApp.myApp(MainApp.scala:11)
+// 	at <empty>.MainApp.run(MainApp.scala:13)))
+// timestamp=2026-12-01T17:44:24.110107380Z level=ERROR thread=#zio-fiber-169428200 message="" cause="java.lang.String: Oh uh!
+// 	at <empty>.MainApp.f2(MainApp.scala:5)
+// 	at <empty>.MainApp.myApp(MainApp.scala:11)
 // 	at <empty>.MainApp.run(MainApp.scala:13)
 // 	Suppressed: java.lang.String: Oh error!
-//		at <empty>.MainApp.run(MainApp.scala:13)"
+// 		at <empty>.MainApp.f4(MainApp.scala:7)
+// 		at <empty>.MainApp.myApp(MainApp.scala:11)
+// 		at <empty>.MainApp.run(MainApp.scala:13)
+// "
 ```
 
 The `ZIO#validatePar` operator is similar to the `ZIO#validate` operator zips two effects but in parallel. As this operator doesn't fail fast, unlike the `ZIO#zipPar` if it reaches a failure, it won't interrupt another running effect. If both effects fail, it will combine their causes with `Cause.Both`:
@@ -135,13 +155,12 @@ object MainApp extends ZIOAppDefault {
 
 // One possible output:
 // 3
-// 1
 // 5
-// Both(Fail(Oh uh!,Trace(None,Chunk())),Fail(Oh error!,Trace(None,Chunk())))
-// timestamp=2022-03-14T09:16:00.670444190Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
-//  	at <empty>.MainApp.run(MainApp.scala:13)
-// Exception in thread "zio-fiber-2" java.lang.String: Oh error!
-//  	at <empty>.MainApp.run(MainApp.scala:13)"
+// 1
+// Both(Fail(Oh uh!,StackTrace.none),Fail(Oh error!,StackTrace.none))
+// timestamp=2026-12-01T17:44:37.974141791Z level=ERROR thread=#zio-fiber-125516509 message="" cause="java.lang.String: Oh uh!
+// java.lang.String: Oh error!
+// "
 ```
 
 In addition, it has a `ZIO#validateWith` variant, which is useful for providing combiner function (`f: (A, B) => C`) to combine pair values. `ZIO#validateWithPar` is its parallel version; when both effects fail, it combines their causes with `Cause.Both`:
@@ -184,16 +203,19 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 
 // Output:
-// <FAIL> List(5 is not less that 5, 6 is not less that 5)
-// timestamp=2022-03-12T07:34:36.510227783Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less that 5, 6 is not less that 5)
-//	at <empty>.MainApp.res(MainApp.scala:5)
-//	at <empty>.MainApp.run(MainApp.scala:11)"
+// <FAIL> Fail(List(5 is not less than 5, 6 is not less than 5),Stack trace for thread "zio-fiber-1136458208":
+// 	at <empty>.MainApp.res(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:11))
+// timestamp=2026-12-01T17:44:48.929165318Z level=ERROR thread=#zio-fiber-425203494 message="" cause="scala.collection.immutable.$colon$colon: List(5 is not less than 5, 6 is not less than 5)
+// 	at <empty>.MainApp.res(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:11)
+// "
 ```
 
 In the success scenario when we have no errors at all, all the successes will be collected in the success channel:
@@ -207,12 +229,12 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 
-// Ouput:
+// Output:
 // List(1, 2, 3)
 ```
 
@@ -253,15 +275,14 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }
 // Output:
-// <FAIL> List(5 is not less that 5, 6 is not less that 5, 7 is not less that 5, 8 is not less that 5, 9 is not less that 5)
-// timestamp=2022-03-12T07:50:15.632883494Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.collection.immutable.$colon$colon: List(5 is not less that 5, 6 is not less that 5, 7 is not less that 5, 8 is not less that 5, 9 is not less that 5)
-// 	at <empty>.MainApp.res(MainApp.scala:5)
-//	at <empty>.MainApp.run(MainApp.scala:11)"
+// <FAIL> Fail(List(5 is not less than 5, 6 is not less than 5, 7 is not less than 5, 8 is not less than 5, 9 is not less than 5),StackTrace.none)
+// timestamp=2026-12-01T17:45:18.577504727Z level=ERROR thread=#zio-fiber-1304047863 message="" cause="scala.collection.immutable.$colon$colon: List(5 is not less than 5, 6 is not less than 5, 7 is not less than 5, 8 is not less than 5, 9 is not less than 5)
+// "
 ```
 
 In the success scenario it will return the first success value:
@@ -275,7 +296,7 @@ object MainApp extends ZIOAppDefault {
       if (n < 5)
         ZIO.succeed(n)
       else
-        ZIO.fail(s"$n is not less that 5")
+        ZIO.fail(s"$n is not less than 5")
     }
   def run = res.debug
 }

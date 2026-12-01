@@ -94,12 +94,10 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// timestamp=2022-03-01T06:33:13.454651904Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.MatchError: MainApp$IllegalAgeException (of class MainApp$IllegalAgeException)
-//	at MainApp$.$anonfun$result$1(MainApp.scala:6)
-//	at scala.util.Either.fold(Either.scala:190)
-//	at zio.ZIO.$anonfun$foldZIO$1(ZIO.scala:945)
-//  ...
-//	at zio.internal.FiberContext.runUntil(FiberContext.scala:538)"
+// timestamp=2026-12-01T17:43:26.957163480Z level=ERROR thread=#zio-fiber-1531145352 message="" cause="scala.MatchError: IllegalAgeException (of class IllegalAgeException)
+// 	at MainApp$.$anonfun$result$1(MainApp.scala:4)
+// 	...
+// "
 ```
 
 `ZIO#catchAll` recovers only from _failures_. When the cause holds no typed failure, only defects or a fiber interruption, the handler does not run and the cause passes through unchanged.
@@ -117,9 +115,10 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// timestamp=2022-03-03T11:04:41.209169849Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.RuntimeException: Boom!
-// 	at <empty>.MainApp.die(MainApp.scala:6)
-//	at <empty>.MainApp.run(MainApp.scala:8)"
+// timestamp=2026-12-01T17:42:15.190435539Z level=ERROR thread=#zio-fiber-282240418 message="" cause="java.lang.RuntimeException: Boom!
+// 	at <empty>.MainApp.die(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:7)
+// "
 ```
 
 Also, if we have a fiber interruption, we can't catch that using this operator:
@@ -135,9 +134,10 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// timestamp=2022-03-03T11:10:15.573588420Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
-//	at <empty>.MainApp.die(MainApp.scala:6)
-//	at <empty>.MainApp.run(MainApp.scala:8)"
+// timestamp=2026-12-01T17:42:21.507756678Z level=ERROR thread=#zio-fiber-1654657501 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-1132088142"
+// 	at <empty>.MainApp.interruptedEffect(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:7)
+// "
 ```
 
 When the cause holds a typed failure _together with_ a defect or an interruption, `ZIO#catchAll` runs its handler with the first failure, and the defects and interruptions in that cause are discarded. In the following example, the effect fails with `"Oh uh!"` and dies with `Boom!` in the same cause; `ZIO#catchAll` recovers, and the `Boom!` defect is lost:
@@ -243,9 +243,9 @@ exceptionalEffect.catchAllCause {
   case Cause.Stackless(cause: Cause.Die, _) =>
     ZIO.debug(s"a stackless defect caught: ${cause.value}")
   case Cause.Stackless(cause: Cause[_], _) =>
-    ZIO.debug(s"an unknown stackless defect caught: ${cause.squashWith(identity)}")
+    ZIO.debug(s"a stackless cause caught: ${cause.squashWith(identity)}")
   case Cause.Then(left, right) =>
-    ZIO.debug(s"two consequence causes caught")
+    ZIO.debug(s"two sequential causes caught")
   case Cause.Both(left, right) =>
     ZIO.debug(s"two parallel causes caught")
 }
@@ -294,9 +294,7 @@ We can use the `ZIO#catchAll` to recover from all non-fatal errors:
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  final def catchAll[R1 <: R, E2, A1 >: A](
-    h: E => ZIO[R1, E2, A1]
-  )(implicit ev: CanFail[E], trace: Trace): ZIO[R1, E2, A1]
+  def catchAll[R1 <: R, E2, A1 >: A](h: E => ZIO[R1, E2, A1]): ZIO[R1, E2, A1]
 }
 ```
 

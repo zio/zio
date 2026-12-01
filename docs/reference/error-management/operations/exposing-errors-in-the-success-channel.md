@@ -74,7 +74,7 @@ The age is parsed with [`ZIO#mapAttempt`](map-operations.md#ziomapattempt), so a
 
 ## `ZIO#absolve`/`ZIO.absolve`
 
-The `ZIO#abolve` operator and the `ZIO.absolve` constructor perform the inverse. They submerge the error case of an `Either` into the `ZIO`:
+The `ZIO#absolve` operator and the `ZIO.absolve` constructor perform the inverse. They submerge the error case of an `Either` into the `ZIO`:
 
 ```scala mdoc:compile-only
 import zio._

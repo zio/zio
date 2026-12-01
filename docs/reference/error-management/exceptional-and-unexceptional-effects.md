@@ -73,4 +73,4 @@ The five main type aliases cover the most common combinations of environment and
 | `URIO[R, A]` | `ZIO[R, Nothing, A]`     | `Nothing` — cannot fail | Infallible effects needing environment |
 | `Task[A]`    | `ZIO[Any, Throwable, A]` | `Throwable`             | Wrapping JVM code that may throw       |
 | `RIO[R, A]`  | `ZIO[R, Throwable, A]`   | `Throwable`             | JVM-code effects needing environment   |
-| `IO[E, A]`   | `ZIO[Any, E, A]`         | Custom `` `E` ``        | Domain-typed errors, no environment    |
+| `IO[E, A]`   | `ZIO[Any, E, A]`         | Custom `E`              | Domain-typed errors, no environment    |

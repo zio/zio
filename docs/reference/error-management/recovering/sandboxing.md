@@ -114,7 +114,7 @@ There is also a companion-object form, `ZIO.unsandbox`, which accepts the sandbo
 
 ```scala
 object ZIO {
-  def unsandbox[R, E, A](v: => ZIO[R, Cause[E], A])(implicit trace: Trace): ZIO[R, E, A]
+  def unsandbox[R, E, A](v: => ZIO[R, Cause[E], A]): ZIO[R, E, A]
 }
 ```
 

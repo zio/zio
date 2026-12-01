@@ -63,7 +63,7 @@ trait ZIO[-R, +E, +A] {
   def retryOrElse[R1 <: R, A1 >: A, S, E1](
     policy: => Schedule[R1, E, S],
     orElse: (E, S) => ZIO[R1, E1, A1]
-  ): ZIO[R1, E1, A1] =
+  ): ZIO[R1, E1, A1]
 }
 ```
 
