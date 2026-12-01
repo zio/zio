@@ -1,6 +1,12 @@
 ---
 id: automatic-zlayer-derivation
 title: "Automatic ZLayer Derivation"
+description: "Derive a ZLayer from a class constructor with ZLayer.derive, with default values and scoped resources."
+keywords:
+  - "ZLayer.derive"
+  - "Layer Derivation"
+  - "Default Values"
+  - "Scoped Resources"
 ---
 
 ZIO's `ZLayer` is a powerful tool for building modular, testable, and composable applications. With the `ZLayer.derive`
@@ -137,7 +143,7 @@ use your IDE's autocomplete feature to insert the inferred type.
 
 For services requiring resource management, `ZLayer.derive` offers built-in support for scoped values. When a service `A` implements the `ZLayer.Derive.Scoped[-R, +E]` trait, `ZLayer.derive[A]` automatically recognizes it. The derived layer runs `scoped` once, right after it constructs the service, and the finalizers that `scoped` adds run when the layer is released. The `R` and `E` of `Scoped[R, E]` become part of the derived layer's input and error types.
 
-The 'resource' might be a background task, a lock file, or etc., that can be managed by [`Scope`](../resource/scope.md).
+The resource might be a background task or a lock file, anything that can be managed by [`Scope`](../resource/scope.md).
 
 ```scala mdoc:compile-only
 import zio._
