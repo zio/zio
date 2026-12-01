@@ -230,26 +230,28 @@ val myApp =
     .ensuring(ZIO.die(throw new Exception("second")))
 
 myApp.cause.debug
-// Then(Fail(first,Trace(Runtime(2,1646486975),Chunk(<empty>.MainApp.myApp(MainApp.scala:4),<empty>.MainApp.myApp(MainApp.scala:5),<empty>.MainApp.run(MainApp.scala:7)))),Die(java.lang.Exception: second,Trace(Runtime(2,1646486975),Chunk(zio.internal.FiberContext.runUntil(FiberContext.scala:538),<empty>.MainApp.myApp(MainApp.scala:5),<empty>.MainApp.run(MainApp.scala:7)))))
+// Then(Fail(first,Stack trace for thread "zio-fiber-1879044621":
+// 	at <empty>.MainApp.myApp(MainApp.scala:5)
+// 	at <empty>.MainApp.myApp(MainApp.scala:6)
+// 	at <empty>.MainApp.run(MainApp.scala:8)),Die(java.lang.Exception: second,Stack trace for thread "zio-fiber-1879044621":
+// 	at <empty>.MainApp.myApp(MainApp.scala:6)
+// 	at <empty>.MainApp.run(MainApp.scala:8)))
 ```
 
 If we run the `myApp` effect, we can see the following stack trace:
 
 ```scala
-timestamp=2022-03-05T13:30:17.335173071Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: first
-	at <empty>.MainApp.myApp(MainApp.scala:4)
+timestamp=2026-12-01T18:20:13.650930603Z level=ERROR thread=#zio-fiber-43572816 message="" cause="java.lang.String: first
 	at <empty>.MainApp.myApp(MainApp.scala:5)
+	at <empty>.MainApp.myApp(MainApp.scala:6)
 	Suppressed: java.lang.Exception: second
-		at MainApp$.$anonfun$myApp$3(MainApp.scala:5)
-		at zio.ZIO$.$anonfun$die$1(ZIO.scala:3384)
-		at zio.internal.FiberContext.runUntil(FiberContext.scala:255)
-		at zio.internal.FiberContext.run(FiberContext.scala:115)
-		at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-		at zio.internal.FiberContext.runUntil(FiberContext.scala:538)
-		at <empty>.MainApp.myApp(MainApp.scala:5)"
+		at MainApp$.$anonfun$myApp$3(MainApp.scala:6)
+		...
+		at <empty>.MainApp.myApp(MainApp.scala:6)
+"
 ```
 
-As we can see in the above stack trace, the _first_ failure was suppressed by the _second_ defect.
+As we can see in the above stack trace, the first failure is reported first, and the second defect is listed after it as `Suppressed`.
 
 ## See Also
 
