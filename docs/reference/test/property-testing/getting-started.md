@@ -36,19 +36,20 @@ The `Gen[A]` data type is used to generate random values of type `A`. ZIO Test p
 import zio.test._
 
 val intGen: Gen[Any, Int] = Gen.int
-val stringGen: Gen[Sized, String] = Gen.string
+val stringGen: Gen[Any, String] = Gen.string
 ```
 
 It is also composable, so we can combine them to generate random values of more complex types:
 
 ```scala mdoc:silent
-val stringIntGen: Gen[Sized, (String, Int)] = stringGen <*> intGen
+val stringIntGen: Gen[Any, (String, Int)] = stringGen <*> intGen
 
 case class Person(name: String, age: Int)
-val personGen: Gen[Sized, Person] = stringIntGen.map(Person.tupled)
+val personGen: Gen[Any, Person] =
+  stringIntGen.map { case (name, age) => Person(name, age) }
 ```
 
-ZIO Test provides the `check` function for this purpose. It takes a list of generators and provides them to another taken function, which is a property checker:
+ZIO Test provides the `check` function for this purpose. It takes from one to eight generators and provides their values to another function, which is a property checker. The checker can return a `TestResult`, such as the result of `assertTrue`, or an effect that produces one: a `ZIO`, a `ZSTM` or an `Either`:
 
 ```scala
 def property[T1, T2](input1: T1, input2: T2, ...): Boolean = ???
