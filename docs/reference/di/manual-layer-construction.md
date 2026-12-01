@@ -192,6 +192,19 @@ The `ZLayer` makes it easy to mix and match these styles. If we build our depend
 
 Using these simple operators we can build complex dependency graphs.
 
+## Composition Operators
+
+Here are all the operators that compose two layers, with `fooLayer: ZLayer[A, E, B]` as the left layer and `barLayer` as the right one:
+
+| Operator | Inputs of the result | Outputs of the result | Build order |
+|----------|----------------------|-----------------------|-------------|
+| `fooLayer ++ barLayer` (alias `and`) | inputs of both | outputs of both; for a service both produce, the right one wins | parallel |
+| `fooLayer +!+ barLayer` | inputs of both | outputs of both, including every service `barLayer` builds beyond its declared output; for a service both produce, the right one wins; needs no `EnvironmentTag` | parallel |
+| `fooLayer <*> barLayer` (and `zipWith`) | inputs of both | outputs of both (`zipWith` combines them with a function) | sequential, `fooLayer` first |
+| `fooLayer >>> barLayer` (alias `to`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of `barLayer` | sequential, `fooLayer` first |
+| `fooLayer >>> barLayer`, `barLayer: ZLayer[B & C, E, D]` | inputs of `fooLayer` and the `C` that `barLayer` needs | outputs of `barLayer` | sequential, `fooLayer` first |
+| `fooLayer >+> barLayer` (alias `andTo`) | inputs of `fooLayer` | outputs of both | sequential, `fooLayer` first |
+
 ## Updating Local Dependencies
 
 Given a layer, it is possible to change one or more of the services it outputs. We do it in two ways:
