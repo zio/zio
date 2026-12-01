@@ -40,41 +40,43 @@ object Ref {
 }
 ```
 
-As we can see, the output is wrapped in`UIO`, which means creating a `Ref` is effectful. Whenever we `make`, `update`, or `modify` the `Ref`, we are performing an effectful operation.
+The output is wrapped in `UIO`: creating a `Ref` is effectful. Whenever we `make`, `update`, or `modify` the `Ref`, we are performing an effectful operation.
+
+`Ref.make(0)` is a description, not a `Ref`: each time it runs, it evaluates its argument and creates a new `Ref`. To share state, create the `Ref` once and pass it to every fiber that uses it. The values below are named `make…` for that reason.
 
 Let's create some `Ref`s from immutable values:
 
 ```scala mdoc
-val counterRef = Ref.make(0)
-val stringRef = Ref.make("initial") 
+val makeCounter = Ref.make(0)
+val makeString  = Ref.make("initial")
 
 sealed trait State
 case object Active  extends State
 case object Changed extends State
 case object Closed  extends State
 
-val stateRef = Ref.make[State](Active)
+val makeState = Ref.make[State](Active)
 ```
 
-The type parameter on `stateRef` matters: without it, Scala infers `Ref[Active.type]`, a `Ref` that can never hold `Changed` or `Closed`. Give the type parameter whenever the initial value is a subtype of the type the `Ref` should hold.
+The type parameter on `makeState` matters: without it, Scala infers `Ref[Active.type]`, a `Ref` that can never hold `Changed` or `Closed`. Give the type parameter whenever the initial value is a subtype of the type the `Ref` should hold.
 
 > _**Warning**_:  
 >
-> A big mistake when creating a `Ref` is trying to store mutable data inside it. A`Ref` must be used with **immutable data**. Otherwise, we lose our atomic guarantees, which can lead to collisions and race conditions. 
+> A `Ref` makes replacing its value atomic. It cannot protect a value that code changes in place, so store **immutable data** in it. Otherwise, two fibers can change the same mutable object at the same time, and the atomic guarantees of `Ref` do not cover those changes.
 
-The following snippet compiles, but it leads to race conditions due to a mutable variable being provided to `make`:
+The following snippet compiles, but any fiber that changes `init` in place bypasses the `Ref`:
 
 ```scala mdoc:nest
-// Compiles but don't work properly
+// Compiles, but in-place changes to init are not protected by the Ref
 val init = collection.mutable.Seq(1,3,5)
-val counterRef = Ref.make(init)
+val makeRef = Ref.make(init)
 ```
 
 To correct this, we should change the `init` to be immutable:
 
 ```scala mdoc:nest
 val init = Seq(1,3,5)
-val counterRef = Ref.make(init)
+val makeRef = Ref.make(init)
 ```
 
 ### get
@@ -117,7 +119,7 @@ for {
 ```
 
 ### update
-With `update`, we can atomically update the state of `Ref` with a given **pure** function, that is, it needs to be deterministic and free of side effects.
+With `Ref#update`, we can atomically update the state of `Ref` with a given **pure** function, that is, it needs to be deterministic and free of side effects. The function can run more than once for one call: when another fiber changed the value between the read and the write, `Ref#update` calls it again with the new value. Side effects in it would run again too; use [`Ref.Synchronized`](refsynchronized.md) for effectful updates. Its signature:
 
 ```scala
 sealed abstract class Ref[A] {
@@ -208,7 +210,7 @@ def repeat[E, A](n: Int)(io: IO[E, A]): IO[E, Unit] =
 ```
 
 ### modify
-`modify` is a more powerful version of `update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `modify` needs to be a pure function; it needs to be deterministic and free of side effects.
+`modify` is a more powerful version of `update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `Ref#modify` needs to be a pure function for the same reason: it can run more than once for one call. Its signature:
 
 ```scala
 sealed abstract class Ref[A] {
