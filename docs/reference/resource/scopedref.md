@@ -17,11 +17,18 @@ keywords:
 
 ## Operations
 
-There are two basic operations: get and set:
+There are two basic operations, `get` and `set`, plus an asynchronous variant of `set`:
 
 - `ScopedRef#get` returns the current value of the scoped ref.
 
 - `ScopedRef#set` sets the scoped ref to a new value. It first releases the resources of the current value, then acquires the new one. When the acquisition fails, `set` fails with its error and `get` still returns the old value, whose resources have already been released.
+
+- `ScopedRef#setAsync` runs `set` in a daemon fiber and returns at once, without waiting for it; failures of that `set` are ignored.
+
+A few rules apply when several fibers use the same `ScopedRef`:
+
+- Concurrent calls to `set` run one after another.
+- `get` does not wait for a `set` in progress: it returns the value from before that `set`.
 
 ## Construction
 
@@ -36,12 +43,12 @@ object ScopedRef {
 
 So we have two options to create a `ScopedRef`:
 
-- `ScopedRef.make` creates a scoped ref from an ordinary value. We can use this constructor when we don't need to acquire a resource to create a value of the scoped ref, for example, when we have a constant value.
+- `ScopedRef.make` creates a scoped ref from an ordinary value, evaluated when the effect runs. We can use this constructor when we don't need to acquire a resource to create a value of the scoped ref, for example, when we have a constant value.
 
-- `ScopedRef.fromAcquire` creates a scoped ref from an effect that resourcefully produces a value.
+- `ScopedRef.fromAcquire` creates a scoped ref from an effect that resourcefully produces a value. When that acquisition fails, the resources it acquired are released and `fromAcquire` fails with the error.
 
 :::note
-`ScopedRef` is resourceful, so its lifetimes is scoped. Whenever we don't need it anymore, we can release it by using [`ZIO#scoped`](./scope.md) combinator.
+`ScopedRef` is resourceful, so its lifetime is tied to the enclosing [`Scope`](./scope.md): when that scope closes, for example at the end of `ZIO.scoped`, the resources of the current value are released.
 :::
 
 ## Example
@@ -88,3 +95,8 @@ releasing the second resource
 `ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then keeps the old value and does not release the resources of the new one.
 
 Because the acquisition is uninterruptible, a `Fiber` that we manage with a `ScopedRef` by using `forkScoped` must be made interruptible explicitly, for example with `ZIO.interruptible(job).forkScoped`; otherwise releasing it waits for the fiber to finish.
+
+## See Also
+
+- [Reloadable Services](../service-pattern/reloadable-services.md) — `Reloadable` keeps a service in a `ScopedRef` and reloads it with `set`.
+- [Cached](cached.md) — a value refreshed manually or on a schedule, built on `ScopedRef`.
