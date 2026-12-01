@@ -145,6 +145,8 @@ val retryOrElseOpenFile: ZIO[Any, IOException, Array[Byte]] =
 
 For more information on how to build schedules, see the documentation on [Schedule](../reference/schedule.md).
 
+For the full error model (failures, defects, fatal errors, and `Cause`), see [Error Management](../reference/error-management/index.md).
+
 ## Next Steps
 
 If you are comfortable with basic error handling, including applying simple retry logic to effects, the next step is to learn about safe [resource handling](handling-resources.md).
