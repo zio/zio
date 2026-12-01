@@ -127,7 +127,7 @@ val app: ZEnvironment[AppConfig] =
   ZEnvironment.empty.add(AppConfig("localhost", 8080))
 ```
 
-To retrieve a service from the environment, we use the `ZEnvironment#get` method. `get[A]` returns the most recently added service whose type is `A` or a subtype of `A`:
+To retrieve a service from the environment, we use the `ZEnvironment#get` method. `ZEnvironment#get[A]` returns the most recently added service whose type is `A` or a subtype of `A`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -144,17 +144,17 @@ val appConfig: AppConfig = app.get[AppConfig]
 
 `ZEnvironment` has a few more operations, mostly for code that builds or inspects environments by hand:
 
-| Operation                                   | What it does                                                                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ZEnvironment(a, b, ...)`                   | creates an environment from one to five services; `ZEnvironment()` is `ZEnvironment.empty`                                  |
-| `ZEnvironment#getDynamic[A]`                | returns `Some(service)` like `get`, or `None` when there is no service of type `A`; `A` need not be part of the static type |
-| `ZEnvironment#getAt(key)`                   | looks up `key` in a `Map[K, V]` service and returns an `Option[V]`                                                          |
-| `ZEnvironment#update[A](f)`                 | replaces the service `A` with `f(service)`                                                                                  |
-| `ZEnvironment#updateAt(key)(f)`             | replaces the value at `key` in a `Map[K, V]` service; throws a `NoSuchElementException` when the key is absent              |
-| `ZEnvironment#prune[R1]`                    | keeps only the services whose types are in `R1`, or subtypes of them, and drops the rest                                    |
-| `ZEnvironment#unionAll(that)`               | combines two environments like `++`, without pruning `that` first                                                           |
-| `ZEnvironment#size`, `ZEnvironment#isEmpty` | the number of services, and whether there are none                                                                          |
-| `ZEnvironment#unsafe.get(tag)`              | looks a service up by its `LightTypeTag`, without a compile-time check; it needs an `Unsafe` value                          |
+| Operation                                   | What it does                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZEnvironment(a, b, ...)`                   | creates an environment from one to five services; `ZEnvironment()` is `ZEnvironment.empty`                                               |
+| `ZEnvironment#getDynamic[A]`                | returns `Some(service)` like `ZEnvironment#get`, or `None` when there is no service of type `A`; `A` need not be part of the static type |
+| `ZEnvironment#getAt(key)`                   | looks up `key` in a `Map[K, V]` service and returns an `Option[V]`                                                                       |
+| `ZEnvironment#update[A](f)`                 | replaces the service `A` with `f(service)`                                                                                               |
+| `ZEnvironment#updateAt(key)(f)`             | replaces the value at `key` in a `Map[K, V]` service; throws a `NoSuchElementException` when the key is absent                           |
+| `ZEnvironment#prune[R1]`                    | keeps only the services whose types are in `R1`, or subtypes of them, and drops the rest                                                 |
+| `ZEnvironment#unionAll(that)`               | combines two environments like `++`, without pruning `that` first                                                                        |
+| `ZEnvironment#size`, `ZEnvironment#isEmpty` | the number of services, and whether there are none                                                                                       |
+| `ZEnvironment#unsafe.get(tag)`              | looks a service up by its `LightTypeTag`, without a compile-time check; it needs an `Unsafe` value                                       |
 
 `ZEnvironment.Patch` describes a change from one environment to another as a value. ZIO uses it to combine the changes that different fibers make to their environments.
 

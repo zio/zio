@@ -8,7 +8,7 @@ keywords:
   - "Type Alias"
 ---
 
-`RLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Throwable, ROut]`, which represents a layer that requires `RIn` as its input, it may fail with `Throwable` value, or returns `ROut` as its output. It is defined as:
+`RLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Throwable, ROut]`, which represents a layer that requires `RIn` as its input, it may fail with `Throwable` value, or returns `ROut` as its output. Its definition is:
 
 ```scala
 type RLayer[-RIn, +ROut] = ZLayer[RIn, Throwable, ROut]

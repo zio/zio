@@ -8,7 +8,7 @@ keywords:
   - "Type Alias"
 ---
 
-`Layer[+E, +ROut]` is a type alias for `ZLayer[Any, E, ROut]`, which represents a layer that doesn't require any services, it may fail with an error type of `E`, and returns `ROut` as its output. It is defined as:
+`Layer[+E, +ROut]` is a type alias for `ZLayer[Any, E, ROut]`, which represents a layer that doesn't require any services, it may fail with an error type of `E`, and returns `ROut` as its output. Its definition is:
 
 ```scala
 type Layer[+E, +ROut] = ZLayer[Any, E, ROut]

@@ -242,7 +242,7 @@ val extendedLayer: ZLayer[Scope, Throwable, Connection] =
 
 `extendedLayer` has the same `Scope` requirement in `RIn` as `outlivingLayer` earlier in this section, but here it is intentional: calling `ZLayer#extendScope` documents in the code itself that the resource's lifetime is meant to extend beyond the effect the layer is provided to, rather than being an accidental side effect of using `ZLayer.fromZIO` on a resourceful effect.
 
-`ZLayer#extendScope` matters when the layer is provided to an effect that hands the service back to the code around it. In the following example, `ZIO#provideSomeLayer` builds the layer, `ZIO.service` returns the `Database`, and both queries run afterwards. Without `extendScope`, `provideSomeLayer` would close the connection as soon as `ZIO.service` returns, before the queries run. With it, the connection closes once, when `ZIO.scoped` ends:
+`ZLayer#extendScope` matters when the layer is provided to an effect that hands the service back to the code around it. In the following example, `ZIO#provideSomeLayer` builds the layer, `ZIO.service` returns the `Database`, and both queries run afterwards. Without `ZLayer#extendScope`, `ZIO#provideSomeLayer` would close the connection as soon as `ZIO.service` returns, before the queries run. With it, the connection closes once, when `ZIO.scoped` ends:
 
 ```scala mdoc:compile-only
 import zio._
@@ -409,11 +409,11 @@ A few more operators control how two layers are combined:
 | `ZLayer#<*>`                 | combines two layers like `++`, but builds them one after the other                                                                   |
 | `ZLayer#+!+`                 | combines two layers in parallel like `++`, without pruning the right-hand output to its static type, so it needs no `EnvironmentTag` |
 | `ZLayer#zipWithPar(that)(f)` | builds both layers in parallel and merges their output environments with `f`                                                         |
-| `ZLayer#zipWith(that)(f)`    | like `zipWithPar`, but builds the layers one after the other                                                                         |
+| `ZLayer#zipWith(that)(f)`    | like `ZLayer#zipWithPar`, but builds the layers one after the other                                                                         |
 
 Within one build, a layer value that appears several times is built once and shared. [Layers Are Shared by Default](../di/dependency-memoization.md) covers sharing, `ZLayer#fresh` and `ZLayer#memoize`.
 
-## Using a Layer Without `provide`
+## Using a Layer Without `ZIO#provide`
 
 Two more operators use a layer outside `ZIO#provide`. Applying a layer to an effect, as in `layer(effect)`, provides the layer's outputs to that effect and leaves its other requirements in place, like `ZIO#provideSomeLayer`. `ZLayer#toRuntime` builds a layer that needs no input into a scoped `Runtime`, which runs effects that need the layer's services:
 
@@ -459,7 +459,7 @@ val scopedDatabase: ZIO[Scope, Throwable, ZEnvironment[Database]] =
   database.build
 ```
 
-The overload `ZLayer#build(scope)` builds the layer into the given `Scope` and returns a `ZIO[RIn, E, ZEnvironment[ROut]]`. Each call to `build` builds the layer again; nothing is shared between calls.
+The overload `ZLayer#build(scope)` builds the layer into the given `Scope` and returns a `ZIO[RIn, E, ZEnvironment[ROut]]`. Each call to `ZLayer#build` builds the layer again; nothing is shared between calls.
 
 ## Falling Back to an Alternate Layer
 
@@ -484,9 +484,9 @@ Besides `ZLayer#orElse` and `ZLayer#retry`, layers have the error operators we k
 | Operator                                  | What it does                                                                   |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | `ZLayer#catchAll(f)`                      | on a failure `e`, builds the layer `f(e)` instead                              |
-| `ZLayer#catchAllCause(f)`                 | like `catchAll`, with the full `Cause`                                         |
+| `ZLayer#catchAllCause(f)`                 | like `ZLayer#catchAll`, with the full `Cause`                                         |
 | `ZLayer#foldLayer(failure, success)`      | builds `failure(e)` on a failure, or `success(environment)` with the outputs   |
-| `ZLayer#foldCauseLayer(failure, success)` | like `foldLayer`, with the full `Cause`                                        |
+| `ZLayer#foldCauseLayer(failure, success)` | like `ZLayer#foldLayer`, with the full `Cause`                                        |
 | `ZLayer#mapError(f)`                      | changes the error with `f`                                                     |
 | `ZLayer#mapErrorCause(f)`                 | changes the whole `Cause` with `f`                                             |
 | `ZLayer#orDie`, `ZLayer#!`                | turns a `Throwable` failure into a defect, so the error type becomes `Nothing` |

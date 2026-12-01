@@ -8,7 +8,7 @@ keywords:
   - "Type Alias"
 ---
 
-`URLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Nothing, ROut]`, which represents a layer that requires `RIn` as its input, it can't fail, and returns `ROut` as its output. It is defined as:
+`URLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Nothing, ROut]`, which represents a layer that requires `RIn` as its input, it can't fail, and returns `ROut` as its output. Its definition is:
 
 ```scala
 type URLayer[-RIn, +ROut] = ZLayer[RIn, Nothing, ROut]
