@@ -12,7 +12,7 @@ keywords:
   - "Layer Override"
 ---
 
-We can create a [ZIO](../core/zio/zio.md) application by providing a local or a global environment, or a combination:
+We can create a [ZIO](../core/zio/zio.md) application by providing a local or a global environment, or a combination.
 
 ## Global Environment
 
@@ -82,7 +82,7 @@ object MainApp extends ZIOAppDefault {
 
 ```
 
-ZIO Test's [Live service](../test/services/live.md) uses this pattern to provide real environment to a single part of an effect.
+ZIO Test's [Live service](../test/services/live.md) uses the same idea for the built-in services: it runs one part of a test with the live `Clock`, `Console`, `System` and `Random`.
 
 ## See Also
 
