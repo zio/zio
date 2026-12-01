@@ -295,15 +295,18 @@ object MainApp extends ZIOAppDefault {
 
 ## An Example of Updating Hidden Dependencies
 
-One of the use cases of having explicit all dependencies in the final layer is that we can [update](../../reference/di/examples.md#an-example-of-updating-hidden-dependencies) those hidden layers using `ZLayer#update`. In the following example, we are replacing the `InmemoryCache` with another implementation called `PersistentCache`:
+One of the use cases of having all dependencies in the final layer's output is that we can change one of them with [`ZLayer#update`](manual-layer-construction.md#updating-local-dependencies). In the following example, the output `Cache` becomes a `PersistentCache`.
+
+`ZLayer#update` changes only the `Cache` in the final output: `DocumentRepo` and `UserRepo` were built with the in-memory cache and keep it, and `InmemoryCache.layer` is still built. To change the cache that they use, build them from a layer that outputs `PersistentCache`, as in the previous example.
 
 ```scala mdoc:compile-only
 import zio._
 
 object MainApp extends ZIOAppDefault {
 
-  def myApp: ZIO[DocumentRepo & UserRepo, Nothing, Unit] =
+  def myApp: ZIO[Cache & DocumentRepo & UserRepo, Nothing, Unit] =
     for {
+      _ <- ZIO.service[Cache]
       _ <- ZIO.service[UserRepo]
       _ <- ZIO.service[DocumentRepo]
     } yield ()

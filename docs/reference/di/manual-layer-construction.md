@@ -194,9 +194,9 @@ Using these simple operators we can build complex dependency graphs.
 
 ## Updating Local Dependencies
 
-Given a layer, it is possible to update one or more components it provides. We update a dependency in two ways:
+Given a layer, it is possible to change one or more of the services it outputs. We do it in two ways:
 
-1. **Using the `update` Method** — This method allows us to replace one requirement with a different implementation:
+1. **Using the `update` Method** — `ZLayer#update[A]` applies a function to the `A` service in the layer's output:
 
 ```scala mdoc:compile-only
 import zio._
@@ -209,7 +209,7 @@ val updated2 = origin.update[Int](_ + 5)
 val updated3 = origin.update[Double](_ - 0.3)
 ```
 
-Here is an example of updating a config layer:
+Only the output changes: a layer that was built from the old `AppConfig` keeps the old value. Here is an example of updating a config layer, where the output is the only consumer:
 
 ```scala mdoc:compile-only
 import zio._
@@ -243,7 +243,7 @@ object MainApp extends ZIOAppDefault {
 // Application config after the update operation: AppConfig(15)
 ```
 
-2. **Using Horizontal Composition** — Another way to update a requirement is to horizontally compose in a layer that provides the updated service. The resulting composition will replace the old layer with the new one:
+2. **Using Horizontal Composition** — Another way to change a service is to horizontally compose in a layer that outputs the new one. Both layers are still built; for a service both produce, the output keeps the one from the right-hand layer:
 
 ```scala mdoc:compile-only
 import zio._
