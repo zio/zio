@@ -111,12 +111,12 @@ object Cached {
 ```
 
 **Parameters:**
-- `acquire`: A `ZIO` effect that acquires or computes the resource. This effect is executed each time `refresh()` is called.
+- `acquire`: A `ZIO` effect that acquires or computes the resource. It runs once when the `Cached` is created and again on each call to `refresh`.
 
 **Returns:** A scoped effect that produces a `Cached` value.
 
 **Description:**
-The `Cached.manual` constructor creates a cache that stores the result of the `acquire` effect. You must explicitly call `Cached#refresh()` to update the cached value. This is useful when:
+The `Cached.manual` constructor creates a cache that stores the result of the `acquire` effect. The value is acquired when the cache is created; after that, it changes only when we call `Cached#refresh`. When that first acquisition fails, the constructor still succeeds, and `get` fails with the error until a `refresh` succeeds. This is useful when:
 - Refresh timing is event-driven (e.g., triggered by user action)
 - You need fine-grained control over when refreshes happen
 - The refresh pattern is irregular or unpredictable
@@ -232,18 +232,18 @@ trait Cached[Error, Resource] {
 }
 ```
 
-**Returns:** An effect that produces the cached resource, or fails with an error if the initial acquisition failed.
+**Returns:** An effect that produces the cached resource, or fails with the error of the acquisition when no acquisition has succeeded yet.
 
 **Description:**
-The `Cached#get` method returns the most recently cached value. If the cache has never been successfully populated (either because `Cached.manual` hasn't been refreshed yet, or because `Cached.auto` hasn't completed its first refresh), the returned effect fails. After at least one successful refresh, `Cached#get` always returns that cached value immediately, even if subsequent refreshes fail.
+The `Cached#get` method returns the value of the last successful acquisition. The acquisition already runs when the `Cached` is created, so `get` works without calling `refresh` first. It fails only when that first acquisition failed and no `refresh` has succeeded since. After a refresh fails, `get` still returns the value from before that refresh.
 
 **Behavior:**
-- Returns the last successfully cached value
-- Fails if the cache was never successfully populated
+- Returns the value of the last successful acquisition
+- Fails with the acquisition's error only when the first acquisition, at creation, failed and no `refresh` has succeeded since
 - Does not trigger a refresh (see `Cached#refresh` for that)
-- Returns immediately without blocking
+- Does not wait for a refresh in progress: it returns the value from before that refresh
 
-To retrieve the currently cached value after it has been populated:
+To retrieve the cached value right after the cache is created:
 
 ```scala mdoc:compile-only
 import zio._
@@ -253,7 +253,6 @@ object GetExample extends ZIOAppDefault {
     for {
       ref <- Ref.make(100)
       cached <- Cached.manual(ref.get)
-      _ <- cached.refresh
       value <- cached.get
       _ <- ZIO.debug(s"Cached value: $value")
     } yield ()
@@ -275,13 +274,13 @@ trait Cached[Error, Resource] {
 **Returns:** An effect that completes when the refresh is done, or fails if the refresh fails.
 
 **Description:**
-The `Cached#refresh` method explicitly triggers a cache refresh by re-running the `acquire` effect. It blocks until the refresh completes. Unlike automatic refresh, refresh errors prevent the cache from being updated while allowing the previously cached value to remain.
+The `Cached#refresh` method releases the resources of the current value, then runs the `acquire` effect again, and returns when that acquisition has finished. On success, the new value replaces the old one. On failure, `refresh` fails with the error and the cache keeps the previous value, whose resources have already been released. Scheduled refreshes in `auto` caches call the same `refresh`, so they follow the same rules.
 
 **Behavior:**
-- Re-executes the `acquire` effect
+- Releases the resources of the current value, then re-executes the `acquire` effect
 - Updates the cache on success
-- Leaves the cache unchanged on failure
-- Blocks until the refresh completes (uninterruptible during the actual acquisition)
+- Keeps the previous value on failure
+- Returns when the refresh completes; the acquisition runs uninterruptibly
 - In `auto` caches, refreshes also happen automatically according to the schedule
 
 To manually refresh a cache and retrieve the updated value:
@@ -294,7 +293,6 @@ object RefreshExample extends ZIOAppDefault {
     for {
       ref <- Ref.make("data-v1")
       cached <- Cached.manual(ref.get)
-      _ <- cached.refresh
       v1 <- cached.get
       _ <- ZIO.debug(s"First version: $v1")
       _ <- ref.set("data-v2")
@@ -347,7 +345,6 @@ object ScopedCacheExample extends ZIOAppDefault {
   def run = ZIO.scoped {
     for {
       cached <- Cached.manual(ZIO.succeed(42))
-      _ <- cached.refresh
       value <- cached.get
       _ <- ZIO.debug(value)
     } yield ()
@@ -420,7 +417,6 @@ object ResourceCacheExample extends ZIOAppDefault {
   def run = ZIO.scoped {
     for {
       cached <- Cached.auto(acquireConnection, Schedule.spaced(30.seconds))
-      _ <- cached.refresh
       conn <- cached.get
       _ <- ZIO.debug(s"Using connection: ${conn.id}")
     } yield ()
@@ -440,7 +436,6 @@ object CacheWithFallbackExample extends ZIOAppDefault {
     for {
       ref <- Ref.make[Either[String, Int]](Right(1))
       cached <- Cached.auto(ref.get.absolve, Schedule.spaced(5.seconds))
-      _ <- cached.refresh
       value <- cached.get.catchAll(_ => ZIO.succeed(0))
       _ <- ZIO.debug(s"Value (with fallback): $value")
     } yield ()
@@ -460,7 +455,6 @@ object EventDrivenCacheExample extends ZIOAppDefault {
     for {
       ref <- Ref.make("config-v1")
       cached <- Cached.manual(ref.get)
-      _ <- cached.refresh
       v1 <- cached.get
       _ <- ZIO.debug(s"Initial config: $v1")
       _ <- ref.set("config-v2")
