@@ -37,7 +37,7 @@ The three core types interact through a single data flow: constructors create `C
 2. When two sequential effects both fail, their causes are joined with `++`, producing `Cause.Then(left, right)` — a node that preserves temporal ordering.
 3. When two parallel effects both fail, their causes are joined with `&&`, producing `Cause.Both(left, right)` — a node that records concurrent failures without imposing an order.
 4. When a fiber finishes, the runtime wraps the outcome in an `Exit`: either `Exit.Success(value)` for a successful result or `Exit.Failure(cause)` carrying the full `Cause[E]` graph.
-5. Recovery operators such as `ZIO#catchAll` and `ZIO#catchSome` intercept only the typed `E` channel — they match `Cause.Fail` nodes but leave `Cause.Die` and `Cause.Interrupt` untouched.
+5. Recovery operators such as `ZIO#catchAll` and `ZIO#catchSome` work on the typed `E` channel: they run when the cause contains a `Cause.Fail` node. The handler receives the first failure, and any `Cause.Die` or `Cause.Interrupt` nodes in the same cause are discarded. A cause with no `Cause.Fail` node passes through unchanged.
 6. `sandbox` promotes the full `Cause[E]` into the typed error channel, producing `ZIO[R, Cause[E], A]`, so any `catch*` operator can then pattern-match against `Cause.Die`, `Cause.Interrupt`, `Cause.Then`, or `Cause.Both`.
 7. `ZIO#unsandbox` (or the companion-object form `ZIO.unsandbox(v)`) reverts the sandbox, moving `Cause[E]` back out of the typed channel and restoring the effect's original `E` type.
 

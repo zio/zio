@@ -102,7 +102,7 @@ object MainApp extends ZIOAppDefault {
 //	at zio.internal.FiberContext.runUntil(FiberContext.scala:538)"
 ```
 
-Another important note about `ZIO#catchAll` is that this operator only can recover from _failures_. So it can't recover from defects or fiber interruptions.
+`ZIO#catchAll` recovers only from _failures_. When the cause holds no typed failure, only defects or a fiber interruption, the handler does not run and the cause passes through unchanged.
 
 Let's try what happens if we `catchAll` on a dying effect:
 
@@ -140,6 +140,20 @@ object MainApp extends ZIOAppDefault {
 //	at <empty>.MainApp.run(MainApp.scala:8)"
 ```
 
+When the cause holds a typed failure _together with_ a defect or an interruption, `ZIO#catchAll` runs its handler with the first failure, and the defects and interruptions in that cause are discarded. In the following example, the effect fails with `"Oh uh!"` and dies with `Boom!` in the same cause; `ZIO#catchAll` recovers, and the `Boom!` defect is lost:
+
+```scala mdoc:compile-only
+import zio._
+
+val failAndDie: ZIO[Any, String, Int] =
+  ZIO.failCause(Cause.fail("Oh uh!") ++ Cause.die(new RuntimeException("Boom!")))
+
+val recovered: ZIO[Any, Nothing, Int] =
+  failAndDie.catchAll(_ => ZIO.succeed(0)) // succeeds with 0; the defect is gone
+```
+
+To see the defects and interruptions as well as the failures, use [`ZIO#catchAllCause`](#catching-causes), which receives the whole cause.
+
 If we want to catch and recover from only some types of exceptions and effectfully attempt recovery, we can use the `ZIO#catchSome` method:
 
 ```scala mdoc:compile-only
@@ -159,6 +173,8 @@ val data: ZIO[Any, IOException, Array[Byte]] =
       readFile("backup.data")
   }
 ```
+
+Like `ZIO#catchAll`, `ZIO#catchSome` looks at the first failure in the cause. When the partial function matches it, the handler runs and any defects or interruptions in the same cause are discarded; when it does not match, or the cause holds no failure, the whole cause passes through unchanged.
 
 ## Catching Defects
 
