@@ -102,9 +102,10 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 ## Resource Management
 
 - **[Cached](resource/cached.md)** — A container for a possibly resourceful value that is loaded into memory and can be refreshed either manually or automatically according to a schedule.
-- **[Scope](resource/scope.md)** — A scope in which resources can safely be used.
+- **[Scope](resource/scope.md)** — Collects the finalizers of resources and runs them when it is closed.
 - **[ScopedRef](resource/scopedref.md)** — A resourceful mutable reference that automatically manages acquisition and release of scoped resources.
 - **[ZPool](resource/zpool.md)** — An asynchronous and concurrent generalized pool of reusable resources.
+- **[ZKeyedPool](resource/zkeyedpool.md)** — A pool of resources per key, such as one connection pool per host.
 
 ## Streaming
 
