@@ -16,7 +16,7 @@ In the companion object of the `Gen` data type, there are tons of generators for
 
 ## Primitive Types Generators
 
-ZIO Test provides generators for primitive types such as `Gen.int`, `Gen.string`, `Gen.boolean`, `Gen.float`, `Gen.double`, `Gen.bigInt`, `Gen.byte`, `Gen.bigDecimal`, `Gen.long`, `Gen.char`, and `Gen.short`.
+ZIO Test provides generators for primitive types such as `Gen.int`, `Gen.string`, `Gen.boolean`, `Gen.float`, `Gen.double`, `Gen.byte`, `Gen.long`, `Gen.char`, and `Gen.short`. `Gen.float` and `Gen.double` generate values from `0.0` (inclusive) to `1.0` (exclusive). `Gen.bigInt` and `Gen.bigDecimal` have no variant without bounds: they take a minimum and a maximum, `Gen.bigInt(min, max)`.
 
 Let's create an `Int` generator:
 
@@ -65,10 +65,10 @@ Gen.stringN(5)(Gen.alphaChar)
 ```
 
 * `Gen.string1` — A generator of strings of at least one character.
-* `Gen.alphaNumericString` — A generator of alphanumeric characters.
+* `Gen.alphaNumericString` — A generator of alphanumeric strings.
 * `Gen.alphaNumericStringBounded` — A generator of alphanumeric strings whose size falls within the specified bounds.
 * `Gen.iso_8859_1` — A generator of strings that can be encoded in the ISO-8859-1 character set.
-* `Gen.asciiString` — A generator of US-ASCII characters.
+* `Gen.asciiString` — A generator of strings of US-ASCII characters.
 
 ## Generating Fixed Values
 
@@ -90,7 +90,7 @@ Gen.const(true).runCollectN(5)
 
 * `Gen.throwable` — A generator of throwables.
 
-Note that there is an empty generator called `Gen.empty`, which generates no values and returns nothing. We can think of that as a generator of empty stream, `Gen(Stream.empty)`.
+`Gen.empty` is a generator that produces no values, like a generator of an empty stream, `Gen(ZStream.empty)`. `check`, `checkN` and `checkPar` with a generator that produces no values never complete: they log a warning after five seconds, and the test keeps running. `checkAll` with such a generator passes, because it has no values to check. The same happens with a generator that discards all of its values, for example `Gen.int.filter(_ => false)`.
 
 ## Generating from Fixed Values
 
@@ -239,14 +239,14 @@ val gen: Gen[Any, Int] =
 
 ## Uniform and Non-uniform Generators
 
-`Gen.uniform` — A generator of uniformly distributed doubles between [0, 1].
+`Gen.uniform` — A generator of uniformly distributed doubles from `0.0` (inclusive) to `1.0` (exclusive).
 
-`Gen.weighted` — A generator which chooses one of the given generators according to their weights. For example, the following generator will generate 90% true and 10% false values:
+`Gen.weighted` — A generator which chooses one of the given generators according to their weights. For example, the following generator generates `true` about 90% of the time and `false` about 10% of the time:
 
 ```scala mdoc:compile-only
 val trueFalse = Gen.weighted((Gen.const(true), 9), (Gen.const(false), 1))
 trueFalse.runCollectN(10).debug
-// Sample Output: List(false, false, false, false, false, false, false, false, true, false)
+// Sample Output: List(true, true, false, true, false, true, true, true, true, true)
 ```
 
 `Gen.exponential` — A generator of exponentially distributed doubles with mean `1`:
@@ -369,7 +369,7 @@ val causes: Gen[Any, Cause[String]] =
   Gen.causes(Gen.string, Gen.throwable)
 ```
 
-Chained effects (`Gen.chained`, `Gen.chainedN`): A generator of effects that are the result of chaining the specified effect with itself a random number of times.
+Chained effects (`Gen.chained`, `Gen.chainedN`): `Gen.chainedN(n)(gen)` generates one effect of `gen` when `n` is 1 or more, so it does not chain several effects, and it dies with an `UnsupportedOperationException` when `n` is 0 or negative. `Gen.chained(gen)` takes `n` from `Gen.small`, which can be 0.
 
 Let's see some example of chained ZIO effects:
 
@@ -389,14 +389,14 @@ val chainedN: Gen[Any, ZIO[Any, Nothing, Int]] =
   Gen.chainedN(5)(Gen.successes(Gen.int))
 ```
 
-Concurrent effects (`Gen.concurrent`): A generator of effects that are the result of applying concurrency combinators to the specified effect that are guaranteed not to change its value.
+Concurrent effects (`Gen.concurrent`): A generator of the specified effect raced with `ZIO.never`. When the effect succeeds, the generated effect has the same result. When the effect fails or dies, the generated effect never completes.
 
 ```scala mdoc:compile-only
 val random  : Gen[Any, UIO[Int]] = Gen.successes(Gen.int).flatMap(Gen.concurrent)
 val constant: Gen[Any, UIO[Int]]    = Gen.concurrent(ZIO.succeed(3))
 ```
 
-Parallel effects (`Gen.parallel`): A generator of effects that are the result of applying parallelism combinators to the specified effect that are guaranteed not to change its value.
+Parallel effects (`Gen.parallel`): A generator of the specified effect run in parallel with an effect that succeeds with `()`. The generated effect keeps the result of the specified effect, including its failure.
 
 ```scala mdoc:compile-only
 val random: Gen[Any, UIO[String]] =
@@ -445,7 +445,7 @@ val char: Gen[Any, Either[Char, Char]] =
   Gen.either(Gen.numericChar, Gen.alphaChar)
 ```
 
-`Gen.collectAll` — Composes the specified generators to create a _cartesian product of elements_ with the specified function:
+`Gen.collectAll` — Composes the specified generators into a generator of lists, with one value from each generator, in order. For deterministic generators, the result is the _cartesian product_ of their values:
 
 ```scala mdoc:compile-only
 val gen: ZIO[Any, Nothing, List[List[Int]]] =
@@ -487,10 +487,10 @@ val gen: ZIO[Any, Nothing, List[Int]] =
 Sized.withSize(5)(
   Gen.sized(Gen.int(0, _)).runCollectN(10)
 ).debug
-// Sample Output: List(5, 4, 1, 2, 0, 4, 2, 0, 1, 2)
+// Sample Output: List(4, 3, 0, 0, 5, 3, 0, 5, 4, 0)
 ```
 
-`Gen.size` — A generator which accesses the _size_ from the environment and generates that:
+`Gen.size` — A generator of the current size of the `Sized` service, which is 100 by default:
 
 ```scala mdoc:compile-only
 Sized.withSize(100)(
@@ -499,31 +499,31 @@ Sized.withSize(100)(
 // Output: List(100, 100, 100, 100, 100)
 ```
 
-There are also three sized generators, named _small_, _medium_ and _large_, that use an exponential distribution of size values:
+There are also three sized generators, named _small_, _medium_ and _large_. Each draws a size between `min` (0 by default) and the current size, and passes it to a function that creates a generator. `Gen.small` and `Gen.medium` draw the size from an exponential distribution and `Gen.large` from a uniform distribution. With the default size of 100, the mean sizes are about 4, 10 and 50. The collection generators, such as `Gen.listOf`, and `Gen.string` use `Gen.small`:
 
-`Gen.small` — The values generated will be strongly concentrated towards the lower end of the range but a few larger values will still be generated:
+`Gen.small` — The sizes are strongly concentrated towards the lower end of the range, but a few larger sizes are generated as well:
 
 ```scala mdoc:compile-only
 Sized.withSize(1000)(
   Gen.small(Gen.const(_)).runCollectN(10)
 ).debug
-// Output: List(6, 39, 73, 3, 57, 51, 40, 12, 110, 46)
+// Sample Output: List(6, 7, 20, 9, 11, 102, 4, 4, 19, 107)
 ```
 
-`Gen.medium` — The majority of sizes will be towards the lower end of the range but some larger sizes will be generated as well:
+`Gen.medium` — Most sizes are towards the lower end of the range, but some larger sizes are generated as well:
 
 ```scala mdoc:compile-only
 Sized.withSize(1000)(
   Gen.medium(Gen.const(_)).runCollectN(10)
 ).debug
-// Output: List(93, 42, 58, 228, 42, 5, 12, 214, 106, 79)
+// Sample Output: List(6, 11, 71, 72, 1, 141, 36, 79, 1, 35)
 ```
 
-`Gen.large` — Uses a uniform distribution of size values. A large number of larger sizes will be generated:
+`Gen.large` — Every size in the range has the same probability, so many larger sizes are generated:
 
 ```scala mdoc:compile-only
 Sized.withSize(1000)(
   Gen.large(Gen.const(_)).runCollectN(10)
 ).debug
-// Output: List(797, 218, 596, 278, 301, 779, 165, 486, 695, 788)
+// Sample Output: List(467, 803, 54, 75, 474, 972, 903, 310, 268, 107)
 ```

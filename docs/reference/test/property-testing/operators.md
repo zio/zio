@@ -47,6 +47,8 @@ Gen.int(-10, +10).filter(_ % 2 == 0).runCollectN(5)
 Using `filter` can reduce test performance, especially if many values must be discarded. It is recommended to use combinators such as `map` and `flatMap` to create generators of the desired values instead:
 
 ```scala mdoc:compile-only
-Gen.int(-10, +10).map(_ * 2).runCollectN(5)
-// Sample Output: List(2, 6, -6, 20, -14)
+Gen.int(-5, 5).map(_ * 2).runCollectN(5)
+// Sample Output: List(-6, 10, -8, -8, 4)
 ```
+
+The generator above produces the same even numbers, from `-10` to `10`, as the `filter` example, without discarding any value.

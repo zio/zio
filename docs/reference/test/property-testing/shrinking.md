@@ -7,7 +7,7 @@ In Property-Based Testing, we specify certain properties of a program, then we a
 
 Shrinking is a mechanism that tries to find the smallest counterexample, which is the root cause of the test failure. So it helps a developer to find out why the test is failing.
 
-Finding the smallest failing case is somehow cumbersome and requires many attempts. As a developer, we do not need to do shrinking ourselves. All generators in ZIO Test have built-in shrinkers, so when we test properties, in case of test failures, the ZIO Test attempts to reduce the counterexamples forward their own zero points.
+Finding the smallest failing case is somehow cumbersome and requires many attempts. As a developer, we do not need to do shrinking ourselves. Most generators in ZIO Test have built-in shrinkers, so when we test properties, in case of test failures, the ZIO Test attempts to reduce the counterexamples toward a simpler value. Each generator documents its own target: `Gen.int` shrinks toward `0`, `Gen.int(min, max)` toward `min`, `Gen.alphaChar` toward `'A'`, and `Gen.elements` and `Gen.oneOf` toward the first value. The generators `Gen.const`, `Gen.fromIterable` (without a shrinker), `Gen.fromZIO`, `Gen.fromRandom` and `Gen.uuid` do not shrink.
 
 Let's write a `reverse` function with an incorrect implementation:
 
