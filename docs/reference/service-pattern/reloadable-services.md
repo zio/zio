@@ -106,7 +106,7 @@ val app: ZIO[Reloadable[Counter], Nothing, Unit] =
   } yield ()
 ```
 
-2. **`Reloadable#reload`**— This operation involves acquiring a new service and releasing the old one, thereby enabling the reloading of the service:
+2. **`Reloadable#reload`**— This operation releases the current service and its resources, then builds a new service from the layer:
 
 ```scala mdoc:compile-only
 import zio._
@@ -231,7 +231,7 @@ Released counter bc66ba00-0b50-4e6e-9f60-c38b6e140a82
 
 Observing the behavior, we notice that the service undergoes reloading, causing the counter to reset and begin incrementing from zero once more.
 
-2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule/index.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule. Additionally, there is another constructor called `Reloadable.autoFromConfig` which can be used to extract the schedule from the ZIO environment.
+2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule. Additionally, there is another constructor called `Reloadable.autoFromConfig` which can be used to extract the schedule from the ZIO environment.
 
 Let's change the previous example to reload the Counter service automatically every 5 second. First we need to create auto reloadable service:
 
@@ -292,11 +292,11 @@ Please note that in the previous example, there was no need for manual service r
 To address this issue, the `ServiceReloader` has been developed as a solution. It is part of the `zio-macros` package. To utilize it, we need to include the following line in our `build.sbt` file:
 
 ```scala
-// ZIO macros, which include the ServiceReloader (ZIO 1.x)
-libraryDependencies += "dev.zio" %% "zio-macros" % "<version>"
+// zio-macros contains ServiceReloader and ZLayer#reloadable
+libraryDependencies += "dev.zio" %% "zio-macros" % "@VERSION@"
 ```
 
-The `ServiceReloader` serves as a registry for services, enabling dynamic reloading of services. By applying the `reloadable` operator on `ZLayer`, we can create a reloadable version of our service. Subsequently, we can simply invoke `ServiceLoader.reload` to initiate the reloading of the service. Let's explore the definition of the ServiceLoader trait:
+The `ServiceReloader` serves as a registry for services, enabling dynamic reloading of services. By applying the `reloadable` operator on `ZLayer`, we can create a reloadable version of our service. Then we call `ServiceReloader.reload` to reload the service. Here is the `ServiceReloader` trait:
 
 ```scala
 trait ServiceReloader {
