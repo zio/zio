@@ -87,7 +87,7 @@ The diagram below maps this data flow from construction through composition, fib
 - `Cause[E]` is the runtime representation of all three error channels; the type parameter `E` covers only the typed-failure dimension, while `Cause.Die` and `Cause.Interrupt` nodes are always untyped.
 - `Exit[E, A]` is a sealed subtype of `ZIO[Any, E, A]` — an `Exit` value can be used anywhere a `ZIO` is expected without explicit lifting.
 - `Exit.Failure(cause)` wraps the full `Cause[E]` graph; `Exit.Success(a)` carries the result value of a successfully completed fiber.
-- `Cause.Then` preserves temporal ordering (sequential failures); `Cause.Both` preserves concurrency (parallel failures); `Cause.Stackless` suppresses stack-trace rendering for its sub-cause.
+- `Cause.Then` preserves temporal ordering (sequential failures); `Cause.Both` preserves concurrency (parallel failures); `Cause.Stackless(cause, stackless)` controls how much of the JVM stack trace `prettyPrint` shows: `Cause.stackless` wraps a cause with the flag set to `true`, which leaves out the JVM stack frames and keeps only the ZIO traces, and `Cause.stack` sets it to `false`, which shows them.
 - `foldCauseZIO` is the primitive from which all other `catch*` and `fold*` operators are derived; every other recovery combinator calls it internally.
 
 To see these types working together, consider the sandbox/unsandbox pattern — the standard approach when you need to recover from a defect or inspect the full `Cause` structure:
