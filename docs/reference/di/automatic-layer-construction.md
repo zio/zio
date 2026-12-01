@@ -185,6 +185,39 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
+```scala mdoc:invisible:reset
+import zio._
+import java.io.IOException
+```
+
+```scala mdoc:invisible:nest
+trait Cake
+object Cake {
+  val live: ZLayer[Chocolate & Flour, Nothing, Cake] =
+    ZLayer.fromFunction((_: Chocolate, _: Flour) => new Cake {})
+}
+
+trait Spoon
+object Spoon {
+  val live: ULayer[Spoon] = ZLayer.succeed(new Spoon {})
+}
+
+trait Chocolate
+object Chocolate {
+  val live: ZLayer[Spoon, Nothing, Chocolate] =
+    ZLayer.service[Spoon].project(_ => new Chocolate {})
+}
+
+trait Flour
+object Flour {
+  val live: ZLayer[Spoon, Nothing, Flour] =
+    ZLayer.service[Spoon].project(_ => new Flour {})
+}
+
+val myApp: ZIO[Cake, IOException, Unit] =
+  ZIO.service[Cake].unit
+```
+
 ## Compile-Time Errors and Warnings
 
 `ZIO#provide`, `ZIO#provideSome` and `ZLayer.make` check the layers when the program is compiled. Each problem has its own message.
@@ -306,6 +339,30 @@ The layers a program provides only for their side effects are never reported as 
 ### Layers Passed as Calls to Methods With By-Name Parameters (Scala 2)
 
 On Scala 2, a layer argument that is a call to a method with by-name parameters, such as `logged(Spoon.live)` for `def logged(l: => ULayer[Spoon]): ULayer[Spoon]`, is rejected with a compile error that shows two rewrites. We can assign the result of the call to a `val` and pass the `val`, or change the by-name parameter to a function parameter (`l: () => ULayer[Spoon]`). Scala 3 has no such restriction.
+
+## Layers That Run Only for Their Side Effects
+
+Some layers exist only for their side effects, for example installing a logger or starting a background job. No other layer requires their output, so the macro would report them as unused. A layer whose output is `Unit` is different: it is always built and never reported as unused. `ZLayer#unit` turns any layer into such a layer, so to run a layer only for its side effects we pass `layer.unit` to `provide`:
+
+```scala mdoc:compile-only
+import zio._
+
+trait Metrics
+
+object Metrics {
+  val live: ZLayer[Any, Nothing, Metrics] =
+    ZLayer.fromZIO(ZIO.debug("Starting the metrics reporter").as(new Metrics {}))
+}
+
+val app: ZIO[Cake, Nothing, Unit] =
+  ZIO.service[Cake].unit.provide(
+    Cake.live,
+    Chocolate.live,
+    Flour.live,
+    Spoon.live,
+    Metrics.live.unit
+  )
+```
 
 ## Automatically Assembling Layers
 
