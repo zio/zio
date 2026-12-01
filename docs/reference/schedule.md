@@ -2174,3 +2174,28 @@ val viaSchedule: UIO[Int] =
 - **Metrics** — `PollingMetric#launch` polls a metric on a schedule in a background fiber.
 - **Tests** — `TestAspect.repeat` and `TestAspect.retry` repeat or retry a test with a schedule. See [Repeat and Retry](test/aspects/repeat-and-retry.md).
 
+## Testing Schedules
+
+`Schedule#run` (see [Inspecting and Simulating](#inspecting-and-simulating)) checks a schedule's outputs without an effect. To check an effect that repeats or retries on a schedule, run it under ZIO Test's `TestClock`: the sleeps between runs wait for the test clock, so `TestClock.adjust` moves the loop forward without waiting in real time. Fork the effect first, then adjust the clock:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+object PollingSpec extends ZIOSpecDefault {
+  def spec = test("polls four times, one second apart") {
+    for {
+      polls <- Ref.make(0)
+      fiber <- polls.update(_ + 1).repeat(Schedule.spaced(1.second) && Schedule.recurs(3)).fork
+      _     <- TestClock.adjust(2.seconds)
+      mid   <- polls.get // the first run, then one run per second: 3 runs after 2 seconds
+      _     <- TestClock.adjust(1.second)
+      _     <- fiber.join
+      total <- polls.get
+    } yield assertTrue(mid == 3, total == 4)
+  }
+}
+```
+
+See [TestClock](test/services/clock.md) for the rest of the test clock API.
+
