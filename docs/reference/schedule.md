@@ -1781,7 +1781,7 @@ object Schedule {
 
 #### `Decision.Done`
 
-`Done` instructs the runtime to stop the repeat or retry loop immediately, returning the most recent output as the result of the overall operation.
+`Done` stops the loop immediately. `ZIO#repeat` and `ZIO#schedule` return the most recent output; `ZIO#retry` fails with the last error; `ZIO#retryOrElse` passes the last error and the most recent output to its `orElse` function.
 
 We can pattern-match on a `Decision` to implement custom logic:
 
@@ -1881,7 +1881,7 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. The `intersectWith` and `unionWith` instance methods on `Schedule` delegate directly to these operators.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
 
 ### `Driver`
 
@@ -1901,7 +1901,7 @@ object Schedule {
 Each field serves a distinct role:
 
 - `next(in)` — advance the schedule by one step for the given input. Fails with `None` (type `None.type`) when the schedule is done.
-- `last` — retrieve the most recent output produced by `next`. Fails with `NoSuchElementException` only if `next` has never been called — once `next` has been called at least once, `last` succeeds regardless of whether that call continued or hit `Done`.
+- `last` — retrieve the most recent output produced by `next`. Fails with `NoSuchElementException` before the first `next` and after `reset`; otherwise it succeeds, whether the latest `next` continued or hit `Done`.
 - `reset` — return the schedule to its `initial` state, discarding all accumulated state.
 - `state` — read the current internal state as a `UIO[State]` without advancing the schedule.
 
