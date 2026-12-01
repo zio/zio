@@ -68,8 +68,12 @@ Now let's look at each of these methods.
 With `ZLayer.succeed` we can construct a `ZLayer` from a value. It returns a `ULayer[A]` value, which represents a layer of an application that has a service of type `A`:
 
 ```scala
-def succeed[A: Tag](a: A): ULayer[A]
+object ZLayer {
+  def succeed[A: Tag](a: => A): ULayer[A]
+}
 ```
+
+The value is a by-name parameter: it is evaluated each time the layer is built, so two `ZIO#provide` calls with the same `ZLayer.succeed(new Counter)` layer get two different counters.
 
 Using `ZLayer.succeed` we can create a layer containing _simple value_ or a _service_:
 
@@ -346,7 +350,7 @@ Simple layers can be derived using `ZLayer.derive`. See [Automatic ZLayer Deriva
 
 ## Converting a Layer to a Scoped Value
 
-Every `ZLayer` can be converted to a scoped `ZIO` by using `ZLayer.build`:
+Every `ZLayer` can be converted to a scoped `ZIO` by using `ZLayer#build`. The layer's resources are released when the `Scope` of the resulting effect closes:
 
 ```scala mdoc:compile-only
 import zio._
@@ -372,9 +376,11 @@ val scopedDatabase: ZIO[Scope, Throwable, ZEnvironment[Database]] =
   database.build
 ```
 
+The overload `ZLayer#build(scope)` builds the layer into the given `Scope` and returns a `ZIO[RIn, E, ZEnvironment[ROut]]`. Each call to `build` builds the layer again; nothing is shared between calls.
+
 ## Falling Back to an Alternate Layer
 
-If a layer fails, we can provide an alternative layer by using `ZLayer#orElse` so it will fall back to the second layer:
+If a layer fails with an error of type `E`, `ZLayer#orElse` builds the alternative layer instead. Defects are not caught: when the first layer dies, the resulting layer dies too:
 
 ```scala mdoc:compile-only
 import zio._
@@ -478,3 +484,5 @@ val res: ZLayer[Any, Throwable, AppConfig] =
     .tap(cnf => ZIO.debug(s"layer acquisition succeeded with $cnf"))
     .tapError(err => ZIO.debug(s"error occurred during reading the config $err"))
 ```
+
+`ZLayer#tapError` runs only for failures of type `E`; use `ZLayer#tapErrorCause` to also see defects. If the effect passed to `ZLayer#tap` fails, the layer fails with that error.
