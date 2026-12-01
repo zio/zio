@@ -47,7 +47,7 @@ val application: ZLayer[Any, Nothing, UserRepository] =
   ZLayer.make[UserRepository](UserRepository.live, Database.live, ConnectionPool.live, Config.live)
 ```
 
-`ZLayer.make` figures out that `UserRepository` needs `Database`, `Database` needs `ConnectionPool`, and `ConnectionPool` needs `Config`, and assembles `>>>` and `>+>` chains for you. For the full construction API, including partial and automatic wiring, refer to the [Dependency Injection In ZIO](../di/index.md) section.
+`ZLayer.make` figures out that `UserRepository` needs `Database`, `Database` needs `ConnectionPool`, and `ConnectionPool` needs `Config`, and assembles the `++` and `>>>` compositions for you. For the full construction API, including partial and automatic wiring, refer to the [Dependency Injection In ZIO](../di/index.md) section.
 
 ## Streaming Architecture
 

@@ -47,9 +47,9 @@ Let's see how we can provide a solution to these problems. In the following sect
 
 ## Step 1: Inversion of Control
 
-On solution to the first problem is inverting the control to the user of the `Editor` service, which is called _Inversion of Control_.
+One solution to the first problem is inverting the control to the user of the `Editor` service, which is called _Inversion of Control_.
 
-Now lets instead of instantiating the dependencies inside the `Editor` service, create them outside the `Editor` service and pass them to the `Editor` service:
+Now, let's instead of instantiating the dependencies inside the `Editor` service, create them outside the `Editor` service and pass them to the `Editor` service:
 
 ```scala mdoc:silent
 class Editor(formatter: Formatter, compiler: Compiler) {
@@ -102,7 +102,7 @@ class EditorLive(formatter: Formatter, compiler: Compiler) extends Editor {
 
 val formatter = new ScalaFormatter() // Creating Formatter
 val compiler  = new ScalaCompiler()  // Creating Compiler
-val editor    = new EditorLive(formatter, compiler) // Assembling formatter and compiler into CodeEditor
+val editor    = new EditorLive(formatter, compiler) // Assembling formatter and compiler into an Editor
 
 editor.formatAndCompile("println(\"Hello, world!\")")
 ```
@@ -122,7 +122,7 @@ class MockCompiler extends Compiler {
 
 val formatter = new MockFormatter() // Creating mock formatter
 val compiler  = new MockCompiler()  // Creating mock compiler
-val editor    = new EditorLive(formatter, compiler) // Assembling formatter and compiler into CodeEditor
+val editor    = new EditorLive(formatter, compiler) // Assembling formatter and compiler into an Editor
 
 import zio.test._
 
@@ -150,7 +150,7 @@ val myEditor       = // Assembling Formatter and Compiler into an Editor
 val environment = ZEnvironment[Formatter, Compiler, Editor](scalaFormatter, scalaCompiler, myEditor)
 // Map(
 //  Formatter -> scalaFormatter,
-//  Compiler  -> scalaCompiler
+//  Compiler  -> scalaCompiler,
 //  Editor    -> myEditor
 //)
 ```
@@ -327,13 +327,13 @@ val workflow: ZIO[Compiler with Formatter, Nothing, String] =
    f  <- ZIO.service[Formatter] 
    r1 <- f.format("println(\"Hello, world!\")")
    c  <- ZIO.service[Compiler]
-   r1 <- c.compile(r1)
- } yield r1
+   r2 <- c.compile(r1)
+ } yield r2
 ```
 
 This is a much better solution. We just declare that we need the `Compiler` and the `Formatter` services using `ZIO.service` and then we compose pieces of our program to create the final application. The final workflow has all requirements in its type signature. For example, the `ZIO[Compiler with Formatter, Nothing, String]` type says that I need the `Compiler` and the `Formatter` services to produce the final result as a `String`.
 
-Finally, we can provide all the dependencies through the `ZIO#provideEnvironment` method:
+Finally, we can provide all the dependencies with `ZIO#provideLayer`:
 
 ```scala mdoc:compile-only
 workflow.provideLayer(ScalaCompiler.layer ++ ScalaFormatter.layer)
