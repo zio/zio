@@ -75,9 +75,13 @@ It is similar to the `ZIO#zip` operator, it sequentially zips two ZIO effects to
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  def validate[R1 <: R, E1 >: E, B](that: => ZIO[R1, E1, B]): ZIO[R1, E1, (A, B)]
+  def validate[R1 <: R, E1 >: E, B](that: => ZIO[R1, E1, B])(implicit
+    zippable: Zippable[A, B]
+  ): ZIO[R1, E1, zippable.Out]
 }
 ```
+
+Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`. `ZIO#validatePar` does not flatten: it returns `(A, B)`, so chained calls give nested tuples.
 
 If any of effecful operations doesn't fail, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until reach the final effect while combining:
 
