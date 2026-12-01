@@ -49,7 +49,7 @@ at zio.internal.FiberContext.run(FiberContext.scala:111)
 at zio.Runtime.unsafeRunWithRefs(Runtime.scala:400)
   ...
 **** WARNING ****
-Catastrophic error encountered. Application not safely interrupted. Resources may be leaked. Check the logs for more details and consider overriding `Runtime.reportFatal` to capture context.
+Catastrophic error encountered. Application not safely interrupted. Resources may be leaked. Check the logs for more details and consider providing `Runtime.setReportFatal` to capture context.
 ```
 
 Note that we can change the default way to report fatal errors using the `Runtime.setReportFatal` layer.
