@@ -347,6 +347,56 @@ object MainApp extends ZIOAppDefault {
 
 Simple layers can be derived using `ZLayer.derive`. See [Automatic ZLayer Derivation](./automatic-zlayer-derivation.md).
 
+### More Constructors
+
+Besides the four main ways, `ZLayer` has constructors for less common cases:
+
+| Constructor                                 | Builds a layer that                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `ZLayer.service[A]`                         | requires `A` and outputs the same `A`                                                |
+| `ZLayer.environment[A]`                     | requires `A` and outputs the `ZEnvironment[A]` it receives                           |
+| `ZLayer.succeedEnvironment(environment)`    | outputs every service of a `ZEnvironment` value                                      |
+| `ZLayer.fromZIOEnvironment(zio)`            | runs an effect that returns a `ZEnvironment` and outputs its services                |
+| `ZLayer.scopedEnvironment(zio)`             | runs a scoped effect that returns a `ZEnvironment` and outputs its services          |
+| `ZLayer.fail(e)`, `ZLayer.failCause(cause)` | fails with the error `e` or the cause `cause`                                        |
+| `ZLayer.die(t)`                             | dies with the throwable `t`                                                          |
+| `ZLayer.empty`                              | outputs no services                                                                  |
+| `ZLayer.unit`                               | outputs `Unit`                                                                       |
+| `ZLayer.collectAll(layers)`                 | builds a collection of layers in parallel and outputs the results in the same order  |
+| `ZLayer.foreach(in)(f)`                     | builds `f(a)` for each element in parallel and outputs the results in the same order |
+| `ZLayer.suspend(layer)`                     | constructs `layer` lazily, for layers that refer to themselves                       |
+| `ZLayer.debug(value)`                       | prints `value` when it is built and outputs `Unit`                                   |
+
+`ZLayer.scopedEnvironment` is useful when one resource provides several services. In the following example, one connection is both the `Reader` and the `Writer`, and it is closed once, when the layer is released:
+
+```scala mdoc:compile-only
+import zio._
+
+trait Reader
+trait Writer
+
+final class Connection extends Reader with Writer {
+  def close: UIO[Unit] = ZIO.unit
+}
+
+val readerAndWriter: ZLayer[Any, Nothing, Reader & Writer] =
+  ZLayer.scopedEnvironment {
+    ZIO
+      .acquireRelease(ZIO.succeed(new Connection))(_.close)
+      .map(connection => ZEnvironment[Reader, Writer](connection, connection))
+  }
+```
+
+`ZLayer.foreach` builds one layer per element. To build one `Shard` service per shard id, in parallel:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class Shard(id: Int)
+
+val shards: ZLayer[Any, Nothing, List[Shard]] =
+  ZLayer.foreach(List(1, 2, 3))(id => ZLayer.succeed(Shard(id)))
+```
 
 ## Converting a Layer to a Scoped Value
 
