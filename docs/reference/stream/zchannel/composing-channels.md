@@ -71,7 +71,7 @@ object MainApp extends ZIOAppDefault {
 
 ## Replicator Channel
 
-In this example, we are going to create a channel that replicates any input values to the output port.
+In this example, we are going to create a channel that writes each input value twice to the output port:
 
 ```scala mdoc:compile-only
 import zio._
@@ -92,7 +92,7 @@ object MainApp extends ZIOAppDefault {
 
 ## Counter Channel
 
-We can also use `Ref` to create a channel with an updatable state. For example, we can create a channel that keeps track number of all the values that it has read and finally returns it as the done value:
+We can keep state by passing it through recursive calls. For example, we can create a channel that counts the values it has read and finally returns the count as its done value:
 
 ```scala mdoc:compile-only
 import zio._
@@ -114,7 +114,7 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// (Chunk(1,2,3,4,5), 5)
+// (Chunk(1,2,3,4,5),5)
 ```
 
 ## Dedupe Channel
@@ -154,9 +154,7 @@ object MainApp extends ZIOAppDefault {
 
 ## Buffered Channel
 
-With help of `ZChannel.buffer` or `ZChannel.bufferChunk`, we can create a channel backed by a buffer.
-- If the buffer is full, the channel puts the values in the buffer to the output port.
-- If the buffer is empty, the channel reads the value from the input port and puts it in the output port.
+`ZChannel.buffer(empty, isEmpty, ref)` keeps one pending value in `ref`. If `ref` holds a non-empty value (one for which `isEmpty` returns `false`), the channel first writes it and resets `ref` to `empty`; otherwise it reads from its input and writes each element through unchanged. `ZChannel.bufferChunk(ref)` does the same with `Chunk.empty` as the empty value.
 
 Assume we have a channel written as follows:
 
@@ -183,9 +181,9 @@ If the buffer is empty (zero value), the `buffered` channel passes the `1` to th
 // Output: (Chunk(1),())
 ```
 
-If the buffer is full, the channel puts the value from the buffer to the output port:
+If the buffer holds a non-empty value, the channel writes that value first and then passes the `1` through:
 
 ```scala mdoc:compile-only
-(ZChannel.write(1) >>> buffered(0)).runCollect.debug
+(ZChannel.write(1) >>> buffered(2)).runCollect.debug
 // Output: (Chunk(2,1),())
 ```
