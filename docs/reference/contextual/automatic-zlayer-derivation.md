@@ -116,9 +116,7 @@ use your IDE's autocomplete feature to insert the inferred type.
 
 ## Attaching Scoped Resources
 
-For services requiring resource management, `ZLayer.derive` offers built-in support for scoped values. When a service
-`A` implements the `ZLayer.Derive.Scoped[-R, +E]` trait, `ZLayer.derive[A]` automatically recognizes it. As a result,
-the `scoped` effect is executed during the layer's construction and finalization phases.
+For services requiring resource management, `ZLayer.derive` offers built-in support for scoped values. When a service `A` implements the `ZLayer.Derive.Scoped[-R, +E]` trait, `ZLayer.derive[A]` automatically recognizes it. The derived layer runs `scoped` once, right after it constructs the service, and the finalizers that `scoped` adds run when the layer is released. The `R` and `E` of `Scoped[R, E]` become part of the derived layer's input and error types.
 
 The 'resource' might be a background task, a lock file, or etc., that can be managed by [`Scope`](../resource/scope.md).
 
@@ -176,6 +174,8 @@ object ASingletonService {
   val layer: ZLayer[String, Throwable, ASingletonService] = ZLayer.derive[ASingletonService]
 }
 ```
+
+If `acquire` fails, building the layer fails and `release` does not run.
 
 ### Caveat: Manual layers do not respect `ZLayer.Derive.Scoped` and `ZLayer.Derive.AcquireRelease`
 
