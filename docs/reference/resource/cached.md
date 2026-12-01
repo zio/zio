@@ -37,7 +37,7 @@ This approach has problems:
 `Cached` solves these problems by:
 - Providing two simple refresh strategies: **manual** (you control when to refresh) and **automatic** (scheduled by a `Schedule`)
 - Keeping the previous value when a refresh fails, so `get` keeps returning it (graceful degradation)
-- Properly managing the lifetime of cached resources using ZIO's resource system
+- Tying the lifetime of cached resources to a `Scope`
 - Supporting both simple values and complex resourceful effects
 
 ## Quick Showcase
@@ -427,28 +427,48 @@ Here are some practical examples of using `Cached` for common scenarios:
 
 ### Caching with Resource Acquisition
 
-For resources that require explicit cleanup:
+The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. Its release runs at a different time for the first value than for the values that `refresh` acquires:
+
+- The resources of the value acquired when the cache is created are released at the next refresh.
+- The resources of every value acquired by `refresh`, including scheduled refreshes in `auto` caches, stay acquired until the `Scope` in which the `Cached` was created closes, even after a later refresh has replaced the value.
 
 ```scala mdoc:compile-only
 import zio._
 
 object ResourceCacheExample extends ZIOAppDefault {
-  case class Connection(id: String)
-  
-  def acquireConnection: ZIO[Scope, Nothing, Connection] =
+  final case class Connection(id: Int)
+
+  def acquireConnection(ids: Ref[Int]): ZIO[Scope, Nothing, Connection] =
     ZIO.acquireRelease(
-      ZIO.debug("Acquiring connection").as(Connection("db-1"))
-    )(_ => ZIO.debug("Closing connection"))
-  
+      ids.updateAndGet(_ + 1).map(Connection(_)).tap(c => ZIO.debug(s"Opening connection ${c.id}"))
+    )(c => ZIO.debug(s"Closing connection ${c.id}"))
+
   def run = ZIO.scoped {
     for {
-      cached <- Cached.auto(acquireConnection, Schedule.spaced(30.seconds))
-      conn <- cached.get
-      _ <- ZIO.debug(s"Using connection: ${conn.id}")
+      ids    <- Ref.make(0)
+      cached <- Cached.manual(acquireConnection(ids))
+      _      <- cached.refresh
+      _      <- cached.refresh
+      conn   <- cached.get
+      _      <- ZIO.debug(s"Using connection ${conn.id}")
     } yield ()
   }
 }
 ```
+
+The output:
+
+```
+Opening connection 1
+Closing connection 1
+Opening connection 2
+Opening connection 3
+Using connection 3
+Closing connection 3
+Closing connection 2
+```
+
+Connection 2 stays open after the second refresh has replaced it, until the scope closes. With `Cached.auto`, each scheduled refresh of such a resource keeps one more value acquired until the scope closes. When the previous value must be released at every refresh, a [`ScopedRef`](scopedref.md) updated with `set` releases the old resources before it acquires the new ones.
 
 ### Caching with Fallback
 
