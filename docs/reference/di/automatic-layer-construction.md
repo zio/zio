@@ -221,6 +221,10 @@ val app: ZIO[Any, Nothing, Cake] =
 
 If two different services need two different implementations of the same type, we cannot pass both layers to `provide`. We compose these parts by hand instead, as in [An Example of Providing Different Implementations of the Same Service](examples.md#an-example-of-providing-different-implementations-of-the-same-service).
 
+### Subtype Matching
+
+The macro matches each required type with a layer whose output is that type or a subtype of it. A layer of type `ULayer[Chocolate]` satisfies a requirement for `Chocolate`, and so does a layer of type `ULayer[DarkChocolate]` when `DarkChocolate` extends `Chocolate`. If two provided layers match the same required type, the macro reports them as ambiguous.
+
 ### Circular Dependencies
 
 If a layer requires another layer that in turn requires the first one, the macro reports a compile error that shows the cycle:

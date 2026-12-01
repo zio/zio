@@ -326,6 +326,8 @@ object CLive {
 }
 ```
 
+`ZIO#provide` matches each required type with a layer whose output is that type or a subtype of it, so `ALive.layer` satisfies `A` and `CLive.layer` satisfies `C`. If two layers match the same type, it reports them as ambiguous.
+
 Finally, it is time to write our application logic in terms of our services.  We use `ZIO.service` once more in our main application to actually access the service that contains our main application logic and call it:
 
 ```scala mdoc:silent
