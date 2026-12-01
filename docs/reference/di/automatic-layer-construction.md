@@ -5,7 +5,7 @@ title: "Automatic Layer Construction"
 
 ZIO also has an automatic layer construction facility, which takes care of building dependency graphs from the individual layers and building blocks. So instead of manually composing layers together to build the final layer, we can only provide individual layers to the ZIO application, and it will do the rest.
 
-The automatic layer construction takes place at the _compile-time_, so if there is a problem in providing a layer, we will receive an error or warning message. So it helps us to diagnose the problem. Additionally, it has a way to print the dependency graph using built-in debug layers.
+The automatic layer construction takes place at the _compile-time_, so if there is a problem in providing a layer, we will receive an error or warning message. The macro reports a missing layer, two layers for the same type, or a cycle between layers as a compile error, and an unused layer as a compile warning. So it helps us to diagnose the problem; see [Compile-Time Errors and Warnings](#compile-time-errors-and-warnings). Additionally, it has a way to print the dependency graph using built-in debug layers.
 
 ## Providing Individual Layers to a ZIO Application
 
@@ -184,6 +184,124 @@ object MainApp extends ZIOAppDefault {
 
 }
 ```
+
+## Compile-Time Errors and Warnings
+
+`ZIO#provide`, `ZIO#provideSome` and `ZLayer.make` check the layers when the program is compiled. Each problem has its own message.
+
+### Missing Layer
+
+When a layer needs a type that no provided layer outputs, the macro reports a compile error that lists the missing type and the layers that require it. We saw this error in the `Cake` example above. When we use `provideSome`, the message also suggests adding the missing types to the remainder type:
+
+```scala mdoc:fail
+import zio._
+
+val app: ZIO[Any, Nothing, Cake] =
+  ZIO.service[Cake].provideSome[Spoon](Cake.live, Flour.live)
+```
+
+### Ambiguous Layers
+
+A required type must be produced by exactly one layer. If we provide two layers that output the same type, the macro cannot decide which one to use and reports a compile error:
+
+```scala mdoc:fail
+import zio._
+
+val anotherSpoon: ULayer[Spoon] = ZLayer.succeed(new Spoon {})
+
+val app: ZIO[Any, Nothing, Cake] =
+  ZIO.service[Cake].provide(
+    Cake.live,
+    Chocolate.live,
+    Flour.live,
+    Spoon.live,
+    anotherSpoon
+  )
+```
+
+If two different services need two different implementations of the same type, we cannot pass both layers to `provide`. We compose these parts by hand instead, as in [An Example of Providing Different Implementations of the Same Service](examples.md#an-example-of-providing-different-implementations-of-the-same-service).
+
+### Circular Dependencies
+
+If a layer requires another layer that in turn requires the first one, the macro reports a compile error that shows the cycle:
+
+```scala mdoc:fail
+import zio._
+
+trait X
+trait Y
+
+val x: ZLayer[Y, Nothing, X] = ZLayer.fromFunction((_: Y) => new X {})
+val y: ZLayer[X, Nothing, Y] = ZLayer.fromFunction((_: X) => new Y {})
+
+val app: ZIO[Any, Nothing, Unit] =
+  ZIO.unit.provide(x, y)
+```
+
+### Unused Layers
+
+If we provide a layer that no other layer or the effect needs, the macro reports a compile warning that names the layer. The program still compiles:
+
+```scala mdoc:compile-only
+import zio._
+
+trait Egg
+
+val egg: ULayer[Egg] = ZLayer.succeed(new Egg {})
+
+val app: ZIO[Any, Nothing, Cake] =
+  ZIO.service[Cake].provide(
+    Cake.live,
+    Chocolate.live,
+    Flour.live,
+    Spoon.live,
+    egg
+  )
+```
+
+The compiler prints the following warning:
+
+```
+──── ZLAYER WARNING ──────────────────────────────────────────────────
+
+ You have provided more than is required.
+ You may remove the following layer:
+
+   1. egg
+
+──────────────────────────────────────────────────────────────────────
+```
+
+Two more warnings concern `ZIO#provideSome`. If the effect is fully satisfied by the provided layers, the macro says that `provideSome` is unnecessary and suggests `provide`:
+
+```
+──── ZLAYER WARNING ──────────────────────────────────────────────────
+
+ You are using provideSome unnecessarily.
+ The layer is fully satisfied.
+ Simply use provide instead.
+
+──────────────────────────────────────────────────────────────────────
+```
+
+If the remainder type names a type that no provided layer needs, it lists that type:
+
+```
+──── ZLAYER WARNING ──────────────────────────────────────────────────
+
+ You have provided more arguments to provideSome than is required.
+ You may remove the following type:
+
+   1. Egg
+
+──────────────────────────────────────────────────────────────────────
+```
+
+The layers a program provides only for their side effects are never reported as unused; see [Layers That Run Only for Their Side Effects](#layers-that-run-only-for-their-side-effects).
+
+### Layers Passed as Calls to Methods With By-Name Parameters (Scala 2)
+
+On Scala 2, a layer argument that is a call to a method with by-name parameters, such as `logged(Spoon.live)` for `def logged(l: => ULayer[Spoon]): ULayer[Spoon]`, is rejected with a compile error that shows two rewrites. We can assign the result of the call to a `val` and pass the `val`, or change the by-name parameter to a function parameter (`l: () => ULayer[Spoon]`). Scala 3 has no such restriction.
 
 ## Automatically Assembling Layers
 
