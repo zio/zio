@@ -27,6 +27,33 @@ import zio.test._
 val intGen: Gen[Any, Int] = Gen.int
 ```
 
+### Bounded Generators
+
+Most numeric generators have a variant that takes a minimum and a maximum. The values are between `min` and `max`, both inclusive, except for `Gen.double`, whose maximum is exclusive. The generators shrink toward `min`. They die with an `IllegalArgumentException` when `min` is greater than `max`:
+
+| Type                   | Without bounds                    | With bounds                                      |
+|------------------------|-----------------------------------|--------------------------------------------------|
+| `Int`                  | `Gen.int`                         | `Gen.int(min, max)`                              |
+| `Long`                 | `Gen.long`                        | `Gen.long(min, max)`                             |
+| `Short`                | `Gen.short`                       | `Gen.short(min, max)`                            |
+| `Byte`                 | `Gen.byte`                        | `Gen.byte(min, max)`                             |
+| `Char`                 | `Gen.char`                        | `Gen.char(min, max)`                             |
+| `Double`               | `Gen.double` (`0.0` to `1.0`)     | `Gen.double(min, max)` (`max` is exclusive)      |
+| `BigInt`               | none                              | `Gen.bigInt(min, max)`                           |
+| `BigDecimal`           | none                              | `Gen.bigDecimal(min, max)`                       |
+| `java.math.BigInteger` | none                              | `Gen.bigIntegerJava(min, max)`                   |
+| `java.math.BigDecimal` | none                              | `Gen.bigDecimalJava(min, max)`                   |
+
+The values of `Gen.bigDecimal(min, max)` are `min` plus a multiple of the smallest step that the scale of `max - min` allows. For `min = 0.25` and `max = 1.5`, the difference `1.25` has two decimal places, so the values are `0.25`, `0.26`, ..., `1.50`.
+
+```scala mdoc:compile-only
+val dice: Gen[Any, Int]            = Gen.int(1, 6)
+val timestamps: Gen[Any, Long]     = Gen.long(0L, 1700000000L)
+val prices: Gen[Any, BigDecimal]   = Gen.bigDecimal(BigDecimal("0.25"), BigDecimal("1.5"))
+```
+
+Two more generators of common types are `Gen.uuid`, a generator of random `java.util.UUID` values that does not shrink, and `Gen.currency`, a generator of the currencies that `java.util.Currency` lists as available.
+
 ## Character Generators
 
 In addition to `Gen.char`, ZIO Test offers a variety of specialized character generators:
@@ -122,7 +149,22 @@ Gen.fromIterable(List("red", "green", "blue"))
 
 ## Collection Generators
 
-ZIO Test has generators for collection data types such as _sets_, _lists_, _vectors_, _chunks_, and _maps_. These data types share similar APIs. The following example illustrates how the generator of sets works:
+ZIO Test has generators for collection data types such as _sets_, _lists_, _vectors_, _chunks_, and _maps_. These data types share similar APIs, with four variants for each collection:
+
+| Collection | Sized                   | Sized, non-empty         | Bounded size                             | Fixed size                  |
+|------------|-------------------------|--------------------------|------------------------------------------|-----------------------------|
+| `List`     | `Gen.listOf(g)`         | `Gen.listOf1(g)`         | `Gen.listOfBounded(min, max)(g)`         | `Gen.listOfN(n)(g)`         |
+| `Chunk`    | `Gen.chunkOf(g)`        | `Gen.chunkOf1(g)`        | `Gen.chunkOfBounded(min, max)(g)`        | `Gen.chunkOfN(n)(g)`        |
+| `Vector`   | `Gen.vectorOf(g)`       | `Gen.vectorOf1(g)`       | `Gen.vectorOfBounded(min, max)(g)`       | `Gen.vectorOfN(n)(g)`       |
+| `Set`      | `Gen.setOf(g)`          | `Gen.setOf1(g)`          | `Gen.setOfBounded(min, max)(g)`          | `Gen.setOfN(n)(g)`          |
+| `Map`      | `Gen.mapOf(key, value)` | `Gen.mapOf1(key, value)` | `Gen.mapOfBounded(min, max)(key, value)` | `Gen.mapOfN(n)(key, value)` |
+
+* The sized generators draw the size of the collection like `Gen.small` does, so most collections are short, and shrink toward the empty collection. The non-empty variants shrink toward a collection of one element. `Gen.chunkOf1` generates a `NonEmptyChunk` and `Gen.listOf1` generates a `::`.
+* The bounded generators generate collections whose size is between `min` and `max`, both inclusive. The size shrinks toward `min`.
+* The fixed size generators generate collections of exactly `n` elements. For lists, chunks and vectors, a size of zero or less gives empty collections.
+* A set or a map cannot contain a duplicate, so `Gen.setOfN` and `Gen.mapOfN` discard a draw that repeats an element or a key. The generator of the elements or of the keys must be able to produce at least `n` distinct values.
+
+The following example illustrates how the generators of sets work:
 
 ```scala mdoc:compile-only
 // A sized generator of sets
@@ -158,7 +200,7 @@ The `Gen.suspend` constructs a generator lazily. This is useful to avoid infinit
 
 ## Unfold Generator
 
-The `unfoldGen` takes the initial state and depending on the previous state, it determines what will be the next generated value:
+The `unfoldGen` takes the initial state and depending on the previous state, it determines what will be the next generated value. The length of the list is drawn like the size of `Gen.listOf`. The `unfoldGenN(n)(s)(f)` variant generates lists of exactly `n` elements:
 
 ```scala
 def unfoldGen[R, S, A](s: S)(f: S => Gen[R, (S, A)]): Gen[R, List[A]]
@@ -260,24 +302,33 @@ Gen.exponential.map(x => math.round(x * 100) / 100.0)
 
 ## Generating Date/Time Types
 
-| Date/Time Types            | Generators           |
-|----------------------------|----------------------|
-| `java.time.DayOfWeek`      | `Gen.dayOfWeek`      |
-| `java.time.Month`          | `Gen.month`          |
-| `java.time.Year`           | `Gen.year`           |
-| `java.time.Instant`        | `Gen.instant`        |
-| `java.time.MonthDay`       | `Gen.monthDay`       |
-| `java.time.YearMonth`      | `Gen.yearMonth`      |
-| `java.time.ZoneId`         | `Gen.zoneId`         |
-| `java.time.ZoneOffset`     | `Gen.zoneOffset`     |
-| `java.time.ZonedDateTime`  | `Gen.zonedDateTime`  |
-| `java.time.OffsetTime`     | `Gen.offsetTime`     |
-| `java.time.OffsetDateTime` | `Gen.offsetDateTime` |
-| `java.time.Period`         | `Gen.period`         |
-| `java.time.LocalDate`      | `Gen.localDate`      |
-| `java.time.LocalDateTime`  | `Gen.localDateTime`  |
-| `java.time.LocalTime`      | `Gen.localTime`      |
-| `zio.Duration`             | `Gen.finiteDuration` |
+| Date/Time Types            | Generators           | Bounded variant                |
+|----------------------------|----------------------|--------------------------------|
+| `java.time.DayOfWeek`      | `Gen.dayOfWeek`      |                                |
+| `java.time.Month`          | `Gen.month`          |                                |
+| `java.time.Year`           | `Gen.year`           | `Gen.year(min, max)`           |
+| `java.time.Instant`        | `Gen.instant`        | `Gen.instant(min, max)`        |
+| `java.time.MonthDay`       | `Gen.monthDay`       |                                |
+| `java.time.YearMonth`      | `Gen.yearMonth`      | `Gen.yearMonth(min, max)`      |
+| `java.time.ZoneId`         | `Gen.zoneId`         |                                |
+| `java.time.ZoneOffset`     | `Gen.zoneOffset`     |                                |
+| `java.time.ZonedDateTime`  | `Gen.zonedDateTime`  | `Gen.zonedDateTime(min, max)`  |
+| `java.time.OffsetTime`     | `Gen.offsetTime`     |                                |
+| `java.time.OffsetDateTime` | `Gen.offsetDateTime` | `Gen.offsetDateTime(min, max)` |
+| `java.time.Period`         | `Gen.period`         |                                |
+| `java.time.LocalDate`      | `Gen.localDate`      | `Gen.localDate(min, max)`      |
+| `java.time.LocalDateTime`  | `Gen.localDateTime`  | `Gen.localDateTime(min, max)`  |
+| `java.time.LocalTime`      | `Gen.localTime`      | `Gen.localTime(min, max)`      |
+| `zio.Duration`             | `Gen.finiteDuration` | `Gen.finiteDuration(min, max)` |
+
+The bounded variants generate values between `min` and `max`, both inclusive, and shrink toward `min`. The exceptions are `Gen.zonedDateTime(min, max)` and `Gen.offsetDateTime(min, max)`: the bounds apply to the local date-time, and the zone or the offset is drawn separately, ignoring the zone or the offset of `min` and `max`. So a generated value can be earlier than `min` or later than `max` when we compare the two as instants.
+
+```scala mdoc:compile-only
+import java.time.LocalDate
+
+val holidays: Gen[Any, LocalDate] =
+  Gen.localDate(LocalDate.of(2025, 12, 20), LocalDate.of(2026, 1, 5))
+```
 
 ## Function Generators
 
@@ -302,8 +353,12 @@ Two `A` values will be considered to be equal, and thus will be guaranteed to ge
 
 Accordingly, ZIO Test provides a variety of function generators for `Function2`, `Function3`, ..., and also the `PartialFunction`:
 
-* `Gen.function2` —  Gen[R, C] => Gen[R, (A, B) => C]
+* `Gen.function2` — Gen[R, C] => Gen[R, (A, B) => C]
+* `Gen.function3` — Gen[R, D] => Gen[R, (A, B, C) => D]
+* `Gen.function4` — Gen[R, E] => Gen[R, (A, B, C, D) => E]
 * `Gen.functionWith2` — Gen[R, C] => ((A, B) => Int) => Gen[R, (A, B) => C]
+* `Gen.functionWith3` — Gen[R, D] => ((A, B, C) => Int) => Gen[R, (A, B, C) => D]
+* `Gen.functionWith4` — Gen[R, E] => ((A, B, C, D) => Int) => Gen[R, (A, B, C, D) => E]
 * `Gen.partialFunction` — Gen[R, B] => Gen[R, PartialFunction[A, B]]
 * `Gen.partialFunctionWith` — Gen[R, B] => (A => Int) => Gen[R, PartialFunction[A, B]]
 
