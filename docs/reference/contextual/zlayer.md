@@ -129,7 +129,7 @@ object CLive {
 
 ### Avoiding Resources That Outlive Their Intended Scope
 
-`ZLayer.apply`/`ZLayer.fromZIO` accept any `ZIO[R, E, A]`, including an effect whose `R` contains `Scope`. This means a resourceful effect can end up in them by mistake, and instead of the resource being released when the layer finishes constructing, its `Scope` requirement surfaces in the layer's own `RIn`, letting the resource outlive the layer's construction.
+A layer built with `ZLayer.scoped` releases its resources when the layer is released, which is when the effect it was provided to completes. `ZLayer.apply`/`ZLayer.fromZIO` accept any `ZIO[R, E, A]`, including an effect whose `R` contains `Scope`, so a resourceful effect can end up in them by mistake. The layer then does not manage the resource: the `Scope` requirement surfaces in the layer's own `RIn`, and the resource lives as long as whichever `Scope` the caller supplies.
 
 #### Passing a Resourceful Effect to `ZLayer.fromZIO`
 
@@ -153,7 +153,7 @@ val outlivingLayer: ZLayer[Scope, Throwable, Connection] =
   ZLayer.fromZIO(acquireConnection)
 ```
 
-This compiles, and `outlivingLayer` ends up with type `ZLayer[Scope, Throwable, Connection]`: the `Scope` was never closed by the layer itself, so the connection can outlive the layer's own construction. Providing this layer now requires supplying a `Scope` from somewhere, and the connection stays open for as long as that `Scope` stays open, not just for as long as the layer's own construction takes:
+This compiles, and `outlivingLayer` ends up with type `ZLayer[Scope, Throwable, Connection]`. The connection is released when the supplied `Scope` closes, not when the layer is released. When that `Scope` belongs to an enclosing `ZIO.scoped` block, the connection stays open after the program that uses it has finished:
 
 ```scala mdoc:compile-only
 import zio._
@@ -174,11 +174,15 @@ val outlivingLayer: ZLayer[Scope, Throwable, Connection] =
 
 val program: ZIO[Connection, Throwable, Unit] = ZIO.unit
 
+val otherWork: ZIO[Any, Throwable, Unit] = ZIO.unit
+
 val runnable: ZIO[Any, Throwable, Unit] =
-  program.provide(outlivingLayer, Scope.default)
+  ZIO.scoped {
+    program.provideSome[Scope](outlivingLayer) *> otherWork
+  }
 ```
 
-Here `Scope.default` lives for the entire remaining execution of `runnable`, so the connection outlives `program` and stays open for the whole remaining execution instead of closing right after `program` is done with it. The fix is to build the layer with `ZLayer.scoped` instead of `ZLayer.fromZIO`, which consumes the `Scope` internally and ties the release to the layer's own lifetime:
+Here the connection stays open while `otherWork` runs and closes only when `ZIO.scoped` ends. To tie the connection to the layer instead, build the layer with `ZLayer.scoped` rather than `ZLayer.fromZIO`. `ZLayer.scoped` consumes the `Scope` internally and releases the resource when the layer is released:
 
 ```scala mdoc:compile-only
 import zio._
@@ -204,13 +208,13 @@ val runnable: ZIO[Any, Throwable, Unit] =
 
 `connectionLayer` no longer requires a `Scope` in `RIn`, and `runnable` closes the connection as soon as `program` finishes with it, so nothing outlives its intended scope.
 
-:::note[Current Behavior]
-`ZLayer.fromZIO` and `ZLayer.apply` do not currently require evidence that `R` excludes `Scope`, so the compiler does not flag an effect whose resource can outlive the layer's construction. Prefer `ZLayer.scoped` whenever the effect you give to a layer constructor requires a `Scope`.
+:::note
+`ZLayer.fromZIO` and `ZLayer.apply` accept an effect that requires a `Scope`, so the compiler does not flag an effect whose resource can outlive the layer. Use `ZLayer.scoped` whenever the effect you give to a layer constructor requires a `Scope`.
 :::
 
 #### Extending a Layer's Scope on Purpose
 
-Sometimes a layer's resource is meant to outlive the scope in which it was built, for example when it should be shared for the entire remaining lifetime of an application rather than closed as soon as it is constructed. `ZLayer#extendScope` exists for this: it takes a layer built with `ZLayer.scoped` and returns a new layer that ties the resource's release to an outer `Scope` supplied by the caller, instead of releasing it when construction completes:
+Sometimes a layer's resources are meant to outlive the effect the layer is provided to, for example when several effects should share them, or when they should stay open for the rest of the application. `ZLayer#extendScope` exists for this. It works on any layer: the resulting layer requires a `Scope` and releases the layer's resources when that `Scope` closes, instead of when the effect it is provided to completes:
 
 ```scala mdoc:compile-only
 import zio._
@@ -232,9 +236,9 @@ val extendedLayer: ZLayer[Scope, Throwable, Connection] =
   connectionLayer.extendScope
 ```
 
-`extendedLayer` has the same `Scope` requirement in `RIn` as `outlivingLayer` earlier in this section, but here it is intentional: calling `ZLayer#extendScope` documents in the code itself that the resource's lifetime is meant to extend beyond this layer's own construction, rather than being an accidental side effect of using `ZLayer.fromZIO` on a resourceful effect.
+`extendedLayer` has the same `Scope` requirement in `RIn` as `outlivingLayer` earlier in this section, but here it is intentional: calling `ZLayer#extendScope` documents in the code itself that the resource's lifetime is meant to extend beyond the effect the layer is provided to, rather than being an accidental side effect of using `ZLayer.fromZIO` on a resourceful effect.
 
-`Spec#provideLayerShared` in ZIO Test builds on exactly this pattern to share one expensive layer across every test in a suite: it acquires the layer once using `ZLayer#extendScope`, ties the layer's release to the scope of the whole suite, and reuses the already-built environment for each test underneath instead of rebuilding the layer per test. The same technique applies outside of testing whenever several independent operations should share one resource. In the following example, two queries reuse the same `Database` connection, and the connection closes only once, after both queries finish, because `ZIO.scoped` supplies the outer `Scope` that `ZLayer#extendScope` extends into:
+`ZLayer#extendScope` matters when the layer is provided to an effect that hands the service back to the code around it. In the following example, `ZIO#provideSomeLayer` builds the layer, `ZIO.service` returns the `Database`, and both queries run afterwards. Without `extendScope`, `provideSomeLayer` would close the connection as soon as `ZIO.service` returns, before the queries run. With it, the connection closes once, when `ZIO.scoped` ends:
 
 ```scala mdoc:compile-only
 import zio._
@@ -252,12 +256,14 @@ val sharedDatabase: ZLayer[Any, Throwable, Database] =
 
 val program: ZIO[Any, Throwable, (Int, Int)] =
   ZIO.scoped {
-    sharedDatabase.extendScope.build.flatMap { env =>
-      val db = env.get[Database]
-      db.query("SELECT 1").zip(db.query("SELECT 2"))
-    }
+    ZIO
+      .service[Database]
+      .provideSomeLayer[Scope](sharedDatabase.extendScope)
+      .flatMap(db => db.query("SELECT 1").zip(db.query("SELECT 2")))
   }
 ```
+
+`Spec#provideLayerShared` in ZIO Test uses the same technique to share one expensive layer across every test in a suite: it builds the layer once with `ZLayer#memoize` and uses `ZLayer#extendScope`, so the layer is released when the whole suite ends rather than after each test.
 
 ### From Functions
 
