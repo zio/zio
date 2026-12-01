@@ -7,12 +7,14 @@ A `Hub` is an asynchronous message hub. Publishers can publish messages to the h
 
 Unlike a `Queue`, where each value offered to the [Queue](queue.md) can be taken by _one_ taker, each value published to a hub can be received by _all_ subscribers. Whereas a `Queue` represents the optimal solution to the problem of how to _distribute_ values, a `Hub` represents the optimal solution to the problem of how to _broadcast_ them.
 
+```scala mdoc:invisible
+import zio._
+```
+
 The fundamental operators on a `Hub` are `publish` and `subscribe`:
 
-```scala mdoc
-import zio._
-
-trait Hub[A] {
+```scala
+sealed abstract class Hub[A] extends Enqueue[A] {
   def publish(a: A): UIO[Boolean]
   def subscribe: ZIO[Scope, Nothing, Dequeue[A]]
 }
@@ -48,9 +50,10 @@ Of course, in many cases such as subscribing to receive real time data we may no
 
 The most common way to create a hub is with the `bounded` constructor, which returns an effect that creates a new hub with the specified requested capacity.
 
-```scala mdoc
-def bounded[A](requestedCapacity: Int): UIO[Hub[A]] =
-  ???
+```scala
+object Hub {
+  def bounded[A](requestedCapacity: => Int): UIO[Hub[A]]
+}
 ```
 
 For maximum efficiency you should create hubs with capacities that are powers of two.
@@ -61,9 +64,10 @@ The advantage of the back pressure strategy is that it guarantees that all subsc
 
 If you do not want this you can create a hub with the `dropping` constructor.
 
-```scala mdoc
-def dropping[A](requestedCapacity: Int): UIO[Hub[A]] =
-  ???
+```scala
+object Hub {
+  def dropping[A](requestedCapacity: => Int): UIO[Hub[A]]
+}
 ```
 
 A dropping hub will simply drop values published to it if the hub is at capacity, returning `false` on calls to `publish` if the hub is full to signal that the value was not successfully published.
@@ -72,9 +76,10 @@ The advantage of the dropping strategy is that publishers can continue to publis
 
 You can also create a hub with the `sliding` constructor.
 
-```scala mdoc
-def sliding[A](requestedCapacity: Int): UIO[Hub[A]] =
-  ???
+```scala
+object Hub {
+  def sliding[A](requestedCapacity: => Int): UIO[Hub[A]]
+}
 ```
 
 A sliding hub will drop the oldest value if a new value is published to it and the hub is at capacity, so publishing will always succeed immediately.
@@ -83,9 +88,10 @@ The advantage of the sliding strategy is that a slow subscriber cannot slow down
 
 Finally, you can create a hub with the `unbounded` constructor.
 
-```scala mdoc
-def unbounded[A]: UIO[Hub[A]] =
-  ???
+```scala
+object Hub {
+  def unbounded[A]: UIO[Hub[A]]
+}
 ```
 
 An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds.
@@ -100,16 +106,16 @@ In addition to `publish` and `subscribe`, many of the same operators that are av
 
 We can publish multiple values to the hub using the `publishAll` operator.
 
-```scala mdoc:nest
-trait Hub[A] {
-  def publishAll(as: Iterable[A]): UIO[Boolean]
+```scala
+sealed abstract class Hub[A] extends Enqueue[A] {
+  def publishAll[A1 <: A](as: Iterable[A1]): UIO[Chunk[A1]]
 }
 ```
 
 We can check the capacity of the hub as well as the number of messages currently in the hub using the `size` and `capacity` operators.
 
-```scala mdoc:nest
-trait Hub[A] {
+```scala
+sealed abstract class Hub[A] extends Enqueue[A] {
   def capacity: Int
   def size: UIO[Int]
 }
@@ -119,8 +125,8 @@ Note that `capacity` returns an `Int` because the capacity is set at hub creatio
 
 We can also shut down the hub, check whether it has been shut down, or await its shut down. Shutting down a hub will shut down all the queues associated with subscriptions to the hub, properly propagating the shut down signal.
 
-```scala mdoc:nest
-trait Hub[A] {
+```scala
+sealed abstract class Hub[A] extends Enqueue[A] {
   def awaitShutdown: UIO[Unit]
   def isShutdown: UIO[Boolean]
   def shutdown: UIO[Unit]
@@ -131,12 +137,8 @@ As you can see, the operators on `Hub` are identical to the ones on `Queue` with
 
 In fact, a `Hub` can be viewed as a `Queue` that can only be written to.
 
-```scala mdoc:invisible
-trait Enqueue[-A]
-```
-
-```scala mdoc:nest
-trait Hub[A] extends Enqueue[A]
+```scala
+sealed abstract class Hub[A] extends Enqueue[A]
 ```
 
 Here the `Enqueue` type represents a queue that can only be enqueued. Enqueing to the queue publishes a value to the hub, shutting down the queue shuts down the hub, and so on.
@@ -181,12 +183,12 @@ Hubs play extremely well with streams.
 
 We can create a `ZStream` from a subscription to a hub using the `fromHub` operator.
 
-```scala mdoc
-import zio.stream._
-
+```scala
 object ZStream {
-  def fromHub[O](hub: Hub[O]): ZStream[Any, Nothing, O] =
-    ???
+  def fromHub[A](
+    hub: => Hub[A],
+    maxChunkSize: => Int = DefaultChunkSize
+  ): ZStream[Any, Nothing, A]
 }
 ```
 
@@ -194,12 +196,12 @@ This will return a stream that subscribes to receive values from a hub and then 
 
 There is also a `fromHubScoped` operator that returns the stream in the context of a scoped effect.
 
-```scala mdoc:nest
+```scala
 object ZStream {
-  def fromHubScoped[O](
-    hub: Hub[O]
-  ): ZIO[Scope, Nothing, ZStream[Any, Nothing, O]] =
-    ???
+  def fromHubScoped[A](
+    hub: => Hub[A],
+    maxChunkSize: => Int = DefaultChunkSize
+  ): ZIO[Scope, Nothing, ZStream[Any, Nothing, A]]
 }
 ```
 
@@ -238,11 +240,11 @@ In addition to being able to create streams from subscriptions to hubs, there ar
 
 The simplest of these is the `toHub` operator, which constructs a new hub and publishes each element emitted by the stream to that hub.
 
-```scala mdoc
-trait ZStream[-R, +E, +O] {
-  def toHub[E1 >: E, O1 >: O](
-    capacity: Int
-  ): ZIO[R with Scope, Nothing, Hub[Take[E1, O1]]]
+```scala
+final class ZStream[-R, +E, +A] {
+  def toHub[E1 >: E, A1 >: A](
+    capacity: => Int
+  ): ZIO[R with Scope, Nothing, Hub[Take[E1, A1]]]
 }
 ```
 
@@ -250,11 +252,11 @@ The hub will be constructed with the `bounded` constructor using the specified c
 
 If you want to send values emitted by a stream to an existing hub or a hub created using one of the other hub constructors you can use the `runIntoHub` operator.
 
-```scala mdoc:nest
-trait ZStream[-R, +E, +O] {
-  def runIntoHub[E1 >: E, O1 >: O](
-    hub: => Hub[Take[E1, O1]]
-  ): ZIO[R, E1, Unit]
+```scala
+final class ZStream[-R, +E, +A] {
+  def runIntoHub[E1 >: E, A1 >: A](
+    hub: => Hub[Take[E1, A1]]
+  ): ZIO[R, Nothing, Unit]
 }
 ```
 
@@ -281,12 +283,9 @@ Here we automatically unwrapped the `Take` values using the `flattenTake` operat
 
 You can also create a sink that sends values to a hub.
 
-```scala mdoc
+```scala
 object ZSink {
-  def fromHub[I](
-    hub: Hub[I]
-  ): ZSink[Any, Nothing, I, Nothing, Unit] =
-    ???
+  def fromHub[I](hub: => Hub[I]): ZSink[Any, Nothing, I, Nothing, Unit]
 }
 ```
 
@@ -294,15 +293,15 @@ The sink will publish each value sent to the sink to the specified hub. Again th
 
 Finally, `Hub` is used internally to provide a highly efficient implementation of the `broadcast` family of operators, including `broadcast` and `broadcastDynamic`.
 
-```scala mdoc:nest
-trait ZStream[-R, +E, +O] {
+```scala
+final class ZStream[-R, +E, +A] {
   def broadcast(
-    n: Int,
-    maximumLag: Int
-  ): ZIO[R with Scope, Nothing, List[ZStream[Any, E, O]]]
+    n: => Int,
+    maximumLag: => Int
+  ): ZIO[R with Scope, Nothing, Chunk[ZStream[Any, E, A]]]
   def broadcastDynamic(
-    maximumLag: Int
-  ): ZIO[R with Scope, Nothing, ZIO[Scope, Nothing, ZStream[Any, E, O]]]
+    maximumLag: => Int
+  ): ZIO[R with Scope, Nothing, ZStream[Any, E, A]]
 }
 ```
 
