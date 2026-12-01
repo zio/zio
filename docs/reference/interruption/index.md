@@ -127,7 +127,7 @@ the second task was interrupted
 
 The `ZIO#zipPar`/`<&>` operator runs both tasks in two parallel fibers. The `first` task interrupts itself, `ZIO#zipPar` interrupts the loser, and `second` — which would otherwise run forever — is torn down. The combinator does not complete until the interrupted side has finished finalizing, which is why the loser's `ZIO#onInterrupt` handler is guaranteed to have run by the time the program exits.
 
-The same rule applies to `ZIO.foreachPar`, `ZIO.collectAllPar`, `ZIO#race` and every other parallel operator. One consequence surprises almost everyone the first time: a healthy branch's `ZIO#onInterrupt` fires when a *sibling* branch dies, because the healthy branch really was interrupted. [Common Pitfalls](common-pitfalls.md#oninterrupt-can-fire-when-your-effect-was-not-the-one-interrupted) explains how to tell the two cases apart.
+The same rule applies to `ZIO.foreachPar`, `ZIO.collectAllPar`, `ZIO#race` and `ZIO#raceFirst`. `ZIO#raceAll` is the exception: it returns the first success without waiting for the losers to finish, and it runs every input interruptibly. One consequence surprises almost everyone the first time: a healthy branch's `ZIO#onInterrupt` fires when a *sibling* branch dies, because the healthy branch really was interrupted. [Common Pitfalls](common-pitfalls.md#oninterrupt-can-fire-when-your-effect-was-not-the-one-interrupted) explains how to tell the two cases apart.
 
 ### Child Fibers Are Scoped to Their Parents
 
@@ -216,7 +216,7 @@ val promptlyBounded: ZIO[Any, Nothing, Option[Nothing]] =
     .timeout(1.second)
 ```
 
-An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This is intended behaviour rather than a bug, and it is covered in [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
+An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This follows from the region rules; see [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
 
 `ZIO#timeout` has three variants that differ only in what they produce when the time runs out: `ZIO#timeoutFail` fails with a given error, `ZIO#timeoutFailCause` fails with a given `Cause`, and `ZIO#timeoutTo` returns a fallback value and maps a result that arrives in time. Like `ZIO#timeout`, all three wait for the timed-out effect's finalizers. The race operators differ in which result wins and in whether they wait for the losers:
 
@@ -239,7 +239,7 @@ Java thread interrupts are translated as well. When a thread that waits in `Runt
 
 ## Interruption Operators at a Glance
 
-The operators below are the complete interruption-related surface of `ZIO` and `Fiber`. Follow the link in the last column for the section that explains each group.
+The operators below are the core interruption operators of `ZIO` and `Fiber`. Follow the link in the last column for the section that explains each group and its related variants.
 
 | Operator                        | Signature (abbreviated)                                             | What It Does                                                                          | Details                                                                  |
 | ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -257,6 +257,8 @@ The operators below are the complete interruption-related surface of `ZIO` and `
 | `ZIO#ensuringChildren`          | `(Chunk[Fiber.Runtime[Any, Any]] => URIO[R, Any]) => ZIO[R, E, A]`   | Passes the fibers the effect forked to a finalizer.                                     | [Child Fibers](#child-fibers-are-scoped-to-their-parents)                |
 | `ZIO#uninterruptible`           | `ZIO[R, E, A]`                                                       | Runs the effect in a region where interruption is deferred.                             | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
 | `ZIO#interruptible`             | `ZIO[R, E, A]`                                                       | Runs the effect in an interruptible region, whatever the enclosing region is.            | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
+| `ZIO.uninterruptible`           | `ZIO[R, E, A] => ZIO[R, E, A]`                                       | Prefix form of `ZIO#uninterruptible`.                                                    | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
+| `ZIO.interruptible`             | `ZIO[R, E, A] => ZIO[R, E, A]`                                       | Prefix form of `ZIO#interruptible`.                                                      | [Regions](interruptible-regions.md#making-a-region-uninterruptible)       |
 | `ZIO#interruptStatus`           | `InterruptStatus => ZIO[R, E, A]`                                    | Runs the effect with the given interruptibility, chosen at runtime.                     | [Regions](interruptible-regions.md#every-fiber-is-interruptible-by-default) |
 | `ZIO.uninterruptibleMask`       | `(InterruptibilityRestorer => ZIO[R, E, A]) => ZIO[R, E, A]`         | Uninterruptible region plus a `restore` that returns to the *enclosing* status.          | [Regions](interruptible-regions.md#uninterruptiblemask-and-restore)       |
 | `ZIO.interruptibleMask`         | `(InterruptibilityRestorer => ZIO[R, E, A]) => ZIO[R, E, A]`         | The mirror image: interruptible region plus a `restore` to the enclosing status.         | [Regions](interruptible-regions.md#uninterruptiblemask-and-restore)       |
@@ -317,7 +319,7 @@ The rest of this section goes into depth on each part of the model:
 - [Interrupting Fibers](triggering-interruption.md) — `Fiber#interrupt` and its variants, self-interruption, reading the interruptor out of a `Cause`, and `ZIO#disconnect`.
 - [Interruption, Finalizers, and Resource Safety](interruption-and-finalizers.md) — `ZIO#ensuring`, `ZIO#onInterrupt`, `ZIO.acquireReleaseWith`, and interrupting asynchronous effects.
 - [Interrupting Blocking Operations](blocking-operations.md) — `ZIO.attemptBlockingInterrupt` and `ZIO.attemptBlockingCancelable`.
-- [Common Pitfalls and Known Limitations](common-pitfalls.md) — the interactions that surprise people, and the one open defect worth knowing about.
+- [Common Pitfalls](common-pitfalls.md) — the interactions that surprise people, and the shape of a `ZIO.asyncInterrupt` canceler.
 
 Related pages elsewhere in the documentation:
 
