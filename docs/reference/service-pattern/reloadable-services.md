@@ -247,6 +247,12 @@ object AutoReloadableExample extends ZIOAppDefault {
 }
 ```
 
+### What Happens During a Reload
+
+A reload replaces the service in two steps. First, it closes the scope of the current service, which runs its finalizers and releases its resources. Then it builds a new service from the layer. Reloads of the same `Reloadable` run one after another, never at the same time.
+
+`Reloadable#get` returns the service that is current when `get` runs. A service value that we obtained before a reload still points to the old instance after the reload, and the resources of that instance are already released. That is why the examples above call `reloadable.get` again after each reload instead of reusing the earlier `counter` value.
+
 ## 2. The `ServiceReloader` Service
 
 Please note that in the previous example, there was no need for manual service reloading. However, we still had to manually retrieve the reloadable service from the environment using `ZIO.service[Reloadable[Counter]]` and then access the `Counter` service from the reloadable counter service. This approach involves some boilerplate code and indirection. We aim to adopt an approach that eliminates the necessity of `Reloadable[Service]` from the environment and instead directly requires the `Service` from the environment.
@@ -269,7 +275,7 @@ trait ServiceReloader {
 
 For example, if we require a reloadable `Counter` service, we can simply invoke `ServiceReloader.reload[Counter]`. The resulting type will be `ZIO[ServiceReloader, ServiceReloader.Error, Unit]`. Consequently, instead of providing a ZLayer of type `Reloadable[Counter]`, we now need to provide a layer of type `ServiceReloader`. 
 
-With this approach, there is no longer a need to retrieve `Reloadable[Counter]` from the ZIO environment, eliminating the requirement to access `Counter` from an instance of the `Reloadable[Counter]` class. Instead, we can work with services in a manner consistent with the idiomatic approach used for regular services. Thus, rather than calling `ZIO.serviceWithZIO[Reloadable[Counter]](_.get)`, we can conveniently use `ZIO.service[Counter]` to obtain the `Counter` service directly from the ZIO environment.
+With this approach, there is no longer a need to retrieve `Reloadable[Counter]` from the ZIO environment, eliminating the requirement to access `Counter` from an instance of the `Reloadable[Counter]` class. Instead, we can work with services in a manner consistent with the idiomatic approach used for regular services. Thus, rather than calling `ZIO.serviceWithZIO[Reloadable[Counter]](_.get)`, we can use `ZIO.service[Counter]` to obtain the `Counter` service directly from the ZIO environment. The `Counter` we get is a proxy: each of its methods and `val`s that returns a `ZIO` looks up the current instance when its effect runs, so calls made after a reload go to the new instance. Other concrete members of the proxy keep the implementation that the trait defines.
 
 To create a reloadable layer, we import `zio.macros._` and call the `ZLayer#reloadable` method. It turns the `live` layer into a layer that depends on `ServiceReloader` and provides the `Counter` service:
 
