@@ -1,5 +1,5 @@
 ---
-id: zpipeline 
+id: zpipeline
 title: "ZPipeline"
 ---
 
@@ -35,6 +35,25 @@ val chars =
 ```
 
 There is also a `ZPipeline.mapZIO` which is an effectful version of this constructor.
+
+To turn a whole stream transformation into a pipeline, we use `ZPipeline.fromFunction`. It takes a function of type `ZStream[Any, Nothing, In] => ZStream[Env, Err, Out]`, close to the mental model above. The following pipeline keeps the first three even numbers:
+
+```scala mdoc:silent:nest
+val firstThreeEven: ZPipeline[Any, Nothing, Int, Int] =
+  ZPipeline.fromFunction[Any, Nothing, Int, Int](_.filter(_ % 2 == 0).take(3))
+
+ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10).via(firstThreeEven)
+// Output: 2, 4, 6
+```
+
+### From a Sink
+
+`ZPipeline.fromSink` creates a pipeline that runs a [sink](zsink/index.md) repeatedly: each time the sink completes, the pipeline emits its result and starts a new run of the sink on the sink's leftovers and the rest of the stream. `ZStream#transduce` is the same operation applied to a stream. To group a stream into chunks of at most three elements:
+
+```scala mdoc:silent:nest
+ZStream(1, 2, 3, 4, 5).via(ZPipeline.fromSink(ZSink.collectAllN[Int](3)))
+// Output: Chunk(1, 2, 3), Chunk(4, 5)
+```
 
 ### From Custom Channels
 
@@ -87,7 +106,7 @@ The identity pipeline passes elements through without any modification:
 
 ```scala mdoc:silent:nest
 ZStream(1,2,3).via(ZPipeline.identity[Int])
-// Ouput: 1, 2, 3
+// Output: 1, 2, 3
 ```
 
 ### Splitting
@@ -102,7 +121,7 @@ ZStream(
 )
   .via(ZPipeline.splitOn("-"))
   .map(_.toInt)
-// Ouput: 5, 6, 7, 8, 9, 10, 11, 12, 13
+// Output: 5, 6, 7, 8, 9, 10, 11, 12, 13
 ```
 
 **ZPipeline.splitLines** — A pipeline that splits strings on newlines. Handles both Windows newlines (`\r\n`) and UNIX newlines (`\n`):
@@ -113,17 +132,25 @@ ZStream("This is the first line.\nSecond line.\nAnd the last line.")
 // Output: "This is the first line.", "Second line.", "And the last line."
 ```
 
-**ZPipeline.splitOnChunk** — A pipeline that splits elements on a delimiter and transforms the splits into desired output:
+**ZPipeline.splitOnChunk** — A pipeline that splits elements on a delimiter sequence and drops the delimiters. Each part is emitted as its own chunk of the stream, but the elements keep their type, so collecting the stream gives back the elements without the delimiter:
 
 ```scala mdoc:silent:nest
 ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
   .via(ZPipeline.splitOnChunk(Chunk(4, 5, 6)))
+// Output: 1, 2, 3, 7, 8, 9, 10
+```
+
+To get each part as a `Chunk` value, use `ZStream#splitOnChunk` instead:
+
+```scala mdoc:silent:nest
+ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+  .splitOnChunk(Chunk(4, 5, 6))
 // Output: Chunk(1, 2, 3), Chunk(7, 8, 9, 10)
 ```
 
 ### Dropping
 
-**ZPipeline.dropWhile** — Creates a pipeline that starts consuming values as soon as one fails the given predicate:
+**ZPipeline.dropWhile** — Creates a pipeline that drops elements while the given predicate holds, and emits every element from the first one that fails it:
 
 ```scala mdoc:silent:nest
 ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
@@ -135,7 +162,7 @@ The `ZPipeline` also has `dropWhileZIO` which takes an effectful predicate `p: I
 
 ### Prepending
 
-The `ZPipeline.prepend` creates a pipeline that emits the provided chunks before emitting any other values:
+The `ZPipeline.prepend` creates a pipeline that emits the provided chunk before emitting any other values:
 
 ```scala mdoc:silent:nest
 ZStream(2, 3, 4).via(
@@ -146,7 +173,11 @@ ZStream(2, 3, 4).via(
 
 ### Compression
 
-**ZPipeline.deflate** — The `deflate` pipeline compresses a stream of bytes as specified by [RFC 1951](https://tools.ietf.org/html/rfc1951).
+:::note
+The compression and decompression pipelines (`ZPipeline.deflate`, `ZPipeline.inflate`, `ZPipeline.gzip`, `ZPipeline.gunzip` and `ZPipeline.gunzipAuto`) are available on the JVM and Scala Native, not on Scala.js. The file streams and sinks used in some examples below (`ZStream.fromFileName`, `ZSink.fromFileName`) are not available on Scala.js either.
+:::
+
+**ZPipeline.deflate** — The `deflate` pipeline compresses a stream of bytes with `java.util.zip.Deflater`. The output is in the zlib format ([RFC 1950](https://tools.ietf.org/html/rfc1950)), or raw deflate data ([RFC 1951](https://tools.ietf.org/html/rfc1951)) when `noWrap` is `true`:
 
 ```scala mdoc:silent
 import zio.stream.ZStream
@@ -166,7 +197,7 @@ def deflateWithDefaultParameters(clearText: ZStream[Any, Nothing, Byte]): ZStrea
   clearText.via(deflate())
 ```
 
-**ZPipeline.gzip** — The `gzip` pipeline compresses a stream of bytes as using _gzip_ method:
+**ZPipeline.gzip** — The `gzip` pipeline compresses a stream of bytes using gzip:
 
 ```scala mdoc:silent:nest
 import zio.stream.compression._
@@ -188,9 +219,9 @@ ZStream
 
 ### Decompression
 
-If we are reading `Content-Encoding: deflate`, `Content-Encoding: gzip` streams, or other such streams of compressed data, the following pipelines can be helpful. Both decompression methods will fail with `CompressionException` when input wasn't properly compressed:
+If we are reading `Content-Encoding: deflate`, `Content-Encoding: gzip` streams, or other such streams of compressed data, the following pipelines can be helpful. They fail with `CompressionException` when the compressed input is not valid:
 
-**ZPipeline.inflate** — This pipeline allows decompressing stream of _deflated_ inputs, according to [RFC 1951](https://tools.ietf.org/html/rfc1951).
+**ZPipeline.inflate** — This pipeline decompresses a stream of _deflated_ bytes with `java.util.zip.Inflater`. It expects the zlib format ([RFC 1950](https://tools.ietf.org/html/rfc1950)), or raw deflate data ([RFC 1951](https://tools.ietf.org/html/rfc1951)) when `noWrap` is `true`:
 
 ```scala mdoc:silent:nest
 import zio.stream.ZStream
@@ -234,43 +265,68 @@ def decompressMaybeGzipped(maybeGzipped: ZStream[Any, Nothing, Byte]): ZStream[A
 
 ZIO stream has a wide variety of pipelines to decode chunks of bytes into strings:
 
-| Decoder                     | Input          | Output |
-|-----------------------------|----------------|--------|
-| `ZPipeline.utfDecode`     | Unicode bytes  | String |
-| `ZPipeline.utf8Decode`    | UTF-8 bytes    | String |
-| `ZPipeline.utf16Decode`   | UTF-16         | String |
-| `ZPipeline.utf16BEDecode` | UTF-16BE bytes | String |
-| `ZPipeline.utf16LEDecode` | UTF-16LE bytes | String |
-| `ZPipeline.utf32Decode`   | UTF-32 bytes   | String |
-| `ZPipeline.utf32BEDecode` | UTF-32BE bytes | String |
-| `ZPipeline.utf32LEDecode` | UTF-32LE bytes | String |
-| `ZPipeline.usASCIIDecode` | US-ASCII bytes | String |
+| Decoder                      | Input                                                            | Output |
+|------------------------------|------------------------------------------------------------------|--------|
+| `ZPipeline.utfDecode`        | UTF-8, UTF-16 or UTF-32 bytes, chosen by the BOM (UTF-8 if none) | String |
+| `ZPipeline.utf8Decode`       | UTF-8 bytes (a leading BOM is dropped)                           | String |
+| `ZPipeline.utf16Decode`      | UTF-16 bytes (big-endian if there is no BOM)                     | String |
+| `ZPipeline.utf16BEDecode`    | UTF-16BE bytes                                                   | String |
+| `ZPipeline.utf16LEDecode`    | UTF-16LE bytes                                                   | String |
+| `ZPipeline.utf32Decode`      | UTF-32 bytes (big-endian if there is no BOM)                     | String |
+| `ZPipeline.utf32BEDecode`    | UTF-32BE bytes                                                   | String |
+| `ZPipeline.utf32LEDecode`    | UTF-32LE bytes                                                   | String |
+| `ZPipeline.usASCIIDecode`    | US-ASCII bytes                                                   | String |
+| `ZPipeline.iso_8859_1Decode` | ISO-8859-1 bytes                                                 | String |
+
+For any other charset, `ZPipeline.decodeStringWith(charset)` decodes bytes with the given `java.nio.charset.Charset`. All decoders fail with `CharacterCodingException` when the input is not valid in their charset.
+
+### Encoders
+
+Each decoder has a matching encoder that turns a stream of strings into a stream of bytes:
+
+| Encoder                                              | Output                             |
+|------------------------------------------------------|------------------------------------|
+| `ZPipeline.utf8Encode`                               | UTF-8 bytes, no BOM                |
+| `ZPipeline.utf16BEEncode`, `ZPipeline.utf16LEEncode` | UTF-16BE or UTF-16LE bytes, no BOM |
+| `ZPipeline.utf16Encode`                              | UTF-16BE bytes, preceded by a BOM  |
+| `ZPipeline.utf32BEEncode`, `ZPipeline.utf32LEEncode` | UTF-32BE or UTF-32LE bytes, no BOM |
+| `ZPipeline.utf32Encode`                              | UTF-32BE bytes, no BOM             |
+| `ZPipeline.usASCIIEncode`                            | US-ASCII bytes                     |
+| `ZPipeline.iso_8859_1Encode`                         | ISO-8859-1 bytes                   |
+
+The `*WithBomEncode` variants (`utf8WithBomEncode`, `utf16BEWithBomEncode`, `utf16LEWithBomEncode`, `utf16WithBomEncode`, `utf32BEWithBomEncode`, `utf32LEWithBomEncode`, `utf32WithBomEncode`) write a BOM before the bytes, and `ZPipeline.encodeStringWith(charset)` encodes with any `Charset`. To encode a string as UTF-8 bytes:
+
+```scala mdoc:silent:nest
+ZStream("ZIO").via(ZPipeline.utf8Encode)
+// Output: 90, 73, 79
+```
+
+For hexadecimal text, `ZPipeline.hexEncode` turns each byte into two lowercase hex digits (`Byte` to `Char`), and `ZPipeline.hexDecode` turns each pair of hex digits back into a byte; it fails with `EncodingException` on a character that is not a hex digit or on an odd number of characters.
 
 ## Operations
 
 ### Output Transformation (Mapping)
 
-To transform the _outputs_ of the pipeline, we can use the `ZPipeline#map` combinator for the success channel, and the `ZPipeline#mapError` combinator for the failure channel. Also, the `ZPipeline.mapChunks` takes a function of type `Chunk[O] => Chunk[O2]` and transforms chunks emitted by the pipeline.
+To transform the _outputs_ of the pipeline, we can use the `ZPipeline#map` combinator for the success channel, and the `ZPipeline#mapError` combinator for the failure channel. Also, the `ZPipeline#mapChunks` takes a function of type `Chunk[O] => Chunk[O2]` and transforms chunks emitted by the pipeline.
 
 ### Input Transformation (Contramap)
 
-To transform the _inputs_ of the pipeline, we can use the `ZPipeline#contramap` combinator. It takes a map function of type `J => I` and convert a `ZPipeline[R, E, I, O]` to `ZPipeline[R, E, J, O]`:
+To transform the _inputs_ of the pipeline, we can use the `ZPipeline#contramap` combinator. It takes a map function of type `J => I` and converts a `ZPipeline[R, E, I, O]` to `ZPipeline[R, E, J, O]`:
 
 ```scala
 class ZPipeline[-R, +E, -I, +O] {
-  final def contramap[J](f: J => I): ZPipeline[R, E, J, O] = ???
+  def contramap[J](f: J => I): ZPipeline[R, E, J, O] = ???
 }
 ```
 
-Let's create an integer parser pipeline using `ZPipeline.contramap`:
+For example, `ZPipeline.filter[Int](_ > 0)` accepts `Int` values; calling `ZPipeline#contramap` with a parser turns it into a pipeline that accepts `String` values:
 
 ```scala mdoc:silent:nest
-val numbers: ZStream[Any, Nothing, Int] =
- ZStream("1-2-3-4-5")
-   .mapConcat(_.split("-"))
-   .via(
-     ZPipeline.map[String, Int](_.toInt)
-   )
+val positiveInts: ZPipeline[Any, Nothing, String, Int] =
+  ZPipeline.filter[Int](_ > 0).contramap[String](_.toInt)
+
+ZStream("1", "-2", "3").via(positiveInts)
+// Output: 1, 3
 ```
 
 ### Composing
@@ -286,6 +342,13 @@ val lines: ZStream[Any, Throwable, String] =
     .via(
       ZPipeline.utf8Decode >>> ZPipeline.splitLines
     )
+```
+
+`p1 >>> p2` (or `p1.andThen(p2)`) applies `p1` first and then `p2`. `p2 <<< p1` (or `p2.compose(p1)`) is the same composition written right to left, so the following pipeline is the same as the one above:
+
+```scala mdoc:silent:nest
+val decodeLines: ZPipeline[Any, java.nio.charset.CharacterCodingException, Byte, String] =
+  ZPipeline.splitLines <<< ZPipeline.utf8Decode
 ```
 
 2. **Composing ZPipeline with ZSink** — One pipeline can be composed with a sink, resulting in a sink that processes elements by piping them through the pipeline and piping the results into the sink:
