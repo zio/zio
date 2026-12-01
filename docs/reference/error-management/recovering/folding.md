@@ -221,7 +221,7 @@ trait ZIO[-R, +E, +A] {
   def foldTraceZIO[R1 <: R, E2, B](
     failure: ((E, StackTrace)) => ZIO[R1, E2, B],
     success: A => ZIO[R1, E2, B]
-  )(implicit ev: CanFail[E]): ZIO[R1, E2, B]
+  ): ZIO[R1, E2, B]
 }
 ```
 

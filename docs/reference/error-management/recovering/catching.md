@@ -294,9 +294,7 @@ We can use the `ZIO#catchAll` to recover from all non-fatal errors:
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  final def catchAll[R1 <: R, E2, A1 >: A](
-    h: E => ZIO[R1, E2, A1]
-  )(implicit ev: CanFail[E], trace: Trace): ZIO[R1, E2, A1]
+  def catchAll[R1 <: R, E2, A1 >: A](h: E => ZIO[R1, E2, A1]): ZIO[R1, E2, A1]
 }
 ```
 

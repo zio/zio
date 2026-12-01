@@ -150,7 +150,7 @@ When dealing with optional failure types, we might need to fall back to another 
 trait ZIO[-R, +E, +A] {
   def orElseOptional[R1 <: R, E1, A1 >: A](
       that: => ZIO[R1, Option[E1], A1]
-    )(implicit ev: E IsSubtypeOfError Option[E1]): ZIO[R1, Option[E1], A1] =
+    )(implicit ev: E IsSubtypeOfError Option[E1]): ZIO[R1, Option[E1], A1]
 }
 ```
 
@@ -181,11 +181,11 @@ object ZIO {
   def firstSuccessOf[R, R1 <: R, E, A](
     zio: => ZIO[R, E, A],
     rest: => Iterable[ZIO[R1, E, A]]
-  ): ZIO[R1, E, A] =
+  ): ZIO[R1, E, A]
 }
 
 trait ZIO[-R, +E, +A] {
-  final def firstSuccessOf[R1 <: R, E1 >: E, A1 >: A](
+  def firstSuccessOf[R1 <: R, E1 >: E, A1 >: A](
     rest: => Iterable[ZIO[R1, E1, A1]]
   ): ZIO[R1, E1, A1]
 }
