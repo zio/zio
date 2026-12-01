@@ -75,6 +75,18 @@ import zio._
 val result: ZIO[Any, Nothing, Unit] = ZIO.fail("Uh oh!").as(5).ignore
 ```
 
+`ZIO#ignore` drops typed failures only, so a defect still ends the effect. `ZIO#ignoreLogged` drops defects too: whenever the effect fails or dies, it logs the `Cause` at the `Debug` level and succeeds with `()`. The default loggers print `Info` and above, so the message shows only with a logger that keeps `Debug`:
+
+```scala mdoc:compile-only
+import zio._
+
+val cleanup: ZIO[Any, String, Unit] =
+  ZIO.die(new IllegalStateException("temp directory missing"))
+
+val ignored: ZIO[Any, Nothing, Unit]       = cleanup.ignore       // still dies
+val ignoredLogged: ZIO[Any, Nothing, Unit] = cleanup.ignoreLogged // succeeds with ()
+```
+
 Now let's try the effectful version of the fold operation. In this example, in case of failure on reading from the primary file, we will fallback to another effectful operation which will read data from the secondary file:
 
 ```scala mdoc:compile-only
