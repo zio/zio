@@ -27,7 +27,7 @@ For example, a `ZLayer[Socket & Persistence, Throwable, Database]` can be though
 
 So we can say that the `Database` service has two dependencies: `Socket` and `Persistence` services.
 
-In some cases, a `ZLayer` may not have any dependencies or requirements from the environment. In this case, we can specify `Any` for the `RIn` type parameter. The [`Layer`](layer.md) type alias provided by ZIO is a convenient way to define a layer without requirements.
+In some cases, a `ZLayer` may not have any dependencies or requirements from the environment. In this case, we can specify `Any` for the `RIn` type parameter. ZIO also defines type aliases for common combinations: [`ULayer`](ulayer.md) needs no input and cannot fail, [`Layer`](layer.md) needs no input and may fail with `E`, [`TaskLayer`](task-layer.md) needs no input and may fail with a `Throwable`, [`URLayer`](urlayer.md) needs `RIn` and cannot fail, and [`RLayer`](rlayer.md) needs `RIn` and may fail with a `Throwable`.
 
 ZLayers are:
 
