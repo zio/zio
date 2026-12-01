@@ -64,6 +64,17 @@ Accessor methods have some drawbacks:
 The recommended [service pattern](service-pattern.md) injects service dependencies directly, and therefore has none of
 these problems.
 
+## Requirements
+
+The accessor macros live in the `zio-macros` module. They are macro annotations, which exist on Scala 2 only: on Scala 2.13 they need the `-Ymacro-annotations` compiler option, and on Scala 2.12 the macro paradise compiler plugin. Without them, compilation fails with "enable macro paradise to expand macro annotations". For Scala 2.13, the `build.sbt` settings are:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio-macros" % "@VERSION@"
+scalacOptions += "-Ymacro-annotations"
+```
+
+On Scala 3 there is no `@accessible`. There, we write accessors by hand with `ZIO.serviceWithZIO`, as in the first example of this page, or we use the service directly, as the [service pattern](service-pattern.md) does.
+
 ## Monomorphic Services
 
 We can use the `@accessible` macro to generate _service member accessors_. Every generated accessor also takes the `Tag` of the service as an implicit parameter; this first sketch shows it, and the later ones leave it out:
@@ -169,6 +180,22 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
+## What Gets Generated
+
+`@accessible` generates one accessor for each `def` and `val` of the service. For a service `S`, the type of the accessor depends on the type of the member:
+
+| Member type            | Accessor type                                                      |
+| ---------------------- | ------------------------------------------------------------------ |
+| `ZIO[R, E, A]`         | `ZIO[S with R, E, A]`                                              |
+| `ZStream[R, E, A]`     | `ZStream[S with R, E, A]`                                          |
+| `ZSink[R, E, A, L, B]` | `ZSink[S with R, E, A, L, B]`                                      |
+| `ZManaged[R, E, A]`    | `ZManaged[S with R, E, A]`                                         |
+| any other type `A`     | `ZIO[S, Nothing, A]`, or `ZIO[S, Throwable, A]` with `@throwing`   |
+
+A `val` of a service without type parameters gets a `val` accessor; every other member gets a `def`. A member annotated with `@deprecated` gets a `@deprecated` accessor. `@throwing` changes only `def`s whose type is none of the four effect types in the table, and the macro recognizes it only when it is written as `@throwing`, not as `@zio.macros.throwing`.
+
+`@accessible` also accepts an object that contains a trait named `Service` (the ZIO 1 module style); the accessors then go into that object.
+
 ## Writing Polymorphic Services
 
 ### With Proper Type Parameters
@@ -221,8 +248,7 @@ object MainApp extends ZIOAppDefault {
 
 ### With Higher-Kinded Type Parameters (`F[_]`)
 
-If a service has a higher-kinded type parameter like `F[_]` we should use the `accessibleM` macro. Here is an example of
-such a service:
+If a service has a higher-kinded type parameter like `F[_]`, we use the `@accessibleM` macro. Its type argument replaces that parameter in the accessors, and it must be `Task`, `UIO`, `TaskManaged` or `UManaged`; the service must have exactly one type parameter of kind `F[_]`. Here is an example of such a service:
 
 ```scala
 import zio._
@@ -269,8 +295,7 @@ object MainApp extends ZIOAppDefault {
 
 ### With Higher-Kinded Type Parameters (`F[_, _]`)
 
-If the service has a higher-kinded type parameter like `F[_, _]` we should use the `accessibleMM` macro. Let's see an
-example:
+If the service has a higher-kinded type parameter like `F[_, _]`, we use the `@accessibleMM` macro. Its type argument must be `IO`, `RIO`, `URIO`, `Managed`, `RManaged` or `URManaged`, and the service must have exactly one type parameter of kind `F[_, _]`. Let's see an example:
 
 ```scala
 import zio._
