@@ -39,43 +39,12 @@ object KeyValueStore {
   def remove[K, V, E](key: K): ZIO[KeyValueStore[K, V, E, IO], E, Unit] =
     ZIO.serviceWithZIO(_.remove(key))
 }
-
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.get(key))
-//                                                   ^
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.set(key, value))
-//                                                   ^
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO(_.remove(key))
-//                       ^
 ```
 
-The compiler generates the following errors:
+On Scala 2, the compiler reports an error like this one for each accessor:
 
 ```
 could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-
-
-<trace>: 
-  deriving Tag for K, dealiased: K:
-  could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-    ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.get(key))
 ```
 
 As the compiler says, we should put `Tag` as a context-bound for `K`, `V`, and `E` type parameters:
@@ -108,7 +77,7 @@ case class InmemoryKeyValueStore(map: Ref[Map[String, Int]])
     map.update(_.updated(key, value)).map(_ => value)
 
   override def remove(key: String): IO[String, Unit] =
-    map.update(_.removed(key))
+    map.update(_ - key)
 }
 
 object InmemoryKeyValueStore {
@@ -141,7 +110,7 @@ object MainApp extends ZIOAppDefault {
 // Output:
 // 3
 // 3
-// not found
+// Left(key1 not found)
 ```
 
 Note that in the above example, one might want to write accessors more polymorphic. So in this case we should add `TagKK` as a context-bound of the `F` type parameter:
@@ -154,7 +123,9 @@ object KeyValueStore {
   def set[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K, value: V): ZIO[KeyValueStore[K, V, E, F], Nothing, F[E, V]] =
     ZIO.serviceWith[KeyValueStore[K, V, E, F]](_.set(key, value))
 
-  def remove[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K): ZIO[KeyValueStore[K, V, E, F], E, Unit] =
-    ZIO.serviceWith(_.remove(key))
+  def remove[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K): ZIO[KeyValueStore[K, V, E, F], Nothing, F[E, Unit]] =
+    ZIO.serviceWith[KeyValueStore[K, V, E, F]](_.remove(key))
 }
 ```
+
+Because `F` is abstract, these accessors cannot run the `F[E, V]` value that the service returns: they return it as the result of the `ZIO`, and the caller runs it. When `F` is `IO`, `flatten` runs it: `KeyValueStore.get[String, Int, String, IO]("key").flatten` has type `ZIO[KeyValueStore[String, Int, String, IO], String, Int]`.
