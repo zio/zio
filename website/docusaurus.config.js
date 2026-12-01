@@ -30,11 +30,13 @@ const config = {
       id: 'announcementBar-zioblocks',
       content:
         '<img src="/img/ecosystem/zio-blocks-icon.svg" alt="" style="height: 1.1em; vertical-align: middle;"> <b>ZIO Blocks</b> has a new website! Visit <a href="https://zioblocks.com" target="_blank">zioblocks.com</a> to explore the docs 🚀',
-      backgroundColor: '#ececec',
-      textColor: '#1a1a1a',
+      // Theme tokens, so the bar follows light and dark mode like the navbar.
+      backgroundColor: 'var(--ifm-background-surface-color)',
+      textColor: 'var(--ifm-font-color-base)',
       isCloseable: true,
     },
-    image: 'https://zio.dev/img/zio.png',
+    // Link preview card: 1200x630, built by static/img/social/src/build_cards.py.
+    image: 'https://zio.dev/img/social/zio-social-og-light.png',
     algolia: {
       // The application ID provided by Algolia
       appId: 'IAX8GRSWEQ',
@@ -70,7 +72,7 @@ const config = {
         {
           type: 'doc',
           docId: 'overview/getting-started',
-          label: 'Overview',
+          label: 'Getting Started',
           position: 'left',
         },
         {
@@ -131,10 +133,10 @@ const config = {
     footer: {
       links: [
         {
-          title: 'Learn!',
+          title: 'Learn',
           items: [
             {
-              label: 'Getting Started!',
+              label: 'Getting Started',
               href: '/overview/getting-started',
             },
             {
@@ -156,7 +158,7 @@ const config = {
           title: 'Community and Social',
           items: [
             {
-              label: 'Github',
+              label: 'GitHub',
               href: 'https://github.com/zio/zio',
             },
             {
@@ -174,7 +176,7 @@ const config = {
           items: [
             {
               html: `
-                <a href="https://ziverge.us21.list-manage.com/subscribe?u=320ecb1626d9d6e2f5c111cce&id=75ac6a8d09" target="_blank" style="background-color:#e73c00;color:#fff;display:inline-block;font-size:14px;font-weight:bold;line-height:30px;text-align:center;text-decoration:none;width:100px;-webkit-text-size-adjust:none;border-radius: 10px; -moz-border-radius: 10px; -webkit-border-radius: 10px;">Subscribe</a>
+                <a href="https://ziverge.us21.list-manage.com/subscribe?u=320ecb1626d9d6e2f5c111cce&id=75ac6a8d09" target="_blank" class="button button--primary button--sm">Subscribe</a>
               `,
             },
           ],
@@ -191,7 +193,7 @@ const config = {
               href: '/contributing-to-zio-ecosystem',
             },
             {
-              label: 'Contributing to The ZIO Documentation',
+              label: 'Contributing to the ZIO Documentation',
               href: '/contributing-to-documentation',
             },
             {
@@ -477,6 +479,8 @@ const config = {
       'docusaurus-plugin-copy-page-button',
       {
         enabledActions: ['copy', 'view', 'chatgpt', 'claude', 'gemini'],
+        // Same spot on every page: top of the article column (not the TOC rail).
+        placement: 'article',
       },
     ],
   ],

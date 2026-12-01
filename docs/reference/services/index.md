@@ -20,7 +20,7 @@ ZIO already provides four built-in services:
 
 All four follow the same design: a service trait, a companion object with a `Tag` and accessor methods, a `Live` implementation, and a synchronous `UnsafeAPI`. See [Anatomy of a Built-in Service](anatomy.md) for how that shared design works.
 
-When we use these services we don't need to provide their corresponding environment explicitly. ZIO provides built-in live version of ZIO services to our effects, so we do not need to provide them manually. This works because ZIO seeds a `FiberRef` of default services, `DefaultServices.live`, with `Live` implementations of all four services before a program ever runs, so every accessor reads from that `FiberRef` unless something upstream overrides it — see [Anatomy of a Built-in Service](anatomy.md) for the details.
+When we use these services, we don't provide them to our effects. ZIO keeps the four `Live` implementations in a fiber-local set of default services whose initial contents are `DefaultServices.live`, and every accessor, such as `Clock.currentDateTime`, reads its service from there. See [How These Services Reach Your Program](anatomy.md#how-these-services-reach-your-program) for the details.
 
 ```scala mdoc:compile-only
 import zio._
@@ -41,11 +41,11 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-`myApp` above needs both `Clock` and `Console`, so its environment type composes them with an intersection type — `Clock with Console` in Scala 2, `Clock & Console` in Scala 3. [Anatomy of a Built-in Service](anatomy.md) covers this environment composition in detail.
+`myApp` uses both `Clock` and `Console`, yet its type is `ZIO[Any, IOException, Unit]`: built-in services never appear in the environment type, because their accessors read them from the fiber's default services, not from the environment.
 
 ## Testing These Services
 
-Each of these four services has a deterministic test double — `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` — that ZIO Test swaps in for `Live` behind the same trait, so code written against `Clock`, `Console`, `Random`, and `System` is testable without any changes. See [Testing These Services](../test/services/index.md) for how each test double works.
+Each of these four services has a deterministic test double — `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` — that ZIO Test installs as the fiber's default service in place of `Live`, behind the same trait, so code written against `Clock`, `Console`, `Random`, and `System` is testable without any changes. See [Testing These Services](../test/services/index.md) for how each test double works.
 
 ## See Also
 

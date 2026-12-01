@@ -62,7 +62,7 @@ import zio._
 
 val result: ZIO[Any, Nothing, Unit] =
   ZIO
-    .fail("Uh oh!")         // ZIO[Any, String, Int]
+    .fail("Uh oh!")         // ZIO[Any, String, Nothing]
     .as(5)                  // ZIO[Any, String, Int]
     .fold(_ => (), _ => ()) // ZIO[Any, Nothing, Unit]
 ```
@@ -75,6 +75,18 @@ import zio._
 val result: ZIO[Any, Nothing, Unit] = ZIO.fail("Uh oh!").as(5).ignore
 ```
 
+`ZIO#ignore` drops typed failures only, so a defect still ends the effect. `ZIO#ignoreLogged` drops defects too: whenever the effect fails or dies, it logs the `Cause` at the `Debug` level and succeeds with `()`. The default loggers print `Info` and above, so the message shows only with a logger that keeps `Debug`:
+
+```scala mdoc:compile-only
+import zio._
+
+val cleanup: ZIO[Any, String, Unit] =
+  ZIO.die(new IllegalStateException("temp directory missing"))
+
+val ignored: ZIO[Any, Nothing, Unit]       = cleanup.ignore       // still dies
+val ignoredLogged: ZIO[Any, Nothing, Unit] = cleanup.ignoreLogged // succeeds with ()
+```
+
 Now let's try the effectful version of the fold operation. In this example, in case of failure on reading from the primary file, we will fallback to another effectful operation which will read data from the secondary file:
 
 ```scala mdoc:compile-only
@@ -85,7 +97,7 @@ val primaryOrSecondaryData: IO[IOException, Array[Byte]] =
   )
 ```
 
-Nearly all error handling methods are defined in terms of `foldZIO`, because it is both powerful and fast.
+Nearly all error handling methods are defined in terms of `ZIO#foldCauseZIO`, because it is both powerful and fast. `ZIO#foldZIO` is `ZIO#foldCauseZIO` restricted to typed failures: its `failure` handler runs only when the cause holds a typed failure.
 
 In the following example, `foldZIO` is used to handle both failure and success of the `readUrls` method:
 
@@ -118,8 +130,9 @@ object MainApp extends ZIOAppDefault {
 And here is the output:
 
 ```scala
-timestamp=2022-02-24T13:41:01.696273024Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
-   at <empty>.MainApp.run(MainApp.scala:4)"
+timestamp=2026-12-01T17:42:29.405271564Z level=ERROR thread=#zio-fiber-1727076858 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-215693710"
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 ## `ZIO#foldCause`/`ZIO#foldCauseZIO`
@@ -140,7 +153,9 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-Among the fold operators, these are the most powerful combinators. They can recover from any error, even fiber interruptions.
+Among the fold operators, these are the most powerful combinators. They can recover from failures, defects, and an interruption the effect raises itself, for example with `ZIO.interrupt`.
+
+They do not recover when the fiber is interrupted from outside, for example by `Fiber#interrupt` or by losing a race, while it is interruptible. In that case the `failure` handler does not run, and the fiber ends with the interruption. The same holds for `ZIO#catchAllCause`, `ZIO#sandbox`, and `ZIO#absorb`, which use the same mechanism. To run code when a fiber is interrupted from outside, use a finalizer such as `ZIO#onInterrupt` or `ZIO#ensuring` (see [Interruption, Finalizers, and Resource Safety](../../interruption/interruption-and-finalizers.md)).
 
 In the following example, we are printing the proper message according to what cause occurred due to failure:
 
@@ -188,14 +203,12 @@ object MainApp extends ZIOAppDefault {
 The output:
 
 ```scala
-timestamp=2022-02-24T11:05:40.241436257Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" scala.MatchError: Interrupt(Runtime(2,1645700739),Trace(Runtime(2,1645700739),Chunk(<empty>.MainApp.exceptionalEffect(MainApp.scala:6),<empty>.MainApp.myApp(MainApp.scala:9)))) (of class zio.Cause$Interrupt)
+timestamp=2026-12-01T17:42:38.502371951Z level=ERROR thread=#zio-fiber-563070928 message="" cause="scala.MatchError: Interrupt(Runtime(1515997871,1796146958457,),Stack trace for thread "zio-fiber-1515997871":
+	at <empty>.MainApp.exceptionalEffect(MainApp.scala:6)
+	at <empty>.MainApp.myApp(MainApp.scala:9)) (of class zio.Cause$Interrupt$$anon$6)
 	at MainApp$.$anonfun$myApp$1(MainApp.scala:10)
-	at zio.ZIO$TracedCont$$anon$33.apply(ZIO.scala:6167)
-	at zio.ZIO$TracedCont$$anon$33.apply(ZIO.scala:6165)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:885)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:538)"
+	at <empty>.MainApp.exceptionalEffect(MainApp.scala:6)
+"
 ```
 
 ## `ZIO#foldTraceZIO`
@@ -207,7 +220,7 @@ trait ZIO[-R, +E, +A] {
   def foldTraceZIO[R1 <: R, E2, B](
     failure: ((E, StackTrace)) => ZIO[R1, E2, B],
     success: A => ZIO[R1, E2, B]
-  )(implicit ev: CanFail[E]): ZIO[R1, E2, B]
+  ): ZIO[R1, E2, B]
 }
 ```
 
@@ -240,7 +253,7 @@ val result: ZIO[Any, Nothing, Int] =
         )
       case (_: IllegalAgeException, trace) =>
         ZIO.succeed(0).debug(
-          "The entered age in not legal\n" +
+          "The entered age is not legal\n" +
             s"trace info: ${trace.stackTrace.mkString("\n")}"
         )
     },

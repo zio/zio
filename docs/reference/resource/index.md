@@ -12,7 +12,7 @@ keywords:
 
 When we are writing a long-lived application, resource management is very important. Proper resource management is vital to any large-scale application. We need to make sure that our application is resource-safe, and it doesn't leak any resource.
 
-Leaking socket connections, database connections or file descriptors is not acceptable in a web application. ZIO provides some good construct to make sure about this concern.
+Leaking socket connections, database connections or file descriptors is not acceptable in a web application. ZIO provides several constructs that guarantee resources are released.
 
 To write a resource-safe application, we need to make sure whenever we are opening a resource, we have a mechanism to close that resource whether we use that resource completely or not, for example, an exception occurred during resource usage.
 
@@ -32,7 +32,7 @@ import zio.{Scope, Task, UIO, ZIO}
 def lines(file: String): Task[Long] = ZIO.attempt {
   def countLines(br: BufferedReader): Long = br.lines().count()
   val bufferedReader = new BufferedReader(
-    new InputStreamReader(new FileInputStream("file.txt")),
+    new InputStreamReader(new FileInputStream(file)),
     2048
   )
   val count = countLines(bufferedReader)
@@ -41,7 +41,7 @@ def lines(file: String): Task[Long] = ZIO.attempt {
 }
 ```
 
-What happens if after opening the file and before closing the file, an exception occurs? So, the `bufferedReader.close()` line, doesn't have a chance to close the resource. This creates a resource leakage. The Scala language has `try...finally` construct, which helps up to prevent these situations.
+What happens if after opening the file and before closing the file, an exception occurs? So, the `bufferedReader.close()` line, doesn't have a chance to close the resource. This creates a resource leakage. The Scala language has the `try...finally` construct, which helps us prevent these situations.
 
 Let's rewrite the above example with `try..finally`:
 
@@ -49,7 +49,7 @@ Let's rewrite the above example with `try..finally`:
 def lines(file: String): Task[Long] = ZIO.attempt {
   def countLines(br: BufferedReader): Long = br.lines().count()
   val bufferedReader = new BufferedReader(
-    new InputStreamReader(new FileInputStream("file.txt")),
+    new InputStreamReader(new FileInputStream(file)),
     2048
   )
   try countLines(bufferedReader)
@@ -57,9 +57,9 @@ def lines(file: String): Task[Long] = ZIO.attempt {
 }
 ```
 
-Now, we are sure that if our program is interrupted during the process of a file, the `finally` block will be executed.
+Now, if `countLines` throws an exception, the `finally` block still closes the reader.
 
-The `try` / `finally` solve simple problems, but it has some drawbacks:
+`try` / `finally` solves simple problems, but it has some drawbacks:
 
 1. It's not composable; We can't compose multiple resources together.
 
@@ -77,7 +77,7 @@ ZIO has two major mechanisms to manage resources.
 
 ### Acquire Release
 
-ZIO generalized the pattern of `try` / `finally` and encoded it in `ZIO.acquireRelease` or `ZIO#acquireRelease` operations. 
+ZIO generalizes the `try` / `finally` pattern as `ZIO.acquireReleaseWith(acquire)(release)(use)`. The scoped forms, `ZIO.acquireRelease` and `ZIO#withFinalizer`, are covered under [Scope](#scope).
 
 Every acquire release requires three actions:
 1. **Acquiring Resource**— An effect describing the acquisition of resource. For example, opening a file.
@@ -96,9 +96,9 @@ def acquire: Task[Resource]                = ZIO.attempt(???)
 val result: Task[Any] = ZIO.acquireReleaseWith(acquire)(release)(use)
 ```
 
-The acquire release guarantees us that the `acquiring` and `releasing` of a resource will not be interrupted. These two guarantees ensure us that the resource will always be released.
+`acquireReleaseWith` runs `acquire` and `release` uninterruptibly, and runs `release` whenever `acquire` succeeded, whether `use` succeeds, fails or is interrupted. When `acquire` fails, there is nothing to release, and `release` does not run.
 
-Let's try a real example. We are going to write a function which count line number of given file. As we are working with file resource, we should separate our logic into three part. At the first part, we create a `BufferedReader`. At the second, we count the file lines with given `BufferedReader` resource, and at the end we close that resource:
+Let's try a real example. We are going to write a function that counts the lines of a file. As we are working with a file resource, we separate our logic into three parts. First, we create a `BufferedReader`. Second, we count the lines with that `BufferedReader`, and at the end we close it:
 
 ```scala mdoc:silent:nest
 def lines(file: String): Task[Long] = {
@@ -110,7 +110,7 @@ def lines(file: String): Task[Long] = {
 }
 ```
 
-Let's write another function which copy a file from source to destination file. We can do that by nesting two acquire releases one for the `FileInputStream` and the other for `FileOutputStream`:
+Let's write another function which copies a file from a source to a destination file. We can do that by nesting two acquire releases one for the `FileInputStream` and the other for `FileOutputStream`:
 
 ```scala mdoc:silent
 def is(file: String): Task[FileInputStream]  = ZIO.attempt(???)
@@ -128,18 +128,7 @@ def transfer(src: String, dst: String): ZIO[Any, Throwable, Unit] = {
 }
 ```
 
-As there isn't any dependency between our two resources (`is` and `os`), it doesn't make sense to use nested acquire releases, so let's `zip` these two acquisition into one effect, and then use one acquire release on them:
-
-```scala mdoc:silent:nest
-def transfer(src: String, dst: String): ZIO[Any, Throwable, Unit] =
-  ZIO.acquireReleaseWith {
-    is(src).zipPar(os(dst))
-  } { case (in, out) =>
-    ZIO.succeed(in.close()).zipPar(ZIO.succeed(out.close()))
-  } { case (in, out) =>
-    copy(in, out)
-  }
-```
+As there isn't any dependency between our two resources (`is` and `os`), we might want to acquire them together, for example with `is(src).zipPar(os(dst))` as the `acquire` of a single `acquireReleaseWith`. That does not work well: `release` runs only when the whole `acquire` succeeds, so when one of the two acquisitions fails, the stream that the other one opened is never closed. Each resource needs its own release, which brings us back to nesting.
 
 While using acquire release is a nice and simple way of managing resources, but there are some cases where an acquire release is not the best choice:
 
@@ -147,19 +136,19 @@ While using acquire release is a nice and simple way of managing resources, but 
 
 2. Messy nested acquire releases — In the case of multiple resources, nested acquire releases remind us of callback hell awkwardness. The acquire release is designed with nested resource acquisition. In the case of multiple resources, we encounter inefficient nested acquire release calls, and it causes refactoring a complicated process.
 
-Using acquire releases is simple and straightforward, but in the case of multiple resources, it isn't a good player. This is where we need another abstraction to cover these issues.
+Using acquire releases is simple and straightforward, but in the case of multiple resources, it does not scale well. This is where we need another abstraction to cover these issues.
 
 ### Scope 
 
-`Scope` is a composable data type for resource management, which wraps the acquisition and release action of a resource. We can think of `Scope` as a handle with built-in acquisition and release logic.
+A `Scope` collects finalizers and runs them when it is closed. `ZIO.acquireRelease` acquires a resource and adds its release to the `Scope` in the environment, so the effect it returns has type `ZIO[R with Scope, E, A]`.
 
-To create a scoped resource, we need to provide `acquire` and `release` action of that resource to the `acquireRelease` constructor:
+To create a scoped resource, we provide the `acquire` and `release` actions of that resource to the `acquireRelease` constructor:
 
 ```scala mdoc:silent
 val scoped = ZIO.acquireRelease(acquire)(release)
 ```
 
-We can use scoped resources by calling `scoped` on that. A scoped resource is meant to be used only inside of the `scoped` block. So that resource is not available outside of the `scoped` block. 
+We use a scoped resource inside `ZIO.scoped { … }`, which closes the scope, and so releases the resource, when the block completes. The resource is meant to be used only inside that block.
 
 Let's try to rewrite a `transfer` example with `Scope`:
 
@@ -177,3 +166,20 @@ def transfer(from: String, to: String): ZIO[Any, Throwable, Unit] = {
   }
 }
 ```
+
+Because each resource has its own release, we can also acquire the two files in parallel. When one acquisition fails, the file that the other one opened is still closed when the scope closes:
+
+```scala mdoc:silent:nest
+def transfer(from: String, to: String): ZIO[Any, Throwable, Unit] =
+  ZIO.scoped {
+    ZIO
+      .acquireRelease(is(from))(close)
+      .zipPar(ZIO.acquireRelease(os(to))(close))
+      .flatMap { case (in, out) => copy(in, out) }
+  }
+```
+
+## Next Steps
+
+- [Scope](scope.md) covers scopes, finalizers and the scoped operators in detail.
+- [ScopedRef](scopedref.md), [Cached](cached.md), [ZPool](zpool.md) and [ZKeyedPool](zkeyedpool.md) build on `Scope`.

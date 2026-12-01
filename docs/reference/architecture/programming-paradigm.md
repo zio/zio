@@ -97,7 +97,7 @@ object FooService {
 }
 ```
 
-`FooService` is the interface — the object-oriented half, giving callers something to program against without knowing which implementation they'll get. `FooService.live` is how that implementation is constructed and wired in, using `ZLayer` in place of `new`. See the [Writing ZIO Services](../service-pattern/index.md) section for the full pattern, including how multiple services compose.
+`FooService` is the interface — the object-oriented half, giving callers something to program against without knowing which implementation they'll get. `FooService.live` is how that implementation is constructed and wired in, using `ZLayer` in place of `new`. See [The Four Elements of Service Pattern](../service-pattern/service-pattern.md) for the full pattern, and [Dependency Injection](../di/index.md) for how multiple services compose.
 
 ## Imperative and Declarative Programming
 

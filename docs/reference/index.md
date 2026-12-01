@@ -45,12 +45,14 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 ## Contextual Data Types
 
 - **[ZEnvironment](contextual/zenvironment.md)** — `ZEnvironment[R]` is a built-in type-level map for the `ZIO` data type which is responsible for maintaining the environment of a `ZIO` effect.
+- **[ZIO Environment Use-cases](contextual/zio-environment-use-cases.md)** — When to use the ZIO environment for local capabilities and for business-logic dependencies.
 - **[ZLayer](contextual/zlayer.md)** — `ZLayer[-RIn, +E, +ROut]` is a recipe to build an environment of type `ROut`, starting from a value `RIn`, and possibly producing an error `E` during creation.
     + **[RLayer](contextual/rlayer.md)** — `RLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Throwable, ROut]`, which represents a layer that requires `RIn` as its input, it may fail with `Throwable` value, or returns `ROut` as its output.
     + **[ULayer](contextual/ulayer.md)** — `ULayer[+ROut]` is a type alias for `ZLayer[Any, Nothing, ROut]`, which represents a layer that doesn't require any services as its input, it can't fail, and returns `ROut` as its output.
     + **[Layer](contextual/layer.md)** — `Layer[+E, +ROut]` is a type alias for `ZLayer[Any, E, ROut]`, which represents a layer that doesn't require any services, it may fail with an error type of `E`, and returns `ROut` as its output.
     + **[URLayer](contextual/urlayer.md)** — `URLayer[-RIn, +ROut]` is a type alias for `ZLayer[RIn, Nothing, ROut]`, which represents a layer that requires `RIn` as its input, it can't fail, and returns `ROut` as its output.
     + **[TaskLayer](contextual/task-layer.md)** — `TaskLayer[+ROut]` is a type alias for `ZLayer[Any, Throwable, ROut]`, which represents a layer that doesn't require any services as its input, it may fail with `Throwable` value, and returns `ROut` as its output.
+- **[Automatic ZLayer Derivation](contextual/automatic-zlayer-derivation.md)** — `ZLayer.derive` builds a layer from a class constructor, with default values and scoped resources.
 
 ## State Management
 
@@ -71,7 +73,7 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 
 - **[Hub](concurrency/hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
 - **[Promise](concurrency/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers.
-- **[Queue](concurrency/queue.md)** — A `Queue` is an asynchronous queue that never blocks, which is safe for multiple concurrent producers and consumers.
+- **[Queue](concurrency/queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
 - **[Semaphore](concurrency/semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption.
 - **[Ref](concurrency/ref.md)** — `Ref[A]` models a mutable reference to a value of type `A`. The two basic operations are `set`, which fills the `Ref` with a new value, and `get`, which retrieves its current content. All operations on a `Ref` are atomic and thread-safe, providing a reliable foundation for synchronizing concurrent programs.
 - **[Ref.Synchronized](concurrency/refsynchronized.md)** — `Ref.Synchronized[A]` models a **mutable reference** to a value of type `A` in which we can store **immutable** data, and update it atomically **and** effectfully.
@@ -100,9 +102,10 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 ## Resource Management
 
 - **[Cached](resource/cached.md)** — A container for a possibly resourceful value that is loaded into memory and can be refreshed either manually or automatically according to a schedule.
-- **[Scope](resource/scope.md)** — A scope in which resources can safely be used.
+- **[Scope](resource/scope.md)** — Collects the finalizers of resources and runs them when it is closed.
 - **[ScopedRef](resource/scopedref.md)** — A resourceful mutable reference that automatically manages acquisition and release of scoped resources.
 - **[ZPool](resource/zpool.md)** — An asynchronous and concurrent generalized pool of reusable resources.
+- **[ZKeyedPool](resource/zkeyedpool.md)** — A pool of resources per key, such as one connection pool per host.
 
 ## Streaming
 

@@ -1,6 +1,12 @@
 ---
 id: automatic-zlayer-derivation
 title: "Automatic ZLayer Derivation"
+description: "Derive a ZLayer from a class constructor with ZLayer.derive, with default values and scoped resources."
+keywords:
+  - "ZLayer.derive"
+  - "Layer Derivation"
+  - "Default Values"
+  - "Scoped Resources"
 ---
 
 ZIO's `ZLayer` is a powerful tool for building modular, testable, and composable applications. With the `ZLayer.derive`
@@ -22,6 +28,20 @@ object UserService {
   val layer: ZLayer[Database, Nothing, UserService] = ZLayer.derive[UserService]
 }
 ```
+
+## How Constructor Parameters Become Requirements
+
+`ZLayer.derive[A]` reads the primary constructor of `A`. Every parameter, in every parameter list including implicit ones, becomes a service that the layer requires, unless a `ZLayer.Derive.Default` exists for its type. Scala default arguments are not used, so a parameter with a default argument is still required:
+
+```scala mdoc:compile-only
+import zio._
+
+class Mailer(retries: Int = 3)(implicit sender: String)
+
+val mailerLayer: ZLayer[Int & String, Nothing, Mailer] = ZLayer.derive[Mailer]
+```
+
+To give a parameter a value instead of requiring it, define a `ZLayer.Derive.Default` for its type, as the next section shows.
 
 ## Default Values
 
@@ -68,13 +88,18 @@ Refer to [Configuration](../configuration/index.md) for more about `Config`.
 - `Hub[A]` (using `Hub.unbounded`)
 - `Ref[A]` (when `A` has a default instance)
 
+Each derived layer gets its own new `Promise`, `Queue`, `Hub` or `Ref`: two services that both take a `Queue[Event]` receive two different queues. Each derived layer also loads its own `Config` value. To share one value between services, provide it as a layer and discard the default with `ZLayer.Derive.Default.service`, as shown in [Overriding Predefined Default Values](#overriding-predefined-default-values).
+
 ### Creating New Default Value
 
-There are three main ways to create a `ZLayer.Derive.Default`:
+There are four main ways to create a `ZLayer.Derive.Default`:
 
 1. `ZLayer.Derive.Default.succeed` for creating default values from simple values.
 2. `ZLayer.Derive.Default.fromZIO` for creating default values from effects.
 3. `ZLayer.Derive.Default.fromLayer` for creating default values from layers.
+4. `ZLayer.Derive.Default.service` for a default that requires the service from the environment instead.
+
+`ZLayer.Derive.Default[A]` summons the default for `A`, and `map` and `mapZIO` on a `Default.WithContext` build a new default from an existing one.
 
 ### Overriding Predefined Default Values
 
@@ -116,11 +141,9 @@ use your IDE's autocomplete feature to insert the inferred type.
 
 ## Attaching Scoped Resources
 
-For services requiring resource management, `ZLayer.derive` offers built-in support for scoped values. When a service
-`A` implements the `ZLayer.Derive.Scoped[-R, +E]` trait, `ZLayer.derive[A]` automatically recognizes it. As a result,
-the `scoped` effect is executed during the layer's construction and finalization phases.
+For services requiring resource management, `ZLayer.derive` offers built-in support for scoped values. When a service `A` implements the `ZLayer.Derive.Scoped[-R, +E]` trait, `ZLayer.derive[A]` automatically recognizes it. The derived layer runs `scoped` once, right after it constructs the service, and the finalizers that `scoped` adds run when the layer is released. The `R` and `E` of `Scoped[R, E]` become part of the derived layer's input and error types.
 
-The 'resource' might be a background task, a lock file, or etc., that can be managed by [`Scope`](../resource/scope.md).
+The resource might be a background task or a lock file, anything that can be managed by [`Scope`](../resource/scope.md).
 
 ```scala mdoc:compile-only
 import zio._
@@ -177,8 +200,14 @@ object ASingletonService {
 }
 ```
 
+If `acquire` fails, building the layer fails and `release` does not run.
+
 ### Caveat: Manual layers do not respect `ZLayer.Derive.Scoped` and `ZLayer.Derive.AcquireRelease`
 
 When manually creating `ZLayer` instances without using `ZLayer.derive`, the lifecycle hooks won't be automatically
 invoked. Refer to [Resource Management in ZIO](../resource/index.md) for more details about general resource management
 in ZIO.
+
+## Limitations
+
+`ZLayer.derive` works on concrete classes. Deriving a layer for a trait or an abstract class fails to compile with "Failed to derive a ZLayer: type `A` is not a concrete class.", and deriving one for a Java class fails to compile as well. A generic class works when we name its type arguments, as in `ZLayer.derive[Box[Int]]`.

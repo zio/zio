@@ -28,8 +28,10 @@ object MainApp extends ZIOAppDefault {
 This application will fail with the first error which is "Oh uh!":
 
 ```scala
-timestamp=2022-03-09T09:50:22.067072131Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
-	at <empty>.MainApp.fail(MainApp.scala:4)"
+timestamp=2026-12-01T17:41:47.506447895Z level=ERROR thread=#zio-fiber-1768863075 message="" cause="java.lang.String: Oh uh!
+	at <empty>.MainApp.fail(MainApp.scala:4)
+	at <empty>.MainApp.run(MainApp.scala:8)
+"
 ```
 
 In some cases, we may run into multiple errors. When we perform parallel computations, the application may fail due to multiple errors:
@@ -42,13 +44,14 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-If we run this application, we can see two exceptions in two different fibers that caused the failure (`zio-fiber-0` and `zio-fiber-14`):
+If we run this application, the logged cause holds both failures, `Oh!` and `Uh!`, one from each of the two fibers that run in parallel:
 
 ```scala
-timestamp=2022-03-09T08:05:48.703035927Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-13" java.lang.String: Oh!
+timestamp=2026-12-01T17:41:55.044497011Z level=ERROR thread=#zio-fiber-1418190242 message="" cause="java.lang.String: Oh!
 	at <empty>.MainApp.run(MainApp.scala:4)
-Exception in thread "zio-fiber-14" java.lang.String: Uh!
-	at <empty>.MainApp.run(MainApp.scala:4)"
+java.lang.String: Uh!
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 ZIO has a combinator called `ZIO#parallelErrors` that exposes all parallel failure errors in the error channel:
@@ -60,9 +63,9 @@ val result: ZIO[Any, ::[String], Nothing] =
   (ZIO.fail("Oh uh!") <&> ZIO.fail("Oh Error!")).parallelErrors
 ```
 
-Note that this operator is only for failures, not defects or interruptions.
+Note that this operator is only for failures, not defects or interruptions. When the cause contains at least one typed failure, `parallelErrors` keeps the failures and drops any defects and interruptions in the cause. When the cause contains no typed failure, it passes through unchanged.
 
-Resource-safety operators like `ZIO#ensuring` can also produce multiple sequential errors. Regardless of whether the original effect succeeds or fails, the finalizer always runs and is uninterruptible. If the finalizer is not an unexceptional effect (`URIO`) and it encounters a defect, both the original error and the finalizer's defect are recorded — creating multiple sequential errors:
+Resource-safety operators like `ZIO#ensuring` can also produce multiple sequential errors. Regardless of whether the original effect succeeds or fails, the finalizer always runs and is uninterruptible. The finalizer is an unexceptional effect (`URIO`), so it cannot fail with a typed error, but it can die. If it dies, both the original error and the finalizer's defect are recorded — creating multiple sequential errors:
 
 ```scala mdoc:compile-only
 import zio._
@@ -72,11 +75,12 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-When we run this application, we can see that the original failure (`Oh uh!`) was suppressed by another defect (`Boom!`):
+When we run this application, we can see that the original failure (`Oh uh!`) is reported first, and the finalizer's defect (`Boom!`) is listed after it as `Suppressed`:
 
 ```scala
-timestamp=2022-03-09T08:30:56.563179230Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
+timestamp=2026-12-01T17:42:02.294745910Z level=ERROR thread=#zio-fiber-189292242 message="" cause="java.lang.String: Oh uh!
 	at <empty>.MainApp.run(MainApp.scala:4)
 	Suppressed: java.lang.RuntimeException: Boom!
-		at <empty>.MainApp.run(MainApp.scala:4)"
+		at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```

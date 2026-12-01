@@ -1,22 +1,22 @@
 ---
 id: common-pitfalls
-title: "Common Pitfalls and Known Limitations"
+title: "Common Pitfalls"
 sidebar_label: "Common Pitfalls"
-description: "Interruption behaviours in ZIO that surprise people: timeouts inside uninterruptible regions, onInterrupt firing for collateral interruption, instantaneous transitive interruption, plus the currently open interruption defects."
+description: "Interruption behaviours in ZIO that surprise people: timeouts inside uninterruptible regions, onInterrupt firing for collateral interruption, instantaneous transitive interruption, and the shape of a ZIO.asyncInterrupt canceler."
 keywords:
   - "Interruption Pitfalls"
   - "timeout"
   - "raceFirst"
   - "onInterrupt"
   - "foreachPar"
-  - "Known Limitations"
+  - "asyncInterrupt"
 ---
 
-Each of the behaviours on this page is intended and supported: they follow from rules that are individually reasonable, and they surprise people only where two features meet. The last section is different in kind — it records a defect that is open at the time of writing, so that a reader who hits it does not spend a day suspecting their own code.
+The first three sections describe behaviours that follow from rules that are individually reasonable and surprise people only where two features meet. The last section describes how the shape of a `ZIO.asyncInterrupt` canceler changes what happens to a fiber after it is interrupted.
 
 ## Timeouts and Races Do Not Work Inside Uninterruptible Regions
 
-`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result, interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable.
+`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result (for `ZIO#race`, the first success), interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable. `ZIO#raceAll` differs on both points: it runs every input interruptibly, and it returns without waiting for the losers to finish.
 
 So when the race itself sits inside an uninterruptible region, the losing side inherits that region, the interrupt cannot be delivered to it, and the operator waits forever for a workflow that will never stop:
 
@@ -44,7 +44,7 @@ val timesOutProperly: UIO[Option[Nothing]] =
   ZIO.uninterruptibleMask(restore => restore(ZIO.never).timeout(1.second))
 ```
 
-`ZIO#interruptible` on the raced workflow achieves the same thing when we know the workflow should always be cancellable, regardless of where it is composed.
+`ZIO#interruptible` on the raced workflow achieves the same thing when we know the workflow should always be cancellable, regardless of where it is composed. Unlike `restore`, it also makes the workflow interruptible inside any caller's uninterruptible region.
 
 ## `onInterrupt` Can Fire When Your Effect Was Not the One Interrupted
 
@@ -84,7 +84,7 @@ isInterruptedOnly: false
 defects:           List(boom)
 ```
 
-Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into a bare `InterruptedException` and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
+Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into an `InterruptedException` whose message lists the interrupting fibers (`Interrupted by fibers: #…`) and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
 
 A finalizer installed in several branches of a parallel operator can therefore run concurrently on several fibers. Data structures that are not safe for concurrent access need their own protection inside such a finalizer.
 
@@ -94,7 +94,7 @@ In ZIO 2, transitive fiber interruption is instantaneous: interrupting a fiber s
 
 There is no operator that restores the old ordering. What we can control is the scope a child is forked into, and each forking operator gives a different guarantee:
 
-- `ZIO#fork` issues interrupt signals to children before interrupting the parent, but gives no guarantee that the children are interrupted *before* the parent is.
+- `ZIO#fork` signals the children as soon as the parent receives an interrupt, even while the parent is in an uninterruptible region, so the children's finalizers run at the same time as the parent's. The parent completes only after every child has ended.
 - `ZIO#forkScoped` ties the child to the enclosing `Scope`, and a scope releases in reverse order of what was added to it.
 - `ZIO#forkDaemon` detaches the child entirely, so it is not interrupted when the parent is.
 
@@ -103,23 +103,20 @@ When cleanup really must happen in a specific order, create the child scope expl
 ```scala mdoc:compile-only
 import zio._
 
-def orderedTeardown(work: UIO[Unit]): ZIO[Scope, Nothing, Unit] =
+def orderedTeardown(first: UIO[Unit], second: UIO[Unit]): ZIO[Scope, Nothing, Unit] =
   for {
-    childScope <- ZIO.scope.flatMap(_.fork)
-    _          <- work.forkIn(childScope)
+    scope       <- ZIO.scope
+    firstScope  <- scope.fork
+    secondScope <- scope.fork
+    _           <- first.forkIn(firstScope)
+    _           <- second.forkIn(secondScope)
   } yield ()
 ```
 
-Closing `childScope` interrupts the fiber and runs its finalizers, and the outer scope closes each of its children in reverse order of creation, so the teardown order is under our control rather than the runtime's.
+Closing a child scope interrupts the fiber forked into it and runs its finalizers. The outer scope closes its children in reverse order of creation, so `secondScope` is closed before `firstScope`, and the teardown order is under our control rather than the runtime's.
 
-## Known Limitations
+## Canceler Shape in `ZIO.asyncInterrupt`
 
-This section records defects that are open at the time of writing. They are **not** documented behaviour: each one is expected to be fixed, and this entry should be deleted rather than rewritten when its issue closes.
+Return the canceler of `ZIO.asyncInterrupt` as an effect, such as `Left(ZIO.succeed(subscription.cancel()))`, as in [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects). With a pure `Exit` value such as `Left(Exit.unit)`, interruption stays disabled after the canceler runs: a surrounding `ZIO#catchAllCause` can recover from the interrupt, and the fiber can no longer be interrupted afterwards (see [zio/zio#11115](https://github.com/zio/zio/issues/11115)).
 
-:::warning[Open defect — a pure `Exit` canceler can leave a fiber uninterruptible (issue #11115, current as of ZIO 2.1.x)]
-When a fiber parked in `ZIO.asyncInterrupt` is interrupted and its `Left` canceler is a **pure `Exit` value** such as `Left(Exit.unit)` rather than an effect, the runtime disables interruption in order to run the canceler and never re-enables it. The interrupt is delivered once — a surrounding `ZIO#catchAllCause` sees it — but interruption stays switched off afterwards, so the fiber can survive its own interrupt and can no longer be interrupted if it parks again.
-
-This is reachable from ordinary code, not only from direct `ZIO.asyncInterrupt` use: `ZIO.fromFuture` over a not-yet-completed, non-cancelable `scala.concurrent.Future` registers exactly this kind of canceler.
-
-Until it is fixed, prefer an effectful canceler (`Left(ZIO.succeed(...))`) whenever we write `ZIO.asyncInterrupt` ourselves, since the extra run-loop step it introduces avoids the leak. See [zio/zio#11115](https://github.com/zio/zio/issues/11115).
-:::
+The same applies to `ZIO.fromFuture` when the fiber is interrupted while it waits for a plain `scala.concurrent.Future` that has not completed yet.

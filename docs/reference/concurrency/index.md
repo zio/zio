@@ -14,7 +14,7 @@ keywords:
 
 ## Overview
 
-Most of the time in concurrent programming we have a single state that we need to read and update concurrently. When we have multiple fibers reading or writing to the same memory location we encounter the race condition. The main goal in every concurrent program is to have a consistent view of states among all threads.
+Most of the time in concurrent programming we have a single state that we need to read and update concurrently. When we have multiple fibers reading or writing to the same memory location we encounter race conditions. The main goal in every concurrent program is to have a consistent view of states among all threads.
 
 There are two major concurrency models which try to solve this problem:
 
@@ -26,7 +26,7 @@ The _Shared State_ model has two main solutions:
 
 1. **Lock-based** — In the locking model, the general primitives for synchronization are _locks_ that control access to critical sections. When a thread wants to modify the critical section, it acquires the lock and says _I'm the only thread that is allowed to modify the state right now_, and after its work finished it unlocks the critical section and says _I'm done, any other thread can modify this memory section_.
 
-2. **Non-blocking** — Non-blocking algorithms usually use hardware-intrinsic atomic operations like `compare-and-swap` (CAS), without using any locks. This method follows an optimistic design with a transactional memory mechanism to roll back in conflict situations.
+2. **Non-blocking** — Non-blocking algorithms usually use hardware-intrinsic atomic operations like `compare-and-swap` (CAS), without using any locks. They read a value, compute a new one, and write it with CAS only if nobody changed it in between; otherwise they read again and retry.
 
 ## Implications of Locking Mechanism
 
@@ -99,13 +99,23 @@ Let's take a quick look at ZIO concurrency primitives, what they are and why the
 
 - **[Promise](promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
 
-By using these two simple primitives, we can build lots of other asynchronous concurrent data structures like `Semaphore`, `Queue` and `Hub`.
+`Semaphore` and `Ref.Synchronized` are built from these two primitives. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
 
 ### Others
 
 - **[Semaphore](semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption. `Semaphore` is a generalization of a mutex. It has a certain number of permits, which can be held and released concurrently by different parties. Attempts to acquire more permits than available result in the acquiring fiber being suspended until the specified number of permits become available.
 
-- **[Queue](queue.md)** — A `Queue` is an asynchronous queue that never blocks, which is safe for multiple concurrent producers and consumers.
+- **[Queue](queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
 
-- **[Hub](hub.md)** - A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
+- **[Hub](hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
+
+### Other Concurrency Tools
+
+The primitives above are one part of ZIO's concurrency toolkit. The other parts have their own pages:
+
+- **[Fibers](../fiber/index.md)** — the lightweight threads that all of these primitives coordinate.
+- **[Synchronization](../sync/index.md)** — higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `ConcurrentMap` and `ConcurrentSet`.
+- **[STM](../stm/index.md)** — transactional versions of these primitives (`TRef`, `TPromise`, `TQueue`, `THub`, `TSemaphore`) for changes across several of them in one atomic step.
+- **[FiberRef](../state-management/fiberref.md)** — a reference whose value is local to each fiber.
+- **[ScopedRef](../resource/scopedref.md)** — a reference to a resource that is released when the value is replaced.
   

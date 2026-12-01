@@ -5,9 +5,9 @@ title: "Dependency Propagation"
 
 When we write an application, our application has a lot of dependencies. We need a way to provide implementations and to feed and propagate all dependencies throughout the whole application. We can solve the propagation problem by using _ZIO environment_.
 
-During the development of an application, we don't care about implementations. Incrementally, when we use various effects with different requirements on their environment, all parts of our application compose together, and at the end of the day we have a ZIO effect which requires some services as an environment. Before running this effect by `unsafeRun` we should provide an implementation of these services into the ZIO Environment of that effect.
+During the development of an application, we don't care about implementations. Incrementally, when we use various effects with different requirements on their environment, all parts of our application compose together, and at the end of the day we have a ZIO effect which requires some services as an environment. Before we run this effect, for example as the `run` of a `ZIOAppDefault`, we provide implementations of these services.
 
-ZIO has some facilities for doing this. `ZIO#provide` is the core function that allows us to _feed_ an `R` to an effect that requires an `R`.
+ZIO has some facilities for doing this. `ZIO#provideEnvironment` is the core operation: it feeds a `ZEnvironment[R]` to an effect that requires `R`. The other `provide*` methods build that environment from layers.
 
 Notice that the act of `provide`ing an effect with its environment, eliminates the environment dependency in the resulting effect type, represented by type `Any` of the resulting environment.
 
@@ -17,7 +17,7 @@ The `ZIO#provideEnvironment` takes an instance of `ZEnvironment[R]` and provides
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  def provideEnvironment(r: => ZEnvironment[R]): IO[E, A]
+  def provideEnvironment(r: => ZEnvironment[R])(implicit trace: Trace): IO[E, A]
 }
 ```
 
@@ -48,18 +48,18 @@ val app: ZIO[EmailService, Nothing, Unit] = EmailService.send("john@doe.com", "H
 We can `provide` implementation of `EmailService` service into the `app` effect:
 
 ```scala mdoc:silent:nest
-val loggingImpl = new EmailService {
+val emailService = new EmailService {
   override def send(email: String, content: String): UIO[Unit] = ???
 }
 
-val effect = app.provideEnvironment(ZEnvironment(loggingImpl))
+val effect = app.provideEnvironment(ZEnvironment(emailService))
 ```
 
-Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our services; instead, we use `ZLayer` to construct the dependency graph of our application, then we use methods like `ZIO#provide`, `ZIO#provideSome`, `ZIO#provideSomeAuto` and `ZIO#provideCustom` to propagate dependencies into the environment of our ZIO effect.
+Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our services; instead, we use `ZLayer` to construct the dependency graph of our application, then we use `ZIO#provide`, `ZIO#provideSome`, `ZIO#provideLayer` and `ZIO#provideSomeLayer` (and `ZIO#provideSomeAuto` on Scala 3) to propagate dependencies into the environment of our ZIO effect.
 
 ## Using `ZIO#provide` Method
 
-Unlike the `ZIO#provideEnvironment` which takes a `ZEnvironment[R]`, the `ZIO#provide` takes a `ZLayer` to the ZIO effect and translates it to another level.
+Unlike `ZIO#provideEnvironment`, which takes a `ZEnvironment[R]`, `ZIO#provide` takes the layers the effect needs, in any order, wires them into one layer at compile time, and returns an effect that needs nothing.
 
 Assume we have written this piece of program that requires `Foo` and `Bar` services:
 
@@ -120,11 +120,11 @@ In the previous example, if we just want to provide the `Foo`, we should use `ZI
 
 ```scala mdoc:compile-only
 val mainEffectSome: ZIO[Bar, Nothing, Unit] = 
-  myApp.provideSome(FooLive.layer)
+  myApp.provideSome[Bar](FooLive.layer)
 ```
 
 :::caution
-When using `ZIO#provideSome[R0]`, we should provide the remaining type as `R0` type parameter. This workaround helps the compiler to infer the proper types.
+Pass the part of the environment you do not provide as the type argument, here `Bar`. On Scala 3, `ZIO#provideSomeAuto` infers it.
 :::
 
 ## Using `ZIO#provideSomeAuto` Method
@@ -134,4 +134,40 @@ In Scala 3 enhanced version of `ZIO#provideSome` is introduced. The `ZIO#provide
 ```scala
 val mainEffectSomeAuto =
   myApp.provideSomeAuto(FooLive.layer) // No need to provide `Bar` anywhere
+```
+
+## Using `ZIO#provideLayer` Method
+
+`ZIO#provideLayer` takes one layer that outputs everything the effect needs. It builds the layer and provides its output to the effect. We compose the layer by hand, so the compiler does not check the graph for us as it does for `ZIO#provide`:
+
+```scala mdoc:compile-only
+val mainEffectLayer: ZIO[Any, Nothing, Unit] =
+  myApp.provideLayer(FooLive.layer ++ BarLive.layer)
+```
+
+## Using `ZIO#provideSomeLayer` Method
+
+`ZIO#provideSomeLayer[R0]` provides part of the environment with one layer and leaves the remainder `R0` in the environment of the resulting effect:
+
+```scala mdoc:compile-only
+val mainEffectSomeLayer: ZIO[Bar, Nothing, Unit] =
+  myApp.provideSomeLayer[Bar](FooLive.layer)
+```
+
+## Using `ZIO#provideSomeEnvironment` Method
+
+`ZIO#provideSomeEnvironment[R0]` takes a function from the `ZEnvironment[R0]` that the resulting effect will require to the `ZEnvironment[R]` that the original effect needs. It is useful for adding to, or changing, the environment without a layer:
+
+```scala mdoc:compile-only
+val mainEffectSomeEnv: ZIO[Bar, Nothing, Unit] =
+  myApp.provideSomeEnvironment[Bar](_.add[Foo](FooLive()))
+```
+
+## Providing With a Layer Directly
+
+A layer can also be applied to an effect directly. `layer(effect)` provides the services that the layer outputs and keeps the layer's own requirements in the environment of the result:
+
+```scala mdoc:compile-only
+val mainEffectApply: ZIO[Bar, Nothing, Unit] =
+  FooLive.layer(myApp)
 ```

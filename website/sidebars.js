@@ -145,6 +145,7 @@ module.exports = {
     {
       type: "category",
       label: "Application Architecture",
+      link: { type: "doc", id: "reference/architecture/index" },
       items: [
         "reference/architecture/programming-paradigms-in-zio",
         "reference/architecture/non-functional-requirements",
@@ -373,6 +374,7 @@ module.exports = {
     {
       type: "category",
       label: "Observability",
+      link: { type: "doc", id: "reference/observability/index" },
       items: [
         {
           type: "category",
