@@ -15,9 +15,9 @@ keywords:
 Almost all of `Ref.Synchronized` operations are the same as `Ref`. We suggest reading [`Ref`](ref.md) at first if you are not familiar with `Ref`.
 :::
 
-Let's explain how we can update a shared state effectfully with `Ref.Synchronized`. The `update` method and all other related methods get an effectful operation, and then they run these effects to change the shared state. This is the main difference between `Ref.Synchronized` and `Ref`. 
+Let's explain how we can update a shared state effectfully with `Ref.Synchronized`. `Ref.Synchronized#updateZIO`, `Ref.Synchronized#modifyZIO` and the other operations whose name ends in `ZIO` take an effectful function and run it to change the shared state. This is the main difference between `Ref.Synchronized` and `Ref`.
 
-In the following example, we should pass in `updateEffect` to it which is the description of an update operation. So `Ref.Synchronized` is going to update the `ref` by running the `updateEffect`:
+In the following example, we pass `updateEffect`, the description of an update operation, to `updateZIO`, so `Ref.Synchronized` updates the `ref` by running `updateEffect`:
 
 ```scala mdoc:silent
 import zio._
@@ -29,20 +29,18 @@ for {
 } yield assert(value == "update")
 ```
 
-In real-world applications, there are cases where we want to run an effect, e.g. query a database, and then update the shared state. This is where `Ref.Synchronized` can help us to update the shared state in a more actor model fashion. We have a shared mutable state but for every different command or message, and we want execute our effect and update the state. 
+In real-world applications, there are cases where we want to run an effect, e.g. query a database, and then update the shared state. This is where `Ref.Synchronized` can help us to update the shared state in a more actor model fashion. We have a shared mutable state, and for every different command or message we want to execute our effect and update the state.
 
-We can pass in an effectful program into every single update. All of them will be done parallel, but the result will be sequenced in such a fashion that they only touched the state at different times, and we end up with a consistent state at the end.
+Updates run one at a time: each `updateZIO` waits for the update in progress to finish, effect included, so the updates never interleave and the state is consistent at the end. It also means that the effects inside concurrent updates do not run in parallel. Run slow work that does not need the current state before calling `updateZIO`.
 
-In the following example, we are going to send `getAge` request to usersApi for each user and updating the state respectively:
+In the following example, we send a `getAge` request to `api` for each user and add the result to the state. Even under `ZIO.foreachPar`, the `getAge` calls run one after another, because each one runs inside `updateZIO`:
 
 ```scala mdoc:invisible
-import scala.collection.mutable.HashMap
-
 val users: List[String] = List("a", "b")
 object api {
-  val users = scala.collection.mutable.HashMap("a" -> 20, "b" -> 30)
+  val ages: Map[String, Int] = Map("a" -> 20, "b" -> 30)
 
-  def getAge(user: String): UIO[Int] = ZIO.succeed(users(user))
+  def getAge(user: String): UIO[Int] = ZIO.succeed(ages(user))
 }
 ```
 
@@ -58,6 +56,63 @@ val meanAge =
     v <- ref.get
   } yield (v / users.length)
 ```
+
+## How Updates Are Ordered
+
+Because `Ref.Synchronized` runs its writes one at a time, its operations follow these rules:
+
+- `Ref.Synchronized#set`, `Ref.Synchronized#setAsync` and the pure `update` and `modify` inherited from `Ref` also wait for the update in progress, and call their function exactly once.
+- `Ref.Synchronized#get` does not wait: while an update is in progress, it returns the value from before that update. If the value is mutable, `get` can return it while an update changes it in place.
+- When the effect of an update fails or is interrupted, the value is left unchanged, and `Ref.Synchronized#modifyZIO`, like every operation built on it, fails with the same error.
+
+In the following example, the update fails, so the value stays at `0`:
+
+```scala mdoc:silent
+val unchanged: UIO[Int] =
+  for {
+    ref <- Ref.Synchronized.make(0)
+    _   <- ref.updateZIO(_ => ZIO.fail("service unavailable")).ignore
+    v   <- ref.get
+  } yield v
+```
+
+## Operations
+
+All the operations of [`Ref`](ref.md) are available on `Ref.Synchronized`. The effectful operations take a function that returns a `ZIO`, whose environment and error types become those of the operation:
+
+| Operation                                      | What it does                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Ref.Synchronized#modifyZIO(f)`                | Runs `f` on the current value; `f` returns the result and the new value                                |
+| `Ref.Synchronized#updateZIO(f)`                | Replaces the value with the result of `f`                                                              |
+| `Ref.Synchronized#updateAndGetZIO(f)`          | Like `updateZIO`, returning the new value                                                              |
+| `Ref.Synchronized#getAndUpdateZIO(f)`          | Like `updateZIO`, returning the previous value                                                         |
+| `Ref.Synchronized#updateSomeZIO(pf)`           | Like `updateZIO` where `pf` is defined; leaves the value unchanged otherwise                           |
+| `Ref.Synchronized#updateSomeAndGetZIO(pf)`     | Like `updateSomeZIO`, returning the new or unchanged value                                             |
+| `Ref.Synchronized#getAndUpdateSomeZIO(pf)`     | Like `updateSomeZIO`, returning the previous value                                                     |
+| `Ref.Synchronized#modifySomeZIO(default)(pf)`  | Like `modifyZIO` where `pf` is defined; otherwise returns `default` and leaves the value unchanged     |
+
+With `Ref.Synchronized#modifyZIO`, we can fetch a value with an effect, store it, and return it in one step. The second lookup of the same id below finds the name in the cache and runs no effect:
+
+```scala mdoc:silent
+def fetchName(id: Int): UIO[String] = ZIO.succeed(s"user-$id")
+
+def nameOf(cache: Ref.Synchronized[Map[Int, String]], id: Int): UIO[String] =
+  cache.modifyZIO { names =>
+    names.get(id) match {
+      case Some(name) => ZIO.succeed((name, names))
+      case None       => fetchName(id).map(name => (name, names + (id -> name)))
+    }
+  }
+
+val twice: UIO[(String, String)] =
+  for {
+    cache  <- Ref.Synchronized.make(Map.empty[Int, String])
+    first  <- nameOf(cache, 1)
+    second <- nameOf(cache, 1)
+  } yield (first, second)
+```
+
+To create a `Ref.Synchronized` outside of a ZIO effect, `Ref.Synchronized.unsafe.make` takes an implicit `Unsafe`, like `Ref.unsafe.make`.
 
 ## See Also
 
