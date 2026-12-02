@@ -12,14 +12,16 @@ import zio.test._
 
 ```scala mdoc:compile-only
 trait Sized extends Serializable {
-  def size: UIO[Int]
-  def withSize[R, E, A](size: Int)(zio: ZIO[R, E, A]): ZIO[R, E, A]
+  def size(implicit trace: Trace): UIO[Int]
+  def withSize[R, E, A](size: Int)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A]
+  def withSizeGen[R, A](size: Int)(gen: Gen[R, A])(implicit trace: Trace): Gen[R, A]
 }
 ```
 
-The `Sized` service has two APIs:
+The `Sized` service has three APIs:
 1. `Sized.size`
 2. `Sized.withSize`
+3. `Sized.withSizeGen`
 
 Let's go through each one:
 
@@ -32,7 +34,7 @@ To access the default _size_ value from the environment, we can use the `Sized.s
 
 ```scala mdoc:compile-only
 object Sized {
-  def withSize[R, E, A](size: Int)(zio: ZIO[R, E, A]): ZIO[R, E, A] = ???
+  def size(implicit trace: Trace): UIO[Int] = ???
 }
 ```
 
@@ -65,11 +67,11 @@ val samples: UIO[List[Int]] =
 
 ### withSize
 
-To change the default _size_ temporarily, we can use the `Size.withSize`. It takes a `size` and a ZIO effect, and runs that effect bounded with the given `size`:
+To change the default _size_ temporarily, we can use the `Sized.withSize`. It takes a `size` and a ZIO effect, and runs that effect bounded with the given `size`:
 
 ```scala mdoc:compile-only
 object Sized {
-  def withSize[R, E, A](size: Int)(zio: ZIO[R, E, A]): ZIO[R, E, A] = ???
+  def withSize[R, E, A](size: Int)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] = ???
 }
 ```
 
@@ -81,7 +83,7 @@ val effect     : UIO[String] = ZIO.succeed("effect")
 val sizedEffect: UIO[String] = Sized.withSize(10)(effect)
 ```
 
-ZIO Test has a test aspect called `TestAspect.size` which is a helper method for this operation. This test aspect runs each test with the given _size_ value:
+ZIO Test has a test aspect called [`TestAspect.size`](../aspects/sized.md) which is a helper method for this operation. This test aspect runs each test with the given _size_ value:
 
 ```scala mdoc:compile-only
 import zio._

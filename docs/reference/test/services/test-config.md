@@ -10,14 +10,16 @@ The `TestConfig` service provides access to default configuration settings used 
 3. Samples — The number of sufficient samples to check for a random variable.
 4. Shrinks — The maximum number of [shrinkings](../property-testing/shrinking.md) to minimize large failures.
 
-Currently, the live version of `TestEnvironment` contains the live version of this service with the following configs:
+The `testEnvironment` layer provides this service with the following settings, which are also the settings of the `TestConfig.default` layer:
 
-```scala
+```scala mdoc:compile-only
+import zio.test._
+
 TestConfig.live(
-  repeats0 = 100,
-  retries0 = 100,
-  samples0 = 200,
-  shrinks0 = 1000
+  repeats = 100,
+  retries = 100,
+  samples = 200,
+  shrinks = 1000
 )
 ```
 
