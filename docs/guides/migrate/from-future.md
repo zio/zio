@@ -29,6 +29,8 @@ This guide covers:
 - [Calling ZIO from Code That Still Expects a Future](#calling-zio-from-code-that-still-expects-a-future): `ZIO#toFuture` and `Runtime#unsafe.runToFuture`
 - [Removing the Wrappers](#removing-the-wrappers)
 - [Putting It Together](#putting-it-together)
+- [Running the Examples](#running-the-examples): run the companion programs
+- [Going Further](#going-further): related pages
 
 This page is about the migration path. For the plain conversion functions between `Future` and ZIO, see [How to Interop with Future?](../interop/with-future.md).
 
