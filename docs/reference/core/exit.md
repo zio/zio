@@ -66,6 +66,46 @@ val unitExit: Exit[String, Unit] = Exit.unit
 val noneExit: Exit[String, Option[Nothing]] = Exit.none
 ```
 
+## Operations
+
+An `Exit` is a value we already have, so its operators work on it directly instead of building a new effect. Most of them end in `Exit` to tell them apart from the `ZIO` operators of the same name, because `Exit` extends `ZIO`.
+
+### Transforming an Exit
+
+`Exit#mapExit`, `Exit#mapErrorExit`, `Exit#mapBothExit` and `Exit#mapErrorCauseExit` change the value, the error, both, or the whole cause. `Exit#asExit` replaces the value, `Exit#orElseFailExit` replaces the error, `Exit#flatMapExit` chains another `Exit`, and `Exit#flattenExit` flattens an `Exit` of an `Exit`:
+
+```scala mdoc
+val parsed: Exit[String, Int] = Exit.succeed("42").flatMapExit { s =>
+  s.toIntOption.fold[Exit[String, Int]](Exit.fail(s"not a number: $s"))(Exit.succeed(_))
+}
+
+parsed.mapExit(_ * 2)
+
+Exit.fail("boom").mapErrorExit(_.length)
+```
+
+### Reading the Result
+
+`Exit#foldExit` turns both cases into one value, and `Exit#foldExitZIO` does the same with effects. `Exit#getOrElse` returns the value or computes one from the cause, `Exit#causeOption` returns the cause of a failure, and `Exit#exists` tests the value. `Exit#isSuccess`, `Exit#isFailure`, `Exit#isInterrupted` and `Exit#isInterruptedOnly` tell the cases apart:
+
+```scala mdoc
+parsed.foldExit(cause => s"failed: ${cause.failureOption}", n => s"got $n")
+
+Exit.fail("boom").causeOption.flatMap(_.failureOption)
+```
+
+To leave the world of ZIO, `Exit#toEither` returns an `Either[Throwable, A]` (a failure becomes a [`FiberFailure`](cause.md#converting-to-a-throwable)), and `Exit#toTry` returns a `Try` when the error type is a `Throwable`. `Exit#getOrThrow` and `Exit#getOrThrowFiberFailure` return the value or throw, and both need an implicit `Unsafe`.
+
+### Combining Exits
+
+`Exit#zip` (`<*>`), `Exit#zipLeft`, `Exit#zipRight` and `Exit#zipWith` combine two exits sequentially, and their `Par` variants combine the causes of two failures in parallel. For many exits, `Exit.collectAll` and `Exit.collectAllPar` return `None` for an empty collection and otherwise one `Exit` of a `List`:
+
+```scala mdoc
+Exit.collectAll(List(Exit.succeed(1), Exit.succeed(2)))
+
+Exit.collectAll(List(Exit.succeed(1), Exit.fail("boom")))
+```
+
 ## See Also
 
 - [Cause](cause.md) — The full description of why a fiber failed, carried by `Exit.Failure`.

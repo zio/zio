@@ -499,6 +499,44 @@ def fib(n: Int): UIO[Int] =
   }
 ```
 
+### Working With Many Fibers
+
+When we fork a group of fibers ourselves, the companion object of `Fiber` handles them as one. `Fiber.joinAll` joins them all and fails if any of them fails, `Fiber.awaitAll` waits for all of them without failing, `Fiber.interruptAll` interrupts them all, and `Fiber.collectAll` turns them into one fiber whose result is the collection of their results. `ZIO.forkAll` forks a collection of effects and returns that combined fiber directly:
+
+```scala mdoc:compile-only
+import zio._
+
+def download(url: String): Task[String] = ZIO.succeed(s"content of $url")
+
+val urls = List("a.example.com", "b.example.com", "c.example.com")
+
+val all: Task[List[String]] =
+  for {
+    fiber    <- ZIO.forkAll(urls.map(download))
+    contents <- fiber.join
+  } yield contents
+
+val fireAndWait: UIO[Unit] =
+  ZIO.foreach(urls)(url => download(url).fork).flatMap(Fiber.awaitAll(_))
+```
+
+A fiber can also be continued by another one. `Fiber#mapFiber` takes a function from the result of the fiber to a new fiber, and returns that new fiber once the first one has finished.
+
+### Dumping Fibers
+
+To see what all fibers of an application are doing, for example when it hangs, `Fiber.dumpAll` prints a dump of every fiber to the standard error of the console: its id, status, and the trace of where it is suspended. `Fiber.dumpAllWith` passes each `Fiber.Dump` to a function instead, so we can log the dumps. Both start from `Fiber.roots`, the fibers with no parent such as the main fiber and the fibers started with `ZIO#forkDaemon`, which the runtime records while the `FiberRoots` runtime flag is enabled (it is by default):
+
+```scala mdoc:compile-only
+import zio._
+
+val dumpOnDemand: ZIO[Any, Nothing, Unit] =
+  Fiber.dumpAllWith(dump => dump.prettyPrint.flatMap(text => ZIO.logInfo(text)))
+```
+
+### The Current Fiber
+
+Code that is not a ZIO effect, such as a callback from a Java library, sometimes needs to know which fiber is running it. `Fiber.currentFiber()` returns that fiber, or `None`. It needs an implicit `Unsafe`, and it returns `None` unless the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`, because storing the fiber in a `ThreadLocal` on every step has a cost.
+
 ## Error Model
 The `ZIO` error model is simple, consistent, permits both typed errors and termination, and does not violate any laws in the `Functor` hierarchy.
 

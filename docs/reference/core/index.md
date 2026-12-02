@@ -23,3 +23,4 @@ In this section we are going to talk about the basic data types that are require
 - **[Runtime](runtime.md)** — `Runtime[R]` is capable of executing tasks within an environment `R`.
 - **[Exit](exit.md)** — `Exit[E, A]` describes the result of executing an `IO` value.
 - **[Cause](cause.md)** — `Cause[E]` is a description of a full story of a fiber failure.
+- **[Duration](duration.md)** — `Duration` is the length of time that ZIO's timing operators take, an alias for `java.time.Duration`.

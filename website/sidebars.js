@@ -42,7 +42,8 @@ module.exports = {
         "reference/core/zioapp",
         "reference/core/runtime",
         "reference/core/exit",
-        "reference/core/cause"
+        "reference/core/cause",
+        "reference/core/duration"
       ]
     },
     "reference/control-flow/index",
