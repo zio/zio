@@ -81,3 +81,29 @@ Here is an example output. The numbers differ on every run of the spec, and the 
 
 Executed in 952 ms
 ```
+
+## Fixing the Seed
+
+The `setSeed` test aspect sets the seed of the `TestRandom` to a given value before each test. Tests that use the same seed draw the same sequence of numbers:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+import zio.test.TestAspect._
+
+test("a test with a chosen seed") {
+  check(Gen.int(0, 100)) { n =>
+    ZIO.debug(n).as(assertTrue(true))
+  }
+} @@ setSeed(42L) @@ samples(3)
+```
+
+Every run of this test prints the same three numbers:
+
+```
+15
+59
+4
++ a test with a chosen seed
+1 tests passed. 0 tests failed. 0 tests ignored.
+```
