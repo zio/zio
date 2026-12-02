@@ -11,15 +11,15 @@ keywords:
   - "Reproducible Tests"
 ---
 
-When working with randomness, testing might be hard because the inputs to the tested function change on every invocation. So our code behaves in an indeterministic way.
+When working with randomness, testing might be hard because the inputs to the tested function change on every invocation. So our code behaves in a non-deterministic way.
 
-Precisely because of this reason `ZIO` exposes `TestRandom` module which allows for fully deterministic testing of code that deals with Randomness. `TestRandom` can operate in two modes based on the needed use-case. It can generate a sequence of psudeo-random values using an initial seed with series of internal state transition or by feeding predefined random values.
+Precisely because of this reason `ZIO` exposes `TestRandom` module which allows for fully deterministic testing of code that deals with Randomness. `TestRandom` can operate in two modes based on the needed use-case. It can generate a sequence of pseudo-random values using an initial seed with series of internal state transition or by feeding predefined random values.
 
 ## Initial Seed with Series of Internal State Transition
 
-In the first mode, the `TestRandom` is a purely functional pseudo-random number generator. It will generate pseudo-random values just like `scala.util.Random`. While the `scala.util.Random` doesn't have internal state, the `TestRandom` has an internal state. Instead, methods like `nextInt` describe state transitions from one random state to another that are automatically composed together through methods like `flatMap`. 
+In the first mode, the `TestRandom` is a seeded pseudo-random number generator. It keeps its seed in a `Ref`, and each call such as `nextInt` describes a state transition that advances the seed, so these transitions are composed together through methods like `flatMap`. For most methods, such as `nextInt`, `nextLong`, `nextDouble` and `nextBoolean`, it returns the same values as a `scala.util.Random` that is created with the same seed. The exceptions are `nextLongBounded` and `nextLongBetween`, which return different values, and `nextGaussian`, which can differ in the last digit.
 
-The random seed can be set using `setSeed` and `TestRandom` is guaranteed to return the same sequence of values for any given seed. This is useful for deterministically generating a sequence of pseudo-random values and powers the property based testing functionality in ZIO Test:
+The random seed can be set using `setSeed` and `TestRandom` is guaranteed to return the same sequence of values for any given seed. This is useful for deterministically generating a sequence of pseudo-random values, and the generators of the property based testing functionality in ZIO Test draw their samples from it:
 
 ```scala mdoc
 import zio._
@@ -42,6 +42,8 @@ test("Use setSeed to generate stable values") {
     )
 }
 ```
+
+The three values in the example above are the same values that a `scala.util.Random` created with `new scala.util.Random(27)` returns from three calls to `nextLong()`.
 
 ## Feeding Predefined Random Values
 
