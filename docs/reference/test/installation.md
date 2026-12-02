@@ -20,7 +20,9 @@ libraryDependencies += "dev.zio" %% "zio-test-magnolia" % "${zio.BuildInfo.versi
 println("""```""")
 ````
 
-If our SBT version is older than 1.8.0, we also need to add the test framework manually:
+In a cross-project for Scala.js or Scala Native, use `%%%` instead of `%%` so that sbt picks the artifact of the platform.
+
+Since SBT 1.8.0, ZIO Test is supported out of the box ("Adds out-of-box ZIO Test support", [sbt 1.8.0 release notes](https://github.com/sbt/sbt/releases/tag/v1.8.0)). If our SBT version is older than 1.8.0, we also need to add the test framework manually:
 
 ````scala mdoc:passthrough
 println("""```scala""")

@@ -78,3 +78,10 @@ Another thing worth pointing out is that tests being values are also effects. Im
 
 2. Second, because our tests are ordinary `ZIO` values, we don't need to turn to a testing framework for things like retries, timeouts, and resource management. We can solve all those problems with the full richness of functions that `ZIO` exposes.
 
+## Next Steps
+
+- [Why ZIO Test?](why-zio-test.md) shows the main features of the library.
+- [Installing ZIO Test](installation.md) and [Writing Our First Test](writing-our-first-test.md) get us started.
+- [Running Tests](running-tests.md) explains how to run tests and select them with command-line arguments.
+- [Test Hierarchies and Organization](test-hierarchies-and-organization.md) and [Spec](spec.md) describe how to structure tests.
+- [Assertions](assertions/index.md), [Test Services](services/index.md), [Test Aspects](aspects/index.md) and [Property Testing](property-testing/index.md) cover the rest of the library.

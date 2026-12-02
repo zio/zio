@@ -55,4 +55,4 @@ object HelloWorldSpec extends ZIOSpecDefault {
 
 In the example above, our test involved the effect of printing to the console, but we didn't have to do anything differently in our test. Also note that the `sayHello` method in the above program writes its text to the output buffer of the `TestConsole`, which the test reads with `TestConsole.output`. By default, the text is also echoed to the real console; the `TestAspect.silent` aspect turns that echo off.
 
-
+To learn how to run this spec from sbt, or with `main`, and how to select tests, see [Running Tests](running-tests.md).
