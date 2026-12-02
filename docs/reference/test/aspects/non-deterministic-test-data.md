@@ -37,8 +37,10 @@ Regardless of how many times we repeat this test, the output would be the same:
 48
 51
 ----
-+ pseudo-random numbers with fixed initial seed - repeated: 2
-Ran 1 test in 522 ms: 1 succeeded, 0 ignored, 0 failed
++ pseudo-random number generator with fixed initial seed - repeated: 2
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 696 ms
 ```
 
 The `nondeterministic` test aspect, will change the seed of the pseudo-random generator before each test repetition:
@@ -59,21 +61,23 @@ test("pseudo-random number generator with random initial seed on each repetition
   repeat(Schedule.recurs(1))
 ```
 
-Here is a sample output, which we have different sequences of numbers on each run:
+Here is an example output. The numbers differ on every run of the spec, and the two repetitions draw different sequences:
 
 ```
-73
-9
-17
-33
-10
+6
+16
+0
+5
+94
 ----
-42
-85
-38
-2
-73
+48
+10
+46
+60
+0
 ----
 + pseudo-random number generator with random initial seed on each repetition - repeated: 2
-Ran 1 test in 733 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 952 ms
 ```

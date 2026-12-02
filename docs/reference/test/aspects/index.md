@@ -84,12 +84,14 @@ suite("suite")(
 The output:
 
 ```
++ suite
 executing test
 executing test
 executing test
-+ suite - repeated: 2
   + A - repeated: 2
-Ran 1 test in 343 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 557 ms
 ```
 
 But the following test aspect repeats the test 100 times:
@@ -110,16 +112,16 @@ suite("suite")(
 The output:
 
 ```
-executing test
-executing test
++ suite
 executing test
 executing test
 executing test
 ...
 executing test
-+ suite - repeated: 100
   + A - repeated: 100
-Ran 1 test in 478 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 665 ms
 ```
 
 ## Examples

@@ -22,12 +22,16 @@ suite("a timed suite")(
 After running the test suite, the output should be something like this:
 
 ```
-+ a timed suite - 178 ms (100.00%)
-  + A - 108 ms (60.95%)
-  + B - 34 ms (19.39%)
-  + C - 35 ms (19.66%)
-Ran 3 tests in 346 ms: 3 succeeded, 0 ignored, 0 failed
++ a timed suite
+  + B - 55 ms
+  + A - 118 ms
+  + C - 55 ms
+3 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 445 ms
 ```
+
+The suite line carries no duration: only the tests are annotated. The tests run in parallel, so they can be reported in any order, and the durations differ from run to run.
 
 ## Tagging
 
@@ -68,15 +72,15 @@ By adding the `-tags slow` argument to the command line, we will only run the sl
 sbt> testOnly TaggedSpecsExample -- -tags slow
 ```
 
-The output would be:
+The output would be (here without the `[info]` prefix that sbt adds to each line):
 
 ```
-[info] running (fork) TaggedSpecsExample -tags slow
-[info] + a suite containing tagged tests - tagged: "slow", "math"
-[info]   + a slow test - tagged: "slow", "math"
-[info]   + another slow test - tagged: "slow"
-[info] Ran 2 tests in 162 ms: 2 succeeded, 0 ignored, 0 failed
-[success] Total time: 1 s, completed Nov 2, 2021, 12:36:36 PM
++ a suite containing tagged tests
+  + a slow test - tagged: "slow", "math"
+  + another slow test - tagged: "slow"
+2 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 318 ms
 ```
 
 Run tests tagged with `slow` for the entire project:

@@ -48,18 +48,22 @@ suite("clock suite")(
 )
 ```
 
-This test fails in the second retry:
+This test fails in the second run:
 
 ```
++ clock suite
 current time: 1
 current time: 2
-- some suite
-  - clock suite
-    - adjusting clock
-      ✗ 2 was not equal to 1
-      time == 1
-      time = 2
+  - adjusting clock
+    ✗ 2 was not equal to 1
+    time == 1
+    time = 2
+    ...
+
+0 tests passed. 1 tests failed. 0 tests ignored.
 ```
+
+The output is abridged: the location line and the repeated summary of the failure are left out.
 
 It failed because of the first run of the test changed the state of the `TestClock` service, so on the next run, the initial state of the test is not zero. In such a situation, when we are repeating a test, after each run we can restore the state of the test to its initial state, using `TestAspect.restore*` test aspects:
 
@@ -82,13 +86,15 @@ suite("clock suite")(
 The output of running this test would be as follows:
 
 ```
-current time: 1
-current time: 1
-current time: 1
-current time: 1
-current time: 1
-current time: 1
 + clock suite
+current time: 1
+current time: 1
+current time: 1
+current time: 1
+current time: 1
+current time: 1
   + adjusting clock
-  Ran 1 test in 470 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 428 ms
 ```
