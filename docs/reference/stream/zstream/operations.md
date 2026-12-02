@@ -32,6 +32,15 @@ val stream: ZStream[Any, IOException, Int] =
     .tap(x => printLine(s"after mapping: $x"))
 ```
 
+To observe a failure without handling it, `ZStream#tapError` runs an effect with the typed error and then fails the stream with the same error. It does not run for defects or interruption; `ZStream#tapErrorCause` receives the full `Cause`, and `ZStream#tapBoth` taps both the elements and the error:
+
+```scala mdoc:silent:nest
+val failing: ZStream[Any, String, Int] =
+  (ZStream(1, 2) ++ ZStream.fail("boom"))
+    .tapError(e => printLine(s"stream failed with: $e").orDie)
+// Output: 1, 2, then the stream fails with "boom" after printing the message
+```
+
 ## Taking Elements
 
 We can take a certain number of elements from a stream:
@@ -53,7 +62,7 @@ val s4 = s3.takeRight(3)
 
 ## Mapping
 
-**map** — Applies a given function to all element of this stream to produce another stream:
+**map** — Applies a given function to every element of this stream to produce another stream:
 ```scala mdoc:silent
 import zio.stream._
 
@@ -74,7 +83,23 @@ def getUrls: Task[List[URL]] = ZIO.succeed(???)
 val pages = ZStream.fromIterableZIO(getUrls).mapZIOPar(8)(fetchUrl)  
 ```
 
-**mapChunk** — Each stream is backed by some `Chunk`s. By using `mapChunk` we can batch the underlying stream and map every `Chunk` at once:
+If the output order does not matter, `ZStream#mapZIOParUnordered(n)` also runs up to `n` effects at once but does not keep the original order, so results can be emitted in the order the effects complete.
+
+**mapZIOParByKey** — Runs the effects of different keys concurrently and the effects of one key one after the other. The `keyBy` function picks the key of each element; results of different keys may be reordered, but the order within a key is kept. There is one concurrent worker per distinct key:
+
+```scala mdoc:silent:nest
+case class Order(customer: String, id: Int)
+
+def process(order: Order): UIO[String] =
+  ZIO.succeed(s"${order.customer}-${order.id}")
+
+val processed: UStream[String] =
+  ZStream(Order("alice", 1), Order("bob", 1), Order("alice", 2))
+    .mapZIOParByKey(_.customer)(process)
+// Output: alice-1 is always emitted before alice-2; bob-1 may come at any position
+```
+
+**mapChunks** — Each stream is backed by some `Chunk`s. By using `mapChunks` we can batch the underlying stream and map every `Chunk` at once:
 
 ```scala mdoc:silent
 val chunked = 
@@ -151,6 +176,16 @@ val s3 = ZStream.range(1, 11).filterNot(_ % 2 == 0)
 // Output: 1, 3, 5, 7, 9
 ```
 
+When the predicate is effectful, `ZStream#filterZIO` keeps the elements for which the effect succeeds with `true`. If filtering can leave the stream empty, `ZStream#orElseIfEmpty` emits a fallback element, a fallback chunk or a whole fallback stream when the stream ends without emitting anything:
+
+```scala mdoc:silent:nest
+val s4 = ZStream.range(1, 11).filterZIO(n => ZIO.succeed(n % 3 == 0))
+// Output: 3, 6, 9
+
+val s5 = ZStream.range(1, 11).filter(_ > 20).orElseIfEmpty(0)
+// Output: 0
+```
+
 ## Scanning
 
 Scans are like folds, but with a history. Like folds, they take a binary operator with an initial value. A scan combines elements of a stream and emits every intermediary result as an output of the stream:
@@ -202,7 +237,7 @@ val s3: ZStream[Any, IOException, Nothing] = s2.drain
 // random number: 2
 ```
 
-The `ZStream#drain` often used with `ZStream#merge` to run one side of the merge for its effect while getting outputs from the opposite side of the merge:
+The `ZStream#drain` operator is often used with `ZStream#++` or `ZStream#merge` to run one stream only for its effects while keeping the outputs of the other:
 
 ```scala mdoc:silent:nest
 val logging = ZStream.fromZIO(
@@ -213,6 +248,9 @@ val stream = ZStream(1, 2, 3) ++ logging.drain ++ ZStream(4, 5, 6)
 // Emitted Elements: 1, 2, 3, 4, 5, 6
 // Result of Stream Effect on the Console:
 // Starting to merge with the next stream
+
+val merged = ZStream(1, 2, 3).merge(logging.drain)
+// Emitted Elements: 1, 2, 3 (the log line is printed concurrently)
 ```
 
 Note that if we do not drain the `logging` stream, the emitted elements would be contained unit value:
@@ -301,7 +339,7 @@ val pages = urls
 
 ## Zipping
 
-We can zip two stream by using `ZStream.zip` or `ZStream#zipWith` operator:
+We can zip two stream by using `ZStream#zip` or `ZStream#zipWith` operator:
 
 ```scala mdoc:silent:nest
 val s1: UStream[(Int, String)] =
@@ -322,7 +360,7 @@ val s1 = ZStream(1, 2, 3)
   .zipAll(ZStream("a", "b", "c", "d", "e"))(0, "x")
 val s2 = ZStream(1, 2, 3).zipAllWith(
   ZStream("a", "b", "c", "d", "e")
-)(_ => 0, _ => "x")((a, b) => (a, b))
+)(a => (a, "x"), b => (0, b))((a, b) => (a, b))
 
 // Output: (1, a), (2, b), (3, c), (0, d), (0, e)
 ```
@@ -341,6 +379,8 @@ s1.zipLatest(s2)
 
 // Output: (1, a), (1, b), (1, c), (1, d), (2, d), (3, d)
 ```
+
+Nothing is emitted until both streams have produced a value, and the latest value is tracked per chunk: only the last element of each chunk becomes the latest value of its stream. In the example, `rechunk(3)` delivers `a, b, c` as one chunk, so all three are paired with `1`. The result ends when both streams have ended, or as soon as one of them ends without having emitted an element.
 
 ZIO Stream also has three useful operators for zipping element of a stream with their previous/next elements and also both of them:
 
@@ -387,14 +427,14 @@ val s7 = first *> second
 
 Note that the right-hand side stream would be run multiple times, for every element in the left stream.
 
-ZIO stream also has `ZStream.crossN` which takes streams up to four one.
+To take the product of more than two streams, we can chain `ZStream#cross`: `a.cross(b).cross(c)` emits flat tuples such as `(1, "a", true)`, because the `Zippable` instance flattens the nested tuples.
 
 ## Partitioning
 
 ### partition
 `ZStream#partition` function splits the stream into tuple of streams based on the predicate. The first stream contains all element evaluated to true, and the second one contains all element evaluated to false.
 
-The faster stream may advance by up to `buffer` elements further than the slower one. Two streams are wrapped by `Scope` type.
+The faster stream may advance by up to `buffer` elements further than the slower one. Two streams are wrapped by `Scope` type. Both streams must be consumed, usually concurrently: if one of them is never read, the other one stops making progress once `buffer` elements are waiting for it.
 
 In the example below, left stream consists of even numbers only:
 
@@ -406,14 +446,14 @@ val partitionResult: ZIO[Scope, Nothing, (ZStream[Any, Nothing, Int], ZStream[An
 ```
 
 ### partitionEither
-If we need to partition a stream using an effectful predicate we can use `ZStream.partitionEither`.
+If we need to partition a stream using an effectful predicate we can use `ZStream#partitionEither`. The returned effect cannot fail; errors of the source or of `p` are passed to the two streams:
 
 ```scala
 abstract class ZStream[-R, +E, +O] {
   final def partitionEither[R1 <: R, E1 >: E, O2, O3](
     p: O => ZIO[R1, E1, Either[O2, O3]],
     buffer: Int = 16
-  ): ZIO[R1 with Scope, E1, (ZStream[Any, E1, O2], ZStream[Any, E1, O3])]
+  ): ZIO[R1 with Scope, Nothing, (ZStream[Any, E1, O2], ZStream[Any, E1, O3])]
 }
 ```
 
@@ -430,7 +470,7 @@ val partitioned: ZIO[Scope, Nothing, (ZStream[Any, Nothing, Int], ZStream[Any, N
 
 ### groupByKey
 
-To partition the stream by function result we can use `groupBy` by providing a function of type `O => K` which determines by which keys the stream should be partitioned.
+To partition the stream by function result we can use `groupByKey` by providing a function of type `O => K` which determines by which keys the stream should be partitioned.
 
 ```scala
 abstract class ZStream[-R, +E, +O] {
@@ -490,7 +530,7 @@ val counted: UStream[(Char, Long)] =
       ZStream.fromZIO(stream.runCount.map(count => char -> count))
     }
 // Input:  Mary, James, Robert, Patricia, John, Jennifer, Rebecca, Peter
-// Output: (P, 2), (R, 2), (M, 1), (J, 3)
+// Output (order may vary): (P, 2), (R, 2), (M, 1), (J, 3)
 ```
 
 Let's change the above example a bit into an example of classifying students. The teacher assigns the student to a specific class based on the student's talent. Note that the partitioning operation is an effectful:
@@ -522,11 +562,13 @@ val classifyStudents: ZStream[Any, IOException, (String, Seq[String])] =
 // What is the classroom of Rebecca? C
 // What is the classroom of Peter? A
 //
-// Output: 
+// Output (order may vary): 
 // (B,List(James, John))
 // (A,List(Mary, Robert, Jennifer, Peter))
 // (C,List(Patricia, Rebecca))
 ```
+
+Every distinct key gets its own sub-stream, and all of them run at the same time: both `groupByKey` and `groupBy` start one fiber and one buffer per key, with no limit on the number of keys. Group by keys from a bounded set, or limit the groups with `GroupBy#first(n)` or `GroupBy#filter`.
 
 ## Grouping
 
@@ -542,7 +584,7 @@ val groupedResult: ZStream[Any, Nothing, Chunk[Int]] =
 ```
 
 ### groupedWithin
-It allows grouping events by time or chunk size, whichever is satisfied first. In the example below every chunk consists of 30 elements and is produced every 3 seconds.
+It allows grouping events by time or chunk size, whichever is satisfied first. In the example below 11 elements arrive every second, so a chunk of 30 elements is emitted about every 3 seconds; the 10-second limit would only matter if the source slowed down:
 
 ```scala mdoc:silent
 import zio._
@@ -555,11 +597,20 @@ val groupedWithinResult: ZStream[Any, Nothing, Chunk[Int]] =
     .groupedWithin(30, 10.seconds)
 ```
 
+### sliding
+
+The `ZStream#sliding(chunkSize, stepSize)` operator emits overlapping windows of `chunkSize` elements, each window starting `stepSize` elements (1 by default) after the previous one. A non-empty stream shorter than `chunkSize` emits one window with all of its elements:
+
+```scala mdoc:silent:nest
+val windows: UStream[Chunk[Int]] = ZStream(1, 2, 3, 4).sliding(2)
+// Output: Chunk(1, 2), Chunk(2, 3), Chunk(3, 4)
+```
+
 ## Concatenation
 
 We can concatenate two streams by using `ZStream#++` or `ZStream#concat` operator which returns a stream that emits the elements from the left-hand stream and then emits the elements from the right stream:
 
-```scala silent:nest
+```scala mdoc:silent:nest
 val a = ZStream(1, 2, 3)
 val b = ZStream(4, 5)
 val c1 = a ++ b
@@ -567,11 +618,6 @@ val c2 = a concat b
 ```
 
 Also, we can use `ZStream.concatAll` constructor to concatenate given streams together:
-
-```scala mdoc:invisible
-val a = ZStream(1, 2, 3)
-val b = ZStream(4, 5)
-```
 
 ```scala mdoc:silent:nest
 val c3 = ZStream.concatAll(Chunk(a, b))
@@ -604,15 +650,28 @@ val allBooks: ZStream[Any, Throwable, Book]  =
   authors.flatMap(getAuthorBooks _)
 ```
 
-If we need to do the `flatMap` concurrently, we can use `ZStream#flatMapPar`, and also if the order of concatenation is not important for us, we can use the `ZStream#flatMapParSwitch` operator.
+If we need to run the inner streams concurrently, we can use `ZStream#flatMapPar(n)`, which merges up to `n` inner streams in a non-deterministic order. `ZStream#flatMapParSwitch(n)` does the same, but when a new element arrives after `n` inner streams have started, it interrupts the oldest one still running; with `n = 1` only the stream of the latest element keeps running.
+
+When the stream already emits streams, `ZStream#flatten` concatenates them in order, `ZStream#flattenPar(n)` merges up to `n` of them at a time, and `ZStream#flattenParUnbounded` runs all of them at once:
+
+```scala mdoc:silent:nest
+val streams: UStream[UStream[Int]] =
+  ZStream(ZStream(1, 2), ZStream(3, 4))
+
+val inOrder = streams.flatten
+// Output: 1, 2, 3, 4
+
+val merged = streams.flattenPar(2)
+// Output (order may vary): 1, 2, 3, 4 or 3, 4, 1, 2
+```
 
 ## Merging
 
-Sometimes we need to interleave the emission of two streams and create another stream. In these cases, we can't use the `ZStream.concat` operation because the `concat` operation waits for the first stream to finish and then consumes the second stream. So we need a non-deterministic way of picking elements from different sources. ZIO Stream's `merge` operations does this for us. Let's discuss some variants of this operation:
+Sometimes we need to interleave the emission of two streams and create another stream. In these cases, we can't use the `ZStream#concat` operation because the `concat` operation waits for the first stream to finish and then consumes the second stream. So we need a non-deterministic way of picking elements from different sources. ZIO Stream's `merge` operations does this for us. Let's discuss some variants of this operation:
 
 ### merge
 
-The `ZSstream#merge` picks elements randomly from specified streams:
+The `ZStream#merge` runs both streams concurrently and emits elements from both as they arrive, in a non-deterministic order:
 
 ```scala mdoc:silent:nest
 val s1 = ZStream(1, 2, 3).rechunk(1)
@@ -646,7 +705,7 @@ val s2 = ZStream.repeat(0).rechunk(1)
 val merged = s1.merge(s2, HaltStrategy.Left)
 ```
 
-We can also use `ZStream#mergeTerminateLeft`, `ZStream#mergeTerminateRight` or `ZStream#mergeTerminateEither` operations instead of specifying manually the termination strategy.
+We can also use `ZStream#mergeHaltLeft`, `ZStream#mergeHaltRight` or `ZStream#mergeHaltEither` instead of passing the `HaltStrategy` by hand. In every strategy, if either stream fails, the merged stream fails with that error and the other stream is interrupted.
 
 ### mergeAll
 
@@ -660,7 +719,7 @@ So our main fiber should perform these three things:
 
 So how should we do that with our main fiber? Let's try to create a long-running application:
 
-```scala 
+```scala
 val main = 
   kafkaConsumer.runDrain.fork *>
   httpServer.fork *>
@@ -699,7 +758,7 @@ val main =
   } yield ()
 ```
 
-Using `ZStream.mergeAll` we can combine all these streaming components concurrently into one application.
+Using `ZStream.mergeAllUnbounded` (or `ZStream.mergeAll(n)` to limit concurrency) we can run all these components concurrently: if one of them fails, the others are interrupted and the merged stream fails. Unlike `ZIO.raceFirst`, a component that completes successfully does not stop the others; the merged stream ends when all of them have ended.
 
 ### mergeWith
 
@@ -712,9 +771,11 @@ val s2 = ZStream(4.1, 5.3, 6.2)
 val merged = s1.mergeWith(s2)(_.toInt, _.toInt)
 ```
 
+Three shortcuts cover common cases: `ZStream#mergeEither` emits the elements of the left stream as `Left` and those of the right stream as `Right`, while `ZStream#mergeLeft` and `ZStream#mergeRight` keep the elements of one side and run the other side only for its effects.
+
 ## Interleaving
 
-When we `merge` two streams, the ZIO Stream picks elements from two streams randomly. But how to merge two streams deterministically? The answer is the `ZStream#interleave` operation.
+When we `merge` two streams, the ZIO Stream emits elements from the two streams in a non-deterministic order. But how to merge two streams deterministically? The answer is the `ZStream#interleave` operation.
 
 The `ZStream#interleave` operator pulls an element from each stream, one by one, and then returns an interleaved stream. When one stream is exhausted, all remaining values in the other stream will be pulled:
 
@@ -748,12 +809,12 @@ val s1 = ZStream(1, 2, 3, 4, 5).intersperse(0)
 // Output: 1, 0, 2, 0, 3, 0, 4, 0, 5
 
 val s2 = ZStream("a", "b", "c", "d").intersperse("[", "-", "]")
-// Output: [, -, a, -, b, -, c, -, d]
+// Output: [, a, -, b, -, c, -, d, ]
 ```
 
 ## Broadcasting
 
-We can broadcast a stream by using `ZStream#broadcast`, it returns a scoped list of streams that have the same elements as the source stream. The `broadcast` operation emits each element to the inputs of returning streams. The upstream stream can emit events as much as `maximumLag`, then it decreases its speed by the slowest downstream stream.
+We can broadcast a stream by using `ZStream#broadcast(n, maximumLag)`: it returns a scoped `Chunk` of `n` streams that emit the same elements as the source. The source runs in the background and can get at most `maximumLag` chunks ahead of the slowest of the `n` streams, so every one of them must be consumed.
 
 In the following example, we are broadcasting stream of random numbers to the two downstream streams. One of them is responsible to compute the maximum number, and the other one does some logging job with additional delay. The upstream stream decreases its speed by the logging stream:
 
@@ -818,7 +879,7 @@ val partitioned: ZIO[Scope, Nothing, (UStream[Int], UStream[Int], UStream[Int])]
 
 Since the ZIO streams are pull-based, it means the consumers do not need to message the upstream to slow down. Whenever a downstream stream pulls a new element, the upstream produces a new element. So, the upstream stream is as fast as the slowest downstream stream. Sometimes we need to run producer and consumer independently, in such a situation we can use an asynchronous non-blocking queue for communication between faster producer and slower consumer; the queue can buffer elements between two streams. ZIO stream also has a built-in `ZStream#buffer` operator which does the same thing for us.
 
-The `ZStream#buffer` allows a faster producer to progress independently of a slower consumer by buffering up to `capacity` chunks in a queue.
+The `ZStream#buffer` operator allows a faster producer to progress independently of a slower consumer by buffering up to `capacity` elements in a bounded queue (use `ZStream#bufferChunks` to buffer whole chunks).
 
 In the following example, we are going to buffer a stream. We print each element to the console as they are emitting before and after the buffering:
 
@@ -842,32 +903,62 @@ Based on the type of underlying queue we can use one the buffering operators:
 
 ## Debouncing
 
-The `ZStream#debounce` method debounces the stream with a minimum period of `d` between each element:
+The `ZStream#debounce(d)` operator emits an element only after `d` has passed without a newer element; a newer element arriving within `d` replaces the held one. Elements that arrive in the same chunk count as one burst, so only the last element of each chunk is considered. It does not enforce a minimum spacing between elements; for that, see [Throttling](#throttling):
 
 ```scala mdoc:silent:nest
 val stream = (
   ZStream(1, 2, 3) ++
-    ZStream.fromZIO(ZIO.sleep(500.millis)) ++ ZStream(4, 5) ++
-    ZStream.fromZIO(ZIO.sleep(10.millis)) ++
+    ZStream.execute(ZIO.sleep(500.millis)) ++ ZStream(4, 5) ++
+    ZStream.execute(ZIO.sleep(10.millis)) ++
     ZStream(6)
 ).debounce(100.millis) // emit only after a pause of at least 100 ms
 // Output: 3, 6
 ```
 
+## Rate Limiting and Stopping
+
+Besides `ZStream#debounce`, ZIO Stream has operators that limit how fast a stream emits and operators that stop a stream after some time or when an effect completes.
+
+### Throttling
+
+`ZStream#throttleShape(units, duration, burst)(costFn)` and `ZStream#throttleEnforce(units, duration, burst)(costFn)` both use a token bucket: the bucket starts with `units` tokens, refills at `units` tokens per `duration`, can hold up to `units + burst` tokens, and each chunk costs `costFn(chunk)` tokens. `ZStream#throttleShape` delays a chunk until enough tokens are available, so nothing is lost; `ZStream#throttleEnforce` drops a chunk that costs more than the tokens available. The cost is computed per chunk, so we use `ZStream#rechunk(1)` to throttle element by element. The `ZStream#throttleShapeZIO` and `ZStream#throttleEnforceZIO` variants take an effectful cost function:
+
+```scala mdoc:silent:nest
+val shaped = ZStream(1, 2, 3, 4).rechunk(1).throttleShape(2, 1.second)(_.size.toLong)
+// Output: 1 and 2 at once, then 3 and 4 about half a second apart
+
+val enforced = ZStream(1, 2, 3, 4).rechunk(1).throttleEnforce(2, 1.second)(_.size.toLong)
+// Output: 1, 2 (3 and 4 arrive before new tokens are available, so they are dropped)
+```
+
+### Halting and Interrupting
+
+`ZStream#haltWhen(effect)` and `ZStream#haltAfter(duration)` end the stream once the effect completes or the duration has passed, but only between chunks: a chunk that is being pulled is still emitted. `ZStream#interruptWhen(effect)` and `ZStream#interruptAfter(duration)` also interrupt the pull in progress, so the stream ends at once. In both cases the stream ends successfully, unless the effect fails, in which case the stream fails with that error. `ZStream#haltWhen` and `ZStream#interruptWhen` also accept a `Promise`:
+
+```scala mdoc:silent:nest
+val slow = ZStream.fromZIO(ZIO.sleep(5.seconds).as(1))
+
+val halted = slow.haltAfter(1.second)
+// Output: 1 (emitted after 5 seconds, then the stream ends)
+
+val interrupted = slow.interruptAfter(1.second)
+// Output: <empty stream, it ends after 1 second>
+```
+
 ## Aggregation
 
-Aggregation is the process of converting one or more elements of type `A` into elements of type `B`. This operation takes a transducer as an aggregation unit and returns another stream that is aggregated. We have two types of aggregation:
+Aggregation is the process of converting one or more elements of type `A` into elements of type `B`. This operation takes a sink as the aggregation unit and returns another stream that is aggregated. We have two types of aggregation:
 
 ### Synchronous Aggregation
 
-They are synchronous because the upstream emits an element when the _transducer_ emits one. To apply a synchronous aggregation to the stream we can use `ZStream#aggregate` or `ZStream#transduce` operations.
+They are synchronous because the resulting stream emits an element each time the sink completes, on the same fiber. To apply a synchronous aggregation to the stream we can use `ZStream#transduce`, which runs the sink again and again over the stream and emits each result.
 
 Let's see an example of synchronous aggregation:
 
 ```scala mdoc:silent:nest
 val stream = ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 val s1 = stream.transduce(ZSink.collectAllN[Int](3))
-// Output Chunk(1,2,3), Chunk(4,5,6), Chunk(7,8,9), Chunk(10)
+// Output: Chunk(1,2,3), Chunk(4,5,6), Chunk(7,8,9), Chunk(10)
 ```
 
 Sometimes stream processing element by element is not efficient, specially when we are working with files or doing I/O works; so we might need to aggregate them and process them in a batch way:
@@ -878,7 +969,7 @@ val source =
     .iterate(1)(_ + 1)
     .take(200)
     .tap(x =>
-      printLine(s"Producing Element $x")
+      printLine(s"Producing element $x")
         .schedule(Schedule.duration(1.second).jittered)
     )
 
@@ -909,7 +1000,11 @@ Producing element 10
 Processing batch of events: Chunk(6,7,8,9,10)
 Producing element 11
 Producing element 12
-Processing batch of events: Chunk(11,12)
+Producing element 13
+Producing element 14
+Producing element 15
+Processing batch of events: Chunk(11,12,13,14,15)
+...
 ```
 
 Elements are grouped into Chunks of 5 elements and then processed in a batch way.
@@ -919,7 +1014,7 @@ Elements are grouped into Chunks of 5 elements and then processed in a batch way
 Asynchronous aggregations, aggregate elements of upstream as long as the downstream operators are busy. To apply an asynchronous aggregation to the stream, we can use `ZStream#aggregateAsync`, `ZStream#aggregateAsyncWithin`, and `ZStream#aggregateAsyncWithinEither` operations.
 
 
-For example, consider `source.aggregateAsync(ZSink.collectAllN[Nothing, Int](5)).mapZIO(processChunks)`. Whenever the downstream (`mapZIO(processChunks)`) is ready for consumption and pulls the upstream, the transducer `(ZTransducer.collectAllN(5))` will flush out its buffer, regardless of whether the `collectAllN` buffered all its 5 elements or not. So the `ZStream#aggregateAsync` will emit when downstream pulls:
+For example, consider `source.aggregateAsync(ZSink.collectAllN[Int](5)).mapZIO(processChunks)`. Whenever the downstream (`mapZIO(processChunks)`) is ready and pulls, the sink `ZSink.collectAllN[Int](5)` ends its current batch and emits it, whether or not it has collected all 5 elements (it emits only once it has at least one). So the `ZStream#aggregateAsync` will emit when downstream pulls:
 
 ```scala mdoc:silent:nest
 val myApp = 
@@ -951,14 +1046,14 @@ Processing batch of events: Chunk(10,11)
 Processing batch of events: Chunk(12)
 ```
 
-The `ZStream#aggregateAsyncWithin` is another aggregator which takes a scheduler. This scheduler will consume all events produced by the given transducer. So the `aggregateAsyncWithin` will emit when the transducer emits or when the scheduler expires:
+The `ZStream#aggregateAsyncWithin` is another aggregator which also takes a schedule. The schedule receives the last result of the sink and decides when to end the current batch even if the sink has not completed. So the `aggregateAsyncWithin` will emit when the sink completes or when the schedule fires, provided the batch holds at least one element:
 
 ```scala
 abstract class ZStream[-R, +E, +O] {
-  final def aggregateAsyncWithin[R1 <: R, E1 >: E, E2, A1 >: A, B](
-    sink: ZSink[R1, E1, A1, E2, A1, B],
-    schedule: Schedule[R1, Option[B], Any]
-  )(implicit trace: Trace): ZStream[R1, E2, B] = ???
+  final def aggregateAsyncWithin[R1 <: R, E1 >: E, A1 >: O, B](
+    sink: => ZSink[R1, E1, A1, A1, B],
+    schedule: => Schedule[R1, Option[B], Any]
+  ): ZStream[R1, E1, B]
 }
 ```
 
@@ -976,17 +1071,56 @@ dataStream.aggregateAsyncWithin(
  )
 ```
 
-So it will collect elements into a chunk up to 2000 elements and if we have got less than 2000 elements and 30 seconds have passed, it will pass currently collected elements down the stream whether it has collected zero, one, or 2000 elements. So this is a sort of timeout for aggregation operation. This approach aggressively favors **throughput** over **latency**. It will introduce a fixed amount of latency into a stream. We will always wait for up to 30 seconds if we haven't reached this sort of boundary value.
+So it will collect elements into a chunk up to 2000 elements and if we have got less than 2000 elements and 30 seconds have passed, it will pass the elements collected so far down the stream, whether that is one element or 2000. If no element arrived during the 30 seconds, nothing is emitted and the batch keeps waiting for its first element. So this is a sort of timeout for aggregation operation. This approach aggressively favors **throughput** over **latency**. It will introduce a fixed amount of latency into a stream. We will always wait for up to 30 seconds if we haven't reached this sort of boundary value.
 
-Instead, thanks to `Schedule` we can create a much smarter **adaptive batching algorithm** that can balance between **throughput** and **latency*. So what we are doing here is that we are creating a schedule that operates on chunks of records. What the `Schedule` does is that it starts off with 30-second timeouts for as long as its input has a size that is lower than 1000, now once we see an input that has a size look higher than 1000, we will switch to a second schedule with some jittery, and we will remain with this schedule for as long as the batch size is over 1000:
+Instead, thanks to `Schedule` we can create a much smarter **adaptive batching algorithm** that can balance between **throughput** and **latency**. So what we are doing here is that we are creating a schedule that operates on chunks of records. What the `Schedule` does is that it starts off with 30-second timeouts for as long as its input has a size that is lower than 1000. Once we see an input with a size of 1000 or more, we switch to a second schedule with some jitter, and we remain with this schedule for as long as the batch size is 1000 or more:
 
 ```scala mdoc:silent:nest
 val schedule: Schedule[Any, Option[Chunk[Record]], Long] =
 // Start off with 30-second timeouts as long as the batch size is < 1000
-  Schedule.fixed(30.seconds).whileInput[Option[Chunk[Record]]](_.getOrElse(Chunk.empty).length < 100) andThen
+  Schedule.fixed(30.seconds).whileInput[Option[Chunk[Record]]](_.getOrElse(Chunk.empty).length < 1000) andThen
     // and then, switch to a shorter jittered schedule for as long as batches remain over 1000
     Schedule.fixed(5.seconds).jittered.whileInput[Option[Chunk[Record]]](_.getOrElse(Chunk.empty).length >= 1000)
     
 dataStream
   .aggregateAsyncWithin(ZSink.collectAllN[Record](2000), schedule)
+```
+
+Note that `Schedule#andThen` switches only once: after the second schedule ends (a batch below 1000), the schedule is done and no longer adds a timeout.
+
+## Providing the Environment
+
+A stream that needs services has them in its environment type `R`. Like `ZIO`, a `ZStream` is given its environment with `ZStream#provideLayer`, `ZStream#provide` (which assembles the layer from the given layers automatically), `ZStream#provideSome` and `ZStream#provideSomeLayer` (which provide part of the environment), and `ZStream#provideEnvironment`; `ZStream#updateService` changes one service. A layer given to `ZStream#provideLayer` is built when the stream starts and released when the stream ends:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+trait Database {
+  def userIds: UIO[List[Int]]
+}
+
+val inMemory: ULayer[Database] =
+  ZLayer.succeed(new Database {
+    def userIds: UIO[List[Int]] = ZIO.succeed(List(1, 2, 3))
+  })
+
+val userIds: ZStream[Database, Nothing, Int] =
+  ZStream.service[Database].flatMap(db => ZStream.fromIterableZIO(db.userIds))
+
+val provided: UStream[Int] = userIds.provideLayer(inMemory)
+// Output: 1, 2, 3
+```
+
+## Stream Aspects
+
+A `ZStreamAspect` transforms a stream into a stream with the same environment, error and element types, and is applied with `ZStream#@@`. The predefined aspects are `ZStreamAspect.rechunk(n)`, which rechunks the stream into chunks of `n` elements, `ZStreamAspect.annotated`, which adds log annotations while the stream runs, and `ZStreamAspect.tagged`, which adds metric tags. Aspects compose with `ZStreamAspect#@@`, `ZStreamAspect#>>>` or `ZStreamAspect#andThen`:
+
+```scala mdoc:silent:nest
+val rechunked: UStream[Int] =
+  ZStream.range(1, 8) @@ ZStreamAspect.rechunk(3)
+// Chunks: Chunk(1, 2, 3), Chunk(4, 5, 6), Chunk(7)
+
+val annotatedAndRechunked: UStream[Int] =
+  ZStream.range(1, 8) @@ (ZStreamAspect.rechunk(3) @@ ZStreamAspect.annotated("job", "import"))
 ```

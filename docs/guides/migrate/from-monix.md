@@ -1273,4 +1273,4 @@ The following reference pages cover the ZIO types used throughout this guide in 
 - [Creating ZStreams](../../reference/stream/zstream/creating-zio-streams.md) — detailed coverage of all `ZStream` constructors, including resource-safe streams.
 - [ZStream Operations](../../reference/stream/zstream/operations.md) — full reference for transformation, filtering, merging, and grouping operators.
 - [ZStream Error Handling](../../reference/stream/zstream/error-handling.md) — `catchAll`, `orElse`, and recovery patterns on streams.
-- [Resourceful Streams](../../reference/stream/zstream/resourceful-streams.md) — `ZStream.acquireReleaseWith`, `ZStream.scoped`, and finalizer guarantees.
+- [Resourceful Streams](../../reference/stream/zstream/resourceful-streams.md) — `ZStream.acquireReleaseWith`, `ZStream.finalizer`, the `…Scoped` constructor variants, and `ZStream#ensuring`.
