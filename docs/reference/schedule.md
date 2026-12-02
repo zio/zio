@@ -150,7 +150,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
 }
 ```
 
-`State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a pair of the two originals' states — `(self.State, that.State)` — and that pair's shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
+`State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a tuple of the originals' states — `(self.State, that.State)` for `&&` and `***`, `(self.State, that.State, Boolean)` for `andThen` — and its shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
 
 Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (or not, for `ZIO#schedule`), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
 
@@ -165,7 +165,7 @@ import zio._
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
 
-// Retry an HTTP call up to 5 times, waiting 100ms, 200ms, 400ms … between attempts
+// Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
   ZIO.fail(new RuntimeException("service unavailable"))
     .retry(policy)
@@ -273,7 +273,7 @@ Each of these controls timing in a different way:
 
 The boundaries of `fixed` and `windowed`, and the time measured by `Schedule.elapsed`, `Schedule.upTo` and `Schedule#resetAfter`, count from the schedule's first step. With `ZIO#repeat` and `ZIO#retry` that step happens after the first run of the effect, so the first run's duration is not counted: if the first run takes 10 seconds, `Schedule.spaced(1.second) && Schedule.upTo(5.seconds)` still allows five more runs after it.
 
-Recall from [Usage](#usage) that a `Schedule[-Env, -In, +Out]` produces an `Out` value on every step — that third type parameter. For `spaced`, `fixed`, and `windowed`, `Out` is just a `Long` counter (how many times the schedule has fired so far), which isn't very interesting on its own. But `linear`, `exponential`, and `fibonacci` set `Out` to the actual `Duration` they just waited. In other words, the delay isn't hidden inside the schedule — it *is* the schedule's output, exactly like any other `Out` value. That means any combinator that works on a schedule's output also works here, for free — including `tapOutput` (covered later, in [Tapping Inputs and Outputs](#tapping-inputs-and-outputs)), which runs an effect on every `Out` value without changing what the schedule does. Here it's used to log each backoff delay right before it's used:
+As the introduction explains, a `Schedule[-Env, -In, +Out]` produces an `Out` value on every step — that third type parameter. For `spaced`, `fixed`, and `windowed`, `Out` is just a `Long` counter (how many times the schedule has fired so far), which isn't very interesting on its own. But `linear`, `exponential`, and `fibonacci` set `Out` to the actual `Duration` they wait before the next step. In other words, the delay isn't hidden inside the schedule — it *is* the schedule's output, exactly like any other `Out` value. That means any combinator that works on a schedule's output also works here, for free — including `tapOutput` (covered later, in [Tapping Inputs and Outputs](#tapping-inputs-and-outputs)), which runs an effect on every `Out` value without changing what the schedule does. Here it's used to log each backoff delay right before it's used:
 
 ```scala mdoc:compile-only
 import zio._
@@ -340,7 +340,7 @@ val customSteps = Schedule.fromDurations(4.seconds, 7.seconds, 12.seconds, 19.se
 val thirtySeconds = Schedule.upTo(30.seconds)
 ```
 
-`Schedule.upTo` is easy to misread as "recur every 30 seconds" — it isn't. On its own it adds **no delay at all**: it just keeps recurring as fast as possible, tracking how much total time has passed, and stops once that exceeds `30.seconds`. Used by itself with `ZIO#repeat`, `thirtySeconds` would fire thousands of times in that window, back to back. `Schedule.upTo` becomes useful once you intersect it (`&&`) with a schedule that *does* provide a delay, capping that schedule's total run time without changing how often it fires in between:
+`Schedule.upTo` is easy to misread as "recur every 30 seconds" — it isn't. On its own it adds **no delay at all**: it just keeps recurring as fast as possible, tracking how much total time has passed, and stops at the first step where at least `30.seconds` have passed. Used by itself with `ZIO#repeat`, `thirtySeconds` would fire thousands of times in that window, back to back. `Schedule.upTo` becomes useful once you intersect it (`&&`) with a schedule that *does* provide a delay, capping that schedule's total run time without changing how often it fires in between:
 
 ```scala mdoc:compile-only
 import zio._
@@ -414,7 +414,7 @@ These factories produce schedules whose recurrence is controlled by inspecting e
 
 `Schedule.recurWhile`, `Schedule.recurWhileZIO`, and `Schedule.recurWhileEquals` recur as long as a condition holds; `Schedule.recurUntil`, `Schedule.recurUntilZIO`, and `Schedule.recurUntilEquals` recur until a condition holds. All pass the input through as output with no delay.
 
-The `While` family (note: `Schedule.recurWhileZIO` has no implicit `Trace` parameter):
+The `While` family:
 
 ```scala
 object Schedule {
@@ -680,7 +680,7 @@ Put together, `delayedPowers` behaves exactly like `Schedule.exponential(100.mil
 
 ## Core Operations
 
-Instance methods on `Schedule` transform, filter, combine, and observe schedules. All are `final` and return a `WithState[..., ...]` with the concrete state type visible.
+Instance methods on `Schedule` transform, filter, combine, and observe schedules. All are `final`; the combinators return a `WithState[..., ...]` with the concrete state type visible, while `driver` and `run` return effects.
 
 ### Combining Schedules
 
@@ -1144,7 +1144,7 @@ val ioRetry: Schedule[Any, Throwable, Duration] =
     case _                      => false
   }
 
-// Stop once input count reaches 50
+// Stop at the first input that is 50 or more
 val untilFifty: Schedule[Any, Int, Long] =
   Schedule.forever.untilInput[Int](_ >= 50)
 ```
@@ -1292,7 +1292,7 @@ The no-arg `Schedule#jittered` form keeps the *average* delay unchanged (factor 
 :::
 
 :::note
-`Schedule#jittered` no longer requires `Random` in `Env`. In ZIO 2, `Random` is a built-in runtime service and is used internally without appearing in the schedule's environment type.
+`Schedule#jittered` uses ZIO's built-in `Random` service, so it adds nothing to the schedule's `Env`.
 :::
 
 ```scala mdoc:compile-only
@@ -1364,10 +1364,6 @@ trait Schedule[-Env, -In, +Out] { self =>
 
 `resetAfter(d)` resets the schedule to its initial state once cumulative elapsed time since the current cycle's first step (or the last reset) reaches `d` — this is total elapsed wall-clock time, not a gap/inactivity timer, so it will also fire under continuous, back-to-back activity if the cycle simply runs longer than `d`. `resetWhen(f)` resets whenever `f(output)` is `true`.
 
-:::note
-In early ZIO 2, `resetWhen` reset the schedule only once rather than on every trigger, causing a regression from ZIO 1 behaviour. This regression is now fixed: the schedule resets on every step where the predicate returns `true`.
-:::
-
 ```scala mdoc:compile-only
 import zio._
 
@@ -1412,13 +1408,13 @@ trait Schedule[-Env, -In, +Out] { self =>
 Unlike the companion-object `Schedule.collectAll[A]` which collects *inputs* passed to the schedule, these instance methods collect the *outputs* of the wrapped schedule `self`. `Schedule#collectWhile(f)` stops and emits the accumulated `Chunk` when `f(output)` is `false`. `Schedule#collectUntil(f)` stops when `f(output)` is `true`.
 
 :::note
-The first output emitted by `Schedule#collectAll` and related folding operations is never an empty `Chunk`. An earlier implementation emitted the initial accumulator immediately, producing an empty chunk before any real outputs accumulated. This has been corrected.
+`Schedule#collectAll` outputs the chunk including the current step's output, so its first output has one element. `Schedule#collectWhile` and `Schedule#collectUntil` output the chunk collected so far when they stop, which is empty if the first output already stops them. `Schedule#fold` (below) outputs its initial value first.
 :::
 
 ```scala mdoc:compile-only
 import zio._
 
-// Collect all delay durations over 5 exponential steps
+// Collect every delay of an exponential backoff (this schedule never stops on its own)
 val collectedDelays: Schedule[Any, Any, Chunk[Duration]] =
   Schedule.exponential(100.millis).delays.collectAll
 
@@ -1855,6 +1851,8 @@ object Schedule {
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
 | `<(that): Boolean`     | `true` if `self` would be selected by `min`                                  |
 
+The companion also has `Schedule.minOffsetDateTime(l, r)` and `Schedule.maxOffsetDateTime(l, r)`, which return the earlier or the later of two date-times (`l` when they are equal).
+
 :::note
 `min`/`<` mean "ends first" only for genuinely disjoint intervals. For overlapping intervals, the
 tie-break is by **start**, not end: `Interval(0, 20).min(Interval(5, 10))` returns `Interval(0, 20)`
@@ -2161,4 +2159,48 @@ val viaSchedule: UIO[Int] =
 ```
 
 `viaRepeat` evaluates to `1`: `Schedule.recurs(0)` means zero repeats *in addition to* the first execution, and `ZIO#repeat` always performs that first execution before the schedule is asked anything. `viaSchedule` evaluates to `0`: `ZIO#schedule` asks `Schedule.recurs(0)` first, using the seed `()`, and a schedule with zero budget reports `Done` immediately — `countRuns` never runs at all. This is exactly why `ZIO#schedule` fits a scheduled/cron-style job that might legitimately decide, from external state alone, to skip a cycle entirely — `ZIO#repeat` structurally cannot do that.
+
+## Schedules Elsewhere in ZIO
+
+`ZIO#repeat`, `ZIO#retry` and `ZIO#schedule` are not the only places that take a `Schedule`. The same values drive these APIs:
+
+- **Streams** — `ZStream#repeat`, `ZStream#repeatEither`, `ZStream#repeatWith`, `ZStream#repeatElements` (and its `Either`/`With` variants), `ZStream#schedule` (and its `Either`/`With` variants), `ZStream#retry`, `ZStream.fromSchedule`, `ZStream.repeatWithSchedule` and `ZStream.repeatZIOWithSchedule` repeat, pace or retry a stream; `ZStream#aggregateAsyncWithin` and `ZPipeline.aggregateAsyncWithin` use a schedule to decide when to emit a batch. See [Creating ZIO Streams](stream/zstream/creating-zio-streams.md#from-schedule), [Scheduling](stream/zstream/scheduling.md) and [Retry a Failing Stream](stream/zstream/error-handling.md#retry-a-failing-stream).
+- **Layers** — `ZLayer#retry` rebuilds a layer whose construction failed, and `ZLayerAspect.retry` does the same as an aspect. See [ZLayer: Retrying](contextual/zlayer.md#retrying).
+- **Aspects** — `ZIOAspect.retry` applies a retry policy to an effect with `@@`.
+- **Reloadable services** — `Reloadable.auto`, `Reloadable.autoFromConfig`, `ZLayer#reloadableAuto` and `ZLayer#reloadableAutoFromConfig` reload a service on a schedule. See [Reloadable Services](service-pattern/reloadable-services.md).
+- **Cached values** — `Cached.auto` refreshes a cached resource on a schedule. See [Cached](resource/cached.md).
+- **Metrics** — `PollingMetric#launch` polls a metric on a schedule in a background fiber.
+- **Tests** — `TestAspect.repeat` and `TestAspect.retry` repeat or retry a test with a schedule. See [Repeat and Retry](test/aspects/repeat-and-retry.md).
+
+## Testing Schedules
+
+`Schedule#run` (see [Inspecting and Simulating](#inspecting-and-simulating)) checks a schedule's outputs without an effect. To check an effect that repeats or retries on a schedule, run it under ZIO Test's `TestClock`: the sleeps between runs wait for the test clock, so `TestClock.adjust` moves the loop forward without waiting in real time. Fork the effect first, then adjust the clock:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+object PollingSpec extends ZIOSpecDefault {
+  def spec = test("polls four times, one second apart") {
+    for {
+      polls <- Ref.make(0)
+      fiber <- polls.update(_ + 1).repeat(Schedule.spaced(1.second) && Schedule.recurs(3)).fork
+      _     <- TestClock.adjust(2.seconds)
+      mid   <- polls.get // the first run, then one run per second: 3 runs after 2 seconds
+      _     <- TestClock.adjust(1.second)
+      _     <- fiber.join
+      total <- polls.get
+    } yield assertTrue(mid == 3, total == 4)
+  }
+}
+```
+
+See [TestClock](test/services/clock.md) for the rest of the test clock API.
+
+## See Also
+
+- [Schedule Step by Step — Retry and Repeat Policies in ZIO](../guides/tutorials/retry-and-repeat-policies-with-schedule.md), a tutorial that builds schedules one combinator at a time
+- [Retrying](error-management/recovering/retrying.md), the `retry*` operators and which failures they retry
+- [Scheduling](stream/zstream/scheduling.md) a stream
+- [TestClock](test/services/clock.md)
 

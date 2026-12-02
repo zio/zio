@@ -31,4 +31,4 @@ The patterns in this section rely on the following parts of the documentation:
 - **[Writing ZIO Services](../service-pattern/index.md)** — How to define the services that form the layers of an onion architecture.
 - **[Dependency Injection in ZIO](../di/index.md)** — How to assemble those services into a whole application with `ZLayer`.
 - **[ZIO Streams](../stream/index.md)** — The streaming data types behind a streaming architecture.
-- **[ZIO Test](../test/index.md)** — How to test services by swapping their live layers for test layers.
+- **[ZIO Test](../test/index.md)** — How to write tests as values, with test versions of the standard services such as `TestClock` and `TestConsole`.
