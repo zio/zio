@@ -2162,3 +2162,47 @@ val viaSchedule: UIO[Int] =
 
 `viaRepeat` evaluates to `1`: `Schedule.recurs(0)` means zero repeats *in addition to* the first execution, and `ZIO#repeat` always performs that first execution before the schedule is asked anything. `viaSchedule` evaluates to `0`: `ZIO#schedule` asks `Schedule.recurs(0)` first, using the seed `()`, and a schedule with zero budget reports `Done` immediately — `countRuns` never runs at all. This is exactly why `ZIO#schedule` fits a scheduled/cron-style job that might legitimately decide, from external state alone, to skip a cycle entirely — `ZIO#repeat` structurally cannot do that.
 
+## Schedules Elsewhere in ZIO
+
+`ZIO#repeat`, `ZIO#retry` and `ZIO#schedule` are not the only places that take a `Schedule`. The same values drive these APIs:
+
+- **Streams** — `ZStream#repeat`, `ZStream#repeatEither`, `ZStream#repeatWith`, `ZStream#repeatElements` (and its `Either`/`With` variants), `ZStream#schedule` (and its `Either`/`With` variants), `ZStream#retry`, `ZStream.fromSchedule`, `ZStream.repeatWithSchedule` and `ZStream.repeatZIOWithSchedule` repeat, pace or retry a stream; `ZStream#aggregateAsyncWithin` and `ZPipeline.aggregateAsyncWithin` use a schedule to decide when to emit a batch. See [Creating ZIO Streams](stream/zstream/creating-zio-streams.md#from-schedule), [Scheduling](stream/zstream/scheduling.md) and [Retry a Failing Stream](stream/zstream/error-handling.md#retry-a-failing-stream).
+- **Layers** — `ZLayer#retry` rebuilds a layer whose construction failed, and `ZLayerAspect.retry` does the same as an aspect. See [ZLayer: Retrying](contextual/zlayer.md#retrying).
+- **Aspects** — `ZIOAspect.retry` applies a retry policy to an effect with `@@`.
+- **Reloadable services** — `Reloadable.auto`, `Reloadable.autoFromConfig`, `ZLayer#reloadableAuto` and `ZLayer#reloadableAutoFromConfig` reload a service on a schedule. See [Reloadable Services](service-pattern/reloadable-services.md).
+- **Cached values** — `Cached.auto` refreshes a cached resource on a schedule. See [Cached](resource/cached.md).
+- **Metrics** — `PollingMetric#launch` polls a metric on a schedule in a background fiber.
+- **Tests** — `TestAspect.repeat` and `TestAspect.retry` repeat or retry a test with a schedule. See [Repeat and Retry](test/aspects/repeat-and-retry.md).
+
+## Testing Schedules
+
+`Schedule#run` (see [Inspecting and Simulating](#inspecting-and-simulating)) checks a schedule's outputs without an effect. To check an effect that repeats or retries on a schedule, run it under ZIO Test's `TestClock`: the sleeps between runs wait for the test clock, so `TestClock.adjust` moves the loop forward without waiting in real time. Fork the effect first, then adjust the clock:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+object PollingSpec extends ZIOSpecDefault {
+  def spec = test("polls four times, one second apart") {
+    for {
+      polls <- Ref.make(0)
+      fiber <- polls.update(_ + 1).repeat(Schedule.spaced(1.second) && Schedule.recurs(3)).fork
+      _     <- TestClock.adjust(2.seconds)
+      mid   <- polls.get // the first run, then one run per second: 3 runs after 2 seconds
+      _     <- TestClock.adjust(1.second)
+      _     <- fiber.join
+      total <- polls.get
+    } yield assertTrue(mid == 3, total == 4)
+  }
+}
+```
+
+See [TestClock](test/services/clock.md) for the rest of the test clock API.
+
+## See Also
+
+- [Schedule Step by Step — Retry and Repeat Policies in ZIO](../guides/tutorials/retry-and-repeat-policies-with-schedule.md), a tutorial that builds schedules one combinator at a time
+- [Retrying](error-management/recovering/retrying.md), the `retry*` operators and which failures they retry
+- [Scheduling](stream/zstream/scheduling.md) a stream
+- [TestClock](test/services/clock.md)
+
