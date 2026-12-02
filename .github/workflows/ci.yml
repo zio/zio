@@ -126,7 +126,11 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
-          fetch-depth: 0
+      # sbt-dynver computes the docs' VERSION with `git describe`, so mdoc needs the history and tags of this commit.
+      # `fetch-depth: 0` also downloads every branch, including the whole gh-pages history (about 4 minutes); fetch
+      # only this commit's history and the tags, as site.yml does.
+      - name: Fetch history and tags of the commit
+        run: git fetch --unshallow --tags --no-recurse-submodules origin "$GITHUB_SHA"
       - name: Setup Java
         uses: actions/setup-java@v6.3.0
         with:
