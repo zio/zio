@@ -3,7 +3,9 @@ id: restoring-state-of-test-services
 title: "Restoring State of Test Services"
 ---
 
-ZIO Test has some test aspects which restore the state of given restorable test services, such as `TestClock`, `TestConsole`, `TestRandom` and `TestSystem`, to their starting state after the test is run. Note that these test aspects are only useful when we are repeating tests.
+ZIO Test has some test aspects which restore the state of given restorable test services, such as `TestClock`, `TestConsole`, `TestRandom` and `TestSystem`, to their starting state after the test is run. Note that these test aspects are only useful when we are repeating tests: each test starts with fresh test services, so a test needs no restoring to be independent of the other tests.
+
+The aspects that repeat or retry a test, `nonFlaky`, `flaky`, `repeat`, `retry` and `eventually`, already restore the state of all test services after each run, by applying `restoreTestEnvironment`. We need the `restore*` aspects only when we repeat a test in another way, such as with our own aspect, as in the example below.
 
 Here is a list of restore methods:
 
@@ -97,4 +99,46 @@ current time: 1
 1 tests passed. 0 tests failed. 0 tests ignored.
 
 Executed in 428 ms
+```
+
+## Restoring Your Own State
+
+The `TestAspect.restore` aspect restores any `Restorable`, not only the test services. A `Restorable` is a service with one method, `save`, of type `UIO[UIO[Unit]]`. Running `save` records the current state of the service and returns an effect that puts the service back in that state. After each run of the test, `restore` runs that effect.
+
+For example, here is a counter that can be restored. It is incremented by the test, and restored to its starting value after each of the three runs, so every run prints `counter: 1`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{ test, _ }
+import java.util.concurrent.atomic.AtomicInteger
+
+final class Counter extends Restorable {
+  private val value = new AtomicInteger(0)
+
+  def increment(): Int = value.incrementAndGet()
+
+  def save(implicit trace: Trace): UIO[UIO[Unit]] =
+    ZIO.succeed {
+      val saved = value.get
+      ZIO.succeed(value.set(saved))
+    }
+}
+
+val counter = new Counter
+
+test("a counter that is restored after each run") {
+  ZIO.succeed(counter.increment()).debug("counter").as(assertCompletes)
+} @@ TestAspect.restore(ZIO.succeed(counter)) @@ TestAspect.repeat(Schedule.recurs(2))
+```
+
+The output:
+
+```
+counter: 1
+counter: 1
+counter: 1
++ a counter that is restored after each run - repeated: 3
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 393 ms
 ```
