@@ -21,5 +21,5 @@ test("a test that will run if the product is deployed in the testing environment
 
 test("a test that will run if the java.io.tmpdir property is available") {
   ???
-} @@ ifEnvSet("java.io.tmpdir")
+} @@ ifPropSet("java.io.tmpdir")
 ```
