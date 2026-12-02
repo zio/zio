@@ -28,7 +28,9 @@ test("sum"){
 
 We can assert multiple assertions inside a single `assertTrue`:
 
-```scala
+```scala mdoc:compile-only
+import zio.test._
+
 test("multiple assertions"){
   assertTrue(
     true,
@@ -63,7 +65,7 @@ Using `assertTrue` with for-comprehension style, we can think of testing as thes
 
 ## Assertion Operators
 
-Each `assertTrue` returns a `AssertResult`, so they have the same operators as `AssertResult`. Here are some of the useful operators:
+Each `assertTrue` returns a `TestResult`, so they have the same operators as `TestResult`. Here are some of the useful operators:
 
 1. **`&&`** - This is the logical and operator to make sure that both assertions are true:
 
@@ -183,9 +185,13 @@ assertTrue(1 + 1 == 3) ?? "1 + 1 should be equal to 2"
 
 ## Asserting Nested Values
 
-There are several operators designed specifically for use within the `assertTrue` macro, enhancing the ease and readability of assertions. These operators, intended exclusively for the `assertTrue` macro, leverage the `TestLens[A]` type-class to access the underlying value of the type `A`.
+There are several operators designed specifically for use within the `assertTrue` macro, enhancing the ease and readability of assertions. These operators, intended exclusively for the `assertTrue` macro, leverage the `TestLens[A]` type, a marker type that lets us write extension methods which look into a value of type `A`.
 
-We use the `is` extension method inside the `assertTrue` macro to convert the given value to a `TestLens`. Now no matter how deeply nested the value is, we can access the underlying values using extension method defined for `TestLens` values:
+We use the `is` extension method inside the `assertTrue` macro to convert the given value to a `TestLens`. Now no matter how deeply nested the value is, we can access the underlying values using extension method defined for `TestLens` values.
+
+:::caution
+The `is` method and the `TestLens` extension methods exist only for the `assertTrue` macro, which rewrites them while compiling. Calling `is` anywhere else, for example in a plain `val` outside `assertTrue`, throws an exception saying that the method can only be called inside of `assertTrue`.
+:::
 
 ### Testing Optional Values
 
@@ -202,14 +208,14 @@ test("optional value is some(42)") {
 }
 ```
 
-2. **`TestLens#anything`** - This operator is used to assert that the value is `Some`:
+2. **`TestLens#anything`** - This operator returns `true` as long as the steps before it succeeded, whatever the value is. Used alone, `sut.is(_.anything)` always passes, even for `None`. To assert that the value is a `Some`, put `anything` after `some`. If the value is `None`, the `some` step fails and so does the assertion:
 
 ```scala mdoc:compile-only
 import zio.test._
 
-test("optional value is anything") {
+test("optional value is some") {
   val sut: Option[Int] = Some(42)
-  assertTrue(sut.is(_.anything))
+  assertTrue(sut.is(_.some.anything))
 }
 ```
 
@@ -239,14 +245,14 @@ test("TestLens#left") {
 }
 ```
 
-3. **`TestLens#anything`** - This operator is used to assert that the value is `Right`:
+3. **`TestLens#anything`** - As with `Option`, `anything` alone always passes. To assert that the value is a `Right`, use `_.right.anything`, which fails for a `Left`:
 
 ```scala mdoc:compile-only
 import zio.test._
 
 test("TestLens#anything") {
   val sut: Either[Error, Int] = Right(42)
-  assertTrue(sut.is(_.anything))
+  assertTrue(sut.is(_.right.anything))
 }
 ```
 
@@ -264,7 +270,7 @@ test("TestLens#success") {
 }
 ```
 
-2. **`TestLens#failure`** - This operator transforms the `Exit` value to its failure type `E` if it is a `Exit.Failure`, otherwise it will fail. So this can be used for asserting the failure value of the `Exit`:
+2. **`TestLens#failure`** - This operator transforms the `Exit` value to the error of type `E` of the first `Fail` in its cause. If the exit is a success, or a failure whose cause holds only defects or interruptions, the assertion fails. So this can be used for asserting the typed error of the `Exit`:
 
 ```scala mdoc:compile-only
 import zio.Exit
@@ -278,7 +284,7 @@ test("TestLens#failure") {
 }
 ```
 
-3. **`TestLens#die`** - This operator transforms the `Exit` value to its die type `E` if it is a `Exit.Die`, otherwise it will fail. So this can be used for asserting the die value of the `Exit`:
+3. **`TestLens#die`** - This operator transforms the `Exit` value to the `Throwable` of the first defect (`Cause.Die`) in its cause. If the exit holds no defect, the assertion fails. So this can be used for asserting the defect of the `Exit`:
 
 ```scala mdoc:compile-only
 import zio.Exit
@@ -290,26 +296,25 @@ test("TestLens#die") {
 }
 ```
 
-4. **`TestLens#cause`** - This operator transforms the `Exit` value to its underlying [`Cause`](../../core/cause.md) value if it has one otherwise it will fail. So this can be used for asserting the cause of the `Exit`:
+4. **`TestLens#cause`** - This operator transforms the `Exit` value to its underlying [`Cause`](../../core/cause.md) value if it is an `Exit.Failure`, otherwise (for an `Exit.Success`) it will fail. So this can be used for asserting the cause of the `Exit`. We give the `Exit` an explicit type, so that the compiler knows both its error and its success type:
 
-```scala mdoc:fail
-import zio.{ZIO, Cause}
+```scala mdoc:compile-only
+import zio.{Cause, Exit}
 import zio.test._
 
 test("TestLens#cause") {
-  for {
-    exit <- ZIO.failCause(Cause.fail("Boom!")).exit
-  } yield assertTrue(exit.is(_.cause) == Cause.fail("Boom!"))
+  val exit: Exit[String, Int] = Exit.failCause(Cause.fail("Boom!"))
+  assertTrue(exit.is(_.cause) == Cause.fail("Boom!"))
 }
 ```
 
-5. **`TestLens#interrupt`** - This operator transforms the `Exit` value to its interrupt value if it is a `Exit.Interrupt`, otherwise it will fail. So this can be used for asserting the interrupt value of the `Exit`:
+5. **`TestLens#interrupted`** - This operator succeeds with `true` if the `Exit` is a failure whose cause contains an interruption, otherwise the assertion fails. So this can be used for asserting that an effect was interrupted:
 
 ```scala mdoc:compile-only
 import zio.{durationInt, ZIO}
 import zio.test._
 
-test("TestLens#interrupt") {
+test("TestLens#interrupted") {
   for {
     exit <- ZIO.sleep(5.seconds).fork.flatMap(_.interrupt)
   } yield assertTrue(exit.is(_.interrupted))
@@ -331,7 +336,7 @@ test("assertion of multiple nested values (TestLens#right.some)") {
 
 ## Custom Assertions
 
-Using `CustomAssertion` we can create our own custom assertions for use in `assertTrue`. We can define custom assertions using the `CustomAssertion.make` method. This method takes a partial function from the type `A` to `Either[String, B]`. If the partial function is defined for the given value, it returns `Right[B]`, otherwise it returns `Left[String]`. 
+Using `CustomAssertion` we can create our own custom assertions for use in `assertTrue`. We can define custom assertions using the `CustomAssertion.make` method. This method takes a function from the type `A` to `Either[String, B]`. The function is total: it has to return a result for every value of `A`. It returns `Right[B]` to continue the assertion with the value `B`, and `Left[String]` to make the assertion fail with the given message. When we write the function as a pattern-matching block, we end it with a catch-all case, as in the example below.
 
 Here is an example of a custom assertion for a sealed trait and case classes:
 
