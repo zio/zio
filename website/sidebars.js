@@ -488,6 +488,7 @@ module.exports = {
             "reference/test/property-testing/built-in-generators",
             "reference/test/property-testing/operators",
             "reference/test/property-testing/shrinking",
+            "reference/test/property-testing/laws",
           ]
         }
       ]

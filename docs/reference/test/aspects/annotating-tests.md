@@ -153,3 +153,5 @@ These annotations are defined in `TestAnnotation`:
 | `timing`   | `TestDuration`                                 | The time the test took, set by `TestAspect.timed`, measured on the live clock.                                                                                                 | The duration, such as `118 ms`                       |
 | `fibers`   | `Either[Int, Chunk[AtomicReference[...]]]`     | The fibers that the test forked: the sets that ZIO Test tracks while the test runs, and their number afterwards. Spec objects track them for every test.                       | Not shown                                            |
 
+
+A `TestDuration` is either zero or the interval between two instants. `TestDuration#render` formats it for a report, and `TestDuration#toDuration` and `TestDuration#toMillis` convert it for our own checks. While a test runs, `Annotations.supervisedFibers` returns the fibers recorded in the `fibers` annotation, other than the calling fiber, which helps when looking for fibers that a test forgot to join or interrupt.

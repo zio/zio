@@ -97,4 +97,6 @@ The following arguments are available after `--` in `testOnly`, or after the cla
 | `-summary false`        | Does not print the final summary line. It takes effect when the spec runs with `main`, `Test/run` or `Test/runMain`.                                         |
 | `-reports <directory>`  | Sets the directory for the report files. The JSON results are written to `test-reports-zio/output.json` in that directory, `target` by default.             |
 
+The parser also accepts `-policy <name>`, but no part of ZIO Test reads its value, so it has no effect.
+
 The search terms are applied first, then `-ignore-tags`, then `-tags`. For example, with one test tagged `slow`, `-ignore-tags slow` runs all the other tests, and `-tags slow` runs only the slow one.

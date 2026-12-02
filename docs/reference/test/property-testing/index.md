@@ -121,3 +121,50 @@ object AdditionSpec extends ZIOSpecDefault {
   )
 }
 ```
+
+## Moving From ScalaCheck
+
+The `zio-test-scalacheck` module lets a project that already has [ScalaCheck](https://scalacheck.org/) generators and properties reuse them in ZIO Test instead of rewriting them. We add it to the build:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "@VERSION@" % Test
+```
+
+Importing `zio.test.scalacheck._` adds `toGenZIO` to a ScalaCheck `Gen`, which converts it to a ZIO Test `Gen`. The samples come from a seed of ZIO's `Random` service, so a failing test repeats with the same `TestRandom` seed. The converted generator does not shrink, and when the ScalaCheck generator yields no value, for example because a `suchThat` filter rejects every candidate, the test dies with `org.scalacheck.Gen.RetrievalError`:
+
+```scala mdoc:compile-only
+import org.scalacheck.{Gen => ScalaCheckGen}
+import zio.test.{test, _}
+import zio.test.scalacheck._
+
+val email: ScalaCheckGen[String] =
+  for {
+    user <- ScalaCheckGen.alphaLowerStr.suchThat(_.nonEmpty)
+    host <- ScalaCheckGen.oneOf("example.com", "example.org")
+  } yield s"$user@$host"
+
+test("every email has an @") {
+  check(email.toGenZIO)(e => assertTrue(e.contains("@")))
+}
+```
+
+The same import adds `Prop#assertZIO` and `Properties#assertZIO` to ScalaCheck's property types. It runs the check with ScalaCheck's own runner and parameters, not ZIO Test's `check` settings, and returns a `TestResult`. This helps with libraries that publish their laws as ScalaCheck properties. When a `Properties` fails, each failing property is reported by its name:
+
+```scala mdoc:compile-only
+import org.scalacheck.{Prop, Properties}
+import zio.test.{test, _}
+import zio.test.scalacheck._
+
+object ListProperties extends Properties("List") {
+  property("reverse twice") = Prop.forAll((xs: List[Int]) => xs.reverse.reverse == xs)
+}
+
+suite("ScalaCheck properties")(
+  test("addition commutes") {
+    Prop.forAll((n: Int, m: Int) => n + m == m + n).assertZIO()
+  },
+  test("list laws") {
+    ListProperties.assertZIO()
+  }
+)
+```
