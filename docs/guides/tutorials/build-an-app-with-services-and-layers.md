@@ -193,6 +193,10 @@ final case class ConsoleNotifier(config: SignupConfig) extends Notifier {
     Console.printLine(s"[email from ${config.sender}] Welcome, ${user.name}!")
 }
 
+object ConsoleNotifier {
+  val layer: ZLayer[Any, Config.Error, Notifier] = ZLayer.derive[ConsoleNotifier]
+}
+
 final case class SignupServiceLive(repo: UserRepo, notifier: Notifier, config: SignupConfig) extends SignupService {
   def signUp(email: String, name: String): Task[User] =
     if (name.length > config.maxNameLength)
@@ -296,7 +300,7 @@ object Wiring {
   val program: ZIO[SignupService, Throwable, User] =
     ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
 
-  val app: ZIO[Any, Throwable, User] =
+  val app: ZIO[Any, Any, User] =
     program.provide(
       SignupServiceLive.layer,
       DatabaseUserRepo.layer,
@@ -340,7 +344,7 @@ object WiringWithTree {
   val program: ZIO[SignupService, Throwable, User] =
     ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
 
-  val app: ZIO[Any, Throwable, User] =
+  val app: ZIO[Any, Any, User] =
     program.provide(
       SignupServiceLive.layer,
       DatabaseUserRepo.layer,
