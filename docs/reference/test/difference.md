@@ -10,7 +10,7 @@ import zio.test.diff.Diff
 
 When asserting two things are the same it's sometimes difficult to see the difference. Luckily there is a `zio.test.diff.Diff` type-class. The purpose this type class is to output the difference between two things.
 
-This can be one of the primitives types like `String`, `Int`, `Double`, etc. But also more complex structures like a `Map`, `List` and so-forth.
+ZIO Test provides instances for `String`, `Option`, `Map`, `Set`, `List`, `Vector`, `Seq`, `Chunk`, `NonEmptyChunk`, `Array`, `ArrayBuffer` and `ListBuffer`. Primitive values like `Int` and `Double` are compared with `==` and show no diff, and strings of fewer than 20 characters on one line are reported without a diff.
 
 ### Derive for case classes and algebraic data types
 
@@ -137,9 +137,9 @@ For more custom types you could provide type-class instances your self by implem
 
 ```scala mdoc:silent
 // somewhere defined in your domain package
-case class Percentage(repr: Int)
+case class Tags(values: List[String])
 
-implicit val diffPercentage: Diff[Percentage] = Diff[Double].contramap(_.repr)
+implicit val diffTags: Diff[Tags] = Diff[List[String]].contramap(_.values)
 ```
 
 ### Be wary of `LowPriDiff`

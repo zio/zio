@@ -53,6 +53,6 @@ object HelloWorldSpec extends ZIOSpecDefault {
 }
 ```
 
-In the example above, our test involved the effect of printing to the console, but we didn't have to do anything differently in our test. Also note that the `helloWorld` method in the above program does not actually print a string to the console instead writes it to a buffer for testing.
+In the example above, our test involved the effect of printing to the console, but we didn't have to do anything differently in our test. Also note that the `sayHello` method in the above program writes its text to the output buffer of the `TestConsole`, which the test reads with `TestConsole.output`. By default, the text is also echoed to the real console; the `TestAspect.silent` aspect turns that echo off.
 
 

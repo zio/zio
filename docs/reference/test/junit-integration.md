@@ -49,7 +49,7 @@ Executed in 215 ms
 [success] Total time: 1 s, completed Jun 13, 2023, 4:39:27 PM
 ```
 
-Or we can convert `MySpec` object to a scala `class` and annotate it with `@RunWith(classOf[ZTestJUnitRunner])`:
+`JUnitRunnableSpec` is a `ZIOSpecDefault` that is already annotated with `@RunWith(classOf[ZTestJUnitRunner])`. If we prefer to extend `ZIOSpecDefault` directly, we can annotate our own class with `@RunWith(classOf[ZTestJUnitRunner])`:
 
 ```scala mdoc:compile-only
 import org.junit.runner.RunWith

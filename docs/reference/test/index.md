@@ -9,7 +9,7 @@ keywords:
   - "Property-Based Testing"
 ---
 
-**ZIO Test** is a zero dependency testing library that makes it easy to test effectual programs. In **ZIO Test**, all tests are immutable values and tests are tightly integrated with ZIO, so testing effectual programs is as natural as testing pure ones. 
+**ZIO Test** is a testing library that has no dependencies on other test frameworks and makes it easy to test effectual programs. In **ZIO Test**, all tests are immutable values and tests are tightly integrated with ZIO, so testing effectual programs is as natural as testing pure ones. 
 
 ## Installation
 

@@ -5,7 +5,7 @@ title: "Running Tests"
 
 We can run ZIO Tests in two ways:
 
-1. If we [added](installation.md) `zio.test.sbt.ZTestFramework` to SBT's `testFrameworks`, our tests should be automatically picked up by SBT on invocation of `test`:
+1. If SBT knows the ZIO Test framework (`zio.test.sbt.ZTestFramework`), our tests are automatically picked up by SBT on invocation of `test`. The [Installation](installation.md) page shows how to set this up, and when `testFrameworks` must be set by hand:
 
 ```bash
 sbt test                      // run all tests
