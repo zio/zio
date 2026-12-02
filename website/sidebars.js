@@ -12,6 +12,8 @@ module.exports = {
       "overview/handling-resources",
       "overview/basic-concurrency",
       "overview/running-effects",
+      "overview/services-and-layers",
+      "overview/writing-tests",
       "overview/performance",
       "overview/modules",
       "overview/platforms"
