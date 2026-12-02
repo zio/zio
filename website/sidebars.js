@@ -524,6 +524,7 @@ module.exports = {
         "guides/tutorials/reloadable-services",
         "guides/tutorials/build-a-concurrent-job-processor",
         "guides/tutorials/process-a-large-file-with-zio-streams",
+        "guides/tutorials/build-an-app-with-services-and-layers",
         "guides/tutorials/test-a-zio-application",
         "guides/compositional-fiberref-updates-with-differ",
       ]
