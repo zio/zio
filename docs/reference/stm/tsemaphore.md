@@ -112,3 +112,39 @@ val tSemaphoreAcquireNReleaseN: STM[Nothing, Boolean] = for {
 
 tSemaphoreAcquireNReleaseN.commit
 ```
+
+## Acquire a Variable Number of Permits
+
+A fiber that can work with any number of permits within a range, such as a batch worker that handles more items when more capacity is free, does not need to wait for a fixed count. `TSemaphore#acquireBetween(min, max)` takes as many permits as are available, at least `min` and at most `max`, and succeeds with the number it took; when fewer than `min` are available, the transaction retries, so the fiber waits. `TSemaphore#acquireUpTo(max)` never waits: it takes at most `max` permits and succeeds with 0 when none is available. `TSemaphore#tryAcquire` and `TSemaphore#tryAcquireN` do not wait either; they take all the permits asked for or none, and return whether they took them.
+
+To commit these transactions and print their results, we use a small helper:
+
+```scala mdoc:silent
+def runSTM[E, A](stm: STM[E, A]): A =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stm.commit).getOrThrowFiberFailure()
+  }
+```
+
+With five permits, `acquireBetween(2L, 4L)` takes four, `acquireUpTo(3L)` takes the last one, and `TSemaphore#tryAcquire` finds none left:
+
+```scala mdoc
+runSTM(for {
+  sem  <- TSemaphore.make(5L)
+  some <- sem.acquireBetween(2L, 4L)
+  rest <- sem.acquireUpTo(3L)
+  more <- sem.tryAcquire
+  left <- sem.available
+} yield (some, rest, more, left))
+```
+
+A fiber must release exactly the number of permits it acquired, so `TSemaphore#withPermitsBetween` and `TSemaphore#withPermitsUpTo` pass that number to the workflow and release the permits when the workflow completes, whether by success, failure, or interruption:
+
+```scala mdoc:silent
+def processBatch(sem: TSemaphore): UIO[Unit] =
+  sem.withPermitsBetween(1L, 8L) { granted =>
+    ZIO.debug(s"processing $granted items")
+  }
+```
+
+Each of these methods has a scoped twin, `TSemaphore#withPermitScoped`, `TSemaphore#withPermitsScoped`, `TSemaphore#withPermitsBetweenScoped` and `TSemaphore#withPermitsUpToScoped`, which acquires the permits in a `Scope` and releases them when the scope closes. Use them when the permits must stay held across several workflows.
