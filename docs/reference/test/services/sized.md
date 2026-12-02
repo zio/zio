@@ -3,7 +3,7 @@ id: sized
 title: "Sized"
 ---
 
-The `Sized` service enables the _Sized Generators_ to access the _size_ from the ZIO Test environment:
+The `Sized` service enables the _Sized Generators_ to access the _size_ from the ZIO Test environment. The test environment provides a `Sized` service with a default size of `100`:
 
 ```scala mdoc:invisible
 import zio._
@@ -29,7 +29,7 @@ Let's go through each one:
 
 ### size
 
-To access the default _size_ value from the environment, we can use the `Sized.size` API. In ZIO Test, it is used to enable the _sized generators_ access the _size_ from the environment:
+To access the _size_ value from the environment, which is `100` by default, we can use the `Sized.size` API. In ZIO Test, it is used to enable the _sized generators_ access the _size_ from the environment:
 
 
 ```scala mdoc:compile-only
@@ -100,3 +100,43 @@ object SizedSpec extends ZIOSpecDefault {
     }
 }
 ```
+
+### withSizeGen
+
+`Sized.withSizeGen` takes a `size` and a generator, and returns a generator that runs the given generator with that `size`. Unlike `withSize`, which sets the size for the whole effect it runs, `withSizeGen` sets the size only until the generator emits its first value. The previous size is restored as each value is emitted, so the later values of the generator see the previous size.
+
+The following generator produces four values, and each of them reads the size from the environment. With `withSize`, all of the values see the size `5`, and with `withSizeGen`, only the first one does:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+val sizes: Gen[Any, Int] =
+  Gen.fromIterable(List(1, 2, 3, 4)).flatMap(_ => Gen.sized(Gen.const(_)))
+
+for {
+  withSize    <- Sized.withSize(5)(sizes.runCollect)
+  withSizeGen <- Sized.withSizeGen(5)(sizes).runCollect
+  _           <- ZIO.debug(s"withSize:    $withSize")
+  _           <- ZIO.debug(s"withSizeGen: $withSizeGen")
+} yield ()
+```
+
+This prints the following output:
+
+```
+withSize:    List(5, 5, 5, 5)
+withSizeGen: List(5, 100, 100, 100)
+```
+
+Because of this, `withSizeGen` does not replace `withSize` when every value of a generator should be bounded by the size.
+
+## Constructors and Accessors
+
+The `testEnvironment` layer builds a `Sized` service with the size `100` and makes it the current one. We can build one on our own with these layers:
+
+- `Sized.default` provides a `Sized` service with the size `100`.
+- `Sized.live(size)` provides a `Sized` service with the given size.
+
+The `Sized.Test` class is the implementation of the service. It keeps the size in a `FiberRef`, so changing the size in one fiber does not change it in other fibers. The `sized` and `sizedWith` accessors in the `zio.test` package return the current `Sized` service or run an effect with it, and `withSized` and `withSizedScoped` replace the current service, either for one effect or until a scope closes.
+
