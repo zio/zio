@@ -130,7 +130,7 @@ test("3 is even") {
 }
 ```
 
-When the test fails, the report names the assertion. If we add a label to the assertion with `isEven.label("must be even")` (or `isEven ?? "must be even"`), the label appears in the report too:
+When the test fails, the report names the assertion. If we label the assertion in the test, as in `assert(3)(isEven.label("must be even"))` (or `assert(3)(isEven ?? "must be even")`), the label appears in the report too:
 
 ```bash
 + custom assertions
