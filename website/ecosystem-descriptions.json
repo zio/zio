@@ -54,6 +54,7 @@
     "zio-elasticsearch": "A type-safe and streaming-friendly ZIO-native Elasticsearch client.",
     "zio-evals": "A toolkit for running agent evals: run a task through several arms, grade the answers with a judge, and compare.",
     "zio-grpc": "A library for writing purely functional gRPC servers and clients with ZIO.",
+    "zio-http-guard": "Guard middleware for ZIO HTTP that identifies floods, crawlers and probes, and decides per request whether to serve, limit, or block.",
     "zio-http-mcp": "An MCP (Model Context Protocol) server and client library for Scala 3, ZIO, and ZIO HTTP.",
     "zio-k8s": "An idiomatic ZIO client for the Kubernetes API, with code generation for custom resources and operators.",
     "zio-kinesis": "A ZIO-based AWS Kinesis client for consuming and producing data.",

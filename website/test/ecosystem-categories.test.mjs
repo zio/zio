@@ -80,7 +80,7 @@ test('every ZIO Blocks block is in a shared category', () => {
 
 test('the cards list every library, block and compatible library, in known categories', () => {
   const { categories: shown, cards } = json('src/components/EcosystemCards/ecosystem.json');
-  const libraries = categories.reduce((n, c) => n + c.official.length + (c.external || []).length + c.community.length, 0);
+  const libraries = categories.reduce((n, c) => n + c.official.length + (c.external || []).length + (c.externalCommunity || []).length + c.community.length, 0);
   assert.equal(cards.filter((c) => !c.family && c.kind !== 'compatible').length, libraries);
   assert.equal(cards.filter((c) => c.family === 'zio-blocks').length, json('ecosystem-blocks.json').blocks.length);
   assert.equal(cards.filter((c) => c.kind === 'compatible').length, json('ecosystem-compatible.json').compatible.length);

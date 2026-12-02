@@ -11,6 +11,12 @@
           "href": "https://ziohttp.com"
         }
       ],
+      "externalCommunity": [
+        {
+          "label": "ZIO HTTP Guard",
+          "href": "https://github.com/jamesward/zio-http-guard"
+        }
+      ],
       "community": [
         "caliban",
         "tapir",

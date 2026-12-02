@@ -107,6 +107,8 @@ type CategoryConfig = {
   collapsed?: boolean
   official: string[]
   external?: { label: string, href: string }[]
+  // Community libraries without a page on this site: a card and a sidebar link to the project's own site.
+  externalCommunity?: { label: string, href: string }[]
   community: string[]
 }
 
@@ -158,6 +160,10 @@ function categorizedEcosystem(officialLinks: Record<string, SidebarEntry>) {
           .concat((category.external || []).map(link => ({
             label: link.label,
             item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-official' }
+          })))
+          .concat((category.externalCommunity || []).map(link => ({
+            label: link.label,
+            item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-community' }
           })))
           .concat(category.community.map(doc => ({
             label: communityLabel(doc),
