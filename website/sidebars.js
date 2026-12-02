@@ -272,6 +272,7 @@ module.exports = {
             "reference/sync/cyclicbarrier",
             "reference/sync/concurrentmap",
             "reference/sync/concurrentset",
+            "reference/sync/mvar",
           ]
         },
         {

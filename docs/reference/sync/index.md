@@ -30,6 +30,7 @@ ZIO has several synchronization tools:
 - **[`ReentrantLock`](reentrantlock.md)**— The `ReentrantLock` is a synchronization tool that is useful for synchronizing blocks of code.
 - **[`CountDownLatch`](countdownlatch.md)**— The `CountDownLatch` is a synchronization tool that allows one or more fibers to wait for the finalization of multiple operations.
 - **[`CyclicBarrier`](cyclicbarrier.md)**— The `CyclicBarrier` is a synchronization tool that allows a set of fibers to all wait for each other to reach a common barrier point.
+- **[`MVar`](mvar.md)**— The `MVar` is a mutable location that is either empty or holds one value; fibers block to take from an empty one or put into a full one.
 
 ## Concurrent Data Structures
 
