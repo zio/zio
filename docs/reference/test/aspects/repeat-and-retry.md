@@ -60,7 +60,7 @@ Executed in 413 ms
 
 ## Eventually
 
-3. The `eventually` test aspect keeps retrying a test until it passes, regardless of how many times it fails:
+The `eventually` test aspect keeps retrying a test until it passes, regardless of how many times it fails:
 
 ```scala mdoc:compile-only
 import zio._

@@ -4,7 +4,7 @@ title: "Before, After, and Around Test Aspects"
 sidebar_label: "Before, After, and Around"
 ---
 
-1. We can run an effect _before_, _after_, or _around_ every test:
+We can run an effect _before_, _after_, or _around_ every test:
 - `TestAspect.before`
 - `TestAspect.after`
 - `TestAspect.afterFailure`
@@ -33,8 +33,8 @@ test("before and after") {
 )
 ```
 
-2. The `TestAspect.aroundTest` evaluates every test inside a scope. For each test, the `scoped` effect we give it runs first and returns a function. The test runs, and then the function is applied to the test's success, which gives the final result. The resources that the `scoped` effect acquires are released after the test and the function have run.
+The `TestAspect.aroundTest` evaluates every test inside a scope. For each test, the `scoped` effect we give it runs first and returns a function. The test runs, and then the function is applied to the test's success, which gives the final result. The resources that the `scoped` effect acquires are released after the test and the function have run.
 
-3. There are also `TestAspect.beforeAll`, `TestAspect.afterAll`, `afterAllFailure`, `afterAllSuccess`, and `TestAspect.aroundAll` variants.
+There are also `TestAspect.beforeAll`, `TestAspect.afterAll`, `TestAspect.afterAllFailure`, `TestAspect.afterAllSuccess`, and `TestAspect.aroundAll` variants.
 
-4. Using `TestAspect.aroundWith` and `TestAspect.aroundAllWith` we can evaluate every test or all test between two given effects, `before` and `after`, where the result of the `before` effect can be used in the `after` effect.
+Using `TestAspect.aroundWith` and `TestAspect.aroundAllWith` we can evaluate every test or all test between two given effects, `before` and `after`, where the result of the `before` effect can be used in the `after` effect.

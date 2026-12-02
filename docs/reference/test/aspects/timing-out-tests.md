@@ -16,4 +16,4 @@ test("effects can be safely interrupted") {
 } @@ TestAspect.timeout(1.second)
 ```
 
-By applying a `timeout(1.second)` test aspect, this will work with ZIO's interruption mechanism. So when we run this test, you can see a tone of print lines, and after a second, the `timeout` aspect will interrupt that.
+By applying a `timeout(1.second)` test aspect, this will work with ZIO's interruption mechanism. So when we run this test, you can see a ton of print lines, and after a second, the `timeout` aspect will interrupt that.
