@@ -30,8 +30,6 @@ import java.io.IOException
 If you have an effect that succeeds with some value, you can use `ZIO#map` to obtain a new effect, which will transform the value using the function you provide.
 
 ```scala mdoc:silent
-import zio._
-
 val succeeded: ZIO[Any, Nothing, Int] = ZIO.succeed(21).map(_ * 2)
 ```
 
@@ -99,6 +97,45 @@ val zipRight2: ZIO[Any, IOException, String] =
   Console.printLine("What is your name?") *>
     Console.readLine
 ```
+
+## Replacing and Tapping
+
+Some effects are run only for what they do, not for the value they produce. `ZIO#as` replaces the success value with a constant, and `ZIO#unit` replaces it with `()`:
+
+```scala mdoc:silent
+val greeted: ZIO[Any, IOException, String] =
+  Console.printLine("Hello!").as("greeted")
+
+val ignored: ZIO[Any, IOException, Unit] =
+  Console.readLine.unit
+```
+
+`ZIO#tap` runs a second effect with the success value, then succeeds with the original value. It is a convenient way to log or print a value in the middle of a chain without changing it:
+
+```scala mdoc:silent
+val name: ZIO[Any, IOException, String] =
+  Console.readLine.tap(input => Console.printLine(s"Read: $input"))
+```
+
+If the effect passed to `ZIO#tap` fails, the whole effect fails with that error.
+
+## Working with Collections
+
+To run an effect for each element of a collection, use `ZIO.foreach`. It runs the effects one after another, in order, and collects the results into a collection of the same kind:
+
+```scala mdoc:silent
+val lengths: ZIO[Any, Nothing, List[Int]] =
+  ZIO.foreach(List("a", "bb", "ccc"))(s => ZIO.succeed(s.length))
+```
+
+If you already have a collection of effects, `ZIO.collectAll` runs them in order and collects their results:
+
+```scala mdoc:silent
+val all: ZIO[Any, Nothing, List[Int]] =
+  ZIO.collectAll(List(ZIO.succeed(1), ZIO.succeed(2), ZIO.succeed(3)))
+```
+
+As with `flatMap`, the first failure stops both operators, and the remaining effects do not run. Both have parallel versions, which [Basic Concurrency](basic-concurrency.md#parallelism) describes.
 
 ## Next Steps
 
