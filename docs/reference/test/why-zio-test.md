@@ -124,3 +124,4 @@ This documentation uses SBT build tool exclusively;
 other build tools that support ZIO Test are:
 - [Mill](https://mill-build.org/mill/scalalib/testing.html)
 - [Gradle](https://gradle.org) - with a [plugin](https://github.com/dubinsky/scalajs-gradle)
+- Maven, Gradle and IDEs, through the JUnit modules `zio-test-junit` and `zio-test-junit-engine`. See [Integrating ZIO Test with JUnit](junit-integration.md).

@@ -10,6 +10,8 @@ In this section, we will explore the integration of ZIO Test, a powerful testing
 
 To streamline the testing process, a custom JUnit runner is provided specifically for running ZIO Test specifications. Thus, we can conduct testing of ZIO specs within alternative build tools, such as Maven, Gradle, Bazel, and various integrated development environments (IDEs).
 
+The JUnit runner is available on the JVM only.
+
 By adding the necessary dependency definition to the build tool, developers can effortlessly incorporate the ZIO Test JUnit runner:
 
 ````scala mdoc:passthrough
@@ -88,5 +90,33 @@ sbt:zio-quickstart-junit> test
 [info] Passed: Total 1, Failed 0, Errors 0, Passed 1
 [success] Total time: 1 s, completed Jun 13, 2023, 4:37:32 PM
 ```
+
+The runner needs to show the structure of the spec to JUnit before it runs the tests, so it runs the effects that build suites (for example, a suite built from a ZIO effect, as in [Test Hierarchies and Organization](test-hierarchies-and-organization.md)) twice: once to describe the spec and once to run it. Such an effect should be safe to run twice.
+
+## JUnit Platform Engine
+
+JUnit 4 is not the only way to run ZIO Test with JUnit. The `zio-test-junit-engine` module is a JUnit Platform (JUnit 5) `TestEngine` with the id `zio`. It is registered as a `TestEngine` service, so a build tool that runs tests on the JUnit Platform, such as Maven Surefire, finds it when the module is on the test class path:
+
+````scala mdoc:passthrough
+
+println("""```scala""")
+println(s"""// JUnit Platform engine for ZIO Test (test scope)
+libraryDependencies += "dev.zio" %% "zio-test-junit-engine" % "${zio.BuildInfo.version.split('+').head}" % Test""")
+println("""```""")
+````
+
+With the engine, specs need no annotation and no special base class. The engine discovers the classes that are ZIO Test specs, including a spec that is an `object`:
+
+```scala mdoc:compile-only
+import zio.test._
+
+object MyEngineSpec extends ZIOSpecDefault {
+  def spec = suite("MyEngineSpec")(
+    test("test")(assertCompletes)
+  )
+}
+```
+
+Each spec is reported to JUnit as a container, each suite as a nested container and each test as a test. The tags of a test (see `TestAspect.tag`) become its JUnit tags, so a tag must be a valid JUnit tag name, for example without spaces. Then a tag filter of the build tool, such as the `groups` option of Surefire, selects tests by tag.
 
 To see practical examples in action, we encourage you to check out [the example code base](https://github.com/zio/zio-quickstarts/tree/master/zio-quickstart-junit-integration) provided in the [ZIO Quickstarts](https://github.com/zio/zio-quickstarts/) project on GitHub. This code base will help you dive deeper into testing ZIO specs using JUnit within different build tools and IDEs, enabling you to enhance the quality and stability of your ZIO applications. Happy testing!
