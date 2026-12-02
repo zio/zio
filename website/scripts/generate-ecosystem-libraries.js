@@ -40,8 +40,9 @@ const kinds = {
     },
   },
   community: {
-    href: (item) => `/${item.id}`,
-    key: (item) => item.id.split('/').pop(),
+    // A community library without a page here is an external link item (`externalCommunity`), keyed by its kebab-case label.
+    href: (item) => item.href || `/${item.id}`,
+    key: (item) => (item.id ? item.id.split('/').pop() : item.label.toLowerCase().replace(/\s+/g, '-')),
   },
 }
 

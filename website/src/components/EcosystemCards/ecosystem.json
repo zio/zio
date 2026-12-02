@@ -339,11 +339,35 @@
       "api": false
     },
     {
+      "name": "ZIO ACP",
+      "href": "https://github.com/jamesward/zio-acp",
+      "kind": "community",
+      "category": "web",
+      "description": "A ZIO implementation of version 1 of the Agent Client Protocol (ACP), for building agents and clients that connect code editors to coding agents.",
+      "api": false
+    },
+    {
+      "name": "ZIO Auth Server",
+      "href": "https://github.com/jamesward/zio-auth-server",
+      "kind": "community",
+      "category": "web",
+      "description": "An OAuth 2.1 authorization server for ZIO HTTP with email sign-in, for apps whose MCP servers and web pages need signed-in users.",
+      "api": false
+    },
+    {
       "name": "ZIO gRPC",
       "href": "/ecosystem/community/zio-grpc",
       "kind": "community",
       "category": "web",
       "description": "A library for writing purely functional gRPC servers and clients with ZIO.",
+      "api": false
+    },
+    {
+      "name": "ZIO HTTP Guard",
+      "href": "https://github.com/jamesward/zio-http-guard",
+      "kind": "community",
+      "category": "web",
+      "description": "Guard middleware for ZIO HTTP that identifies floods, crawlers and probes, and decides per request whether to serve, limit, or block.",
       "api": false
     },
     {
@@ -491,6 +515,14 @@
       "api": false
     },
     {
+      "name": "ZIO Bedrock",
+      "href": "https://github.com/jamesward/zio-bedrock",
+      "kind": "community",
+      "category": "cloud",
+      "description": "One typed ZIO API for the Converse and OpenAI-compatible Chat Completions backends of Amazon Bedrock.",
+      "api": false
+    },
+    {
       "name": "ZIO K8s",
       "href": "/ecosystem/community/zio-k8s",
       "kind": "community",
@@ -507,11 +539,35 @@
       "api": false
     },
     {
+      "name": "ZIO Decisions",
+      "href": "https://github.com/jamesward/zio-decisions",
+      "kind": "community",
+      "category": "tooling",
+      "description": "A provider-neutral library for decision models that answer typed questions about a piece of state with calibrated probabilities, instead of generating text.",
+      "api": false
+    },
+    {
       "name": "ZIO Evals",
       "href": "/ecosystem/community/zio-evals",
       "kind": "community",
       "category": "tooling",
       "description": "A toolkit for running agent evals: run a task through several arms, grade the answers with a judge, and compare.",
+      "api": false
+    },
+    {
+      "name": "ZIO Git",
+      "href": "https://github.com/jamesward/zio-git",
+      "kind": "community",
+      "category": "tooling",
+      "description": "A small ZIO client for reading public remote git repositories over the smart HTTP protocol.",
+      "api": false
+    },
+    {
+      "name": "ZIO Maven Central",
+      "href": "https://github.com/jamesward/zio-mavencentral",
+      "kind": "community",
+      "category": "tooling",
+      "description": "A ZIO toolkit for Maven Central: typed coordinates, search, downloads, a jar cache and Sonatype Central Portal publishing.",
       "api": false
     },
     {

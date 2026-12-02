@@ -136,6 +136,10 @@ function categorizedEcosystem(officialLinks) {
             label: link.label,
             item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-official' }
         })))
+            .concat((category.externalCommunity || []).map(link => ({
+            label: link.label,
+            item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-community' }
+        })))
             .concat(category.community.map(doc => ({
             label: communityLabel(doc),
             item: { type: 'doc', id: `ecosystem/community/${doc}`, label: communityLabel(doc), className: 'eco-tag eco-tag-community' }

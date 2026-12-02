@@ -11,6 +11,20 @@
           "href": "https://ziohttp.com"
         }
       ],
+      "externalCommunity": [
+        {
+          "label": "ZIO ACP",
+          "href": "https://github.com/jamesward/zio-acp"
+        },
+        {
+          "label": "ZIO Auth Server",
+          "href": "https://github.com/jamesward/zio-auth-server"
+        },
+        {
+          "label": "ZIO HTTP Guard",
+          "href": "https://github.com/jamesward/zio-http-guard"
+        }
+      ],
       "community": [
         "caliban",
         "tapir",
@@ -138,6 +152,12 @@
         "zio-lambda",
         "zio-s3"
       ],
+      "externalCommunity": [
+        {
+          "label": "ZIO Bedrock",
+          "href": "https://github.com/jamesward/zio-bedrock"
+        }
+      ],
       "community": [
         "scala-k8s",
         "zio-k8s"
@@ -153,6 +173,20 @@
         {
           "label": "ZIO IntelliJ",
           "href": "https://github.com/zio/zio-intellij"
+        }
+      ],
+      "externalCommunity": [
+        {
+          "label": "ZIO Decisions",
+          "href": "https://github.com/jamesward/zio-decisions"
+        },
+        {
+          "label": "ZIO Git",
+          "href": "https://github.com/jamesward/zio-git"
+        },
+        {
+          "label": "ZIO Maven Central",
+          "href": "https://github.com/jamesward/zio-mavencentral"
         }
       ],
       "community": [
