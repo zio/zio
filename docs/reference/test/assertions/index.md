@@ -160,3 +160,48 @@ One of the benefits of reification of assertions into "arrows" is that we can wr
 We have two types of methods for writing test assertions:
 1. **[Classic Assertions](classic-assertions.md)**— This one is the classic way of asserting ordinary values (`assert`) and ZIO effects (`assertZIO`) without using macros.
 2. **[Smart Assertions](smart-assertions.md)**— This is a unified syntax for asserting both ordinary values and ZIO effects using the `assertTrue` macro.
+
+## Assertions That Always Succeed or Fail
+
+Sometimes a test has no value to check: it only needs to prove that the code reached a certain point, or that it never did. ZIO Test has three methods for these cases:
+
+- `assertCompletes` is a `TestResult` that always succeeds. We use it as the result of a test that passes when the code before it finishes without a failure.
+- `assertCompletesZIO` is the effectful version: a `UIO[TestResult]` that succeeds with a successful result.
+- `assertNever(message)` is a `TestResult` that always fails, and the failure report shows the given message. We use it in a branch that the test should never reach.
+
+```scala mdoc:compile-only
+import zio.{Ref, ZIO}
+import zio.test._
+
+test("the program runs to the end") {
+  for {
+    ref <- Ref.make(0)
+    _   <- ref.update(_ + 1)
+  } yield assertCompletes
+}
+
+test("the effect completes") {
+  ZIO.logInfo("done") *> assertCompletesZIO
+}
+
+test("the second case is never reached") {
+  ZIO.succeed(42).flatMap {
+    case 42    => assertCompletesZIO
+    case other => ZIO.succeed(assertNever(s"unexpected value $other"))
+  }
+}
+```
+
+If the second test took the last branch, the report would show the message that we passed to `assertNever`. For example, with `ZIO.succeed(7)` instead of `ZIO.succeed(42)`, the report reads:
+
+```bash
++ never
+  - the second case is never reached
+    ✗ true was not equal to false
+    unexpected value 7
+    <CODE>
+    input = true
+    at NeverSpec.scala:26
+```
+
+The output comes from a spec named `NeverSpec` with a suite named `never`.
