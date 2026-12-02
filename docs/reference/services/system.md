@@ -128,7 +128,7 @@ Prefer the ordinary `System.env`/`System.property`-style accessors everywhere el
 
 ## Testing Environment/System Access
 
-`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API. To use the real system environment inside a test, apply `TestAspect.withLiveSystem` (see [Live](../test/services/live.md)).
+`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md#operations) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API. To use the real system environment inside a test, apply `TestAspect.withLiveSystem` (see [Live](../test/services/live.md#live-aspects)).
 
 ## See Also
 

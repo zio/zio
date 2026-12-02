@@ -64,6 +64,185 @@ Here we verify that no effect is performed before the recurrence period, that an
 
 The key thing to note here is that after each recurrence the next recurrence is scheduled to occur at the appropriate time in the future, so when we adjust the clock by 60 minutes exactly one value is placed in the queue, and when we adjust the clock by another 60 minutes exactly one more value is placed in the queue.
 
+## Controlling the Clock
+
+`TestClock` has the following operations to control and inspect the clock:
+
+| Operation                   | Description                                                                                                         |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------|
+| `adjust(duration)`          | Moves the clock forward by `duration` and runs the sleeps that end on or before the new time, in order.             |
+| `adjustWith(duration)(zio)` | Runs `zio` and, in parallel, adjusts the clock by `duration`. Returns the result of `zio`.                          |
+| `setTime(instant)`          | Sets the clock to `instant` and runs the sleeps that end on or before it, in order.                                 |
+| `setTimeZone(zone)`         | Sets the time zone that `Clock.currentDateTime` and `Clock.localDateTime` use. The clock time does not change.      |
+| `timeZone`                  | Returns the current time zone.                                                                                      |
+| `sleeps`                    | Returns the end times of the sleeps that have not been resumed yet.                                                 |
+| `save`                      | Returns an effect that restores the clock time, the time zone and the pending sleeps to their values at the save.   |
+
+### Setting the Time
+
+`TestClock.setTime` moves the clock to a given `Instant`, instead of by a duration. All sleeps that end on or before that instant are resumed, in order of their end times:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+import java.time.Instant
+
+for {
+  fiber  <- ZIO.sleep(1.hour).as("done").fork
+  _      <- TestClock.setTime(Instant.parse("1970-01-01T01:00:00Z"))
+  result <- fiber.join
+  now    <- Clock.instant
+} yield assertTrue(
+  result == "done",
+  now == Instant.parse("1970-01-01T01:00:00Z")
+)
+```
+
+The clock can move back as well. A negative duration given to `adjust` moves the clock back, and an instant given to `setTime` that is earlier than the current time does the same. In both cases no sleeping fiber is resumed, because the new time is before the end time of every pending sleep.
+
+A call to `ZIO.sleep` with a zero or negative duration returns at once and never waits for the clock, while a call with `Duration.Infinity` never returns.
+
+### Running an Effect While Adjusting the Clock
+
+`TestClock.adjustWith` runs an effect and adjusts the clock in parallel, so we do not have to fork the effect ourselves. The following test is equivalent to forking the sleep, adjusting the clock and joining the fiber:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+for {
+  result <- TestClock.adjustWith(1.minute)(ZIO.sleep(30.seconds).as("slept"))
+} yield assertTrue(result == "slept")
+```
+
+### Inspecting the Pending Sleeps
+
+`TestClock.sleeps` returns the end times of the sleeps that have not been resumed yet. The sleeps scheduled since the last `adjust` or `setTime` come first, most recently scheduled first. Each `adjust` and `setTime` sorts the remaining sleeps by end time.
+
+A sleep whose fiber was interrupted stays in the list until the clock reaches its end time:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+for {
+  fiber1 <- ZIO.sleep(10.seconds).fork
+  fiber2 <- ZIO.sleep(5.seconds).fork
+  _      <- TestClock.adjust(1.second)
+  before <- TestClock.sleeps
+  _      <- fiber1.interrupt
+  after  <- TestClock.sleeps
+  _      <- TestClock.adjust(9.seconds)
+  done   <- TestClock.sleeps
+  _      <- ZIO.debug(s"before: $before")
+  _      <- ZIO.debug(s"after:  $after")
+  _      <- ZIO.debug(s"done:   $done")
+  _      <- fiber2.join
+} yield assertTrue(done.isEmpty)
+```
+
+The test prints the following output:
+
+```
+before: List(1970-01-01T00:00:05Z, 1970-01-01T00:00:10Z)
+after:  List(1970-01-01T00:00:05Z, 1970-01-01T00:00:10Z)
+done:   List()
+```
+
+The interrupted sleep of `fiber1`, which ends at `00:00:10`, is still in the list after `fiber1.interrupt`. It is removed when the second `adjust` moves the clock past its end time.
+
+### Time Zone
+
+The test clock runs in the `UTC` time zone. `TestClock.setTimeZone` changes the zone that `Clock.currentDateTime` and `Clock.localDateTime` use, and `TestClock.timeZone` returns it. Setting the zone neither changes the instant of the clock nor resumes any sleeping fiber:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+import java.time.ZoneId
+
+for {
+  _     <- TestClock.setTimeZone(ZoneId.of("Asia/Tehran"))
+  zone  <- TestClock.timeZone
+  local <- Clock.localDateTime
+  now   <- Clock.instant
+} yield assertTrue(
+  zone == ZoneId.of("Asia/Tehran"),
+  local.toString == "1970-01-01T03:30",
+  now == java.time.Instant.EPOCH
+)
+```
+
+### Saving and Restoring the State
+
+`TestClock.save` returns an effect that restores the clock time, the time zone and the pending sleeps to the values they had when `save` was called. A sleep that started after the save is dropped from the pending sleeps when the state is restored, and later adjustments do not resume its fiber. The [`TestAspect.restoreTestClock`](../aspects/restoring-state-of-test-services.md) aspect is built on this operation:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+import java.time.Instant
+
+for {
+  restore <- TestClock.save
+  _       <- TestClock.adjust(1.hour)
+  during  <- Clock.instant
+  _       <- restore
+  after   <- Clock.instant
+} yield assertTrue(
+  during == Instant.parse("1970-01-01T01:00:00Z"),
+  after == Instant.EPOCH
+)
+```
+
+## Warnings
+
+`TestClock` logs two warnings when a test is likely to hang.
+
+The first warning is logged when a test reads the clock or sleeps, and does not call `TestClock.adjust` or `TestClock.setTime` within 5 seconds of real time. The warning goes away for the rest of the test once the test adjusts or sets the clock. For example, a test that calls `Clock.instant` and then waits for 6 seconds of real time logs this line:
+
+```
+message="Warning: A test is using time, but is not advancing the test clock, which may result in the test hanging. Use TestClock.adjust to manually advance the time." location=<empty>.P2.spec file=P2.scala line=18
+```
+
+The `location` and `file` fields of the line depend on the test that logged it.
+
+The second warning is related to how `TestClock.adjust` works. Before it moves the clock, and again after it resumes each sleeping fiber, `adjust` waits until the other fibers of the test are done or suspended. If the statuses of the suspended fibers keep changing and the fibers have not settled after 5 seconds of real time, `adjust` logs this warning:
+
+```
+Warning: A test is advancing the test clock, but a fiber is not suspending, which may result in the test hanging. Use TestAspect.diagnose to identity the fiber that is not suspending.
+```
+
+The [`TestAspect.diagnose`](../aspects/debugging-and-diagnostics.md#diagnostics) aspect prints a fiber dump of a test that has not terminated within a given duration, so we can find the fiber that does not suspend.
+
+## Layers and Other Constructors
+
+The `testEnvironment` layer builds a `TestClock` and installs it as the default `Clock` service. To build one on its own, we can use the following layers. `TestClock.default` and `TestClock.live(data)` need the `Live` and `Annotations` services, and `TestClock.any` needs only a `TestClock`:
+
+- `TestClock.default` starts the clock at the epoch (`1970-01-01T00:00:00Z`) in the `UTC` time zone, with no pending sleeps.
+- `TestClock.live(data)` starts from a `TestClock.Data(instant, sleeps, timeZone)` of our choice.
+- `TestClock.any` passes on the `TestClock` that its input environment already has.
+
+The `Clock` service has two methods for code that uses Java time or a scheduler, and `TestClock` implements both on top of its own clock:
+
+- `Clock.javaClock` returns a `java.time.Clock` backed by the `TestClock`. Its `instant()` reads the clock time on each call, so it follows later adjustments, and its zone is the time zone at the moment `javaClock` runs.
+- `Clock.scheduler` returns a `Scheduler` driven by the `TestClock`. A task scheduled with a delay runs once `adjust` or `setTime` moves the clock to or past the time of scheduling plus the delay. On the JVM and Scala Native its `asScheduledExecutorService` runs its tasks on the `TestClock` as well.
+
+For example, a `java.time.Clock` that we hand to some Java code follows the adjustments of the test:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+for {
+  clock  <- Clock.javaClock
+  before  = clock.instant()
+  _      <- TestClock.adjust(1.minute)
+  after   = clock.instant()
+} yield assertTrue(
+  before == java.time.Instant.EPOCH,
+  after == java.time.Instant.parse("1970-01-01T00:01:00Z")
+)
+```
+
 ## Examples
 
 ### Example 1
@@ -75,7 +254,6 @@ import zio._
 import zio.test.{test, _}
 import java.util.concurrent.TimeUnit
 import zio.Clock.currentTime
-import zio.test.Assertion.isGreaterThanEqualTo
 
 test("One can move time very fast") {
   for {
@@ -93,9 +271,8 @@ test("One can move time very fast") {
 ```scala mdoc:compile-only
 import zio._
 import zio.test.{test, _}
-import zio.test.Assertion.equalTo
 
-test("One can control time as he see fit") {
+test("One can control time as we see fit") {
   for {
     promise <- Promise.make[Unit, Int]
     _       <- (ZIO.sleep(10.seconds) *> promise.succeed(1)).fork
@@ -105,11 +282,11 @@ test("One can control time as he see fit") {
 }
 ```
 
-The above code creates a write-once cell that will be set to "1" after 10 seconds asynchronously from a different thread thanks to the call to `fork`. In the end, we wait on the promise until it is set.
+The above code creates a write-once cell that will be set to "1" after 10 seconds asynchronously from a different fiber thanks to the call to `fork`. In the end, we wait on the promise until it is set.
 
 With the call to `TestClock.adjust(10.seconds)` we simulate the passing of 10 seconds of time. Because of it, we don't need to wait for the real 10 seconds to pass and thus our unit test can run faster.
 
-This is a pattern that will very often be used when `sleep` and `TestClock` are being used for testing of effects that are based on time. The fiber that needs to sleep will be forked and `TestClock` will used to adjust the time so that all expected effects are run in the forked fiber.
+This is a pattern that will very often be used when `sleep` and `TestClock` are being used for testing of effects that are based on time. The fiber that needs to sleep will be forked and `TestClock` will be used to adjust the time so that all expected effects are run in the forked fiber.
 
 ### Example 3
 
@@ -168,7 +345,6 @@ Even if you have a non-trivial flow of data from multiple streams that can produ
 import zio._
 import zio.test.{test, _}
 import zio.stream._
-import zio.test.Assertion.equalTo
 
 test("zipLatest") {
   val s1 = ZStream.iterate(0)(_ + 1).schedule(Schedule.fixed(100.milliseconds))
@@ -189,51 +365,21 @@ test("zipLatest") {
 
 `TestClock` is used to speed up the tests by simulating the passage of time. This is useful for triggering scheduled effects, which is useful for testing time-dependent code. `TestClock` does nothing to advance events on its own and is initialized to 00:00 1/1/70.
 
-However, we can use a live clock to simulate events, enabling a fixed ratio of 'real' to 'test' time. `TestClock.adjust()` can be used to advance time, but a real clock may be required to space out the advancements properly.
-
-The test below creates a stream of 30 elements that are spaced 1 second apart. The test advances the clock by 1 second 30 times, allowing the stream to generate all 30 elements.
+The test below creates a stream of 30 elements that are spaced 1 second apart. It forks the stream, advances the test clock by 30 seconds with a single call to `TestClock.adjust`, and joins the fiber to get all 30 elements:
 
 ```scala mdoc:compile-only
 import zio._
 import zio.stream._
 import zio.test.{test, _}
-import zio.test.Assertion._
-
 
 test("test clock") {
-  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second))
-  val s1 = stream.take(30)
-  val sink = ZSink.collectAll[Int]
+  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second)).take(30)
   for {
-    fiber <- s1.run(sink).fork
-    _ <- TestClock.adjust(1.second).repeat(Schedule.recurs(30))
-    runner <- fiber.join
-  } yield assert(runner.size)(equalTo(30))
+    fiber  <- stream.runCollect.fork
+    _      <- TestClock.adjust(30.seconds)
+    result <- fiber.join
+  } yield assertTrue(result.size == 30)
 }
 ```
 
-The test doesn't work because the fast forward is too fast and by the time the stream generator takes the first element, it has moved all the way to the end of the 30 seconds. We need to slow down the rate at which the test clock advances.
-
-The problem is that the `Schedule` needs a clock to do the spacing. We can't use the test clock since this is what we need to change. We opt to use the live clock instead with the `@@ withLiveClock` test aspect. We also use `Schedule.spaced` to dictate the spacing of the events in real time.
-
-```scala mdoc:compile-only
-import zio._
-import zio.stream._
-import zio.test.{test, _}
-import zio.test.Assertion._
-import zio.test.TestAspect._
-
-
-test("live clock") {
-  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second))
-  val s1 = stream.take(30)
-  val sink = ZSink.collectAll[Int]
-  for {
-    fiber <- TestClock.adjust(1.second).repeat(Schedule.spaced(10.milliseconds)).fork
-    _ <- fiber.join
-    runner <- s1.run(sink)
-  } yield assert(runner.size)(equalTo(30))
-} @@ TestAspect.withLiveClock
-```
-
-Using this technique, we can simulate the advancement of 1 second in the test clock for every 10 milliseconds in real time using the live clock.
+The clock does not jump to the end of the 30 seconds in one step. Before it moves the clock, `TestClock.adjust` waits until the other fibers of the test are done or suspended. Then it resumes the sleeping fibers one by one in the order of their end times, and after resuming each one it waits again until the fibers are suspended. The stream sleeps for 1 second between two elements, so the single call to `adjust` resumes the stream 30 times, and the stream takes each element before the clock reaches the next sleep. We neither need to adjust the clock 30 times nor to slow down the advancement with the live clock.

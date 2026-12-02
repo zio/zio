@@ -89,7 +89,7 @@ val liveEnvironment: Layer[Nothing, Clock with Console with System with Random] 
   )
 ```
 
-ZIO Test's `testEnvironment` layer builds on `liveEnvironment` and installs `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` as the fiber's default services with `ZIO.withClockScoped` and its siblings (see [Replacing a Built-in Service](#replacing-a-built-in-service)). The live services stay reachable through the [`Live`](../test/services/live.md) service for tests that need them. Because the test doubles implement the same traits, code written against `Clock`, `Console`, `Random`, and `System` needs no changes to become testable: in a test, `Clock.currentTime` reads `TestClock`. See [Testing These Services](../test/services/index.md) for how each test double behaves.
+ZIO Test's `testEnvironment` layer builds on `liveEnvironment` and installs `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` as the fiber's default services, which has the same effect as `ZIO.withClockScoped` and its siblings (see [Replacing a Built-in Service](#replacing-a-built-in-service)). The live services stay reachable through the [`Live`](../test/services/live.md) service for tests that need them. Because the test doubles implement the same traits, code written against `Clock`, `Console`, `Random`, and `System` needs no changes to become testable: in a test, `Clock.currentTime` reads `TestClock`. See [Testing These Services](../test/services/index.md) for how each test double behaves.
 
 ## Replacing a Built-in Service
 
@@ -134,5 +134,5 @@ Your own services, unlike these four, do live in the environment type. There, `A
 
 ## See Also
 
-- [Testing These Services](../test/services/index.md) — the `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` doubles that replace `Live` in tests.
+- [Testing These Services](../test/services/index.md) — the `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` doubles that replace the live implementations in tests.
 - [Writing ZIO Services](../service-pattern/index.md) — the general trait/companion/`ZLayer` pattern this design follows, for services you write yourself.

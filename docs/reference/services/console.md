@@ -86,7 +86,7 @@ Prefer the ordinary `Console.printLine`/`Console.readLine` accessors everywhere 
 
 ## Testing Console I/O
 
-`TestConsole` lets tests feed predetermined input and capture output instead of touching the real console. See [Testing Console](../test/services/console.md) for its `feedLines`, `output`, and `debug`/`silent` API. To use the real console inside a test, apply `TestAspect.withLiveConsole` (see [Live](../test/services/live.md)).
+`TestConsole` lets tests feed predetermined input and capture output instead of touching the real console. See [Testing Console](../test/services/console.md#debug-and-silent-mode) for its `feedLines`, `output`, and `debug`/`silent` API. To use the real console inside a test, apply `TestAspect.withLiveConsole` (see [Live](../test/services/live.md#live-aspects)).
 
 ## See Also
 
