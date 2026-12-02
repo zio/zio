@@ -347,6 +347,14 @@
       "api": false
     },
     {
+      "name": "ZIO HTTP MCP",
+      "href": "/ecosystem/community/zio-http-mcp",
+      "kind": "community",
+      "category": "web",
+      "description": "An MCP (Model Context Protocol) server and client library for Scala 3, ZIO, and ZIO HTTP.",
+      "api": false
+    },
+    {
       "name": "Decrel",
       "href": "/ecosystem/community/decrel",
       "kind": "community",

@@ -14,7 +14,8 @@
       "community": [
         "caliban",
         "tapir",
-        "zio-grpc"
+        "zio-grpc",
+        "zio-http-mcp"
       ]
     },
     {
