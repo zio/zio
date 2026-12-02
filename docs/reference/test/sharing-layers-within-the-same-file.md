@@ -13,7 +13,7 @@ The methods differ in how they build the layer and what environment they leave:
 
 | Method                         | Description                                                                                                                                                   |
 |--------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `provideShared(layers*)`       | Wires the layers together at compile time, builds the whole environment except `TestEnvironment` once, and leaves a spec that depends only on `TestEnvironment`. |
+| `provideShared(layers*)`       | Wires the layers together at compile time, builds the whole environment of the spec once, and shares it between all tests. Returns a `Spec[Any, E]`. |
 | `provideSomeShared[R0](layers*)` | Wires the layers at compile time and builds part of the environment, leaving `R0`.                                                                          |
 | `provideLayerShared(layer)`    | Shares one layer that you have already built by hand with `++` and `>>>`.                                                                                     |
 | `provideSomeLayerShared[R0](layer)` | Shares one layer for part of the environment, leaving `R0`.                                                                                              |

@@ -12,7 +12,7 @@ When asserting two things are the same it's sometimes difficult to see the diffe
 
 The `Diff` type class is used by the smart assertion `assertTrue(actual == expected)`. When such an assertion fails and a `Diff` instance is available for the compared type, the report shows the difference. The classic assertion `assert(actual)(equalTo(expected))` does not use `Diff`.
 
-ZIO Test provides instances for `String`, `Option`, `Map`, `Set`, `List`, `Vector`, `Seq`, `Chunk`, `NonEmptyChunk`, `Array`, `ArrayBuffer` and `ListBuffer`. Primitive values like `Int` and `Double` are compared with `==` and show no diff, and strings of fewer than 20 characters on one line are reported without a diff.
+ZIO Test provides instances for `String`, `Option`, `Map`, `Set`, `List`, `Vector`, `Seq`, `Chunk`, `NonEmptyChunk`, `Array`, `ArrayBuffer` and `ListBuffer`. Primitive values like `Int` and `Double` are compared with `==` and show no diff, and a single-line string comparison where either string has fewer than 20 characters is reported without a diff.
 
 ## Derive for case classes and algebraic data types
 

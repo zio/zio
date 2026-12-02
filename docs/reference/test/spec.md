@@ -121,7 +121,7 @@ In ZIO Test, specs are just values like other data types in ZIO. So we can filte
 
 ### Filtering and Transforming
 
-These methods return a new spec. The filters return an `Option`, which is `None` when no test is left:
+These methods return a new spec. The filters return an `Option`, which is `None` when no test is left and the spec has no scoped node (a node that acquires resources, such as one created by `provideLayerShared`):
 
 ```scala mdoc:compile-only
 import zio.test.{test, _}

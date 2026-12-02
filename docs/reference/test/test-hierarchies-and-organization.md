@@ -34,7 +34,7 @@ The environment `R` and the error `E` of the body become the type parameters of 
 
 ## Collection of Multiple Specs
 
-The `suite` creates a suite which contains other specs (tests or suites).:
+The `suite` creates a suite which contains other specs (tests or suites):
 
 ```scala mdoc:compile-only
 import zio.test._
