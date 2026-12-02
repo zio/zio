@@ -16,7 +16,7 @@ In the companion object of the `Gen` data type, there are tons of generators for
 
 ## Primitive Types Generators
 
-ZIO Test provides generators for primitive types such as `Gen.int`, `Gen.string`, `Gen.boolean`, `Gen.float`, `Gen.double`, `Gen.bigInt`, `Gen.byte`, `Gen.bigDecimal`, `Gen.long`, `Gen.char`, and `Gen.short`.
+ZIO Test provides generators for primitive types such as `Gen.int`, `Gen.string`, `Gen.boolean`, `Gen.float`, `Gen.double`, `Gen.byte`, `Gen.long`, `Gen.char`, and `Gen.short`. `Gen.float` and `Gen.double` generate values from `0.0` (inclusive) to `1.0` (exclusive). `Gen.bigInt` and `Gen.bigDecimal` have no variant without bounds: they take a minimum and a maximum, `Gen.bigInt(min, max)`.
 
 Let's create an `Int` generator:
 
@@ -27,6 +27,33 @@ import zio.test._
 val intGen: Gen[Any, Int] = Gen.int
 ```
 
+### Bounded Generators
+
+Most numeric generators have a variant that takes a minimum and a maximum. The values are between `min` and `max`, both inclusive, except for `Gen.double`, whose maximum is exclusive. The generators shrink toward `min`. They die with an `IllegalArgumentException` when `min` is greater than `max`:
+
+| Type                   | Without bounds                    | With bounds                                      |
+|------------------------|-----------------------------------|--------------------------------------------------|
+| `Int`                  | `Gen.int`                         | `Gen.int(min, max)`                              |
+| `Long`                 | `Gen.long`                        | `Gen.long(min, max)`                             |
+| `Short`                | `Gen.short`                       | `Gen.short(min, max)`                            |
+| `Byte`                 | `Gen.byte`                        | `Gen.byte(min, max)`                             |
+| `Char`                 | `Gen.char`                        | `Gen.char(min, max)`                             |
+| `Double`               | `Gen.double` (`0.0` to `1.0`)     | `Gen.double(min, max)` (`max` is exclusive)      |
+| `BigInt`               | none                              | `Gen.bigInt(min, max)`                           |
+| `BigDecimal`           | none                              | `Gen.bigDecimal(min, max)`                       |
+| `java.math.BigInteger` | none                              | `Gen.bigIntegerJava(min, max)`                   |
+| `java.math.BigDecimal` | none                              | `Gen.bigDecimalJava(min, max)`                   |
+
+The values of `Gen.bigDecimal(min, max)` are `min` plus a multiple of the smallest step that the scale of `max - min` allows. For `min = 0.25` and `max = 1.5`, the difference `1.25` has two decimal places, so the values are `0.25`, `0.26`, ..., `1.50`.
+
+```scala mdoc:compile-only
+val dice: Gen[Any, Int]            = Gen.int(1, 6)
+val timestamps: Gen[Any, Long]     = Gen.long(0L, 1700000000L)
+val prices: Gen[Any, BigDecimal]   = Gen.bigDecimal(BigDecimal("0.25"), BigDecimal("1.5"))
+```
+
+Two more generators of common types are `Gen.uuid`, a generator of random `java.util.UUID` values that does not shrink, and `Gen.currency`, a generator of the currencies that `java.util.Currency` lists as available.
+
 ## Character Generators
 
 In addition to `Gen.char`, ZIO Test offers a variety of specialized character generators:
@@ -34,7 +61,7 @@ In addition to `Gen.char`, ZIO Test offers a variety of specialized character ge
 * `Gen.alphaChar` — e.g. `Z, z, A, t, o, e, K, E, y, N`
 * `Gen.alphaNumericChar` — e.g. `b, O, X, B, 4, M, k, 9, a, p`
 * `Gen.asciiChar` — e.g. `, >, , , , 2, k, , , `
-* `Gen.unicodeChar` — e.g. `了, , 옷, 嗀, , 뮲, ﹓, 癮, , ᜣ)`
+* `Gen.unicodeChar` — e.g. `了, , 옷, 嗀, , 뮲, ﹓, 癮, , ᜣ`
 * `Gen.numericChar` — e.g. `1, 0, 1, 5, 6, 9, 4, 4, 5, 2`
 * `Gen.printableChar` — e.g. `H, J, (, Q, n, g, 4, G, 9, l`
 * `Gen.whitespaceChars` — e.g. `, ,  , , ,  ,  ,  ,  , `
@@ -46,55 +73,55 @@ In addition to `Gen.char`, ZIO Test offers a variety of specialized character ge
 
 Besides the primitive string generator, `Gen.string`, ZIO Test also provides the following specialized generators:
 
-1. `Gen.stringBounded` — A generator of strings whose size falls within the specified bounds:
+`Gen.stringBounded` — A generator of strings whose size falls within the specified bounds:
 
-  ```scala mdoc:compile-only
-  Gen.stringBounded(1, 5)(Gen.alphaChar)
-    .runCollectN(10)
-    .debug
-  // Sample Output: List(b, YJXzY, Aro, y, WMPbj, Abxt, kJep, LKN, kUtr, xJ)
-  ```
+```scala mdoc:compile-only
+Gen.stringBounded(1, 5)(Gen.alphaChar)
+  .runCollectN(10)
+  .debug
+// Sample Output: List(b, YJXzY, Aro, y, WMPbj, Abxt, kJep, LKN, kUtr, xJ)
+```
 
-2. `Gen.stringN` — A generator of strings of fixed size:
+`Gen.stringN` — A generator of strings of fixed size:
 
-  ```scala mdoc:compile-only
-  Gen.stringN(5)(Gen.alphaChar)
-    .runCollectN(10)
-    .debug
-  // Sample Output: List(BuywQ, tXCEy, twZli, ffLwI, BPEbz, OKYTi, xeDJW, iDUVn, cuMCr, keQAA)
-  ```
+```scala mdoc:compile-only
+Gen.stringN(5)(Gen.alphaChar)
+  .runCollectN(10)
+  .debug
+// Sample Output: List(BuywQ, tXCEy, twZli, ffLwI, BPEbz, OKYTi, xeDJW, iDUVn, cuMCr, keQAA)
+```
 
-3. `Gen.string1` — A generator of strings of at least one character.
-4. `Gen.alphaNumericString` — A generator of alphanumeric characters.
-5. `Gen.alphaNumericStringBounded` — A generator of alphanumeric strings whose size falls within the specified bounds.
-6. `Gen.iso_8859_1` — A generator of strings that can be encoded in the ISO-8859-1 character set.
-7. `Gen.asciiString` — A generator of US-ASCII characters.
+* `Gen.string1` — A generator of strings of at least one character.
+* `Gen.alphaNumericString` — A generator of alphanumeric strings.
+* `Gen.alphaNumericStringBounded` — A generator of alphanumeric strings whose size falls within the specified bounds.
+* `Gen.iso_8859_1` — A generator of strings that can be encoded in the ISO-8859-1 character set.
+* `Gen.asciiString` — A generator of strings of US-ASCII characters.
 
 ## Generating Fixed Values
 
-1. `Gen.const` — A constant generator of the specified value.
+`Gen.const` — A constant generator of the specified value.
 
-  ```scala mdoc:compile-only
-  Gen.const(true).runCollectN(5)
-  // Output: List(true, true, true, true, true)
-  ```
+```scala mdoc:compile-only
+Gen.const(true).runCollectN(5)
+// Output: List(true, true, true, true, true)
+```
 
-2. `Gen.constSample` — A constant generator of the specified sample:
+`Gen.constSample` — A constant generator of the specified sample:
 
-  ```scala mdoc:compile-only
-   Gen.constSample(Sample.noShrink(false)).runCollectN(5)
-  // Output: List(true, true, true, true, true)
-  ```
+```scala mdoc:compile-only
+ Gen.constSample(Sample.noShrink(false)).runCollectN(5)
+// Output: List(false, false, false, false, false)
+```
 
-3. `Gen.unit` — A constant generator of the unit value.
+* `Gen.unit` — A constant generator of the unit value.
 
-4. `Gen.throwable` — A generator of throwables.
+* `Gen.throwable` — A generator of throwables.
 
-Note that there is an empty generator called `Gen.empty`, which generates no values and returns nothing. We can think of that as a generator of empty stream, `Gen(Stream.empty)`.
+`Gen.empty` is a generator that produces no values, like a generator of an empty stream, `Gen(ZStream.empty)`. `check`, `checkN` and `checkPar` with a generator that produces no values never complete: they log a warning after five seconds, and the test keeps running. `checkAll` with such a generator passes, because it has no values to check. The same happens with a generator that discards all of its values, for example `Gen.int.filter(_ => false)`.
 
 ## Generating from Fixed Values
 
-1. `Gen.elements` — Constructs a non-deterministic generator that only generates randomly from the fixed values:
+`Gen.elements` — Constructs a non-deterministic generator that only generates randomly from the fixed values:
 
 ```scala mdoc:compile-only
 import java.time._
@@ -111,7 +138,7 @@ Gen.elements(
 // Sample Output: List(WEDNESDAY, THURSDAY, SUNDAY)
 ```
 
-2. `Gen.fromIterable` — Constructs a deterministic generator that only generates the specified fixed values:
+`Gen.fromIterable` — Constructs a deterministic generator that only generates the specified fixed values:
 
 ```scala mdoc:compile-only
 Gen.fromIterable(List("red", "green", "blue"))
@@ -122,7 +149,22 @@ Gen.fromIterable(List("red", "green", "blue"))
 
 ## Collection Generators
 
-ZIO Test has generators for collection data types such as _sets_, _lists_, _vectors_, _chunks_, and _maps_. These data types share similar APIs. The following example illustrates how the generator of sets works:
+ZIO Test has generators for collection data types such as _sets_, _lists_, _vectors_, _chunks_, and _maps_. These data types share similar APIs, with four variants for each collection:
+
+| Collection | Sized                   | Sized, non-empty         | Bounded size                             | Fixed size                  |
+|------------|-------------------------|--------------------------|------------------------------------------|-----------------------------|
+| `List`     | `Gen.listOf(g)`         | `Gen.listOf1(g)`         | `Gen.listOfBounded(min, max)(g)`         | `Gen.listOfN(n)(g)`         |
+| `Chunk`    | `Gen.chunkOf(g)`        | `Gen.chunkOf1(g)`        | `Gen.chunkOfBounded(min, max)(g)`        | `Gen.chunkOfN(n)(g)`        |
+| `Vector`   | `Gen.vectorOf(g)`       | `Gen.vectorOf1(g)`       | `Gen.vectorOfBounded(min, max)(g)`       | `Gen.vectorOfN(n)(g)`       |
+| `Set`      | `Gen.setOf(g)`          | `Gen.setOf1(g)`          | `Gen.setOfBounded(min, max)(g)`          | `Gen.setOfN(n)(g)`          |
+| `Map`      | `Gen.mapOf(key, value)` | `Gen.mapOf1(key, value)` | `Gen.mapOfBounded(min, max)(key, value)` | `Gen.mapOfN(n)(key, value)` |
+
+* The sized generators draw the size of the collection like `Gen.small` does, so most collections are short, and shrink toward the empty collection. The non-empty variants shrink toward a collection of one element. `Gen.chunkOf1` generates a `NonEmptyChunk` and `Gen.listOf1` generates a `::`.
+* The bounded generators generate collections whose size is between `min` and `max`, both inclusive. The size shrinks toward `min`.
+* The fixed size generators generate collections of exactly `n` elements. For lists, chunks and vectors, a size of zero or less gives empty collections.
+* A set or a map cannot contain a duplicate, so `Gen.setOfN` and `Gen.mapOfN` discard a draw that repeats an element or a key. The generator of the elements or of the keys must be able to produce at least `n` distinct values.
+
+The following example illustrates how the generators of sets work:
 
 ```scala mdoc:compile-only
 // A sized generator of sets
@@ -158,7 +200,7 @@ The `Gen.suspend` constructs a generator lazily. This is useful to avoid infinit
 
 ## Unfold Generator
 
-The `unfoldGen` takes the initial state and depending on the previous state, it determines what will be the next generated value:
+The `unfoldGen` takes the initial state and depending on the previous state, it determines what will be the next generated value. The length of the list is drawn like the size of `Gen.listOf`. The `unfoldGenN(n)(s)(f)` variant generates lists of exactly `n` elements:
 
 ```scala
 def unfoldGen[R, S, A](s: S)(f: S => Gen[R, (S, A)]): Gen[R, List[A]]
@@ -193,7 +235,7 @@ import zio.test.{ test, _ }
 
 test("unfoldGen") {
   check(genCommands) { commands =>
-    val stack = scala.collection.mutable.Stack.empty[Int]
+    val stack = scala.collection.mutable.Stack.empty[Char]
     commands.foreach {
       case Pop => stack.pop()
       case Push(value) => stack.push(value)
@@ -205,105 +247,118 @@ test("unfoldGen") {
 
 ## From a ZIO Effect
 
-1. `Gen.fromZIO`
+`Gen.fromZIO`
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, Int] = Gen.fromZIO(Random.nextInt) 
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, Int] = Gen.fromZIO(Random.nextInt) 
+```
 
-2. `Gen.fromZIOSample`
+`Gen.fromZIOSample`
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, Int] =
-    Gen.fromZIOSample(
-      Random.nextInt.map(Sample.shrinkIntegral(0))
-    )
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, Int] =
+  Gen.fromZIOSample(
+    Random.nextInt.map(Sample.shrinkIntegral(0))
+  )
+```
 
 ## From a Random Effect
 
-3. `Gen.fromRandom` — Constructs a generator from a function that uses randomness:
+`Gen.fromRandom` — Constructs a generator from a function that uses randomness:
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, Int] = Gen.fromRandom(_.nextInt) 
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, Int] = Gen.fromRandom(_.nextInt) 
+```
 
-4. `Gen.fromRandomSample` — Constructs a generator from a function that uses randomness to produce a sample:
+`Gen.fromRandomSample` — Constructs a generator from a function that uses randomness to produce a sample:
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, Int] =
-    Gen.fromRandomSample(
-      _.nextIntBounded(20).map(Sample.shrinkIntegral(0))
-    )
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, Int] =
+  Gen.fromRandomSample(
+    _.nextIntBounded(20).map(Sample.shrinkIntegral(0))
+  )
+```
 
 ## Uniform and Non-uniform Generators
 
-1. `Gen.uniform` — A generator of uniformly distributed doubles between [0, 1].
+`Gen.uniform` — A generator of uniformly distributed doubles from `0.0` (inclusive) to `1.0` (exclusive).
 
-2. `Gen.weighted` — A generator which chooses one of the given generators according to their weights. For example, the following generator will generate 90% true and 10% false values:
+`Gen.weighted` — A generator which chooses one of the given generators according to their weights. For example, the following generator generates `true` about 90% of the time and `false` about 10% of the time:
 
-  ```scala mdoc:compile-only
-  val trueFalse = Gen.weighted((Gen.const(true), 9), (Gen.const(false), 1))
-  trueFalse.runCollectN(10).debug
-  // Sample Output: List(false, false, false, false, false, false, false, false, true, false)
-  ```
+```scala mdoc:compile-only
+val trueFalse = Gen.weighted((Gen.const(true), 9), (Gen.const(false), 1))
+trueFalse.runCollectN(10).debug
+// Sample Output: List(true, true, false, true, false, true, true, true, true, true)
+```
 
-3. `Gen.exponential` — A generator of exponentially distributed doubles with mean `1`:
+`Gen.exponential` — A generator of exponentially distributed doubles with mean `1`:
 
-  ```scala mdoc:compile-only
-  Gen.exponential.map(x => math.round(x * 100) / 100.0)
-    .runCollectN(10)
-    .debug
-  // Sample Output: List(0.22, 3.02, 1.96, 1.13, 0.81, 0.92, 1.7, 1.47, 1.55, 0.46)
-  ```
+```scala mdoc:compile-only
+Gen.exponential.map(x => math.round(x * 100) / 100.0)
+  .runCollectN(10)
+  .debug
+// Sample Output: List(0.22, 3.02, 1.96, 1.13, 0.81, 0.92, 1.7, 1.47, 1.55, 0.46)
+```
 
 ## Generating Date/Time Types
 
-| Date/Time Types            | Generators           |
-|----------------------------|----------------------|
-| `java.time.DayOfWeek`      | `Gen.dayOfWeek`      |
-| `java.time.Month`          | `Gen.month`          |
-| `java.time.Year`           | `Gen.year`           |
-| `java.time.Instant`        | `Gen.instant`        |
-| `java.time.MonthDay`       | `Gen.monthDay`       |
-| `java.time.YearMonth`      | `Gen.yearMonth`      |
-| `java.time.ZoneId`         | `Gen.zoneId`         |
-| `java.time.ZoneOffset`     | `Gen.zoneOffset`     |
-| `java.time.ZonedDateTime`  | `Gen.zonedDateTime`  |
-| `java.time.OffsetTime`     | `Gen.offsetTime`     |
-| `java.time.OffsetDateTime` | `Gen.offsetDateTime` |
-| `java.time.Period`         | `Gen.period`         |
-| `java.time.LocalDate`      | `Gen.localDate`      |
-| `java.time.LocalDateTime`  | `Gen.localDateTime`  |
-| `java.time.LocalTime`      | `Gen.localTime`      |
-| `zio.duration.Duration`    | `Gen.finiteDuration` |
+| Date/Time Types            | Generators           | Bounded variant                |
+|----------------------------|----------------------|--------------------------------|
+| `java.time.DayOfWeek`      | `Gen.dayOfWeek`      |                                |
+| `java.time.Month`          | `Gen.month`          |                                |
+| `java.time.Year`           | `Gen.year`           | `Gen.year(min, max)`           |
+| `java.time.Instant`        | `Gen.instant`        | `Gen.instant(min, max)`        |
+| `java.time.MonthDay`       | `Gen.monthDay`       |                                |
+| `java.time.YearMonth`      | `Gen.yearMonth`      | `Gen.yearMonth(min, max)`      |
+| `java.time.ZoneId`         | `Gen.zoneId`         |                                |
+| `java.time.ZoneOffset`     | `Gen.zoneOffset`     |                                |
+| `java.time.ZonedDateTime`  | `Gen.zonedDateTime`  | `Gen.zonedDateTime(min, max)`  |
+| `java.time.OffsetTime`     | `Gen.offsetTime`     |                                |
+| `java.time.OffsetDateTime` | `Gen.offsetDateTime` | `Gen.offsetDateTime(min, max)` |
+| `java.time.Period`         | `Gen.period`         |                                |
+| `java.time.LocalDate`      | `Gen.localDate`      | `Gen.localDate(min, max)`      |
+| `java.time.LocalDateTime`  | `Gen.localDateTime`  | `Gen.localDateTime(min, max)`  |
+| `java.time.LocalTime`      | `Gen.localTime`      | `Gen.localTime(min, max)`      |
+| `zio.Duration`             | `Gen.finiteDuration` | `Gen.finiteDuration(min, max)` |
+
+The bounded variants generate values between `min` and `max`, both inclusive, and shrink toward `min`. The exceptions are `Gen.zonedDateTime(min, max)` and `Gen.offsetDateTime(min, max)`: the bounds apply to the local date-time, and the zone or the offset is drawn separately, ignoring the zone or the offset of `min` and `max`. So a generated value can be earlier than `min` or later than `max` when we compare the two as instants.
+
+```scala mdoc:compile-only
+import java.time.LocalDate
+
+val holidays: Gen[Any, LocalDate] =
+  Gen.localDate(LocalDate.of(2025, 12, 20), LocalDate.of(2026, 1, 5))
+```
 
 ## Function Generators
 
 To test some properties, we need to generate functions. There are two types of function generators:
 
-1. `Gen.function` — It takes a generator of type `B` and produces a generator of functions from `A` to `B`:
+`Gen.function` — It takes a generator of type `B` and produces a generator of functions from `A` to `B`:
 
-  ```scala
-  def function[R, A, B](gen: Gen[R, B]): Gen[R, A => B]
-  ```
+```scala
+def function[R, A, B](gen: Gen[R, B]): Gen[R, A => B]
+```
 
 Two `A` values will be considered to be equal, and thus will be guaranteed to generate the same `B` value, if they have the same
 `hashCode`.
 
-2. `Gen.functionWith` — It takes a generator of type `B` and also a hash function for `A` values, and produces a generator of functions from `A` to `B`:
+`Gen.functionWith` — It takes a generator of type `B` and also a hash function for `A` values, and produces a generator of functions from `A` to `B`:
 
-  ```scala
-  def functionWith[R, A, B](gen: Gen[R, B])(hash: A => Int): Gen[R, A => B]
-  ```
+```scala
+def functionWith[R, A, B](gen: Gen[R, B])(hash: A => Int): Gen[R, A => B]
+```
 
 Two `A` values will be considered to be equal, and thus will be guaranteed to generate the same `B` value, if they have the same hash. This is useful when `A` does not implement `hashCode` in a way that is consistent with equality.
 
 Accordingly, ZIO Test provides a variety of function generators for `Function2`, `Function3`, ..., and also the `PartialFunction`:
 
-* `Gen.function2` —  Gen[R, C] => Gen[R, (A, B) => C]
-* `Gen.functionWith2` — Gen[R, B] => ((A, B) => Int) => Gen[R, (A, B) => C]
+* `Gen.function2` — Gen[R, C] => Gen[R, (A, B) => C]
+* `Gen.function3` — Gen[R, D] => Gen[R, (A, B, C) => D]
+* `Gen.function4` — Gen[R, E] => Gen[R, (A, B, C, D) => E]
+* `Gen.functionWith2` — Gen[R, C] => ((A, B) => Int) => Gen[R, (A, B) => C]
+* `Gen.functionWith3` — Gen[R, D] => ((A, B, C) => Int) => Gen[R, (A, B, C) => D]
+* `Gen.functionWith4` — Gen[R, E] => ((A, B, C, D) => Int) => Gen[R, (A, B, C, D) => E]
 * `Gen.partialFunction` — Gen[R, B] => Gen[R, PartialFunction[A, B]]
 * `Gen.partialFunctionWith` — Gen[R, B] => (A => Int) => Gen[R, PartialFunction[A, B]]
 
@@ -316,7 +371,7 @@ def foldLeft[R, E, S, A](in: => Iterable[A])(zero: => S)(f: (S, A) => ZIO[R, E, 
 We want to test the following property:
 
 ```scala
-∀ (in, zero, f) => ZIO.foldLeft(in)(zero)(f) == ZIO(List.foldLeft(in)(zero)(f))
+∀ (in, zero, f) => ZIO.foldLeft(in)(zero)((s, a) => ZIO.succeed(f(s, a))) == ZIO.succeed(in.foldLeft(zero)(f))
 ```
 
 To test this property, we have an input of type `(Int, Int) => Int`. So we need a Function2 generator of integers:
@@ -344,191 +399,254 @@ test("ZIO.foldLeft should have the same result with List.foldLeft") {
 
 ## Generating ZIO Values
 
-1. Successful effects (`Gen.successes`):
+Successful effects (`Gen.successes`):
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, UIO[Int]] = Gen.successes(Gen.int(-10, 10))
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, UIO[Int]] = Gen.successes(Gen.int(-10, 10))
+```
 
-2. Failed effects (`Gen.failures`):
+Failed effects (`Gen.failures`):
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, IO[String, Nothing]] = Gen.failures(Gen.string)
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, IO[String, Nothing]] = Gen.failures(Gen.string)
+```
 
-3. Died effects (`Gen.died`):
+Died effects (`Gen.died`):
 
-  ```scala mdoc:compile-only
-  val gen: Gen[Any, UIO[Nothing]] = Gen.died(Gen.throwable)
-  ```
+```scala mdoc:compile-only
+val gen: Gen[Any, UIO[Nothing]] = Gen.died(Gen.throwable)
+```
 
-4. Cause values (`Gen.causes`):
+Cause values (`Gen.causes`):
 
-  ```scala mdoc:compile-only
-  val causes: Gen[Any, Cause[String]] = 
-    Gen.causes(Gen.string, Gen.throwable)
-  ```
+```scala mdoc:compile-only
+val causes: Gen[Any, Cause[String]] = 
+  Gen.causes(Gen.string, Gen.throwable)
+```
 
-5. Chained effects (`Gen.chained`, `Gen.chainedN`): A generator of effects that are the result of chaining the specified effect with itself a random number of times.
+Chained effects (`Gen.chained`, `Gen.chainedN`): `Gen.chainedN(n)(gen)` generates one effect of `gen` when `n` is 1 or more, so it does not chain several effects, and it dies with an `UnsupportedOperationException` when `n` is 0 or negative. `Gen.chained(gen)` takes `n` from `Gen.small`, which can be 0.
 
 Let's see some example of chained ZIO effects:
 
-  ```scala mdoc:compile-only
-  import zio._
-  val effect1 = ZIO(2).flatMap(x => ZIO(x * 2))
-  val effect2 = ZIO(1) *> ZIO(2)
-  ```
+```scala mdoc:compile-only
+import zio._
+val effect1 = ZIO.succeed(2).flatMap(x => ZIO.succeed(x * 2))
+val effect2 = ZIO.succeed(1) *> ZIO.succeed(2)
+```
 
 By using `Gen.chained` or `Gen.chainedN` generator, we can create generators of chained effects:
 
-  ```scala mdoc:compile-only
-  val chained : Gen[Any, ZIO[Any, Nothing, Int]] = 
-    Gen.chained(Gen.successes(Gen.int))
-    
-  val chainedN: Gen[Any, ZIO[Any, Nothing, Int]] = 
-    Gen.chainedN(5)(Gen.successes(Gen.int))
-  ```
+```scala mdoc:compile-only
+val chained : Gen[Any, ZIO[Any, Nothing, Int]] = 
+  Gen.chained(Gen.successes(Gen.int))
+  
+val chainedN: Gen[Any, ZIO[Any, Nothing, Int]] = 
+  Gen.chainedN(5)(Gen.successes(Gen.int))
+```
 
-6. Concurrent effects (`Gen.concurrent`): A generator of effects that are the result of applying concurrency combinators to the specified effect that are guaranteed not to change its value.
+Concurrent effects (`Gen.concurrent`): A generator of the specified effect raced with `ZIO.never`. When the effect succeeds, the generated effect has the same result. When the effect fails or dies, the generated effect never completes.
 
-  ```scala mdoc:compile-only
-  val random  : Gen[Any, UIO[Int]] = Gen.successes(Gen.int).flatMap(Gen.concurrent)
-  val constant: Gen[Any, UIO[Int]]    = Gen.concurrent(ZIO(3))
-  ```
+```scala mdoc:compile-only
+val random  : Gen[Any, UIO[Int]] = Gen.successes(Gen.int).flatMap(Gen.concurrent)
+val constant: Gen[Any, UIO[Int]]    = Gen.concurrent(ZIO.succeed(3))
+```
 
-7. Parallel effects (`Gen.parallel`): A generator of effects that are the result of applying parallelism combinators to the specified effect that are guaranteed not to change its value.
+Parallel effects (`Gen.parallel`): A generator of the specified effect run in parallel with an effect that succeeds with `()`. The generated effect keeps the result of the specified effect, including its failure.
 
-  ```scala mdoc:compile-only
-  val random: Gen[Any, UIO[String]] =
-    Gen.successes(Gen.string).flatMap(Gen.parallel)
-    
-  val constant: Gen[Any, UIO[String]] =
-    Gen.parallel(ZIO("Hello"))
-  ```
+```scala mdoc:compile-only
+val random: Gen[Any, UIO[String]] =
+  Gen.successes(Gen.string).flatMap(Gen.parallel)
+  
+val constant: Gen[Any, UIO[String]] =
+  Gen.parallel(ZIO.succeed("Hello"))
+```
 
 ## Generating Compound Types
 
-1. tuples — We can combine generators using for-comprehension syntax and tuples:
+tuples — We can combine generators using for-comprehension syntax and tuples:
 
-  ```scala mdoc:compile-only
-  val tuples: Gen[Any, (Int, Double)] =
-    for {
-      a <- Gen.int
-      b <- Gen.double
-    } yield (a, b)
-  ```
+```scala mdoc:compile-only
+val tuples: Gen[Any, (Int, Double)] =
+  for {
+    a <- Gen.int
+    b <- Gen.double
+  } yield (a, b)
+```
 
-2. `Gen.oneOf` — It takes variable number of generators and select one of them:
+`Gen.oneOf` — It takes variable number of generators and select one of them:
 
-  ```scala mdoc:compile-only
-  sealed trait Color
-  case object Red extends Color
-  case object Blue extends Color
-  case object Green extends Color
-  
-  Gen.oneOf(Gen.const(Red), Gen.const(Blue), Gen.const(Green))
-  // Sample Output: Green, Green, Red, Green, Red
-  ```
+```scala mdoc:compile-only
+sealed trait Color
+case object Red extends Color
+case object Blue extends Color
+case object Green extends Color
 
-4. `Gen.option` — A generator of _optional_ values:
+Gen.oneOf(Gen.const(Red), Gen.const(Blue), Gen.const(Green))
+// Sample Output: Green, Green, Red, Green, Red
+```
 
-  ```scala mdoc:compile-only
-  val intOptions: Gen[Any, Option[Int]] = Gen.option(Gen.int)
-  val someInts:   Gen[Any, Option[Int]] = Gen.some(Gen.int)
-  val nons:       Gen[Any, Option[Nothing]]     = Gen.none
-  ```
+`Gen.option` — A generator of _optional_ values:
 
-3. `Gen.either` — A generator of _either_ values:
+```scala mdoc:compile-only
+val intOptions: Gen[Any, Option[Int]] = Gen.option(Gen.int)
+val someInts:   Gen[Any, Option[Int]] = Gen.some(Gen.int)
+val nons:       Gen[Any, Option[Nothing]]     = Gen.none
+```
 
-  ```scala mdoc:compile-only
-  val char: Gen[Any, Either[Char, Char]] =
-    Gen.either(Gen.numericChar, Gen.alphaChar)
-  ```
+`Gen.either` — A generator of _either_ values:
 
-4. `Gen.collectAll` — Composes the specified generators to create a _cartesian product of elements_ with the specified function:
+```scala mdoc:compile-only
+val char: Gen[Any, Either[Char, Char]] =
+  Gen.either(Gen.numericChar, Gen.alphaChar)
+```
 
-  ```scala mdoc:compile-only
-  val gen: ZIO[Any, Nothing, List[List[Int]]] =
-    Gen.collectAll(
-      List(
-        Gen.fromIterable(List(1, 2)),
-        Gen.fromIterable(List(3)),
-        Gen.fromIterable(List(4, 5))
-      )
-    ).runCollect
-  // Output:
-  // List(
-  //  List(1, 3, 4),
-  //  List(1, 3, 5),
-  //  List(2, 3, 4),
-  //  List(2, 3, 5)
-  //)
-  ```
+`Gen.collectAll` — Composes the specified generators into a generator of lists, with one value from each generator, in order. For deterministic generators, the result is the _cartesian product_ of their values:
 
-5. `Gen.concatAll` — Combines the specified deterministic generators to return a new deterministic generator that generates all the values generated by the specified generators:
+```scala mdoc:compile-only
+val gen: ZIO[Any, Nothing, List[List[Int]]] =
+  Gen.collectAll(
+    List(
+      Gen.fromIterable(List(1, 2)),
+      Gen.fromIterable(List(3)),
+      Gen.fromIterable(List(4, 5))
+    )
+  ).runCollect
+// Output:
+// List(
+//  List(1, 3, 4),
+//  List(1, 3, 5),
+//  List(2, 3, 4),
+//  List(2, 3, 5)
+//)
+```
 
-  ```scala mdoc:compile-only
-  val gen: ZIO[Any, Nothing, List[Int]] =
-    Gen.concatAll(
-      List(
-        Gen.fromIterable(List(1, 2)),
-        Gen.fromIterable(List(3)),
-        Gen.fromIterable(List(4, 5))
-      )
-    ).runCollect
-  // Output: List(1, 2, 3, 4, 5)
-  ```
+`Gen.concatAll` — Combines the specified deterministic generators to return a new deterministic generator that generates all the values generated by the specified generators:
+
+```scala mdoc:compile-only
+val gen: ZIO[Any, Nothing, List[Int]] =
+  Gen.concatAll(
+    List(
+      Gen.fromIterable(List(1, 2)),
+      Gen.fromIterable(List(3)),
+      Gen.fromIterable(List(4, 5))
+    )
+  ).runCollect
+// Output: List(1, 2, 3, 4, 5)
+```
 
 ## Sized Generators
 
-1. `Gen.sized` — A sized generator takes a function from `Int` to `Gen[R, A]` and creates a generator by applying a size to that function:
+`Gen.sized` — A sized generator takes a function from `Int` to `Gen[R, A]` and creates a generator by applying a size to that function:
 
-  ```scala mdoc:compile-only
-  Gen.sized(Gen.int(0, _))
-    .runCollectN(10)
-    .provideCustomLayer(Sized.live(5))
-    .debug
-  // Sample Output: List(5, 4, 1, 2, 0, 4, 2, 0, 1, 2)
-  ```
+```scala mdoc:compile-only
+Sized.withSize(5)(
+  Gen.sized(Gen.int(0, _)).runCollectN(10)
+).debug
+// Sample Output: List(4, 3, 0, 0, 5, 3, 0, 5, 4, 0)
+```
 
-2. `Gen.size` — A generator which accesses the _size_ from the environment and generates that:
+`Gen.size` — A generator of the current size of the `Sized` service, which is 100 by default:
 
-  ```scala mdoc:compile-only
-  Gen.size
-    .runCollectN(5)
-    .provideCustomLayer(Sized.live(100))
-    .debug
-  // Output: List(100, 100, 100, 100, 100)
-  ```
+```scala mdoc:compile-only
+Sized.withSize(100)(
+  Gen.size.runCollectN(5)
+).debug
+// Output: List(100, 100, 100, 100, 100)
+```
 
-There are also three sized generators, named _small_, _medium_ and _large_, that use an exponential distribution of size values:
+There are also three sized generators, named _small_, _medium_ and _large_. Each draws a size between `min` (0 by default) and the current size, and passes it to a function that creates a generator. `Gen.small` and `Gen.medium` draw the size from an exponential distribution and `Gen.large` from a uniform distribution. With the default size of 100, the mean sizes are about 4, 10 and 50. The collection generators, such as `Gen.listOf`, and `Gen.string` use `Gen.small`:
 
-1. `Gen.small` — The values generated will be strongly concentrated towards the lower end of the range but a few larger values will still be generated:
+`Gen.small` — The sizes are strongly concentrated towards the lower end of the range, but a few larger sizes are generated as well:
 
-  ```scala mdoc:compile-only
-  Gen.small(Gen.const(_))
-    .runCollectN(10)
-    .provideCustomLayer(Sized.live(1000))
-    .debug
-  // Output: List(6, 39, 73, 3, 57, 51, 40, 12, 110, 46)
-  ```
+```scala mdoc:compile-only
+Sized.withSize(1000)(
+  Gen.small(Gen.const(_)).runCollectN(10)
+).debug
+// Sample Output: List(6, 7, 20, 9, 11, 102, 4, 4, 19, 107)
+```
 
-4. `Gen.medium` — The majority of sizes will be towards the lower end of the range but some larger sizes will be generated as well:
+`Gen.medium` — Most sizes are towards the lower end of the range, but some larger sizes are generated as well:
 
-  ```scala mdoc:compile-only
-  Gen.medium(Gen.const(_))
-    .runCollectN(10)
-    .provideCustomLayer(Sized.live(1000))
-    .debug
-  // Output: List(93, 42, 58, 228, 42, 5, 12, 214, 106, 79)
-  ```
+```scala mdoc:compile-only
+Sized.withSize(1000)(
+  Gen.medium(Gen.const(_)).runCollectN(10)
+).debug
+// Sample Output: List(6, 11, 71, 72, 1, 141, 36, 79, 1, 35)
+```
 
-5. `Gen.large` — Uses a uniform distribution of size values. A large number of larger sizes will be generated:
+`Gen.large` — Every size in the range has the same probability, so many larger sizes are generated:
 
-  ```scala mdoc:compile-only
-  Gen.large(Gen.const(_))
-    .runCollectN(10)
-    .provideCustomLayer(Sized.live(1000))
-    .debug
-  // Output: List(797, 218, 596, 278, 301, 779, 165, 486, 695, 788)
-  ```
+```scala mdoc:compile-only
+Sized.withSize(1000)(
+  Gen.large(Gen.const(_)).runCollectN(10)
+).debug
+// Sample Output: List(467, 803, 54, 75, 474, 972, 903, 310, 268, 107)
+```
+
+## Deriving Generators
+
+Writing a generator for every case class and sealed trait of a domain model by hand is repetitive. The `zio-test-magnolia` module, which we add as described on the [installation](../installation.md) page, derives them. `DeriveGen[A]` returns the generator of `A` values:
+
+```scala
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+final case class Point(x: Double, y: Double)
+
+val genPoint: Gen[Any, Point] = DeriveGen[Point]
+
+sealed trait Color
+case object Red   extends Color
+case object Green extends Color
+case object Blue  extends Color
+
+val genColor: Gen[Any, Color] = DeriveGen[Color]
+
+// genPoint.runCollectN(2).debug
+// Sample Output: List(Point(0.9499481035663394,0.13125094718594), Point(0.676698213883326,0.8387869263733965))
+// genColor.runCollectN(5).debug
+// Sample Output: List(Blue, Green, Red, Blue, Red)
+```
+
+`DeriveGen` has instances for `Boolean`, `Byte`, `Char`, `Short`, `Int`, `Long`, `Float`, `Double`, `Unit`, `String`, `UUID`, `Instant`, `LocalDate`, `LocalDateTime`, `LocalTime`, `BigDecimal`, `Option`, `Either`, functions, partial functions, tuples, and the `List`, `Vector`, `Seq`, `Set`, `Iterable`, `Chunk` and `Map` collections. It derives the instance of a case class or a sealed trait whose fields and subtypes have instances.
+
+* A derived generator for a case class generates each field with the instance of the field and shrinks the fields with their own generators.
+* A derived generator for a sealed trait picks one of its subtypes with the same probability. On Scala 2, it picks among the case classes and case objects at the leaves of the hierarchy. On Scala 3, it picks among the direct subtypes, so a nested sealed trait counts as one subtype. For a sealed trait `Shape` with a nested sealed trait `Polygon`, which has the case classes `Triangle` and `Square`, and a case class `Circle`, each of the three leaves has the probability `1/3` on Scala 2, while on Scala 3 `Circle` and `Polygon` have the probability `1/2`.
+
+### Custom Instances
+
+To use a type that is neither a case class nor a sealed trait, we give it an implicit `DeriveGen` with `DeriveGen.instance`, which takes a generator. The derived generators of the case classes and sealed traits that contain the type use it:
+
+```scala
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+final class Email(val address: String)
+
+implicit val deriveEmail: DeriveGen[Email] =
+  DeriveGen.instance(
+    Gen.alphaNumericStringBounded(1, 8).map(name => new Email(name + "@example.com"))
+  )
+
+final case class Account(id: Long, email: Email)
+
+val genAccount: Gen[Any, Account] = DeriveGen[Account]
+```
+
+### Union Types in Scala 3
+
+On Scala 3, `DeriveGen.unionType` derives the instance of a union type. We pass the union as a type alias, and every member type needs an instance. Each value comes from one member type, picked with the same probability:
+
+```scala
+// Scala 3 only
+import zio.test._
+import zio.test.magnolia.DeriveGen
+
+type StringOrInt = String | Int
+
+given DeriveGen[StringOrInt] = DeriveGen.unionType[StringOrInt]
+
+val genStringOrInt: Gen[Any, StringOrInt] = DeriveGen[StringOrInt]
+```
+
+On Scala 3, the module has no instances for `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal`.
