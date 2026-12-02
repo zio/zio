@@ -5,6 +5,38 @@ title: "Spec"
 
 ## Constructors
 
+Most of the time we create a spec with the `test` and `suite` constructors, which are described in [Test Hierarchies and Organization](test-hierarchies-and-organization.md). A `Spec` is built from five kinds of nodes, and the `Spec` companion object has a constructor for each of them besides `test`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+val first: Spec[Any, Nothing] =
+  test("first")(assertTrue(1 + 1 == 2))
+
+val second: Spec[Any, Nothing] =
+  test("second")(assertTrue(2 + 2 == 4))
+
+// `+` puts two specs next to each other, as `suite` does without a label
+val both: Spec[Any, Nothing] = first + second
+
+// `Spec.empty` has no tests
+val nothing: Spec[Any, Nothing] = Spec.empty
+
+// `Spec.labeled` gives a spec a label, as `suite` does for its specs
+val labeled: Spec[Any, Nothing] = Spec.labeled("a labeled spec", both)
+
+// `Spec.multiple` combines a chunk of specs
+val multiple: Spec[Any, Nothing] = Spec.multiple(Chunk(first, second))
+
+// `Spec.exec` sets the execution strategy of the tests in a spec
+val sequential: Spec[Any, Nothing] = Spec.exec(ExecutionStrategy.Sequential, multiple)
+
+// `Spec.scoped` builds a spec with an effect that can use a `Scope`
+val scoped: Spec[Any, Nothing] =
+  Spec.scoped[Any](ZIO.succeed(multiple))
+```
+
 ## Dependencies on Other Services
 
 Just like the `ZIO` data type, the `Spec` requires an environment of type `R`. When we write tests, we might need to access a service through the environment. `R` lists the services that the tests need: any user-defined services, plus the services of `TestEnvironment` (`Annotations`, `Live`, `Sized` and `TestConfig`) and `Scope`. The standard services (`Clock`, `Console`, `Random` and `System`) and the test services `TestClock`, `TestConsole`, `TestRandom` and `TestSystem` are always available in a test without appearing in `R`.
@@ -39,7 +71,42 @@ There is a separate section in the documentation pages that covers [all built-in
 
 ## Providing Layers
 
-By using `Spec#provideXYZLayer`, a test or suite of tests can be provided with any dependencies in a similar way to how a ZIO data type can.
+A test or a suite of tests can be provided with any dependencies in a similar way to how a ZIO data type can. The `Spec` data type has these methods for it:
+
+| Method                                | Description                                                                                       |
+|---------------------------------------|---------------------------------------------------------------------------------------------------|
+| `provide(layers*)`                    | Builds the whole environment from the layers, checked at compile time. Returns a `Spec[Any, E]`. |
+| `provideSome[R0](layers*)`            | Provides part of the environment and leaves `R0`, checked at compile time.                       |
+| `provideLayer(layer)`                 | Provides the environment with one layer that produces all of it.                                  |
+| `provideSomeLayer[R0](layer)`         | Provides part of the environment with one layer and leaves `R0`.                                  |
+| `provideEnvironment(env)`             | Provides the environment as a `ZEnvironment` value.                                               |
+| `provideSomeEnvironment[R0](f)`       | Builds the environment from a smaller `ZEnvironment[R0]` with a function.                         |
+| `updateService[M](f)`                 | Updates one service in the environment of every test.                                             |
+| `updateServiceAt[Service](key)(f)`    | Updates a service stored in a `Map[Key, Service]` in the environment.                             |
+
+On Scala 3 there is also `provideSomeAuto`, which leaves the part of the environment it cannot build. In the example, the tests need a `Database` and a `Cache`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+trait Database
+trait Cache
+
+val databaseLayer: ULayer[Database] = ZLayer.succeed(new Database {})
+val cacheLayer: ULayer[Cache]       = ZLayer.succeed(new Cache {})
+
+val spec: Spec[Database with Cache, Nothing] =
+  test("needs both services") {
+    ZIO.service[Database].zip(ZIO.service[Cache]).as(assertCompletes)
+  }
+
+val provided: Spec[Any, Nothing]      = spec.provide(databaseLayer, cacheLayer)
+val partly: Spec[Database, Nothing]   = spec.provideSome[Database](cacheLayer)
+val byLayer: Spec[Any, Nothing]       = spec.provideLayer(databaseLayer ++ cacheLayer)
+```
+
+The layers are built once for each test, so the tests do not share their services. To share a layer between the tests, use the methods that end with `Shared`, which are described in [Sharing Layers within the Same File](sharing-layers-within-the-same-file.md).
 
 ## Sharing Layers Between Multiple Specs
 
@@ -52,3 +119,54 @@ ZIO Test has the ability to share layers between multiple specs. This is useful 
 
 In ZIO Test, specs are just values like other data types in ZIO. So we can filter, map or manipulate these data types. In this section, we are going to learn some of the most important operations on the `Spec` data type:
 
+### Filtering and Transforming
+
+These methods return a new spec. The filters return an `Option`, which is `None` when no test is left:
+
+```scala mdoc:compile-only
+import zio.test.{test, _}
+import zio.test.TestAspect._
+
+val spec: Spec[Any, Nothing] =
+  suite("calculator")(
+    test("add")(assertTrue(1 + 1 == 2)) @@ tag("fast"),
+    test("divide")(assertTrue(4 / 2 == 2)) @@ tag("slow")
+  )
+
+// keep the specs whose label satisfies the predicate
+val addOnly: Option[Spec[Any, Nothing]] = spec.filterLabels(_ == "add")
+
+// keep the tests with a tag, or without one
+val fast: Option[Spec[Any, Nothing]]    = spec.filterTags(_ == "fast")
+val notSlow: Option[Spec[Any, Nothing]] = spec.filterNotTags(_ == "slow")
+
+// change every label
+val upper: Spec[Any, Nothing] = spec.mapLabel(_.toUpperCase)
+```
+
+`filterAnnotations` keeps the tests by one of their annotations, `mapError` changes the error type of the spec, and `annotate` and `annotated` add annotations to the tests. These methods are the ones the `-t`, `-tags` and `-ignore-tags` [command-line arguments](running-tests.md#command-line-arguments) use.
+
+### Running Specs Conditionally
+
+`Spec#when` runs the spec only if a condition is `true`, and `Spec#whenZIO` takes an effect that produces the condition. The condition is evaluated for each test:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+val spec: Spec[Any, Nothing] =
+  suite("only on Linux")(
+    test("uses /proc")(assertCompletes)
+  ).when(java.lang.System.getProperty("os.name") == "Linux")
+
+val spec2: Spec[Any, Nothing] =
+  suite("when the effect says so")(
+    test("a test")(assertCompletes)
+  ).whenZIO(ZIO.succeed(false))
+```
+
+When the condition is `false`, the tests are reported as ignored. A suite that has a shared layer, as `provideLayerShared` creates, is replaced by an empty spec without acquiring its layer, so its tests do not appear in the report at all. See [Conditional Aspects](aspects/conditional-aspects.md) for the test aspects that make a test depend on the environment.
+
+## Spec-Level Aspects
+
+A spec object can also declare test aspects that apply to the whole spec, by overriding `aspects`. The default is `timeoutWarning(60.seconds)`. Two spec objects can be combined with `<>` into one that runs both specs, each with its own `aspects`, in an environment that is built from both `bootstrap` layers. See [Aspects for the Whole Spec](aspects/timing-out-tests.md#aspects-for-the-whole-spec).
