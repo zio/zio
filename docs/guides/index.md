@@ -32,6 +32,7 @@ The following guides have been written to help you get started with ZIO with min
 11. [How to Debug a ZIO Application?](tutorials/debug-a-zio-application.md)
 12. [How to Hot-Swap Services with Reloadable?](tutorials/reloadable-services.md)
 13. [How to Build a Concurrent Job Processor with Fibers, Queue and Ref?](tutorials/build-a-concurrent-job-processor.md)
+14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
 
 ## Integration Guides
 
