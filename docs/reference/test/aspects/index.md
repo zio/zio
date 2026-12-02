@@ -188,3 +188,98 @@ object MySpec extends ZIOSpecDefault {
   ) @@ timeout(60.seconds) // apply a 60-second timeout to each test of the suite
 }
 ```
+
+## Writing Your Own Aspects
+
+The type of a test aspect is `TestAspect[LowerR, UpperR, LowerE, UpperE]`. It accepts the specs whose environment `R` satisfies `LowerR <: R <: UpperR` and whose error type `E` satisfies `LowerE <: E <: UpperE`. Two aliases cover the common cases:
+
+- `TestAspectPoly` is `TestAspect[Nothing, Any, Nothing, Any]`: an aspect that works with every spec.
+- `TestAspectAtLeastR[R]` is `TestAspect[Nothing, R, Nothing, Any]`: an aspect that needs at least `R` in the environment, and works with every error type.
+
+The aspects that change each test are built from a function over the effect of one test, which has the type `ZIO[R, TestFailure[E], TestSuccess]`. There are three ways to write one:
+
+- `TestAspect.aspect` takes such a function and makes a monomorphic aspect, which works only with the environment and error type we choose.
+- `TestAspect.PerTest` is the abstract class behind the built-in per-test aspects. We extend it and implement `perTest`, which gives us full control over the types. `TestAspect.PerTest.Poly` is the alias for an aspect that works with every spec, and `TestAspect.PerTest.AtLeastR[R]` for one that needs at least `R`.
+- `TestAspect.fromZIOAspect` turns a `ZIOAspect` into a test aspect that applies it to each test.
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+object OwnAspectsSpec extends ZIOSpecDefault {
+
+  // a monomorphic aspect: it works with specs that have no environment and no errors
+  val announce: TestAspect[Any, Any, Nothing, Nothing] =
+    TestAspect.aspect[Any, Nothing](test => ZIO.debug("a test starts") *> test)
+
+  // a polymorphic aspect: it works with every spec
+  val announcePoly: TestAspectPoly =
+    new TestAspect.PerTest.Poly {
+      def perTest[R, E](test: ZIO[R, TestFailure[E], TestSuccess])(implicit
+        trace: Trace
+      ): ZIO[R, TestFailure[E], TestSuccess] =
+        ZIO.debug("a polymorphic test starts") *> test
+    }
+
+  def spec = suite("own aspects")(
+    test("a test with a monomorphic aspect") {
+      assertCompletes
+    } @@ announce,
+    test("a test with a polymorphic aspect") {
+      assertCompletes
+    } @@ announcePoly
+  ) @@ TestAspect.sequential
+}
+```
+
+The output:
+
+```
++ own aspects
+a test starts
+  + a test with a monomorphic aspect
+a polymorphic test starts
+  + a test with a polymorphic aspect
+2 tests passed. 0 tests failed. 0 tests ignored.
+```
+
+The next test aspect applies a `ZIOAspect` to each test. The `ZIOAspect.retry` aspect retries an effect on failure, so the test below runs again after each of its first two failures:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+import java.util.concurrent.atomic.AtomicInteger
+
+val attempts = new AtomicInteger(0)
+
+val retryTwice: TestAspectPoly =
+  TestAspect.fromZIOAspect(ZIOAspect.retry(Schedule.recurs(2)))
+
+test("a test that passes on its third run") {
+  ZIO.suspendSucceed {
+    val n = attempts.incrementAndGet()
+    ZIO.debug(s"attempt $n").as(assertTrue(n >= 3))
+  }
+} @@ retryTwice
+```
+
+## Composing Aspects
+
+Aspects compose like specs do. The `@@` operator, `>>>` and `andThen` between two aspects build a new aspect that applies the left one first and then the right one, the same as in `test @@ a @@ b`. The `TestAspect.identity` aspect returns a spec unchanged, and it is the neutral element of the composition. We can apply an aspect to a spec with `@@`, or call the aspect like a function, which is the same as `aspect.all(spec)`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+val stable: TestAspectPoly =
+  TestAspect.flaky @@ TestAspect.timeout(30.seconds)
+
+suite("stable tests")(
+  test("a test with the composed aspect") {
+    assertCompletes
+  } @@ stable,
+  stable(test("a test that the aspect is applied to as a function") {
+    assertCompletes
+  })
+)
+```
