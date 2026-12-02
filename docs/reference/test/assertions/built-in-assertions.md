@@ -130,9 +130,9 @@ Assertions on types that extend `Iterable`, like `List`, `Seq`, `Set`, `Map`, an
 | `contains[A](element: A)`                                                   | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain the specified element. See Assertion.exists if you want to require an Iterable to contain an element satisfying an assertion. |
 | `exists[A](assertion: Assertion[A])`                                        | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain an element satisfying the given assertion.                                                                                    |
 | `forall[A](assertion: Assertion[A])`                                        | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain only elements satisfying the given assertion.                                                                                 |
-| `hasFirst[A](assertion: Assertion[A])`                                      | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to contain the first element satisfying the given assertion.                                                                          |
+| `hasFirst[A](assertion: Assertion[A])`                                      | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the first element of an Iterable to satisfy the given assertion. An empty Iterable fails. |
 | `hasIntersection[A](other: Iterable[A])(assertion: Assertion[Iterable[A]])` | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the intersection of two Iterables satisfy the given assertion.                                                                                    |
-| `hasLast[A](assertion: Assertion[A])`                                       | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to contain the last element satisfying the given assertion.                                                                           |
+| `hasLast[A](assertion: Assertion[A])`                                       | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the last element of an Iterable to satisfy the given assertion. An empty Iterable fails. |
 | `hasSize[A](assertion: Assertion[Int])`                                     | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the size of an Iterable be satisfied by the specified assertion.                                                                                  |
 | `hasAtLeastOneOf[A](other: Iterable[A])`                                    | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain at least one of the specified elements.                                                                                       |
 | `hasAtMostOneOf[A](other: Iterable[A])`                                     | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain at most one of the specified elements.                                                                                        |
@@ -140,10 +140,23 @@ Assertions on types that extend `Iterable`, like `List`, `Seq`, `Set`, `Map`, an
 | `hasOneOf[A](other: Iterable[A])`                                           | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain exactly one of the specified elements.                                                                                        |
 | `hasSameElements[A](other: Iterable[A])`                                    | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order.                                        |
 | `hasSameElementsDistinct[A](other: Iterable[A])`                            | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to have the same distinct elements as the other Iterable, though not necessarily in the same order.                                   |
-| `hasSubset[A](other: Iterable[A])`                                          | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the specified Iterable to be a subset of the other Iterable.                                                                                      |
+| `hasSubset[A](other: Iterable[A])`                                          | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to contain every element of `other`, so that `other` is a subset of the checked Iterable. |
 | `isDistinct`                                                                | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable is distinct.                                                                                                                          |
 | `isEmpty`                                                                   | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable to be empty.                                                                                                                          |
 | `isNonEmpty`                                                                | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable to be non empty.                                                                                                                      |
+
+The assertions that compare an Iterable with another one (`hasSameElements`, `hasSubset`, `hasIntersection` and the `hasAtLeastOneOf`, `hasAtMostOneOf`, `hasNoneOf` and `hasOneOf` assertions built on it) count duplicates, as `Seq#diff` and `Seq#intersect` do. Only `hasSameElementsDistinct` ignores them, as it compares the distinct elements:
+
+```scala mdoc:compile-only
+import zio.test._
+import zio.test.Assertion._
+
+assert(Seq(1, 1, 2))(hasSameElements(Seq(1, 2, 2))).isSuccess         // false: 1 appears twice on one side only
+assert(Seq(1, 1, 2))(hasSameElementsDistinct(Seq(1, 2, 2))).isSuccess // true: the distinct elements are 1 and 2
+assert(Seq(1))(hasSubset(Seq(1, 1))).isSuccess                        // false: the value has only one 1
+assert(Seq(1, 1, 2))(hasSubset(Seq(1, 1))).isSuccess                  // true
+assert(Seq(1, 1, 2))(hasOneOf(Seq(1, 1))).isSuccess                   // false: the intersection is Seq(1, 1)
+```
 
 ## Ordering
 
@@ -156,11 +169,11 @@ Assertions that apply to ordered `Iterable`s
 
 ## Seq
 
-Assertions that operate on sequences (`List`, `Vector`, `Map`, and many others)
+Assertions that operate on sequences (`List`, `Vector`, and many others, but not `Map`, which is not a `Seq`)
 
 | Function                                      | Result type         | Description                                                                                                                |
 | --------                                      | -----------         | -----------                                                                                                                |
-| `endsWith[A](suffix: Seq[A])`                 | `Assertion[Seq[A]]` | Makes a new assertion that requires a given string to end with the specified suffix.                                       |
+| `endsWith[A](suffix: Seq[A])`                 | `Assertion[Seq[A]]` | Makes a new assertion that requires a given string to end with the specified suffix. |
 | `hasAt[A](pos: Int)(assertion: Assertion[A])` | `Assertion[Seq[A]]` | Makes a new assertion that requires a sequence to contain an element satisfying the given assertion on the given position. |
 | `startsWith[A](prefix: Seq[A])`               | `Assertion[Seq[A]]` | Makes a new assertion that requires a given sequence to start with the specified prefix.                                   |
 
@@ -182,9 +195,9 @@ Assertions for `Exit` or `Cause` results.
 | Function                                         | Result type                 | Description                                                                                                |
 | --------                                         | -----------                 | -----------                                                                                                |
 | `containsCause[E](cause: Cause[E])`              | `Assertion[Cause[E]]`       | Makes a new assertion that requires a Cause contain the specified cause.                                   |
-| `dies(assertion: Assertion[Throwable])`          | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit value to die.                                                  |
+| `dies(assertion: Assertion[Throwable])`          | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause contains a defect satisfying the assertion. When the cause holds several defects, the first one is checked. |
 | `failsCause[E](assertion: Assertion[Cause[E]])`  | `Assertion[Exit[E, Any]]`   | Makes a new assertion that requires an exit value to fail with a cause that meets the specified assertion. |
-| `fails[E](assertion: Assertion[E])`              | `Assertion[Exit[E, Any]]`   | Makes a new assertion that requires an exit value to fail.                                                 |
+| `fails[E](assertion: Assertion[E])`              | `Assertion[Exit[E, Any]]`   | Makes a new assertion that requires an exit to be a failure whose cause contains a typed error satisfying the assertion. When the cause holds several typed errors, the first one is checked. |
 | `isInterrupted`                                  | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit value to be interrupted.                                       |
 | `succeeds[A](assertion: Assertion[A])`           | `Assertion[Exit[Any, A]]`   | Makes a new assertion that requires an exit value to succeed.                                              |
 | `hasMessage(message: Assertion[String])`         | `Assertion[Throwable]`      | Makes a new assertion that requires an exception to have a certain message.                                |
@@ -232,7 +245,7 @@ Assertions for Strings
 | `hasSizeString(assertion: Assertion[Int])` | `Assertion[String]` | Makes a new assertion that requires the size of a string be satisfied by the specified assertion. |
 | `isEmptyString`                            | `Assertion[String]` | Makes a new assertion that requires a given string to be empty.                                   |
 | `isNonEmptyString`                         | `Assertion[String]` | Makes a new assertion that requires a given string to be non empty.                               |
-| `matchesRegex(regex: String)`              | `Assertion[String]` | Makes a new assertion that requires a given string to match the specified regular expression.     |
+| `matchesRegex(regex: String)`              | `Assertion[String]` | Makes a new assertion that requires the whole string to match the specified regular expression, as `String#matches` does: `"abc"` does not match `"b"`. |
 | `startsWithString(prefix: String)`         | `Assertion[String]` | Makes a new assertion that requires a given string to start with a specified prefix.              |
 
 ## Boolean
@@ -260,6 +273,6 @@ Assertion for Unit
 
 | Function | Result type       | Description                                            |
 | -------- | -----------       | -----------                                            |
-| `isUnit` | `Assertion[Unit]` | Makes a new assertion that requires the value be unit. |
+| `isUnit` | `Assertion[Unit]` | Makes a new assertion that requires the value be unit. The type `Assertion[Unit]` does the check, so the assertion succeeds for every value it accepts. |
 
 
