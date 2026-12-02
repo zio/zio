@@ -293,14 +293,14 @@ The database opens before the program starts and closes after the program ends, 
 
 ## 5. Wiring the Application
 
-Now the application has five layers. We give all of them to `provide`, in any order, and the compiler checks the wiring:
+Now the application has four layers. We give all of them to `provide`, in any order, and the compiler checks the wiring:
 
 ```scala mdoc:compile-only
 object Wiring {
   val program: ZIO[SignupService, Throwable, User] =
     ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
 
-  val app: ZIO[Any, Any, User] =
+  val app: ZIO[Any, Throwable, User] =
     program.provide(
       SignupServiceLive.layer,
       DatabaseUserRepo.layer,
@@ -310,7 +310,7 @@ object Wiring {
 }
 ```
 
-What if we forget a layer? The next snippet leaves out `DatabaseUserRepo.layer`. It does not compile:
+What if we forget a layer? Take the `provide` call of `Step5Wiring` (shown at the end of this section) and leave out `DatabaseUserRepo.layer`. The call does not compile:
 
 ```scala
 program.provide(
@@ -344,7 +344,7 @@ object WiringWithTree {
   val program: ZIO[SignupService, Throwable, User] =
     ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
 
-  val app: ZIO[Any, Any, User] =
+  val app: ZIO[Any, Throwable, User] =
     program.provide(
       SignupServiceLive.layer,
       DatabaseUserRepo.layer,
@@ -355,7 +355,7 @@ object WiringWithTree {
 }
 ```
 
-The warning shows each layer with the layers it needs below it:
+The warning for `Step5Wiring` shows each layer with the layers it needs below it. That program needs both a `SignupService` and a `UserRepo`, so the graph has two roots:
 
 ```text
 ◉ SignupServiceLive.layer
@@ -382,10 +382,10 @@ In `Step4Resource` the `Database` is used by one service. What happens when two 
 object Fresh {
   final case class AuditLog(db: Database)
 
-  val shared: ULayer[UserRepo with AuditLog] =
+  val shared: ULayer[UserRepo & AuditLog] =
     (Database.layer >>> DatabaseUserRepo.layer) ++ (Database.layer >>> ZLayer.derive[AuditLog])
 
-  val separate: ULayer[UserRepo with AuditLog] =
+  val separate: ULayer[UserRepo & AuditLog] =
     (Database.layer >>> DatabaseUserRepo.layer) ++ (Database.layer.fresh >>> ZLayer.derive[AuditLog])
 }
 ```
