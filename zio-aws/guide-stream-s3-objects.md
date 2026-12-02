@@ -18,9 +18,9 @@ Add the core module, an HTTP client and the S3 module:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"  % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
-  "dev.zio" %% "zio-aws-s3"    % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"  % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
+  "dev.zio" %% "zio-aws-s3"    % "7.59.9.2"
 )
 ```
 

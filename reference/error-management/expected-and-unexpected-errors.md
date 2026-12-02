@@ -24,7 +24,7 @@ One of the common programming errors is forgetting to validate unexpected errors
 
 These kinds of defects are common when we upgrade our service with the new data model for its input, while one of the other services is not upgraded with the new data contract and is calling our service with the deprecated data model. If we haven't a validation phase, they will cause defects!
 
-Another example of defects is _memory errors_ like _buffer overflows_, _stack overflows_, _out-of-memory_, _invalid access to null pointers_, and so forth. Most of the time these unexpected errors are occurs when we haven't written a memory-safe and resource-safe program, or they might occur due to hardware issues or uncontrollable external problems. We as a developer don't know how to cope with these types of errors at runtime. We should investigate to find the exact root cause of these defects.
+Another example of defects is _memory errors_ like _buffer overflows_, _stack overflows_, _out-of-memory_, _invalid access to null pointers_, and so forth. Most of the time these unexpected errors are occurs when we haven't written a memory-safe and resource-safe program, or they might occur due to hardware issues or uncontrollable external problems. We as a developer don't know how to cope with these types of errors at runtime. We should investigate to find the exact root cause of these defects. Note that in ZIO, stack overflows and out-of-memory errors (`StackOverflowError` and `OutOfMemoryError`) are not defects: they are [fatal errors](types/fatals.md), which no operator can catch.
 
 As we cannot handle unexpected errors, we should instead log them with their respective stack traces and contextual information. So later we could investigate the problem and try to fix them. The best we can do with unexpected errors is to _sandbox_ them to limit the damage that they do to the overall application. For example, an unexpected error in browser extension shouldn't crash the whole browser.
 
@@ -52,7 +52,7 @@ That is the best practice. It helps us write better code. The code that we can r
 
 ## Conclusion
 
-1. Unexpected errors are impossible to recover, and they will eventually shut down the application but expected errors can be recovered by handling them.
+1. We do not plan to recover from unexpected errors: we let them shut down the application, and catch them only at the edges of the application (see item 4). Expected errors, on the other hand, can be recovered by handling them.
 2. We do not type unexpected errors, but we type expected errors either explicitly or using general `Throwable` error type.
 3. Unexpected errors mostly is a sign of programming errors, but expected errors part of domain errors.
 4. Even though we haven't any clue on how to handle defects, we might still need to do some operation, before letting them crash the application. So in such a situation, we can [catch defects](recovering/catching.md) do following operations, and then rethrow them again:

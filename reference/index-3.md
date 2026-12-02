@@ -1,322 +1,257 @@
-# Introduction to the ZIO's Contextual Data Types
+# Introduction to Configuration in ZIO
 
-> ZIO's contextual abstraction for encoding environments that effects require, enabling dependency injection and service composition through type-safe mechanisms.
+> Guide to ZIO's unified configuration system: describe configs declaratively and load them via ConfigProvider.
 
-ZIO provides a contextual abstraction that encodes the environment of the running effect. This means, every effect can work within a specific context, called an environment.
+Configuration is a core concern for any cloud-native application. So ZIO ships with built-in support for configuration by providing a front-end for configuration providers as well as metrics and logging.
 
-So when we have a [`ZIO[R, E, A]`](../core/zio/zio.md) effect, we can say "given `R` as the environment of the effect, the effect may fail with an error type of `E`, or may succeed with a value of type `A`".
+So, ZIO provides a unified way to configure our applications, while still enabling customizability, flexibility, and significant integrations with configuration backends via ecosystem projects, most notably [ZIO Config](https://zio.dev/zio-config).
 
-For example, when we have an effect of type `ZIO[DatabaseConnection, IOException, String]`, we can say that our effect works within the context of `DatabaseConnection`. In other words, we can say that our effect requires the `DatabaseConnection` service as a context to run.
+This configuration front-end allows ecosystem libraries and applications to declaratively describe their configuration needs and delegates the heavy lifting to a ConfigProvider, which may be supplied by third-party libraries such as ZIO Config.
 
-We will see how layers can be used to eliminate the environment of an effect:
+The ZIO Core ships with a simple default config provider, which reads configuration data from environment variables and if not found, from system properties. This can be used for development purposes or to bootstrap applications toward more sophisticated config providers.
 
-```scala
-import zio._
+## Getting Started
 
-import java.io.IOException
+To make our application configurable, we should know about three essential elements:
 
-trait DatabaseConnection
+1. **Config Description**— To describe configuration data of type `A`, we should create an instance of `Config[A]`. If the configuration data is simple (such as `string`, `string`, `boolean`), we can use built-in configs inside companion object of `Config` data type. By combining primitive configs, we can model custom data types such as `HostPort`.
 
-// An effect which requires DatabaseConnection to run
-val effect: ZIO[DatabaseConnection, IOException, String] = ???
+2. **Config Front-end**— By using `ZIO.config` we can load configuration data described by `Config`. It takes a `Config[A]` instance or expect implicit `Config[A]` and loads the config using the current `ConfigProvider`.
 
-// A layer that produces DatabaseConnection service
-val dbConnection: ZLayer[Any, IOException, DatabaseConnection] = ???
-
-// After applying dbConnection to our environmental effect the reurned
-// effect has no dependency on the DatabaseConnection
-val eliminated: ZIO[Any, IOException, String] = 
-  dbConnection { // Provides DatabaseConnection context
-    effect       // An effect running within `DatabaseConnection` context
-  }
-```
-
-ZIO provides this facility through the following concepts and data types:
-1. [ZIO Environment](#1-zio-environment) — The `R` type parameter of `ZIO[R, E, A]` data type.
-2. [ZEnvironment](#2-zenvironment) — Built-in type-level map for maintaining the environment of a `ZIO` data type. 
-3. [ZLayer](#3-zlayer) — Describes how to build one or more services in our application.
-
-Next, we will discuss _ZIO Environment_ and _ZLayer_ and finally how to write ZIO services using the _Service Pattern_.
-
-## 1. ZIO Environment
-
-The `ZIO[-R, +E, +A]` data type describes an effect that requires an input of type `R`, as an environment, may fail with an error of type `E`, or succeed with a value of type `A`.
-
-The input type is also known as _environment type_. This type-parameter indicates that to run an effect we need one or some services as an environment of that effect. In other word, `R` represents the _requirement_ for the effect to run, meaning we need to fulfill the requirement in order to make the effect _runnable_.
-
-So we can think of `ZIO[R, E, A]` as a mental model of a function from a value of type `R` to the `Either[E, A]`:
-
-```scala
-type ZIO[R, E, A] = R => Either[E, A]
-```
-
-`R` represents dependencies; whatever services, config, or wiring a part of a ZIO program depends upon to work. We will explore what we can do with `R`, as it plays a crucial role in `ZIO`.
-
-### Motivation
-
-One might ask "What is the motivation behind encoding the dependency in the type parameter of `ZIO` data type"? What is the benefit of doing so?
-
-Let's see how writing an application which requires reading from or writing to the terminal. As part of making the application _modular_ and _testable_ we define a separate service called `Terminal` which is responsible for reading from and writing to the terminal. We do that simply by writing an interface:
-
-```scala
-import zio._
-
-trait Terminal {
-  def print(line: Any): Task[Unit]
-
-  def printLine(line: Any): Task[Unit]
-
-  def readLine: Task[String]
-}
-```
-
-Now we can write our application that accepts the `Terminal` interface as a parameter:
-
-```scala
-import zio._
-
-def myApp(c: Terminal): Task[Unit] =
-  for {
-    _    <- c.print("Please enter your name: ")
-    name <- c.readLine
-    _    <- c.printLine(s"Hello, $name!")
-  } yield ()
-```
-
-Similar to the object-oriented paradigm we code to interface not implementation. In order to run the application, we need to implement a production version of the `Terminal`:
-
-```scala
-import zio._
-
-object TerminalLive extends Terminal {
-  override def print(line: Any): Task[Unit] =
-    ZIO.attemptBlocking(scala.Predef.print(line))
-
-  override def printLine(line: Any): Task[Unit] =
-    ZIO.attemptBlocking(scala.Predef.println(line))
-
-  override def readLine: Task[String] =
-    ZIO.attemptBlocking(scala.io.StdIn.readLine())
-}
-```
-
-Finally, we can provide the `TerminalLive` to our application and run the whole:
-
-```scala
-import zio._
-
-object MainApp extends ZIOAppDefault {
-  def myApp(c: Terminal): Task[Unit] =
-    for {
-      _    <- c.print("Please enter your name: ")
-      name <- c.readLine
-      _    <- c.printLine(s"Hello, $name!")
-    } yield ()
-
-  def run = myApp(TerminalLive)
-}
-```
-
-In the above example, we discard the fact that we could use the ZIO environment and utilize the `R` parameter of the `ZIO` data type. So instead we tried to write the application with the `Task` data type, which ignores the ZIO environment. To create our application testable, we gathered all terminal functionalities into the same interface called `Terminal`, and implemented that in another object called `TerminalLive`. Finally, at the end of the day, we provide the implementation of the `Terminal` service, i.e. `TerminalLive`, to our application.
-
-**While this technique works for small programs, it doesn't scale.** Assume we have multiple services, and we use them in our application logic like below:
-
-```scala
-def foo(
-   s1: Service1,
-   s2: Service2,
-   s3: Service3
-)(arg1: String, arg2: String, arg3: Int): Task[Int] = ???
-
-def bar(
-  s1: Service1,
-  s12: Service12,
-  s18: Service18, 
-  sn: ServiceN
-)(arg1: Int, arg2: String, arg3: Double, arg4: Int): Task[Unit]
-
-def myApp(s1: Service1, s2: Service2, ..., sn: ServiceN): Task[Unit] = 
-  for {
-    a <- foo(s1, s2, s3)("arg1", "arg2", 4) 
-    _ <- bar(s1, s12, s18, sn)(7, "arg2", 1.2, a)
-      ...
-  } yield ()
-```
-
-Writing real applications using this technique is tedious and cumbersome because all dependencies have to be passed across all methods. We can simplify the process of writing our application by using the ZIO environment and [Service Pattern](../service-pattern/service-pattern.md).
-
-```scala
-def foo(arg1: String, arg2: String, arg3: Int): ZIO[Service1 & Service2 & Service3, Throwable, Int] = 
-  for {
-    s1 <- ZIO.service[Service1]
-    s2 <- ZIO.service[Service2] 
-      ...
-  } yield ()
-
-def bar(arg1: Int, arg2: String, arg3: Double, arg4: Int): ZIO[Service1 & Service12 & Service18 & ServiceN, Throwable, Unit] =
-  for {
-    s1  <- ZIO.service[Service1] 
-    s12 <- ZIO.service[Service12]
-      ...
-  } yield ()
-```
-
-### Advantage of Using ZIO Environment
-
-ZIO environment facility enables us to:
-
-1. **Code to Interface** — Like object-oriented paradigm, in ZIO we are encouraged to code to interface and defer the implementation. It is the best practice, but ZIO does not enforce us to do that.
-
-2. **Write a Testable Code** — By coding to an interface, whenever we want to test our effects, we can easily mock any external services, by providing a _test_ version of those instead of the _live_ version.
-
-3. **Compose Services with Strong Type Inference Facility** — We can compose multiple effects that require various services, so the final effect requires the intersection of all those services:
-
-```scala
-import zio._
-
-trait ServiceA
-trait ServiceB
-trait ServiceC
-
-// Requires ServiceA and produces a value of type Int
-def foo: ZIO[ServiceA, Nothing, Int] = ???
-
-// Requires ServiceB and ServiceC and produces a value of type String
-def bar: ZIO[ServiceB & ServiceC, Throwable, String] = ???
-
-// Requires ServicB and produces a value of type Double
-def baz(a: Int, b: String): ZIO[ServiceB, Nothing, Double] = ???
-
-// Requires ServiceA and ServiceB and ServiceC and produces a value of type Double
-val myApp: ZIO[ServiceA & ServiceB & ServiceC, Throwable, Double] =
-  for {
-    a <- foo
-    b <- bar
-    c <- baz(a, b)
-  } yield c
-```
-
-Another important note about the ZIO environment is that the type inference works well on effect composition. After we composed all the application logic together, the compiler and also IDE can infer the proper type for the environment of the final effect.
-
-In the example above, the compiler can infer the environment type of the `myApp` effect which is `ServiceA & ServiceB & ServiceC`.
-
-### Accessing ZIO Environment
-
-We have two types of accessors for the ZIO environment:
-1. **Service Accessor (`ZIO.service`)** is used to access a specific service from the environment.
-2. **Service Member Accessors (`ZIO.serviceWith` and `ZIO.serviceWithZIO`)** are used to access capabilities of a specific service from the environment.
+3. **Config Backend**— `ConfigProvider` is the underlying engine that `ZIO.config` uses to load configs. ZIO has a default config provider inside its default services. The default config provider reads configuration data from environment variables and if not found, from system properties. To change the default config provider, we can use `Runtime.setConfigProvider` layer to configure the ZIO runtime to use a custom config provider.
 
 :::note
-
-To access the entire ZIO environment we can use `ZIO.environment*`, but we do not use these methods regularly to access ZIO services. Instead, we use service accessors and service member accessors.
+By introducing built-in config front-end in ZIO Core, the old way of reading configuration data using [`ZLayer`](../contextual/zlayer.md) is deprecated, and we don't recommend using layers for configuration anymore.
 :::
 
-#### Service Accessor
+## Primitive Configs
 
-To access a service from the ZIO environment, we can use the `ZIO.service` constructor. For example, in the following program we are going to access the `AppConfig` from the environment:
+ZIO provides a set of primitive configs for the most common types like `int`, `long`, `string`, `boolean`, `double`, etc. All of these configs are available inside the `Config` object.
+
+Let's start with a simple example of how to read configuration from environment variables and system properties:
 
 ```scala
 import zio._
 
-case class AppConfig(host: String, port: Int)
-
-val myApp: ZIO[AppConfig, Nothing, Unit] =
-  for {
-    config <- ZIO.service[AppConfig]
-    _      <- ZIO.logInfo(s"Application started with config: $config")
-  } yield ()
-```
-
-To run the `myApp` effect, we should provide the `AppConfig` layer (we will talk about `ZLayer` on the next section):
-
-```scala
 object MainApp extends ZIOAppDefault {
-  def run = myApp.provide(ZLayer.succeed(AppConfig("localhost", 8080)))
+  def run = {
+    for {
+      host <- ZIO.config(Config.string("host"))
+      port <- ZIO.config(Config.int("port"))
+      _    <- Console.printLine(s"Application started: $host:$port")
+    } yield ()
+  }
 }
 ```
 
-To access multiple services from the ZIO environment, we can do the same:
+:::note
+Use `ZIO.config(config: A)` overload for primitive data types instead of `ZIO.config[A]` to avoid potential implicit conflicts.
+:::
+
+If we run this application we will get the following output:
+
+```bash
+timestamp=2023-02-14T09:45:27.074151Z level=ERROR thread=#zio-fiber-0 message="" cause="Exception in thread "zio-fiber-4" zio.Config$Error$Or: ((Missing data at host: Expected HOST to be set in the environment) or (Missing data at host: Expected host to be set in properties))
+```
+
+This is because we have not provided any configuration. Let's try to run it with the following environment variables:
+
+```bash
+HOST=localhost PORT=8080 sbt "runMain MainApp"
+```
+
+Now we get the following output:
+
+```bash
+Application started: localhost:8080
+```
+
+We can also run it by setting system properties:
+
+```bash
+sbt -Dhost=localhost -Dport=8080 "runMain MainApp"
+```
+
+## Custom Configs
+
+Other than primitive types, we can also define a configuration for custom types. To do so, we need to use primitive configs and combine them together using `Config` operators (`++`, `||`, `map`, etc) and constructors (`listOf`, `chunkOf`, `setOf`, `vectorOf`, `table`, etc).
+
+### Example 1
+
+Let's say we have the `HostPort` data type, which consists of two fields: `host` and `port`:
+
+```scala
+case class HostPort(host: String, port: Int)
+```
+
+We can define implicit config for this data type by combining primitive `string` and `int` configs:
 
 ```scala
 import zio._
 
-trait Foo
-trait Bar
-trait Baz
+object HostPort {
+  implicit val config: Config[HostPort] =
+    (Config.string("host") ++ Config.int("port")).map { case (host, port) =>
+      HostPort(host, port)
+    }
+}
+```
 
+:::note
+The best practice is to put the implicit `Config` value in the companion object of the configuration data type and call it `config`.
+:::
+
+If we use this customized config in our application, it tries to read corresponding values from environment variables (`HOST` and `PORT`) and system properties (`host` and `port`):
+
+```scala
 for {
-  foo <- ZIO.service[Foo]  
-  bar <- ZIO.service[Bar]
-  bax <- ZIO.service[Baz]
+  config <- ZIO.config[HostPort]
+  _      <- Console.printLine(s"Application started: $config")
 } yield ()
 ```
 
-When creating ZIO layers that have multiple dependencies, this can be helpful. We will discuss this pattern in the [Service Pattern](../service-pattern/service-pattern.md) section.
+### Example 2
 
-#### Service Member Accessors
+Now let's assume we want to have multiple `HostPort` configurations. We can define a config for a list of `HostPort` like bellow using the `listOf` constructor:
 
-Sometimes instead of accessing a service, we need to access the capabilities (members) of a service. Based on the return type of each capability, we can use one of these accessors:
-- **ZIO.serviceWith**
-- **ZIO.serviceWithZIO**
+```scala
+case class HostPorts(hostPorts: List[HostPort])
 
-In [Service Pattern](../service-pattern/service-pattern.md), we use these accessors to write "accessor methods" for ZIO services.
+object HostPorts {
+  implicit val config: Config[HostPorts] =
+    Config.listOf(HostPort.config).map(HostPorts(_))
+}
+```
 
-Let's look at each one in more detail:
+Then we can use this config in our application:
 
-1. **ZIO.serviceWith** — When we are accessing service members whose return type is an ordinary value, we should use the `ZIO.serviceWith`.
+```scala
+for {
+  config <- ZIO.config[HostPorts]
+  _      <- Console.printLine(s"Application started with:")
+  _      <- ZIO.foreachDiscard(config.hostPorts)(e => Console.printLine(s"  - http://${e.host}:${e.port}"))
+} yield ()
+```
 
-In the following example, we need to use the `ZIO.serviceWith` to write accessor methods for all of the `AppConfig` members:
+With the default config provider, we can run the application with the following environment variables:
 
-<!-- accessor methods are now deprecated, TODO: rewrite the following so it no longer needs accessor methods -->
+```bash
+HOST=host1,host2,host3 PORT=8080,8081,8082 sbt "runMain MainApp"
+```
+
+The output will be:
+
+```bash
+Application started with:
+  - http://host1:8081
+  - http://host2:8082
+  - http://host3:8083
+```
+
+## Top-level and Nested Configs
+
+So far we have seen how to define configuration in a top-level manner, whether it is a primitive or a custom type. But we can also define a nested configuration.
+
+Assume we have a `SerivceConfig` data type that consists of two fields: `hostPort` and `timeout`:
+
+```scala
+case class ServiceConfig(hostPort: HostPort, timeout: Int)
+```
+
+Let's define a config for this type in its companion object:
 
 ```scala
 import zio._
 
-case class AppConfig(host: String, port: Int, poolSize: Int)
-
-object AppConfig {
-  // Accessor Methods
-  def host: ZIO[AppConfig, Nothing, String]  = ZIO.serviceWith(_.host) 
-  def port: ZIO[AppConfig, Nothing, Int]     = ZIO.serviceWith(_.port)
-  def poolSize: ZIO[AppConfig, Nothing, Int] = ZIO.serviceWith(_.poolSize)
+object ServiceConfig {
+  implicit val config: Config[ServiceConfig] =
+    (HostPort.config ++ Config.int("timeout")).map {
+      case (a, b) => ServiceConfig(a, b)
+    }
 }
-
-val myApp: ZIO[AppConfig, Nothing, Unit] =
-  for {
-    host     <- AppConfig.host
-    port     <- AppConfig.port
-    _        <- ZIO.logInfo(s"The service will be service at $host:$port")
-    poolSize <- AppConfig.poolSize
-    _        <- ZIO.logInfo(s"Application started with $poolSize pool size")
-  } yield ()
 ```
 
-2. **ZIO.serviceWithZIO** — When we are accessing service members whose return type is a ZIO effect, we should use the `ZIO.serviceWithZIO`.
+If we use this customized config in our application, it tries to read corresponding values from environment variables (`HOST`, `PORT`, and `TIMEOUT`) and, if not found from system properties (`host`, `port`, and `timeout`).
 
-For example, in order to write the accessor method for the `foo` member of the `Foo` service, we need to use the `ZIO.serviceWithZIO` function:
+But in most circumstances, we don't want to read all the configurations from the top-level namespace. Instead, we want to nest them under a common namespace. In this case, we want to read both `HOST` and `PORT` from the `HOSTPORT` namespace, and `TIMEOUT` from the root namespace. In order to do that, we can use the `nested` combinator:
 
-<!-- accessor methods are now deprecated, TODO: rewrite the following so it no longer needs accessor methods
-perhaps we can simply remove this?
--->
+```diff
+object ServiceConfig {
+  implicit val config: Config[ServiceConfig] =
+-    (HostPort.config ++ Config.int("timeout")).map {
++    (HostPort.config.nested("hostport") ++ Config.int("timeout")).map {
+      case (a, b) => ServiceConfig(a, b)
+    }
+}
+```
+
+Now, if we run our application, it tries to read corresponding values from environment variables (`HOSTPORT_HOST`, `HOSTPORT_PORT` and `TIMEOUT`) and, if not found it tries to read from system properties (`hostport.host`, `hostport.port` and `timeout`).
+
+## Built-in Config Providers
+
+ZIO has some built-in config providers:
+
+- `ConfigProvider.defaultProvider` - reads configuration from environment variables and if not found, from system properties
+- `ConfigProvider.envProvider` - reads configuration from environment variables
+- `ConfigProvider.propsProvider` - reads configuration from system properties
+- `ConfigProvider.consoleProvider` - reads configuration from interactive console prompts
+
+Other than these built-in providers, we can also use third-party providers in ZIO ecosystem libraries, such as ZIO Config which provides a rich set of backends for reading configuration from different sources such as HOCON, JSON, YAML, etc.
+
+## Custom Config Provider
+
+We can also define our own custom config providers.
+
+The default config provider is used by default, but we can also override it by using `Runtime#setConfigProvider`.
+
+In the following example, we set the default config provider to `consoleProvider` which reads configuration from the console:
 
 ```scala
 import zio._
 
-trait Foo {
-  def foo(input: String): Task[Unit]
-}
+object MainAppScoped extends ZIOAppDefault {
+  override val bootstrap: ZLayer[Any, Nothing, Unit] =
+    Runtime.setConfigProvider(ConfigProvider.consoleProvider)
 
-object Foo {
-  // Accessor Method
-  def foo(input: String): ZIO[Foo, Throwable, Unit] =
-    ZIO.serviceWithZIO(_.foo(input))
+  def run =
+    for {
+      host <- ZIO.config(Config.string("host"))
+      port <- ZIO.config(Config.int("port"))
+      _ <- Console.printLine(s"Application started: http://$host:$port")
+    } yield ()
 }
 ```
 
-## 2. ZEnvironment
+:::note
+The console provider is stored inside a [`FiberRef`](../state-management/fiberref.md), so we can override it in a scoped manner. This is useful for changing the config provider for a specific part of the application.
+:::
 
-`ZEnvironment` is a built-in type-level map for maintaining the environment of a `ZIO` data type. We don't typically use this data type directly. It's okay to skip learning it at the moment. We have a [separate article](zenvironment.md) about this data type.
+## Testing Services
 
-## 3. ZLayer
+When testing services, we sometimes need to provide some configuration to them. So we should be able to mock any backend that we use for reading configuration data.
 
-`ZLayer[-RIn, +E, +ROut]` is a recipe to build an environment of type `ROut`, starting from a value `RIn`, and possibly producing an error `E` during creation.
+In order to do that, we can use the `ConfigProvider.fromMap` constructor, which takes a map of configuration data and returns a config provider that reads configuration from that map. Then we can pass that to the `Runtime.setConfigProvider`, which returns a `ZLayer` that we can use to override the default config provider for our test specs using `Spec#provideLayer` operator:
+
+```scala
+import zio._
+import zio.test._
+
+object MyServiceTest extends ZIOSpecDefault {
+
+  val mockConfigProvider: ZLayer[Any, Nothing, Unit] =
+    Runtime.setConfigProvider(ConfigProvider.fromMap(Map("timeout" -> "5s")))
+
+  // This service reads configuration data (host and port) inside its implementation
+  def myService: ZIO[Any, Config.Error, Double] = ???
+
+  override def spec = {
+    val expected: Double = ??? // expected value
+    test("test myService") {
+      for {
+        result <- myService
+      } yield assertTrue(result == expected)
+    }
+  }.provideLayer(mockConfigProvider)
+  
+}
+```

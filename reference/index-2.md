@@ -1,257 +1,105 @@
-# Introduction to Configuration in ZIO
+# Introduction to Concurrent Programming in ZIO
 
-> Guide to ZIO's unified configuration system: describe configs declaratively and load them via ConfigProvider.
+> Lock-free, composable, non-blocking concurrency model in ZIO for safe multi-fiber coordination using atomic primitives like Ref and Promise.
 
-Configuration is a core concern for any cloud-native application. So ZIO ships with built-in support for configuration by providing a front-end for configuration providers as well as metrics and logging.
+## Overview
 
-So, ZIO provides a unified way to configure our applications, while still enabling customizability, flexibility, and significant integrations with configuration backends via ecosystem projects, most notably [ZIO Config](https://zio.dev/zio-config).
+Most of the time in concurrent programming we have a single state that we need to read and update concurrently. When we have multiple fibers reading or writing to the same memory location we encounter race conditions. The main goal in every concurrent program is to have a consistent view of states among all threads.
 
-This configuration front-end allows ecosystem libraries and applications to declaratively describe their configuration needs and delegates the heavy lifting to a ConfigProvider, which may be supplied by third-party libraries such as ZIO Config.
+There are two major concurrency models which try to solve this problem:
 
-The ZIO Core ships with a simple default config provider, which reads configuration data from environment variables and if not found, from system properties. This can be used for development purposes or to bootstrap applications toward more sophisticated config providers.
+1. **Shared State** — In this model, all threads communicate with each other by sharing the same memory location.
 
-## Getting Started
+2. **Message Passing (Distributed State)** — This model provides primitives for sending and receiving messages, and the state is distributed. Each thread of execution has its own state. 
 
-To make our application configurable, we should know about three essential elements:
+The _Shared State_ model has two main solutions:
 
-1. **Config Description**— To describe configuration data of type `A`, we should create an instance of `Config[A]`. If the configuration data is simple (such as `string`, `string`, `boolean`), we can use built-in configs inside companion object of `Config` data type. By combining primitive configs, we can model custom data types such as `HostPort`.
+1. **Lock-based** — In the locking model, the general primitives for synchronization are _locks_ that control access to critical sections. When a thread wants to modify the critical section, it acquires the lock and says _I'm the only thread that is allowed to modify the state right now_, and after its work finished it unlocks the critical section and says _I'm done, any other thread can modify this memory section_.
 
-2. **Config Front-end**— By using `ZIO.config` we can load configuration data described by `Config`. It takes a `Config[A]` instance or expect implicit `Config[A]` and loads the config using the current `ConfigProvider`.
+2. **Non-blocking** — Non-blocking algorithms usually use hardware-intrinsic atomic operations like `compare-and-swap` (CAS), without using any locks. They read a value, compute a new one, and write it with CAS only if nobody changed it in between; otherwise they read again and retry.
 
-3. **Config Backend**— `ConfigProvider` is the underlying engine that `ZIO.config` uses to load configs. ZIO has a default config provider inside its default services. The default config provider reads configuration data from environment variables and if not found, from system properties. To change the default config provider, we can use `Runtime.setConfigProvider` layer to configure the ZIO runtime to use a custom config provider.
+## Implications of Locking Mechanism
 
-:::note
-By introducing built-in config front-end in ZIO Core, the old way of reading configuration data using [`ZLayer`](../contextual/zlayer.md) is deprecated, and we don't recommend using layers for configuration anymore.
-:::
+There are several drawbacks with lock-based concurrency:
 
-## Primitive Configs
+1. Incorrect use of locks can lead to deadlocks. We need to care about the locking orders. If we don't place the locks in the right order, we may encounter a deadlock situation.
 
-ZIO provides a set of primitive configs for the most common types like `int`, `long`, `string`, `boolean`, `double`, etc. All of these configs are available inside the `Config` object.
+2. Identifying the critical section of code that is vulnerable to race conditions is overwhelming. We should always care about them and remember to lock everywhere it's required.
 
-Let's start with a simple example of how to read configuration from environment variables and system properties:
+3. It makes our software design very sophisticated to become scalable and reliable. It doesn't scale with program size and complexity.
+
+4. To prevent missing the releasing of the acquired locks, we should always care about exceptions and error handling inside locking sections. 
+
+5. The locking mechanism violates the encapsulation property of the pieces of our programs. So systems that are built on a locking mechanism are difficult to compose without knowing about their internals.
+
+## Lock-free Concurrency Model
+
+As the lock-oriented programming does not compose and has lots of drawbacks, ZIO uses a _lock-free concurrency model_ which is a variation of non-blocking algorithms. The magic behind all of ZIO concurrency primitives is that they use the CAS (_compare-and-set_) operation. 
+
+Let's see how the `modify` function of `Ref` is implemented without any locking mechanism:
 
 ```scala
-import zio._
-
-object MainApp extends ZIOAppDefault {
-  def run = {
-    for {
-      host <- ZIO.config(Config.string("host"))
-      port <- ZIO.config(Config.int("port"))
-      _    <- Console.printLine(s"Application started: $host:$port")
-    } yield ()
+case class Ref[A](value: AtomicReference[A]) { self =>
+  def modify[B](f: A => (B, A)): UIO[B] = ZIO.succeed {
+    var loop = true
+    var b: B = null.asInstanceOf[B]
+    while (loop) {
+      val current = value.get
+      val tuple   = f(current)
+      b = tuple._1
+      loop = !value.compareAndSet(current, tuple._2)
+    }
+    b
   }
 }
 ```
 
-:::note
-Use `ZIO.config(config: A)` overload for primitive data types instead of `ZIO.config[A]` to avoid potential implicit conflicts.
-:::
+The idea behind the `modify` is that a variable is only updated if it still has the same value as the time we had read the value from the original memory location. If the value has changed, it retries in the while loop until it succeeds. 
 
-If we run this application we will get the following output:
+## Advantage of Using ZIO Concurrency
 
-```bash
-timestamp=2023-02-14T09:45:27.074151Z level=ERROR thread=#zio-fiber-0 message="" cause="Exception in thread "zio-fiber-4" zio.Config$Error$Or: ((Missing data at host: Expected HOST to be set in the environment) or (Missing data at host: Expected host to be set in properties))
-```
+Let's point out the key properties of the ZIO concurrency model:
 
-This is because we have not provided any configuration. Let's try to run it with the following environment variables:
-
-```bash
-HOST=localhost PORT=8080 sbt "runMain MainApp"
-```
-
-Now we get the following output:
-
-```bash
-Application started: localhost:8080
-```
-
-We can also run it by setting system properties:
-
-```bash
-sbt -Dhost=localhost -Dport=8080 "runMain MainApp"
-```
-
-## Custom Configs
-
-Other than primitive types, we can also define a configuration for custom types. To do so, we need to use primitive configs and combine them together using `Config` operators (`++`, `||`, `map`, etc) and constructors (`listOf`, `chunkOf`, `setOf`, `vectorOf`, `table`, etc).
-
-### Example 1
-
-Let's say we have the `HostPort` data type, which consists of two fields: `host` and `port`:
-
-```scala
-case class HostPort(host: String, port: Int)
-```
-
-We can define implicit config for this data type by combining primitive `string` and `int` configs:
-
-```scala
-import zio._
-
-object HostPort {
-  implicit val config: Config[HostPort] =
-    (Config.string("host") ++ Config.int("port")).map { case (host, port) =>
-      HostPort(host, port)
-    }
-}
-```
+1. **Composable** — Due to the use of the lock-free concurrency model, ZIO brings us composable concurrency primitives and lots of great combinators in a declarative style.
 
 :::note
-The best practice is to put the implicit `Config` value in the companion object of the configuration data type and call it `config`.
+`Ref` and `Promise` and subsequently all other ZIO concurrency primitives that are on top of these two basic primitives **are not _transactionally_ composable**.
+
+We cannot do transactional changes across two or more of such concurrency primitives. They are susceptible to race conditions and deadlocks. **So don't use them if you need to perform an atomic operation on top of a composed sequence of multiple state-changing operations. In such a case use [`STM`](../stm/index.md) instead**. 
 :::
 
-If we use this customized config in our application, it tries to read corresponding values from environment variables (`HOST` and `PORT`) and system properties (`host` and `port`):
+2. **Non-blocking** — All of the ZIO primitives are a hundred percent asynchronous and nonblocking.
 
-```scala
-for {
-  config <- ZIO.config[HostPort]
-  _      <- Console.printLine(s"Application started: $config")
-} yield ()
-```
+3. **Resource Safety** — ZIO concurrency model comes with strong guarantees of resource safety. If any interruption occurs in between concurrent operations, it won't leak any resource. So it allows us to write compositional operators like timeout and racing without worrying about any leaks.
 
-### Example 2
+## Concurrency Primitives
 
-Now let's assume we want to have multiple `HostPort` configurations. We can define a config for a list of `HostPort` like bellow using the `listOf` constructor:
+Let's take a quick look at ZIO concurrency primitives, what they are and why they exist.
 
-```scala
-case class HostPorts(hostPorts: List[HostPort])
+### Basic Operations
 
-object HostPorts {
-  implicit val config: Config[HostPorts] =
-    Config.listOf(HostPort.config).map(HostPorts(_))
-}
-```
+`Ref` and `Promise` are the two simple concurrency primitives which provide an orthogonal basis for building concurrency structures. They are assembly language of other concurrent data structures:
 
-Then we can use this config in our application:
+- **[Ref](ref.md)** — `Ref` and all its variant like [`Ref.Synchronized`](refsynchronized.md) are building blocks for writing concurrent stateful applications. Anytime we need to share information between multiple fibers, and those fibers have to update the same information, they need to communicate through something that provides the guarantee of atomicity. So all of these `Ref` primitives are atomic and thread-safe. They provide us a reliable foundation for synchronizing concurrent programs.
 
-```scala
-for {
-  config <- ZIO.config[HostPorts]
-  _      <- Console.printLine(s"Application started with:")
-  _      <- ZIO.foreachDiscard(config.hostPorts)(e => Console.printLine(s"  - http://${e.host}:${e.port}"))
-} yield ()
-```
+- **[Promise](promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
 
-With the default config provider, we can run the application with the following environment variables:
+`Semaphore` and `Ref.Synchronized` are built from these two primitives. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
 
-```bash
-HOST=host1,host2,host3 PORT=8080,8081,8082 sbt "runMain MainApp"
-```
+### Others
 
-The output will be:
+- **[Semaphore](semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption. `Semaphore` is a generalization of a mutex. It has a certain number of permits, which can be held and released concurrently by different parties. Attempts to acquire more permits than available result in the acquiring fiber being suspended until the specified number of permits become available.
 
-```bash
-Application started with:
-  - http://host1:8081
-  - http://host2:8082
-  - http://host3:8083
-```
+- **[Queue](queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
 
-## Top-level and Nested Configs
+- **[Hub](hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
 
-So far we have seen how to define configuration in a top-level manner, whether it is a primitive or a custom type. But we can also define a nested configuration.
+### Other Concurrency Tools
 
-Assume we have a `SerivceConfig` data type that consists of two fields: `hostPort` and `timeout`:
+The primitives above are one part of ZIO's concurrency toolkit. The other parts have their own pages:
 
-```scala
-case class ServiceConfig(hostPort: HostPort, timeout: Int)
-```
-
-Let's define a config for this type in its companion object:
-
-```scala
-import zio._
-
-object ServiceConfig {
-  implicit val config: Config[ServiceConfig] =
-    (HostPort.config ++ Config.int("timeout")).map {
-      case (a, b) => ServiceConfig(a, b)
-    }
-}
-```
-
-If we use this customized config in our application, it tries to read corresponding values from environment variables (`HOST`, `PORT`, and `TIMEOUT`) and, if not found from system properties (`host`, `port`, and `timeout`).
-
-But in most circumstances, we don't want to read all the configurations from the top-level namespace. Instead, we want to nest them under a common namespace. In this case, we want to read both `HOST` and `PORT` from the `HOSTPORT` namespace, and `TIMEOUT` from the root namespace. In order to do that, we can use the `nested` combinator:
-
-```diff
-object ServiceConfig {
-  implicit val config: Config[ServiceConfig] =
--    (HostPort.config ++ Config.int("timeout")).map {
-+    (HostPort.config.nested("hostport") ++ Config.int("timeout")).map {
-      case (a, b) => ServiceConfig(a, b)
-    }
-}
-```
-
-Now, if we run our application, it tries to read corresponding values from environment variables (`HOSTPORT_HOST`, `HOSTPORT_PORT` and `TIMEOUT`) and, if not found it tries to read from system properties (`hostport.host`, `hostport.port` and `timeout`).
-
-## Built-in Config Providers
-
-ZIO has some built-in config providers:
-
-- `ConfigProvider.defaultProvider` - reads configuration from environment variables and if not found, from system properties
-- `ConfigProvider.envProvider` - reads configuration from environment variables
-- `ConfigProvider.propsProvider` - reads configuration from system properties
-- `ConfigProvider.consoleProvider` - reads configuration from interactive console prompts
-
-Other than these built-in providers, we can also use third-party providers in ZIO ecosystem libraries, such as ZIO Config which provides a rich set of backends for reading configuration from different sources such as HOCON, JSON, YAML, etc.
-
-## Custom Config Provider
-
-We can also define our own custom config providers.
-
-The default config provider is used by default, but we can also override it by using `Runtime#setConfigProvider`.
-
-In the following example, we set the default config provider to `consoleProvider` which reads configuration from the console:
-
-```scala
-import zio._
-
-object MainAppScoped extends ZIOAppDefault {
-  override val bootstrap: ZLayer[Any, Nothing, Unit] =
-    Runtime.setConfigProvider(ConfigProvider.consoleProvider)
-
-  def run =
-    for {
-      host <- ZIO.config(Config.string("host"))
-      port <- ZIO.config(Config.int("port"))
-      _ <- Console.printLine(s"Application started: http://$host:$port")
-    } yield ()
-}
-```
-
-:::note
-The console provider is stored inside a [`FiberRef`](../state-management/fiberref.md), so we can override it in a scoped manner. This is useful for changing the config provider for a specific part of the application.
-:::
-
-## Testing Services
-
-When testing services, we sometimes need to provide some configuration to them. So we should be able to mock any backend that we use for reading configuration data.
-
-In order to do that, we can use the `ConfigProvider.fromMap` constructor, which takes a map of configuration data and returns a config provider that reads configuration from that map. Then we can pass that to the `Runtime.setConfigProvider`, which returns a `ZLayer` that we can use to override the default config provider for our test specs using `Spec#provideLayer` operator:
-
-```scala
-import zio._
-import zio.test._
-
-object MyServiceTest extends ZIOSpecDefault {
-
-  val mockConfigProvider: ZLayer[Any, Nothing, Unit] =
-    Runtime.setConfigProvider(ConfigProvider.fromMap(Map("timeout" -> "5s")))
-
-  // This service reads configuration data (host and port) inside its implementation
-  def myService: ZIO[Any, Config.Error, Double] = ???
-
-  override def spec = {
-    val expected: Double = ??? // expected value
-    test("test myService") {
-      for {
-        result <- myService
-      } yield assertTrue(result == expected)
-    }
-  }.provideLayer(mockConfigProvider)
-  
-}
-```
+- **[Fibers](../fiber/index.md)** — the lightweight threads that all of these primitives coordinate.
+- **[Synchronization](../sync/index.md)** — higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `ConcurrentMap` and `ConcurrentSet`.
+- **[STM](../stm/index.md)** — transactional versions of these primitives (`TRef`, `TPromise`, `TQueue`, `THub`, `TSemaphore`) for changes across several of them in one atomic step.
+- **[FiberRef](../state-management/fiberref.md)** — a reference whose value is local to each fiber.
+- **[ScopedRef](../resource/scopedref.md)** — a reference to a resource that is released when the value is replaced.

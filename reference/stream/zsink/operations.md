@@ -22,6 +22,8 @@ val sum: ZIO[Any, Nothing, Int] =
 // Output: 15
 ```
 
+`ZSink#contramapChunks` does the same for whole input chunks: it takes a function of type `Chunk[In1] => Chunk[In]`. It is how a sink of bytes, such as `ZSink.fromPath`, is turned into a sink of strings in [Creating Sinks](creating-sinks.md).
+
 ## dimap
 
 A `dimap` is an extended `contramap` that additionally transforms sink's output:
@@ -55,3 +57,43 @@ ZStream(1, -2, 0, 1, 3, -3, 4, 2, 0, 1, -3, 1, 1, 6)
   )
 // Output: Chunk(Chunk(1,1,3),Chunk(4,2,1),Chunk(1,1,6),Chunk())
 ```
+
+## Mapping the Result
+
+`ZSink#map` transforms the result of a sink, `ZSink#mapZIO` transforms it with an effect, and `ZSink#mapError` transforms its error. To describe the number of elements a stream has:
+
+```scala
+import zio._
+import zio.stream._
+
+val described: ZIO[Any, Nothing, String] =
+  ZStream(1, 2, 3).run(ZSink.count.map(n => s"$n elements"))
+// Result: "3 elements"
+```
+
+## Sequencing Sinks
+
+`ZSink#zip` runs two sinks one after the other: the first sink runs until it completes, then the second one runs on the rest of the input, starting with the first sink's [leftovers](leftovers.md). The results are combined in a tuple. `ZSink#zipWith` combines them with a function instead, and `ZSink#flatMap` chooses the second sink from the result of the first. To read the first element and then collect the remaining ones:
+
+```scala
+import zio._
+import zio.stream._
+
+val headAndRest: ZSink[Any, Nothing, Int, Int, (Option[Int], Chunk[Int])] =
+  ZSink.head[Int].zip(ZSink.collectAll[Int])
+
+val split: ZIO[Any, Nothing, (Option[Int], Chunk[Int])] =
+  ZStream(1, 2, 3, 4).run(headAndRest)
+// Result: (Some(1), Chunk(2, 3, 4))
+```
+
+To run two sinks on the same input at the same time, use `ZSink#zipPar` (see [Parallel Operators](concurrency-and-parallelism.md)).
+
+## Other Operations
+
+A few more operations change how a sink runs:
+
+- `ZSink#orElse` switches to another sink when this one fails with a typed error. The input that the failed sink already consumed is not fed to the other sink.
+- `ZSink#collectAll` runs the sink repeatedly and collects its results into a `Chunk`.
+- `ZSink#timed` adds the time the sink took to its result, as a `(Z, Duration)` tuple.
+- `ZSink#summarized` runs an effect when the sink starts and again when it completes, and adds a value computed from the two to the result.

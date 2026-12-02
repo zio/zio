@@ -7,7 +7,8 @@ Assertions are used to make sure that the assumptions on computations are exactl
 An `Assertion[A]` is a statement that can be used to assert the predicate of type `A => Boolean`. It is a piece of code that checks whether a value of type `A` satisfies some condition. If the condition is satisfied, the assertion passes; otherwise, it fails. We can think of the `Assertion[A]` as a function from `A` to `Boolean`:
 
 ```scala
-case class Assertion[-A](arrow: TestArrow[A, Boolean]) {
+// Simplified: the implicit `sourceLocation` parameters are omitted.
+final case class Assertion[-A](arrow: TestArrow[A, Boolean]) {
   def test(value: A): Boolean = ???
   def run(value: => A): TestResult = ???
 }
@@ -20,7 +21,7 @@ import zio.test._
 import zio.test.Assertion
 
 def sut = 40 + 2
-val assertion: Assertion[Int] = Assertion.equalTo[Int, Int](42)
+val assertion: Assertion[Int] = Assertion.equalTo(42)
 assertion.test(sut) // true
 ```
 
@@ -35,7 +36,7 @@ val assertion: Assertion[Int] = Assertion(TestArrow.fromFunction(_ == 42))
 assertion.test(sut) // true
 ```
 
-Please note that the `TestArrow` is the fundamental building block of assertions specially the complex ones. Usually, as the end user, we do not require interacting with `TestArrow` directly. But it is good to know that it is there and how it works. We will see more about `TestArrow` in the next sections.
+Please note that the `TestArrow` is the fundamental building block of assertions specially the complex ones. Usually, as the end user, we do not require interacting with `TestArrow` directly. But it is good to know that it is there and how it works. We will see more about `TestArrow` in the note at the end of the [Composable Nested Assertions](#composable-nested-assertions) section.
 :::
 
 ## Built-in Assertions
@@ -64,6 +65,21 @@ import zio._
 val result: TestResult = assertion.run(10)
 ```
 
+An `Assertion` has a few more methods that are useful when composing and debugging assertions:
+
+- `negate` negates an assertion. It is the same as the `!` operator.
+- `label` (or its alias `??`) attaches a message to an assertion. The message is part of the failure report, and it does not change whether the assertion passes.
+- `render` returns a description of the assertion, built from the names and arguments of the assertions that were combined. The label does not appear in it.
+
+```scala
+val notEqualTo10: Assertion[Int] = equalTo10.negate // the same as !equalTo10
+val positive: Assertion[Int]     = greaterThanZero.label("the value must be positive")
+val positive2: Assertion[Int]    = greaterThanZero ?? "the value must be positive"
+
+println(assertion.render)
+// ((isPositive && isLessThan(5)) || not(equalTo(10)))
+```
+
 ## Composable Nested Assertions
 
 Besides the logical operators, we can also combine assertions like the following to have assertions on more complex types like `Option[Int]`:
@@ -82,7 +98,7 @@ We can also combine assertions on more complex types like `Either[Int, Option[In
 
 ```scala
 import zio.test._
-import zio.test.Assertion.{isRight, isSome, equalTo, hasField}
+import zio.test.Assertion.{isRight, isSome, equalTo}
 
 test("either value is right(Some(5))") {
   assert(Right(Some(1 + 4)))(isRight(isSome(equalTo(5))))
@@ -130,3 +146,48 @@ One of the benefits of reification of assertions into "arrows" is that we can wr
 We have two types of methods for writing test assertions:
 1. **[Classic Assertions](classic-assertions.md)**— This one is the classic way of asserting ordinary values (`assert`) and ZIO effects (`assertZIO`) without using macros.
 2. **[Smart Assertions](smart-assertions.md)**— This is a unified syntax for asserting both ordinary values and ZIO effects using the `assertTrue` macro.
+
+## Assertions That Always Succeed or Fail
+
+Sometimes a test has no value to check: it only needs to prove that the code reached a certain point, or that it never did. ZIO Test has three methods for these cases:
+
+- `assertCompletes` is a `TestResult` that always succeeds. We use it as the result of a test that passes when the code before it finishes without a failure.
+- `assertCompletesZIO` is the effectful version: a `UIO[TestResult]` that succeeds with a successful result.
+- `assertNever(message)` is a `TestResult` that always fails, and the failure report shows the given message. We use it in a branch that the test should never reach.
+
+```scala
+import zio.{Ref, ZIO}
+import zio.test._
+
+test("the program runs to the end") {
+  for {
+    ref <- Ref.make(0)
+    _   <- ref.update(_ + 1)
+  } yield assertCompletes
+}
+
+test("the effect completes") {
+  ZIO.logInfo("done") *> assertCompletesZIO
+}
+
+test("the second case is never reached") {
+  ZIO.succeed(42).flatMap {
+    case 42    => assertCompletesZIO
+    case other => ZIO.succeed(assertNever(s"unexpected value $other"))
+  }
+}
+```
+
+If the second test took the last branch, the report would show the message that we passed to `assertNever`. For example, with `ZIO.succeed(7)` instead of `ZIO.succeed(42)`, the report reads:
+
+```bash
++ never
+  - the second case is never reached
+    ✗ true was not equal to false
+    unexpected value 7
+    <CODE>
+    input = true
+    at NeverSpec.scala:26
+```
+
+The output comes from a spec named `NeverSpec` with a suite named `never`.

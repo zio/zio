@@ -34,18 +34,16 @@ object MainApp extends ZIOAppDefault {
 If we run this effect, ZIO runtime will print the stack trace that belongs to this defect. So, here is the output:
 
 ```scala
-timestamp=2022-02-16T13:02:44.057191215Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.ArithmeticException: divide by zero
+timestamp=2026-12-01T17:41:29.991234824Z level=ERROR thread=#zio-fiber-275885258 message="" cause="java.lang.ArithmeticException: divide by zero
 	at MainApp$.$anonfun$run$1(MainApp.scala:4)
-	at zio.ZIO$.$anonfun$die$1(ZIO.scala:3384)
-	at zio.internal.FiberContext.runUntil(FiberContext.scala:255)
-	at zio.internal.FiberContext.run(FiberContext.scala:115)
-	at zio.internal.ZScheduler$$anon$1.run(ZScheduler.scala:151)
-	at <empty>.MainApp.run(MainApp.scala:4)"
+	...
+	at <empty>.MainApp.run(MainApp.scala:4)
+"
 ```
 
 The `ZIO.die` constructor is used to manually describe a dying effect because of a defect inside the code.
 
-For example, assume we want to write a `divide` function that takes two numbers and divides the first number by the second. We know that the `divide` function is not defined for zero dominators. Therefore, we should signal an error if division by zero occurs.
+For example, assume we want to write a `divide` function that takes two numbers and divides the first number by the second. We know that the `divide` function is not defined for zero denominators. Therefore, we should signal an error if division by zero occurs.
 
 We have two choices to implement this function using the ZIO effect:
 
@@ -85,7 +83,7 @@ def divide(a: Int, b: Int): ZIO[Any, Nothing,             Int]   // using ZIO.di
 
 We use the first method when we are handling errors as we expect them, and thus we know how to handle them. In contrast, the second method is used when we aren't expecting those errors in our domain, and we don't know how to handle them. Therefore, we use the _let it crash_ philosophy.
 
-In the second approach, we can see that the `divide` function indicates that it cannot fail because it's error channel is `Nothing`. However, it doesn't mean that this function hasn't any defects. ZIO defects are not typed, so they cannot be seen in type parameters.
+In the second approach, we can see that the `divide` function indicates that it cannot fail because its error channel is `Nothing`. However, it doesn't mean that this function hasn't any defects. ZIO defects are not typed, so they cannot be seen in type parameters.
 
 Note that to create an effect that will die, we shouldn't throw an exception inside the `ZIO.die` constructor, although it works. Instead, the idiomatic way of creating a dying effect is to provide a `Throwable` value into the `ZIO.die` constructor:
 
@@ -115,14 +113,16 @@ def divide(a: Int, b: Int): ZIO[Any, Nothing, Int] =
   ZIO.succeed(a / b)
 ```
 
-Another important note is that if we `map`/`flatMap` a ZIO effect and then accidentally throw an exception inside the map operation, that exception will be translated to a ZIO defect:
+Another important note is that if we `map`/`flatMap` a ZIO effect and then accidentally throw an exception inside the map operation, that exception will be translated to a ZIO defect, even when the effect was created with `ZIO.attempt`:
 
 ```scala
 import zio._
 
-val defect4 = ZIO.succeed(???).map(_ => throw new Exception("Boom!"))
-val defect5 = ZIO.attempt(???).map(_ => throw new Exception("Boom!"))
+val defect4 = ZIO.succeed(1).map(_ => throw new Exception("Boom!"))
+val defect5 = ZIO.attempt(1).map(_ => throw new Exception("Boom!"))
 ```
+
+`ZIO.attempt` turns only the exceptions thrown by its own argument into typed failures; an exception thrown later inside `map` is still a defect.
 
 ## See Also
 

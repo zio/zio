@@ -44,13 +44,13 @@ object ZLogger {
 
 ## Motivation
 
-ZIO's standard logging calls — `ZIO.log`, `ZIO.logWarning`, `ZIO.logError`, and their siblings — do not hard-code a destination. Instead, the runtime consults `FiberRef.currentLoggers`, a `Set[ZLogger[String, Any]]` propagated through each fiber's context. Every time a fiber logs, the runtime invokes each logger in that set, passing the full event structure, and discards the return value.
+ZIO's standard logging calls — `ZIO.log`, `ZIO.logWarning`, `ZIO.logError`, and their siblings — do not hard-code a destination. Instead, the runtime keeps the current loggers, a `Set[ZLogger[String, Any]]`, in an internal fiber-local value that each forked fiber inherits from its parent. Every time a fiber logs, the runtime invokes each logger in that set, passing the full event structure, and discards the return value. We read the set with `ZIO.loggers` and change it with `ZIO.withLogger`, `ZIO.withLoggerScoped`, `Runtime.addLogger` and `Runtime.removeDefaultLoggers`.
 
 This design means we can install, replace, or compose loggers at layer construction time without touching call sites. A single `ZIO.log("request started")` can simultaneously write to the console, ship to a structured JSON endpoint, and accumulate entries in an in-memory buffer for test assertions — by composing three loggers and installing the combined value via `Runtime.addLogger`.
 
 ## Quick Showcase
 
-The following block demonstrates the four core ideas: building a custom logger with `ZLogger.simple`, adapting its input type with `ZLogger#contramap`, filtering by level with `ZLogger#filterLogLevel`, and exercising a logger's formatting in isolation with `ZLogger#test`:
+The following block demonstrates the five core ideas: building a custom logger with `ZLogger.simple`, adapting its input type with `ZLogger#contramap`, filtering by level with `ZLogger#filterLogLevel`, exercising a logger's formatting in isolation with `ZLogger#test`, and combining two loggers with `ZLogger#++`:
 
 ```scala
 import zio._
@@ -58,25 +58,25 @@ import zio._
 // 1. Build a minimal logger from a pure function
 val msgLogger: ZLogger[String, Unit] =
   ZLogger.simple[String, Unit](msg => println(s"LOG: $msg"))
-// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@2ed3ffd4
+// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@656d0662
 
 // 2. Adapt it to accept integers as messages
 val intLogger: ZLogger[Int, Unit] =
   msgLogger.contramap[Int](_.toString)
-// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@5a781442
+// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@26a181ad
 
 // 3. Filter so only Warning and above produce output
 val warnLogger: ZLogger[String, Option[Unit]] =
   msgLogger.filterLogLevel(_ >= LogLevel.Warning)
-// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@3d4b253e
+// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@2964657f
 
 // 4. Test the formatted output of ZLogger.default without a running fiber
 val sampleLine: String = ZLogger.default.test("something happened")
-// sampleLine: String = "timestamp=2026-11-30T20:00:19.460473753Z level=INFO thread=#zio-fiber- message=\"something happened\""
+// sampleLine: String = "timestamp=2026-12-02T15:08:19.691319695Z level=INFO thread=#zio-fiber- message=\"something happened\""
 
 // 5. Fan both loggers together; Zippable[String, Unit].Out = String
 val combined: ZLogger[String, String] = ZLogger.default ++ msgLogger
-// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@d044d0f
+// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@1ad89d2f
 ```
 
 ## Construction / Creating Instances
@@ -141,7 +141,7 @@ We can use `ZLogger.default` to inspect what the ZIO runtime actually emits befo
 import zio._
 
 val formatted: String = ZLogger.default.test("order placed")
-// e.g.: timestamp=2026-07-15T12:00:00Z level=INFO thread=#0 message="order placed"
+// e.g.: timestamp=2026-07-15T12:00:00Z level=INFO thread=#zio-fiber- message="order placed"
 ```
 
 `ZLogger.none` is useful when we need to silence one branch in a fan-out pipeline. For example:
@@ -383,7 +383,7 @@ import zio._
 
 // Produce a formatted line without a live fiber
 val line: String = ZLogger.default.test("hello world")
-// e.g. timestamp=2026-07-15T12:00:00Z level=INFO thread=#0 message="hello world"
+// e.g. timestamp=2026-07-15T12:00:00Z level=INFO thread=#zio-fiber- message="hello world"
 
 // Assert the formatter includes the expected keys
 assert(line.contains("message=\"hello world\""))
@@ -407,14 +407,14 @@ ZLogger[-Message, +Output]
 
 Unlike a production logger, `ZTestLogger` writes to no external destination. It accumulates every log event in an internal `AtomicReference[Chunk[LogEntry]]` and exposes the captured entries as a `Chunk`. This allows precise assertions about which messages were logged, at which level, and with which spans or annotations.
 
-The `ZTestLogger` companion provides two values. `ZTestLogger.default` is a `ZLayer[Any, Nothing, Unit]` that installs an in-memory `ZTestLogger` for the duration of a scope. `ZTestLogger.logOutput` is a `UIO[Chunk[ZTestLogger.LogEntry]]` that locates the first `ZTestLogger` in `FiberRef.currentLoggers` and returns its captured entries. When running inside `ZIOSpecDefault`, the test executor installs `ZTestLogger.default` automatically, so `ZTestLogger.logOutput` is available in any test body without an explicit `provide`:
+The `ZTestLogger` companion provides two values. `ZTestLogger.default` is a `ZLayer[Any, Nothing, Unit]` that installs an in-memory `ZTestLogger` for the duration of a scope. `ZTestLogger.logOutput` is a `UIO[Chunk[ZTestLogger.LogEntry]]` that finds a `ZTestLogger` among the current loggers (the set `ZIO.loggers` returns) and returns its captured entries, oldest first. It dies when no `ZTestLogger` is installed. ZIO Test adds a new `ZTestLogger` around each test it runs, so `ZTestLogger.logOutput` is available in any test body without an explicit `provide`, and it returns the entries of the current test only:
 
 ```scala
 import zio._
 import zio.test.ZTestLogger
 
-// Demonstrate ZTestLogger usage as a plain ZIO effect (in real tests this runs inside a ZIOSpecDefault body
-// where ZTestLogger.default is installed automatically by the test executor)
+// Demonstrate ZTestLogger usage as a plain ZIO effect (in real tests this runs inside a test body,
+// where ZIO Test has already added a ZTestLogger for that test)
 val logDebugProgram: ZIO[Any, Nothing, Unit] = for {
   _      <- ZIO.logDebug("It's alive!")
   output <- ZTestLogger.logOutput
@@ -454,7 +454,7 @@ The following tables contrast `ZLogger` with similar logging abstractions from t
 
 | Aspect              | `ZLogger`                                                                          | `java.util.logging.Logger` / SLF4J `Logger`                                |
 |---------------------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| Registration        | Stored in `FiberRef.currentLoggers`; scoped to a fiber hierarchy, restored on exit | Registered in a global, process-wide registry via `LogManager` or SLF4J   |
+| Registration        | Kept per fiber (`ZIO.loggers`); scoped to a fiber hierarchy, restored on exit      | Registered in a global, process-wide registry via `LogManager` or SLF4J   |
 | Mutation            | Replaced by providing a new `ZLayer`; previous value is restored when scope closes | Mutated globally via `LogManager.getLogger` or provider configuration      |
 | Composition         | First-class combinators: `++`, `map`, `contramap`, `filterLogLevel`                | Appender/handler chaining at framework-configuration level                 |
 | Effect in log call  | `apply` is synchronous and effect-free                                             | Log calls are synchronous but may schedule asynchronous appenders           |
@@ -474,7 +474,7 @@ The following tables contrast `ZLogger` with similar logging abstractions from t
 | Aspect             | `ZLogger`                                                              | Odin `Logger[F]`                                                       |
 |--------------------|------------------------------------------------------------------------|------------------------------------------------------------------------|
 | Log call result    | `Output` — a plain value, not wrapped in an effect type               | `F[Unit]` — each call returns an effect that must be flatMapped        |
-| Context passing    | Via `FiberRef.currentLoggers`, automatically propagated to child fibers | Via `IOLocal`, `Kleisli`, or an implicit `LoggingContext`              |
+| Context passing    | Per-fiber logger set, automatically propagated to child fibers          | Via `IOLocal`, `Kleisli`, or an implicit `LoggingContext`              |
 | Composition        | `++`, `map`, `contramap` at value level; no effect threading           | `mapK`, effect-level `flatMap` chains                                  |
 | Testability        | `ZLogger#test` for pure formatting; `ZTestLogger` for integration tests | Mutable `ListLogger[F]` or similar in-memory implementations          |
 
@@ -484,7 +484,7 @@ The following sections cover patterns for customizing and extending ZIO's loggin
 
 ### Building the default logging pipeline
 
-The JVM platform wires its default console logger as a chain of three operations applied to `ZLogger.default`. Knowing the chain helps when extending or replacing it:
+The JVM and Scala Native platforms wire their default console logger as a chain of three operations applied to `ZLogger.default`. Knowing the chain helps when extending or replacing it:
 
 ```scala
 import zio._
@@ -495,6 +495,8 @@ object Runtime {
     Set(ZLogger.default.map(println(_)).filterLogLevel(_ >= LogLevel.Info))
 }
 ```
+
+On Scala.js the default logger also formats each entry with `ZLogger.default` and keeps only the entries of level `Info` and above, but it writes them to the JavaScript console: `Error` and `Fatal` entries with `console.error`, the others with `console.log`. It ignores exceptions thrown while logging.
 
 We can replicate or extend this pattern for custom pipelines: format with `ZLogger.default` (or a custom formatter), route to a sink with `ZLogger#map`, and gate by level with `ZLogger#filterLogLevel`.
 
@@ -518,7 +520,7 @@ object MyApp extends ZIOAppDefault {
 }
 ```
 
-`Runtime.removeDefaultLoggers` is itself a scoped `ZLayer` that modifies `FiberRef.currentLoggers`, so the original loggers are restored if the layer's scope is closed.
+`Runtime.removeDefaultLoggers` is itself a scoped `ZLayer` that removes `Runtime.defaultLoggers` from the current loggers, so the original loggers are restored when the layer's scope is closed.
 
 ### Scoped logger installation
 
@@ -537,7 +539,7 @@ val program: ZIO[Any, Nothing, Unit] =
   }
 ```
 
-`ZIO.withLogger` adds the new logger to `FiberRef.currentLoggers` for the duration of the wrapped effect and removes it when the effect completes. Child fibers forked inside the region inherit the modified logger set.
+`ZIO.withLogger` adds the new logger to the current loggers for the duration of the wrapped effect and removes it when the effect completes. The instance method `ZIO#withLogger` does the same for the effect it is called on: `ZIO.log("processing request").withLogger(requestLogger)`. Child fibers forked inside the region inherit the modified logger set.
 
 ### Inspecting active loggers at runtime
 
@@ -558,13 +560,15 @@ val conditional: UIO[Int] =
 
 `ZLogger` operates within a larger ecosystem of ZIO types that manage its lifecycle and ambient availability:
 
-- **`FiberRef.currentLoggers`** — The `FiberRef[Set[ZLogger[String, Any]]]` that every fiber inherits from its parent. Modifying it with `locallyScoped` or `locallyScopedWith` is the low-level mechanism underlying `Runtime.addLogger` and `Runtime.removeDefaultLoggers`. This fiber-ref is documented in the state management reference.
+- **The current loggers** — The runtime keeps the `Set[ZLogger[String, Any]]` that a fiber logs to in an internal fiber-local value, which every forked fiber inherits from its parent. User code reads it with `ZIO.loggers` and changes it only through the operators below.
 - **`Runtime.addLogger`** — `def addLogger(logger: ZLogger[String, Any])(implicit trace: Trace): ZLayer[Any, Nothing, Unit]` — a `ZLayer` that adds a logger for the duration of a scope by delegating to `ZIO.withLoggerScoped`. See the [Runtime](../../core/runtime.md) reference.
-- **`Runtime.removeDefaultLoggers`** — A `ZLayer` that removes all platform default loggers from `FiberRef.currentLoggers` for the duration of the scope.
+- **`Runtime.removeDefaultLoggers`** — A `ZLayer` that removes all platform default loggers from the current loggers for the duration of the scope.
 - **`ZIO.withLogger`** — `def withLogger[R, E, A <: ZLogger[String, Any], B](logger: => A)(zio: => ZIO[R, E, B])(implicit tag: Tag[A], trace: Trace): ZIO[R, E, B]` — installs a logger for the lifetime of a single ZIO effect.
+- **`ZIO#withLogger`** — `final def withLogger[B <: ZLogger[String, Any]](logger: => B)(implicit tag: Tag[B], trace: Trace): ZIO[R, E, A]` — the instance form of `ZIO.withLogger`, for the effect it is called on.
 - **`ZIO.withLoggerScoped`** — `def withLoggerScoped[A <: ZLogger[String, Any]](logger: => A)(implicit tag: Tag[A], trace: Trace): ZIO[Scope, Nothing, Unit]` — installs a logger tied to a `Scope`.
-- **`ZIO.loggers`** and **`ZIO.loggersWith`** — Read the active logger set or branch on it within a ZIO effect, without manual `FiberRef` access.
+- **`ZIO.loggers`** and **`ZIO.loggersWith`** — Read the active logger set or branch on it within a ZIO effect.
 - **`ZTestLogger`** — The `zio-test` subtype that replaces the console with in-memory capture; described in the Subtypes section above.
+
 ## See Also
 
 - **[Introduction to Logging in ZIO](index.md)** — Overview of ZIO's logging facade, log levels, log spans, and contextual annotations that feed into every `ZLogger` invocation.

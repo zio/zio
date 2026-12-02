@@ -16,7 +16,7 @@ Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior
 This operator **narrows** down the type of the error channel from `E` to the `E1`. It leaves the rest errors untyped, so everything that doesn't fit is turned into a defect. So it makes the error space **smaller**.
 
 ```scala
-ZIO[-R, +E, +A] {
+trait ZIO[-R, +E, +A] {
   def refineToOrDie[E1 <: E]: ZIO[R, E1, A]
 }
 ```

@@ -1,11 +1,11 @@
 # Filtering the Success Channel
 
-> Filter ZIO success values against a predicate using filterOrFail, filterOrDie, filterOrElse, and filterOrElseWith to handle values that don't meet requirements.
+> Filter ZIO success values against a predicate using filterOrFail, filterOrDie, filterOrDieWith, filterOrElse, and filterOrElseWith to handle values that don't meet requirements.
 
 ZIO has a variety of operators that can filter values on the success channel based on a given predicate, and if the predicate fails, we can use different strategies:
 
 - Failing the original effect (`ZIO#filterOrFail`)
-- Dying the original effect (`ZIO#filterOrDie` and `ZIO#filterOrDieMessage`)
+- Dying the original effect (`ZIO#filterOrDie`, `ZIO#filterOrDieMessage`, and `ZIO#filterOrDieWith`, which builds the `Throwable` from the rejected value)
 - Running an alternative ZIO effect (`ZIO#filterOrElse` and `ZIO#filterOrElseWith`)
 
 ```scala
@@ -32,4 +32,9 @@ val r4: ZIO[Any, Nothing, Int] =
 
 val r5: ZIO[Any, Nothing, Int] =
   Random.nextInt.filterOrElseWith(_ >= 0)(x => ZIO.succeed(-x))
+
+val r6: ZIO[Any, Nothing, Int] =
+  Random.nextInt.filterOrDieWith(_ >= 0)(n =>
+    new IllegalArgumentException(s"random number $n is negative")
+  )
 ```

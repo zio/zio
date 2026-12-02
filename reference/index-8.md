@@ -1,82 +1,103 @@
-# Introduction to ZIO Fibers
+# Introduction to Error Management in ZIO
 
-> Virtual threads enabling lightweight concurrent execution on the JVM with typed error and success values.
+> ZIO's comprehensive approach to handling typed errors with facilities for catching, propagating, and transforming errors type-safely.
 
-A Fiber can be thought of as a virtual thread. A Fiber is the analog of a Java thread (`java.lang.Thread`), but it performs much better. Fibers are implemented in such a fashion that a single JVM thread will execute many fibers. We can think of fibers as unbounded JVM threads.
+ZIO's error management model is built around three interlocking types: [`Cause[E]`](../core/cause.md), [`Exit[E, A]`](../core/exit.md), and the error channel of `ZIO[R, E, A]`. Together they give every ZIO program a precise, type-safe account of every failure, unhandled exception, and fiber interruption that can occur — and a rich set of operators for recovering from each. Most readers encounter `Cause[E]` through recovery operators such as `ZIO#catchAllCause` and `ZIO#sandbox` rather than by constructing it directly; it is the runtime representation that the ZIO fiber runtime manages internally. Their structural shapes are:
 
-> **Warning** if you are not an experienced ZIO programmer:
->
-> You should avoid using fibers manually. ZIO gives you [many concurrent primitives](../../overview/basic-concurrency.md) like `raceWith`, `zipPar`, `foreachPar`, and so forth, which utilize fibers under the hood without any manual effort required.
->
-> Fibers, just like threads, are low-level constructs. It's not generally recommended to deal with them in your code directly. It is very easy to make lots of mistakes or to introduce performance problems by manually using them.
+```scala
+sealed abstract class Cause[+E]     // runtime error graph: failures, defects, interruptions
+sealed trait Exit[+E, +A]           // completed fiber result: Success or Failure(cause)
+sealed trait ZIO[-R, +E, +A]        // effect with a typed error channel E
+```
 
-## Why Fibers?
+## Overview
 
-There are some limitations with JVM threads:
+The error management area is organized into the following topics, each covering a distinct concern:
 
-1. **Threads are scarce** — Threads on the JVM map to the operating system level threads which imposes an upper bound on the number of threads that we can have inside our application.
-2. **Expensive on creation** — The creation of threads is expensive in terms of time and memory complexity.
-3. **Much Overhead on Context Switching** — Switching between the execution of one thread to another thread is not cheap, it takes a lot of time.
-4. **Lack of Composability** — Threads are not typed. They don't have a meaningful return type. In Java, when we create a thread, we have to provide a `run` function that returns void. So threads cannot finish with any specific value. Due to this limitation, we cannot compose threads. Also, a thread has no type parameter for error. It is expected to throw any exception of type `Throwable` to signal errors.
+- **[Three Types of Errors](types/index.md)** — the taxonomy of typed failures (`Failure`), untyped runtime exceptions (`Defect`), and catastrophic JVM errors (`Fatal`) that ZIO distinguishes at both the type-system and runtime levels.
+- **Core Concepts** — why typed errors replace `try`/`catch` ([Imperative vs. Declarative Error Handling](declarative.md)), which errors belong in the type ([Expected and Unexpected Errors](expected-and-unexpected-errors.md)), what it means for an effect to be "unexceptional" ([Exceptional and Unexceptional Effects](exceptional-and-unexceptional-effects.md)), the typed-error guarantee ([Typed Errors Guarantees](typed-errors-guarantees.md)), and how sequential versus parallel composition affects the error structure ([Sequential and Parallel Errors](sequential-and-parallel-errors.md)).
+- **[Recovering From Errors](recovering/index.md)** — catching typed failures, folding over results, retrying with a policy, sandboxing defects, timing out, and falling back to alternative effects.
+- **[Error Accumulation](error-accumulation.md)** — collecting all failures from a collection of effects without short-circuiting, using `ZIO.validate` and related combinators.
+- **[Error Channel Operations](operations/index.md)** — mapping, filtering, refining, flipping, and otherwise transforming the error channel without necessarily recovering from it.
+- **[Best Practices](best-practices/index.md)** — modelling domain errors as sealed ADTs, keeping defects out of the typed channel, avoiding reflexive logging, and using union types (Scala 3) for lightweight error composition.
+- **[Examples](examples.md)** — an end-to-end example that separates expected errors from defects in a small console application.
 
-In the following sections, we are going to discuss the key features of fibers, and how fibers overcome the drawbacks of Java threads.
+## How They Work Together
 
-### Unbounded Size
+The three core types interact through a single data flow: constructors create `Cause` leaf nodes, composition combines them into a `Cause` graph, the fiber runtime records the graph in an `Exit` value, and recovery operators intercept the graph at different granularities. Here is the step-by-step workflow:
 
-So whereas the mapping from JVM threads to operating system threads is one-to-one, **the mapping of fibers to threads is many-to-one**. Each JVM thread will end up executing anywhere from hundreds to thousands or even tens of thousands of fibers concurrently, by hopping back and forth between them as necessary. This gives us virtual threads that have the benefits of threads, but the scalability way beyond threads. In other words, fibers offer us massive concurrent **lightweight green threading** on the JVM.
+1. `ZIO.fail(e)` produces a `Cause.Fail(e, trace)` node; `ZIO.die(t)` produces `Cause.Die(t, trace)`; `ZIO.interrupt` produces `Cause.Interrupt(fiberId, trace)`.
+2. When two sequential effects both fail, their causes are joined with `++`, producing `Cause.Then(left, right)` — a node that preserves temporal ordering.
+3. When two parallel effects both fail, their causes are joined with `&&`, producing `Cause.Both(left, right)` — a node that records concurrent failures without imposing an order.
+4. When a fiber finishes, the runtime wraps the outcome in an `Exit`: either `Exit.Success(value)` for a successful result or `Exit.Failure(cause)` carrying the full `Cause[E]` graph.
+5. Recovery operators such as `ZIO#catchAll` and `ZIO#catchSome` work on the typed `E` channel: they run when the cause contains a `Cause.Fail` node. The handler receives the first failure, and any `Cause.Die` or `Cause.Interrupt` nodes in the same cause are discarded. A cause with no `Cause.Fail` node passes through unchanged.
+6. `sandbox` promotes the full `Cause[E]` into the typed error channel, producing `ZIO[R, Cause[E], A]`, so any `catch*` operator can then pattern-match against `Cause.Die`, `Cause.Interrupt`, `Cause.Then`, or `Cause.Both`.
+7. `ZIO#unsandbox` (or the companion-object form `ZIO.unsandbox(v)`) reverts the sandbox, moving `Cause[E]` back out of the typed channel and restoring the effect's original `E` type.
 
-As a rough rule of thumb, we can have an application with a thousand real threads. No problem, modern servers can support applications with a thousand threads. However, we cannot have an application with a hundred thousand threads, that application will die. That just won't make any progress. The JVM nor our operating system can physically support a hundred thousand threads. However, it is no problem to have a Scala application with a hundred thousand fibers. Such an application can still perform in a very high-performance fashion, and the miracle that enables that to happen is fiber.
+The diagram below maps this data flow from construction through composition, fiber exit, and recovery:
 
-### Lightweight
+```
+  ┌────────────┐   ┌────────────┐   ┌────────────────┐
+  │  ZIO.fail  │   │  ZIO.die   │   │ ZIO.interrupt  │
+  └─────┬──────┘   └─────┬──────┘   └───────┬────────┘
+        │                │                  │
+        ▼                ▼                  ▼
+  ┌────────────┐   ┌────────────┐   ┌────────────────┐
+  │ Cause.Fail │   │ Cause.Die  │   │Cause.Interrupt │
+  └─────┬──────┘   └─────┬──────┘   └───────┬────────┘
+        │ (++)           │ (&&)             │
+        └────────────────┘                  │
+                 │        ┌─────────────────┘
+                 ▼        ▼
+         ┌──────────────────────────────┐
+         │  Cause.Then  /  Cause.Both   │
+         │  (sequential/parallel graph) │
+         └──────────────┬───────────────┘
+                        │
+         ┌──────────────┴───────────────┐
+         ▼                              ▼
+  ┌─────────────────────┐  ┌─────────────────────┐
+  │ Exit.Failure(cause) │  │  Exit.Success(value) │
+  └──────────┬──────────┘  └──────────────────────┘
+             │
+             ▼
+  ┌──────────────────────────────────────────────────┐
+  │  catchAll      (typed E only)                    │
+  │  catchAllCause (full Cause[E] graph)             │
+  │  sandbox       → promotes Cause[E] to E channel  │
+  └──────────────────────────────────────────────────┘
+             │
+             ▼
+  ┌──────────────────────────────────────────────────┐
+  │       recovered ZIO[R, E2, A]  effect            │
+  └──────────────────────────────────────────────────┘
+```
 
-**JVM threads are expensive to create in terms of time and memory complexity.** Also it takes a lot of time to switch between one thread of execution to another. In contrast to that, fibers are virtual, and as they use **green threading**, they are considered to be **lightweight cooperative threads**. This means that fibers always _yield_ their executions to each other without the overhead of preemptive scheduling.
+`foldCauseZIO` is the primitive from which all `catch*` and `fold*` operators are derived — every recovery method in ZIO is ultimately expressed in terms of it.
 
-### Asynchronous
+**Type Relationships:**
 
-Fibers are asynchronous, while threads are always synchronous. That is why fibers scale better than threads.
+- `Cause[E]` is the runtime representation of all three error channels; the type parameter `E` covers only the typed-failure dimension, while `Cause.Die` and `Cause.Interrupt` nodes are always untyped.
+- `Exit[E, A]` is a sealed subtype of `ZIO[Any, E, A]` — an `Exit` value can be used anywhere a `ZIO` is expected without explicit lifting.
+- `Exit.Failure(cause)` wraps the full `Cause[E]` graph; `Exit.Success(a)` carries the result value of a successfully completed fiber.
+- `Cause.Then` preserves temporal ordering (sequential failures); `Cause.Both` preserves concurrency (parallel failures); `Cause.Stackless(cause, stackless)` controls how much of the JVM stack trace `prettyPrint` shows: `Cause.stackless` wraps a cause with the flag set to `true`, which leaves out the JVM stack frames and keeps only the ZIO traces, and `Cause.stack` sets it to `false`, which shows them.
+- `foldCauseZIO` is the primitive from which all other `catch*` and `fold*` operators are derived; every other recovery combinator calls it internally.
 
-### Typed and Composable
+To see these types working together, consider the sandbox/unsandbox pattern — the standard approach when you need to recover from a defect or inspect the full `Cause` structure:
 
-**Fibers have typed error and success values**. A fiber has two type parameters, `E` and `A`:
+```scala
+import zio._
 
-- The `E` corresponds to the error channel. It indicates the error type with which the fiber can fail.
+val effect: ZIO[Any, String, String] =
+  ZIO.succeed("primary result") *> ZIO.fail("Oh uh!")
 
-- The `A` corresponds to the success value of the computation. That is the type with which the fiber can succeed.
+val recovered: ZIO[Any, String, String] =
+  effect
+    .sandbox                                              // ZIO[Any, Cause[String], String]
+    .catchSome { case Cause.Fail(_, _) =>
+      ZIO.succeed("fallback result")                      // matches typed failure only
+    }
+    .unsandbox                                            // ZIO[Any, String, String]
+```
 
-The fact that fibers are typed allows us to write more type-safe programs. Also, it increases the compositional properties of our programs because we can wait on a fiber to finish and then expect to receive a value of type `A`.
-
-### Interrupt Safe
-
-Threads in Java can be terminated via the stop method, but this is not a safe operation. The stop operation has been [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). So this is not a safe way to force kill a thread. Instead, we should try to request an interruption of the thread, but in this case, **the thread may not respond to our request, and it may just go forever**.
-
-**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](../interruption/index.md) too, but interruption of fibers is much more reliable. It will always work, and **it probably works very fast**. We don't need to wait around, we can just try to interrupt them, and they will be gone very soon.
-
-### Structured Concurrency
-
-With fibers, we can have hundreds of thousands and even millions of fibers that are started and working together. So we can reach a very massive concurrency with fibers. Now how can we manage all these fibers? Some of them are top-level fibers and some others are forked and become children of their parents. How can we manage their scopes, how to keep track of all fibers, and prevent them to leak? What happens to the execution of a child fiber if its parent execution is interrupted? The child fibers should be scoped to their parent fibers. We need a way to manage these scopes automatically. This is where structured concurrency shines.
-
-> _**Important**:_
->
-> It's worth mentioning that in the ZIO model, all code runs on fibers. There is no such thing as code that is executed outside of fibers. When we create a main function in ZIO that returns an effect, then even if we don't explicitly fork a fiber, the effect will be executed on what is called the main fiber. It's a top-level fiber.
->
->It's just like if we have a main function in Java then that main function will execute on the main thread. There is no code in Java that does not execute on a thread. All code executes on a thread even if you didn't create a thread.
-
-ZIO provides structured concurrency. The way ZIO's structured concurrency works is that **the child fibers are scoped to their parent fibers** which means that **when the parent effect finishes execution, then all childs' effects will be automatically interrupted**. So when we fork, and we get back a fiber, the fiber's lifetime is bound to the parent fiber that forked it. It is almost impossible to leak fibers because child fibers are guaranteed to complete before their parents.
-
-The structured concurrency gives us a way to reason about fiber lifespans. We can statically reason about the lifetimes of children fibers just by looking at our code. We don't need to insert complicated logic to keep track of all the child fibers and manually shut them down.
-
-#### Global Lifetime
-
-Sometimes we want a child fiber to outlive the scope of the parent. What can we do in that case? Well, ZIO offers an operator called `forkDaemon` which forks the fiber as a daemon fiber. Daemon fibers can outlive their parents. They can live forever. They run in the background doing their work until they end with failure or success. This gives us a way to spawn background jobs that should just keep on going regardless of what happens to the parent.
-
-#### Fine-grained Scope
-
-If we need a very flexible fine-grained control over the lifetime of a fiber there is another operator called `forkin`. We can fork a fiber inside a specific scope, and when that scope is closed then the fiber will be terminated.
-
-## Fiber Data Types
-
-ZIO fiber contains a few data types that can help us to solve complex problems:
-
-- **[Fiber](fiber.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
-- **[Fiber.Status](fiberstatus.md)** — `Fiber.Status` describes the current status of a Fiber.
-- **[FiberId](fiberid.md)** — `FiberId` describes the unique identity of a Fiber.
+After `sandbox` promotes the entire `Cause[String]` into the error channel, `catchSome` can pattern-match on `Cause.Fail` specifically — leaving any `Cause.Die` or `Cause.Interrupt` nodes untouched. Calling `unsandbox` at the end restores the effect's `String` error type.

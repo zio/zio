@@ -18,11 +18,11 @@ The core module is always needed. Add one of these HTTP client modules next to i
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"      % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty"     % "7.59.5.2",
-  "dev.zio" %% "zio-aws-http4s"    % "7.59.5.2",
-  "dev.zio" %% "zio-aws-akka-http" % "7.59.5.2",
-  "dev.zio" %% "zio-aws-crt-http"  % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"      % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty"     % "7.59.9.2",
+  "dev.zio" %% "zio-aws-http4s"    % "7.59.9.2",
+  "dev.zio" %% "zio-aws-akka-http" % "7.59.9.2",
+  "dev.zio" %% "zio-aws-crt-http"  % "7.59.9.2"
 )
 ```
 

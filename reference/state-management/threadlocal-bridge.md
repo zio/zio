@@ -52,7 +52,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@a8afdb8
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@6840a06
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -80,9 +80,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@371f4e91
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@40d9036e
 // )
 ```
 
@@ -131,7 +131,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@613db045
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@5317e3bb
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -161,9 +161,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@12222b50
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@7e8d9b64
 // )
 ```
 
@@ -194,7 +194,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@5c4d73e6
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@6e136850
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -209,9 +209,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@1ed3c5dc
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@1a145d24
 // )
 ```
 
@@ -255,7 +255,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@320f1a68
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@4a9da7a6
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -272,9 +272,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@5fbace37
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@19a4944b
 // )
 ```
 
@@ -306,7 +306,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@8b4101c
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@66a17b28
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -323,9 +323,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@21375988
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@1f61d269
 // )
 ```
 
@@ -357,7 +357,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@593f43c1
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@46954426
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -388,9 +388,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@75443d7a
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@25a9098b
 // )
 ```
 
@@ -423,7 +423,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@20000e4e
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@2d61bd68
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -439,9 +439,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@57ce2e95
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@2020d63b
 // )
 ```
 
@@ -472,7 +472,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@570e64ab
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@2a835829
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -499,9 +499,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@462bbd59
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@b9d8b6c
 // )
 ```
 
@@ -521,7 +521,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@347f8be9
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@78c03aa5
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -544,9 +544,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@5489c81d
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@553b1b9f
 // )
 ```
 
@@ -562,7 +562,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@4593799d
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@330a839e
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -584,9 +584,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@11ca236f
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@1210f2d8
 // )
 ```
 
@@ -602,7 +602,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@15da3160
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@596b5672
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -622,9 +622,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //   ),
-//   successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@561ce691
+//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@417eb67e
 // )
 ```
 
@@ -642,7 +642,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@a966eba
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@24063211
 
 val example = {
   val scoped = ZIO.scoped {
@@ -664,9 +664,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20175/0x000079ec45fa58f0@7fc91b5a
+//       eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
 //     ),
-//     successK = zio.ZIO$$$Lambda$20176/0x000079ec45fa5ba8@6c0ced2f
+//     successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@795bb63c
 //   ),
 //   successK = <function1>
 // )

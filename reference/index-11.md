@@ -1,44 +1,20 @@
-# Introduction to ZIO's Built-in Services
+# Introduction to Observability in ZIO
 
-> Guide to ZIO's built-in services: Console, Clock, Random, and System with automatic environment management.
+> Overview of observability in ZIO: built-in logging, metrics, and fiber supervision, plus distributed tracing through ZIO Telemetry.
 
-ZIO already provides four built-in services:
+Observability is the ability to understand what a running application is doing from the outside. In a highly concurrent application, where many fibers run at once and services are spread across several servers, we need information emitted by the application itself to find out about errors, response latency, and where a request spends its time. ZIO provides the building blocks for this in its core library, and connects to external tools for the rest.
 
-1. **[Console](console.md)** — Operations for reading/writing strings from/to the standard input, output, and error console.
-2. **[Clock](clock.md)** — Contains some functionality related to time and scheduling.
-3. **[Random](random.md)** — Provides utilities to generate random numbers.
-4. **[System](system.md)** — Contains several useful functions related to system environments and properties.
+## Pages in This Section
 
-All four follow the same design: a service trait, a companion object with a `Tag` and accessor methods, a `Live` implementation, and a synchronous `UnsafeAPI`. See [Anatomy of a Built-in Service](anatomy.md) for how that shared design works.
+The section has four parts:
 
-When we use these services we don't need to provide their corresponding environment explicitly. ZIO provides built-in live version of ZIO services to our effects, so we do not need to provide them manually. This works because ZIO seeds a `FiberRef` of default services, `DefaultServices.live`, with `Live` implementations of all four services before a program ever runs, so every accessor reads from that `FiberRef` unless something upstream overrides it — see [Anatomy of a Built-in Service](anatomy.md) for the details.
+- **[Logging](logging/index.md)** — A lightweight built-in logging facade that standardizes the interface to logging functionality. It covers `ZIO.log`, log levels, log spans, and log annotations, and it can be plugged into an existing logging backend. The [ZLogger](logging/zlogger.md) page documents the composable functional logging interface behind it.
+- **[Metrics](metrics/index.md)** — Counter, gauge, histogram, summary, and frequency metrics, defined as ZIO aspects that can be applied to an effect without changing its signature. The section also covers [metric labels](metrics/metriclabel.md) and [JVM metrics](metrics/jvm.md).
+- **[Tracing](tracing.md)** — How to follow the lifetime of a request across several services in a distributed system, supported through the OpenTelemetry API in [ZIO Telemetry](https://zio.dev/zio-telemetry/opentelemetry).
+- **[Supervisor](supervisor.md)** — `Supervisor[A]`, which supervises the launching and termination of fibers and produces a visible value of type `A`, for example to report the number of running fibers.
 
-```scala
-import zio._
+## Where to Go Next
 
-import java.io.IOException
-
-object MainApp extends ZIOAppDefault {
-  val myApp: ZIO[Any, IOException, Unit] = 
-    for {
-      date <- Clock.currentDateTime
-      _    <- ZIO.logInfo(s"Application started at $date")
-      _    <- Console.print("Enter your name: ")
-      name <- Console.readLine
-      _    <- Console.printLine(s"Hello, $name!")
-    } yield ()
-
-  def run = myApp
-}
-```
-
-`myApp` above needs both `Clock` and `Console`, so its environment type composes them with an intersection type — `Clock with Console` in Scala 2, `Clock & Console` in Scala 3. [Anatomy of a Built-in Service](anatomy.md) covers this environment composition in detail.
-
-## Testing These Services
-
-Each of these four services has a deterministic test double — `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem` — that ZIO Test swaps in for `Live` behind the same trait, so code written against `Clock`, `Console`, `Random`, and `System` is testable without any changes. See [Testing These Services](../test/services/index.md) for how each test double works.
-
-## See Also
-
-- [Anatomy of a Built-in Service](anatomy.md) — The shared trait/companion/`Live`/`UnsafeAPI` design behind all four services.
-- [Writing ZIO Services](../service-pattern/index.md) — Guide to ZIO Service Pattern: define maintainable services using interfaces and ZLayer for automatic dependency injection.
+- **[ZIO Logging](https://zio.dev/zio-logging)** — Logging backends that the built-in logging facade can be plugged into.
+- **[ZIO Telemetry](https://zio.dev/zio-telemetry/opentelemetry)** — Tracing through the OpenTelemetry API.
+- **[Fiber](../fiber/index.md)** — The lightweight threads of execution that a `Supervisor` observes.

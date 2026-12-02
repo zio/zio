@@ -2,7 +2,7 @@
 
 > The `zio.stream` provides numerous kinds of sinks to use.
 
-### Common Constructors
+## Common Constructors
 
 **ZSink.head** — It creates a sink containing the first element, returns `None` for empty streams:
 
@@ -39,8 +39,8 @@ val sum: ZIO[Any, Nothing, Int]                 = ZStream(1, 2, 3, 4, 5).run(sin
 **ZSink.take** — A sink that takes the specified number of values and results in a [`Chunk`](../chunk.md) data type:
 
 ```scala
-val sink  : ZSink[Any, Nothing, Int, Int, Chunk[Int]] = ZSink.take[Int](3)
-val stream: ZIO[Any, Nothing, Chunk[Int]]             = ZStream(1, 2, 3, 4, 5).run(sink)
+val sink : ZSink[Any, Nothing, Int, Int, Chunk[Int]] = ZSink.take[Int](3)
+val taken: ZIO[Any, Nothing, Chunk[Int]]             = ZStream(1, 2, 3, 4, 5).run(sink)
 // Result: Chunk(1, 2, 3)
 ```
 
@@ -54,7 +54,7 @@ val drain: ZSink[Any, Nothing, Any, Nothing, Unit] = ZSink.drain
 
 ```scala
 val timed: ZSink[Any, Nothing, Any, Nothing, Duration] = ZSink.timed
-val stream: ZIO[Any, Nothing, Long] =
+val elapsedSeconds: ZIO[Any, Nothing, Long] =
   ZStream(1, 2, 3, 4, 5)
     .schedule(Schedule.fixed(2.seconds))
     .run(timed)
@@ -67,11 +67,24 @@ val stream: ZIO[Any, Nothing, Long] =
 ```scala
 val printer: ZSink[Any, IOException, Int, Int, Unit] =
   ZSink.foreach((i: Int) => printLine(i))
-val stream : ZIO[Any, IOException, Unit]             =
+val printed: ZIO[Any, IOException, Unit]             =
   ZStream(1, 2, 3, 4, 5).run(printer)
 ```
 
-### From Success and Failure
+`ZSink.foreachChunk` runs the function once per chunk instead of once per element. `ZSink.foreachWhile` and `ZSink.foreachChunkWhile` stop as soon as the function returns `false`. With `ZSink.foreachWhile`, the element for which the function returns `false` and the rest of its chunk become leftovers. The following sink prints elements until it reaches a negative one:
+
+```scala
+val printWhilePositive: ZSink[Any, IOException, Int, Int, Unit] =
+  ZSink.foreachWhile[Any, IOException, Int] { i =>
+    if (i >= 0) printLine(i).as(true) else ZIO.succeed(false)
+  }
+
+val printedPositive: ZIO[Any, IOException, Unit] =
+  ZStream(1, 2, -3, 4).run(printWhilePositive)
+// Prints: 1, 2
+```
+
+## From Success and Failure
 
 Similar to the `ZStream` data type, we can create a `ZSink` using `fail` and `succeed` methods.
 
@@ -87,7 +100,7 @@ A sink that doesn't consume any element from its upstream and intentionally fail
 val failed : ZSink[Any, String, Any, Nothing, Nothing] = ZSink.fail("fail!")
 ```
 
-### Collecting
+## Collecting
 
 To create a sink that collects all elements of a stream into a `Chunk[A]`, we can use `ZSink.collectAll`:
 
@@ -101,7 +114,7 @@ We can collect all elements into a `Set`:
 
 ```scala
 val collectAllToSet: ZSink[Any, Nothing, Int, Nothing, Set[Int]] = ZSink.collectAllToSet[Int]
-val stream: ZIO[Any, Nothing, Set[Int]] = ZStream(1, 3, 2, 3, 1, 5, 1).run(collectAllToSet)
+val set: ZIO[Any, Nothing, Set[Int]] = ZStream(1, 3, 2, 3, 1, 5, 1).run(collectAllToSet)
 // Output: Set(1, 3, 2, 5)
 ```
 
@@ -109,26 +122,35 @@ Or we can collect and merge them into a `Map[K, A]` using a merge function. In t
 
 ```scala
 val collectAllToMap: ZSink[Any, Nothing, Int, Nothing, Map[Int, Int]] = ZSink.collectAllToMap((_: Int) % 3)(_ + _)
-val stream: ZIO[Any, Nothing, Map[Int, Int]] = ZStream(1, 3, 2, 3, 1, 5, 1).run(collectAllToMap)
+val grouped: ZIO[Any, Nothing, Map[Int, Int]] = ZStream(1, 3, 2, 3, 1, 5, 1).run(collectAllToMap)
 // Output: Map(1 -> 3, 0 -> 6, 2 -> 7)
 ```
 
-**ZSink.collectAllN** — Collects incoming values into a chunk of maximum size of `n`:
+**ZSink.collectAllN** — Collects incoming values into a chunk of maximum size of `n`. `ZStream#run` runs the sink once, so the result is the first chunk; the remaining elements are discarded:
 
 ```scala
 ZStream(1, 2, 3, 4, 5).run(
   ZSink.collectAllN(3)
 )
-// Output: Chunk(1,2,3), Chunk(4,5)
+// Result: Chunk(1, 2, 3)
 ```
 
-**ZSink.collectAllWhile** — Accumulates incoming elements into a chunk as long as they verify the given predicate:
+To split the whole stream into chunks, use `ZStream#transduce`, which runs the sink again on the remaining elements each time it completes:
+
+```scala
+ZStream(1, 2, 3, 4, 5).transduce(
+  ZSink.collectAllN[Int](3)
+)
+// Output: Chunk(1, 2, 3), Chunk(4, 5)
+```
+
+**ZSink.collectAllWhile** — Accumulates incoming elements into a chunk as long as they verify the given predicate. The first element that fails the predicate is not consumed; it stays as a leftover, together with the elements after it:
 
 ```scala
 ZStream(1, 2, 0, 4, 0, 6, 7).run(
-  ZSink.collectAllWhile(_ != 0)
+  ZSink.collectAllWhile[Int](_ != 0)
 )
-// Output: Chunk(1,2), Chunk(4), Chunk(6,7)
+// Result: Chunk(1, 2)
 ```
 
 **ZSink.collectAllToMapN** — Creates a sink accumulating incoming values into maps of up to `n` keys. Elements are mapped to keys using the function `key`; elements mapped to the same key will be merged with the function `f`:
@@ -137,7 +159,7 @@ ZStream(1, 2, 0, 4, 0, 6, 7).run(
 object ZSink {
   def collectAllToMapN[Err, In, K](
     n: Long
-  )(key: In => K)(f: (In, In) => In): ZSink[Any, Err, In, Err, In, Map[K, In]]
+  )(key: In => K)(f: (In, In) => In): ZSink[Any, Err, In, In, Map[K, In]]
 }
 ```
 
@@ -150,16 +172,25 @@ ZStream(1, 2, 0, 4, 5).run(
 // Output: Map(1 -> 5, 2 -> 7, 0 -> 0)
 ```
 
-**ZSink.collectAllToSetN** — Creates a sink accumulating incoming values into sets of maximum size `n`:
+**ZSink.collectAllToSetN** — Creates a sink accumulating incoming values into a set of maximum size `n`. With `ZStream#run`, the result is the first set:
 
 ```scala
 ZStream(1, 2, 1, 2, 1, 3, 0, 5, 0, 2).run(
   ZSink.collectAllToSetN(3)
 )
-// Output: Set(1,2,3), Set(0,5,2), Set(1)
+// Result: Set(1, 2, 3)
 ```
 
-### Folding
+With `ZStream#transduce`, the sink runs again on the remaining elements, so each run emits one set:
+
+```scala
+ZStream(1, 2, 1, 2, 1, 3, 0, 5, 0, 2).transduce(
+  ZSink.collectAllToSetN[Int](3)
+)
+// Output: Set(1, 2, 3), Set(0, 5, 2)
+```
+
+## Folding
 
 Basic fold accumulation of received elements:
 
@@ -176,7 +207,7 @@ ZStream.iterate(0)(_ + 1).run(
 // Output: 15
 ```
 
-**ZSink.foldWeighted** — Creates a sink that folds incoming elements until it reaches the `max` worth of elements determined by the `costFn`, then the pipeline emits the computed value and restarts the folding process:
+**ZSink.foldWeighted** — Creates a sink that folds incoming elements until adding the next one would exceed `max`, as measured by `costFn`; that element is left over. The sink completes once. With `ZStream#transduce`, it runs again on the remaining elements, so each run emits one group:
 
 ```scala
 object ZSink {
@@ -186,7 +217,7 @@ object ZSink {
 }
 ```
 
-In the following example, each time we consume a new element, we return one as the weight of that element using the cost function. After three times, the sum of the weights reaches the `max` number, and the folding process restarts. So we expect this pipeline to group each three elements in one `Chunk`:
+In the following example, the cost function gives each element a weight of one. Once three elements are folded, the next one would push the total weight above `max`, so the sink completes and `ZStream#transduce` starts a new run with that element. As a result, the stream is grouped into chunks of three elements:
 
 ```scala
 ZStream(3, 2, 4, 1, 5, 6, 2, 1, 3, 5, 6)
@@ -219,24 +250,24 @@ ZStream(1, 2, 2, 4, 2, 1, 1, 1, 0, 2, 1, 2)
 ```
 
 :::caution
-The `ZSink.foldWeighted` cannot decompose elements whose weight is more than the `max` number. So elements that have an individual cost larger than `max` will force the pipeline to cross the `max` cost. In the last example, if the source stream was `ZStream(1, 2, 2, 4, 2, 1, 6, 1, 0, 2, 1, 2)` the output would be `Chunk(1,2,2),Chunk(4),Chunk(2,1),Chunk(6),Chunk(1,0,2,1),Chunk(2)`. As we see, the `6` element crossed the `max` cost.
+The `ZSink.foldWeighted` cannot decompose elements whose weight is more than the `max` number. So elements that have an individual cost larger than `max` will force the sink to cross the `max` cost. In the last example, if the source stream was `ZStream(1, 2, 2, 4, 2, 1, 6, 1, 0, 2, 1, 2)` the output would be `Chunk(1,2,2),Chunk(4),Chunk(2,1),Chunk(6),Chunk(1,0,2,1),Chunk(2)`. As we see, the `6` element crossed the `max` cost.
 
 To decompose these elements, we should use the `ZSink.foldWeightedDecompose` function.
 :::
 
-**ZSink.foldWeightedDecompose** — As we saw in the previous section, we need a way to decompose elements — whose cause the output aggregate cross the `max` — into smaller elements. This version of fold takes the `decompose` function and enables us to do that:
+**ZSink.foldWeightedDecompose** — As we saw in the previous section, we need a way to decompose elements that make the aggregate cross `max` into smaller elements. This version of fold takes the `decompose` function and enables us to do that:
 
 ```scala
 object ZSink {
-  def foldWeightedDecompose[Err, In, S](
-     z: S
-   )(costFn: (S, In) => Long, max: Long, decompose: In => Chunk[In])(
-     f: (S, In) => S
-   ): ZSink[Any, Err, In, Err, In, S] = ???
+  def foldWeightedDecompose[In, S](
+    z: => S
+  )(costFn: (S, In) => Long, max: => Long, decompose: In => Chunk[In])(
+    f: (S, In) => S
+  ): ZSink[Any, Nothing, In, In, S] = ???
 }
 ```
 
-In the following example, we are break down elements that are bigger than 5, using the `decompose` function:
+In the following example, we break down elements that are bigger than 5, using the `decompose` function:
 
 ```scala
 ZStream(1, 2, 2, 2, 1, 6, 1, 7, 2, 1, 2)
@@ -249,26 +280,34 @@ ZStream(1, 2, 2, 2, 1, 6, 1, 7, 2, 1, 2)
           if (i > 5) Chunk(i - 1, 1) else Chunk(i)
       )((acc, el) => acc ++ Chunk.succeed(el))
   )
-// Ouput: Chunk(1,2,2),Chunk(2,1),Chunk(5),Chunk(1,1),Chunk(5),Chunk(1,1,2,1),Chunk(2)
+// Output: Chunk(1,2,2),Chunk(2,1),Chunk(5),Chunk(1,1),Chunk(5),Chunk(1,1,2,1),Chunk(2)
 ```
 
-**ZSink.foldUntil** — Creates a sink that folds incoming elements until specific `max` elements have been folded:
+**ZSink.foldUntil** — Creates a sink that folds incoming elements until specific `max` elements have been folded. With `ZStream#run`, the result is the fold of the first `max` elements:
 
 ```scala
 ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
   .run(ZSink.foldUntil(0, 3)(_ + _))
+// Result: 6
+```
+
+With `ZStream#transduce`, the sink folds each group of `max` elements in turn:
+
+```scala
+ZStream(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+  .transduce(ZSink.foldUntil[Int, Int](0, 3)(_ + _))
 // Output: 6, 15, 24, 10
 ```
 
 **ZSink.foldLeft** — This sink will fold the inputs until the stream ends, resulting in one element:
 
 ```scala
-val stream: ZIO[Any, Nothing, Int] = 
+val total: ZIO[Any, Nothing, Int] =
   ZStream(1, 2, 3, 4).run(ZSink.foldLeft[Int, Int](0)(_ + _))
 // Output: 10
 ```
 
-### From ZIO
+## From ZIO
 
 The `ZSink.fromZIO` creates a single-value sink produced from a ZIO workflow:
 
@@ -276,9 +315,13 @@ The `ZSink.fromZIO` creates a single-value sink produced from a ZIO workflow:
 val sink = ZSink.fromZIO(ZIO.succeed(1))
 ```
 
-### From File
+## From File
 
-The `ZSink.fromPath` creates a file sink that consumes byte chunks and writes them to the specified file:
+:::note
+File sinks (`ZSink.fromPath`, `ZSink.fromFile`, `ZSink.fromFileName` and `ZSink.fromFileURI`) are available on the JVM and Scala Native. `ZSink.fromOutputStream` and `ZSink.fromOutputStreamScoped` are available only on the JVM. Scala.js has neither.
+:::
+
+The `ZSink.fromPath` creates a file sink that consumes byte chunks and writes them to the specified file. By default, it creates the file or truncates it if it exists, starts writing at position `0`, and returns the number of bytes written:
 
 ```scala
 def fileSink(path: Path): ZSink[Any, Throwable, String, Byte, Long] =
@@ -291,9 +334,9 @@ val result = ZStream("Hello", "ZIO", "World!")
   .run(fileSink(Paths.get("file.txt")))
 ```
 
-### From OutputStream
+## From OutputStream
 
-The `ZSink.fromOutputStream` creates a sink that consumes byte chunks and writes them to the `OutputStream`:
+The `ZSink.fromOutputStream` creates a sink that consumes byte chunks, writes them to the `OutputStream` and returns the number of bytes written. It does not close the `OutputStream`:
 
 ```scala
 ZStream("Application", "Error", "Logs")
@@ -305,7 +348,7 @@ ZStream("Application", "Error", "Logs")
   )
 ```
 
-### From Queue
+## From Queue
 
 A queue has a finite or infinite buffer size, so they are useful in situations where we need to consume streams as fast as we can and then do some batching operations on consumed messages. By using `ZSink.fromQueue`, we can create a sink that is backed by a queue; it enqueues each element into the specified queue:
 
@@ -318,12 +361,12 @@ val myApp: IO[IOException, Unit] =
       .schedule(Schedule.fixed(200.millis))
       .run(ZSink.fromQueue(queue))
       .fork
-    consumer <- queue.take.flatMap(printLine(_)).forever
+    consumer <- queue.take.flatMap(printLine(_)).forever.fork
     _        <- producer.zip(consumer).join
   } yield ()
 ```
 
-### From Hub
+## From Hub
 
 `Hub` is an asynchronous data type in which a publisher can publish their messages to that and subscribers can subscribe to take messages from the `Hub`. The `ZSink.fromHub` takes a `Hub` and returns a `ZSink` which publishes each element to that `Hub`.
 
@@ -357,4 +400,7 @@ val myApp: ZIO[Any, IOException, Unit] =
 
 ## See Also
 
-- [ZSink](index.md) — Foundational introduction to ZSink data type and concepts
+- [ZSink](index.md) — Foundational introduction to ZSink data type and concepts.
+- [Sink Operations](operations.md) — Transforming and combining sinks.
+- [Leftovers](leftovers.md) — What happens to the elements a sink does not consume.
+- [ZPipeline](../zpipeline.md) — Turning a sink into a pipeline with `ZPipeline.fromSink`.

@@ -2,7 +2,7 @@
 
 > The random process of the `TestRandom` is said to be deterministic since, with the initial seed, we can generate a sequence of predictable numbers. So with the same initial seed, it will generate the same sequence of numbers.
 
-By default, the initial seed of the `TestRandom` is fixed. So repeating a generator more and more results in the same sequence:
+By default, the initial seed of the `TestRandom` is fixed. In addition, the `repeat` test aspect, like `nonFlaky`, restores the state of the test services, including the `TestRandom`, after each run. So repeating a generator more and more results in the same sequence:
 
 ```scala
 import zio._
@@ -19,7 +19,7 @@ test("pseudo-random number generator with fixed initial seed") {
   repeat(Schedule.recurs(1))
 ```
 
-Regardless of how many times we repeat this test, the output would be the same:
+Regardless of how many times we repeat this test, the output would be the same. The annotation `repeated: 2` is the count that `repeat` reports for a schedule with one repeat (`Schedule.recurs(1)`):
 
 ```
 99
@@ -34,8 +34,10 @@ Regardless of how many times we repeat this test, the output would be the same:
 48
 51
 ----
-+ pseudo-random numbers with fixed initial seed - repeated: 2
-Ran 1 test in 522 ms: 1 succeeded, 0 ignored, 0 failed
++ pseudo-random number generator with fixed initial seed - repeated: 2
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 696 ms
 ```
 
 The `nondeterministic` test aspect, will change the seed of the pseudo-random generator before each test repetition:
@@ -56,21 +58,49 @@ test("pseudo-random number generator with random initial seed on each repetition
   repeat(Schedule.recurs(1))
 ```
 
-Here is a sample output, which we have different sequences of numbers on each run:
+Here is an example output. The numbers differ on every run of the spec, and the two repetitions draw different sequences:
 
 ```
-73
-9
-17
-33
-10
+6
+16
+0
+5
+94
 ----
-42
-85
-38
-2
-73
+48
+10
+46
+60
+0
 ----
 + pseudo-random number generator with random initial seed on each repetition - repeated: 2
-Ran 1 test in 733 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 952 ms
+```
+
+## Fixing the Seed
+
+The `setSeed` test aspect sets the seed of the `TestRandom` to a given value before each test. Tests that use the same seed draw the same sequence of numbers:
+
+```scala
+import zio._
+import zio.test.{test, _}
+import zio.test.TestAspect._
+
+test("a test with a chosen seed") {
+  check(Gen.int(0, 100)) { n =>
+    ZIO.debug(n).as(assertTrue(true))
+  }
+} @@ setSeed(42L) @@ samples(3)
+```
+
+Every run of this test prints the same three numbers:
+
+```
+15
+59
+4
++ a test with a chosen seed
+1 tests passed. 0 tests failed. 0 tests ignored.
 ```

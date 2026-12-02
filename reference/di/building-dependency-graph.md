@@ -34,7 +34,7 @@ val appLayer: URLayer[Any, DocRepo with UserRepo] =
 val res: ZIO[Any, Throwable, Unit] = myApp.provideLayer(appLayer)
 ```
 
-2. As the development of our application progress, the number of layers will grow, and maintaining the dependency graph manually could be tedious and hard to debug. So, we can automatically construct dependencies with friendly compile-time hints, using `ZIO#provide` operator:
+2. As our application grows, the number of layers will grow, and maintaining the dependency graph manually could be tedious and hard to debug. So, we can automatically construct dependencies with friendly compile-time hints, using `ZIO#provide` operator:
 
 ```scala
 val res: ZIO[Any, Throwable, Unit] =
@@ -73,14 +73,23 @@ val app: ZIO[Any, Throwable, Unit] =
   )
 ```
 
+The compiler reports every layer that needs `Logging` (the order of the groups can vary):
+
 ```
-  ZLayer Wiring Error  
+──── ZLAYER ERROR ────────────────────────────────────────────────────
 
-❯ missing Logging
-❯     for DocRepo.live
+ Please provide a layer for the following type:
 
-❯ missing Logging
-❯     for UserRepo.live
+   Required by BlobStorage.live
+   1. Logging
+
+   Required by UserRepo.live
+   1. Logging
+
+   Required by DocRepo.live
+   1. Logging
+
+──────────────────────────────────────────────────────────────────────
 ```
 
 :::note

@@ -13,7 +13,7 @@ test("generating small list of characters") {
 } @@ TestAspect.size(50) @@ TestAspect.samples(5)
 ```
 
-Sample output:
+The default size is 100. Here is a sample output:
 
 ```
 List(p, M)
@@ -22,5 +22,7 @@ List(0, m, 5)
 List(Y)
 List(O, b, B, V)
 + generating small list of characters
-Ran 1 test in 676 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 692 ms
 ```

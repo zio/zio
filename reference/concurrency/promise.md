@@ -4,9 +4,9 @@
 
 A `Promise[E, A]` is a variable of `IO[E, A]` type that can be set exactly once.
 
-Promise is a **purely functional synchronization primitive** which represents a single value that may not yet be available. When we create a Promise, it always started with an empty value, then it can be completed exactly once at some point, and then it will never become empty or modified again.
+Promise is a **purely functional synchronization primitive** which represents a single value that may not yet be available. When we create a Promise, it always starts empty, then it can be completed exactly once at some point, and then it will never become empty or modified again.
 
-Promise is a synchronization primitive. So, it is useful whenever we want to wait for something to happen. Whenever we need to synchronize a fiber with another fiber, we can use Promise. It allows us to have fibers waiting for other fibers to do things. Any time we want to hand over work from one fiber to another fiber or anytime we want to suspend a fiber until some other fiber does a certain amount of work, we may want to use a Promise. Also, we can use `Promise` with `Ref` to build other concurrent primitives, like Queue and Semaphore.
+Promise is a synchronization primitive. So, it is useful whenever we want to wait for something to happen. Whenever we need to synchronize a fiber with another fiber, we can use Promise. It allows us to have fibers waiting for other fibers to do things. Any time we want to hand over work from one fiber to another fiber or anytime we want to suspend a fiber until some other fiber does a certain amount of work, we may want to use a Promise. Also, we can use `Promise` with `Ref` to build other concurrent primitives, like `Semaphore`.
 
 By calling `await` on the Promise, the current fiber blocks until that event happens. As we know, blocking fibers in ZIO don't actually block kernel threads. They are just blocking semantically, so when a fiber is blocked the underlying thread is free to run all other fibers.
 
@@ -18,25 +18,25 @@ Promises can be failed with a value of type `E` or succeeded with a value of typ
 
 ### Creation
 
-Promises can be created using `Promise.make[E, A]`, which returns `UIO[Promise[E, A]]`. This is a description of creating a promise, but not the actual promise. Promises cannot be created outside of IO, because creating them involves allocating mutable memory, which is an effect and must be safely captured in IO.
+Promises can be created using `Promise.make[E, A]`, which returns `UIO[Promise[E, A]]`. This is a description of creating a promise, but not the actual promise. Create promises inside an effect, because creating one allocates mutable memory, which is an effect and must be safely captured in `ZIO`. `Promise.unsafe.make` exists for code that runs outside of ZIO; it needs an implicit `Unsafe` and the `FiberId` to record as the fiber that waiters are blocked on. `Promise.makeAs(fiberId)` sets that fiber inside an effect.
 
 ### Completing
 
 You can complete a `Promise[E, A]` in different ways:
 * successfully with a value of type `A` using `succeed`
 * with `Exit[E, A]` using `done` - each `await` will get this exit propagated
-+ with result of effect `IO[E, A]` using `complete` - the effect will be executed once and the result will be propagated to all waiting fibers
+* with result of effect `IO[E, A]` using `complete` - the effect will be executed once, in the calling fiber, and the result will be propagated to all waiting fibers. `complete` runs the effect even when the promise is already completed, and if the calling fiber is interrupted while the effect runs, the promise is completed with that interruption
 * with effect `IO[E, A]` using `completeWith` - first fiber that calls `completeWith` wins and sets the effect that **will be executed by each `await`ing fiber**, so be careful when using `p.completeWith(someEffect)` and rather use `p.complete(someEffect)` unless executing `someEffect` by each `await`ing fiber is intended
 * simply fail with `E` using `fail`
 * simply defect with `Throwable` using `die`
-* fail or defect with `Cause[E]` using `failCause`
-* interrupt with `interrupt`
+* fail or defect with `Cause[E]` using `failCause`, which attaches the stack trace of each waiting fiber, or `refailCause`, which attaches no new stack trace
+* interrupt with `interrupt`, which completes the promise with an interruption cause that holds the id of the calling fiber, or `interruptAs(fiberId)` for another fiber id. Waiting fibers that do not handle the cause end as interrupted
 
-Following example shows usage of all of them:
+The following example shows most of them:
 ```scala
 import zio._
 
-val race: IO[String, Int] = for {
+val completions: IO[String, Int] = for {
     p     <- Promise.make[String, Int]
     _     <- p.succeed(1).fork
     _     <- p.complete(ZIO.succeed(2)).fork
@@ -68,7 +68,7 @@ To re-iterate, the `Boolean` tells us whether or not the operation took place su
 was set with the value or the error.
 
 ### Awaiting
-We can get a value from a Promise using `await`. The calling fiber will suspend until Promise is completed with a value or an error.
+We can get a value from a Promise using `await`. The calling fiber will suspend until Promise is completed with a value or an error. `await` then ends as the promise was completed: it succeeds, fails, dies or is interrupted. Interrupting a fiber that waits in `await` does not complete the promise. To wait for a promise of a `String`:
 
 ```scala
 val ioPromise3: UIO[Promise[Exception, String]] = Promise.make[Exception, String]
@@ -84,7 +84,7 @@ val ioIsItDone: UIO[Option[IO[Exception, String]]] = ioPromise4.flatMap(p => p.p
 val ioIsItDone2: IO[Option[Nothing], IO[Exception, String]] = ioPromise4.flatMap(p => p.poll.some)
 ```
 
-If the Promise was not completed when we called `poll` then the IO will fail with the `Unit` value. Otherwise, we obtain an `IO[E, A]`, where `E` represents if the Promise completed with an error and `A` indicates that the Promise successfully completed with an `A` value.
+`poll` does not wait. It succeeds with `None` when the Promise is not completed yet, and with `Some(io)` otherwise, where `io` is an `IO[E, A]` that fails with `E` if the Promise completed with an error and succeeds with `A` if it completed with a value. With `ZIO#some`, as in `ioIsItDone2`, the effect fails with `None` instead when the Promise is not completed.
 
 `isDone` returns `UIO[Boolean]` that evaluates to `true` if Promise is already completed.
 

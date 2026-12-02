@@ -32,14 +32,15 @@ trait ZPool[+Error, Item] {
 }
 ```
 
-The two fundamental operators on a `ZPool` is `get` and `invalidate`:
-- The `get` operator retrieves an item from the pool in a scoped effect.
-- The `invalidate` operator invalidates the specified item. This will cause the pool to eventually reallocate the item.
+The two fundamental operators on a `ZPool` are `get` and `invalidate`:
+- The `get` operator retrieves an item from the pool in a scoped effect. The item goes back to the pool when that scope closes.
+- The `invalidate` operator marks the specified item as invalid, so the pool releases it instead of handing it out again (see [Resource Invalidation](#resource-invalidation)).
 
 Let's assume we have a resource that is expensive to create and release. We want to access this resource frequently, but we don't want to create a new resource every time we need it. We can use `ZPool` to create a pool of resources and acquire them when only needed.
 
 ```scala
 import zio._
+import java.util.UUID
 
 object PoolExample extends ZIOAppDefault {
   def resource: ZIO[Scope, Nothing, UUID] = ZIO.acquireRelease(
@@ -55,7 +56,7 @@ object PoolExample extends ZIOAppDefault {
 }
 ```
 
-In this example, we created a pool of 3 resources. When we call `pool.get`, it will return one of the resources from the pool. After calling the `pool.get` three times, if we call it again, it will block until one of the resources is released back to the pool using `ZPool#invalidate`.
+In this example, we created a pool of 3 resources. When we call `pool.get`, it returns one of the resources from the pool. An item goes back to the pool when the scope of its `get` closes; here that is the scope of the whole application, so the item is returned when the program ends. With 3 items in use, a fourth `get` waits until one of them is returned, for example at the end of a `ZIO.scoped` block around its `get`.
 
 ## Constructing ZPools
 
@@ -65,27 +66,39 @@ The `make` constructor is a common way to create a `ZPool`:
 
 ```scala
 object ZPool {
-  def make[E, A](get: ZIO[Scope, E, A], size: Int): ZIO[Scope, Nothing, ZPool[E, A]] = ???
+  def make[R, E, A](get: => ZIO[R, E, A], size: => Int): ZIO[R with Scope, Nothing, ZPool[E, A]] = ???
 }
 ```
 
-It takes a scoped resource of type `A`, and the `size` of the pool. The return type will be a scoped `ZPool`.
+It takes an effect that acquires an item of type `A`, usually a scoped resource, and the `size` of the pool. The effect may need any environment `R`; the pool reads it once, when it is created. The return type is a scoped `ZPool`.
 - A fixed pool size will be used to pre-allocate pool entries, so all the entries of the pool will be acquired eagerly. As a client of the `ZPool` it is recommended to analyze requirements to find out the best suitable size for the resource pool. If we set up a pool with too many eagerly-acquired resources, that may reduce the performance due to the resource contention.
-- As the return type of the constructor is `ZIO[Scope, Nothing, ZPool[E, A]]`, it will manage automatically the life cycle of the pool. So, as a client of `ZPool`, we do not require to shutdown the pool manually.
+- As the return type of the constructor is `ZIO[R with Scope, Nothing, ZPool[E, A]]`, the pool is shut down when its scope closes, so we do not need to shut it down manually. Shutting down releases the idle items and waits until the items in use are returned; a `get` after that is interrupted. So an item must not outlive the pool: an item whose scope closes after the scope of the pool keeps the shutdown waiting.
 
-There is another constructor called `ZPool.fromIterable` that is suitable when no cleanup or release actions are required.
+There is another constructor, `ZPool.fromIterable`, for items that already exist and need no cleanup or release actions:
+
+```scala
+object ZPool {
+  def fromIterable[A](iterable: => Iterable[A]): ZIO[Scope, Nothing, ZPool[Nothing, A]] = ???
+}
+```
+
+Such a pool cannot create new items, so its items should not be invalidated: after `invalidate`, a later `get` can die with a `java.lang.IllegalArgumentException` when the pool tries to replace the item. Creating the pool from an empty iterable dies with the same exception.
 
 ### Dynamically-sized Pools
 
 The previous constructor creates a `ZPool` with a fixed size, so all of its entries are pre-allocated. There is another constructor that creates a pool with pre-allocated minimum entries (eagerly-acquired resources), plus it can increase its entries _on-demand_ (lazily-acquired resources) until reaches the specified maximum size:
 
 ```scala
-def make[E, A](get: ZIO[Scope, E, A],
-        range: Range, // minimum and maximum size of the pool
-        timeToLive: Duration): ZIO[Scope, Nothing, ZPool[E, A]]
+object ZPool {
+  def make[R, E, A](
+    get: => ZIO[R, E, A],
+    range: => Range, // minimum and maximum size of the pool
+    timeToLive: => Duration
+  ): ZIO[R with Scope, Nothing, ZPool[E, A]] = ???
+}
 ```
 
-Having a lot of resources that are over our average requirement can waste space and degrade the performance. Therefore, this variant of `ZPool` has an _eviction policy_. By taking the `timeToLive` argument, it will evict excess items that have not been acquired for more than the `timeToLive` time, until it reaches the minimum size.
+Having a lot of resources that are over our average requirement can waste space and degrade the performance. Therefore, this variant of `ZPool` has an _eviction policy_ based on the `timeToLive` argument. The time is measured for the whole pool, not per item: when no item has been created or returned to the pool for `timeToLive`, the pool releases idle items one at a time while it holds more than `range.start` idle items. So a pool in constant use keeps its size, and an unused pool shrinks to `range.start` items.
 
 Here is an example of creating pool of database connections:
 
@@ -135,4 +148,8 @@ trait ZPool[+Error, Item] {
 }
 ```
 
-In this case, the pool will eventually reallocate the item, but this will happen lazily rather than eagerly.
+`invalidate` only marks the item. The pool releases it when it is returned, or, when it is idle in the pool, when a later `get` takes it. The pool then acquires a replacement if it held no more than `range.start` items or a `get` is waiting; otherwise it shrinks by one item.
+
+## See Also
+
+- [ZKeyedPool](zkeyedpool.md) — a separate pool for each key, such as one connection pool per host.

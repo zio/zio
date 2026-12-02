@@ -20,9 +20,9 @@ Add the core module, a service module and an HTTP client:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"  % "7.59.5.2",
-  "dev.zio" %% "zio-aws-ec2"   % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"  % "7.59.9.2",
+  "dev.zio" %% "zio-aws-ec2"   % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2"
 )
 ```
 

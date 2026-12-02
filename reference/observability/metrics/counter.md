@@ -1,6 +1,6 @@
 # Counter
 
-> A `Counter` is a metric representing a single numerical value that may be incremented over time. A typical use of this metric would be to track the number of a certain type of request received.
+> A `Counter` is a metric that adds up the amounts it is updated with. A typical use of this metric would be to track the number of a certain type of request received.
 
 With a counter, the quantity of interest is the cumulative value over time, as opposed to a [gauge](gauge.md) where the quantity of interest is the value as of a specific point in time.
 
@@ -18,7 +18,7 @@ object Metric {
 
 ## Use Cases
 
-We use the counter metric type for any value that increases, such as request counts. Note that we should never use the counter for a value that can decrease.
+We use the counter metric type for any value that only increases, such as request counts. A counter adds each update to its count and does not reject negative amounts, so a negative update decreases the count. Feed a counter only amounts that are zero or more, and use a [gauge](gauge.md) for a value that can go down.
 
 So when we should use counters?
 
@@ -56,14 +56,34 @@ Or we can apply them in recurrence situations:
 (zio.Random.nextLongBounded(10) @@ Metric.counter("request_counts")).repeatUntil(_ == 7)
 ```
 
-Create a counter named `countBytes` that can be applied to effects having the output type `Double`:
+Create a counter named `countBytes` that can be applied to effects producing a `Long` (for effects producing a `Double`, create it with `Metric.counterDouble`):
 
 ```scala
 val countBytes = Metric.counter("countBytes")
 ```
 
-Now we can apply it to effects producing `Double` (in a real application the value might be the number of bytes read from a stream or something similar):
+Now we can apply it to effects producing a `Long` (in a real application the value might be the number of bytes read from a stream or something similar):
 
 ```scala
 val myApp = Random.nextLongBetween(0, 100) @@ countBytes
 ```
+
+## Incrementing a Counter Directly
+
+To update a counter without applying it to an effect, a counter has two operators: `Metric.CounterSyntax#increment` adds 1, and `Metric.CounterSyntax#incrementBy` adds the given amount. A new counter starts at `0.0`, and `Metric#value` returns its state as a `MetricState.Counter`, whose `count` is a `Double` whatever the input type of the counter:
+
+```scala
+import zio._
+import zio.metrics._
+
+val requests = Metric.counter("requests")
+
+val program: UIO[Double] =
+  for {
+    _     <- requests.increment
+    _     <- requests.incrementBy(5L)
+    state <- requests.value
+  } yield state.count
+```
+
+Here `program` returns `6.0`.

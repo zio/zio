@@ -56,7 +56,7 @@ This is not a very good approach because it is very hard to find a set of inputs
 
 Instead, in property-based testing, we extract the set of properties that our function must satisfy. So let's think about the `add` function and find out what properties it must satisfy:
 
-1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(a, b)`:
+1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(b, a)`:
 
 ```scala
 assertTrue(add(a, b) == add(b, a))
@@ -74,7 +74,7 @@ assertTrue(add(add(a, b), c) == add(a, add(b, c)))
 assertTrue(add(a, 0) == a)
 ```
 
-If we test all of these properties we can be sure that the `add` function works as expected, so let's see how we can do that using the `Gen` data type:
+These properties rule out whole classes of wrong implementations, but they do not prove that `add` is correct. For example, the bitwise OR `(a, b) => a | b` is commutative, is associative and has `0` as its identity, so it passes all three. A fourth property catches it: for all `a`, `add(a, 1)` must be equal to `a + 1`. So let's see how we can check these properties using the `Gen` data type:
 
 ```scala
 import zio.test._
@@ -94,9 +94,14 @@ object AdditionSpec extends ZIOSpecDefault {
         assertTrue(add(add(a, b), c) == add(a, add(b, c)))
       }
     },
-    test("add is identitive") {
+    test("0 is the identity of add") {
       check(Gen.int) { a =>
         assertTrue(add(a, 0) == a)
+      }
+    },
+    test("add(a, 1) is a + 1") {
+      check(Gen.int) { a =>
+        assertTrue(add(a, 1) == a + 1)
       }
     }
   )

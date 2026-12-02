@@ -10,7 +10,7 @@ In real world applications, we encourage to use [service pattern](../service-pat
 
 ## Essential Steps of Dependency Injection in ZIO
 
-We can achieve dependency injection through these three simple steps:
+We can achieve dependency injection in four steps:
 
 1. Accessing services from the ZIO environment through the `ZIO.serviceXYZ` operations.
 2. Writing application logic using services and composing them together.
@@ -125,7 +125,7 @@ Automatic layer construction is useful when the dependency graph is large and co
 
 ### Step 4: Providing Dependencies to the ZIO Environment
 
-To run our application, we need to provide (inject) all dependencies to the ZIO environment. This can be done by using one of the `ZIO.provideXYZ` operations. This allows us to propagate dependencies from button to top:
+To run our application, we need to provide (inject) all dependencies to the ZIO environment. This can be done by using one of the `ZIO.provideXYZ` operations. This removes the dependencies from the environment type, from the bottom of the program to the top:
 
 Let's provide our application with the `appLayer`:
 
@@ -145,7 +145,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Usually, when we use automatic layer construction, we skip the second step and instead provide all dependencies directly to the `ZIO.provide` operation. It takes care of building the dependency graph and providing the dependency graph to our ZIO application:
+Usually, when we use automatic layer construction, we skip step 3 and instead provide all dependencies directly to the `ZIO.provide` operation. It takes care of building the dependency graph and providing the dependency graph to our ZIO application:
 
 ```scala
 import zio._
@@ -217,6 +217,16 @@ object C {
 }
 ```
 
+The same layer can be written with `ZLayer.fromFunction` or `ZLayer.derive`:
+
+```scala
+val fromFunction: ZLayer[A with B, Nothing, C] = ZLayer.fromFunction(C.apply _)
+
+val derived: ZLayer[A with B, Nothing, C] = ZLayer.derive[C]
+```
+
+See [ZLayer](../contextual/zlayer.md#from-functions) and [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md).
+
 Now, assume we have the following application logic:
 
 ```scala
@@ -241,7 +251,7 @@ object MainApp extends ZIOAppDefault {
 
 Although dependency injection is not about coding to the interface, it is a good pattern to have testable and configurable programs. 
 
-When we code to the interface, our application logic will not dependent on any concrete implementation. So we can replace implementations, without changing the application. This is what [Service Pattern](../service-pattern/service-pattern.md) encourages us when writing services.
+When we code to the interface, our application logic will not depend on any concrete implementation. So we can replace implementations, without changing the application. This is what [Service Pattern](../service-pattern/service-pattern.md) encourages us when writing services.
 
 Let's try an example. Assume we want to implement service `C` which is implemented in terms of `A` and `B` services. We want to keep our code modular and testable.
 
@@ -285,7 +295,7 @@ final case class CLive(a: A, b: B) extends C {
 
 Now, we need to create layers for each of our implementations. This lets ZIO automatically wire them together. It also lets us take care of any setup or tear down. We use `ZIO.service` to grab things from the environment:
 
-```scala modc:silent
+```scala
 import zio._
 
 object ALive {
@@ -306,6 +316,8 @@ object CLive {
     }
 }
 ```
+
+`ZIO#provide` matches each required type with a layer whose output is that type or a subtype of it, so `ALive.layer` satisfies `A` and `CLive.layer` satisfies `C`. If two layers match the same type, it reports them as ambiguous.
 
 Finally, it is time to write our application logic in terms of our services.  We use `ZIO.service` once more in our main application to actually access the service that contains our main application logic and call it:
 

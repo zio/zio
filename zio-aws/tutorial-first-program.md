@@ -36,9 +36,9 @@ The program uses the core module, the Netty HTTP client and the EC2 module:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"  % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
-  "dev.zio" %% "zio-aws-ec2"   % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"  % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
+  "dev.zio" %% "zio-aws-ec2"   % "7.59.9.2"
 )
 ```
 

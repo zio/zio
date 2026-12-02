@@ -1,6 +1,6 @@
 # Parallel Operators
 
-> Like `ZStream`, two `ZSink` can be zipped together. Both of them will be run in parallel, and their results will be combined in a tuple:
+> `ZSink#zipPar` runs two sinks in parallel on the same input and combines their results in a tuple; `Unit` results are dropped, so zipping two `Unit` sinks gives a `Unit` result. `ZSink#zipWithPar` combines the results with a function instead. Plain `ZSink#zip` is not parallel: it runs the second sink after the first one completes (see [Sink Operations](operations.md)). The following sink writes every record to two systems at the same time:
 
 ## Parallel Zipping
 
@@ -14,17 +14,17 @@ val kafkaSink: ZSink[Any, Throwable, Record, Record, Unit] =
 val pulsarSink: ZSink[Any, Throwable, Record, Record, Unit] =
   ZSink.foreach[Any, Throwable, Record](record => ZIO.attempt(???))
 
-val stream: ZSink[Any, Throwable, Record, Record, Unit] =
-  kafkaSink zipPar pulsarSink 
+val bothSinks: ZSink[Any, Throwable, Record, Record, Unit] =
+  kafkaSink zipPar pulsarSink
 ```
 
 ## Racing
 
-We are able to `race` multiple sinks, they will run in parallel, and the one that wins will provide the result of our program:
+`ZSink#race` runs two sinks in parallel on the same input and returns the outcome of the one that finishes first, whether it succeeds or fails:
 
 ```scala
-val stream: ZSink[Any, Throwable, Record, Record, Unit] =
-  kafkaSink race pulsarSink 
+val firstSink: ZSink[Any, Throwable, Record, Record, Unit] =
+  kafkaSink race pulsarSink
 ```
 
-To determine which one succeeded, we should use the `ZSink#raceBoth` combinator, it returns an `Either` result.
+To know which sink finished first, use `ZSink#raceBoth`: its result is a `Left` with the result of the first sink or a `Right` with the result of the second one.

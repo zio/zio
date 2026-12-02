@@ -24,7 +24,7 @@ ZChannel
     Console.readLine("Please enter a number: ").map(_.toInt)
   )
   .flatMap {
-    case n if n < 0 => ZChannel.fail("Number must be positive")
+    case n if n < 0 => ZChannel.fail("Number must not be negative")
     case n          => ZChannel.writeAll((0 to n): _*)
   }
   .runCollect
@@ -73,18 +73,18 @@ ZChannel
 
 ## Zipping
 
-We have two categories of `zip` operators: ordinary `zipXYZ` operators which run sequentially, and parallel `zipXYZ` operators which run in parallel.
+We have two categories of `zip` operators. The sequential ones below run the second channel after the first one finishes. The parallel ones, `ZChannel#zipPar`, `ZChannel#zipParLeft` and `ZChannel#zipParRight`, run both channels at the same time and combine their done values the same way.
 
 1. `zip`/`<*>` operator:
 
 ```scala
 import zio.stream._
 
-val first = ZChannel.write(1,2,3) *> ZChannel.succeed("Done!")
-val second = ZChannel.write(4,5,6) *> ZChannel.succeed("Bye!")
+val first = ZChannel.writeAll(1, 2, 3) *> ZChannel.succeed("Done!")
+val second = ZChannel.writeAll(4, 5, 6) *> ZChannel.succeed("Bye!")
 
 (first <*> second).runCollect.debug
-// Output: (Chunk((1,2,3),(4,5,6)),(Done!,Bye!))
+// Output: (Chunk(1,2,3,4,5,6),(Done!,Bye!))
 ```
 
 2. `zipRight`/`*>` operator:
@@ -122,12 +122,12 @@ import zio.stream._
 (ZChannel.succeed("5") >>>
   ZChannel
     .readWith(
-      (i: Int) => ZChannel.write(ZChannel.write(i)),
+      (i: Int) => ZChannel.write(i),
       (_: Any) => ZChannel.unit,
       (d: Int) => ZChannel.succeed(d * 2)
     )
     .contramap[String](_.toInt)).runCollect.debug
-// Output: (Chunk(),(10))
+// Output: (Chunk(),10)
 ```
 
 ### Mapping The Error Value of The Output Port (`OutErr`)
@@ -140,13 +140,13 @@ import zio.stream._
 
 val channel =
   ZChannel
-    .fromZIO(Console.readLine("Please enter you name: "))
+    .fromZIO(Console.readLine("Please enter your name: "))
     .mapError(_.toString)
 ```
 
 ### Mapping The Output Elements of a Channel (`OutElem`)
 
-To map the output elements of a channel, we use the `mapOutput` operator:
+To map the output elements of a channel, we use the `mapOut` operator:
 
 ```scala
 import zio.stream._
@@ -163,12 +163,30 @@ To map the input elements of a channel, we use the `contramapIn` operator:
 import zio.stream._
 
 (ZChannel.write("123") >>> ZChannel.read[Int].contramapIn[String](_.toInt * 2)).runCollect.debug
-// Output: (Chunk(),(246))
+// Output: (Chunk(),246)
 ```
+
+### Mapping Output Elements With an Effect
+
+`ZChannel#mapOutZIO` runs an effect for each output element, one element at a time. `ZChannel#mapOutZIOPar(n)` runs the effect on up to `n` elements at the same time and still writes the results in the order of the input elements. If the effect fails, the running effects are interrupted and the channel fails with that error. In the following example, later elements finish their effect sooner, but the output keeps the input order:
+
+```scala
+import zio._
+import zio.stream._
+
+ZChannel
+  .writeAll(1, 2, 3, 4, 5)
+  .mapOutZIOPar(2)(i => ZIO.succeed(i * 10).delay((6 - i).millis))
+  .runCollect
+  .debug
+// Output: (Chunk(10,20,30,40,50),())
+```
+
+`ZChannel#mapOutZIOParUnordered` is the same, but writes each result as soon as it is ready.
 
 ## Merging
 
-Merge operators are used to merging multiple channels into a single channel. They are used to combine the output port of channels concurrently. Every time any of the channels produces a value, the output port of the resulting channel will produce a value.
+Merge operators are used to merge multiple channels into a single channel. They are used to combine the output port of channels concurrently. Every time any of the channels produces a value, the output port of the resulting channel will produce a value.
 
 Assume we have the following channel:
 
@@ -201,15 +219,15 @@ ZChannel
     ZChannel.writeAll(
       iterate(1, 3),
       iterate(4, 6),
-      iterate(6, 9)
+      iterate(7, 9)
     )
   )
   .mapOutZIO(i => Console.print(i + " "))
   .runDrain
-// Sample output: 1 4 6 7 8 2 3 5 6 9
+// Sample output: 1 4 7 8 2 3 5 6 9
 ```
 
-The `ZChannel.mergeAllUnbounded` uses the maximum buffer size, which is `Int.MaxValue` by default. This means that if we use this operator for long-running channels, which produce a lot of values, it can cause the program to run out of memory.
+`ZChannel.mergeAllUnbounded` is `ZChannel.mergeAll` with no limit on concurrency (`n = Int.MaxValue`): every inner channel written by the outer channel starts running at once, with the default output buffer of 16 elements. Use `ZChannel.mergeAll` with a finite `n` when the outer channel can write many inner channels.
 
 We have another operator called `ZChannel.mergeAll`, which allows us to specify the buffer size, the concurrency level, and also the strategy for merging the channels.
 
@@ -218,7 +236,7 @@ Note that if we want to merge channels sequentially, we can use the `zip` or `fl
 ```scala
 import zio.stream._
 
-(iterate(1, 3) <*> iterate(4, 6) <*> iterate(6, 9)).runCollect.debug
+(iterate(1, 3) <*> iterate(4, 6) <*> iterate(7, 9)).runCollect.debug
 // Output: (Chunk(1,2,3,4,5,6,7,8,9),())
 ```
 
@@ -250,13 +268,14 @@ ZChannel.writeAll(1,2,3,4,5)
 
 ## Converting
 
-We can convert a channel to other data types using the `ZChannel.toXYZ` methods:
+We can convert a channel to other data types using the `ZChannel#to*` methods:
 
 - `ZChannel#toStream`
 - `ZChannel#toPipeline`
 - `ZChannel#toSink`
 - `ZChannel#toPull`
-- `ZChannel#toQueue`
+
+`ZChannel.toQueue(queue)` and `ZChannel.toHub(hub)` go the other way: they create a channel that reads its input and offers each element to the given queue or hub, then offers the upstream `Exit` when upstream ends.
 
 ## concatMap
 
@@ -282,7 +301,7 @@ In the above example, we create a new channel for every element of the outer cha
 
 ## mergeMap
 
-`mergeMap` is a combination of two operators: mapping and merging. Using this operator, we can map every emitted element of a channel (outer channel) to a new channel (inner channel), and then run all the inner channels in parallel and merge them into a single channel. The merge operation is done **in parallel**, so we use this operator when the order of the elements is not important, and we want to process all inner channels in parallel:
+`mergeMap` is a combination of two operators: mapping and merging. Using this operator, we can map every emitted element of a channel (outer channel) to a new channel (inner channel), and then run up to `n` inner channels at the same time (the first argument), merging their outputs into a single channel. `bufferSize` (the second argument) is the capacity of the output queue, and `MergeStrategy.BackPressure` waits for a running inner channel to finish before starting another when `n` are running. The order of the elements is not preserved, so we use this operator when the order is not important:
 
 ```scala
 import zio.stream._
@@ -317,4 +336,56 @@ ZChannel
   .runCollect
   .debug
 // Output: (Chunk(6,12,18),())
+```
+
+## Error Handling
+
+`ZChannel#catchAll` switches to a fallback channel when the channel fails with a typed error. The elements written before the failure stay in the output, and the fallback channel continues from there:
+
+```scala
+import zio.stream._
+
+(ZChannel.writeAll(1, 2) *> ZChannel.fail("boom"))
+  .catchAll(e => ZChannel.write(0) *> ZChannel.succeed(s"recovered from $e"))
+  .runCollect
+  .debug
+// Output: (Chunk(1,2,0),recovered from boom)
+```
+
+`ZChannel#catchAll` and `ZChannel#orElse`, which ignores the error and switches to the given channel, handle typed errors only: a defect or an interruption is passed on unchanged. `ZChannel#catchAllCause` receives the full `Cause` instead.
+
+## Resources
+
+`ZChannel#ensuring` attaches a finalizer that runs once the channel has started, whether it succeeds, fails or is interrupted. `ZChannel#ensuringWith` passes the channel's `Exit` to the finalizer:
+
+```scala
+import zio._
+import zio.stream._
+
+ZChannel
+  .writeAll(1, 2, 3)
+  .ensuring(ZIO.debug("finalizer"))
+  .runCollect
+  .debug
+// Output:
+// finalizer
+// (Chunk(1,2,3),())
+```
+
+`ZChannel.acquireReleaseWith(acquire)(release)(use)` runs `acquire` uninterruptibly, continues as the channel that `use` creates from the acquired value, and runs `release` when that channel finishes, fails or is interrupted. If `acquire` fails, the channel fails with that error and `release` does not run:
+
+```scala
+import zio._
+import zio.stream._
+
+ZChannel
+  .acquireReleaseWith(ZIO.debug("open").as("file.txt"))(name => ZIO.debug(s"close $name")) { name =>
+    ZChannel.writeAll(s"$name: line 1", s"$name: line 2")
+  }
+  .runCollect
+  .debug
+// Output:
+// open
+// close file.txt
+// (Chunk(file.txt: line 1,file.txt: line 2),())
 ```

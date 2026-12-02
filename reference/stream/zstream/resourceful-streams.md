@@ -1,8 +1,8 @@
 # Resourceful Streams
 
-> Most of the constructors of `ZStream` have a special variant to lift a scoped resource to a Stream (e.g. `ZStream.fromReaderScoped`). By using these constructors, we are creating streams that are resource-safe. Before creating a stream, they acquire the resource, and after usage; they close the stream.
+> Most of the constructors of `ZStream` have a special variant to lift a scoped resource to a Stream (e.g. `ZStream.fromReaderScoped`). By using these constructors, we are creating streams that are resource-safe. They run the scoped effect when the stream starts and close its scope when the stream ends, so the finalizers the scoped effect registers (for example with `ZIO.fromAutoCloseable`) run then.
 
-ZIO Stream also has `acquireRelease` and `finalizer` constructors which are similar to `ZIO.acquireRelease`. They allow us to clean up or finalizing before the stream ends:
+ZIO Stream also has `ZStream.acquireReleaseWith`, `ZStream.acquireReleaseExitWith` and `ZStream.finalizer` constructors, which are similar to `ZIO.acquireRelease`. They let us release resources and clean up when the stream ends.
 
 ## Acquire Release
 
@@ -11,13 +11,14 @@ We can provide `acquire` and `release` actions to `ZStream.acquireReleaseWith` t
 ```scala
 object ZStream {
   def acquireReleaseWith[R, E, A](
-    acquire: ZIO[R, E, A]
+    acquire: => ZIO[R, E, A]
   )(
     release: A => URIO[R, Any]
   ): ZStream[R, E, A] = ???
+}
 ```
 
-Let's see an example of using an acquire release when reading a file. In this example, by providing `acquire` and `release` actions to `ZStream.acquireReleaseWith`, it gives us a scoped stream of `BufferedSource`. As this stream is scoped, we can convert that `BufferedSource` to a stream of its lines and then run it, without worrying about resource leakage:
+Let's see an example of using an acquire release when reading a file. In this example, by providing `acquire` and `release` actions to `ZStream.acquireReleaseWith`, it gives us a scoped stream of `BufferedSource`. As this stream is scoped, we can convert that `BufferedSource` to a stream of its lines and then run it; the source is closed when the stream ends:
 
 ```scala
 val lines: ZStream[Any, Throwable, String] =
@@ -32,7 +33,7 @@ val lines: ZStream[Any, Throwable, String] =
 
 ## Finalization
 
-We can also create a stream that never fails and define a finalizer for it, so that finalizer will be executed before that stream ends.
+`ZStream.finalizer` creates a stream that emits a single `()` value and runs the finalizer when that stream ends:
 
 ```scala
 object ZStream {
@@ -42,7 +43,7 @@ object ZStream {
 }
 ```
 
-It is useful when need to add a finalizer to an existing stream. Assume we need to clean up the temporary directory after our streaming application ends:
+When we `flatMap` this stream into another stream, the finalizer runs after that inner stream finishes, whether it succeeds, fails or is interrupted. This is useful when we need to add a finalizer to an existing stream. Assume we need to clean up the temporary directory after our streaming application ends:
 
 ```scala
 import zio.Console._
@@ -50,12 +51,15 @@ import zio.Console._
 def application: ZStream[Any, IOException, Unit] = ZStream.fromZIO(printLine("Application Logic."))
 def deleteDir(dir: Path): ZIO[Any, IOException, Unit] = printLine("Deleting file.")
 
-val myApp: ZStream[Any, IOException, Any] =
-  application ++ ZStream.finalizer(
-    (deleteDir(Paths.get("tmp")) *>
-      printLine("Temporary directory was deleted.")).orDie
-  )
+val cleanup: UIO[Unit] =
+  (deleteDir(Paths.get("tmp")) *>
+    printLine("Temporary directory was deleted.")).orDie
+
+val myApp: ZStream[Any, IOException, Unit] =
+  ZStream.finalizer(cleanup).flatMap(_ => application)
 ```
+
+`application.ensuring(cleanup)` does the same; both run the cleanup when the application ends, fails or is interrupted. Appending the finalizer with `application ++ ZStream.finalizer(cleanup)` behaves differently: the right side starts only after `application` ends successfully, so the cleanup does not run when `application` fails or is interrupted, and the stream emits one extra `()` element.
 
 ## Ensuring
 

@@ -18,9 +18,9 @@ Add the core module, an HTTP client and the service module:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"  % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
-  "dev.zio" %% "zio-aws-ec2"   % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"  % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
+  "dev.zio" %% "zio-aws-ec2"   % "7.59.9.2"
 )
 ```
 
@@ -129,7 +129,7 @@ In the other direction, the companion's `wrap` method, here `Region.wrap`, turns
 ```scala
 val wrapped: Region.ReadOnly =
   Region.wrap(sdk.Region.builder().regionName("eu-west-1").build())
-// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@6245db57
+// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@608a29a
 
 wrapped.regionName
 // res1: prelude.data.Optional[String] = Present(get = "eu-west-1")

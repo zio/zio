@@ -8,7 +8,7 @@ Interruption is only safe because of what happens on the way out. A fiber that i
 
 `ZIO#ensuring` attaches a finalizer that runs on every exit — success, typed failure, defect, or interruption. `ZIO#onExit` is the same operator, except that it hands the `Exit` value to the finalizer, so the cleanup can branch on how the effect ends.
 
-Both are built on `ZIO.uninterruptibleMask`: the effect itself is `restore`d so that it stays as interruptible as its caller made it, while the finalizer runs in the surrounding uninterruptible region. A finalizer therefore cannot be interrupted away, which is what allows ZIO to promise that cleanup happens even when the interrupt arrives in the middle of the work:
+`ZIO#onExit` is built on `ZIO.uninterruptibleMask`, and `ZIO#ensuring` is built on `ZIO#onExit`. The effect itself is `restore`d so that it stays as interruptible as its caller made it, while the finalizer runs in the surrounding uninterruptible region. A finalizer therefore cannot be interrupted away, which is what allows ZIO to promise that cleanup happens even when the interrupt arrives in the middle of the work:
 
 ```scala
 import zio._
@@ -29,8 +29,11 @@ object MainApp extends ZIOAppDefault {
 The finalizer receives the interrupted `Exit` and runs to completion before `Fiber#interrupt` returns:
 
 ```
-finalizer sees: Failure(Interrupt(Runtime(2,...),Stack trace for thread "zio-fiber-2":...))
+finalizer sees: Failure(Interrupt(Runtime(522231216,...),Stack trace for thread "zio-fiber-1348226817":
+	at ...))
 ```
+
+The `FiberId` inside `Interrupt` is the fiber that sent the interrupt, here the main fiber, while the stack trace names the interrupted fiber. Fiber ids are random numbers, so they differ on every run.
 
 A finalizer that itself takes a long time therefore delays the fiber's death, and with it every caller waiting on `Fiber#interrupt`. Keep finalizers short, and use `ZIO#disconnect` when a slow cleanup must not hold up a race or a timeout.
 
@@ -114,6 +117,19 @@ interrupt returned
 
 `ZIO.acquireRelease` and `Scope` give the same three-part contract with the lifetime detached from a single `use` block, and finalizers added to a `Scope` are released in reverse order when the scope closes. The [Resource Management](../resource/index.md#acquire-release) page documents those APIs from the resource-safety side; what matters here is that every one of them is already correct with respect to interruption, so hand-written `ZIO.uninterruptibleMask` code is rarely needed in application code.
 
+A few variants change which exits trigger the cleanup, what the cleanup receives, or whether the acquisition can be interrupted:
+
+| Operator                              | Cleanup Runs When                                                    | Interruption and Arguments                                                      |
+| ------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ZIO#onError`                         | The effect fails, dies or is interrupted.                            | The finalizer receives the full `Cause`.                                        |
+| `ZIO#onTermination`                   | The effect dies or is interrupted, and the cause has no typed error. | The finalizer receives the `Cause`.                                             |
+| `ZIO.acquireReleaseExitWith`          | `use` ends in any way.                                               | Same three regions as `ZIO.acquireReleaseWith`; `release` also gets the `Exit`. |
+| `ZIO.acquireReleaseExit`              | The `Scope` closes.                                                  | `acquire` is uninterruptible; `release` gets the scope's `Exit`.                |
+| `ZIO.acquireReleaseInterruptible`     | The `Scope` closes, even when `acquire` failed or was interrupted.   | `acquire` is interruptible; `release` does not get the resource.                |
+| `ZIO.acquireReleaseInterruptibleExit` | Same as `ZIO.acquireReleaseInterruptible`.                           | Same, and `release` gets the scope's `Exit`.                                    |
+
+`ZIO.acquireReleaseInterruptible` fits an acquisition that can take long, such as waiting for a connection: the wait can be interrupted, and because `acquire` may stop halfway, `release` has to find out for itself what to clean up, for example from a `Ref` that `acquire` updates.
+
 ## Interruption Is Not a Typed Error
 
 The error channel `E` of `ZIO[R, E, A]` models expected failures. Interruption is not one of them, so `ZIO#catchAll` and `ZIO#catchSome` never see it — they operate on `E`, and an interrupted effect does not fail with an `E` at all. Only the operators that expose the full `Cause` can observe interruption:
@@ -127,12 +143,13 @@ val request: IO[String, Int] = ZIO.fail("boom")
 val recovered: UIO[Int] =
   request.catchAll(message => ZIO.debug(s"recovered from $message").as(0))
 
-// `ZIO#catchAllCause` sees the full `Cause`, including interruption.
+// `ZIO#catchAllCause` sees the full `Cause`, including an interruption
+// that the effect raises itself.
 val inspected: UIO[Int] =
   request.catchAllCause(cause => ZIO.debug(s"interrupted: ${cause.isInterrupted}").as(0))
 ```
 
-Observing interruption is not the same as recovering from it. A fiber that another fiber interrupts stays interrupted: the runtime re-asserts the interruption at the next interruptible point, so a recovery effect installed with `ZIO#catchAllCause` does not get to run to completion:
+An interruption from another fiber never reaches these handlers. When a fiber is interrupted from outside while it is interruptible, the runtime skips every error handler on the way out — `ZIO#catchAllCause`, `ZIO#foldCauseZIO`, `ZIO#sandbox`, `ZIO#orElse` and `ZIO#exit` included — and runs only the finalizers. The handler below is never called:
 
 ```scala
 import zio._
@@ -153,13 +170,15 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The handler is entered, but the fiber is interrupted again before the handler's effect takes hold:
+The handler never runs, so the flag is still `false` when the interrupt returns:
 
 ```
 handler completed: false
 ```
 
-The practical rule follows from this: use `ZIO#catchAllCause` and `ZIO#sandbox` to *inspect* and *log* interruption, use finalizers to *act* on it, and read `Cause#isInterrupted` off an `Exit` — from `ZIO#exit` or from `Fiber#await` — when a caller needs to distinguish "cancelled" from "failed". The [Typed Errors Guarantees](../error-management/typed-errors-guarantees.md) page covers the same boundary from the error-management side.
+A handler does receive an interruption cause in three cases. When the effect raises the interruption itself with `ZIO.interrupt` (see [Self-Interruption](triggering-interruption.md#self-interruption)), or when it joins an interrupted fiber with `Fiber#join`, the interruption is an ordinary failure: the handler can recover and the fiber keeps running. When the fiber is uninterruptible as the failure reaches the handler, for example a handler installed inside `ZIO.uninterruptibleMask` around a `restore`d effect, the handler runs, but the interrupt still takes effect when the uninterruptible region ends.
+
+The practical rule follows from this: use finalizers such as `ZIO#onExit` and `ZIO#onInterrupt` to *act* on or *log* an interruption from inside the fiber, and read `Cause#isInterrupted` off the fiber's `Exit` — from `Fiber#await` or `Fiber#interrupt` — when a caller needs to distinguish "cancelled" from "failed". The [Typed Errors Guarantees](../error-management/typed-errors-guarantees.md) page covers the same boundary from the error-management side.
 
 ## Interrupting Asynchronous Effects
 
@@ -167,7 +186,11 @@ A fiber that is parked on a callback-based API is suspended, which makes it a na
 
 With `ZIO.async`, it cannot. Interrupting a fiber parked in `ZIO.async` unparks the fiber and unwinds it promptly, but nothing tells the third-party API to stop, so its callback may still fire later into a fiber that no longer exists. `ZIO.never` is exactly this: an async suspension with no canceler, which is why a fiber blocked on `ZIO.never` is interrupted immediately and cleanly.
 
-`ZIO.asyncInterrupt` closes that gap. Its registration function returns an `Either`: a `Right` carries a result that was available synchronously, while a `Left` carries a canceler effect that the runtime runs when the fiber is interrupted while parked. Wrapping a subscription-style API therefore looks like this:
+`ZIO.asyncInterrupt` closes that gap. Its registration function returns an `Either`: a `Right` carries a result that was available synchronously, while a `Left` carries a canceler effect that the runtime runs when the fiber is interrupted while parked.
+
+Both behaviours apply to a fiber that is interruptible when it parks. Inside an uninterruptible region, an interrupt does not wake a parked fiber and the canceler is not run: the fiber stays parked until the callback fires, and the interrupt takes effect when the region ends.
+
+Wrapping a subscription-style API with `ZIO.asyncInterrupt` starts from two small interfaces:
 
 ```scala
 import zio._
@@ -193,4 +216,45 @@ def nextEvent(feed: Feed): UIO[String] =
   }
 ```
 
-Prefer an effect for the canceler, as above, over a pure `Exit` value such as `Left(Exit.unit)`. The two are not equivalent to the runtime, and the pure form is currently affected by an open defect — see [Known Limitations](common-pitfalls.md#known-limitations).
+Prefer an effect for the canceler, as above, over a pure `Exit` value such as `Left(Exit.unit)`. With a pure `Exit` value, interruption stays disabled after the canceler runs — see [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt).
+
+## Interrupting Futures and Promises
+
+Two more async constructors follow the same rules. `ZIO.asyncZIO` runs its registration effect in a child fiber, so interrupting the waiting fiber also interrupts the registration; `ZIO.asyncInterruptUnsafe` is the variant of `ZIO.asyncInterrupt` that gives the registration function an `Unsafe` value.
+
+A Scala `Future` cannot be stopped from outside, so the converters differ in what interruption does to the computation behind it:
+
+| Operator                                   | What Interruption Does                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `ZIO.fromFuture` over a plain `Future`     | Stops waiting at once; the `Future` keeps running.                                                       |
+| `ZIO.fromFuture` over a `CancelableFuture` | Cancels it, and the interruption completes when the cancellation does.                                   |
+| `ZIO.fromFutureInterrupt`                  | Stops the `Future` before its next step on the given `ExecutionContext`; waits for the running step.     |
+| `Fiber.fromFuture`                         | `Fiber#interrupt` cancels a `CancelableFuture`, and waits for a plain `Future` to complete.              |
+| `ZIO#toFuture`                             | Returns a `CancelableFuture`, whose `CancelableFuture#cancel` interrupts the fiber that runs the effect. |
+
+`ZIO.fromFuture` over a plain `Future` that has not completed yet is subject to [zio/zio#11115](https://github.com/zio/zio/issues/11115); see [Canceler Shape in `ZIO.asyncInterrupt`](common-pitfalls.md#canceler-shape-in-zioasyncinterrupt).
+
+A ZIO `Promise` can also end in interruption. `Promise#interrupt` completes the promise with an interruption by the calling fiber, and `Promise#interruptAs` with an interruption by a given `FiberId`; every fiber that awaits the promise, now or later, then fails with that interruption. Both return `false` when the promise is already completed. In the other direction, `ZIO#intoPromise` completes a promise with the result of an effect, and when the effect is interrupted, it interrupts the promise:
+
+```scala
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  def run =
+    for {
+      started <- Promise.make[Nothing, Unit]
+      result  <- Promise.make[Nothing, Int]
+      fiber   <- (started.succeed(()) *> ZIO.never).intoPromise(result).fork
+      _       <- started.await
+      _       <- fiber.interrupt
+      exit    <- result.await.exit
+      _       <- ZIO.debug(s"promise interrupted: ${exit.isInterrupted}")
+    } yield ()
+}
+```
+
+The promise reports the interruption to the fiber that awaits it:
+
+```
+promise interrupted: true
+```

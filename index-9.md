@@ -24,13 +24,13 @@ ZIO AWS is published for Scala 2.13 and Scala 3, on the JVM. Every module of one
 ```scala
 libraryDependencies ++= Seq(
   // Core: AwsConfig, AwsError, aspects and streaming support. JVM.
-  "dev.zio" %% "zio-aws-core" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-core" % "7.59.9.2",
 
   // HTTP client that sends the requests, built on Netty. JVM.
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
 
   // The EC2 service module; add one module per AWS service you call. JVM.
-  "dev.zio" %% "zio-aws-ec2" % "7.59.5.2"
+  "dev.zio" %% "zio-aws-ec2" % "7.59.9.2"
 )
 ```
 
@@ -45,16 +45,16 @@ Pick one HTTP client module. Netty is the default choice; the others fit an appl
 ```scala
 libraryDependencies ++= Seq(
   // Netty client, the one the AWS SDK uses by default. Supports HTTP/2. JVM.
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
 
   // http4s Blaze client, for applications already on http4s. JVM.
-  "dev.zio" %% "zio-aws-http4s" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-http4s" % "7.59.9.2",
 
   // Akka HTTP client; needs an ActorSystem layer. JVM.
-  "dev.zio" %% "zio-aws-akka-http" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-akka-http" % "7.59.9.2",
 
   // AWS Common Runtime (CRT) client. JVM.
-  "dev.zio" %% "zio-aws-crt-http" % "7.59.5.2"
+  "dev.zio" %% "zio-aws-crt-http" % "7.59.9.2"
 )
 ```
 
@@ -67,10 +67,10 @@ There is one generated module per AWS service, named `zio-aws-<service>`, such a
 ```scala
 libraryDependencies ++= Seq(
   // Amazon S3. JVM.
-  "dev.zio" %% "zio-aws-s3" % "7.59.5.2",
+  "dev.zio" %% "zio-aws-s3" % "7.59.9.2",
 
   // Amazon DynamoDB. JVM.
-  "dev.zio" %% "zio-aws-dynamodb" % "7.59.5.2"
+  "dev.zio" %% "zio-aws-dynamodb" % "7.59.9.2"
 )
 ```
 

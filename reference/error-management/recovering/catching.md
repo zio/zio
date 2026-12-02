@@ -73,7 +73,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Another important note about `ZIO#catchAll` is that this operator only can recover from _failures_. So it can't recover from defects or fiber interruptions.
+`ZIO#catchAll` recovers only from _failures_. When the cause holds no typed failure, only defects or a fiber interruption, the handler does not run and the cause passes through unchanged.
 
 Let's try what happens if we `catchAll` on a dying effect:
 
@@ -88,9 +88,10 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// timestamp=2022-03-03T11:04:41.209169849Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.RuntimeException: Boom!
-// 	at <empty>.MainApp.die(MainApp.scala:6)
-//	at <empty>.MainApp.run(MainApp.scala:8)"
+// timestamp=2026-12-01T17:42:15.190435539Z level=ERROR thread=#zio-fiber-282240418 message="" cause="java.lang.RuntimeException: Boom!
+// 	at <empty>.MainApp.die(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:7)
+// "
 ```
 
 Also, if we have a fiber interruption, we can't catch that using this operator:
@@ -106,10 +107,25 @@ object MainApp extends ZIOAppDefault {
 }
 
 // Output:
-// timestamp=2022-03-03T11:10:15.573588420Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
-//	at <empty>.MainApp.die(MainApp.scala:6)
-//	at <empty>.MainApp.run(MainApp.scala:8)"
+// timestamp=2026-12-01T17:42:21.507756678Z level=ERROR thread=#zio-fiber-1654657501 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-1132088142"
+// 	at <empty>.MainApp.interruptedEffect(MainApp.scala:5)
+// 	at <empty>.MainApp.run(MainApp.scala:7)
+// "
 ```
+
+When the cause holds a typed failure _together with_ a defect or an interruption, `ZIO#catchAll` runs its handler with the first failure, and the defects and interruptions in that cause are discarded. In the following example, the effect fails with `"Oh uh!"` and dies with `Boom!` in the same cause; `ZIO#catchAll` recovers, and the `Boom!` defect is lost:
+
+```scala
+import zio._
+
+val failAndDie: ZIO[Any, String, Int] =
+  ZIO.failCause(Cause.fail("Oh uh!") ++ Cause.die(new RuntimeException("Boom!")))
+
+val recovered: ZIO[Any, Nothing, Int] =
+  failAndDie.catchAll(_ => ZIO.succeed(0)) // succeeds with 0; the defect is gone
+```
+
+To see the defects and interruptions as well as the failures, use [`ZIO#catchAllCause`](#catching-causes), which receives the whole cause.
 
 If we want to catch and recover from only some types of exceptions and effectfully attempt recovery, we can use the `ZIO#catchSome` method:
 
@@ -130,6 +146,8 @@ val data: ZIO[Any, IOException, Array[Byte]] =
       readFile("backup.data")
   }
 ```
+
+Like `ZIO#catchAll`, `ZIO#catchSome` looks at the first failure in the cause. When the partial function matches it, the handler runs and any defects or interruptions in the same cause are discarded; when it does not match, or the cause holds no failure, the whole cause passes through unchanged.
 
 ## Catching Defects
 
@@ -159,9 +177,9 @@ ZIO.dieMessage("Boom!")
   }
 ```
 
-We should note that using these operators, we can only recover from a dying effect, and it cannot recover from a failure or fiber interruption.
+These operators search the whole cause for a defect. `ZIO#catchAllDefect` runs its handler when the cause holds any defect, and `ZIO#catchSomeDefect` when the partial function matches one. The handler receives the first such defect, and the rest of the cause, including any typed failures and interruptions, is discarded. They never recover from a failure or an interruption on its own. When no defect matches (for `ZIO#catchAllDefect`, when the cause holds no defect), the result depends on whether the cause holds a typed failure. If it does, the effect fails with the first typed failure only, and the other defects and interruptions in the cause are dropped. If it does not, the cause passes through unchanged.
 
-A defect is an error that cannot be anticipated in advance, and there is no way to respond to it. Our rule of thumb is to not recover defects since we don't know about them. We let them crash the application. Although, in some cases, we might need to reload a part of the application instead of killing the entire application.
+A defect is an error that cannot be anticipated in advance, and there is no way to respond to it. Our rule of thumb is to not recover defects since we don't know about them. We let them crash the application. Use these operators only at the boundary between ZIO and an external system, for example to log a defect or to restart a part of the application instead of killing the entire application.
 
 Assume we have written an application that can load plugins at runtime. During the runtime of the plugins, if a defect occurs, we don't want to crash the entire application; rather, we log all defects and then reload the plugin.
 
@@ -179,7 +197,7 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-With the help of the `ZIO#catchAllCause` operator we can catch all errors of an effect and recover from them:
+With the help of the `ZIO#catchAllCause` operator we can catch all errors of an effect and recover from them. "All errors" means failures, defects, and an interruption the effect raises itself; when the fiber is interrupted from outside, the handler does not run (see [Folding](folding.md)):
 
 ```scala
 import zio._
@@ -198,9 +216,9 @@ exceptionalEffect.catchAllCause {
   case Cause.Stackless(cause: Cause.Die, _) =>
     ZIO.debug(s"a stackless defect caught: ${cause.value}")
   case Cause.Stackless(cause: Cause[_], _) =>
-    ZIO.debug(s"an unknown stackless defect caught: ${cause.squashWith(identity)}")
+    ZIO.debug(s"a stackless cause caught: ${cause.squashWith(identity)}")
   case Cause.Then(left, right) =>
-    ZIO.debug(s"two consequence causes caught")
+    ZIO.debug(s"two sequential causes caught")
   case Cause.Both(left, right) =>
     ZIO.debug(s"two parallel causes caught")
 }
@@ -249,18 +267,20 @@ We can use the `ZIO#catchAll` to recover from all non-fatal errors:
 
 ```scala
 trait ZIO[-R, +E, +A] {
-  final def catchAll[R1 <: R, E2, A1 >: A](
-    h: E => ZIO[R1, E2, A1]
-  )(implicit ev: CanFail[E], trace: Trace): ZIO[R1, E2, A1]
+  def catchAll[R1 <: R, E2, A1 >: A](h: E => ZIO[R1, E2, A1]): ZIO[R1, E2, A1]
 }
 ```
 
-In case of occurring any [fatal error](#catching-traces), it will die.
+A fatal error is never caught. When a fatal error is thrown, no handler and no finalizer runs; by default, the runtime reports the error and ends the program (see [Fatal Errors](../types/fatals.md)). In the following example, `ZIO#catchAll` recovers when reading the primary file fails, but a fatal error thrown while reading it still ends the program:
 
 ```scala
-openFile("data.json").catchAll(_ => openFile("backup.json"))
+import zio._
+import java.io.IOException
+
+val data: ZIO[Any, IOException, Array[Byte]] =
+  readFile("data.json").catchAll(_ => readFile("backup.json"))
 ```
 
 :::caution[`catchNonFatalOrDie` is deprecated]
-`ZIO#catchNonFatalOrDie` was deprecated in ZIO 2.1.21. It is an alias for `catchAll` — their behavior is identical because fatal errors (`VirtualMachineError` and its subtypes) are never reachable through ZIO's typed error channel regardless of which operator you use. Replace any use of `catchNonFatalOrDie` with `catchAll`.
+`ZIO#catchNonFatalOrDie` was deprecated in ZIO 2.1.21. It is an alias for `catchAll` — their behavior is identical because ZIO never moves a thrown fatal error (`VirtualMachineError` and its subtypes) into the typed error channel. A fatal value that you place there yourself, for example with `ZIO.fail(new StackOverflowError)`, is an ordinary failure, and both operators handle it like any other. Replace any use of `catchNonFatalOrDie` with `catchAll`.
 :::

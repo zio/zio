@@ -1,548 +1,308 @@
-# Introduction to ZIO's Control Flow Operators
+# Introduction to the ZIO's Contextual Data Types
 
-> Control-flow operators in ZIO: conditional branching (when, unless, cond), looping (loop, iterate, foreach), and resource bracketing.
+> ZIO's contextual abstraction for encoding environments that effects require, enabling dependency injection and service composition through type-safe mechanisms.
 
-Although we have access to built-in Scala control flow structures, ZIO has several control flow combinators. In this section, we are going to introduce different ways of controlling flows in ZIO applications.
+ZIO provides a contextual abstraction that encodes the environment of the running effect. This means, every effect can work within a specific context, called an environment.
 
-## `if` Expression
+So when we have a [`ZIO[R, E, A]`](../core/zio/zio.md) effect, we can say "given `R` as the environment of the effect, the effect may fail with an error type of `E`, or may succeed with a value of type `A`".
 
-When working with ZIO values, we can use built-in Scala if-then-else expressions:
+For example, when we have an effect of type `ZIO[DatabaseConnection, IOException, String]`, we can say that our effect works within the context of `DatabaseConnection`. In other words, we can say that our effect requires the `DatabaseConnection` service as a context to run.
 
-```scala
-import zio._
-
-def validateWeightOption(weight: Double): ZIO[Any, Nothing, Option[Double]] =
-  if (weight >= 0)
-    ZIO.some(weight)
-  else
-    ZIO.none
-```
-
-Also, we can encode invalid inputs using the error channel:
+We will see how layers can be used to eliminate the environment of an effect:
 
 ```scala
 import zio._
 
-def validateWeightOrFail(weight: Double): ZIO[Any, String, Double] =
-  if (weight >= 0)
-    ZIO.succeed(weight)
-  else
-    ZIO.fail(s"negative input: $weight")
-```
+import java.io.IOException
 
-Even if the input has side effects, we can use `ZIO#flatMap` to access the raw value and write the if-then-else expression:
+trait DatabaseConnection
 
-```scala
-import zio._
+// An effect which requires DatabaseConnection to run
+val effect: ZIO[DatabaseConnection, IOException, String] = ???
 
-def validateWeightOrFailZIO[R](weight: ZIO[R, Nothing, Double]): ZIO[R, String, Double] =
-  weight.flatMap { w =>
-    if (w >= 0)
-      ZIO.succeed(w)
-    else
-      ZIO.fail(s"negative input: $w")
+// A layer that produces DatabaseConnection service
+val dbConnection: ZLayer[Any, IOException, DatabaseConnection] = ???
+
+// After applying dbConnection to our environmental effect the returned
+// effect has no dependency on the DatabaseConnection
+val eliminated: ZIO[Any, IOException, String] = 
+  dbConnection { // Provides DatabaseConnection context
+    effect       // An effect running within `DatabaseConnection` context
   }
 ```
 
-## Conditional Operators
+ZIO provides this facility through the following concepts and data types:
+1. [ZIO Environment](#1-zio-environment) — The `R` type parameter of `ZIO[R, E, A]` data type.
+2. [ZEnvironment](#2-zenvironment) — Built-in type-level map for maintaining the environment of a `ZIO` data type. 
+3. [ZLayer](#3-zlayer) — Describes how to build one or more services in our application.
 
-ZIO provides several conditional combinators that let you branch on a boolean predicate or pattern-match an effectful value — the functional equivalents of Scala's `if` and `match` expressions.
+Next, we discuss the _ZIO Environment_, _ZEnvironment_ and _ZLayer_; the [Service Pattern](../service-pattern/service-pattern.md) section shows how to write ZIO services.
 
-### `ZIO.when` / `ZIO#when`
+## 1. ZIO Environment
 
-We can also use ZIO's combinators that are the moral equivalent to these expressions:
+The `ZIO[-R, +E, +A]` data type describes an effect that requires an input of type `R`, as an environment, may fail with an error of type `E`, or succeed with a value of type `A`.
 
-Instead of `if (p) expression` we can use the `ZIO.when` or `ZIO#when` operator:
+The input type is also known as _environment type_. This type-parameter indicates that to run an effect we need one or some services as an environment of that effect. In other word, `R` represents the _requirement_ for the effect to run, meaning we need to fulfill the requirement in order to make the effect _runnable_.
+
+So we can think of `ZIO[R, E, A]` as a mental model of a function from a value of type `R` to the `Either[E, A]`:
+
+```scala
+type ZIO[R, E, A] = R => Either[E, A]
+```
+
+`R` represents dependencies; whatever services, config, or wiring a part of a ZIO program depends upon to work. We will explore what we can do with `R`, as it plays a crucial role in `ZIO`.
+
+### Motivation
+
+One might ask "What is the motivation behind encoding the dependency in the type parameter of `ZIO` data type"? What is the benefit of doing so?
+
+Let's see how writing an application which requires reading from or writing to the terminal. As part of making the application _modular_ and _testable_ we define a separate service called `Terminal` which is responsible for reading from and writing to the terminal. We do that simply by writing an interface:
 
 ```scala
 import zio._
 
-def validateWeightOption(weight: Double): ZIO[Any, Nothing, Option[Double]] =
-  ZIO.when(weight > 0)(ZIO.succeed(weight))
-```
+trait Terminal {
+  def print(line: Any): Task[Unit]
 
-If the predicate is effectful, we can use `ZIO.whenZIO` or `ZIO#whenZIO` operators.
+  def printLine(line: Any): Task[Unit]
 
-For example, the following function creates a random option of int value:
-
-```scala
-import zio._
-
-def randomIntOption: ZIO[Any, Nothing, Option[Int]] =
-  Random.nextInt.whenZIO(Random.nextBoolean)
-```
-
-Another nice variant of the `when` operator is `ZIO.whenCase` and also the `ZIO.whenCaseZIO`. Using these operators, we can run an effect when our provided effectful `PartialFunction` matches the given raw or effectful input. The important note regarding this operator is that it is safe, so it will do nothing if the value does not match.
-
-Let's try to write a game, which asks users to choose which game to play:
-
-```scala
-import zio._
-
-def minesweeper(level: String)     = ZIO.attempt(???)
-def ticTacToe                      = ZIO.attempt(???)
-def snake(rows: Int, columns: Int) = ZIO.attempt(???)
-
-def myApp =
-  ZIO.whenCaseZIO {
-    (Console.print(
-      "Please choose one game (minesweeper, snake, tictactoe)? "
-    ) *> Console.readLine).orDie
-  } {
-    case "minesweeper" =>
-      Console.print(
-        "Please enter the level of the game (easy/hard/medium)?"
-      ) *> Console.readLine.flatMap(minesweeper)
-    case "snake" =>
-      Console.printLine(
-        "Please enter the size of the game: "
-      ) *> Console.readLine.mapAttempt(_.toInt).flatMap(n => snake(n, n))
-    case "tictactoe" => ticTacToe
-  }
-```
-
-When the result of the conditional effect is not needed, use `ZIO#whenDiscard` or `ZIO.whenDiscard` — they return `Unit` instead of `Option[A]`, skipping the allocation. The effectful-predicate counterpart is `ZIO#whenZIODiscard`. The following example records an audit event only when the acting user is an administrator:
-
-```scala
-import zio._
-
-def recordAuditEvent(event: String): ZIO[Any, Nothing, Unit] = ZIO.unit // placeholder
-
-def handleRequest(isAdmin: Boolean, event: String): ZIO[Any, Nothing, Unit] =
-  recordAuditEvent(event).whenDiscard(isAdmin)
-```
-
-### `ZIO.unless` / `ZIO#unless`
-
-`ZIO#unless` runs an effect when a condition is **false** and returns `Option[A]` — the negated dual of `ZIO#when`. Reach for it any time you would write `effect.when(!condition)`, because `unless` expresses the intent as natural prose.
-
-A common pattern is a guard that skips side-effectful work when a condition is already satisfied. For example, sending a welcome notification only when the user has not opted out of emails reads clearly with `ZIO#unlessZIODiscard`:
-
-```scala
-import zio._
-
-trait NotificationService {
-  def sendWelcome(userId: Long): ZIO[Any, Nothing, Unit]
-}
-
-trait UserRepository {
-  def hasOptedOut(userId: Long): ZIO[Any, Nothing, Boolean]
-}
-
-def onboardUser(
-  notifications: NotificationService,
-  users: UserRepository,
-  userId: Long
-): ZIO[Any, Nothing, Unit] =
-  notifications.sendWelcome(userId).unlessZIODiscard(users.hasOptedOut(userId))
-```
-
-When the result does not matter, prefer the `Discard` variants — they return `Unit` and skip the `Option` allocation:
-
-| Predicate type | Result needed | Right choice |
-|----------------|---------------|--------------|
-| Pure           | Yes           | `ZIO#unless` |
-| Pure           | No            | `ZIO#unlessDiscard` |
-| Effectful      | Yes           | `ZIO#unlessZIO` |
-| Effectful      | No            | `ZIO#unlessZIODiscard` |
-
-The companion-object forms (`ZIO.unless(p)(effect)` and `ZIO.unlessZIO(p)(effect)`) accept the effect as a second argument instead of as the receiver — useful when the effect is not naturally expressed as a method chain.
-
-### `ZIO.ifZIO`
-
-This operator takes an _effectful predicate_, if that predicate is evaluated to true, it will run the `onTrue` effect, otherwise it will run the `onFalse` effect.
-
-Let's try to write a simple virtual flip function:
-
-```scala
-import java.io.IOException
-import zio._
-
-def flipTheCoin: ZIO[Any, IOException, Unit] =
-  ZIO.ifZIO(Random.nextBoolean)(
-    onTrue = Console.printLine("Head"),
-    onFalse = Console.printLine("Tail")
-  )
-```
-
-### `ZIO.cond`
-
-`ZIO.cond` lifts a pure predicate into an effect that either succeeds with `result` or fails with `error` — a concise alternative to writing `if (predicate) ZIO.succeed(result) else ZIO.fail(error)`. Use it for validation logic that has a clear success path and a typed failure (see the [Error Management](../error-management/index.md) reference for how typed failures compose). It differs from `ZIO.when`, which returns `Option` rather than failing, and from `ZIO.ifZIO`, which takes an effectful predicate and effectful branches:
-
-```scala
-object ZIO {
-  def cond[E, A](predicate: => Boolean, result: => A, error: => E): IO[E, A]
+  def readLine: Task[String]
 }
 ```
 
-A typical use case is input validation before calling a downstream service. The following example rejects a withdrawal when the account balance is insufficient:
+Now we can write our application that accepts the `Terminal` interface as a parameter:
 
 ```scala
 import zio._
 
-case class Account(id: Long, balance: Double)
-case class InsufficientFunds(requested: Double, available: Double)
-
-def withdraw(account: Account, amount: Double): IO[InsufficientFunds, Account] =
-  ZIO.cond(
-    account.balance >= amount,
-    account.copy(balance = account.balance - amount),
-    InsufficientFunds(requested = amount, available = account.balance)
-  )
+def myApp(c: Terminal): Task[Unit] =
+  for {
+    _    <- c.print("Please enter your name: ")
+    name <- c.readLine
+    _    <- c.printLine(s"Hello, $name!")
+  } yield ()
 ```
 
-The table below contrasts three conditional-branching operators — `ZIO.cond` and `ZIO.when` accept a pure `Boolean` predicate, while `ZIO.ifZIO` accepts an effectful one:
-
-| Operator      | Predicate | On false              | Return type              |
-|---------------|-----------|-----------------------|--------------------------|
-| `ZIO.cond`    | pure      | fail with typed error | `IO[E, A]`               |
-| `ZIO.when`    | pure      | return `None`         | `ZIO[R, E, Option[A]]`   |
-| `ZIO.ifZIO`   | effectful | run `onFalse` effect  | `ZIO[R, E, A]`           |
-
-## Loop Operators
-
-In imperative Scala code bases, sometimes we may use `while(condition) { statement }` or `do { statement } while (condition)` constructs to perform loops:
+Similar to the object-oriented paradigm we code to interface not implementation. In order to run the application, we need to implement a production version of the `Terminal`:
 
 ```scala
-object MainApp extends scala.App {
-  def printNumbers(from: Int, to: Int): Unit = {
-    var i = from
-    while (i <= to) {
-      println(s"$i")
-      i = i + 1
-    }
-  }
+import zio._
 
-  printNumbers(1, 3)
+object TerminalLive extends Terminal {
+  override def print(line: Any): Task[Unit] =
+    ZIO.attemptBlocking(scala.Predef.print(line))
+
+  override def printLine(line: Any): Task[Unit] =
+    ZIO.attemptBlocking(scala.Predef.println(line))
+
+  override def readLine: Task[String] =
+    ZIO.attemptBlocking(scala.io.StdIn.readLine())
 }
 ```
 
-But in functional Scala, we tend to avoid mutable variables. So to have a loop, we would like to use recursion. Let's rewrite the previous example using recursion:
-
-```scala
-import scala.annotation.tailrec
-
-object MainApp extends scala.App {
-  @tailrec
-  def printNumbers(from: Int, to: Int): Unit = {
-    if (from <= to) {
-      println(s"$from")
-      printNumbers(from + 1, to)
-    } else ()
-  }
-
-  printNumbers(1, 3)
-}
-// 1
-// 2
-// 3
-```
-
-In this example, we wrote a recursive function that prints numbers from 1 to 3. While the last effort doesn't use a mutable variable, it's not a pure solution. We have a `println` statement inside our solution, calling this function is not pure so the whole solution is not pure. We know that we can model effectful functions using the ZIO effect system. So let's rewrite that using ZIO:
-
-```scala
-import zio._
-import java.io.IOException
-
-object MainApp extends ZIOAppDefault {
-  def printNumbers(from: Int, to: Int): ZIO[Any, IOException, Unit] = {
-    if (from <= to)
-      Console.printLine(s"$from") *>
-        printNumbers(from + 1, to)
-    else ZIO.unit
-  }
-
-  def run = printNumbers(1, 5)
-}
-```
-
-ZIO provides some loop combinators that help us avoid the need to write explicit recursions. This means that we can do almost anything we want to do without using explicit recursions. Let's rewrite the last solution using `ZIO.loopDiscard`:
-
-```scala
-import zio._
-import java.io.IOException
-
-object MainApp extends ZIOAppDefault {
-  def printNumbers(from: Int, to: Int): ZIO[Any, IOException, Unit] = {
-    ZIO.loopDiscard(from)(_ <= to, _ + 1)(i => Console.printLine(i))
-  }
-
-  def run = printNumbers(1, 3)
-}
-```
-
-After this short introduction to writing loops in functional Scala, now let us go further into ZIO-specific combinators for writing loops:
-
-### `ZIO.loop`
-
-The `ZIO.loop` operator takes an initial state, then repeatedly changes the state based on the given `inc` function, until the given `cont` function evaluates to true:
-
-```scala
-object ZIO {
-  def loop[R, E, A, S](
-    initial: => S
-  )(cont: S => Boolean, inc: S => S)(body: S => ZIO[R, E, A]): ZIO[R, E, List[A]]
-
-  def loopDiscard[R, E, S](
-    initial: => S
-  )(cont: S => Boolean, inc: S => S)(body: S => ZIO[R, E, Any]): ZIO[R, E, Unit]
-}
-```
-
-`ZIO.loop` collects all intermediate states in a list and returns it finally, while the `ZIO.loopDiscard` discards all results.
-
-We can think of `ZIO.loop` as a moral equivalent of the following while loop:
-
-```scala
-var s  = initial
-var as = List.empty[A]
-
-while (cont(s)) {
-  as = body(s) :: as
-  s  = inc(s)
-}
-
-as.reverse
-```
-
-Let's try some examples:
-
-```scala
-import java.io.IOException
-import zio._
-
-val r1: ZIO[Any, Nothing, List[Int]] =
-  ZIO.loop(1)(_ <= 5, _ + 1)(n => ZIO.succeed(n)).debug
-// List(1, 2, 3, 4, 5)
-
-val r2: ZIO[Any, Nothing, List[Int]] =
-  ZIO.loop(1)(_ <= 5, _ + 1)(n => ZIO.succeed(n * 2)).debug
-// List(2, 4, 6, 8, 10)
-
-val r3: ZIO[Any, IOException, List[Unit]] =
-  ZIO.loop(1)(_ <= 5, _ + 1) { index =>
-    Console.printLine(s"Currently at index $index")
-  }.debug
-// Currently at index 1
-// Currently at index 2
-// Currently at index 3
-// Currently at index 4
-// Currently at index 5
-// List((), (), (), (), ())
-
-val r4: ZIO[Any, IOException, Unit] =
-  ZIO.loopDiscard(1)(_ <= 5, _ + 1) { index =>
-    Console.printLine(s"Currently at index $index")
-  }.debug
-// Currently at index 1
-// Currently at index 2
-// Currently at index 3
-// Currently at index 4
-// Currently at index 5
-// ()
-
-val r5: ZIO[Any, IOException, List[String]] =
-  Console.printLine("Please enter three names: ") *>
-    ZIO.loop(1)(_ <= 3, _ + 1) { n =>
-      Console.print(s"$n. ") *> Console.readLine
-    }.debug
-// Please enter three names:
-// 1. John
-// 2. Jane
-// 3. Joe
-// List(John, Jane, Joe)
-```
-
-### `ZIO.iterate`
-
-To iterate with the given effectful operation we can use the `ZIO.iterate` combinator. During each iteration, it uses an effectful `body` operation to change the state, and it will continue the iteration while the `cont` function evaluates to true:
-
-```scala
-object ZIO {
-  def iterate[R, E, S](
-    initial: => S
-  )(cont: S => Boolean)(body: S => ZIO[R, E, S]): ZIO[R, E, S]
-}
-```
-
-This operator is a moral equivalent of the following while loop:
-
-```scala
-var s = initial
-while (cont(s)) {
-  s = body(s)
-}
-s
-```
-
-Let's try some examples:
-
-```scala
-import zio._
-
-val r1 = ZIO.iterate(1)(_ <= 5)(s => ZIO.succeed(s + 1)).debug
-// 6
-
-val r2 = ZIO.iterate(1)(_ <= 5)(s => ZIO.succeed(s * 2).debug).debug("result")
-// 2
-// 4
-// 8
-// result: 8
-```
-
-Here's another example. Assume we want to take many names from the user using the terminal. We don't know how many names the user is going to enter. We can ask the user to write "exit" when all inputs are finished. To write such an application, we can use recursion like below:
-
-```scala
-import java.io.IOException
-import zio._
-
-def getNames: ZIO[Any, IOException, List[String]] =
-  Console.print("Please enter all names") *>
-    Console.printLine(" (enter \"exit\" to indicate end of the list):") *> {
-      def loop(
-          names: List[String]
-      ): ZIO[Any, IOException, List[String]] = {
-        Console.print(s"${names.length + 1}. ") *> Console.readLine
-          .flatMap {
-            case "exit" => ZIO.succeed(names)
-            case name   => loop(names.appended(name))
-          }
-      }
-      loop(List.empty[String])
-    }
-// Please enter all names (enter "exit" to indicate end of the list):
-// 1. John
-// 2. Jane
-// 3. Joe
-// 4. exit
-// List(John, Jane, Joe)
-```
-
-Instead of manually writing recursions, we can rely on well-tested ZIO combinators. So let's rewrite this application using the `ZIO.iterate` operator:
-
-```scala
-import java.io.IOException
-import zio._
-
-def getNames: ZIO[Any, IOException, List[String]] =
-  Console.print("Please enter all names") *>
-    Console.printLine(" (enter \"exit\" to indicate end of the list):") *>
-    ZIO.iterate((List.empty[String], true))(_._2) { case (names, _) =>
-      Console.print(s"${names.length + 1}. ") *>
-        Console.readLine.map {
-          case "exit" => (names, false)
-          case name   => (names.appended(name), true)
-        }
-    }
-    .map(_._1)
-    .debug
-// Please enter all names (enter "exit" to indicate end of the list):
-// 1. John
-// 2. Jane
-// 3. Joe
-// 4. exit
-// List(John, Jane, Joe)
-```
-
-### `ZIO.foreach`
-
-`ZIO.foreach` transforms every element of an existing collection by running an effect on each one in sequence, preserving the collection's shape in the result. Use `ZIO.foreach` when you already have an `Iterable`, `Set`, `Array`, `Map`, or `Option`; reach for `ZIO.loop` or `ZIO.iterate` only when the iteration range is computed at call time rather than given by an existing collection.
-
-The most commonly used variants are:
-
-```scala
-object ZIO {
-  def foreach[R, E, A, B](in: Iterable[A])(f: A => ZIO[R, E, B]): ZIO[R, E, List[B]]
-  def foreachDiscard[R, E, A](in: Iterable[A])(f: A => ZIO[R, E, Any]): ZIO[R, E, Unit]
-  def foreachPar[R, E, A, B](in: Iterable[A])(f: A => ZIO[R, E, B]): ZIO[R, E, List[B]]
-  def foreachParDiscard[R, E, A](in: Iterable[A])(f: A => ZIO[R, E, Any]): ZIO[R, E, Unit]
-}
-```
-
-For example, collecting three user-entered names reads more naturally with `ZIO.foreach` than with a `loop` that manually tracks an index state:
-
-```scala
-import zio._
-
-Console.printLine("Please enter three names:") *>
-  ZIO.foreach(1 to 3) { index =>
-    Console.print(s"$index. ") *> Console.readLine
-  }.debug
-```
-
-When the individual effects are independent and can proceed concurrently, use `ZIO.foreachPar`. It runs each element on its own [fiber](../fiber/index.md) and returns results in the same order as the input, regardless of completion order. If any fiber fails, all remaining fibers are interrupted:
-
-```scala
-import zio._
-
-case class UserId(value: Long)
-case class UserProfile(id: UserId, name: String)
-
-def fetchProfile(id: UserId): ZIO[Any, String, UserProfile] =
-  ZIO.succeed(UserProfile(id, s"User ${id.value}"))
-
-val userIds = List(UserId(1L), UserId(2L), UserId(3L))
-
-val profiles: ZIO[Any, String, List[UserProfile]] =
-  ZIO.foreachPar(userIds)(fetchProfile)
-```
-
-When only side effects matter and results are not needed, `ZIO.foreachDiscard` and `ZIO.foreachParDiscard` skip building the result collection and return `Unit` directly, avoiding the allocation cost.
-
-## `try`/`catch`/`finally`
-
-When working with resources, just like Scala's `try`/`catch`/`finally` construct, in ZIO we have a similar operator called `acquireRelease` and also `ensuring`. We discussed them in more detail in the [resource management section](../resource/index.md). But, for now, we want to focus on their control flow behaviors.
-
-Let's learn about the `ZIO.acquireReleaseWith` operator. This operator takes three effects:
-
-1. **`acquire`**, an effect that describes the resource acquisition
-2. **`release`**, an effect that describes the release of the resource
-3. **`use`**, an effect that describes resource usage
-
-```scala
-import zio._
-
-ZIO.acquireReleaseWith(acquire = ???)(release = ???)(use = ???)
-```
-
-This operator guarantees us that if the _resource acquisition (acquire)_ succeeds, the _release_ effect will be executed whether the _use_ effect succeeded or not:
-
-```scala
-import java.io.IOException
-import scala.io.Source
-import zio._
-
-def wordCount(fileName: String): ZIO[Any, Throwable, Int] = {
-  def openFile(name: => String): ZIO[Any, IOException, Source] =
-    ZIO.attemptBlockingIO(Source.fromFile(name))
-
-  def closeFile(source: => Source): ZIO[Any, Nothing, Unit] =
-    ZIO.succeedBlocking(source.close())
-
-  def wordCount(source: => Source): ZIO[Any, Throwable, Int] =
-    ZIO.attemptBlocking(source.getLines().length)
-
-  ZIO.acquireReleaseWith(openFile(fileName))(closeFile(_))(wordCount(_))
-}
-```
-
-Let's try a simple `acquireRelease` workflow to see how its control flow works:
+Finally, we can provide the `TerminalLive` to our application and run the whole:
 
 ```scala
 import zio._
 
 object MainApp extends ZIOAppDefault {
-  def run =
-    ZIO.acquireReleaseWith {
-      ZIO.succeed("resource").tap(r => ZIO.debug(s"$r acquired"))
-    } { i =>
-      ZIO.debug(s"$i released")
-    } { i =>
-      ZIO.debug(s"start using $i")
-    }
+  def myApp(c: Terminal): Task[Unit] =
+    for {
+      _    <- c.print("Please enter your name: ")
+      name <- c.readLine
+      _    <- c.printLine(s"Hello, $name!")
+    } yield ()
+
+  def run = myApp(TerminalLive)
 }
-// Output:
-// resource acquired
-// start using resource
-// resource released
 ```
+
+In the above example, we discard the fact that we could use the ZIO environment and utilize the `R` parameter of the `ZIO` data type. So instead we tried to write the application with the `Task` data type, which ignores the ZIO environment. To create our application testable, we gathered all terminal functionalities into the same interface called `Terminal`, and implemented that in another object called `TerminalLive`. Finally, at the end of the day, we provide the implementation of the `Terminal` service, i.e. `TerminalLive`, to our application.
+
+**While this technique works for small programs, it doesn't scale.** Assume we have multiple services, and we use them in our application logic like below:
+
+```scala
+// sketch, not compilable
+def foo(
+   s1: Service1,
+   s2: Service2,
+   s3: Service3
+)(arg1: String, arg2: String, arg3: Int): Task[Int] = ???
+
+def bar(
+  s1: Service1,
+  s12: Service12,
+  s18: Service18, 
+  sn: ServiceN
+)(arg1: Int, arg2: String, arg3: Double, arg4: Int): Task[Unit]
+
+def myApp(s1: Service1, s2: Service2, ..., sn: ServiceN): Task[Unit] = 
+  for {
+    a <- foo(s1, s2, s3)("arg1", "arg2", 4) 
+    _ <- bar(s1, s12, s18, sn)(7, "arg2", 1.2, a)
+      ...
+  } yield ()
+```
+
+Writing real applications using this technique is tedious and cumbersome because all dependencies have to be passed across all methods. We can simplify the process of writing our application by using the ZIO environment and [Service Pattern](../service-pattern/service-pattern.md).
+
+```scala
+// sketch, not compilable
+def foo(arg1: String, arg2: String, arg3: Int): ZIO[Service1 & Service2 & Service3, Throwable, Int] = 
+  for {
+    s1 <- ZIO.service[Service1]
+    s2 <- ZIO.service[Service2] 
+      ...
+  } yield ()
+
+def bar(arg1: Int, arg2: String, arg3: Double, arg4: Int): ZIO[Service1 & Service12 & Service18 & ServiceN, Throwable, Unit] =
+  for {
+    s1  <- ZIO.service[Service1] 
+    s12 <- ZIO.service[Service12]
+      ...
+  } yield ()
+```
+
+### Advantage of Using ZIO Environment
+
+ZIO environment facility enables us to:
+
+1. **Code to Interface** — Like object-oriented paradigm, in ZIO we are encouraged to code to interface and defer the implementation. It is the best practice, but ZIO does not force us to do that.
+
+2. **Write a Testable Code** — By coding to an interface, whenever we want to test our effects, we can easily mock any external services, by providing a _test_ version of those instead of the _live_ version.
+
+3. **Compose Services with Strong Type Inference Facility** — We can compose multiple effects that require various services, so the final effect requires the intersection of all those services:
+
+```scala
+import zio._
+
+trait ServiceA
+trait ServiceB
+trait ServiceC
+
+// Requires ServiceA and produces a value of type Int
+def foo: ZIO[ServiceA, Nothing, Int] = ???
+
+// Requires ServiceB and ServiceC and produces a value of type String
+def bar: ZIO[ServiceB & ServiceC, Throwable, String] = ???
+
+// Requires ServiceB and produces a value of type Double
+def baz(a: Int, b: String): ZIO[ServiceB, Nothing, Double] = ???
+
+// Requires ServiceA and ServiceB and ServiceC and produces a value of type Double
+val myApp: ZIO[ServiceA & ServiceB & ServiceC, Throwable, Double] =
+  for {
+    a <- foo
+    b <- bar
+    c <- baz(a, b)
+  } yield c
+```
+
+Another important note about the ZIO environment is that the type inference works well on effect composition. After we composed all the application logic together, the compiler and also IDE can infer the proper type for the environment of the final effect.
+
+In the example above, the compiler can infer the environment type of the `myApp` effect which is `ServiceA & ServiceB & ServiceC`.
+
+### Accessing ZIO Environment
+
+We have two types of accessors for the ZIO environment:
+1. **Service Accessor (`ZIO.service`)** is used to access a specific service from the environment.
+2. **Service Member Accessors (`ZIO.serviceWith` and `ZIO.serviceWithZIO`)** are used to access capabilities of a specific service from the environment.
+
+:::note
+
+To access the entire ZIO environment we can use `ZIO.environment*`, but we do not use these methods regularly to access ZIO services. Instead, we use service accessors and service member accessors.
+:::
+
+#### Service Accessor
+
+To access a service from the ZIO environment, we can use the `ZIO.service` constructor. For example, in the following program we are going to access the `AppConfig` from the environment:
+
+```scala
+import zio._
+
+case class AppConfig(host: String, port: Int)
+
+val myApp: ZIO[AppConfig, Nothing, Unit] =
+  for {
+    config <- ZIO.service[AppConfig]
+    _      <- ZIO.logInfo(s"Application started with config: $config")
+  } yield ()
+```
+
+To run the `myApp` effect, we should provide the `AppConfig` layer (we will talk about `ZLayer` on the next section):
+
+```scala
+object MainApp extends ZIOAppDefault {
+  def run = myApp.provide(ZLayer.succeed(AppConfig("localhost", 8080)))
+}
+```
+
+To access multiple services from the ZIO environment, we can do the same:
+
+```scala
+import zio._
+
+trait Foo
+trait Bar
+trait Baz
+
+for {
+  foo <- ZIO.service[Foo]  
+  bar <- ZIO.service[Bar]
+  baz <- ZIO.service[Baz]
+} yield ()
+```
+
+When creating ZIO layers that have multiple dependencies, this can be helpful. We will discuss this pattern in the [Service Pattern](../service-pattern/service-pattern.md) section.
+
+#### Service Member Accessors
+
+Sometimes instead of accessing a service, we need to access the capabilities (members) of a service. Based on the return type of each capability, we can use one of these accessors:
+- **ZIO.serviceWith**
+- **ZIO.serviceWithZIO**
+
+These accessors can also be used to write [accessor methods](../service-pattern/accessor-methods.md), which are no longer recommended; the [Service Pattern](../service-pattern/service-pattern.md) uses `ZIO.service` instead.
+
+Let's look at each one in more detail:
+
+1. **ZIO.serviceWith** — When we are accessing service members whose return type is an ordinary value, we should use the `ZIO.serviceWith`.
+
+In the following example, we use `ZIO.serviceWith` to read the members of the `AppConfig` service:
+
+```scala
+import zio._
+
+case class AppConfig(host: String, port: Int, poolSize: Int)
+
+val myApp: ZIO[AppConfig, Nothing, Unit] =
+  for {
+    host     <- ZIO.serviceWith[AppConfig](_.host)
+    port     <- ZIO.serviceWith[AppConfig](_.port)
+    _        <- ZIO.logInfo(s"The service will be served at $host:$port")
+    poolSize <- ZIO.serviceWith[AppConfig](_.poolSize)
+    _        <- ZIO.logInfo(s"Application started with $poolSize pool size")
+  } yield ()
+```
+
+2. **ZIO.serviceWithZIO** — When we are accessing service members whose return type is a ZIO effect, we should use the `ZIO.serviceWithZIO`.
+
+For example, to call the `foo` member of the `Foo` service, we use `ZIO.serviceWithZIO`:
+
+```scala
+import zio._
+
+trait Foo {
+  def foo(input: String): Task[Unit]
+}
+
+val callFoo: ZIO[Foo, Throwable, Unit] =
+  ZIO.serviceWithZIO[Foo](_.foo("hello"))
+```
+
+## 2. ZEnvironment
+
+`ZEnvironment` is a built-in type-level map for maintaining the environment of a `ZIO` data type. We don't typically use this data type directly. It's okay to skip learning it at the moment. We have a [separate article](zenvironment.md) about this data type.
+
+## 3. ZLayer
+
+`ZLayer[-RIn, +E, +ROut]` is a recipe to build an environment of type `ROut`, starting from a value `RIn`, and possibly producing an error `E` during creation. See [ZLayer](zlayer.md) for constructing, composing and running layers, [Automatic ZLayer Derivation](automatic-zlayer-derivation.md) for deriving a layer from a class constructor, and the type aliases [`ULayer`](ulayer.md), [`URLayer`](urlayer.md), [`Layer`](layer.md), [`RLayer`](rlayer.md) and [`TaskLayer`](task-layer.md).

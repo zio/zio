@@ -21,23 +21,27 @@ Though `Ref` has many operations, here we will introduce the most common and imp
 `Ref` is never empty, it always contains something. We can create a `Ref` by providing the initial value to its `make` method, a constructor of the `Ref` data type. We should pass an **immutable value** of type `A` to the constructor, and it returns an `UIO[Ref[A]]` value:
 
 ```scala
-def make[A](a: A): UIO[Ref[A]]
+object Ref {
+  def make[A](a: => A): UIO[Ref[A]]
+}
 ```
 
-As we can see, the output is wrapped in`UIO`, which means creating a `Ref` is effectful. Whenever we `make`, `update`, or `modify` the `Ref`, we are performing an effectful operation.
+The output is wrapped in `UIO`: creating a `Ref` is effectful. Whenever we `Ref.make`, `Ref#update`, or `Ref#modify` the `Ref`, we are performing an effectful operation.
+
+`Ref.make(0)` is a description, not a `Ref`: each time it runs, it evaluates its argument and creates a new `Ref`. To share state, create the `Ref` once and pass it to every fiber that uses it. The values below are named `make…` for that reason.
 
 Let's create some `Ref`s from immutable values:
 
 ```scala
-val counterRef = Ref.make(0)
-// counterRef: UIO[Ref[Int]] = Sync(
-//   trace = "repl.MdocSession.MdocApp.counterRef(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20576/0x000079ec46f6a2b0@5b3684b2
+val makeCounter = Ref.make(0)
+// makeCounter: UIO[Ref[Int]] = Sync(
+//   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
+//   eval = zio.Ref$$$Lambda$20589/0x00007d383a1fa720@3ccd7506
 // )
-val stringRef = Ref.make("initial") 
-// stringRef: UIO[Ref[String]] = Sync(
-//   trace = "repl.MdocSession.MdocApp.stringRef(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20576/0x000079ec46f6a2b0@7a6da487
+val makeString  = Ref.make("initial")
+// makeString: UIO[Ref[String]] = Sync(
+//   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
+//   eval = zio.Ref$$$Lambda$20589/0x00007d383a1fa720@497a2608
 // )
 
 sealed trait State
@@ -45,27 +49,29 @@ case object Active  extends State
 case object Changed extends State
 case object Closed  extends State
 
-val stateRef = Ref.make(Active) 
-// stateRef: UIO[Ref[Active.type]] = Sync(
-//   trace = "repl.MdocSession.MdocApp.stateRef(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20576/0x000079ec46f6a2b0@b647bc4
+val makeState = Ref.make[State](Active)
+// makeState: UIO[Ref[State]] = Sync(
+//   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
+//   eval = zio.Ref$$$Lambda$20589/0x00007d383a1fa720@104e4211
 // )
 ```
 
+The type parameter on `makeState` matters: without it, Scala infers `Ref[Active.type]`, a `Ref` that can never hold `Changed` or `Closed`. Give the type parameter whenever the initial value is a subtype of the type the `Ref` should hold.
+
 > _**Warning**_:  
 >
-> A big mistake when creating a `Ref` is trying to store mutable data inside it. A`Ref` must be used with **immutable data**. Otherwise, we lose our atomic guarantees, which can lead to collisions and race conditions. 
+> A `Ref` makes replacing its value atomic. It cannot protect a value that code changes in place, so store **immutable data** in it. Otherwise, two fibers can change the same mutable object at the same time, and the atomic guarantees of `Ref` do not cover those changes.
 
-The following snippet compiles, but it leads to race conditions due to a mutable variable being provided to `make`:
+The following snippet compiles, but any fiber that changes `init` in place bypasses the `Ref`:
 
 ```scala
-// Compiles but don't work properly
+// Compiles, but in-place changes to init are not protected by the Ref
 val init = collection.mutable.Seq(1,3,5)
 // init: collection.mutable.Seq[Int] = ArrayBuffer(1, 3, 5)
-val counterRef = Ref.make(init)
-// counterRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
-//   trace = "repl.MdocSession.MdocApp.<local MdocApp>.counterRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20576/0x000079ec46f6a2b0@30db7fee
+val makeRef = Ref.make(init)
+// makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
+//   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
+//   eval = zio.Ref$$$Lambda$20589/0x00007d383a1fa720@64b618d2
 // )
 ```
 
@@ -74,18 +80,20 @@ To correct this, we should change the `init` to be immutable:
 ```scala
 val init = Seq(1,3,5)
 // init: Seq[Int] = List(1, 3, 5)
-val counterRef = Ref.make(init)
-// counterRef: UIO[Ref[Seq[Int]]] = Sync(
-//   trace = "repl.MdocSession.MdocApp.<local MdocApp>.counterRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20576/0x000079ec46f6a2b0@54b925fe
+val makeRef = Ref.make(init)
+// makeRef: UIO[Ref[Seq[Int]]] = Sync(
+//   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
+//   eval = zio.Ref$$$Lambda$20589/0x00007d383a1fa720@29b3f63a
 // )
 ```
 
 ### get
-The `get` method returns the current value of the reference. Its return type is `IO[EB, B]` in which `B` is the value type of the effect and in the failure case, `EB` is the error type of that effect.
+The `Ref#get` method returns the current value of the reference. Operations on a `Ref` cannot fail, so it returns a `UIO`:
 
 ```scala
-def get: IO[EB, B]
+sealed abstract class Ref[A] {
+  def get: UIO[A]
+}
 ```
 
 As the `make` and `get` methods of `Ref` are effectful, we can chain them together with `flatMap`. In the following example, we create a `Ref` with `initial` value, and then we acquire the current state with the `get` method:
@@ -119,10 +127,12 @@ for {
 ```
 
 ### update
-With `update`, we can atomically update the state of `Ref` with a given **pure** function, that is, it needs to be deterministic and free of side effects.
+With `Ref#update`, we can atomically update the state of `Ref` with a given **pure** function, that is, it needs to be deterministic and free of side effects. The function can run more than once for one call: when another fiber changed the value between the read and the write, `Ref#update` calls it again with the new value. Side effects in it would run again too; use [`Ref.Synchronized`](refsynchronized.md) for effectful updates. Its signature:
 
 ```scala
-def update(f: A => A): IO[E, Unit]
+sealed abstract class Ref[A] {
+  def update(f: A => A): UIO[Unit]
+}
 ```
 
 Assume we have a counter, we can increase its value with the `update` method:
@@ -208,13 +218,15 @@ def repeat[E, A](n: Int)(io: IO[E, A]): IO[E, Unit] =
 ```
 
 ### modify
-`modify` is a more powerful version of `update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `modify` needs to be a pure function; it needs to be deterministic and free of side effects.
+`Ref#modify` is a more powerful version of `Ref#update`. It atomically modifies `Ref` by the given function, and also computes a return value. The function that we pass to `Ref#modify` needs to be a pure function for the same reason: it can run more than once for one call. Its signature:
 
 ```scala
-def modify[B](f: A => (B, A)): IO[E, B]
+sealed abstract class Ref[A] {
+  def modify[B](f: A => (B, A)): UIO[B]
+}
 ```
 
-Remember the `CountRequest` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `update` and `get` methods:
+Remember the `CountRequests` example. What if we want to log the number of each request inside the `request` function? Let's see what happens if we write that function with the composition of `Ref#update` and `Ref#get` methods:
 
 ```scala
 // Unsafe in Concurrent Environment
@@ -238,6 +250,43 @@ def request(counter: Ref[Int]) = {
 }
 ```
 
+### Other Operations
+
+Besides `Ref#get`, `Ref#set`, `Ref#update` and `Ref#modify`, a `Ref` has operations that return the value from before or after the change, update only the values a partial function is defined on, or skip the consistency guarantee of `Ref#set`. All of them are atomic:
+
+| Operation                     | What it does                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Ref#getAndSet(a)`            | Sets the value to `a` and returns the previous value                                                |
+| `Ref#getAndUpdate(f)`         | Updates the value with `f` and returns the previous value                                           |
+| `Ref#updateAndGet(f)`         | Updates the value with `f` and returns the new value                                                |
+| `Ref#updateSome(pf)`          | Updates the value with `pf` where it is defined, and leaves it unchanged otherwise                  |
+| `Ref#getAndUpdateSome(pf)`    | Like `Ref#updateSome`, returning the previous value                                                 |
+| `Ref#updateSomeAndGet(pf)`    | Like `Ref#updateSome`, returning the new or unchanged value                                         |
+| `Ref#modifySome(default)(pf)` | Like `Ref#modify` where `pf` is defined; otherwise returns `default` and leaves the value unchanged |
+| `Ref#setAsync(a)`             | Sets the value without a guarantee of immediate consistency, at a lower cost than `Ref#set`         |
+
+When the value has a `Numeric` instance, such as `Int`, `Long` or `BigDecimal`, there are also `Ref#incrementAndGet`, `Ref#decrementAndGet`, `Ref#addAndGet(delta)`, `Ref#getAndIncrement`, `Ref#getAndDecrement` and `Ref#getAndAdd(delta)`. With them, the safe `request` function above becomes:
+
+```scala
+def request(counter: Ref[Int]) = {
+  for {
+    rn <- counter.incrementAndGet
+    _  <- Console.printLine(s"request number received: $rn")
+  } yield ()
+}
+```
+
+You rarely need to create a `Ref` outside of a ZIO effect. When you do, for example for a global value, `Ref.unsafe.make` creates one and needs an implicit `Unsafe`, which `Unsafe.unsafe` provides:
+
+```scala
+val globalCounter: Ref[Int] =
+  Unsafe.unsafe { implicit unsafe =>
+    Ref.unsafe.make(0)
+  }
+```
+
+Prefer `Ref.make` everywhere else.
+
 ## AtomicReference in Java 
 For Java programmers, we can think of `Ref` as an `AtomicReference`. Java has a `java.util.concurrent.atomic` package which contains `AtomicReference`, `AtomicLong`, `AtomicBoolean` and so forth. `Ref` has roughly the same power, guarantees, and limitations as `AtomicReference`, but is higher-level and ZIO-friendly. 
  
@@ -251,7 +300,7 @@ Basically `Ref` allows us to have all the power of State Monad inside ZIO. State
 State Monad is an effect system that only includes state. It allows us to do pure stateful computations. We can only get, set, and update (and related computations) state. State Monad updates its state with series of stateful computations sequentially, but **it can't be used to do async or concurrent computations**. `Ref`, in contrast, has great support for concurrent and async programming.
 
 ### Error Handling
-In most real-life,stateful applications, we will involve some database IO and API calls and/or some concurrent and sync operations which can fail in different ways along the path of execution. So besides state management, we need a way to handle errors. The State Monad doesn't have the ability to model error management. We can combine State Monad and Either Monad with StateT monad transformer, but it imposes massive performance overhead. It doesn't buy us anything that we can't do with `Ref`. So it is an anti-pattern. In the ZIO model, errors are encoded in effects and `Ref` utilizes that. So, in addition to state management, we have the ability to handle errors without additional work.
+In most real-life, stateful applications, we will involve some database IO and API calls and/or some concurrent and sync operations which can fail in different ways along the path of execution. So besides state management, we need a way to handle errors. The State Monad doesn't have the ability to model error management. We can combine State Monad and Either Monad with StateT monad transformer, but it imposes massive performance overhead. It doesn't buy us anything that we can't do with `Ref`. So it is an anti-pattern. In the ZIO model, errors are encoded in effects and `Ref` utilizes that. So, in addition to state management, we have the ability to handle errors without additional work.
 
 ## State Transformers
 
@@ -287,9 +336,9 @@ Ref.make(0).flatMap { idCounter =>
 
 `Ref` is low-level enough that it can serve as the foundation for other concurrency data types.
 
-For example, semaphores are a classic abstract data type for controlling access to shared resources. They are defined as a triplet `S = (v, P, V)` where `v` is the number of units of the resource that are currently available, and `P` and `V` are operations that decrement and increment `v`, respectively. `P` will only complete when `v` is non-negative and must wait if it isn't.
+For example, semaphores are a classic abstract data type for controlling access to shared resources. They are defined as a triplet `S = (v, P, V)` where `v` is the number of units of the resource that are currently available, and `P` and `V` are operations that decrement and increment `v`, respectively. `P` will only complete when `v` is positive and must wait while it is 0.
 
-With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is negative, or its value has changed between the moment we read it and the moment we try to update it. A naive implementation could look like:
+With `Ref`, it's easy to implement such a semaphore! The only difficulty is in `P`, where we must fail and retry when either `v` is 0, or its value has changed between the moment we read it and the moment we try to update it. When the value has changed, `Ref#modify` must leave the current value `v0` in place, not write back the stale `v`. A naive implementation could look like:
 
 ```scala
 sealed trait S {
@@ -304,10 +353,10 @@ object S {
         def V = vref.update(_ + 1).unit
 
         def P = (vref.get.flatMap { v =>
-          if (v < 0)
+          if (v <= 0)
             ZIO.fail(())
           else
-            vref.modify(v0 => if (v0 == v) (true, v - 1) else (false, v)).flatMap {
+            vref.modify(v0 => if (v0 == v) (true, v - 1) else (false, v0)).flatMap {
               case false => ZIO.fail(())
               case true  => ZIO.unit
             }
@@ -332,7 +381,7 @@ val party = for {
 } yield ()
 ```
 
-It goes without saying you should take a look at ZIO's own `Semaphore`, it does all this and more without wasting all those CPU cycles while waiting.
+You should take a look at ZIO's own [`Semaphore`](semaphore.md): it does all this and more without wasting all those CPU cycles while waiting.
 
 ## Atomic Modify with Continuation
 

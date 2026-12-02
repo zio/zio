@@ -16,7 +16,9 @@ val stream = s1.orElse(s2)
 
 Another variant of `orElse` is `ZStream#orElseEither`, which distinguishes elements of the two streams using the `Either` data type. Using this operator, the result of the previous example should be `Left(1), Left(2), Left(3), Right(6), Right(7), Right(8)`.
 
-ZIO stream has `ZStream#catchAll` which is powerful version of `ZStream#orElse`. By using `catchAll` we can decide what to do based on the type and value of the failure:
+To replace the failure with a fixed value or error instead of a stream, `ZStream#orElseSucceed` emits the given value and ends, and `ZStream#orElseFail` fails with the given error. In both cases the elements emitted before the failure stay in the output.
+
+ZIO stream has `ZStream#catchAll` which is a more powerful version of `ZStream#orElse`. By using `catchAll` we can decide what to do based on the type and value of the failure:
 
 ```scala
 val first =
@@ -34,6 +36,8 @@ val stream = first.catchAll {
 }
 // Output: 1, 2, 3, 6, 7, 8
 ```
+
+After the first failure, `first` does not continue, so the `"Ouch"` case is never used here.
 
 ## Recovering from Defects
 
@@ -72,9 +76,9 @@ val s2 = ZStream(7, 8, 9)
 val stream = s1.catchSomeCause { case Die(value, _) => s2 }
 ```
 
-## Recovering to ZIO Effect
+## Running an Effect on Failure
 
-If our stream encounters an error, we can provide some cleanup task as ZIO effect to our stream by using the `ZStream#onError` method:
+To run an effect when the stream fails, for example to log the failure or to clean up, we can use the `ZStream#onError` method:
 
 ```scala
 import zio._
@@ -85,9 +89,13 @@ val stream =
     .onError(_ => Console.printLine("Stream application closed! We are doing some cleanup jobs.").orDie)
 ```
 
+`ZStream#onError` runs the given effect with the failure's `Cause` and then fails the stream with that same cause, so the stream is not recovered. The effect runs when the stream fails, dies or interrupts itself, but not when the stream is interrupted from outside.
+
 ## Retry a Failing Stream
 
-When a stream fails, it can be retried according to the given schedule to the `ZStream#retry` operator:
+`ZStream#retry(schedule)` re-runs the whole stream it is applied to when it fails with a typed error, re-acquiring its resources; the schedule receives that error. Elements emitted before a failure stay in the output and are emitted again by the re-run. Defects are not retried, and when the schedule is done the stream fails with the last error. The schedule restarts after every emitted element, so a stream that emits an element before each failure is retried without limit.
+
+In the example below, `ZStream#retry` applies only to the `ZStream.fromZIO(...)` part, so `1, 2, 3` are emitted once and only the prompt is repeated:
 
 ```scala
 val numbers = ZStream(1, 2, 3) ++ 
@@ -121,12 +129,14 @@ def fetchUrl(
 
 The type of this stream before absolving is `ZStream[Any, Throwable, Either[Throwable, String]]`, this operation let us submerge the error case of an `Either` into the `ZStream` error type.
 
-We can do the opposite by exposing an error of type `ZStream[R, E, A]` as a part of the `Either` by using `ZStream#either`:
+We can do the opposite by exposing the error of a `ZStream[R, E, A]` as a part of the `Either` by using `ZStream#either`:
 
 ```scala
 val inputs: ZStream[Any, Nothing, Either[IOException, String]] = 
   ZStream.fromZIO(Console.readLine).either
 ```
+
+The resulting stream emits the error as a `Left` and then ends; it does not continue after the first error.
 
 When we are working with streams of `Either` values, we might want to fail the stream as soon as the emission of the first `Left` value:
 
@@ -135,13 +145,13 @@ When we are working with streams of `Either` values, we might want to fail the s
 val eitherStream: ZStream[Any, Nothing, Either[String, Int]] =
   ZStream(Right(1), Right(2), Left("failed to parse"), Right(4))
 
-// A Fails with the first emission of the left value
+// Fails with the first emission of the left value
 val stream: ZStream[Any, String, Int] = eitherStream.rightOrFail("fail")
 ```
 
 ## Refining Errors
 
-We can keep one or some errors and terminate the fiber with the rest by using `ZStream#refineOrDie`:
+We can keep one or some errors and turn the rest into defects that end the stream by using `ZStream#refineOrDie`:
 
 ```scala
 val stream: ZStream[Any, Throwable, Int] =
@@ -153,13 +163,13 @@ val res: ZStream[Any, IllegalArgumentException, Int] =
 
 ## Timing Out
 
-We can timeout a stream if it does not produce a value after some duration using `ZStream#timeout`, `ZStream#timeoutFail` and `timeoutFailCause` operators:
+We can time out a stream that takes too long to produce its next chunk. The limit applies to each pull of the next chunk, not to the whole stream or to each element, and elements emitted before the timeout stay in the output. `ZStream#timeout(d)` ends the stream successfully when a pull takes longer than `d`; `ZStream#timeoutFail(e)(d)` fails it with `e`; `ZStream#timeoutFailCause(cause)(d)` fails it with `cause`:
 
 ```scala
 stream.timeoutFail(new TimeoutException)(10.seconds)
 ```
 
-Or we can switch to another stream if the first stream does not produce a value after some duration:
+Or we can switch to another stream with `ZStream#timeoutTo` if the first stream does not produce its next chunk within the duration; no time limit applies to the stream we switch to:
 
 ```scala
 val alternative = ZStream.fromZIO(ZIO.attempt(???))

@@ -2,9 +2,9 @@
 
 > Service providing access to environment variables, system properties, and platform-level information for application configuration.
 
-System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop.
+System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `System` for part of a program, install it with `ZIO.withSystem`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows.
 
-Environment variables are global operating system level variables available to all applications running on the same machine, while properties are application-level variables provided to our application. The two kinds of access fail differently: environment variable methods fail with `SecurityException` if a security manager denies access, while system property methods fail with the broader, unrefined `Throwable`. `lineSeparator` cannot fail at all (`UIO`).
+Environment variables are key/value pairs that a process receives from its parent when it starts (on Scala.js, Node's `process.env`), while system properties are set inside the JVM, for example with `-Dkey=value`. The two kinds of access fail differently: environment variable methods fail with `SecurityException` if a security manager denies access, and any other error becomes a defect, while system property methods fail with the broader, unrefined `Throwable`. `lineSeparator` cannot fail at all (`UIO`).
 
 ## System Environment
 The `env` function retrieves the value of an environment variable:
@@ -23,7 +23,7 @@ for {
 } yield ()
 ```
 
-`envOrElse` and `envOrOption` provide a fallback instead of an `Option`, and `envs` reads every environment variable as a `Map`:
+`envOrElse` returns the value or a `String` fallback, `envOrOption` returns the value or an `Option` fallback, and `envs` reads every environment variable as a `Map`:
 
 ```scala
 import zio._
@@ -42,17 +42,17 @@ Also, the System service has a `property` function to retrieve the value of a sy
 import zio._
 
 for {
-  user <- System.property("LOG_LEVEL")
-  _    <- user match {
-           case Some(value) => 
-             Console.printLine(s"The LOG_LEVEL property is: $value")
-           case None => 
-             Console.printLine("Oops! The LOG_LEVEL property is not set")
-         }
+  logLevel <- System.property("log.level")
+  _        <- logLevel match {
+                case Some(value) =>
+                  Console.printLine(s"The log.level property is: $value")
+                case None =>
+                  Console.printLine("Oops! The log.level property is not set")
+              }
 } yield ()
 ```
 
-`propertyOrElse` and `propertyOrOption` provide a fallback instead of an `Option`, and `properties` reads every system property as a `Map`:
+`propertyOrElse` returns the value or a `String` fallback, `propertyOrOption` returns the value or an `Option` fallback, and `properties` reads every system property as a `Map`:
 
 ```scala
 import zio._
@@ -66,19 +66,19 @@ for {
 
 ## Operating System Detection
 
-`System.os` reports which operating system the JVM is running on as a lazily-evaluated, cached `OS` value, derived from the `os.name` system property:
+`System.os` reports the operating system as an `OS` value. It is a plain value, not an effect, and it does not go through the `System` service: it reads the `os.name` system property once, when the `System` object loads, so `TestSystem` and `ZIO.withSystem` do not change it. A name containing `win` maps to `OS.Windows`, `mac` to `OS.Mac`, `nix`, `nux`, or `aix` to `OS.Unix`, `sunos` to `OS.Solaris`, and anything else to `OS.Unknown`. Simplified, `OS` looks like this:
 
 ```scala
-sealed trait OS {
-  def isWindows: Boolean
-  def isMac: Boolean
-  def isUnix: Boolean
-  def isSolaris: Boolean
-  def isUnknown: Boolean
+sealed trait OS { self =>
+  def isWindows: Boolean = self == OS.Windows
+  def isMac: Boolean     = self == OS.Mac
+  def isUnix: Boolean    = self == OS.Unix
+  def isSolaris: Boolean = self == OS.Solaris
+  def isUnknown: Boolean = self == OS.Unknown
 }
 ```
 
-`OS` is a sealed trait with cases `OS.Windows`, `OS.Mac`, `OS.Unix`, `OS.Solaris`, and `OS.Unknown`, and each `is*` predicate simply checks equality against the corresponding case:
+`OS` is a sealed trait with cases `OS.Windows`, `OS.Mac`, `OS.Unix`, `OS.Solaris`, and `OS.Unknown`, and each `is*` predicate checks equality against the corresponding case:
 
 ```scala
 import zio._
@@ -95,12 +95,12 @@ val describeOS: UIO[String] =
 
 ## Miscellaneous
 
-With the `lineSeparator` method, we can determine the line separator for the underlying platform:
+With `System.lineSeparator`, we can read the line separator of the underlying platform:
 
 ```scala
-System.lineSeparator
-// res5: String = """
-// """
+import zio._
+
+val separator: UIO[String] = System.lineSeparator
 ```
 
 ## Synchronous Access (`unsafe`)
@@ -119,7 +119,7 @@ Prefer the ordinary `System.env`/`System.property`-style accessors everywhere el
 
 ## Testing Environment/System Access
 
-`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API.
+`TestSystem` lets tests set and clear in-memory environment variables and properties instead of touching the real process environment. See [Testing System](../test/services/system.md#operations) for its `putEnv`/`putProperty`/`clearEnv`/`clearProperty`/`setLineSeparator` API. To use the real system environment inside a test, apply `TestAspect.withLiveSystem` (see [Live](../test/services/live.md#live-aspects)).
 
 ## See Also
 

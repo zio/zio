@@ -51,6 +51,8 @@ def makeTests: ZIO[Any, Throwable, List[Spec[Any, Nothing]]] =
   }
 ```
 
+The effect that loads the data runs when the suite is executed, not when the spec is created. If it fails, for example because the file is missing, the `add` suite fails with that error and none of its tests run. The [JUnit 4 runner](junit-integration.md) runs this effect twice.
+
 Now we are ready to run all generated tests:
 
 ```scala
@@ -62,17 +64,19 @@ object AdditionSpec extends ZIOSpecDefault {
 }
 ```
 
-Here is the test runner's output:
+Here is the test runner's output. The tests run in parallel, so the order of the lines can differ from run to run:
 
-```scala
+```text
 + add
   + test add(0, 0) == 0
-  + test add(1, 0) == 1
-  + test add(0, -1) == -1
-  + test add(0, 1) == 1
-  + test add(-1, 1) == 0
+  + test add(-1, 0) == -1
   + test add(1, -1) == 0
   + test add(1, 1) == 2
-  + test add(-1, 0) == -1
+  + test add(1, 0) == 1
+  + test add(0, 1) == 1
+  + test add(0, -1) == -1
+  + test add(-1, 1) == 0
 8 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 220 ms
 ```

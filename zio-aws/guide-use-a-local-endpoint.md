@@ -20,9 +20,9 @@ Add the core module, an HTTP client and the service modules you call. The exampl
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-aws-core"  % "7.59.5.2",
-  "dev.zio" %% "zio-aws-netty" % "7.59.5.2",
-  "dev.zio" %% "zio-aws-s3"    % "7.59.5.2"
+  "dev.zio" %% "zio-aws-core"  % "7.59.9.2",
+  "dev.zio" %% "zio-aws-netty" % "7.59.9.2",
+  "dev.zio" %% "zio-aws-s3"    % "7.59.9.2"
 )
 ```
 
@@ -91,7 +91,7 @@ val localProvider: ConfigProvider =
       "credentials.secretAccessKey" -> "test"
     )
   )
-// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@4edc5245
+// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@2425d034
 
 val loaded: CommonAwsConfig =
   Unsafe.unsafe { implicit unsafe =>
