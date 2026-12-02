@@ -46,7 +46,7 @@ The effects we pass to these aspects can fail, and the aspects treat such a fail
 | Aspect                                                      | When the effect fails                                                                                                  |
 |-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
 | `before`                                                    | The test fails without running.                                                                                        |
-| `after`                                                     | The effect runs after the test, whether the test passes or fails. If it fails, the test fails with the error of the effect. |
+| `after`                                                     | The effect runs after the test, whether the test passes or fails. If the test passed and the effect fails, the test fails with the error of the effect. If the test had already failed, the error of the test is reported. |
 | `afterSuccess`                                              | The effect runs only after a passing test. If it fails, the test fails.                                                |
 | `afterFailure`                                              | The effect runs only after a failed test. If it fails, the test fails with the error of the effect instead of its own error. |
 | `around`, `aroundWith`                                      | If the `before` effect fails, the test fails without running. The `after` effect cannot fail, and it always runs.      |

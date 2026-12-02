@@ -11,7 +11,7 @@ keywords:
 
 There are some situations where we need to repeat a test with a specific schedule, or our tests might fail, and we need to retry them until we make sure that our tests pass. ZIO Test has the following test aspects for these scenarios:
 
-All of these test aspects run their schedule on the live clock, not on the `TestClock`, so a schedule such as `Schedule.spaced(100.millis)` waits for real time, and `TestClock.adjust` does not move it. They also restore the state of the test services, such as the `TestClock` and the `TestRandom`, before each run. For the aspects that run a test a fixed number of times, see [`nonFlaky` and `flaky`](flaky-and-non-flaky-tests.md).
+All of these test aspects run their schedule on the live clock, not on the `TestClock`, so a schedule such as `Schedule.spaced(100.millis)` waits for real time, and `TestClock.adjust` does not move it. They also restore the state of the test services, such as the `TestClock` and the `TestRandom`, after each run. For the aspects that run a test a fixed number of times, see [`nonFlaky` and `flaky`](flaky-and-non-flaky-tests.md).
 
 ## Repeat 
 

@@ -20,7 +20,7 @@ By applying a `timeout(1.second)` test aspect, this will work with ZIO's interru
 
 ## What the Timeout Reports
 
-The `timeout` aspect measures the duration on the live clock. So `TestClock.adjust` does not make a test time out, and a test that sleeps on the `TestClock` is not affected by it. A test that runs longer is interrupted and fails with a `TestTimeoutException`, a defect whose message names the duration:
+The `timeout` aspect measures the duration on the live clock. So `TestClock.adjust` does not make a test time out, and a test that waits on the `TestClock` without anyone adjusting it still times out after the real duration. A test that runs longer is interrupted and fails with a `TestTimeoutException`, a defect whose message names the duration:
 
 ```scala mdoc:compile-only
 import zio._
