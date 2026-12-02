@@ -94,6 +94,8 @@ Assertions that apply to specific values.
 | `not[A](assertion: Assertion[A])`                                     | `Assertion[A]` | Makes a new assertion that negates the specified assertion.                             |
 | `throws[A](assertion: Assertion[Throwable])`                          | `Assertion[A]` | Makes a new assertion that requires the expression to throw.                            |
 
+The signature of `equalTo` in the table is the Scala 3 one. On Scala 2 it is `equalTo[A, B](expected: A)(implicit eql: Eql[A, B]): Assertion[B]`. The implicit `Eql` evidence requires one of the two types to be a subtype of the other, so comparing unrelated types, such as an `Int` with a `String`, does not compile on Scala 2. On Scala 3 there is no such check. In both versions, `equalTo` compares arrays element by element and two `CharSequence` values by their content, and uses `==` for everything else.
+
 ## Numeric
 
 Assertions on `Numeric` types

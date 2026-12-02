@@ -16,7 +16,8 @@ Assertions are used to make sure that the assumptions on computations are exactl
 An `Assertion[A]` is a statement that can be used to assert the predicate of type `A => Boolean`. It is a piece of code that checks whether a value of type `A` satisfies some condition. If the condition is satisfied, the assertion passes; otherwise, it fails. We can think of the `Assertion[A]` as a function from `A` to `Boolean`:
 
 ```scala
-case class Assertion[-A](arrow: TestArrow[A, Boolean]) {
+// Simplified: the implicit `sourceLocation` parameters are omitted.
+final case class Assertion[-A](arrow: TestArrow[A, Boolean]) {
   def test(value: A): Boolean = ???
   def run(value: => A): TestResult = ???
 }
@@ -29,7 +30,7 @@ import zio.test._
 import zio.test.Assertion
 
 def sut = 40 + 2
-val assertion: Assertion[Int] = Assertion.equalTo[Int, Int](42)
+val assertion: Assertion[Int] = Assertion.equalTo(42)
 assertion.test(sut) // true
 ```
 

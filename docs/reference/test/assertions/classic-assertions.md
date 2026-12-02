@@ -76,6 +76,7 @@ In this section we are going to learn about the internals of the `Assertion` dat
 In order to understand the `Assertion` data type, let's first look at the `test` function:
 
 ```scala
+// Simplified: the implicit `sourceLocation` and `trace` parameters are omitted.
 def test[In](label: String)(assertion: => In)(implicit testConstructor: TestConstructor[Nothing, In]): testConstructor.Out
 ```
 
@@ -102,19 +103,16 @@ It takes an expression of type `A` and an `Assertion[A]` and returns the `TestRe
 
 To check if the code compiles, we can use the `typeCheck` macro. It is useful when we want to test if the code compiles without running it. Here is an example of how to use it:
 
-```scala
+```scala mdoc:compile-only
 import zio.test._
 import zio.test.Assertion._
 
 test("lazy list") {
-  assertZIO(typeCheck(
-    """
-      |val lazyList: LazyList[Int] = LazyList(1, 2, 3, 4, 5)
-      |lazyList.foreach(println)
-      |""".stripMargin))(isRight)
-
+  assertZIO(typeCheck("val lazyList: LazyList[Int] = LazyList(1, 2, 3, 4, 5); lazyList.foreach(println)"))(isRight)
 } @@ TestAspect.exceptScala212
 ```
+
+On Scala 3, the argument of `typeCheck` has to be a constant string that the compiler knows at compile time, such as a string literal, which can span several lines when written with triple quotes. A string that is computed, for example one built with `.stripMargin`, does not compile on Scala 3. On Scala 2, the argument can be any expression that the compiler can evaluate, so `.stripMargin` works there.
 
 The `LazyCheck` introduced in Scala 2.13, so we excluded this test from Scala 2.12.
 
