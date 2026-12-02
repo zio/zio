@@ -36,13 +36,11 @@ import zio.metrics._
 val absoluteGauge = Metric.gauge("setGauge")
 ```
 
-Now we can apply these gauges to effects having an output type `Double`. Note that we can instrument an effect with any number of aspects if the type constraints are satisfied:
-
-```scala mdoc:invisible
-val countAll = Metric.counter("countAll").fromConst(1)
-```
+Now we can apply this gauge to effects producing a `Double`. We can instrument an effect with any number of aspects if the type constraints are satisfied; here we also count each run with a `countAll` counter, as on the [Counter](counter.md) page:
 
 ```scala mdoc:silent:nest
+val countAll = Metric.counter("countAll").fromConst(1)
+
 for {
   _ <- Random.nextDoubleBetween(0.0d, 100.0d) @@ absoluteGauge @@ countAll
 } yield ()
