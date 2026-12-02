@@ -18,7 +18,9 @@ lazy val scalaJs = RootProject(file("scala-js"))
 
 lazy val streamsLargeFile = RootProject(file("streams-large-file"))
 
+lazy val servicesAndLayers = RootProject(file("services-and-layers"))
+
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
-  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, jobProcessor, migrateFromMonix, scalaJs, streamsLargeFile)
+  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, jobProcessor, migrateFromMonix, scalaJs, streamsLargeFile, servicesAndLayers)
