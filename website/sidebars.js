@@ -42,7 +42,8 @@ module.exports = {
         "reference/core/zioapp",
         "reference/core/runtime",
         "reference/core/exit",
-        "reference/core/cause"
+        "reference/core/cause",
+        "reference/core/duration"
       ]
     },
     "reference/control-flow/index",
@@ -271,6 +272,7 @@ module.exports = {
             "reference/sync/cyclicbarrier",
             "reference/sync/concurrentmap",
             "reference/sync/concurrentset",
+            "reference/sync/mvar",
           ]
         },
         {
@@ -331,6 +333,7 @@ module.exports = {
       link: { type: "doc", id: "reference/stream/index" },
       items: [
         "reference/stream/chunk",
+        "reference/stream/nonemptychunk",
         {
           type: "category",
           label: "ZStream",
@@ -486,6 +489,7 @@ module.exports = {
             "reference/test/property-testing/built-in-generators",
             "reference/test/property-testing/operators",
             "reference/test/property-testing/shrinking",
+            "reference/test/property-testing/laws",
           ]
         }
       ]

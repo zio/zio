@@ -875,6 +875,8 @@ val partitioned: ZIO[Scope, Nothing, (UStream[Int], UStream[Int], UStream[Int])]
     }
 ```
 
+When the number of consumers is not known in advance, `ZStream#distributedWithDynamic` returns an effect that creates a new queue each time it runs. Each consumer runs it to get its own queue together with a key, and `decide` returns, for each element, a predicate on those keys that selects the queues that receive it.
+
 ## Buffering
 
 Since the ZIO streams are pull-based, it means the consumers do not need to message the upstream to slow down. Whenever a downstream stream pulls a new element, the upstream produces a new element. So, the upstream stream is as fast as the slowest downstream stream. Sometimes we need to run producer and consumer independently, in such a situation we can use an asynchronous non-blocking queue for communication between faster producer and slower consumer; the queue can buffer elements between two streams. ZIO stream also has a built-in `ZStream#buffer` operator which does the same thing for us.
@@ -900,6 +902,8 @@ Based on the type of underlying queue we can use one the buffering operators:
 - **Unbounded Queue** — `ZStream#bufferUnbounded`
 - **Sliding Queue** — `ZStream#bufferSliding(capacity: Int)`
 - **Dropping Queue** `ZStream#bufferDropping(capacity: Int)`
+
+The chunk-based operators have the same choices: `ZStream#bufferChunks` (bounded), `ZStream#bufferChunksSliding` (drops the oldest chunk when full) and `ZStream#bufferChunksDropping` (drops the new chunk when full). They count whole chunks against `capacity` instead of elements.
 
 ## Debouncing
 
@@ -1087,6 +1091,115 @@ dataStream
 ```
 
 Note that `Schedule#andThen` switches only once: after the second schedule ends (a batch below 1000), the schedule is done and no longer adds a timeout.
+
+## More Operators
+
+The sections above cover the operators most streams need. The families below cover the rest. In the examples, `show` runs a stream and returns its elements:
+
+```scala mdoc:silent:nest
+def show[E, A](stream: ZStream[Any, E, A]): Either[E, Chunk[A]] =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stream.runCollect.either).getOrThrowFiberFailure()
+  }
+```
+
+### Effectful Variants
+
+Many operators that take a function have a variant whose function returns a `ZIO`, so it can use services or fail:
+
+| Operator                                       | Effectful variant of                                        |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| `ZStream#takeWhileZIO`, `ZStream#takeUntilZIO` | `ZStream#takeWhile`, `ZStream#takeUntil`                    |
+| `ZStream#dropWhileZIO`                         | `ZStream#dropWhile`                                         |
+| `ZStream#findZIO`                              | `ZStream#find`                                              |
+| `ZStream#scanZIO`, `ZStream#scanReduceZIO`     | `ZStream#scan`, `ZStream#scanReduce`                        |
+| `ZStream#mapAccumZIO`                          | `ZStream#mapAccum`                                          |
+| `ZStream#changesWithZIO`                       | `ZStream#changesWith`                                       |
+| `ZStream#mapErrorZIO`                          | `ZStream#mapError`                                          |
+| `ZStream#mapZIOChunked`                        | `ZStream#mapZIO`, keeping the chunk structure of the stream |
+
+`ZStream#dropUntil` drops elements until one satisfies a predicate, and drops that element too. `ZStream#scanReduce` is like `ZStream#scan` without an initial value: the first element is the initial state, and an empty stream emits nothing:
+
+```scala mdoc
+show(ZStream(1, 2, 3, 4).scanReduce(_ + _))
+```
+
+### Grouping Runs of Equal Keys
+
+`ZStream#groupAdjacentBy` groups consecutive elements that have the same key, and emits each key with its group as a `NonEmptyChunk`. Unlike `ZStream#groupByKey`, a key that appears again later starts a new group:
+
+```scala mdoc
+show(ZStream("apple", "avocado", "banana", "cherry", "cranberry", "apricot").groupAdjacentBy(_.head))
+```
+
+### Merging Sorted Streams
+
+`ZStream#mergeSorted` merges two streams that are each sorted into one sorted stream, using an implicit `Ordering`. When two elements compare as equal, the element of the first stream comes first:
+
+```scala mdoc
+show(ZStream(1, 4, 7).mergeSorted(ZStream(2, 3, 8)))
+```
+
+### More Zipping
+
+`ZStream#zipWithLatest` emits a value whenever either stream emits, combined with the latest value of the other stream. It suits two streams of updates, such as prices and exchange rates, where each update should be combined with the current value of the other side. `ZStream#zipAllLeft` and `ZStream#zipAllRight` zip with a default for the shorter stream and keep only one side, and `ZStream#zipWithChunks` zips chunk by chunk with a function that also returns the leftover of the longer chunk.
+
+### Repeating Elements
+
+`ZStream#repeat` repeats the whole stream. To repeat each element instead, `ZStream#repeatElements` takes a `Schedule`, which restarts for every element. The repetitions come in addition to the first emission:
+
+```scala mdoc
+show(ZStream("a", "b").repeatElements(Schedule.recurs(2)))
+```
+
+`ZStream#repeatElementsEither` also emits the schedule's output as a `Left` after each element's repetitions, and `ZStream#repeatElementsWith` maps both with functions. For the whole stream, `ZStream#repeatEither` and `ZStream#repeatWith` do the same.
+
+### Flattening Carried Values
+
+When the elements of a stream are themselves effects, results or collections, these operators unpack them:
+
+| Operator                      | Element type   | What it does                                                      |
+| ----------------------------- | -------------- | ----------------------------------------------------------------- |
+| `ZStream#flattenZIO`          | `ZIO[R, E, A]` | Runs each effect and emits its result; fails at the first failure |
+| `ZStream#flattenExit`         | `Exit[E, A]`   | Emits the successes; fails at the first `Exit.Failure`            |
+| `ZStream#collectWhileSuccess` | `Exit[E, A]`   | Emits the successes; ends (without failing) at the first failure  |
+| `ZStream#flattenIterables`    | `Iterable[A]`  | Emits the elements; each iterable becomes one chunk               |
+| `ZStream#flattenChunks`       | `Chunk[A]`     | Emits the elements of each chunk                                  |
+
+With a failure in the middle, `ZStream#flattenExit` fails while `ZStream#collectWhileSuccess` ends quietly:
+
+```scala mdoc
+show(ZStream(Exit.succeed(1), Exit.succeed(2), Exit.fail("boom"), Exit.succeed(3)).flattenExit)
+
+show(ZStream(Exit.succeed(1), Exit.succeed(2), Exit.fail("boom"), Exit.succeed(3)).collectWhileSuccess)
+```
+
+### Through Sinks and Channels
+
+A stream can send its elements through other building blocks while it runs:
+
+| Operator                           | What it does                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `ZStream#tapSink`                  | Also sends every element to a sink that runs on its own fiber, and emits the elements unchanged |
+| `ZStream#pipeThrough`              | Runs a sink on the elements and emits the sink's leftovers; ends when the sink ends             |
+| `ZStream#pipeThroughChannel`       | Runs the elements through a `ZChannel` and emits its output                                     |
+| `ZStream#pipeThroughChannelOrFail` | Like `ZStream#pipeThroughChannel`, and passes the stream's own errors through unchanged         |
+| `ZStream#tapChunks`                | Runs an effect on each chunk                                                                    |
+| `ZStream#chunksWith`               | Applies a transformation to the stream of chunks                                                |
+| `ZStream#viaFunction`              | Applies any function from stream to stream, so a reusable transformation reads like an operator |
+| `ZStream#drainFork`                | Runs another stream in the background while this one runs, and interrupts it when this one ends |
+| `ZStream#combineChunks`            | Combines the chunks of two streams with a stateful function that pulls from both                |
+
+`ZStream#tapSink` is a way to write elements to a log, a file or a metric while the stream goes on:
+
+```scala mdoc:compile-only
+val audited: ZStream[Any, Throwable, Int] =
+  ZStream(1, 2, 3).tapSink(ZSink.foreach((n: Int) => ZIO.logInfo(s"saw $n")))
+```
+
+### Running on an Executor
+
+`ZStream#onExecutor` runs the stream, and the operators applied to it afterwards, on the given `Executor`; a stream appended after it with `++` shifts back to the previous executor.
 
 ## Providing the Environment
 

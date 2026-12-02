@@ -650,3 +650,38 @@ val genStringOrInt: Gen[Any, StringOrInt] = DeriveGen[StringOrInt]
 ```
 
 On Scala 3, the module has no instances for `BigInt`, `java.math.BigInteger` and `java.math.BigDecimal`.
+
+## Generators for Refined Types
+
+The `zio-test-refined` module, for the JVM and Scala.js, has generators for the types of the [refined](https://github.com/fthomas/refined) library. We add it next to `zio-test-magnolia`, which it builds on:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio-test-refined" % "@VERSION@" % Test
+```
+
+Its instances come in two families, each split into objects that we import from:
+
+| Import                         | Covers                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zio.test.refined.types.all._` | The type aliases of `eu.timepit.refined.types`, such as `PosInt`, `NonEmptyString`, `PortNumber` and `HexString`                            |
+| `zio.test.refined.all._`       | Refined predicates applied to a base type, such as `Int Refined Greater[10]`, `String Refined StartsWith[S]` and `List[A] Refined NonEmpty` |
+
+Instead of `all`, each family has one object per group, such as `zio.test.refined.types.numeric` or `zio.test.refined.collection`. The groups are char, digit, net, numeric, string and time under `zio.test.refined.types`, and boolean, char, collection, generic, numeric and string under `zio.test.refined`. Every type has a plain generator, such as `posIntGen` or `nonEmptyStringGen`, and an implicit `DeriveGen` instance, so the case classes that contain refined fields derive their generators:
+
+```scala mdoc:compile-only
+import eu.timepit.refined.types.numeric.PosInt
+import eu.timepit.refined.types.string.NonEmptyString
+import zio.test.{test, _}
+import zio.test.magnolia.DeriveGen
+import zio.test.refined.types.all._
+
+final case class Order(quantity: PosInt, note: NonEmptyString)
+
+val genOrder: Gen[Any, Order] = DeriveGen[Order]
+
+test("quantities are positive") {
+  check(posIntGen)(n => assertTrue(n.value > 0))
+}
+```
+
+The generators for `Greater[N]` on whole numbers draw from `N` up to the largest value, both inclusive, so they can produce `N` itself, which does not satisfy `Greater[N]`. On Scala 3, implicit search does not find the instances for a literal bound such as `Int Refined Greater[10]`; call the generator, such as `intGreaterThanGen[10]`, directly there.
