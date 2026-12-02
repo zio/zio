@@ -156,6 +156,7 @@
       ],
       "community": [
         "munit-zio",
+        "zio-evals",
         "zio-test-akka-http"
       ]
     }
