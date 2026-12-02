@@ -114,7 +114,7 @@ test("lazy list") {
 
 On Scala 3, the argument of `typeCheck` has to be a constant string that the compiler knows at compile time, such as a string literal, which can span several lines when written with triple quotes. A string that is computed, for example one built with `.stripMargin`, does not compile on Scala 3. On Scala 2, the argument can be any expression that the compiler can evaluate, so `.stripMargin` works there.
 
-The `LazyCheck` introduced in Scala 2.13, so we excluded this test from Scala 2.12.
+`LazyList` was introduced in Scala 2.13, so we excluded this test from Scala 2.12.
 
 ## Examples
 

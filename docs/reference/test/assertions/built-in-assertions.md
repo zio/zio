@@ -29,14 +29,14 @@ I could start by writing:
 import zio.test._
 import zio.test.Assertion._
 
-val xs = Vector(0, 1, 2, 3)
+val xs = Vector(0, 1, 2, 5)
 
 test("Fourth value is equal to 5") {
   assert(xs)(hasAt(3)(???))
 }
 ```
 
-The second parameter to `hasAt` is an `Assertion[A]` that applies to the third element of that sequence, so I would look for functions that operate on `A`, of the return type `Assertion[A]`.
+The second parameter to `hasAt` is an `Assertion[A]` that applies to the fourth element (index 3) of that sequence, so I would look for functions that operate on `A`, of the return type `Assertion[A]`.
 
 I could select `equalTo`, as it accepts an `A` as a parameter, allowing me to supply `5`:
 
@@ -44,7 +44,7 @@ I could select `equalTo`, as it accepts an `A` as a parameter, allowing me to su
 import zio.test._
 import zio.test.Assertion._
 
-val xs = Vector(0, 1, 2, 3)
+val xs = Vector(0, 1, 2, 5)
 
 test("Fourth value is equal to 5") {
   assert(xs)(hasAt(3)(equalTo(5)))
@@ -63,7 +63,7 @@ Changing out `equalTo` with `approximatelyEquals` leaves us with:
 import zio.test._
 import zio.test.Assertion._
 
-val xs = Vector(0, 1, 2, 3)
+val xs = Vector(0, 1, 2, 5)
 
 test("Fourth value is approximately equal to 5") {
   assert(xs)(hasAt(3)(approximatelyEquals(5, 2)))
@@ -158,7 +158,7 @@ assert(Seq(1, 1, 2))(hasSubset(Seq(1, 1))).isSuccess                  // true
 assert(Seq(1, 1, 2))(hasOneOf(Seq(1, 1))).isSuccess                   // false: the intersection is Seq(1, 1)
 ```
 
-## Ordering
+## Sorted Iterables
 
 Assertions that apply to ordered `Iterable`s
 
@@ -173,7 +173,7 @@ Assertions that operate on sequences (`List`, `Vector`, and many others, but not
 
 | Function                                      | Result type         | Description                                                                                                                |
 | --------                                      | -----------         | -----------                                                                                                                |
-| `endsWith[A](suffix: Seq[A])`                 | `Assertion[Seq[A]]` | Makes a new assertion that requires a given string to end with the specified suffix. |
+| `endsWith[A](suffix: Seq[A])`                 | `Assertion[Seq[A]]` | Makes a new assertion that requires a given sequence to end with the specified suffix. |
 | `hasAt[A](pos: Int)(assertion: Assertion[A])` | `Assertion[Seq[A]]` | Makes a new assertion that requires a sequence to contain an element satisfying the given assertion on the given position. |
 | `startsWith[A](prefix: Seq[A])`               | `Assertion[Seq[A]]` | Makes a new assertion that requires a given sequence to start with the specified prefix.                                   |
 

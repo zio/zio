@@ -45,7 +45,7 @@ val assertion: Assertion[Int] = Assertion(TestArrow.fromFunction(_ == 42))
 assertion.test(sut) // true
 ```
 
-Please note that the `TestArrow` is the fundamental building block of assertions specially the complex ones. Usually, as the end user, we do not require interacting with `TestArrow` directly. But it is good to know that it is there and how it works. We will see more about `TestArrow` in the next sections.
+Please note that the `TestArrow` is the fundamental building block of assertions specially the complex ones. Usually, as the end user, we do not require interacting with `TestArrow` directly. But it is good to know that it is there and how it works. We will see more about `TestArrow` in the note at the end of the [Composable Nested Assertions](#composable-nested-assertions) section.
 :::
 
 
@@ -93,7 +93,7 @@ We can also combine assertions on more complex types like `Either[Int, Option[In
 
 ```scala mdoc:compile-only
 import zio.test._
-import zio.test.Assertion.{isRight, isSome, equalTo, hasField}
+import zio.test.Assertion.{isRight, isSome, equalTo}
 
 test("either value is right(Some(5))") {
   assert(Right(Some(1 + 4)))(isRight(isSome(equalTo(5))))

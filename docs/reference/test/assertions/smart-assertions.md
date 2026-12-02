@@ -79,7 +79,7 @@ test("&&") {
 }
 ```
 
-2. **||** - This is the logical or operator to make sure that at least one of the assertions is true:
+2. **`||`** - This is the logical or operator to make sure that at least one of the assertions is true:
 
 ```scala mdoc:compile-only
 import zio.test._
@@ -95,7 +95,7 @@ suite("||")(
     assertTrue(true) || assertTrue(true) // this will pass
   },
   test("false || false") {
-    assertTrue(false) || assertTrue(false) // this will false
+    assertTrue(false) || assertTrue(false) // this will fail
   },
 )
 ```
@@ -175,7 +175,7 @@ Here is the truth table for the iff operator:
 | false | true  | false   |
 | false | false | true    |
 
-6. **??**- We can add a custom message to the assertion using the `??` operator. This will be useful when assertion fails, and we want to provide more information about the failure:
+6. **`??`** - We can add a custom message to the assertion using the `??` operator. This will be useful when assertion fails, and we want to provide more information about the failure:
 
 ```scala mdoc:compile-only
 import zio.test._
@@ -353,7 +353,7 @@ case class Textbook(subject: String) extends Book
 val subject =
   CustomAssertion.make[Book] {
     case Textbook(subject) => Right(subject)
-    case other => Left(s"Expected $$other to be Textbook")
+    case other => Left(s"Expected $other to be Textbook")
   }
 
 // Usage
