@@ -72,3 +72,43 @@ for {
 ```
 
 This can also be useful when we are creating a more complex environment to provide the implementation for test services that we mix in.
+
+## How the Test Environment Is Built
+
+The `testEnvironment` layer is built from smaller parts:
+
+1. `liveEnvironment` is a layer that provides the live `Clock`, `Console`, `System` and `Random` services.
+2. `TestEnvironment.live` is a layer that needs these four live services. It creates `Annotations`, `Live`, `Sized` and `TestConfig` services, and a `TestClock`, `TestConsole`, `TestRandom` and `TestSystem` with their default data. While the layer's scope is open, it installs the test services as the default services of the fiber, and it restores the previous default services when the scope closes. The `Live` service that it creates holds the four live services, which is how a test reaches them.
+3. `testEnvironment` is `liveEnvironment` followed by this layer, in a variant that also makes the fiber ids of the test deterministic.
+4. `TestEnvironment.any` is a layer that passes on the `TestEnvironment` that its input already has.
+
+The four services that are not default ZIO services, `Annotations`, `Live`, `Sized` and `TestConfig`, are stored in a fiber-local environment that `TestServices.test` initializes. A program that runs outside of a test environment, such as a `ZIOAppDefault`, sees the values of `TestServices.test`: empty annotations, a `Live` service that holds the live default services, a `Sized` service of size 100, and a `TestConfig` with 100 repeats, 100 retries, 200 samples and 1000 shrinks.
+
+### Accessing the Test Services
+
+Since the test doubles are default services of the fiber, `Clock.instant` or `Console.printLine` already use them. To reach the test double itself, for example to call `TestClock.adjust`, we use the accessors of the `zio.test` package. Each service has one accessor that returns the service, and one that runs a function with it:
+
+| Service       | Returns the service | Runs a function with the service |
+|---------------|---------------------|----------------------------------|
+| `TestClock`   | `testClock`         | `testClockWith`                  |
+| `TestConsole` | `testConsole`       | `testConsoleWith`                |
+| `TestRandom`  | `testRandom`        | `testRandomWith`                 |
+| `TestSystem`  | `testSystem`        | `testSystemWith`                 |
+| `Live`        | `live`              | `liveWith`                       |
+| `Sized`       | `sized`             | `sizedWith`                      |
+| `TestConfig`  | `testConfig`        | `testConfigWith`                 |
+| `Annotations` | `annotations`       | `annotationsWith`                |
+
+The companion objects of the test doubles, such as `TestClock.adjust` and `TestRandom.setSeed`, use these accessors. When a method has no accessor on the companion object, we can use the accessor of the package:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test._
+
+for {
+  random <- testRandom
+  seed   <- random.getSeed
+  _      <- testConsoleWith(_.clearOutputErr)
+} yield seed
+```
+
