@@ -42,9 +42,9 @@ case class Point(x: Long, y: Long)
 assert(Point(5L, 10L) == Point.apply(5L, 10L))
 ```
 
-What about functional effects? Can we assert two effects using ordinary scala assertion to test whether they have the same functionality? As we know, a functional effect, like `ZIO`, describes a series of computations. Unfortunately, we can't assert functional effects without executing them. If we assert two `ZIO` effects, e.g. `assert(expectedEffect == actualEffect)`, the result says nothing about whether these two effects behave similarly and produce the same result or not. Instead, we should `unsafeRun` each one and assert their results.
+What about functional effects? Can we assert two effects using ordinary scala assertion to test whether they have the same functionality? As we know, a functional effect, like `ZIO`, describes a series of computations. Unfortunately, we can't assert functional effects without executing them. If we assert two `ZIO` effects, e.g. `assert(expectedEffect == actualEffect)`, the result says nothing about whether these two effects behave similarly and produce the same result or not. Instead, we should run each one, for example with `Runtime.default.unsafe.run`, and assert their results.
 
-Let's say we have a random generator effect, and we want to ensure that the output is bigger than zero, so we should `unsafeRun` the effect and assert the result:
+Let's say we have a random generator effect, and we want to ensure that the output is bigger than zero, so we should run the effect and assert the result:
 
 ```scala mdoc:invisible
 import zio._
@@ -62,7 +62,7 @@ val random = Unsafe.unsafe { implicit unsafe =>
 assert(random >= 0)
 ```
 
-Testing effectful programs is difficult since we should use many `unsafeRun` methods. Also, we might need to make sure that the test is non-flaky. In these cases, running `unsafeRun` multiple times is not straightforward. We need a testing framework that treats effects as _first-class values_. So this is the primary motivation for creating the ZIO Test library.
+Testing effectful programs is difficult since we should run each effect by hand, with many calls to `Runtime.default.unsafe.run`. Also, we might need to make sure that the test is non-flaky. In these cases, running the effect multiple times is not straightforward. We need a testing framework that treats effects as _first-class values_. So this is the primary motivation for creating the ZIO Test library.
 
 ## How ZIO Test was designed
 
