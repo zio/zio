@@ -507,6 +507,14 @@
       "api": false
     },
     {
+      "name": "ZIO Evals",
+      "href": "/ecosystem/community/zio-evals",
+      "kind": "community",
+      "category": "tooling",
+      "description": "A toolkit for running agent evals: run a task through several arms, grade the answers with a judge, and compare.",
+      "api": false
+    },
+    {
       "name": "ZIO Test Akka HTTP",
       "href": "/ecosystem/community/zio-test-akka-http",
       "kind": "community",
