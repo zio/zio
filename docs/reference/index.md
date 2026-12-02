@@ -17,10 +17,13 @@ ZIO contains a few data types that can help you solve complex problems in asynch
     - [STM](#stm)
 7. [Resource Management](#resource-management)
 8. [Streaming](#streaming)
-9. [Logging](#logging)
-10. [Metrics](#metrics)
-11. [Testing](#testing)
-12. [Miscellaneous](#miscellaneous)
+9. [Observability](#observability)
+    - [Logging](#logging)
+    - [Metrics](#metrics)
+    - [Tracing](#tracing)
+    - [Supervision](#supervision)
+10. [Testing](#testing)
+11. [Miscellaneous](#miscellaneous)
 
 ## Core Data Types
 - **[ZIO](core/zio/zio.md)** — `ZIO` is a value that models an effectful program, which might fail or succeed.
@@ -116,19 +119,37 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 - **[ZPipeline](stream/zpipeline.md)** — `ZPipeline` is a polymorphic stream transformer.
 - **[SubscriptionRef](stream/subscriptionref.md)** — `SubscriptionRef[A]` contains a current value of type `A` and a stream that can be consumed to observe all changes to that value.
 
-## Logging
+## Observability
 
+ZIO has built-in logging, metrics and fiber supervision, and supports distributed tracing through ZIO Telemetry. The [Introduction to Observability](observability/index.md) gives an overview of this section.
+
+### Logging
+
+- **[Introduction to Logging](observability/logging/index.md)** — ZIO's built-in logging facade: `ZIO.log`, log levels, log spans and log annotations. It can be plugged into an existing logging backend.
 - **[ZLogger](observability/logging/zlogger.md)** — `ZLogger[-Message, +Output]` is ZIO's pure functional logging interface. It can be composed, filtered, and fan-out across multiple destinations without global mutable state.
 
-## Metrics
+### Metrics
 
-IO supports 5 types of Metrics:
+ZIO supports five types of metrics:
 
 - **[Counter](observability/metrics/counter.md)** — The Counter is used for any value that increases over time like _request counts_.
-- **[Gauge](observability/metrics/gauge.md)** — The gauge is a single numerical value that can arbitrary goes up or down over time like _memory usage_.
+- **[Gauge](observability/metrics/gauge.md)** — The gauge is a single numerical value that can go up or down over time like _memory usage_.
 - **[Histogram](observability/metrics/histogram.md)** — The Histogram is used to track the distribution of a set of observed values across a set of buckets like _request latencies_.
 - **[Summary](observability/metrics/summary.md)** — The Summary represents a sliding window of a time series along with metrics for certain percentiles of the time series, referred to as quantiles like _request latencies_.
 - **[Frequency](observability/metrics/frequency.md)** — The Frequency is a metric that counts the number of occurrences of distinct string values.
+
+Two more pages complete the metrics reference:
+
+- **[MetricLabel](observability/metrics/metriclabel.md)** — A `MetricLabel` is a key-value pair attached to a metric, so that one metric can be split by dimensions such as the endpoint or the HTTP method.
+- **[JVM Metrics](observability/metrics/jvm.md)** — Built-in metrics about the running JVM, such as memory pools, garbage collection, threads and class loading.
+
+### Tracing
+
+- **[Tracing](observability/tracing.md)** — How to follow the lifetime of a request across several services in a distributed system with ZIO Telemetry.
+
+### Supervision
+
+- **[Supervisor](observability/supervisor.md)** — `Supervisor[A]` is allowed to supervise the launching and termination of fibers, producing some visible value of type `A` from the supervision.
 
 ## Testing
 
@@ -148,6 +169,5 @@ IO supports 5 types of Metrics:
 ## Miscellaneous
 
 - **[Chunk](stream/chunk.md)**— `Chunk` is a fast, pure alternative to Arrays.
-- **[Supervisor](observability/supervisor.md)**— `Supervisor[A]` is allowed to supervise the launching and termination of fibers, producing some visible value of type `A` from the supervision.
 
 To learn more about these data types, please explore the pages above, or check out the Scaladoc documentation.
