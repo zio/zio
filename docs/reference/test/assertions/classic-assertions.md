@@ -63,8 +63,8 @@ test("updating ref") {
     r <- Ref.make(0)
     _ <- r.update(_ + 1)
     v <- r.get
-  } yield assert(v)(Assertion.equalTo(v))
-} 
+  } yield assert(v)(Assertion.equalTo(1))
+}
 ```
 
 ## Understanding the `test` Function
@@ -97,7 +97,7 @@ Let's look at the `assert` function:
 def assert[A](expr: => A)(assertion: Assertion[A]): TestResult
 ``` 
 
-It takes an expression of type `A` and an `Assertion[A]` and returns the `TestResult` which is the boolean algebra of the `AssertionResult`. Furthermore, we have an `Assertion[A]` which is capable of producing _assertion results_ on any value of type `A`. So the `assert` function can apply the expression to the assertion and produce the `TestResult`.
+It takes an expression of type `A` and an `Assertion[A]` and returns a `TestResult`. A `TestResult` can be combined with other results using `&&`, `||` and `!`. Furthermore, we have an `Assertion[A]` which is capable of producing _assertion results_ on any value of type `A`. So the `assert` function can apply the expression to the assertion and produce the `TestResult`.
 
 ## Type-checker Macro
 
@@ -158,9 +158,23 @@ test("Rich checking") {
 What is nice about those tests is that test reporters will tell you exactly which assertion was broken. Let's say we would change `isGreaterThanEqualTo(18)` to `isGreaterThanEqualTo(40)` which will fail. Print out on the console will be a nice detailed text explaining what exactly went wrong:
 
 ```bash
-[info]       User(Jonny,26,Address(Denmark,Copenhagen)) did not satisfy (hasField("age", _.age, isGreaterThanEqualTo(45)) && hasField("country", _.country, not(equalTo(USA))))
-[info]       26 did not satisfy isGreaterThanEqualTo(45)
+- Rich checking
+  ✗ 26 was not greater than or equal to 40
+  User("Jonny", 26, Address("Denmark", "Copenhagen")) did not satisfy hasField("age", (u: User) => u.age, isGreaterThanEqualTo(40)) &&
+      hasField("country", (u: User) => u.address.country, not(equalTo("USA")))
+  hasField = 26
+  User("Jonny", 26, Address("Denmark", "Copenhagen")) = User(
+    name = "Jonny",
+    age = 26,
+    address = Address(
+    country = "Denmark",
+    city = "Copenhagen"
+  )
+  )
+  at UserSpec.scala:13
 ```
+
+The first line under the test name says which check failed (`26 was not greater than or equal to 40`), the next one shows the whole assertion that did not hold, and the `hasField = 26` line shows the value that `hasField` extracted. The output above comes from a spec in a file named `UserSpec.scala`, and the last line is the source location of the `assert` call.
 
 ### Example 3: Test if a ZIO Effect Fails With a Particular Error Type
 
@@ -182,7 +196,7 @@ test("test if a ZIO effect fails with a particular error type") {
 }
 ```
 
-The exit method on a ZIO effect returns an `Exit` value, which represents the outcome of the effect. The `Exit` value can be either `Exit.succeed` or `Exit.fail`. If the effect succeeded, the `Exit.succeed` value will contain the result of the effect. If the effect failed, the `Exit.fail` value will contain the error that caused the failure.
+The `exit` method on a ZIO effect returns an `Exit` value, which represents the outcome of the effect. The `Exit` value is either an `Exit.Success` or an `Exit.Failure`. If the effect succeeded, the `Exit.Success` holds the result of the effect. If the effect did not succeed, the `Exit.Failure` holds a `Cause`, which can be a typed error (as in this example, made with `Exit.fail`), a defect, or an interruption.
 
 ### Example 4: Test if a ZIO Effect Fails With a Subtype of a Particular Error Type
 
