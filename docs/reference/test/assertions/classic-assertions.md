@@ -116,6 +116,97 @@ On Scala 3, the argument of `typeCheck` has to be a constant string that the com
 
 `LazyList` was introduced in Scala 2.13, so we excluded this test from Scala 2.12.
 
+## Custom Assertions
+
+When none of the [built-in assertions](built-in-assertions.md) fits, we can create our own `Assertion`. The simplest way is `Assertion.assertion`, which takes a name and a predicate on the value. The name is used in the failure report:
+
+```scala mdoc:compile-only
+import zio.test._
+
+val isEven: Assertion[Int] = Assertion.assertion[Int]("isEven")(_ % 2 == 0)
+
+test("3 is even") {
+  assert(3)(isEven)
+}
+```
+
+When the test fails, the report names the assertion. If we add a label to the assertion with `isEven.label("must be even")` (or `isEven ?? "must be even"`), the label appears in the report too:
+
+```bash
++ custom assertions
+  - 3 is even, labelled
+    ✗ Custom Assertion isEven failed
+    must be even
+    3 did not satisfy isEven.label("must be even")
+    at CustomAssertionSpec.scala:26
+```
+
+To build an assertion that first extracts a value from the input and then checks it with another assertion, we use `Assertion.assertionRec`. It takes a name, the assertion to apply to the extracted value, and a function from the input to an `Option` of the extracted value. If the function returns `None`, the assertion fails:
+
+```scala mdoc:compile-only
+import zio.test._
+import scala.util.Try
+
+def parsesAsInt(assertion: Assertion[Int]): Assertion[String] =
+  Assertion.assertionRec[String, Int]("parsesAsInt")(assertion)(s => Try(s.toInt).toOption)
+
+test("a string that parses to a number above 5") {
+  assert("1")(parsesAsInt(Assertion.isGreaterThan(5)))
+}
+```
+
+The failure report shows the message of the nested assertion and the extracted value:
+
+```bash
++ custom assertions
+  - a string that parses to a number above 5
+    ✗ 1 was not greater than 5
+    "1" did not satisfy parsesAsInt(Assertion.isGreaterThan(5))
+    parsesAsInt = 1
+    at CustomAssertionSpec.scala:23
+```
+
+If the string is not a number, the report only says that the custom assertion failed:
+
+```bash
++ custom assertions
+  - a string that is not a number
+    ✗ Custom Assertion parsesAsInt failed
+    "abc" did not satisfy parsesAsInt(Assertion.isGreaterThan(5))
+    at CustomAssertionSpec.scala:24
+```
+
+For full control over the message, we can build the `Assertion` from a `TestArrow`, as the built-in assertions do. `TestArrow.make` takes a function from the input to a `TestTrace`, and `TestTrace.boolean` creates the trace from the result and an `ErrorMessage`. An `ErrorMessage` is made of text, values (`ErrorMessage.pretty`, `ErrorMessage.value`) and words that depend on the outcome (`ErrorMessage.was`, `ErrorMessage.did`, `ErrorMessage.had`, `ErrorMessage.equals`), combined with `+`. The `withCode` call sets the name that the report shows for the assertion:
+
+```scala mdoc:compile-only
+import zio.test._
+import zio.test.{ErrorMessage => M}
+
+val isOdd: Assertion[Int] = Assertion(
+  TestArrow
+    .make[Int, Boolean] { n =>
+      TestTrace.boolean(n % 2 != 0)(M.pretty(n) + M.was + "odd")
+    }
+    .withCode("isOdd")
+)
+
+test("4 is odd") {
+  assert(4)(isOdd)
+}
+```
+
+Here, the message appears as `4 was not odd` when the assertion fails:
+
+```bash
++ custom assertions
+  - 4 is odd
+    ✗ 4 was not odd
+    4 did not satisfy isOdd
+    at CustomAssertionSpec.scala:25
+```
+
+The outputs above come from a spec file named `CustomAssertionSpec.scala` with a suite named `custom assertions`, and the last line of each is the source location in that file.
+
 ## Examples
 
 ### Example 1: Equality Assertion

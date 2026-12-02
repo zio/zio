@@ -75,6 +75,21 @@ import zio._
 val result: TestResult = assertion.run(10)
 ```
 
+An `Assertion` has a few more methods that are useful when composing and debugging assertions:
+
+- `negate` negates an assertion. It is the same as the `!` operator.
+- `label` (or its alias `??`) attaches a message to an assertion. The message is part of the failure report, and it does not change whether the assertion passes.
+- `render` returns a description of the assertion, built from the names and arguments of the assertions that were combined. The label does not appear in it.
+
+```scala mdoc:compile-only
+val notEqualTo10: Assertion[Int] = equalTo10.negate // the same as !equalTo10
+val positive: Assertion[Int]     = greaterThanZero.label("the value must be positive")
+val positive2: Assertion[Int]    = greaterThanZero ?? "the value must be positive"
+
+println(assertion.render)
+// ((isPositive && isLessThan(5)) || not(equalTo(10)))
+```
+
 ## Composable Nested Assertions
 
 Besides the logical operators, we can also combine assertions like the following to have assertions on more complex types like `Option[Int]`:
