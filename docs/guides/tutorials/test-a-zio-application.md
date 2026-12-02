@@ -229,7 +229,7 @@ Now the properties:
 
 The first property says that the total of the order is the sum of price times quantity, computed here from the price list in the test, whatever the items are. The second says that adding one item with a quantity below one to any valid list rejects the whole order.
 
-Pay attention to `freshService`. Section 3 said that `provideSome` builds the layers again for each test, but a property test is one test that runs the function 200 times. If the function used the repository from the test's layers, the same order id would soon appear twice, and `DuplicateOrder` would fail the test. So each generated value gets its own service stack, built with `provideSome` on the effect inside `check`.
+Pay attention to `freshService`. Section 3 said that `provideSome` builds the layers again for each test, but a property test is one test that runs the function 200 times. If the function used the repository from the test's layers, every generated value would share one repository, and the test would fail with `DuplicateOrder` whenever two generated order ids were the same. So each generated value gets its own service stack, built with `provideSome` on the effect inside `check`.
 
 ## 7. Sharing an Expensive Layer
 
@@ -247,10 +247,10 @@ closing price list
 
 This gives a rule for choosing between the two:
 
-| Layer                                          | Use                | Why                                             |
-| ---------------------------------------------- | ------------------ | ----------------------------------------------- |
-| Slow to build, never changed by tests          | `provideShared`    | It is built once for the spec                   |
-| Holds state that a test changes or records     | `provide` / `provideSome` | Every test starts from a clean state     |
+| Layer                                      | Use                       | Why                                  |
+| ------------------------------------------ | ------------------------- | ------------------------------------ |
+| Slow to build, never changed by tests      | `provideShared`           | It is built once for the spec        |
+| Holds state that a test changes or records | `provide` / `provideSome` | Every test starts from a clean state |
 
 The two combine, as `OrderServiceSpec` shows: `provideSome[PriceList]` on the suite leaves the price list open, and `provideShared` on the outside fills it in.
 
@@ -262,7 +262,7 @@ A shared layer is shared state. If a test changes something in it, other tests c
 
 A test aspect wraps a test or a suite and changes how it runs, written with `@@`. The example uses three.
 
-**`TestAspect.nonFlaky(50)`** runs a test again and again, 51 times when it passes, and stops at the first failure. It is made for tests of concurrent code, where a bug may show up only now and then. The last test of `OrderServiceSpec` starts two placements of the same order at the same moment and expects that exactly one wins. The repository takes the decision inside one atomic `Ref#modify`, which is why the test passes every time. The report shows `repeated: 50`.
+**`TestAspect.nonFlaky(50)`** runs a test again and again, 51 times when it passes, and stops at the first failure. It is made for tests of concurrent code, where a failure may show up only now and then. The last test of `OrderServiceSpec` starts two placements of the same order at the same moment and expects that exactly one wins. The repository takes the decision inside one atomic `Ref#modify`, which is why the test passes every time. The report shows `repeated: 50`.
 
 The order of `provideSome` and `@@` matters here. The test is written as `test(...).provideSome(...) @@ TestAspect.nonFlaky(50)`, so the aspect wraps a test that builds its layers inside. Each run gets a new repository. With the aspect applied first and `provide` outside, all the runs share one repository, and every run after the first finds order 7 already saved. We tried it, and the check fails with:
 
