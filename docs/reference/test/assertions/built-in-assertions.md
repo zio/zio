@@ -190,17 +190,21 @@ Assertions for `Either` values.
 
 ## Exit/Cause/Throwable
 
-Assertions for `Exit` or `Cause` results.
+Assertions for `Exit` or `Cause` results, and for `Throwable` values.
 
 | Function                                         | Result type                 | Description                                                                                                |
 | --------                                         | -----------                 | -----------                                                                                                |
 | `containsCause[E](cause: Cause[E])`              | `Assertion[Cause[E]]`       | Makes a new assertion that requires a Cause contain the specified cause.                                   |
 | `dies(assertion: Assertion[Throwable])`          | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause contains a defect satisfying the assertion. When the cause holds several defects, the first one is checked. |
+| `diesWithA[E: ClassTag]` | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause contains a defect, the first of which is of type `E` or a subtype. The typed error of the exit does not matter. |
 | `failsCause[E](assertion: Assertion[Cause[E]])`  | `Assertion[Exit[E, Any]]`   | Makes a new assertion that requires an exit value to fail with a cause that meets the specified assertion. |
 | `fails[E](assertion: Assertion[E])`              | `Assertion[Exit[E, Any]]`   | Makes a new assertion that requires an exit to be a failure whose cause contains a typed error satisfying the assertion. When the cause holds several typed errors, the first one is checked. |
-| `isInterrupted`                                  | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit value to be interrupted.                                       |
+| `failsWithA[E: ClassTag]` | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause contains a typed error, the first of which is of type `E` or a subtype. A cause that also holds a defect satisfies it. |
+| `isInterrupted`                                  | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause contains an interruption. A cause that also holds a typed error or a defect satisfies it. |
+| `isJustInterrupted` | `Assertion[Exit[Any, Any]]` | Makes a new assertion that requires an exit to be a failure whose cause is a single interruption and nothing else. |
 | `succeeds[A](assertion: Assertion[A])`           | `Assertion[Exit[Any, A]]`   | Makes a new assertion that requires an exit value to succeed.                                              |
 | `hasMessage(message: Assertion[String])`         | `Assertion[Throwable]`      | Makes a new assertion that requires an exception to have a certain message.                                |
+| `hasSuppressed(cause: Assertion[Iterable[Throwable]])` | `Assertion[Throwable]` | Makes a new assertion that requires the suppressed exceptions of an exception to satisfy the given assertion. |
 | `hasThrowableCause(cause: Assertion[Throwable])` | `Assertion[Throwable]`      | Makes a new assertion that requires an exception to have a certain cause.                                  |
 
 ## Try

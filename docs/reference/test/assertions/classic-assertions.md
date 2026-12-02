@@ -232,3 +232,17 @@ test("Test if a ZIO effect fails with a MyError") {
   assertZIO(effect.exit)(fails(isSubtype[MyError](anything)))
 }
 ```
+
+The assertion `fails(isSubtype[MyError](anything))` has a short form, `failsWithA[MyError]`, which takes only the type. Likewise, `diesWithA[E]` is the short form for defects of type `E`. They are [built-in assertions](built-in-assertions.md#exitcausethrowable) for `Exit` values:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{ test, _ }
+import zio.test.Assertion._
+
+val effect = ZIO.fail(E1("my error msg"))
+
+test("Test if a ZIO effect fails with a MyError, using the short form") {
+  assertZIO(effect.exit)(failsWithA[MyError])
+}
+```
