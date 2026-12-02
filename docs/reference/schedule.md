@@ -265,11 +265,13 @@ object Schedule {
 Each of these controls timing in a different way:
 
 - **`spaced(d)`** — the simplest one. After each run *finishes*, wait exactly `d`, then run again. If the effect itself is slow, the gap after it is still always `d`.
-- **`fixed(d)`** — instead of timing from when the run *finishes*, this times from when it *started*, aiming for one run every `d`. If a run happens to take longer than `d`, the next one fires immediately afterward (it never fires twice at once to "catch up").
-- **`windowed(d)`** — divides time into `d`-long slices starting from whenever the schedule is first stepped, and fires once per slice at that slice's boundary — the alignment is relative to the schedule's own start time, not to absolute wall-clock marks like `:00`/`:10`/`:20`. This runs once per slice, no matter when inside the previous slice it actually started.
+- **`fixed(d)`** — instead of timing from when the run *finishes*, this times from when it *started*, aiming for one run every `d`. If a run happens to take longer than `d`, the next one fires immediately afterward (it never fires twice at once to "catch up"). A run that ends exactly on a boundary does not run again at that boundary: the next run starts at the following one, so a run that always takes exactly `d` starts every `2×d`.
+- **`windowed(d)`** — divides time into `d`-long slices starting from whenever the schedule is first stepped, and fires once per slice at that slice's boundary — the alignment is relative to the schedule's own start time, not to absolute wall-clock marks like `:00`/`:10`/`:20`. This runs once per slice, no matter when inside the previous slice it actually started. `windowed` needs a positive interval: with `Duration.Zero`, its second step dies with `java.lang.ArithmeticException`.
 - **`linear(base)`** — each delay grows by one more `base` than the last: `base`, `2×base`, `3×base`, and so on. Useful when you want retries to slow down gradually.
 - **`exponential(base, factor)`** — each delay is multiplied by `factor` (default `2.0`), so it grows fast: `base`, `base×2`, `base×4`, `base×8`, … This is the classic "exponential backoff" used when retrying a failing remote call, so you back off quickly instead of hammering it.
 - **`fibonacci(one)`** — delays follow the Fibonacci sequence (each one is the sum of the two before it): `one, one, 2×one, 3×one, 5×one, …`. A middle ground between `Schedule.linear`'s steady growth and `Schedule.exponential`'s fast growth.
+
+The boundaries of `fixed` and `windowed`, and the time measured by `Schedule.elapsed`, `Schedule.upTo` and `Schedule#resetAfter`, count from the schedule's first step. With `ZIO#repeat` and `ZIO#retry` that step happens after the first run of the effect, so the first run's duration is not counted: if the first run takes 10 seconds, `Schedule.spaced(1.second) && Schedule.upTo(5.seconds)` still allows five more runs after it.
 
 Recall from [Usage](#usage) that a `Schedule[-Env, -In, +Out]` produces an `Out` value on every step — that third type parameter. For `spaced`, `fixed`, and `windowed`, `Out` is just a `Long` counter (how many times the schedule has fired so far), which isn't very interesting on its own. But `linear`, `exponential`, and `fibonacci` set `Out` to the actual `Duration` they just waited. In other words, the delay isn't hidden inside the schedule — it *is* the schedule's output, exactly like any other `Out` value. That means any combinator that works on a schedule's output also works here, for free — including `tapOutput` (covered later, in [Tapping Inputs and Outputs](#tapping-inputs-and-outputs)), which runs an effect on every `Out` value without changing what the schedule does. Here it's used to log each backoff delay right before it's used:
 
@@ -386,6 +388,8 @@ Each one picks a fixed position inside a repeating unit of time, and fires every
 
 Each one outputs how many times it has fired so far, as a `Long` starting at `0` — the same shape as `Schedule.forever`, just triggered on a calendar position instead of a fixed cadence.
 
+Each step continues with the whole target window — the whole second, minute, hour or day — and the next run happens at its start. If the first step happens inside the target window, its start is already past, so the first recurrence runs at once: `ZIO.unit.repeat(Schedule.hourOfDay(9))` started at 09:15 runs at 09:15, again at once, and then at 09:00 the next day. Positions are read in the offset of `Clock.currentDateTime`, which for the live clock is the JVM's default time zone; with the clock in `Asia/Tehran` (UTC+03:30), `Schedule.hourOfDay(9)` fires at 05:30 UTC.
+
 ```scala mdoc:compile-only
 import zio._
 
@@ -399,7 +403,7 @@ val firstOfMonth    = Schedule.dayOfMonth(1)        // first day of each month
 :::caution
 Calendar schedules validate their argument **lazily**. A call such as `Schedule.dayOfWeek(9)` compiles without error, but the schedule dies with `IllegalArgumentException` the first time it runs. Valid ranges: `Schedule.secondOfMinute` 0–59, `Schedule.minuteOfHour` 0–59, `Schedule.hourOfDay` 0–23, `Schedule.dayOfWeek` 1–7 (ISO-8601), `Schedule.dayOfMonth` 1–31.
 
-Separately, `Schedule.dayOfMonth`'s "skip a month without this day" behavior only works when the schedule is stepped on or after the target day-of-month within the current month. Stepping on a day *earlier* in the month than the target — in a month that doesn't have that day — currently throws `java.time.DateTimeException` rather than skipping to the next valid month. For example, stepping `Schedule.dayOfMonth(31)` on essentially any day before the 31st in February, April, June, September, or November crashes with `Invalid date '<MONTH> 31'` instead of advancing to the next month that has a 31st.
+Separately, `Schedule.dayOfMonth`'s "skip a month without this day" behavior only works when the schedule is stepped on or after the target day-of-month within the current month. When a step happens on a day *earlier* in the month than the target, in a month that does not have that day, the step throws `java.time.DateTimeException` instead of skipping to the next valid month, and `ZIO#repeat` or `ZIO#retry` dies with it. For example, stepping `Schedule.dayOfMonth(31)` on February 10 dies with `Invalid date 'FEBRUARY 31'`; the same happens before the 31st in April, June, September and November.
 :::
 
 ### Conditional (Input-Driven)
@@ -727,6 +731,8 @@ trait Schedule[-Env, -In, +Out] { self =>
 
 `&&` (and therefore `zip`) delegates to `intersectWith` with `_.intersect(_)`.
 
+When the two windows do not overlap, `&&` steps the schedule whose window comes first again, until the windows overlap or one schedule is done; each extra step advances that schedule's state. Delay schedules such as `spaced` and `exponential` continue with windows that never end, so they always overlap; the extra steps happen with bounded windows, such as those of the calendar schedules. For example, `Schedule.hourOfDay(9) && Schedule.minuteOfHour(30)` first stepped at 08:10 steps `minuteOfHour(30)` twice, from 08:30 to 09:30, and outputs `(0, 1)` with a first delay of 1 hour 20 minutes. If the windows never overlap, as with `Schedule.secondOfMinute(10) && Schedule.secondOfMinute(20)`, `&&` keeps stepping and never continues or stops.
+
 ```scala mdoc:compile-only
 import zio._
 
@@ -745,7 +751,7 @@ val labeled: Schedule[Any, Any, String] =
 
 #### Union (OR)
 
-`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
+`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). When one window lies inside the other, the merged window ends where the inner one ends; delay schedules are not affected, because their windows never end. `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
 
 ```scala
 trait Schedule[-Env, -In, +Out] { self =>
@@ -1311,7 +1317,7 @@ trait Schedule[-Env, -In, +Out] { self =>
 }
 ```
 
-This is useful for observing or logging the actual wait times produced by a complex schedule.
+This is useful for observing or logging the actual wait times produced by a complex schedule. On the step that stops, `delays` outputs `Duration.Zero`, because no wait follows it.
 
 ```scala mdoc:compile-only
 import zio._
@@ -1843,7 +1849,7 @@ object Schedule {
 
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
-| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`                     |
+| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; throws `java.lang.ArithmeticException` for intervals over about 292 years, such as `Interval.after(t)` |
 | `intersect(that)`      | Overlapping sub-interval; `Interval.empty` if the two intervals do not overlap |
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
@@ -1881,7 +1887,7 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union, except that when one interval lies inside another, the merged interval ends where the inner one ends (the union of 0–10 s and 2–5 s is 0–5 s). `nonEmpty` is `true` when the set holds at least one interval, even an empty one such as `Interval.empty`. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
 
 ### `Driver`
 
