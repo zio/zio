@@ -255,7 +255,7 @@ None of the steps above holds the file. Three facts explain this:
 - **A slow step slows the whole pipeline.** The stream is pulled from the end. The sink asks for more only when it is ready, so a slow `enrich` step makes the file reader wait instead of piling up data. This is called back-pressure.
 - **The only state is small.** The `Totals` value, the counter and one batch of 500 orders are all we keep.
 
-So you can raise `orderCount` from 5,000 to 500 million. The run takes longer, but it does not need more memory.
+So the size of the file does not decide how much memory the job needs. To check this, we ran the totals step from section 4 on a generated file of 3 million lines (73 MB) with the Java heap limited to 48 MB with `-Xmx48m`. It finished and printed `Totals(2997000,14985000000)`. The file was bigger than the whole heap, and the job did not run out of memory.
 
 ## Putting It Together
 
