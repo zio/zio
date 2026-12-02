@@ -66,7 +66,9 @@ test("test") {
 } @@ jvmOnly @@ repeat(Schedule.recurs(5))
 ```
 
-When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. For example, the following test will repeat the test 2 times:
+When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. In `test @@ a @@ b`, the aspect `a` is applied first, so it wraps the test most closely, and then `b` is applied to the result. An aspect that sets a configuration value, such as `repeats` or `retries`, only affects the aspects applied before it, so it must come after the aspect that reads the value.
+
+For example, the following test runs three times: the first run, and two repeats. `repeats(2)` is applied after `nonFlaky`, so `nonFlaky` reads the value 2:
 
 ```scala mdoc:compile-only
 import zio._
@@ -84,15 +86,17 @@ suite("suite")(
 The output:
 
 ```
++ suite
 executing test
 executing test
 executing test
-+ suite - repeated: 2
   + A - repeated: 2
-Ran 1 test in 343 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 557 ms
 ```
 
-But the following test aspect repeats the test 100 times:
+But in the following test, `nonFlaky` is applied after `repeats(2)`, so it reads the default of 100 repeats. The test runs 101 times: the first run, and 100 repeats:
 
 ```scala mdoc:compile-only
 import zio._
@@ -110,16 +114,16 @@ suite("suite")(
 The output:
 
 ```
-executing test
-executing test
++ suite
 executing test
 executing test
 executing test
 ...
 executing test
-+ suite - repeated: 100
   + A - repeated: 100
-Ran 1 test in 478 ms: 1 succeeded, 0 ignored, 0 failed
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 665 ms
 ```
 
 ## Examples
@@ -142,8 +146,14 @@ This is another example of a test suite showing the use of aspects to modify tes
 import zio.test._
 import zio.{test => _, _}
 import zio.test.TestAspect._
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 object MySpec extends ZIOSpecDefault {
+  // Counts how often the flaky test runs. It lives outside the test, so the
+  // aspects do not reset it between runs.
+  private val attempts = new AtomicInteger(0)
+
   def spec = suite("A Suite")(
     test("A passing test") {
       assertTrue(true)
@@ -156,23 +166,120 @@ object MySpec extends ZIOSpecDefault {
     } @@ jsOnly, // @@ jsOnly only runs tests on Scala.js
     test("A passing test with a timeout") {
       assertTrue(true)
-    } @@ timeout(10.nanos), // @@ timeout will fail a test that doesn't pass within the specified time
+    } @@ timeout(10.seconds), // @@ timeout will fail a test that doesn't pass within the specified time
     test("A failing test... that passes") {
-      assertTrue(true)
-    } @@ failing, //@@ failing turns a failing test into a passing test
+      assertTrue(false)
+    } @@ failing, // @@ failing turns a failing test into a passing test
     test("A ignored test") {
       assertTrue(false)
-    } @@ ignore, //@@ ignore marks test as ignored
+    } @@ ignore, // @@ ignore marks test as ignored
     test("A test using a live service instead of the test service") {
       for {
-        _ <- TestClock.timeZone
-      } yield assertCompletes
-    } @@ withLiveClock, //@@ withLiveClock uses the live Clock service from the ZIO runtime in the test
-    test("A flaky test that only works on the JVM and sometimes fails; let's compose some aspects!") {
-      assertTrue(false)
+        start <- Clock.currentTime(TimeUnit.MILLISECONDS)
+        _     <- ZIO.sleep(100.millis)
+        end   <- Clock.currentTime(TimeUnit.MILLISECONDS)
+      } yield assertTrue(end - start >= 100)
+    } @@ withLiveClock, // @@ withLiveClock uses the live Clock service from the ZIO runtime in the test
+    test("A flaky test that only works on the JVM and fails on its first two runs; let's compose some aspects!") {
+      ZIO.succeed(attempts.incrementAndGet()).map(n => assertTrue(n > 2))
     } @@ jvmOnly           // only run on the JVM
-      @@ eventually        // @@ eventually retries a test indefinitely until it succeeds
-      @@ timeout(20.nanos) // it's a good idea to compose `eventually` with `timeout`, or the test may never end
-  ) @@ timeout(60.seconds) // apply a timeout to the whole suite
+      @@ eventually        // @@ eventually retries a test, without any limit, until it succeeds
+      @@ timeout(5.seconds) // it's a good idea to compose `eventually` with `timeout`, or the test may never end
+  ) @@ timeout(60.seconds) // apply a 60-second timeout to each test of the suite
 }
+```
+
+## Writing Your Own Aspects
+
+The type of a test aspect is `TestAspect[LowerR, UpperR, LowerE, UpperE]`. It accepts the specs whose environment `R` satisfies `LowerR <: R <: UpperR` and whose error type `E` satisfies `LowerE <: E <: UpperE`. Two aliases cover the common cases:
+
+- `TestAspectPoly` is `TestAspect[Nothing, Any, Nothing, Any]`: an aspect that works with every spec.
+- `TestAspectAtLeastR[R]` is `TestAspect[Nothing, R, Nothing, Any]`: an aspect that needs at least `R` in the environment, and works with every error type.
+
+The aspects that change each test are built from a function over the effect of one test, which has the type `ZIO[R, TestFailure[E], TestSuccess]`. There are three ways to write one:
+
+- `TestAspect.aspect` takes such a function and makes a monomorphic aspect, which works only with the environment and error type we choose.
+- `TestAspect.PerTest` is the abstract class behind the built-in per-test aspects. We extend it and implement `perTest`, which gives us full control over the types. `TestAspect.PerTest.Poly` is the alias for an aspect that works with every spec, and `TestAspect.PerTest.AtLeastR[R]` for one that needs at least `R`.
+- `TestAspect.fromZIOAspect` turns a `ZIOAspect` into a test aspect that applies it to each test.
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+object OwnAspectsSpec extends ZIOSpecDefault {
+
+  // a monomorphic aspect: it works with specs that have no environment and no errors
+  val announce: TestAspect[Any, Any, Nothing, Nothing] =
+    TestAspect.aspect[Any, Nothing](test => ZIO.debug("a test starts") *> test)
+
+  // a polymorphic aspect: it works with every spec
+  val announcePoly: TestAspectPoly =
+    new TestAspect.PerTest.Poly {
+      def perTest[R, E](test: ZIO[R, TestFailure[E], TestSuccess])(implicit
+        trace: Trace
+      ): ZIO[R, TestFailure[E], TestSuccess] =
+        ZIO.debug("a polymorphic test starts") *> test
+    }
+
+  def spec = suite("own aspects")(
+    test("a test with a monomorphic aspect") {
+      assertCompletes
+    } @@ announce,
+    test("a test with a polymorphic aspect") {
+      assertCompletes
+    } @@ announcePoly
+  ) @@ TestAspect.sequential
+}
+```
+
+The output:
+
+```
++ own aspects
+a test starts
+  + a test with a monomorphic aspect
+a polymorphic test starts
+  + a test with a polymorphic aspect
+2 tests passed. 0 tests failed. 0 tests ignored.
+```
+
+The next test aspect applies a `ZIOAspect` to each test. The `ZIOAspect.retry` aspect retries an effect on failure, so the test below runs again after each of its first two failures:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+import java.util.concurrent.atomic.AtomicInteger
+
+val attempts = new AtomicInteger(0)
+
+val retryTwice: TestAspectPoly =
+  TestAspect.fromZIOAspect(ZIOAspect.retry(Schedule.recurs(2)))
+
+test("a test that passes on its third run") {
+  ZIO.suspendSucceed {
+    val n = attempts.incrementAndGet()
+    ZIO.debug(s"attempt $n").as(assertTrue(n >= 3))
+  }
+} @@ retryTwice
+```
+
+## Composing Aspects
+
+Aspects compose like specs do. The `@@` operator, `>>>` and `andThen` between two aspects build a new aspect that applies the left one first and then the right one, the same as in `test @@ a @@ b`. The `TestAspect.identity` aspect returns a spec unchanged, and it is the neutral element of the composition. We can apply an aspect to a spec with `@@`, or call the aspect like a function, which is the same as `aspect.all(spec)`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+val stable: TestAspectPoly =
+  TestAspect.flaky @@ TestAspect.timeout(30.seconds)
+
+suite("stable tests")(
+  test("a test with the composed aspect") {
+    assertCompletes
+  } @@ stable,
+  stable(test("a test that the aspect is applied to as a function") {
+    assertCompletes
+  })
+)
 ```

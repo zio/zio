@@ -430,7 +430,7 @@ sbt test
 The following reference pages document the types this guide used:
 
 - [ZIOApp](../reference/core/zioapp.md) — lifecycle hooks, `gracefulShutdownTimeout`, and how the `main` entry point works for `ZIOAppDefault` on all platforms.
-- [Environment-Specific Tests](../reference/test/aspects/environment-specific-tests.md) — full reference for `TestAspect.exceptNative`, `TestAspect.nativeOnly`, and the companion `jsOnly` / `jvmOnly` aspects.
+- [Environment-Specific Tests](../reference/test/aspects/environment-specific-tests.md) — the test aspects that run a test on specific platforms, such as `TestAspect.exceptNative`, `TestAspect.nativeOnly`, and the companion `jsOnly` / `jvmOnly` aspects.
 - [Interop with JavaScript](./interop/with-javascript.md) — the same `crossProject` shape applied to a different platform target; the `nativeSettings` / `jsSettings` split follows an identical pattern.
 
 Two areas this guide deliberately left out:
