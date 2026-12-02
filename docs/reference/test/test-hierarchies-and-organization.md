@@ -56,9 +56,9 @@ suite("int and string")(
 )
 ```
 
-## Collection of Multiple **Smart** Specs
+## Sharing a Value between Tests with `suiteAll`
 
-The `suite` method creates a spec from a collection of specs. So what we can do is to provide it with a collection of specs:
+The `suite` method takes the specs of the suite as its arguments, as in the following example:
 
 ```scala mdoc:compile-only
 import zio.test._

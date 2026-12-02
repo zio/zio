@@ -156,7 +156,7 @@ Two more pages complete the metrics reference:
 - **[Spec](test/test-hierarchies-and-organization.md)**— A `Spec[R, E]` is the backbone of ZIO Test. All specs require an environment of type `R` and may potentially fail with an error of type `E`.
 - **[Assertion](test/assertions/index.md)**— An `Assertion[A]` is a test assertion that can be used to assert the predicate of type `A => Boolean`.
 - **[TestAspect](test/aspects/index.md)**— A `TestAspect` is an aspect that can be weaved into specs. We can think of an aspect as a polymorphic function, capable of transforming one test into another.
-- **[Gen](test/property-testing/built-in-generators.md)**— A `Gen[R, A]` represents a generator of values of type `A`, which requires an environment `R`.
+- **[Gen](test/property-testing/how-generators-work.md)**— A `Gen[R, A]` represents a generator of values of type `A`, which requires an environment `R`.
 - **Test Service**— ZIO Test has the following out-of-the-box test services:
     - **[TestConsole](test/services/console.md)**— It allows testing of applications that interact with the console.
     - **[TestClock](test/services/clock.md)**— We can deterministically and efficiently test effects involving the passage of time without actually having to wait for the full amount of time to pass.

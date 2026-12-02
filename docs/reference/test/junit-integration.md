@@ -12,10 +12,13 @@ To streamline the testing process, a custom JUnit runner is provided specificall
 
 By adding the necessary dependency definition to the build tool, developers can effortlessly incorporate the ZIO Test JUnit runner:
 
-```scala
-// JUnit integration for ZIO Test (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-junit" % zioVersion % "test"
-```
+````scala mdoc:passthrough
+
+println("""```scala""")
+println(s"""// JUnit integration for ZIO Test (test scope)
+libraryDependencies += "dev.zio" %% "zio-test-junit" % "${zio.BuildInfo.version.split('+').head}" % Test""")
+println("""```""")
+````
 
 To make our spec appear as a JUnit test to build tools and IDEs, we can simply extend `zio.test.junit.JUnitRunnableSpec`. JUnit 4 creates the spec through a public no-argument constructor, so the spec must be a `class`; a Scala `object` cannot be run this way:
 

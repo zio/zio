@@ -7,7 +7,7 @@ In the previous example, we used the `Spec#provideXYZShared` methods to share la
 
 So in such situations, we can't use the previous pattern here, because specs are in entirely different files, and we don't want the boilerplate of creating a _master spec_ that references the other specs. ZIO has a solution to this problem. We can define the resource we want to share as part of the `bootstrap` layer of `ZIOApp`.
 
-The `bootstrap` layer is responsible for creating and managing any services that our ZIO tests need. Using `boostrap` we can have one shared layer across multiple test specs.
+The `bootstrap` layer is responsible for creating and managing any services that our ZIO tests need. Using `bootstrap` we can have one shared layer across multiple test specs.
 
 :::note
 Layers are shared between test suites only when the suites use the same layer value. A layer that is defined at the class level in each suite is a different value in every suite, so it is initialized separately for each of them. This can lead to resource exhaustion, especially with limited resources like database connections or connection pools. To avoid this, we define the layer once, for example in a companion object, and use that one value in all test suites.
@@ -68,7 +68,7 @@ import zio._
 import zio.test._
 
 object Spec2 extends SharedCounterSpec {
-  override def spec: Spec[Scope with Counter, Any] =
+  override def spec =
     test("test2") {
       assertTrue(true)
     } @@ TestAspect.after(Counter.inc)
@@ -77,11 +77,14 @@ object Spec2 extends SharedCounterSpec {
 
 Now, when we run all specs (`sbt testOnly org.example.*`), we will see an output like this:
 
-```
+```text
 Counter initialized!
 + test1
 + test2
 Number of tests executed: 2
+2 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 181 ms
 ```
 
 The ZIO test runner will execute all specs with the shared bootstrap layer. This means that the `Counter` service will be created and managed only once, and will be shared between all specs.

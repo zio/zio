@@ -23,13 +23,13 @@ test("timeout") {
 }
 ```
 
-In this example, to test the timeout function without waiting for one minute, we passed the time for one minute using the `adjust` operation. Sometimes, we may want to run these kinds of tests with the `nonFlaky` operator, which runs the test one hundred different times.
+In this example, to test the timeout function without waiting for one minute, we passed the time for one minute using the `adjust` operation. Sometimes, we may want to run these kinds of tests with the `nonFlaky` operator, which runs the test 100 extra times by default (see [Flaky and Non-Flaky Tests](aspects/flaky-and-non-flaky-tests.md)).
 
 The `TestRandom` service has some extra functionality that enables us to test those functionalities with randomness. We can provide seed number to the `TestRandom`, and then we can have an exact expectation of the random function results.
 
 Each of these services, comes with a bunch of functionality that makes it very easy to test effects.
 
-Whenever we need to access the _live_ environment, we can use the `live` method in the `test` package or test annotations like `withLiveConsole`.
+Whenever we need to access the _live_ environment, we can use the `live` method in the `test` package or test aspects like `withLiveConsole`.
 
 ## Resource Management
 
@@ -96,7 +96,7 @@ val genColor: Gen[Any, Color] = DeriveGen[Color]
 
 ## Test Reporting
 
-When tests do fail, it is easy to see what went wrong because the test reporter will show us the entire assertion that failed and the specific part of the assertion that failed. To facilitate this, a variety of assertion combinators are included in the `Assertion` class.
+When tests do fail, it is easy to see what went wrong because the test reporter will show us the entire assertion that failed and the specific part of the assertion that failed. To facilitate this, a variety of assertion combinators are included in the `Assertion` object, and the `assertTrue` macro shows the part of a Boolean expression that failed.
 
 ## Test Aspects
 
@@ -107,6 +107,7 @@ For example, we can apply a timeout to a test by using `test @@ timeout(60.secon
 Test aspects are _highly composable_, so we can combine multiple test aspects together:
 
 ```scala mdoc:compile-only
+import zio.durationInt
 import zio.test._
 import zio.test.TestAspect._
 

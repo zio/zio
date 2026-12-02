@@ -65,17 +65,19 @@ object AdditionSpec extends ZIOSpecDefault {
 }
 ```
 
-Here is the test runner's output:
+Here is the test runner's output. The tests run in parallel, so the order of the lines can differ from run to run:
 
-```scala
+```text
 + add
   + test add(0, 0) == 0
-  + test add(1, 0) == 1
-  + test add(0, -1) == -1
-  + test add(0, 1) == 1
-  + test add(-1, 1) == 0
+  + test add(-1, 0) == -1
   + test add(1, -1) == 0
   + test add(1, 1) == 2
-  + test add(-1, 0) == -1
+  + test add(1, 0) == 1
+  + test add(0, 1) == 1
+  + test add(0, -1) == -1
+  + test add(-1, 1) == 0
 8 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 220 ms
 ```

@@ -1212,7 +1212,7 @@ There is also a work-in-progress implementation of the Raft protocol called [ZIO
 [15]: https://doc.akka.io/docs/akka/current/logging.html
 [16]: ../../guides/tutorials/enable-logging-in-a-zio-application.md
 [17]: https://doc.akka.io/docs/akka/current/typed/testing.html
-[18]: ../../reference/test
+[18]: ../../reference/test/index.md
 [19]: https://doc.akka.io/docs/akka/current/stream/stream-testkit.html
 [20]: https://doc.akka.io/docs/akka/current/cluster-metrics.html
 [21]: ../../reference/observability/metrics/index.md
