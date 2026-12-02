@@ -9,6 +9,15 @@ The `Spec` data type has a mechanism to share layers within all tests in a suite
 - `provideLayerShared`
 - `provideSomeLayerShared`
 
+The methods differ in how they build the layer and what environment they leave:
+
+| Method                         | Description                                                                                                                                                   |
+|--------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `provideShared(layers*)`       | Wires the layers together at compile time, builds the whole environment except `TestEnvironment` once, and leaves a spec that depends only on `TestEnvironment`. |
+| `provideSomeShared[R0](layers*)` | Wires the layers at compile time and builds part of the environment, leaving `R0`.                                                                          |
+| `provideLayerShared(layer)`    | Shares one layer that you have already built by hand with `++` and `>>>`.                                                                                     |
+| `provideSomeLayerShared[R0](layer)` | Shares one layer for part of the environment, leaving `R0`.                                                                                              |
+
 ```scala
 {
   test("test1")(???) +

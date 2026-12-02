@@ -89,3 +89,7 @@ Executed in 181 ms
 
 The ZIO test runner will execute all specs with the shared bootstrap layer. This means that the `Counter` service will be created and managed only once, and will be shared between all specs.
 
+:::note
+The bootstrap layer is shared between spec files only on the JVM. On Scala.js and Scala Native, each spec gets its own instance of the layer.
+:::
+

@@ -54,6 +54,8 @@ def makeTests: ZIO[Any, Throwable, List[Spec[Any, Nothing]]] =
   }
 ```
 
+The effect that loads the data runs when the suite is executed, not when the spec is created. If it fails, for example because the file is missing, the `add` suite fails with that error and none of its tests run. The [JUnit 4 runner](junit-integration.md) runs this effect twice.
+
 Now we are ready to run all generated tests:
 
 ```scala mdoc:silent
