@@ -77,9 +77,10 @@ object Step4Resource extends ZIOAppDefault {
     for {
       _     <- Console.printLine("Program started")
       _     <- ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
-      _     <- ZIO.serviceWithZIO[SignupService](_.signUp("grace@example.com", "Grace Brewster Murray Hopper"))
-        .tapError(e => Console.printLine(s"Signup failed: ${e.getMessage}"))
-        .ignore
+      _ <- ZIO
+             .serviceWithZIO[SignupService](_.signUp("grace@example.com", "Grace Brewster Murray Hopper"))
+             .tapError(e => Console.printLine(s"Signup failed: ${e.getMessage}"))
+             .ignore
       count <- ZIO.serviceWithZIO[UserRepo](_.count)
       _     <- Console.printLine(s"Registered users: $count")
     } yield ()
