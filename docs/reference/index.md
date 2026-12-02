@@ -169,6 +169,7 @@ Two more pages complete the metrics reference:
 ## Miscellaneous
 
 - **[Chunk](stream/chunk.md)**— `Chunk` is a fast, pure alternative to Arrays.
+- **[NonEmptyChunk](stream/nonemptychunk.md)**— `NonEmptyChunk` is a `Chunk` with at least one element.
 - **[Duration](core/duration.md)**— `Duration` is the length of time that ZIO's timing operators take.
 
 To learn more about these data types, please explore the pages above, or check out the Scaladoc documentation.

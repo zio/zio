@@ -126,3 +126,41 @@ A `Chunk` is already an immutable `IndexedSeq`, so `Chunk#toSeq` returns the sam
 Chunk(1,2,3).toSeq
 ```
  
+
+### Searching, Splitting and Folding
+
+Besides the methods every Scala `IndexedSeq` has, `Chunk` adds a few of its own. `Chunk#dedupe` removes adjacent duplicates, `Chunk#dropUntil` drops the elements up to and including the first match, `Chunk#splitWhere` splits before the first match, and `Chunk#foldWhile` stops folding as soon as the state no longer satisfies a predicate:
+
+```scala mdoc
+Chunk(1, 1, 2, 2, 1).dedupe
+
+Chunk(1, 2, 3, 4).dropUntil(_ == 2)
+
+Chunk(1, 2, 3, 4).splitWhere(_ > 2)
+
+Chunk(5, 10, 20, 40).foldWhile(0)(_ < 30)(_ + _)
+```
+
+`Chunk#nonEmptyOrElse` handles the empty case once and passes the rest of the code a [`NonEmptyChunk`](nonemptychunk.md):
+
+```scala mdoc
+Chunk(3, 1, 2).nonEmptyOrElse("empty")(nonEmpty => s"max is ${nonEmpty.max}")
+```
+
+### Effectful Methods
+
+Some methods take a function that returns a `ZIO` and run it one element at a time, from the first: `Chunk#mapZIO`, `Chunk#mapZIODiscard`, `Chunk#filterZIO`, `Chunk#findZIO`, `Chunk#takeWhileZIO`, `Chunk#dropWhileZIO`, `Chunk#dropUntilZIO`, `Chunk#foldZIO`, `Chunk#foldWhileZIO` and `Chunk#mapAccumZIO`. They stop at the first failure, and the searching ones do not run the function on the elements after the answer is known. `Chunk#mapZIOPar` and `Chunk#mapZIOParDiscard` run the function in parallel.
+
+### Bytes and Bits
+
+Chunks are the unit of binary data in ZIO streams, so they have helpers for bytes and bits. `Chunk#asBase64String` encodes a chunk of bytes, chars or strings as Base64. `Chunk#asBitsByte`, `Chunk#asBitsInt` and `Chunk#asBitsLong` turn bytes, ints or longs into a chunk of `Boolean` bits, and `Chunk#toPackedByte`, `Chunk#toPackedInt` and `Chunk#toPackedLong` pack bits back. `Chunk#toBinaryString` renders bits as text:
+
+```scala mdoc
+Chunk[Byte](5, 10).asBitsByte.toBinaryString
+
+Chunk[Byte](72, 105).asBase64String
+```
+
+For the ints and longs, a `Chunk.BitChunk.Endianness` argument (`BigEndian` or `LittleEndian`) says whether the bits of each number start at its most or its least significant bit.
+
+To read from Java NIO buffers, `Chunk.fromByteBuffer`, `Chunk.fromCharBuffer`, `Chunk.fromIntBuffer`, `Chunk.fromLongBuffer`, `Chunk.fromShortBuffer`, `Chunk.fromFloatBuffer` and `Chunk.fromDoubleBuffer` copy the remaining elements of a buffer into a chunk without moving its position. `Chunk.fromJavaIterable` copies a `java.lang.Iterable`.

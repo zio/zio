@@ -100,3 +100,18 @@ A few more operations change how a sink runs:
 - `ZSink#collectAll` runs the sink repeatedly and collects its results into a `Chunk`.
 - `ZSink#timed` adds the time the sink took to its result, as a `(Z, Duration)` tuple.
 - `ZSink#summarized` runs an effect when the sink starts and again when it completes, and adds a value computed from the two to the result.
+
+These operations transform a sink in other ways:
+
+| Operation                                   | What it does                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ZSink#contramapChunksZIO`                  | Transforms each input chunk with an effectful function                                             |
+| `ZSink#dimapChunks`, `ZSink#dimapChunksZIO` | Transforms the input chunks and the result together                                                |
+| `ZSink#filterInputZIO`                      | Keeps only the inputs that satisfy an effectful predicate                                          |
+| `ZSink#mapLeftover`                         | Transforms the leftovers that the sink emits                                                       |
+| `ZSink#foldSink`, `ZSink#foldCauseSink`     | Continues with one sink on success and another on failure; the leftovers feed the next sink        |
+| `ZSink#collectAllWhileWith(z)(p)(f)`        | Runs the sink repeatedly while its results satisfy `p`, folding them with `f`                      |
+| `ZSink#findZIO(f)`                          | Runs the sink repeatedly until a result satisfies an effectful predicate, and returns it in `Some` |
+| `ZSink#splitWhere(p)`                       | Ends the sink at the first element after the first that satisfies `p`, and leaves it over          |
+
+A chunk transformation (`ZSink#contramapChunks` and its variants) must preserve chunking-invariance: the result must not depend on how the input is split into chunks.

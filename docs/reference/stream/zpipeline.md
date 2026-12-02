@@ -217,6 +217,16 @@ ZStream
   )
 ```
 
+The three settings come from `zio.stream.compression`, and each value maps to the matching setting of `java.util.zip.Deflater`:
+
+| Setting               | Values                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CompressionLevel`    | `DefaultCompression` (-1), `NoCompression` (0), `BestSpeed` (1), `CompressionLevel2` to `CompressionLevel8`, `BestCompression` (9)                                         |
+| `CompressionStrategy` | `DefaultStrategy`, `Filtered`, `HuffmanOnly`                                                                                                                               |
+| `FlushMode`           | `NoFlush` (the deflater decides when to write), `SyncFlush` (writes all pending output after each chunk), `FullFlush` (like `SyncFlush`, and resets the compression state) |
+
+`SyncFlush` lets the receiver decompress each chunk as it arrives, at some cost in compression ratio, which suits a long-lived connection that sends messages. `CompressionParameters` groups the three settings in one value, for code that passes them around together.
+
 ### Decompression
 
 If we are reading `Content-Encoding: deflate`, `Content-Encoding: gzip` streams, or other such streams of compressed data, the following pipelines can be helpful. They fail with `CompressionException` when the compressed input is not valid:
@@ -302,6 +312,28 @@ ZStream("ZIO").via(ZPipeline.utf8Encode)
 ```
 
 For hexadecimal text, `ZPipeline.hexEncode` turns each byte into two lowercase hex digits (`Byte` to `Char`), and `ZPipeline.hexDecode` turns each pair of hex digits back into a byte; it fails with `EncodingException` on a character that is not a hex digit or on an odd number of characters.
+
+### More Built-in Pipelines
+
+The `ZPipeline` companion object has a pipeline for most stream operators. These ones have no section above:
+
+| Pipeline                                                                                            | What it does                                                                                                |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ZPipeline.groupAdjacentBy(f)`                                                                      | Groups consecutive elements with the same key into `(key, NonEmptyChunk)` pairs                             |
+| `ZPipeline.mapStream(f)`                                                                            | Maps each element to a stream and emits its elements                                                        |
+| `ZPipeline.flattenStreamsPar(n)`                                                                    | Flattens a stream of streams, running up to `n` of them at the same time                                    |
+| `ZPipeline.branchAfter(n)(f)`                                                                       | Collects the first `n` elements, then builds the pipeline for the rest from them, for example from a header |
+| `ZPipeline.mapZIOChunked(f)`                                                                        | Maps each element with an effect, keeping the chunk structure                                               |
+| `ZPipeline.mapEitherChunked(f)`, `ZPipeline.mapChunksEither(f)`                                     | Maps elements or chunks with a function that returns `Either`; fails at the first `Left`                    |
+| `ZPipeline.scanZIO(s)(f)`                                                                           | Emits `s` and then the state after each element, computed effectfully                                       |
+| `ZPipeline.takeWhileZIO`, `ZPipeline.takeUntilZIO`, `ZPipeline.dropUntil`, `ZPipeline.dropUntilZIO` | Effectful and inclusive variants of the take and drop pipelines                                             |
+| `ZPipeline.changesWithZIO(f)`                                                                       | Emits an element only when an effectful comparison says it differs from the previous one                    |
+| `ZPipeline.decodeCharsWith(charset)`, `ZPipeline.decodeCharsWithDecoder(decoder)`                   | Decodes bytes into characters with any `Charset` or `CharsetDecoder`                                        |
+| `ZPipeline.encodeCharsWith(charset)`                                                                | Encodes characters into bytes with any `Charset`                                                            |
+| `ZPipeline.serviceWithPipeline[S](f)`, `ZPipeline.environmentWithPipeline[R](f)`                    | Builds the pipeline from a service or from the environment                                                  |
+| `ZPipeline.fromPush(push)`                                                                          | Builds a pipeline from a low-level push function over optional chunks; you rarely need it                   |
+
+A pipeline built from a stream operator can also be extended with its own operators: `ZPipeline#flattenExit`, `ZPipeline#flattenIterables`, `ZPipeline#collectWhileSuccess`, `ZPipeline#mapAccumZIO` and `ZPipeline#mapErrorZIO` work like the `ZStream` operators of the same names.
 
 ## Operations
 

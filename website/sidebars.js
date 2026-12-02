@@ -332,6 +332,7 @@ module.exports = {
       link: { type: "doc", id: "reference/stream/index" },
       items: [
         "reference/stream/chunk",
+        "reference/stream/nonemptychunk",
         {
           type: "category",
           label: "ZStream",
