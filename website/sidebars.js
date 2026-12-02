@@ -554,6 +554,7 @@ module.exports = {
         "guides/migrate/from-akka",
         "guides/migrate/from-cats-effect",
         "guides/migrate/from-monix",
+        "guides/migrate/from-future",
       ]
     }
   ],

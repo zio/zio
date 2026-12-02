@@ -6,7 +6,7 @@ sidebar_label: "Scala's Future"
 
 ## Scala Future
 
-Basic interoperability with Scala's `Future` is now provided by ZIO, and does not require a separate module.
+Basic interoperability with Scala's `Future` is now provided by ZIO, and does not require a separate module. To move a `Future`-based codebase to ZIO step by step, see [Migrate from Scala Future to ZIO](../migrate/from-future.md).
 
 ### From Future
 
