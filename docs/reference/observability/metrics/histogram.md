@@ -24,26 +24,56 @@ The mental model for histogram is inspired from [Prometheus](https://prometheus.
 
 ## API
 
+A histogram takes its bucket boundaries from the constructor, and a timer is a histogram of durations. Each constructor has an overload with a `description` after the `name`:
+
 ```scala
 object Metric {
   def histogram(
       name: String,
       boundaries: Histogram.Boundaries
     ): Histogram[Double] = ???
-  
+
+  def histogram(
+      name: String,
+      description: String,
+      boundaries: Histogram.Boundaries
+    ): Histogram[Double] = ???
+
+  def timer(
+      name: String,
+      chronoUnit: ChronoUnit
+    ): Metric[MetricKeyType.Histogram, Duration, MetricState.Histogram] = ???
+
   def timer(
       name: String,
       description: String,
       chronoUnit: ChronoUnit
     ): Metric[MetricKeyType.Histogram, Duration, MetricState.Histogram] = ???
-  
+
   def timer(
       name: String,
       chronoUnit: ChronoUnit,
       boundaries: Chunk[Double]
     ): Metric[MetricKeyType.Histogram, Duration, MetricState.Histogram] = ???
+
+  def timer(
+      name: String,
+      description: String,
+      chronoUnit: ChronoUnit,
+      boundaries: Chunk[Double]
+    ): Metric[MetricKeyType.Histogram, Duration, MetricState.Histogram] = ???
 }
 ```
+
+A timer converts each `Duration` to a `Double` in its `ChronoUnit`, so 1500 milliseconds is recorded as `1.5` in `ChronoUnit.SECONDS`, and adds a `time_unit` label with the lower-case name of the unit, such as `millis`. Its boundaries go through `Boundaries.fromChunk`; without boundaries, a timer uses 64 boundaries that start at `1.0` and double each time.
+
+## Boundaries
+
+The boundaries of a histogram are a `MetricKeyType.Histogram.Boundaries`, and three constructors build them:
+
+- `Boundaries.linear(start, width, count)` takes the `count` values `start + i * width`, for `i` from 0, and passes them to `Boundaries.fromChunk`.
+- `Boundaries.exponential(start, factor, count)` takes `count` values that start at `start` and are each multiplied by `factor`, and passes them to `Boundaries.fromChunk`.
+- `Boundaries.fromChunk(chunk)` keeps the values greater than 0, adds `Double.MaxValue`, and removes duplicates.
 
 ## Use Cases
 

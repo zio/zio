@@ -70,3 +70,23 @@ Now we can apply it to effects producing a `Long` (in a real application the val
 ```scala mdoc:silent:nest
 val myApp = Random.nextLongBetween(0, 100) @@ countBytes
 ```
+
+## Incrementing a Counter Directly
+
+To update a counter without applying it to an effect, a counter has two operators: `Metric.CounterSyntax#increment` adds 1, and `Metric.CounterSyntax#incrementBy` adds the given amount. A new counter starts at `0.0`, and `Metric#value` returns its state as a `MetricState.Counter`, whose `count` is a `Double` whatever the input type of the counter:
+
+```scala mdoc:compile-only
+import zio._
+import zio.metrics._
+
+val requests = Metric.counter("requests")
+
+val program: UIO[Double] =
+  for {
+    _     <- requests.increment
+    _     <- requests.incrementBy(5L)
+    state <- requests.value
+  } yield state.count
+```
+
+Here `program` returns `6.0`.

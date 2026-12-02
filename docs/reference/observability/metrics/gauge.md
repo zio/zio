@@ -45,3 +45,26 @@ for {
   _ <- Random.nextDoubleBetween(0.0d, 100.0d) @@ absoluteGauge @@ countAll
 } yield ()
 ```
+
+## Setting and Adjusting a Gauge
+
+A gauge can also be changed without applying it to an effect. `Metric.GaugeSyntax#set` and `Metric#update` replace the value, just like `effect @@ gauge` does with the success value; `Metric.GaugeSyntax#increment`, `Metric.GaugeSyntax#incrementBy`, `Metric.GaugeSyntax#decrement`, `Metric.GaugeSyntax#decrementBy` and `Metric#modify` add to or subtract from the current value. A new gauge starts at `0.0`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.metrics._
+
+val activeConnections = Metric.gauge("active_connections")
+
+val program: UIO[(Double, Double)] =
+  for {
+    _        <- activeConnections.set(10.0)
+    _        <- activeConnections.increment
+    _        <- activeConnections.decrementBy(4.0)
+    adjusted <- activeConnections.value
+    _        <- ZIO.succeed(3.0) @@ activeConnections
+    replaced <- activeConnections.value
+  } yield (adjusted.value, replaced.value)
+```
+
+Here `program` returns `(7.0, 3.0)`: the adjustments take the gauge from `10.0` to `7.0`, and the aspect then replaces the value with `3.0`.
