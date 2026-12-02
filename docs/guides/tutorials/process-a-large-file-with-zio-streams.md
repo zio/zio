@@ -251,9 +251,9 @@ Ten rows is right: 4995 orders make nine batches of 500 and one of 495.
 
 None of the steps above holds the file. Three facts explain this:
 
-- **Streams work on small chunks.** `ZStream.fromPath` reads the file a chunk at a time, and every step handles one chunk before the next is read. The [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) page explains this in depth.
+- **Streams work on small chunks.** `ZStream.fromPath` reads the file 4096 bytes at a time, and the steps pull data in small pieces instead of loading the file. Some steps, such as `mapZIOPar` and `groupedWithin`, also keep a small fixed-size buffer. The [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) page explains this in depth.
 - **A slow step slows the whole pipeline.** The stream is pulled from the end. The sink asks for more only when it is ready, so a slow `enrich` step makes the file reader wait instead of piling up data. This is called back-pressure.
-- **The only state is small.** The `Totals` value, the counter and one batch of 500 orders are all we keep.
+- **The only state is small.** The `Totals` value, the counter, one batch of 500 orders and the small fixed-size buffers of the parallel and batching steps are all we keep.
 
 So the size of the file does not decide how much memory the job needs. To check this, we ran the totals step from section 4 on a generated file of 3 million lines (73 MB) with the Java heap limited to 48 MB with `-Xmx48m`. It finished and printed `Totals(2997000,14985000000)`. The file was bigger than the whole heap, and the job did not run out of memory.
 
