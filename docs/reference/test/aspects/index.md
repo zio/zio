@@ -142,8 +142,14 @@ This is another example of a test suite showing the use of aspects to modify tes
 import zio.test._
 import zio.{test => _, _}
 import zio.test.TestAspect._
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 object MySpec extends ZIOSpecDefault {
+  // Counts how often the flaky test runs. It lives outside the test, so the
+  // aspects do not reset it between runs.
+  private val attempts = new AtomicInteger(0)
+
   def spec = suite("A Suite")(
     test("A passing test") {
       assertTrue(true)
@@ -156,23 +162,25 @@ object MySpec extends ZIOSpecDefault {
     } @@ jsOnly, // @@ jsOnly only runs tests on Scala.js
     test("A passing test with a timeout") {
       assertTrue(true)
-    } @@ timeout(10.nanos), // @@ timeout will fail a test that doesn't pass within the specified time
+    } @@ timeout(10.seconds), // @@ timeout will fail a test that doesn't pass within the specified time
     test("A failing test... that passes") {
-      assertTrue(true)
-    } @@ failing, //@@ failing turns a failing test into a passing test
+      assertTrue(false)
+    } @@ failing, // @@ failing turns a failing test into a passing test
     test("A ignored test") {
       assertTrue(false)
-    } @@ ignore, //@@ ignore marks test as ignored
+    } @@ ignore, // @@ ignore marks test as ignored
     test("A test using a live service instead of the test service") {
       for {
-        _ <- TestClock.timeZone
-      } yield assertCompletes
-    } @@ withLiveClock, //@@ withLiveClock uses the live Clock service from the ZIO runtime in the test
-    test("A flaky test that only works on the JVM and sometimes fails; let's compose some aspects!") {
-      assertTrue(false)
+        start <- Clock.currentTime(TimeUnit.MILLISECONDS)
+        _     <- ZIO.sleep(100.millis)
+        end   <- Clock.currentTime(TimeUnit.MILLISECONDS)
+      } yield assertTrue(end - start >= 100)
+    } @@ withLiveClock, // @@ withLiveClock uses the live Clock service from the ZIO runtime in the test
+    test("A flaky test that only works on the JVM and fails on its first two runs; let's compose some aspects!") {
+      ZIO.succeed(attempts.incrementAndGet()).map(n => assertTrue(n > 2))
     } @@ jvmOnly           // only run on the JVM
-      @@ eventually        // @@ eventually retries a test indefinitely until it succeeds
-      @@ timeout(20.nanos) // it's a good idea to compose `eventually` with `timeout`, or the test may never end
-  ) @@ timeout(60.seconds) // apply a timeout to the whole suite
+      @@ eventually        // @@ eventually retries a test, without any limit, until it succeeds
+      @@ timeout(5.seconds) // it's a good idea to compose `eventually` with `timeout`, or the test may never end
+  ) @@ timeout(60.seconds) // apply a 60-second timeout to each test of the suite
 }
 ```
