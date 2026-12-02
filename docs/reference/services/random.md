@@ -112,7 +112,7 @@ Prefer the ordinary `Random.nextInt`-style accessors everywhere else.
 
 ## Testing Randomness
 
-`TestRandom` lets tests either feed predetermined sequences of values or use a deterministic pseudo-random generator instead of the live, unseeded generator. See [Testing Random](../test/services/random.md) for its `feed*`/`clear*` API. To use the live generator inside a test, apply `TestAspect.withLiveRandom` (see [Live](../test/services/live.md)).
+`TestRandom` lets tests either feed predetermined sequences of values or use a deterministic pseudo-random generator instead of the live, unseeded generator. See [Testing Random](../test/services/random.md#feed-and-clear-methods) for its `feed*`/`clear*` API. To use the live generator inside a test, apply `TestAspect.withLiveRandom` (see [Live](../test/services/live.md#live-aspects)).
 
 ## See Also
 
