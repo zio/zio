@@ -38,7 +38,7 @@ Before diving into ZIO Streams, let's list some use cases of a streaming solutio
 
 - **Sockets** — Instead of working with low-level APIs, we can use streams to provide a stream-based implementation of server socket that hides the low-level implementation details of sockets. We could model socket communication as a function from a stream of bytes to a stream of bytes. We can view the input of that socket as being a stream, and its output as being another stream.
 
-- **Event-Sourcing** — In these days and age, it is common to want to build event-sourced applications which work on events or messages in a queuing system like Kafka or AMQP systems and so forth. The foundation of this architecture is streaming. Also, they are useful when we want to do a lot of data analytics and so forth.  
+- **Event-Sourcing** — These days, it is common to want to build event-sourced applications which work on events or messages in a queuing system like Kafka or AMQP systems and so forth. The foundation of this architecture is streaming. Also, they are useful when we want to do a lot of data analytics and so forth.  
 
 - **UI Applications** — Streams are the foundation of almost every single modern UI application. Every time we click on something, under the hood that is an event. We can use low-level APIs like subscribing callbacks to the user events but also we can view those as streams of events. So we can model subscriptions as streams of events in UI applications. 
 
@@ -85,7 +85,7 @@ ZStream.fromIterable(numbers)
 
 We converted the list of numbers using `ZStream.fromIterable` into a `ZStream`, then we mapped it in parallel, twenty items at a time, and then we performed the hard work problem, twenty items of a time. This is a pipeline, and this easily works for an infinite list.
 
-One might ask, "Okay, I can get the pipelining by using fibers and queues. So why should I use ZIO streams?". It is extremely tempting to write up the pipeline look like this. We can create a bunch of queues and fibers, then we have fibers that copy information between the queues and perform the processing concurrently. It ends up something like this:
+One might ask, "Okay, I can get the pipelining by using fibers and queues. So why should I use ZIO streams?". It is extremely tempting to write the pipeline like this. We can create a bunch of queues and fibers, then we have fibers that copy information between the queues and perform the processing concurrently. It ends up something like this:
 
 ```scala mdoc:silent:nest
 def writeToInput(q: Queue[Int]): Task[Unit]                            = ZIO.succeed(???)
@@ -105,9 +105,9 @@ for {
 
 We created a bunch of queues for buffering source, destination elements, and intermediate results.
 
-There are some problems with this solution. As fibers are low-level concurrency tools, using them to create a data pipeline is not straightforward. We need to handle interruptions properly. We should care about resources and prevent them to leak. We need to shutdown the pipeline in a right way by waiting for queues to be drained.
+There are some problems with this solution. As fibers are low-level concurrency tools, using them to create a data pipeline is not straightforward. We need to handle interruptions properly. We should care about resources and make sure every resource is released. We need to shut down the pipeline in the right way by waiting for queues to be drained.
 
-Although fibers are very efficient and more performant than threads. They are advanced concurrency tools. So it is better to avoid using them to do manual pipelining. Instead, we can use ZIO streams:
+Although fibers are very efficient and more performant than threads, they are advanced concurrency tools. So it is better to avoid using them to do manual pipelining. Instead, we can use ZIO streams:
 
 ```scala mdoc:silent:nest
 def generateElement: Task[Int]    = ZIO.succeed(???)
@@ -136,7 +136,7 @@ This means in a very short snippet of a fluent code we can solve very outrageous
 
 ### 2. Asynchronous and Non-blocking
 
-They're reactive streams, they don't block threads. They're super-efficient and very scalable. We can minimize our application latency and increase its performance. We can avoid wasting precious thread resources by using non-blocking and asynchronous ZIO streams. 
+They are asynchronous and non-blocking: waiting for data suspends a fiber, not a thread. (For the Reactive Streams standard, see the `zio-interop-reactivestreams` library.) They're super-efficient and very scalable. We can minimize our application latency and increase its performance. We can avoid wasting precious thread resources by using non-blocking and asynchronous ZIO streams. 
 
 ### 3. Concurrency and Parallelism
 
@@ -146,11 +146,11 @@ Parallel operators allow us to fully saturate and utilize all CPU cores of our m
 
 ### 4. Resource Safety
 
-Resource safety is not a simple thing to guarantee. Assume when we have several streams, some of them are sockets and files, some of them are API calls and database queries. When we have all these streams, and we are transforming and combining them, and we are timing some out, and also some of them are doing concurrent merges; what happens when things go wrong in one part of that stream graph? ZIO streams provides the guarantee that it will never leak resources. 
+Resource safety is not a simple thing to guarantee. Assume when we have several streams, some of them are sockets and files, some of them are API calls and database queries. When we have all these streams, and we are transforming and combining them, and we are timing some out, and also some of them are doing concurrent merges; what happens when things go wrong in one part of that stream graph? ZIO streams guarantees that every resource a stream acquires is released when the stream ends, whether it succeeds, fails or is interrupted. 
 
 So when streams have to be terminated for error or timeout or interruption reasons or whatever, ZIO will always safely shutdown and release the resources associated with that stream usage. 
 
-We don't have to worry about resource management anymore. We can work at high-level and just declaratively describe our stream graph and then ZIO will handle the tricky job of executing that and taking care to make sure that no resources are leaked in an event of something bad happens or even just a timeout, or interruption, or just we are done with a result. So resources are always safely released without any leaks. 
+We don't have to worry about resource management anymore. We can work at high-level and just declaratively describe our stream graph and then ZIO will handle the tricky job of executing that and releasing every resource when something goes wrong, when a timeout or interruption happens, or when we are done with a result. 
 
 ### 5. High Performance and Efficiency
 
@@ -172,23 +172,22 @@ Push-based streams are good at splitting streams because we have one element, an
 
 In ZIO when we merge streams, ZIO uses pull-based streams. They need minimal computation because we pull elements at the end of our data pipeline when needed. When the sink asks for one element, then that ripples all the way back through the very edges of the system. 
 
-So when we pull one element at the end, no additional computation takes place until we pull the next element or decide that we are done pulling, and we close the stream. It causes the minimum amount of computation necessary to produce the result. 
-
-Using the pull-based mechanism we have no producers, and it prevents producing more events than necessary. So ZIO streams does not need back-pressure even though it provides a form of that because it is lazy and on-demand and uses pull-based streams. 
-
-So ZIO stream gives us the benefits of back-pressuring, but in a cleaner conceptual model that is very efficient and does not require all these levels of buffering.
+A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded buffer; when the buffer is full the producer waits, which gives back-pressure without a separate protocol.
 
 ### 8. Infinite Data using Finite Memory
 
-Streams let us work on infinite data in a finite amount of memory. When we are writing streaming logic, we don't have to worry about how much data we are ultimately going to be processed.
+Streams let us work on infinite data in a finite amount of memory. When we are writing streaming logic, we don't have to worry about how much data we are ultimately going to process.
 
 That is because we are just building a workflow, a description of the processing. We are not manually loading up everything into memory, into a list, and then doing our processing on a list. That doesn't work very well because we can only fit a finite amount of memory into our computer at one time. 
 
 ZIO streams enable us just concentrate on our business problem, and not on how much memory this program is going to consume. So we can write these computations that work over streams that are totally infinite but in a finite amount of memory and ZIO handles that for us.
 
-Assume we have the following code. This is a snippet of a code that reads a file into a string and splits the string into new lines, then iterates over lines and prints them out. It is pretty simple and easy to read and also it is simple to understand:
+Assume we have the following code. This is a snippet of a code that reads a file into a string using Apache Commons IO, splits the string into new lines, then iterates over lines and prints them out. It is pretty simple and easy to read and also it is simple to understand:
 
-```scala
+```scala mdoc:compile-only
+import org.apache.commons.io.FileUtils
+import java.io.File
+
 for (line <- FileUtils.readFileToString(new File("file.txt")).split('\n'))
   println(line)
 ```
@@ -201,11 +200,11 @@ ZStream.fromFileName("file.txt")
   .foreach(printLine(_))
 ```
 
-By using ZIO streams, we do not care how big is a file, we just concentrate on the logic of our application.
+By using ZIO streams, we do not care how big a file is, we just concentrate on the logic of our application.
 
 ## Core Abstractions
 
-To define a stream workflow there are three core abstraction in ZIO stream; _Streams_, _Sinks_, and _Pipelines_:
+To define a stream workflow there are three core abstractions in ZIO stream; _Streams_, _Sinks_, and _Pipelines_:
 
 1. **[ZStream](zstream/index.md)** — Streams act as _sources_ of values. We get elements from them. They produce values.
 
@@ -215,7 +214,7 @@ To define a stream workflow there are three core abstraction in ZIO stream; _Str
 
 ### Stream
 
-The `ZStream` data type similar to the `ZIO` effect has `R`, `E`, and `A`. It has environment, error, and element type. 
+The `ZStream` data type is similar to the `ZIO` effect: it has `R`, `E`, and `A`. It has environment, error, and element type. 
 
 The difference between the `ZIO` and `ZStream` is that:
 
@@ -223,7 +222,7 @@ The difference between the `ZIO` and `ZStream` is that:
 
 - A `ZStream` can succeed with zero or more elements. So we can have an _empty stream_. A `ZStream[R, E, A]` doesn't necessarily produce any `A`s, it produces zero or more `A`s. 
 
-So, that is a big difference. There is no such thing as a non-empty `ZStream`. All `ZStreams` are empty, they can produce any number of `A`s, which could be an infinite number of `A`s. 
+So, that is a big difference. The type `ZStream[R, E, A]` never guarantees that a stream is non-empty: any stream may produce zero, one, many, or infinitely many `A`s.
 
 There is no way to check to see if a stream is empty or not, because that computation hasn't started. Streams are super lazy, so there is no way to say "Oh! does this stream contain anything?" No! We can't figure that out. We have to use it and try to do something with it, and then we are going to figure out whether it had something.
 
@@ -237,7 +236,7 @@ Some sinks will produce nothing as their return type parameter is `Nothing`, whi
 
 Just like Streams, sinks are super compositional. Sink's operators allow us to combine two sinks together or transform them. That allows us to generate a vast variety of sinks.
 
-Streams and Sinks are duals in category theory. One produces values, and the other one consumes them. They are mere images of each other. They both have to exist. A streaming library cannot be complete unless it has streams and sinks. That is why ZIO has a sort of better design than FS2 because FS2 has a stream, but it doesn't have a sink. Its Sink is just faked. It doesn't actually have a real sink. ZIO has a real sink, and we can compose them to generate new sinks.
+Streams and Sinks are duals in category theory. One produces values, and the other one consumes them. They are mere images of each other. They both have to exist. A streaming library cannot be complete unless it has streams and sinks. ZIO has a real sink, and we can compose sinks to build new sinks.
 
 ### Pipeline
 

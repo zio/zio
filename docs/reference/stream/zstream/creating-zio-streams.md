@@ -33,13 +33,14 @@ val stream: ZStream[Any, Nothing, Int] = ZStream(1, 2, 3)
 val unit: ZStream[Any, Nothing, Unit] = ZStream.unit
 ```
 
-**ZStream.never** — A stream that produces no value or fails with an error:
+**ZStream.never** — A stream that never emits a value, never fails and never ends:
 
 ```scala mdoc:silent:nest
 val never: ZStream[Any, Nothing, Nothing] = ZStream.never
 ```
 
-**ZStream.repeat** — A stream that repeats using the specified schedule:
+**ZStream#repeat** — Repeats the entire stream using the specified schedule:
+
 ```scala mdoc:silent:nest
 val repeat: ZStream[Any, Nothing, Int] = 
   ZStream(1).repeat(Schedule.forever)
@@ -58,7 +59,7 @@ val nats: ZStream[Any, Nothing, Int] =
 val range: ZStream[Any, Nothing, Int] = ZStream.range(1, 5) // 1, 2, 3, 4
 ```
 
-**ZStream.service[R]** — Create a stream that extract the requested service from the environment:
+**ZStream.service[R]** — Creates a stream that extracts the requested service from the environment:
 
 ```scala mdoc:compile-only
 trait Foo
@@ -120,7 +121,7 @@ val randomInt: ZStream[Any, Nothing, Int] =
 
 **ZStream.fromZIOOption** — In some cases, depending on the result of the ZIO workflow, we should decide to emit an element or return an empty stream. In these cases, we can use `fromZIOOption` constructor:
 
-```scala 
+```scala
 object ZStream {
   def fromZIOOption[R, E, A](fa: ZIO[R, Option[E], A]): ZStream[R, E, A] = ???
 }
@@ -140,7 +141,7 @@ val userInput: ZStream[Any, IOException, String] =
 
 ## From Asynchronous Callback
 
-Assume we have an asynchronous function that is based on callbacks. We would like to register a callbacks on that function and get back a stream of the results emitted by those callbacks. We have `ZStream.async` which can adapt functions that call their callbacks multiple times and emit the results over a stream:
+Assume we have an asynchronous function that is based on callbacks. We would like to register a callback on that function and get back a stream of the results emitted by those callbacks. We have `ZStream.async` which can adapt functions that call their callbacks multiple times and emit the results over a stream:
 
 ```scala mdoc:silent:nest
 // Asynchronous Callback-based API
@@ -160,18 +161,45 @@ val stream = ZStream.async[Any, Throwable, Int] { cb =>
 }
 ```
 
-The error type of the `register` function is optional, so by setting the error to the `None` we can use it to signal the end of the stream.
+The callback takes a `ZIO[R, Option[E], Chunk[A]]`: a chunk emits its values, a failure with `Some(e)` fails the stream, and a failure with `None` ends it. The callback is a `ZStream.Emit`, which has helpers that build these effects: `ZStream.Emit#single`, `ZStream.Emit#chunk`, `ZStream.Emit#fail`, `ZStream.Emit#die`, `ZStream.Emit#halt` and `ZStream.Emit#end`. The following stream emits `1`, `2` and `3`, then ends:
+
+```scala mdoc:silent:nest
+val numbers: ZStream[Any, Nothing, Int] =
+  ZStream.async[Any, Nothing, Int] { emit =>
+    emit.single(1)
+    emit.chunk(Chunk(2, 3))
+    emit.end
+  }
+```
+
+Up to `outputBuffer` chunks (16 by default) wait in a buffer until the stream pulls them. On the JVM and Scala Native, each call of the callback blocks the calling thread until its chunk is in the buffer. On Scala.js, each call returns at once with a `Future[Boolean]` that completes when the chunk is in the buffer.
+
+`ZStream` has variants of `ZStream.async` for other registration shapes. With `ZStream.asyncZIO`, the registration is an effect that runs when the stream starts; with `ZStream.asyncScoped`, it is a scoped effect whose scope closes when the stream ends; with `ZStream.asyncMaybe`, it can return a stream synchronously instead. With `ZStream.asyncInterrupt`, the registration returns either `Right(stream)`, to use that stream instead, or `Left(canceler)`, an effect that runs when the stream ends, including when it fails, is interrupted or is cut short by `take`. For example, to unsubscribe from a callback-based API when the stream ends:
+
+```scala mdoc:silent:nest
+trait Subscription {
+  def cancel(): Unit
+}
+
+def subscribe(onEvent: Int => Unit): Subscription = ???
+
+val events: ZStream[Any, Nothing, Int] =
+  ZStream.asyncInterrupt[Any, Nothing, Int] { emit =>
+    val subscription = subscribe(event => emit.single(event))
+    Left(ZIO.succeed(subscription.cancel()))
+  }
+```
 
 ## From Iterators
 
-Iterators are data structures that allow us to iterate over a sequence of elements. Similarly, we can think of ZIO Streams as effectual Iterators; every `ZStream` represents a collection of one or more, but effectful values.
+Iterators are data structures that allow us to iterate over a sequence of elements. Similarly, we can think of ZIO Streams as effectual Iterators; every `ZStream` represents a collection of zero or more effectful values.
 
-**ZStream.fromIteratorSucceed** — We can convert an iterator that does not throw exception to `ZStream` by using `ZStream.fromIteratorSucceed`:
+**ZStream.fromIteratorSucceed** — We can convert an iterator that does not throw exceptions to `ZStream` by using `ZStream.fromIteratorSucceed`. If the iterator throws anyway, the stream dies:
 
 ```scala mdoc:silent:nest
-val s1: ZStream[Any, Throwable, Int] = ZStream.fromIterator(Iterator(1, 2, 3))
-val s2: ZStream[Any, Throwable, Int] = ZStream.fromIterator(Iterator.range(1, 4))
-val s3: ZStream[Any, Throwable, Int] = ZStream.fromIterator(Iterator.continually(0))
+val s1: ZStream[Any, Nothing, Int] = ZStream.fromIteratorSucceed(Iterator(1, 2, 3))
+val s2: ZStream[Any, Nothing, Int] = ZStream.fromIteratorSucceed(Iterator.range(1, 4))
+val s3: ZStream[Any, Nothing, Int] = ZStream.fromIteratorSucceed(Iterator.continually(0))
 ```
 
 Also, there is another constructor called **`ZStream.fromIterator`** that creates a stream from an iterator which may throw an exception.
@@ -197,14 +225,14 @@ val lines: ZStream[Any, Throwable, String] =
   )
 ```
 
-**ZStream.fromJavaIterator** — It is the Java version of these constructors which create a stream from Java iterator that may throw an exception. We can convert any Java collection to an iterator and then lift them to the ZIO Stream.
-
-For example, to convert the Java Stream to the ZIO Stream, `ZStream` has a `fromJavaStream` constructor which convert the Java Stream to the Java Iterator and then convert that to the ZIO Stream using `ZStream.fromJavaIterator` constructor:
+**ZStream.fromJavaIterator** — It is the Java version of these constructors which create a stream from Java iterator that may throw an exception. We can convert any Java collection to an iterator and then lift it to the ZIO Stream:
 
 ```scala mdoc:silent:nest
-def fromJavaStream[A](stream: => java.util.stream.Stream[A]): ZStream[Any, Throwable, A] =
-  ZStream.fromJavaIterator(stream.iterator())
+val javaNumbers: ZStream[Any, Throwable, Int] =
+  ZStream.fromJavaIterator(java.util.Arrays.asList(1, 2, 3).iterator())
 ```
+
+`ZStream.fromJavaStream` (see [From Java Stream](#from-java-stream)) reads a Java Stream through its iterator with `ZStream.fromJavaIteratorScoped` and closes the Java Stream when the ZIO stream ends.
 
 Similarly, `ZStream` has `ZStream.fromJavaIteratorSucceed`, `ZStream.fromJavaIteratorZIO` and `ZStream.fromJavaIteratorScoped` constructors.
 
@@ -251,14 +279,9 @@ val users: ZStream[Database, Throwable, User] =
 val repeatZero: ZStream[Any, Nothing, Int] = ZStream.repeat(0)
 ```
 
-**ZStream.repeatWith** — This is another variant of `repeat`, which repeats according to the provided schedule. For example, the following stream produce zero value every second:
+**ZStream.repeatWithSchedule** — Emits the value once, then once more at each step of the schedule. For example, the following stream emits zero immediately and then once every second:
 
 ```scala mdoc:silent:nest
-import zio._
-import zio.Clock._
-import zio.Duration._
-import zio.Random._
-import zio.Schedule
 val repeatZeroEverySecond: ZStream[Any, Nothing, Int] = 
   ZStream.repeatWithSchedule(0, Schedule.spaced(1.seconds))
 ```
@@ -305,7 +328,7 @@ val stream: ZStream[Any, Nothing, Unit] =
   ZStream.tick(1.seconds)
 ```
 
-There are some other variant of repetition API like `repeatZIOWith`, `repeatZIOOption`, `repeatZIOChunk` and `repeatZIOChunkOption`.
+There are other variants of the repetition API: `ZStream.repeatZIOWithSchedule`, `ZStream.repeatZIOChunk` and `ZStream.repeatZIOChunkOption`.
 
 ## From Unfolding/Pagination
 
@@ -313,7 +336,7 @@ In functional programming, `unfold` is dual to `fold`.
 
 With `fold` we can process a data structure and build a return value. For example, we can process a `List[Int]` and return the sum of all its elements.
 
-The `unfold` represents an operation that takes an initial value and generates a recursive data structure, one-piece element at a time by using a given state function. For example, we can create a natural number by using `one` as the initial element and the `inc` function as the state function.
+The `unfold` represents an operation that takes an initial value and generates a recursive data structure, one element at a time by using a given state function. For example, we can create a natural number by using `one` as the initial element and the `inc` function as the state function.
 
 ### Unfold
 
@@ -328,7 +351,7 @@ object ZStream {
 - **s** — An initial state value
 - **f** — A state function `f` that will be applied to the initial state `s`. If the result of this application is `None` the stream will end, otherwise the result is `Some`, so the next element in the stream would be `A` and the current state of transformation changed to the new `S`, this new state is the basis of the next unfold process.
 
-For example, we can a stream of natural numbers using `ZStream.unfold`:
+For example, we can create a stream of natural numbers using `ZStream.unfold`:
 
 ```scala mdoc:silent
 val nats: ZStream[Any, Nothing, Int] = ZStream.unfold(1)(n => Some((n, n + 1)))
@@ -376,7 +399,7 @@ Similar to `unfold` API, `ZStream` has various other forms as well as `ZStream.p
 
 One might ask what is the difference between `unfold` and `paginate` combinators? When we should prefer one over another? So, let's find the answer to this question by doing another example.
 
-Assume we have a paginated API that returns an enormous amount of data in a paginated fashion. When we call that API, it returns a data type `ResultPage` which contains the first-page result and, it also contains a flag indicating whether that result is the last one, or we have more data on the next page:
+Assume we have a paginated API that returns an enormous amount of data in a paginated fashion. When we call that API, it returns a data type `PageResult` which contains the first-page result and, it also contains a flag indicating whether that result is the last one, or we have more data on the next page:
 
 ```scala mdoc:invisible
 case class RowData()
@@ -401,7 +424,7 @@ val firstAttempt: ZStream[Any, Throwable, RowData] =
   }
 ```
 
-But it doesn't work properly; it doesn't include the last page result. So let's do a trick and to perform another API call to include the last page results:
+But it doesn't work properly; it doesn't include the last page result. So let's use a trick and perform another API call to include the last page results:
 
 ```scala mdoc:silent:nest
 val secondAttempt: ZStream[Any, Throwable, RowData] = 
@@ -410,11 +433,11 @@ val secondAttempt: ZStream[Any, Throwable, RowData] =
     case Some(pageNumber) => // We did not hit the last page yet
      for {
         page <- listPaginated(pageNumber)
-      } yield Some(page.results, if (page.isLast) None else Some(pageNumber + 1))
+      } yield Some((page.results, if (page.isLast) None else Some(pageNumber + 1)))
   }
 ```
 
-This works and contains all the results of returned pages. It works but as we saw, `unfold` is not friendliness to retrieve data from paginated APIs.
+This works and contains all the results of returned pages. It works but as we saw, `unfold` is not convenient for retrieving data from paginated APIs.
 
 We need to do some hacks and extra works to include results from the last page. This is where `ZStream.paginate` operation comes to play, it helps us to convert a paginated API to ZIO stream in a more ergonomic way. Let's rewrite this solution by using `paginate`:
 
@@ -437,14 +460,17 @@ val wrappedWithZIO: UIO[ZStream[Any, Nothing, Int]] =
 val s1: ZStream[Any, Nothing, Int] = 
   ZStream.unwrap(wrappedWithZIO)
 
-val wrappedWithZIOScoped = ZIO.succeed(ZStream(1, 2, 3))
+val wrappedWithZIOScoped: ZIO[Scope, Nothing, ZStream[Any, Nothing, Int]] =
+  ZIO.acquireRelease(ZIO.succeed(ZStream(1, 2, 3)))(_ => printLine("released").orDie)
 val s2: ZStream[Any, Nothing, Int] = 
-  ZStream.unwrapScoped(wrappedWithZIOScoped)
+  ZStream.unwrapScoped[Any](wrappedWithZIOScoped)
 ```
+
+The scope of `wrappedWithZIOScoped` stays open while `s2` runs and closes when `s2` ends, so running `s2` prints `released` after the three elements are emitted.
 
 ## From Java IO
 
-**ZStream.fromPath** — Create ZIO Stream from a file:
+**ZStream.fromPath** — Creates a ZIO Stream from a file:
 
 ```scala mdoc:silent:nest
 import java.nio.file.Paths
@@ -483,7 +509,8 @@ val stream: ZStream[Any, IOException, Byte] =
   ZStream.fromInputStreamScoped(scoped)
 ```
 
-**ZStream.fromResource** — Create a stream from resource file:
+**ZStream.fromResource** — Creates a stream from a resource file:
+
 ```scala mdoc:silent:nest
 val stream: ZStream[Any, IOException, Byte] =
   ZStream.fromResource("file.txt")
@@ -498,16 +525,20 @@ val stream: ZStream[Any, IOException, Char] =
 
 ZIO Stream also has `ZStream.fromReaderZIO` and `ZStream.fromReaderScoped` variants.
 
+:::note
+`ZStream.fromPath`, `ZStream.fromReader*` and `ZStream.fromJavaStream*` are available on the JVM and Scala Native, and `ZStream.fromResource` on the JVM only. `ZStream.fromInputStream*` is available on every platform.
+:::
+
 ## From Java Stream
 
-We can use `ZStream.fromJavaStreamTotal` to convert a Java Stream to ZIO Stream:
+We can use `ZStream.fromJavaStream` to convert a Java Stream to a ZIO Stream. It closes the Java Stream when the ZIO stream ends, also when it ends early, for example after `take`:
 
 ```scala mdoc:silent:nest
 val stream: ZStream[Any, Throwable, Int] = 
   ZStream.fromJavaStream(java.util.stream.Stream.of(1, 2, 3))
 ```
 
-ZIO Stream also has `ZStream.fromJavaStream`, `ZStream.fromJavaStreamZIO` and `ZStream.fromJavaStreamScoped` variants.
+ZIO Stream also has `ZStream.fromJavaStreamSucceed`, `ZStream.fromJavaStreamZIO` and `ZStream.fromJavaStreamScoped` variants.
 
 ## From Queue and Hub
 
@@ -521,10 +552,13 @@ object ZStream {
   ): ZStream[Any, Nothing, O] = ???
 
   def fromHub[A](
-    hub: Hub[A]
+    hub: Hub[A],
+    maxChunkSize: Int = DefaultChunkSize
   ): ZStream[Any, Nothing, A] = ???
 }
 ```
+
+A stream made with `ZStream.fromQueue` takes up to `maxChunkSize` values from the queue at each pull. It ends when the queue is shut down, and values still in the queue then are not emitted; it does not shut the queue down itself. `ZStream.fromHub` subscribes to the hub when the stream starts, so it receives only the values published after that, and it ends when the hub is shut down. `ZStream.fromHubScoped` and `ZStream.fromChunkHubScoped` subscribe when their scoped effect runs. In the example below, that effect runs in the forked fiber, so the stream completes a promise after subscribing, and the main fiber waits on it before publishing.
 
 If they contain `Chunk` of elements, we can use `ZStream.fromChunk...` constructors to create a stream from those elements (e.g. `ZStream.fromChunkQueue`):
 
@@ -533,15 +567,15 @@ for {
   promise <- Promise.make[Nothing, Unit]
   hub     <- Hub.unbounded[Chunk[Int]]
   scoped = ZStream.fromChunkHubScoped(hub).tap(_ => promise.succeed(()))
-  stream  = ZStream.unwrapScoped(scoped)
-  fiber   <- stream.foreach(printLine(_)).fork
+  stream  = ZStream.unwrapScoped[Any](scoped)
+  fiber   <- stream.take(3).foreach(printLine(_)).fork
   _       <- promise.await
   _       <- hub.publish(Chunk(1, 2, 3))
   _       <- fiber.join
 } yield ()
 ```
 
-Also, If we need to shutdown a `Queue` or `Hub`, once the stream is closed, we should use `ZStream.from..Shutdown` constructors (e.g. `ZStream.fromQueueWithShutdown`).
+Also, if we need to shut down a `Queue` or `Hub` once the stream is closed, we should use the `ZStream.from…WithShutdown` constructors (e.g. `ZStream.fromQueueWithShutdown`).
 
 Also, we can lift a `TQueue` to the ZIO Stream:
 
@@ -549,12 +583,27 @@ Also, we can lift a `TQueue` to the ZIO Stream:
 for {
   q <- STM.atomically(TQueue.unbounded[Int])
   stream = ZStream.fromTQueue(q)
-  fiber <- stream.foreach(printLine(_)).fork
+  fiber <- stream.take(2).foreach(printLine(_)).fork
   _     <- STM.atomically(q.offer(1))
   _     <- STM.atomically(q.offer(2))
   _     <- fiber.join
 } yield ()
 ```
+
+## From a Queue of Take Values
+
+A `Take[E, A]` is one signal of a stream as it travels through a queue: a chunk of values (`Take.chunk`, `Take.single`), a failure (`Take.fail`, `Take.failCause`, `Take.die`) or the end marker `Take.end`. `ZStream#runIntoQueue` and `ZStream#toQueue` write a stream into a queue as `Take` values, ending with `Take.end`, or with a failed `Take` if the stream fails. `ZStream#flattenTake` turns a stream of `Take` values back into the original stream, so `ZStream.fromQueue(queue).flattenTake` reads such a queue:
+
+```scala mdoc:silent:nest
+val roundTrip: ZIO[Any, String, Chunk[Int]] =
+  for {
+    queue  <- Queue.unbounded[Take[String, Int]]
+    _      <- ZStream(1, 2, 3).runIntoQueue(queue)
+    result <- ZStream.fromQueue(queue).flattenTake.runCollect
+  } yield result
+```
+
+Running `roundTrip` succeeds with `Chunk(1, 2, 3)`.
 
 ## From Schedule
 
