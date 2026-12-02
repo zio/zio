@@ -43,12 +43,13 @@ sbt "testOnly ExampleSpec -- -t \"bar\""
 
 It will print the following results after running all tests containing the "bar" label:
 
-```scala
-sbt:zio-2.0> testOnly ExampleSpec -- -t "bar"
-+ example suite
+```text
++ clock
   + foo bar
   + foo bar baz
-3 tests passed. 0 tests failed. 0 tests ignored.
+2 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 278 ms
 ```
 
 2. However, if we're not using SBT or have some other special needs, the `ZIOSpecDefault` has a `main` method which can be invoked directly or with SBTs `Test/run` or `Test/runMain` commands:

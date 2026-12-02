@@ -17,14 +17,14 @@ By adding the necessary dependency definition to the build tool, developers can 
 libraryDependencies += "dev.zio" %% "zio-test-junit" % zioVersion % "test"
 ```
 
-To make our spec appear as a JUnit test to build tools and IDEs, we can simply extend `zio.test.junit.JUnitRunnableSpec`:
+To make our spec appear as a JUnit test to build tools and IDEs, we can simply extend `zio.test.junit.JUnitRunnableSpec`. JUnit 4 creates the spec through a public no-argument constructor, so the spec must be a `class`; a Scala `object` cannot be run this way:
 
 ```scala mdoc:compile-only
 import zio._
 import zio.test.{test, _}
 import zio.test.junit.JUnitRunnableSpec
 
-object MySpec extends JUnitRunnableSpec {
+class MySpec extends JUnitRunnableSpec {
   def spec = suite("MySpec")(
     test("test") {
       for {
@@ -35,7 +35,7 @@ object MySpec extends JUnitRunnableSpec {
 }
 ```
 
-Now, we can run our spec from the command line by running `sbt test`:
+If the project also uses `zio-test-sbt`, we can run our spec from the command line by running `sbt test`. In that case, the report below is printed by ZIO Test's own sbt integration:
 
 ```bash
 sbt:zio-quickstart-junit> test

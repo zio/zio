@@ -7,7 +7,7 @@ title: "Spec"
 
 ## Dependencies on Other Services
 
-Just like the `ZIO` data type, the `Spec` requires an environment of type `R`. When we write tests, we might need to access a service through the environment. It can be a combination of the standard services such a `Clock`, `Console`, `Random` and `System` or test services like `TestClock`, `TestConsole`, `TestRandom`, and `TestSystem`, or any user-defined services.
+Just like the `ZIO` data type, the `Spec` requires an environment of type `R`. When we write tests, we might need to access a service through the environment. `R` lists the services that the tests need: any user-defined services, plus the services of `TestEnvironment` (`Annotations`, `Live`, `Sized` and `TestConfig`) and `Scope`. The standard services (`Clock`, `Console`, `Random` and `System`) and the test services `TestClock`, `TestConsole`, `TestRandom` and `TestSystem` are always available in a test without appearing in `R`.
 
 ## Using Standard Test Services
 
