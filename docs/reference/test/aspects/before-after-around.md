@@ -33,7 +33,7 @@ test("before and after") {
 )
 ```
 
-2. The `TestAspect.aroundTest` takes a scoped resource and evaluates every test within the context of the scoped function.
+2. The `TestAspect.aroundTest` evaluates every test inside a scope. For each test, the `scoped` effect we give it runs first and returns a function. The test runs, and then the function is applied to the test's success, which gives the final result. The resources that the `scoped` effect acquires are released after the test and the function have run.
 
 3. There are also `TestAspect.beforeAll`, `TestAspect.afterAll`, `afterAllFailure`, `afterAllSuccess`, and `TestAspect.aroundAll` variants.
 

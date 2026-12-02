@@ -29,16 +29,33 @@ test("repeating a test based on the scheduler to ensure it passes every time") {
 
 If our test fails occasionally, we can retry failed tests by providing a `schedule` to the `retry` test aspect:
 
-For example, the following test retries a maximum of five times. Once a successful assertion is made, the test passes:
+For example, the following test retries a maximum of five times. The test fails on its first two runs, because the counter is below 3, and passes on the third run. Once a successful assertion is made, the test passes. The counter lives outside the test, so the aspect does not reset it between runs:
 
 ```scala mdoc:compile-only
 import zio._
 import zio.test.{ test, _ }
+import java.util.concurrent.atomic.AtomicInteger
+
+val attempts = new AtomicInteger(0)
 
 test("retrying a failing test based on the schedule until it succeeds") {
-  ZIO.debug("retrying a failing test")
-    .map(_ => assertTrue(true))
+  ZIO.suspendSucceed {
+    val n = attempts.incrementAndGet()
+    ZIO.debug(s"attempt $n").as(assertTrue(n >= 3))
+  }
 } @@ TestAspect.retry(Schedule.recurs(5))
+```
+
+The output:
+
+```
+attempt 1
+attempt 2
+attempt 3
++ retrying a failing test based on the schedule until it succeeds - retried: 2
+1 tests passed. 0 tests failed. 0 tests ignored.
+
+Executed in 413 ms
 ```
 
 ## Eventually

@@ -5,7 +5,7 @@ title: "Non-deterministic Test Data"
 
 The random process of the `TestRandom` is said to be deterministic since, with the initial seed, we can generate a sequence of predictable numbers. So with the same initial seed, it will generate the same sequence of numbers.
 
-By default, the initial seed of the `TestRandom` is fixed. So repeating a generator more and more results in the same sequence:
+By default, the initial seed of the `TestRandom` is fixed. In addition, the `repeat` test aspect, like `nonFlaky`, restores the state of the test services, including the `TestRandom`, after each run. So repeating a generator more and more results in the same sequence:
 
 ```scala mdoc:compile-only
 import zio._
@@ -22,7 +22,7 @@ test("pseudo-random number generator with fixed initial seed") {
   repeat(Schedule.recurs(1))
 ```
 
-Regardless of how many times we repeat this test, the output would be the same:
+Regardless of how many times we repeat this test, the output would be the same. The annotation `repeated: 2` is the count that `repeat` reports for a schedule with one repeat (`Schedule.recurs(1)`):
 
 ```
 99

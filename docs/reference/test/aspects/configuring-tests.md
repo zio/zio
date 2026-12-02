@@ -7,7 +7,7 @@ To run cases, there are some [default configuration settings](../services/test-c
 
 ## Number of Repeats
 
-The `repeats(n: Int)` test aspect runs each test with the number of times to repeat tests to ensure they are stable set to the specified value:
+The `repeats(n: Int)` test aspect runs each test with the number of times to repeat tests to ensure they are stable set to the specified value. On its own it does nothing: it only sets the value that the `nonFlaky` test aspect reads. So we write `test @@ nonFlaky @@ repeats(5)`, with `repeats` after `nonFlaky`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -22,7 +22,7 @@ test("repeating a test") {
 
 ## Number of Retries
 
-The `retries(n: Int)` test aspect runs each test with the number of times to retry flaky tests set to the specified value.
+The `retries(n: Int)` test aspect runs each test with the number of times to retry flaky tests set to the specified value. On its own it does nothing: it only sets the value that the `flaky` test aspect reads. So we write `test @@ flaky @@ retries(5)`, with `retries` after `flaky`.
 
 ## Number of Samples
 

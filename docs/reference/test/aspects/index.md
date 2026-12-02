@@ -66,7 +66,9 @@ test("test") {
 } @@ jvmOnly @@ repeat(Schedule.recurs(5))
 ```
 
-When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. For example, the following test will repeat the test 2 times:
+When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. In `test @@ a @@ b`, the aspect `a` is applied first, so it wraps the test most closely, and then `b` is applied to the result. An aspect that sets a configuration value, such as `repeats` or `retries`, only affects the aspects applied before it, so it must come after the aspect that reads the value.
+
+For example, the following test runs three times: the first run, and two repeats. `repeats(2)` is applied after `nonFlaky`, so `nonFlaky` reads the value 2:
 
 ```scala mdoc:compile-only
 import zio._
@@ -94,7 +96,7 @@ executing test
 Executed in 557 ms
 ```
 
-But the following test aspect repeats the test 100 times:
+But in the following test, `nonFlaky` is applied after `repeats(2)`, so it reads the default of 100 repeats. The test runs 101 times: the first run, and 100 repeats:
 
 ```scala mdoc:compile-only
 import zio._

@@ -3,11 +3,11 @@ id: execution-strategy
 title: "Execution Strategy"
 ---
 
-ZIO Test has two different strategies to run members of a test suite: _sequential_ and _parallel_. Accordingly, there are two test aspects for specifying the execution strategy:
+ZIO Test has two different strategies to run members of a test suite: _sequential_ and _parallel_. Accordingly, there are test aspects for specifying the execution strategy:
 
 ## Parallel
 
-The default strategy is parallel. We can explicitly enable it using `TestAspect.parallel`:
+By default, ZIO Test runs the members of a suite in parallel, up to 4 at a time. The `TestAspect.parallel` aspect removes this limit, so all members of the suite run at once:
 
 ```scala mdoc:compile-only
 import zio._
@@ -32,7 +32,7 @@ Running Test A
   + C
 ```
 
-To change the degree of the parallelism, we can use the `parallelN` test aspect. It takes the number of fibers and executes the members of a suite in parallel up to the specified number of concurrent fibers.
+To change the degree of the parallelism, we can use the `parallelN` test aspect. It takes the number of fibers and executes the members of a suite in parallel up to the specified number of concurrent fibers. For example, `suite @@ parallelN(2)` runs at most two members at a time.
 
 ## Sequential
 
