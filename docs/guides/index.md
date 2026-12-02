@@ -30,8 +30,9 @@ The following guides have been written to help you get started with ZIO with min
 9. [How to Monitor a ZIO Application Using ZIO's Built-in Metric System?](tutorials/monitor-a-zio-application-using-zios-built-in-metric-system.md)
 10. [How to Produce/Consume Data To/From Kafka Topics?](/zio-kafka/tutorial)
 11. [How to Debug a ZIO Application?](tutorials/debug-a-zio-application.md)
-12. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
-13. [How to Hot-Swap Services with Reloadable?](tutorials/reloadable-services.md)
+12. [How to Hot-Swap Services with Reloadable?](tutorials/reloadable-services.md)
+13. [How to Build a Concurrent Job Processor with Fibers, Queue and Ref?](tutorials/build-a-concurrent-job-processor.md)
+14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
 
 ## Integration Guides
 

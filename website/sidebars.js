@@ -522,6 +522,7 @@ module.exports = {
         "guides/tutorials/gracefully-shutdown-zio-application",
         "guides/tutorials/getting-started-threadlocal-bridge",
         "guides/tutorials/reloadable-services",
+        "guides/tutorials/build-a-concurrent-job-processor",
         "guides/tutorials/process-a-large-file-with-zio-streams",
         "guides/compositional-fiberref-updates-with-differ",
       ]
