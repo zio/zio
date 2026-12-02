@@ -12,19 +12,35 @@ keywords:
   - "Concurrent Programming"
 ---
 
+This page takes you from an empty directory to a running ZIO program. The pages that follow in this section explain each idea the program uses.
+
 ## Installation
 
-Include ZIO in your project by adding the following to your `build.sbt` file:
+ZIO runs on Java 11 or later and supports Scala 2.12, 2.13 and 3.x. To use it, add the `zio` artifact to your `build.sbt` file:
 
 ```scala mdoc:passthrough
-println(s"""```""")
+println(s"""```scala""")
+println(s"""// ZIO core: effects, fibers, layers, and concurrency primitives""")
 println(s"""libraryDependencies += "dev.zio" %% "zio" % "${zio.BuildInfo.version.split('+').head}"""")
 println(s"""```""")
 ```
 
-## Main
+ZIO publishes more artifacts for streaming, testing and other needs. [Modules](modules.md) lists them all.
 
-Your application can extend `ZIOAppDefault`, which provides a complete runtime system and allows you to write your whole program using ZIO:
+## Create a Project
+
+An sbt project needs a `build.sbt` file at its root and the Scala sources under `src/main/scala`. A minimal `build.sbt` for a ZIO application looks like this:
+
+```scala mdoc:passthrough
+println(s"""```scala""")
+println(s"""scalaVersion := "${zio.BuildInfo.scalaVersion}"""")
+println(s"""""")
+println(s"""// ZIO core: effects, fibers, layers, and concurrency primitives""")
+println(s"""libraryDependencies += "dev.zio" %% "zio" % "${zio.BuildInfo.version.split('+').head}"""")
+println(s"""```""")
+```
+
+Next, we write the program in `src/main/scala/MyApp.scala`. It asks for the user's name and greets them:
 
 ```scala mdoc:compile-only
 import zio._
@@ -42,41 +58,34 @@ object MyApp extends ZIOAppDefault {
     } yield ()
 }
 ```
-The `run` method should return a ZIO value which has all its errors handled,  
-which, in ZIO parlance, is an unexceptional ZIO value.  
 
-One way to do this is to invoke `fold` over a ZIO value, to get an unexceptional ZIO value.
-That requires two handler functions: `eh: E => B` (the error handler) and `ah: A => B` (the success handler).
+Finally, we run it from the project directory:
 
-If `myAppLogic` fails, `eh` will be used to get from `e: E` to `b: B`;
-if it succeeds, `ah` will be used to get from `a: A` to `b: B`. 
-
-`myAppLogic`, as folded above, produces an unexceptional ZIO value, with `B` being `Int`.  
-If `myAppLogic` fails, there will be a 1; if it succeeds, there will be a 0.
-
----
-
-If you are integrating ZIO into an existing application, using dependency injection, or do not control your main function, then you can create a runtime system in order to execute your ZIO programs:
-
-```scala mdoc:compile-only
-import zio._
-
-object IntegrationExample {
-  val runtime = Runtime.default
-
-  Unsafe.unsafe { implicit unsafe =>
-    runtime.unsafe.run(ZIO.attempt(println("Hello World!"))).getOrThrowFiberFailure()
-  }
-}
+```bash
+sbt run
 ```
 
-Ideally, your application should have a _single_ runtime, because each runtime has its own resources (including thread pool and unhandled error reporter).
+sbt compiles the project, finds `MyApp` and runs it. If you prefer to work in an IDE, the tutorials for [IntelliJ IDEA](../guides/tutorials/running-our-first-zio-project-with-intellij-idea.md) and [VS Code](../guides/tutorials/run-our-first-zio-project-with-vscode.md) walk through the same steps there, and the [Hello World quickstart](../guides/quickstarts/hello-world.md) is a ready-made project you can clone.
+
+## How the Program Runs
+
+`ZIOAppDefault` gives `MyApp` a `main` method, so sbt, an IDE or the `java` command can start it. The only thing we write is `run`: the effect that describes the whole program. `myAppLogic` does nothing when it is defined; it is a description that runs only when `main` hands it to the ZIO runtime.
+
+The effect returned by `run` may fail with any error, and it may succeed with any value. When the program ends, the outcome decides the exit code of the process:
+
+| Outcome of `run`                  | What happens                                     | Exit code |
+| --------------------------------- | ------------------------------------------------ | --------- |
+| Succeeds with any value           | The program ends                                 | 0         |
+| Fails with an error or a defect   | The runtime logs the full cause of the failure   | 1         |
+| Calls `ZIOApp#exit(code)`         | The process exits at once, skipping finalizers   | `code`    |
+
+`ZIOApp#exit` has no effect inside an sbt `run` that is not forked. On the JVM, when the user presses Ctrl+C, the runtime interrupts `run`, waits for its finalizers to finish and then exits. [Running Effects](running-effects.md) covers `ZIOAppDefault` in more detail, and shows how to run effects from code that has no ZIO entry point, such as an existing application or framework, with a `Runtime`.
 
 ## Console
 
 ZIO provides a [Console](../reference/services/console.md) service for interacting with the console.
 
-If you need to print text to the console, you can use `print` and `printLine`:
+If you need to print text to the console, you can use `Console.print` and `Console.printLine`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -88,7 +97,7 @@ Console.print("Hello World")
 Console.printLine("Hello World")
 ```
 
-If you need to read input from the console, you can use `readLine`:
+If you need to read input from the console, you can use `Console.readLine`:
 
 ```scala mdoc:compile-only
 import zio._
