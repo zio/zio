@@ -21,10 +21,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether a pull request changes anything besides the documentation. The Scala jobs below run only when it
+  # does; build-website always runs. Push and release events always run everything. A file outside the allow-list
+  # (docs/, website/, *.md) counts as code, so an unknown path errs on the side of running the full CI.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Detect changes outside the documentation
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          other=$(printf '%s\n' "$files" | grep -Ev '^(docs/|website/)|\.md$' || true)
+          # The files API lists at most 3000 files: a PR that large runs everything.
+          if [ -n "$other" ] || [ "$count" -eq 0 ] || [ "$count" -ge 3000 ]; then code=true; else code=false; fi
+          echo "Changed files: $count; outside docs/, website/ and *.md: $(printf '%s' "$other" | grep -c . || true)"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     steps:
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
@@ -46,7 +80,8 @@ jobs:
   publishLocal:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     env:
       CI_RELEASE_MODE: 1 # Needed to enable optimizers
     strategy:
@@ -165,7 +200,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -228,7 +264,8 @@ jobs:
   testJvms:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     env:
       CI_RELEASE_MODE: 1 # Run these tests with optimizations enabled
     strategy:
@@ -256,7 +293,8 @@ jobs:
   testPlatforms:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -290,10 +328,12 @@ jobs:
   ci:
     if: always()
     runs-on: ubuntu-latest
-    needs: [lint, publishLocal, build-website, test, testJvms, testPlatforms]
+    needs: [changes, lint, publishLocal, build-website, test, testJvms, testPlatforms]
     steps:
       - uses: re-actors/alls-green@release/v1
         with:
+          # A docs-only PR skips the Scala jobs on purpose; any other run needs every job to succeed.
+          allowed-skips: ${{ needs.changes.outputs.code == 'false' && 'lint, publishLocal, test, testJvms, testPlatforms' || '' }}
           jobs: ${{ toJSON(needs) }}
 
   publish:
