@@ -8,6 +8,8 @@ lazy val differCompositionalUpdates = RootProject(file("differ-compositional-upd
 
 lazy val scalaNative = RootProject(file("scala-native"))
 
+lazy val jobProcessor = RootProject(file("job-processor"))
+
 lazy val migrateCatsEffect = RootProject(file("migrate-cats-effect"))
 
 lazy val migrateFromMonix = RootProject(file("migrate-from-monix"))
@@ -17,4 +19,4 @@ lazy val scalaJs = RootProject(file("scala-js"))
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
-  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, migrateFromMonix, scalaJs)
+  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, jobProcessor, migrateFromMonix, scalaJs)
