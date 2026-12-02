@@ -75,7 +75,6 @@ import zio._
 import zio.test.{test, _}
 import java.util.concurrent.TimeUnit
 import zio.Clock.currentTime
-import zio.test.Assertion.isGreaterThanEqualTo
 
 test("One can move time very fast") {
   for {
@@ -93,9 +92,8 @@ test("One can move time very fast") {
 ```scala mdoc:compile-only
 import zio._
 import zio.test.{test, _}
-import zio.test.Assertion.equalTo
 
-test("One can control time as he see fit") {
+test("One can control time as we see fit") {
   for {
     promise <- Promise.make[Unit, Int]
     _       <- (ZIO.sleep(10.seconds) *> promise.succeed(1)).fork
@@ -105,11 +103,11 @@ test("One can control time as he see fit") {
 }
 ```
 
-The above code creates a write-once cell that will be set to "1" after 10 seconds asynchronously from a different thread thanks to the call to `fork`. In the end, we wait on the promise until it is set.
+The above code creates a write-once cell that will be set to "1" after 10 seconds asynchronously from a different fiber thanks to the call to `fork`. In the end, we wait on the promise until it is set.
 
 With the call to `TestClock.adjust(10.seconds)` we simulate the passing of 10 seconds of time. Because of it, we don't need to wait for the real 10 seconds to pass and thus our unit test can run faster.
 
-This is a pattern that will very often be used when `sleep` and `TestClock` are being used for testing of effects that are based on time. The fiber that needs to sleep will be forked and `TestClock` will used to adjust the time so that all expected effects are run in the forked fiber.
+This is a pattern that will very often be used when `sleep` and `TestClock` are being used for testing of effects that are based on time. The fiber that needs to sleep will be forked and `TestClock` will be used to adjust the time so that all expected effects are run in the forked fiber.
 
 ### Example 3
 
@@ -168,7 +166,6 @@ Even if you have a non-trivial flow of data from multiple streams that can produ
 import zio._
 import zio.test.{test, _}
 import zio.stream._
-import zio.test.Assertion.equalTo
 
 test("zipLatest") {
   val s1 = ZStream.iterate(0)(_ + 1).schedule(Schedule.fixed(100.milliseconds))
@@ -189,51 +186,21 @@ test("zipLatest") {
 
 `TestClock` is used to speed up the tests by simulating the passage of time. This is useful for triggering scheduled effects, which is useful for testing time-dependent code. `TestClock` does nothing to advance events on its own and is initialized to 00:00 1/1/70.
 
-However, we can use a live clock to simulate events, enabling a fixed ratio of 'real' to 'test' time. `TestClock.adjust()` can be used to advance time, but a real clock may be required to space out the advancements properly.
-
-The test below creates a stream of 30 elements that are spaced 1 second apart. The test advances the clock by 1 second 30 times, allowing the stream to generate all 30 elements.
+The test below creates a stream of 30 elements that are spaced 1 second apart. It forks the stream, advances the test clock by 30 seconds with a single call to `TestClock.adjust`, and joins the fiber to get all 30 elements:
 
 ```scala mdoc:compile-only
 import zio._
 import zio.stream._
 import zio.test.{test, _}
-import zio.test.Assertion._
-
 
 test("test clock") {
-  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second))
-  val s1 = stream.take(30)
-  val sink = ZSink.collectAll[Int]
+  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second)).take(30)
   for {
-    fiber <- s1.run(sink).fork
-    _ <- TestClock.adjust(1.second).repeat(Schedule.recurs(30))
-    runner <- fiber.join
-  } yield assert(runner.size)(equalTo(30))
+    fiber  <- stream.runCollect.fork
+    _      <- TestClock.adjust(30.seconds)
+    result <- fiber.join
+  } yield assertTrue(result.size == 30)
 }
 ```
 
-The test doesn't work because the fast forward is too fast and by the time the stream generator takes the first element, it has moved all the way to the end of the 30 seconds. We need to slow down the rate at which the test clock advances.
-
-The problem is that the `Schedule` needs a clock to do the spacing. We can't use the test clock since this is what we need to change. We opt to use the live clock instead with the `@@ withLiveClock` test aspect. We also use `Schedule.spaced` to dictate the spacing of the events in real time.
-
-```scala mdoc:compile-only
-import zio._
-import zio.stream._
-import zio.test.{test, _}
-import zio.test.Assertion._
-import zio.test.TestAspect._
-
-
-test("live clock") {
-  val stream = ZStream.iterate(0)(_ + 1).schedule(Schedule.spaced(1.second))
-  val s1 = stream.take(30)
-  val sink = ZSink.collectAll[Int]
-  for {
-    fiber <- TestClock.adjust(1.second).repeat(Schedule.spaced(10.milliseconds)).fork
-    _ <- fiber.join
-    runner <- s1.run(sink)
-  } yield assert(runner.size)(equalTo(30))
-} @@ TestAspect.withLiveClock
-```
-
-Using this technique, we can simulate the advancement of 1 second in the test clock for every 10 milliseconds in real time using the live clock.
+The clock does not jump to the end of the 30 seconds in one step. Before it moves the clock, `TestClock.adjust` waits until the other fibers of the test are done or suspended. Then it resumes the sleeping fibers one by one in the order of their end times, and after resuming each one it waits again until the fibers are suspended. The stream sleeps for 1 second between two elements, so the single call to `adjust` resumes the stream 30 times, and the stream takes each element before the clock reaches the next sleep. We neither need to adjust the clock 30 times nor to slow down the advancement with the live clock.
