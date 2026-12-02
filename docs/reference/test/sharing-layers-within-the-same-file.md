@@ -3,13 +3,20 @@ id: sharing-layers-within-the-same-file
 title: "Sharing Layers within the Same File"
 ---
 
-The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer for once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share layers between multiple specs we can use one of the provide methods ending with `Shared`:
+The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer for once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
 - `provideShared`
-- `provideCustomShared`
 - `provideSomeShared`
 - `provideLayerShared`
-- `provideCustomLayerShared`
 - `provideSomeLayerShared`
+
+The methods differ in how they build the layer and what environment they leave:
+
+| Method                         | Description                                                                                                                                                   |
+|--------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `provideShared(layers*)`       | Wires the layers together at compile time, builds the whole environment of the spec once, and shares it between all tests. Returns a `Spec[Any, E]`. |
+| `provideSomeShared[R0](layers*)` | Wires the layers at compile time and builds part of the environment, leaving `R0`.                                                                          |
+| `provideLayerShared(layer)`    | Shares one layer that you have already built by hand with `++` and `>>>`.                                                                                     |
+| `provideSomeLayerShared[R0](layer)` | Shares one layer for part of the environment, leaving `R0`.                                                                                              |
 
 ```scala
 {
