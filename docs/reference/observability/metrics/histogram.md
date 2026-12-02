@@ -3,7 +3,7 @@ id: histogram
 title: "Histogram"
 ---
 
-A `Histogram` is a metric representing a collection of numerical with the distribution of the cumulative values over time. They organize a range of measurements into distinct intervals, known as buckets, and record the frequency of measurements falling within each bucket. 
+A `Histogram` is a metric that shows how observed numbers are distributed. It organizes a range of measurements into distinct intervals, known as buckets, and records how many measurements fall within each bucket.
 
 Histograms allow representing not only the value of the quantity being measured but its distribution. They are representation of the distribution of a dataset, which organizes the data into buckets and display the frequency or count of data points within each bucket. 
 
@@ -16,9 +16,9 @@ equal to `b`.
 
 As a consequence, all buckets that have a boundary `b1` with `b1 > b` will increase by `1` after observing `v`.
 
-A histogram also keeps track of the overall count of observed values, and the sum of all observed values.
+A histogram also keeps track of the overall count of observed values, their sum, and the smallest and largest observed values.
 
-By definition, the last bucket is always defined as `Double.MaxValue`, so that the count of observed values in the last bucket is always equal to the overall count of observed values within the histogram.
+`Boundaries.linear`, `Boundaries.exponential` and `Boundaries.fromChunk` keep only the boundaries greater than 0 and add `Double.MaxValue` as the last one, so the count of the last bucket always equals the overall count of observed values. A `Boundaries(values)` built by hand keeps its values as they are; a value above its highest boundary is counted in the overall count but in no bucket.
 
 The mental model for histogram is inspired from [Prometheus](https://prometheus.io/docs/concepts/metric_types/#histogram).
 
@@ -62,7 +62,7 @@ Thus, histograms are the best choice in these situations:
 
 ### Histogram With Linear Buckets
 
-Create a histogram with 12 buckets: `0..100` in steps of `10` and `Double.MaxValue`. It can be applied to effects yielding a `Double`:
+Create a histogram with 11 buckets whose upper boundaries are `10, 20, …, 100` and `Double.MaxValue`. `Boundaries.linear(0, 10, 11)` produces `0, 10, …, 100`, and the boundary `0` is dropped because only boundaries greater than 0 are kept. It can be applied to effects yielding a `Double`:
 
 ```scala mdoc:silent:nest
 import zio._
@@ -83,7 +83,7 @@ Random.nextDoubleBetween(0.0d, 120.0d) @@ histogram
 
 ### Timer Metric
 
-Here is an example of adding timer metric to track workflow durations:
+To record how long a workflow takes, we apply `Metric#trackDuration` of a timer to it. It records the duration of each successful run; a failed run is not recorded:
 
 ```scala mdoc:compile-only
 import zio._
@@ -110,11 +110,11 @@ object Example extends ZIOAppDefault {
 
   val run = ((workflow <* randomDelay) @@ timer.trackDuration).repeatN(99)
 }
-``` 
+```
 
 If we add prometheus layer, we expose the metrics which is something like this:
 
-```csv
+```text
 # TYPE timer histogram
 # HELP timer
 timer_bucket{time_unit="millis",le="1.0",} 6.0 1686581577320
@@ -132,7 +132,7 @@ timer_bucket{time_unit="millis",le="+Inf",} 100.0 1686581577320
 timer_sum{time_unit="millis",} 603.0 1686581577320
 timer_count{time_unit="millis",} 100.0 1686581577320
 timer_min{time_unit="millis",} 1.0 1686581577320
-timer_max{time_unit="millis",} 66.0 1686581577320⏎
+timer_max{time_unit="millis",} 66.0 1686581577320
 ```
 
 This Prometheus result represents a histogram metric called "timer" with a time unit of milliseconds. The histogram provides information about the distribution of workflow durations.
