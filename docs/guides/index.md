@@ -31,6 +31,7 @@ The following guides have been written to help you get started with ZIO with min
 10. [How to Produce/Consume Data To/From Kafka Topics?](/zio-kafka/tutorial)
 11. [How to Debug a ZIO Application?](tutorials/debug-a-zio-application.md)
 12. [How to Hot-Swap Services with Reloadable?](tutorials/reloadable-services.md)
+13. [How to Build a Concurrent Job Processor with Fibers, Queue and Ref?](tutorials/build-a-concurrent-job-processor.md)
 
 ## Integration Guides
 
