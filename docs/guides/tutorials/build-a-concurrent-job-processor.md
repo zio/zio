@@ -43,7 +43,7 @@ We recommend reading from top to bottom. Each section builds on the one before.
 
 A job processor has three roles. _Producers_ create jobs. _Workers_ do them. Between the two sits a _queue_, a waiting line that lets producers and workers run at different speeds without knowing about each other.
 
-In ZIO each worker is a fiber, and the queue is a `Queue`. Fibers are cheap, so a worker needs no thread of its own. A fiber that waits for a job does not block a thread; it is simply suspended until a job arrives.
+In ZIO each worker is a fiber, and the queue is a `Queue`. Fibers are cheap, so a worker needs no thread of its own. A fiber that waits for a job does not block a thread; it is suspended until a job arrives.
 
 ## Setup
 
@@ -408,7 +408,7 @@ offer after shutdown was interrupted: true
 With the abrupt workers, jobs 3 and 4 were running at the shutdown and were lost. With the careful workers, the same two jobs ran to the end, and only then did the workers stop. In both cases jobs 5 and 6 never left the queue. The order of the lines that belong to the two workers can differ from run to run.
 
 :::caution
-`ZIO#fork` gives the new fiber the interruptibility of the place where it was forked. A worker forked from inside `ZIO.acquireRelease`'s acquire step or any other uninterruptible region cannot be interrupted at all, not even while it waits in `take`, because `restore` returns to the region it was called in. Fork workers from an interruptible region, as the program above does. The [reference page](../../reference/interruption/interruptible-regions.md#interruptibility-is-inherited-by-forked-fibers) has the details.
+`ZIO#fork` gives the new fiber the interruptibility of the place where it was forked. A worker forked from the acquire step of `ZIO.acquireRelease`, or from any other uninterruptible region, cannot be interrupted at all, not even while it waits in `take`, because `restore` returns to the region it was called in. Fork workers from an interruptible region, as the program above does. The [reference page](../../reference/interruption/interruptible-regions.md#interruptibility-is-inherited-by-forked-fibers) has the details.
 :::
 
 Jobs that are still in the queue at shutdown are not processed. A processor that must not lose them would first stop its producers, wait for the queue to empty, and only then shut down. We keep to the simple version here.
