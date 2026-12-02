@@ -215,7 +215,7 @@ The [`TestAspect.diagnose`](../aspects/debugging-and-diagnostics.md#diagnostics)
 
 ## Layers and Other Constructors
 
-The `testEnvironment` layer builds a `TestClock` and installs it as the default `Clock` service. To build one on its own, we can use the following layers, which all need the `Live` and `Annotations` services:
+The `testEnvironment` layer builds a `TestClock` and installs it as the default `Clock` service. To build one on its own, we can use the following layers. `TestClock.default` and `TestClock.live(data)` need the `Live` and `Annotations` services, and `TestClock.any` needs only a `TestClock`:
 
 - `TestClock.default` starts the clock at the epoch (`1970-01-01T00:00:00Z`) in the `UTC` time zone, with no pending sleeps.
 - `TestClock.live(data)` starts from a `TestClock.Data(instant, sleeps, timeZone)` of our choice.

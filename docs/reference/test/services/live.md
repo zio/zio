@@ -3,7 +3,7 @@ id: live
 title: "Live"
 ---
 
-The `Live` trait provides access to the _live_ environment from within the test environment for effects such as printing test results to the console or timing out tests where it is necessary to access the real environment. The live environment consists of the live `Clock`, `Console`, `System` and `Random` services; the other default services, such as the loggers, are kept as they are. The `Live` trait has one method, `provide`, which runs an effect with these four live services in place of the test services.
+The `Live` trait provides access to the _live_ environment from within the test environment for effects such as printing test results to the console or timing out tests where it is necessary to access the real environment. The live environment consists of the live `Clock`, `Console`, `System` and `Random` services; the other default services, such as the `ConfigProvider`, are kept as they are. The `Live` trait has one method, `provide`, which runs an effect with these four live services in place of the test services.
 
 ## Providing Live Environment 
 

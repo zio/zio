@@ -106,9 +106,8 @@ import zio._
 import zio.test._
 
 for {
-  random <- testRandom
-  seed   <- random.getSeed
-  _      <- testConsoleWith(_.clearOutputErr)
-} yield seed
+  _ <- TestConsole.output
+  _ <- testConsoleWith(_.clearOutputErr)
+} yield ()
 ```
 

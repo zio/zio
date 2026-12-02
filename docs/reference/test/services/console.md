@@ -150,7 +150,7 @@ The `print`, `printError` and `printLineError` calls are not part of the report;
 
 ## Layers
 
-The `testEnvironment` layer builds a `TestConsole` that starts with empty buffers in debug mode and installs it as the default `Console` service. To build one on its own, we can use these layers, which need the `Live` and `Annotations` services:
+The `testEnvironment` layer builds a `TestConsole` that starts with empty buffers in debug mode and installs it as the default `Console` service. To build one on its own, we can use these layers. `TestConsole.debug`, `TestConsole.silent` and `TestConsole.make` need the `Live` and `Annotations` services, and `TestConsole.any` needs only a `TestConsole`:
 
 - `TestConsole.debug` starts with empty buffers and also writes the output to the live console.
 - `TestConsole.silent` starts with empty buffers and writes the output only to the buffers.
