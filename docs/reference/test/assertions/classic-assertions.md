@@ -225,6 +225,8 @@ test("The sum of the lengths of both inputs must equal the length of the output"
 
 The syntax of assertion in the above code, is `assert(expression)(assertion)`. The first section is an expression of type `A` which is _result_ of our computation and the second one is the expected assertion of type `Assertion[A]`.
 
+The expression is evaluated inside the check, so an exception that it throws does not escape the test: the `Assertion.throws` assertion can check for it, and any other assertion fails with the exception in its report.
+
 ### Example 2: Field-level Assertion
 
 There is also an easy way to test an object's data for certain assertions with `hasField` which accepts besides a name, a mapping function from object to its tested property, and `Assertion` object which will validate this property. Here our test checks if a person has at least 18 years and is not from the USA.

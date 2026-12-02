@@ -183,6 +183,58 @@ import zio.test._
 assertTrue(1 + 1 == 3) ?? "1 + 1 should be equal to 2"
 ```
 
+The `label` method does the same as `??`, so `assertTrue(1 + 1 == 3).label("1 + 1 should be equal to 2")` is equivalent. The label becomes part of the failure report, and it does not change whether the result succeeds. A `TestResult` also has the `isSuccess` and `isFailure` methods, which return a `Boolean`.
+
+### Combining Several Results
+
+To combine more than two results, we can use `TestResult.allSuccesses`, which succeeds when all of the results succeed, and `TestResult.anySuccesses`, which succeeds when at least one succeeds. Both accept either several `TestResult` arguments or an `Iterable` of them. For an empty `Iterable`, `allSuccesses` succeeds and `anySuccesses` fails:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("all of them") {
+  TestResult.allSuccesses(
+    assertTrue(1 + 1 == 2),
+    assertTrue("a" + "b" == "ab"),
+    assertTrue(2 * 2 == 4)
+  )
+}
+
+test("at least one of them") {
+  TestResult.anySuccesses(
+    assertTrue(1 + 1 == 3),
+    assertTrue(2 * 2 == 4)
+  )
+}
+```
+
+When the test body is an effect, we can combine two effects that produce a `TestResult` with the `&&` and `||` operators of `ZIO`. They run the first effect, then the second one, and combine the two results with the logical operator:
+
+```scala mdoc:compile-only
+import zio.{UIO, ZIO}
+import zio.test._
+
+test("both checks hold") {
+  val first: UIO[TestResult]  = ZIO.succeed(assertTrue(1 + 1 == 2))
+  val second: UIO[TestResult] = ZIO.succeed(assertTrue("a" + "b" == "ab"))
+  first && second
+}
+```
+
+A `TestResult` can also be used as a step of a for-comprehension over `ZIO`, because `TestResult.liftTestResultToZIO` converts it to an effect. A successful result lets the for-comprehension go on. A failing result stops the effect: the test reports it as an assertion failure, and the later steps do not run:
+
+```scala mdoc:compile-only
+import zio.ZIO
+import zio.test._
+
+test("results as steps") {
+  for {
+    n <- ZIO.succeed(4)
+    _ <- assertTrue(n > 0) // the test stops here when this fails
+  } yield assertTrue(n % 2 == 0) && assertTrue(n < 10)
+}
+```
+
 ## Asserting Nested Values
 
 There are several operators designed specifically for use within the `assertTrue` macro, enhancing the ease and readability of assertions. These operators, intended exclusively for the `assertTrue` macro, leverage the `TestLens[A]` type, a marker type that lets us write extension methods which look into a value of type `A`.
@@ -256,6 +308,24 @@ test("TestLens#anything") {
 }
 ```
 
+### Testing Try Values
+
+There are two operators for testing `scala.util.Try` values. `TestLens#success` peeks into the `Success` value, and `TestLens#failure` peeks into the `Throwable` of a `Failure`. Each one fails the assertion if the `Try` is the other case:
+
+```scala mdoc:compile-only
+import scala.util.{Failure, Success, Try}
+import zio.test._
+
+test("Try lenses") {
+  val ok: Try[Int]  = Success(42)
+  val bad: Try[Int] = Failure(new RuntimeException("Boom!"))
+  assertTrue(
+    ok.is(_.success) == 42,
+    bad.is(_.failure).getMessage == "Boom!"
+  )
+}
+```
+
 ### Testing Exit Values
 
 1. **`TestLens#success`** - This operator transforms the [`Exit`](../../core/exit.md) value to its success type `A` if it is a `Exit.Success`, otherwise it will fail. So this can be used for asserting the success value of the `Exit`:
@@ -321,6 +391,45 @@ test("TestLens#interrupted") {
 }
 ```
 
+### Testing Cause Values
+
+A [`Cause`](../../core/cause.md) has three lenses. `TestLens#failure` gives the error of the first `Fail`, `TestLens#die` gives the `Throwable` of the first `Die`, and `TestLens#interrupted` succeeds with `true` if the cause contains an interruption. As with the lenses of `Exit`, the assertion fails when the cause holds no such case:
+
+```scala mdoc:compile-only
+import zio.{Cause, FiberId}
+import zio.test._
+
+test("Cause lenses") {
+  val failure: Cause[String]     = Cause.fail("Boom!")
+  val defect: Cause[String]      = Cause.die(new RuntimeException("Oops"))
+  val interrupted: Cause[String] = Cause.interrupt(FiberId.None)
+  assertTrue(
+    failure.is(_.failure) == "Boom!",
+    defect.is(_.die).getMessage == "Oops",
+    interrupted.is(_.interrupted)
+  )
+}
+```
+
+### Testing Subtypes
+
+`TestLens#subtype` transforms a value to the given subtype if it is an instance of it, and fails the assertion otherwise. It works for a value of any type, for example a case of a sealed trait:
+
+```scala mdoc:compile-only
+import zio.test._
+
+sealed trait CustomError
+case class Explosion(blastRadius: Int) extends CustomError
+case class Melting(degrees: Double)    extends CustomError
+
+test("TestLens#subtype") {
+  val error: CustomError = Melting(100)
+  assertTrue(error.is(_.subtype[Melting]).degrees > 10)
+}
+```
+
+The `TestLens#anything` operator also works on a value of any type. It returns `true` as long as the steps before it succeeded, so `value.is(_.right.some.anything)` asserts that the value is a `Right` that holds a `Some`.
+
 ## Deeply Nested Values
 
 Sometimes we need to test values with more than one level of nesting. There is no difference in the way we test nested values:
@@ -366,6 +475,24 @@ suite("custom assertions")(
 ```
 
 In the above example, we define a custom assertion for the `Book` sealed trait. The custom assertion `subject` is defined to extract the `subject` from the `Textbook` case class. So then we can assert the `subject` of the `Textbook` case class.
+
+## How the Arguments Are Evaluated
+
+`assertTrue` checks every expression it receives, including the ones after a `false` expression. In the following test, both `check` calls run, and the test fails because of the first one:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("every expression is evaluated") {
+  def check(name: String, ok: Boolean): Boolean = {
+    println(s"evaluated $name")
+    ok
+  }
+  assertTrue(check("first", false), check("second", true))
+}
+```
+
+The output shows `evaluated first` and then `evaluated second`, before the report of the failed assertion. If an expression throws an exception, the exception does not escape the test: `assertTrue` turns it into a failed result, which reports the exception. For example, `assertTrue(1 / zero == 1)`, where `zero` is `0`, fails with a `java.lang.ArithmeticException: / by zero`.
 
 ## More Examples
 
