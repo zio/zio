@@ -67,7 +67,7 @@ Unlike `catchAll`, `catchSome` cannot reduce or eliminate the error type, althou
 
 ## Fallback
 
-You can try one effect or if it fails, try another effect with the `orElse` combinator:
+You can try one effect or if it fails, try another effect with the `ZIO#orElse` combinator. The fallback runs when the first effect fails with an error of its error type; it does not run when the first effect dies with a defect (see [Failures and Defects](#failures-and-defects) below):
 
 ```scala mdoc:silent
 val primaryOrBackupData: ZIO[Any, IOException, Array[Byte]] = 
@@ -100,7 +100,7 @@ val primaryOrSecondaryData: ZIO[Any, IOException, Array[Byte]] =
     data => ZIO.succeed(data))          // Success handler
 ```
 
-The `foldZIO` method is almost the most powerful error recovery method in ZIO, with only `foldCauseZIO` being more powerful. Most other operators, such as `either` or `orElse`, are implemented in terms of these powerful methods.
+The `foldZIO` method is almost the most powerful error recovery method in ZIO, with only `foldCauseZIO` being more powerful, because it also sees defects and interruption. Many other operators are built on these two methods: `ZIO#either`, for example, is `foldZIO` with handlers that put the error in a `Left` and the value in a `Right`.
 
 In the following additional example, `foldZIO` is used to handle both the failure and the success of the `readUrls` method:
 
@@ -127,7 +127,7 @@ val urls: ZIO[Any, Nothing, Content] =
 
 In order to deal with transient errors, which are the norm when interacting with external cloud systems, ZIO provides very powerful retry mechanisms.
 
-One of these mechanisms is the `ZIO#retry` method, which takes a `Schedule`, and returns a new effect that will retry the original effect if it fails, according to the specified schedule:
+One of these mechanisms is the `ZIO#retry` method, which takes a `Schedule`, and returns a new effect that will retry the original effect if it fails, according to the specified schedule. `Schedule.recurs(5)` allows five retries, so the original effect runs at most six times; if the last attempt also fails, the retried effect fails with that error:
 
 ```scala mdoc:silent
 val retriedOpenFile: ZIO[Any, IOException, Array[Byte]] = 
@@ -135,7 +135,7 @@ val retriedOpenFile: ZIO[Any, IOException, Array[Byte]] =
       .retry(Schedule.recurs(5))
 ```
 
-The next most powerful function is `ZIO#retryOrElse`, which allows specification of a fallback to use if the effect does not succeed with the specified policy:
+The next most powerful function is `ZIO#retryOrElse`, which allows specification of a fallback to use if the effect does not succeed with the specified policy. The fallback receives the last error and the last output of the schedule, which for `Schedule.recurs` is the number of retries so far:
 
 ```scala mdoc:silent
 val retryOrElseOpenFile: ZIO[Any, IOException, Array[Byte]] = 
@@ -144,6 +144,22 @@ val retryOrElseOpenFile: ZIO[Any, IOException, Array[Byte]] =
 ```
 
 For more information on how to build schedules, see the documentation on [Schedule](../reference/schedule.md).
+
+## Failures and Defects
+
+ZIO separates two kinds of errors. A _failure_ is an expected error, such as a missing file or a refused connection: it has the type `E` of `ZIO[R, E, A]`, and the operators on this page handle it. A _defect_ is an unexpected error that the code does not plan to recover from, such as a bug that throws an exception inside `ZIO.succeed`: it does not appear in the type `E`, and `catchAll`, `orElse`, `either`, `fold` and `retry` do not see it.
+
+`ZIO.die` creates an effect that dies with a defect, and `ZIO#orDie` turns the failures of an effect whose error type is a `Throwable` into defects, which removes them from the error type:
+
+```scala mdoc:silent
+val boom: UIO[Nothing] =
+  ZIO.die(new IllegalStateException("unreachable state"))
+
+val primaryOrDie: UIO[Array[Byte]] =
+  openFile("primary.data").orDie
+```
+
+Use `ZIO#orDie` when a failure means the program cannot continue in any useful way, for example a missing configuration file at startup. `ZIO#catchAllCause` and `ZIO#foldCauseZIO` see both failures and defects, through the [`Cause`](../reference/core/cause.md) data type.
 
 For the full error model (failures, defects, fatal errors, and `Cause`), see [Error Management](../reference/error-management/index.md).
 
