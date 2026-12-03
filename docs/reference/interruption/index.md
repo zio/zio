@@ -17,6 +17,8 @@ keywords:
   - "Cause"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 While developing concurrent applications, there are several cases that we need to _interrupt_ the execution of other fibers, for example:
 
 1. A parent [Fiber](../fiber/index.md) might start some child fibers to perform a task, and later the parent might decide that it doesn't need the result of some or all of the child fibers.
@@ -52,6 +54,16 @@ The rest of this documentation builds on five invariants. If you only remember o
 - **Finalizers always run, and they run uninterruptibly.** `ZIO#ensuring`, `ZIO#onExit`, `ZIO#onInterrupt` and `ZIO.acquireReleaseWith` cannot themselves be interrupted away — see [Interruption, Finalizers, and Resource Safety](interruption-and-finalizers.md).
 - **Interruption is not a typed error.** `ZIO#catchAll` never sees it. When a fiber is interrupted from outside while it is interruptible, error handlers such as `ZIO#catchAllCause`, `ZIO#foldCauseZIO` and `ZIO#sandbox` do not run either; only finalizers run, and the caller reads the interruption from the fiber's `Exit` — see [Interruption Is Not a Typed Error](interruption-and-finalizers.md#interruption-is-not-a-typed-error).
 - **`Fiber#interrupt` does not return until the target has finished running all of its finalizers.** That is what makes interruption safe, and it is also why an interrupt can appear to hang — see [Interrupting Fibers](triggering-interruption.md).
+
+<ThemedImage
+  alt="Two lanes, the caller fiber on the left and the target fiber on the right. The caller's fiber.interrupt sends the signal to the target and waits. The target signals its children at once, stops before its next step, then runs its finalizers and waits for its children. Then the target's Exit goes back to the caller, and interrupt returns it."
+  sources={{
+    light: '/img/fiber-interruption-light.svg',
+    dark: '/img/fiber-interruption-dark.svg',
+  }}
+/>
+
+`Fiber#interrupt` signals the target, then waits until the target has stopped, run its finalizers and seen its children end.
 
 ## When Does a Fiber Get Interrupted?
 
