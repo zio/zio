@@ -8,7 +8,10 @@ final case class PriceList(prices: Map[String, Int]) {
 
 object PriceList {
 
-  /** Loading the price list is the slow, expensive step of starting the application. */
+  /**
+   * Loading the price list is the slow, expensive step of starting the
+   * application.
+   */
   val layer: ZLayer[Any, Nothing, PriceList] =
     ZLayer.scoped {
       ZIO.acquireRelease(

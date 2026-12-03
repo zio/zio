@@ -3,7 +3,7 @@ package migratefromfuture.future
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Turning Callback APIs into Effects
  *

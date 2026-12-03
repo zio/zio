@@ -2,7 +2,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Typing Your Error Channel
  *
@@ -13,8 +13,8 @@ import cats.effect.{IO, IOApp}
 object Step3ErrorHandling extends IOApp.Simple {
 
   sealed abstract class AppError(msg: String) extends RuntimeException(msg)
-  case class DbError(msg: String)      extends AppError(msg)
-  case class TimeoutError(msg: String) extends AppError(msg)
+  case class DbError(msg: String)             extends AppError(msg)
+  case class TimeoutError(msg: String)        extends AppError(msg)
 
   val failedQuery: IO[String] =
     IO.raiseError(DbError("connection refused"))
@@ -28,7 +28,7 @@ object Step3ErrorHandling extends IOApp.Simple {
   val typed: IO[String] =
     rawQuery.adaptError {
       case e: RuntimeException => TimeoutError(e.getMessage)
-      case other                => DbError(other.getMessage)
+      case other               => DbError(other.getMessage)
     }
 
   val inspected: IO[Either[Throwable, String]] = typed.attempt

@@ -2,7 +2,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Replacing the Application Entry Point
  *

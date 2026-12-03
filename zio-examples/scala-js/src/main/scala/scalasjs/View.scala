@@ -10,10 +10,10 @@ object View:
     s"$activeCount $noun left"
 
   def renderTodoItem(
-      todo: Todo,
-      onToggle: String => Unit,
-      onDestroy: String => Unit,
-      onCommitEdit: (String, String) => Unit
+    todo: Todo,
+    onToggle: String => Unit,
+    onDestroy: String => Unit,
+    onCommitEdit: (String, String) => Unit
   ): html.LI =
     val li = dom.document.createElement("li").asInstanceOf[html.LI]
     li.className = if todo.completed then "completed" else ""

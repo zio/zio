@@ -4,7 +4,7 @@ import zio._
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Wrapping Existing Future Calls
  *
@@ -30,11 +30,11 @@ object Step1WrapAtEdges extends ZIOAppDefault {
 
   def run: Task[Unit] =
     for {
-      user     <- findUser(1)
-      _        <- Console.printLine(s"Hello, ${user.name}")
+      user <- findUser(1)
+      _    <- Console.printLine(s"Hello, ${user.name}")
       fallback <- findUser(2).map(_.name).catchSome { case e: NoSuchElementException =>
                     ZIO.succeed(s"fallback (${e.getMessage})")
                   }
-      _        <- Console.printLine(fallback)
+      _ <- Console.printLine(fallback)
     } yield ()
 }
