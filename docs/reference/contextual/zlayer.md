@@ -11,6 +11,8 @@ keywords:
   - "ZLayer Combinators"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `ZLayer[-RIn, +E, +ROut]` describes a layer of an application: every layer in an application requires some services as input `RIn` and produces some services as the output `ROut`.
 
 We can think of a layer as mental model of an asynchronous function from `RIn` to the `Either[E, ROut]`:
@@ -413,6 +415,16 @@ val shards: ZLayer[Any, Nothing, List[Shard]] =
 ## Composing Layers
 
 Layers combine in two directions. `ZLayer#++` (alias `ZLayer#and`) combines two layers horizontally: it builds both in parallel, and the result has the inputs and outputs of both. `ZLayer#>>>` (alias `ZLayer#to`) combines them vertically: it feeds the outputs of the first layer into the second, so the second is built after the first and its resources are released before the first one's. `ZLayer#>+>` (alias `ZLayer#andTo`) does the same and also keeps the outputs of the first layer. [Manual Layer Construction](../di/manual-layer-construction.md) shows these operators at work, and [Automatic Layer Construction](../di/automatic-layer-construction.md) shows how `ZIO#provide` and `ZLayer.make` wire layers for us.
+
+<ThemedImage
+  alt="A stack of layers: Spoon.live at the bottom, built once and shared; Chocolate.live and Flour.live side by side on it; Cake.live on top of them; myApp on top. Build goes from the bottom to the top, then myApp runs, then release goes from the top to the bottom."
+  sources={{
+    light: '/img/zlayer-lifecycle-light.svg',
+    dark: '/img/zlayer-lifecycle-dark.svg',
+  }}
+/>
+
+`ZIO#provide` builds the layers of the [Cake example](../di/automatic-layer-construction.md) from the bottom up, runs `myApp`, then releases them from the top down.
 
 A few more operators control how two layers are combined:
 
