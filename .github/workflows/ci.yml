@@ -21,9 +21,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Decides whether a pull request changes anything besides the documentation. The Scala jobs below run only when it
-  # does; build-website always runs. Push and release events always run everything. A file outside the allow-list
-  # (docs/, website/, *.md) counts as code, so an unknown path errs on the side of running the full CI.
+  # Decides what a pull request changes. "code" is true when it changes anything besides the documentation and the
+  # companion examples: the Scala jobs below run only then. "examples" is true when it changes zio-examples/: only lint
+  # reads those files, so lint runs for them alone. build-website always runs. Push and release events always run
+  # everything. A file outside the allow-list (docs/, website/, zio-examples/, *.md) counts as code, so an unknown path
+  # errs on the side of running the full CI.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -32,6 +34,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      examples: ${{ steps.filter.outputs.examples }}
     steps:
       - name: Detect changes outside the documentation
         id: filter
@@ -44,21 +47,25 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "examples=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
           count=$(printf '%s\n' "$files" | grep -c . || true)
-          other=$(printf '%s\n' "$files" | grep -Ev '^(docs/|website/)|\.md$' || true)
+          other=$(printf '%s\n' "$files" | grep -Ev '^(docs/|website/|zio-examples/)|\.md$' || true)
+          examples_count=$(printf '%s\n' "$files" | grep -c '^zio-examples/' || true)
           # The files API lists at most 3000 files: a PR that large runs everything.
           if [ -n "$other" ] || [ "$count" -eq 0 ] || [ "$count" -ge 3000 ]; then code=true; else code=false; fi
-          echo "Changed files: $count; outside docs/, website/ and *.md: $(printf '%s' "$other" | grep -c . || true)"
+          if [ "$examples_count" -gt 0 ]; then examples=true; else examples=false; fi
+          echo "Changed files: $count; outside docs/, website/, zio-examples/ and *.md: $(printf '%s' "$other" | grep -c . || true); under zio-examples/: $examples_count"
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "examples=$examples" >> "$GITHUB_OUTPUT"
 
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
+    if: ${{ needs.changes.outputs.code == 'true' || needs.changes.outputs.examples == 'true' }}
     steps:
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
@@ -341,8 +348,9 @@ jobs:
     steps:
       - uses: re-actors/alls-green@release/v1
         with:
-          # A docs-only PR skips the Scala jobs on purpose; any other run needs every job to succeed.
-          allowed-skips: ${{ needs.changes.outputs.code == 'false' && 'lint, publishLocal, test, testJvms, testPlatforms' || '' }}
+          # A docs-only PR skips the Scala jobs on purpose; any other run needs every job to succeed. lint may skip only
+          # when the PR changes neither code nor zio-examples/. A PR that changes zio-examples/ only still runs lint.
+          allowed-skips: ${{ (needs.changes.outputs.code == 'false' && needs.changes.outputs.examples == 'false' && 'lint, publishLocal, test, testJvms, testPlatforms') || (needs.changes.outputs.code == 'false' && 'publishLocal, test, testJvms, testPlatforms') || '' }}
           jobs: ${{ toJSON(needs) }}
 
   publish:
