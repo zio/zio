@@ -178,7 +178,7 @@ object ZPool {
       } yield pool
     }
 
-  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any]) {
+  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any], allocatedBy: FiberId.Runtime) {
     def isFailure: Boolean = result.isFailure
 
     def forEach[R, E2](f: A => ZIO[R, E2, Any]): ZIO[R, E2, Any] =
@@ -205,7 +205,8 @@ object ZPool {
       for {
         scope     <- Scope.make
         exit      <- scope.extend(restore(creator)).exit
-        attempted <- ZIO.succeed(Attempted(exit, scope.close(exit)))
+        fiberId   <- ZIO.fiberId
+        attempted <- ZIO.succeed(Attempted(exit, scope.close(exit), fiberId))
         _         <- attempted.forEach(a => allocated.update(_ + a))
         _         <- items.offer(attempted)
         _         <- track(attempted.result)
@@ -237,13 +238,21 @@ object ZPool {
                             if (set.contains(item)) Exit.succeed(attempted)
                             else finalizeInvalid(attempted) *> acquire
                           }
-                        case _ =>
+                        case Exit.Failure(cause) =>
                           state.modify { case State(size, free) =>
                             if (size <= range.start)
                               attempted.finalizer *> allocate -> State(size, free + 1)
                             else
                               attempted.finalizer -> State(size - 1, free)
-                          }.flatten *> Exit.succeed(attempted)
+                          }.flatten.flatMap { _ =>
+                            if (cause.isInterruptedOnly)
+                              ZIO.descriptorWith { descriptor =>
+                                if (attempted.allocatedBy != descriptor.id && descriptor.interrupters.isEmpty) acquire
+                                else Exit.succeed(attempted)
+                              }
+                            else
+                              Exit.succeed(attempted)
+                          }
                       }
                     },
                     State(size, free - 1)
