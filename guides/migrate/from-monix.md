@@ -967,7 +967,7 @@ package migratefrommonix
 import zio._
 import zio.stream._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Complete example combining all migration patterns:
  *   1. ZIOAppDefault entry point
@@ -988,7 +988,7 @@ case class Connection(id: Int) {
   def close: UIO[Unit]                 = ZIO.succeed(println(s"[cleanup] Closing connection $id"))
 }
 
-sealed trait MigrateError extends Throwable { def msg: String }
+sealed trait MigrateError            extends Throwable { def msg: String }
 case class DbError(msg: String)      extends MigrateError
 case class TimeoutError(msg: String) extends MigrateError
 
@@ -1008,13 +1008,13 @@ object CompleteExample extends ZIOAppDefault {
   ): Task[Unit] =
     ZIO.scoped {
       for {
-        conn   <- makeConnection(id)
+        conn <- makeConnection(id)
         result <- conn
                     .query("SELECT 1")
                     .mapError(e => DbError(e.getMessage))
-        n      <- counter.updateAndGet(_ + 1)
-        _      <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
-        _      <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
+        n <- counter.updateAndGet(_ + 1)
+        _ <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
+        _ <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
       } yield ()
     }
 
@@ -1031,12 +1031,12 @@ object CompleteExample extends ZIOAppDefault {
 
       // raceEither replaces Task.race — returns Either[A, B]
       result <- done.await.raceEither(ZIO.sleep(5.seconds).as("timeout"))
-      msg    <- result match {
-                  case Left(doneMsg) => ZIO.succeed(doneMsg)
-                  case Right(_) =>
-                    fiber1.interrupt *> fiber2.interrupt *>
-                      ZIO.fail(TimeoutError("workers timed out"))
-                }
+      msg <- result match {
+               case Left(doneMsg) => ZIO.succeed(doneMsg)
+               case Right(_) =>
+                 fiber1.interrupt *> fiber2.interrupt *>
+                   ZIO.fail(TimeoutError("workers timed out"))
+             }
 
       _ <- ZIO.succeed(println(s"[main] $msg"))
       _ <- fiber1.join
@@ -1057,7 +1057,7 @@ object CompleteExample extends ZIOAppDefault {
                   .map(_ * 3)
                   .take(4)
                   .runCollect
-      _      <- ZIO.succeed(println(s"[main] stream: ${stream.toList}"))
+      _ <- ZIO.succeed(println(s"[main] stream: ${stream.toList}"))
 
       // Hub — replace ConcurrentChannel
       _ <- ZIO.scoped {
@@ -1093,7 +1093,7 @@ package migratefrommonix.monix
 import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Replacing the Application Entry Point
  *
@@ -1121,7 +1121,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Replacing the Application Entry Point
  *
@@ -1157,7 +1157,7 @@ import monix.eval.{Coeval, Task, TaskApp}
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Translating Effect Constructors + Coeval
  *
@@ -1204,7 +1204,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Translating Effect Constructors + Coeval
  *
@@ -1258,7 +1258,7 @@ package migratefrommonix.monix
 import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Mapping the Error Channel
  *
@@ -1266,7 +1266,7 @@ import monix.eval.{Task, TaskApp}
  */
 object Step3ErrorHandling extends TaskApp {
   sealed abstract class AppError(msg: String) extends RuntimeException(msg)
-  case class DbError(msg: String) extends AppError(msg)
+  case class DbError(msg: String)             extends AppError(msg)
 
   val failedQuery: Task[String] =
     Task.raiseError(new RuntimeException("connection refused"))
@@ -1284,8 +1284,8 @@ object Step3ErrorHandling extends TaskApp {
 
       // onErrorRestart — retry N times
       r4 <- Task
-               .eval({ var n = 0; n += 1; if (n < 2) throw new RuntimeException("retry") else "ok" })
-               .onErrorRestart(3)
+              .eval({ var n = 0; n += 1; if (n < 2) throw new RuntimeException("retry") else "ok" })
+              .onErrorRestart(3)
 
       _ <- Task.eval(println(s"r1=$r1 r2=$r2 r3=$r3 r4=$r4"))
     } yield ExitCode.Success
@@ -1305,14 +1305,14 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Mapping the Error Channel
  *
  * sbt "migrate-from-monix/runMain migratefrommonix.Step3ErrorHandling"
  */
 object Step3ErrorHandling extends ZIOAppDefault {
-  sealed trait AppError extends Throwable { def msg: String }
+  sealed trait AppError                extends Throwable { def msg: String }
   case class DbError(msg: String)      extends AppError
   case class TimeoutError(msg: String) extends AppError
 
@@ -1332,20 +1332,19 @@ object Step3ErrorHandling extends ZIOAppDefault {
 
       // mapError — unique to ZIO, narrows Throwable to domain type
       raw = ZIO.attempt(throw new RuntimeException("timeout"))
-      r4 <- raw
-               .mapError {
-                 case e: RuntimeException => TimeoutError(e.getMessage)
-                 case other               => DbError(other.getMessage)
-               }
-               .fold(e => s"typed error: ${e.msg}", a => s"ok: $a")
+      r4 <- raw.mapError {
+              case e: RuntimeException => TimeoutError(e.getMessage)
+              case other               => DbError(other.getMessage)
+            }
+              .fold(e => s"typed error: ${e.msg}", a => s"ok: $a")
 
       // retryN — replace onErrorRestart
       attempts = new java.util.concurrent.atomic.AtomicInteger(0)
       r5 <- ZIO
-               .attempt({
-                 val n = attempts.incrementAndGet(); if (n < 3) throw new RuntimeException("retry") else "ok"
-               })
-               .retryN(3)
+              .attempt({
+                val n = attempts.incrementAndGet(); if (n < 3) throw new RuntimeException("retry") else "ok"
+              })
+              .retryN(3)
 
       _ <- ZIO.succeed(println(s"r1=$r1 r2=$r2 r3=$r3 r4=$r4 r5=$r5"))
     } yield ()
@@ -1371,7 +1370,7 @@ package migratefrommonix.monix
 import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Managing Resource Lifecycles
  *
@@ -1416,7 +1415,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Managing Resource Lifecycles
  *
@@ -1479,7 +1478,7 @@ import monix.eval.{Task, TaskApp}
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Concurrency and Fibers
  *
@@ -1519,7 +1518,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Concurrency and Fibers
  *
@@ -1572,7 +1571,7 @@ import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp, TaskLocal}
 import monix.execution.atomic.Atomic
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Shared State (Atomic → Ref, TaskLocal → FiberRef)
  *
@@ -1611,7 +1610,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Shared State (Atomic → Ref, TaskLocal → FiberRef)
  *
@@ -1630,10 +1629,10 @@ object Step6SharedState extends ZIOAppDefault {
         // FiberRef — replace TaskLocal
         requestId <- FiberRef.make("unset")
         _         <- requestId.set("req-42")
-        child     <- requestId.get
-                       .flatMap(v => ZIO.succeed(println(s"FiberRef value: $v")))
-                       .fork
-        _         <- child.join
+        child <- requestId.get
+                   .flatMap(v => ZIO.succeed(println(s"FiberRef value: $v")))
+                   .fork
+        _ <- child.join
       } yield ()
     }
 }
@@ -1660,7 +1659,7 @@ import monix.catnap.{ConcurrentQueue, Semaphore}
 import monix.eval.{Task, TaskApp}
 import monix.execution.Scheduler
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Concurrent Data Structures
  *
@@ -1679,10 +1678,10 @@ object Step7ConcurrentDataStructures extends TaskApp {
       _  <- Task.eval(println(s"ConcurrentQueue(1) value: $n"))
 
       // ConcurrentQueue — multi-slot
-      q  <- ConcurrentQueue[Task].bounded[String](10)
-      _  <- q.offer("hello")
-      s  <- q.poll
-      _  <- Task.eval(println(s"Queue value: $s"))
+      q <- ConcurrentQueue[Task].bounded[String](10)
+      _ <- q.offer("hello")
+      s <- q.poll
+      _ <- Task.eval(println(s"Queue value: $s"))
 
       // Semaphore
       sem <- Semaphore[Task](2)
@@ -1706,7 +1705,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Concurrent Data Structures
  *
@@ -1722,10 +1721,10 @@ object Step7ConcurrentDataStructures extends ZIOAppDefault {
       _  <- ZIO.succeed(println(s"Queue(1) value: $n"))
 
       // Queue.bounded(n) — replace ConcurrentQueue
-      q  <- Queue.bounded[String](10)
-      _  <- q.offer("hello")
-      s  <- q.poll
-      _  <- ZIO.succeed(println(s"Queue value: $s"))
+      q <- Queue.bounded[String](10)
+      _ <- q.offer("hello")
+      s <- q.poll
+      _ <- ZIO.succeed(println(s"Queue value: $s"))
 
       // Semaphore — withPermit replaces acquire/release
       sem <- Semaphore.make(2)
@@ -1764,7 +1763,7 @@ import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 import monix.reactive.Observable
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Streaming — Observable to ZStream
  *
@@ -1812,7 +1811,7 @@ package migratefrommonix
 import zio._
 import zio.stream._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Streaming — Observable to ZStream
  *
@@ -1864,7 +1863,7 @@ package migratefrommonix.monix
 import monix.eval.Task
 import monix.execution.Scheduler.Implicits.global
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Running Effects Unsafely
  *
@@ -1897,7 +1896,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Running Effects Unsafely
  *
@@ -1952,7 +1951,7 @@ import monix.execution.schedulers.TestScheduler
 import scala.concurrent.duration._
 import scala.util.Success
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Testing — TestScheduler → TestClock
  *
@@ -1987,7 +1986,7 @@ import zio._
 import zio.test._
 import zio.test.Assertion._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Testing — TestScheduler → TestClock
  *

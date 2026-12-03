@@ -315,9 +315,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20189/0x00007d383b10c000@74b5148b
+//     eval = zio.Scope$$$Lambda$20314/0x000074c5a62ae098@e7ee96c
 //   ),
-//   successK = zio.ZIO$$$Lambda$20190/0x00007d383b10c2b8@6ab1335c
+//   successK = zio.ZIO$$$Lambda$20315/0x000074c5a62ae350@951a310
 // )
 ```
 
@@ -491,11 +491,11 @@ package threadlocalbridge
 
 import zio._
 
-/** Title: Understanding ThreadLocal in Async Code
-  * Description: This example demonstrates the problem with using Java ThreadLocal
-  * in asynchronous code and why ThreadLocalBridge is needed.
-  * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept1Example"
-  */
+/* Title: Understanding ThreadLocal in Async Code
+ * Description: This example demonstrates the problem with using Java ThreadLocal
+ * in asynchronous code and why ThreadLocalBridge is needed.
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept1Example"
+ */
 object Concept1Example extends ZIOAppDefault {
 
   // A simple Java ThreadLocal to store request context
@@ -507,21 +507,21 @@ object Concept1Example extends ZIOAppDefault {
   // Without ThreadLocalBridge, ThreadLocal values are lost across fiber boundaries
   val problemExample: ZIO[Any, Nothing, Unit] = for {
     _ <- ZIO.succeed {
-      requestIdThreadLocal.set("request-001")
-      println(s"Main fiber: request ID = ${requestIdThreadLocal.get()}")
-    }
+           requestIdThreadLocal.set("request-001")
+           println(s"Main fiber: request ID = ${requestIdThreadLocal.get()}")
+         }
 
     // When we fork a new fiber, ThreadLocal context is NOT inherited
     _ <- ZIO.succeed {
-      println(s"Forked fiber: request ID = ${requestIdThreadLocal.get()}")
-      // This will print "unset" instead of "request-001"
-    }.fork.flatMap(_.join)
+           println(s"Forked fiber: request ID = ${requestIdThreadLocal.get()}")
+           // This will print "unset" instead of "request-001"
+         }.fork.flatMap(_.join)
 
     // This remains set in the original fiber
     _ <- ZIO.succeed {
-      println(s"Back in main fiber: request ID = ${requestIdThreadLocal.get()}")
-      // This prints "request-001"
-    }
+           println(s"Back in main fiber: request ID = ${requestIdThreadLocal.get()}")
+           // This prints "request-001"
+         }
   } yield ()
 
   override def run: ZIO[Any, Any, Unit] = {
@@ -551,11 +551,11 @@ package threadlocalbridge
 
 import zio._
 
-/** Title: Creating and Using ThreadLocalBridge
-  * Description: This example shows how to use ThreadLocalBridge to safely manage
-  * ThreadLocal values across ZIO fiber boundaries.
-  * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept2Example"
-  */
+/* Title: Creating and Using ThreadLocalBridge
+ * Description: This example shows how to use ThreadLocalBridge to safely manage
+ * ThreadLocal values across ZIO fiber boundaries.
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept2Example"
+ */
 object Concept2Example extends ZIOAppDefault {
 
   // A Java ThreadLocal for storing user context
@@ -567,27 +567,28 @@ object Concept2Example extends ZIOAppDefault {
   val exampleWithBridge: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] = for {
     // Create a FiberRef linked to the ThreadLocal
     // The link function keeps ThreadLocal in sync with FiberRef changes
-    userContextRef <- ThreadLocalBridge.makeFiberRef("user-alice")(
-      value => userContextThreadLocal.set(value)
-    )
+    userContextRef <- ThreadLocalBridge.makeFiberRef("user-alice")(value => userContextThreadLocal.set(value))
 
     // Initial value is set
     _ <- ZIO.succeed(println(s"Main fiber: user = ${userContextThreadLocal.get()}"))
 
     // Use FiberRef.locally to temporarily change the value in a forked fiber
     // This maintains proper context inheritance
-    _ <- userContextRef.locally("user-bob") {
-      ZIO.succeed {
-        println(s"Forked fiber: user = ${userContextThreadLocal.get()}")
-        // This correctly shows "user-bob" thanks to FiberRef.locally
-      }
-    }.fork.flatMap(_.join)
+    _ <- userContextRef
+           .locally("user-bob") {
+             ZIO.succeed {
+               println(s"Forked fiber: user = ${userContextThreadLocal.get()}")
+               // This correctly shows "user-bob" thanks to FiberRef.locally
+             }
+           }
+           .fork
+           .flatMap(_.join)
 
     // Value remains unchanged in main fiber
     _ <- ZIO.succeed {
-      println(s"Back in main fiber: user = ${userContextThreadLocal.get()}")
-      // Still "user-alice"
-    }
+           println(s"Back in main fiber: user = ${userContextThreadLocal.get()}")
+           // Still "user-alice"
+         }
 
     // You can also use FiberRef.set for explicit changes
     _ <- userContextRef.set("user-charlie")
@@ -595,20 +596,20 @@ object Concept2Example extends ZIOAppDefault {
 
     // Use FiberRef.locally to scope changes to a specific effect
     _ <- userContextRef.locally("user-diana") {
-      for {
-        _ <- ZIO.succeed(println(s"In locally block: user = ${userContextThreadLocal.get()}"))
-        // Nested forked fiber inherits the locally-scoped value
-        _ <- ZIO.succeed {
-          println(s"Nested fiber (inherited): user = ${userContextThreadLocal.get()}")
-        }.fork.flatMap(_.join)
-      } yield ()
-    }
+           for {
+             _ <- ZIO.succeed(println(s"In locally block: user = ${userContextThreadLocal.get()}"))
+             // Nested forked fiber inherits the locally-scoped value
+             _ <- ZIO.succeed {
+                    println(s"Nested fiber (inherited): user = ${userContextThreadLocal.get()}")
+                  }.fork.flatMap(_.join)
+           } yield ()
+         }
 
     // After locally block, value reverts
     _ <- ZIO.succeed {
-      println(s"After locally block: user = ${userContextThreadLocal.get()}")
-      // Back to "user-charlie"
-    }
+           println(s"After locally block: user = ${userContextThreadLocal.get()}")
+           // Back to "user-charlie"
+         }
   } yield ()
 
   override def run: ZIO[Any, Any, Unit] = {
@@ -640,11 +641,11 @@ package threadlocalbridge
 
 import zio._
 
-/** Title: ThreadLocalBridge with Inheritance and Cleanup
-  * Description: This example demonstrates how ThreadLocalBridge handles value
-  * inheritance in nested fibers and resource cleanup.
-  * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept3Example"
-  */
+/* Title: ThreadLocalBridge with Inheritance and Cleanup
+ * Description: This example demonstrates how ThreadLocalBridge handles value
+ * inheritance in nested fibers and resource cleanup.
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept3Example"
+ */
 object Concept3Example extends ZIOAppDefault {
 
   // A ThreadLocal for transaction IDs
@@ -657,77 +658,81 @@ object Concept3Example extends ZIOAppDefault {
     _ <- ZIO.succeed(println("=== Inheritance Chain Demo ===\n"))
 
     // Create a FiberRef linked to the ThreadLocal
-    txRef <- ThreadLocalBridge.makeFiberRef("tx-parent-001")(
-      value => transactionIdThreadLocal.set(value)
-    )
+    txRef <- ThreadLocalBridge.makeFiberRef("tx-parent-001")(value => transactionIdThreadLocal.set(value))
 
     // Level 1: Main fiber has the transaction ID
     _ <- ZIO.succeed(println(s"Level 1 (main): transaction = ${transactionIdThreadLocal.get()}"))
 
     // Level 2: Fork a child fiber that inherits the value via FiberRef
-    _ <- txRef.locally("tx-parent-001") {
-      for {
-        _ <- ZIO.succeed {
-          println(s"Level 2 (child): transaction = ${transactionIdThreadLocal.get()} [inherited]")
-        }
+    _ <- txRef
+           .locally("tx-parent-001") {
+             for {
+               _ <- ZIO.succeed {
+                      println(s"Level 2 (child): transaction = ${transactionIdThreadLocal.get()} [inherited]")
+                    }
 
-        // Level 3: Fork a grandchild fiber with a different value
-        _ <- txRef.locally("tx-child-002") {
-          ZIO.succeed {
-            println(s"Level 3 (grandchild): transaction = ${transactionIdThreadLocal.get()} [scoped]")
-          }
-        }.fork.flatMap(_.join)
+               // Level 3: Fork a grandchild fiber with a different value
+               _ <- txRef
+                      .locally("tx-child-002") {
+                        ZIO.succeed {
+                          println(s"Level 3 (grandchild): transaction = ${transactionIdThreadLocal.get()} [scoped]")
+                        }
+                      }
+                      .fork
+                      .flatMap(_.join)
 
-        // Back in level 2 - value is restored by locally block
-        _ <- ZIO.succeed {
-          println(s"Level 2 (back): transaction = ${transactionIdThreadLocal.get()} [restored]")
-        }
-      } yield ()
-    }.fork.flatMap(_.join)
+               // Back in level 2 - value is restored by locally block
+               _ <- ZIO.succeed {
+                      println(s"Level 2 (back): transaction = ${transactionIdThreadLocal.get()} [restored]")
+                    }
+             } yield ()
+           }
+           .fork
+           .flatMap(_.join)
 
     // Back in level 1 - parent's value is unchanged
     _ <- ZIO.succeed {
-      println(s"Level 1 (back): transaction = ${transactionIdThreadLocal.get()} [unchanged]")
-    }
+           println(s"Level 1 (back): transaction = ${transactionIdThreadLocal.get()} [unchanged]")
+         }
   } yield ()
 
   val multipleInheritanceExample: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] = for {
     _ <- ZIO.succeed(println("\n=== Multiple Parallel Inherits Demo ===\n"))
 
-    txRef <- ThreadLocalBridge.makeFiberRef("tx-parallel-root")(
-      value => transactionIdThreadLocal.set(value)
-    )
+    txRef <- ThreadLocalBridge.makeFiberRef("tx-parallel-root")(value => transactionIdThreadLocal.set(value))
 
     _ <- ZIO.succeed(println(s"Root: transaction = ${transactionIdThreadLocal.get()}"))
 
     // Run multiple parallel fibers, each with their own scoped values
-    _ <- ZIO.collectAllPar(
-      List(
-        txRef.locally("tx-fiber-1") {
-          ZIO.succeed {
-            Thread.sleep(100) // Simulate work
-            println(s"Fiber 1: transaction = ${transactionIdThreadLocal.get()}")
-          }
-        },
-        txRef.locally("tx-fiber-2") {
-          ZIO.succeed {
-            Thread.sleep(50)
-            println(s"Fiber 2: transaction = ${transactionIdThreadLocal.get()}")
-          }
-        },
-        txRef.locally("tx-fiber-3") {
-          ZIO.succeed {
-            Thread.sleep(150)
-            println(s"Fiber 3: transaction = ${transactionIdThreadLocal.get()}")
-          }
-        }
-      )
-    ).unit
+    _ <- ZIO
+           .collectAllPar(
+             List(
+               txRef.locally("tx-fiber-1") {
+                 ZIO.succeed {
+                   Thread.sleep(100) // Simulate work
+                   println(s"Fiber 1: transaction = ${transactionIdThreadLocal.get()}")
+                 }
+               },
+               txRef.locally("tx-fiber-2") {
+                 ZIO.succeed {
+                   Thread.sleep(50)
+                   println(s"Fiber 2: transaction = ${transactionIdThreadLocal.get()}")
+                 }
+               },
+               txRef.locally("tx-fiber-3") {
+                 ZIO.succeed {
+                   Thread.sleep(150)
+                   println(s"Fiber 3: transaction = ${transactionIdThreadLocal.get()}")
+                 }
+               }
+             )
+           )
+           .unit
 
     // Root value is restored after all fibers
     _ <- ZIO.succeed {
-      println(s"Root (after parallel): transaction = ${transactionIdThreadLocal.get()}")
-    }
+           println(s"Root (after parallel): transaction = ${transactionIdThreadLocal.get()}")
+         }
   } yield ()
 
   override def run: ZIO[Any, Any, Unit] = {
@@ -763,12 +768,12 @@ package threadlocalbridge
 
 import zio._
 
-/** Title: Complete ThreadLocalBridge Example - Request Context Propagation
-  * Description: A realistic end-to-end example showing how to use ThreadLocalBridge
-  * to manage request context (request ID, user, correlation ID) across multiple
-  * async operations, including database queries and logging.
-  * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.CompleteExample"
-  */
+/* Title: Complete ThreadLocalBridge Example - Request Context Propagation
+ * Description: A realistic end-to-end example showing how to use ThreadLocalBridge
+ * to manage request context (request ID, user, correlation ID) across multiple
+ * async operations, including database queries and logging.
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.CompleteExample"
+ */
 object CompleteExample extends ZIOAppDefault {
 
   // ===== Request Context Model =====
@@ -838,23 +843,25 @@ object CompleteExample extends ZIOAppDefault {
         _ <- logEvent("Request started")
 
         // Parallel operations: database queries and API calls
-        _ <- ZIO.collectAllPar(
-          List(
-            queryDatabase("SELECT user_profile FROM users")
-              .flatMap(result => logEvent(s"Profile loaded: $result")),
-            callExternalApi("/api/user/permissions")
-              .flatMap(result => logEvent(s"Permissions fetched: $result")),
-            queryDatabase("SELECT orders FROM order_history")
-          )
-        ).unit
+        _ <- ZIO
+               .collectAllPar(
+                 List(
+                   queryDatabase("SELECT user_profile FROM users")
+                     .flatMap(result => logEvent(s"Profile loaded: $result")),
+                   callExternalApi("/api/user/permissions")
+                     .flatMap(result => logEvent(s"Permissions fetched: $result")),
+                   queryDatabase("SELECT orders FROM order_history")
+                 )
+               )
+               .unit
 
         // Sequential operations that depend on context
         _ <- for {
-          _ <- logEvent("Processing order details")
-          _ <- callExternalApi("/api/inventory/check")
-          _ <- queryDatabase("UPDATE user_last_seen")
-          _ <- logEvent("Request completed")
-        } yield ()
+               _ <- logEvent("Processing order details")
+               _ <- callExternalApi("/api/inventory/check")
+               _ <- queryDatabase("UPDATE user_last_seen")
+               _ <- logEvent("Request completed")
+             } yield ()
       } yield ()
     }
   }
@@ -885,8 +892,8 @@ object CompleteExample extends ZIOAppDefault {
     // Create FiberRef linked to ThreadLocal
     for {
       contextRef <- ThreadLocalBridge.makeFiberRef(
-        RequestContext("default", "default", "default")
-      )(ctx => requestContextThreadLocal.set(ctx))
+                      RequestContext("default", "default", "default")
+                    )(ctx => requestContextThreadLocal.set(ctx))
 
       // Process multiple requests concurrently
       // Each request uses locally() to scope its context
@@ -902,27 +909,28 @@ object CompleteExample extends ZIOAppDefault {
     val ctx2 = RequestContext("req-iso-002", "user-y", "corr-iso-2")
 
     for {
-      contextRef <- ThreadLocalBridge.makeFiberRef(ctx1)(
-        ctx => requestContextThreadLocal.set(ctx)
-      )
+      contextRef <- ThreadLocalBridge.makeFiberRef(ctx1)(ctx => requestContextThreadLocal.set(ctx))
 
       _ <- ZIO.succeed {
-        println(s"Main: Set context to ${ctx1.userId}")
-        println(s"Main: Current context = ${requestContextThreadLocal.get()}")
-      }
+             println(s"Main: Set context to ${ctx1.userId}")
+             println(s"Main: Current context = ${requestContextThreadLocal.get()}")
+           }
 
       // Child fiber uses locally() to scope a different context
-      _ <- contextRef.locally(ctx2) {
-        ZIO.succeed {
-          println(s"Child: Modified context to ${ctx2.userId}")
-          println(s"Child: Current context = ${requestContextThreadLocal.get()}")
-        }
-      }.fork.flatMap(_.join)
+      _ <- contextRef
+             .locally(ctx2) {
+               ZIO.succeed {
+                 println(s"Child: Modified context to ${ctx2.userId}")
+                 println(s"Child: Current context = ${requestContextThreadLocal.get()}")
+               }
+             }
+             .fork
+             .flatMap(_.join)
 
       // Main fiber's context is restored after child
       _ <- ZIO.succeed {
-        println(s"Main: After child, context still = ${requestContextThreadLocal.get()}")
-      }
+             println(s"Main: After child, context still = ${requestContextThreadLocal.get()}")
+           }
     } yield ()
   }
 

@@ -21,7 +21,7 @@ In your `build.sbt` file add the following line:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-dynamodb-json" % "1.0.0-RC24"
+  "dev.zio" %% "zio-dynamodb-json" % "1.0.0-RC27"
 )
 ```
 

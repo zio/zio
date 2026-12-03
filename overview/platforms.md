@@ -12,16 +12,16 @@ On the JVM, effects may be executed on a blocking thread pool using methods like
 
 ## Scala.js
 
-ZIO supports Scala.js 1.0.
+ZIO supports Scala.js 1.x. [Build and Run a ZIO Application on Scala.js](../guides/scala-js.md) walks through a complete project.
 
 While ZIO is a zero dependency library, some basic capabilities of the platform are assumed. In particular, due to the absence of implementations for certain `java.time` methods in Scala.js, users must bring their own `java.time` dependency. The one used by ZIO in its own internal test suites is [scala-java-time](https://github.com/cquiroz/scala-java-time). It can be added as a dependency like so:
 
 ```scala
-// java.time API for Scala.js and Scala Native (test scope)
-libraryDependencies += "io.github.cquiroz" %%% "scala-java-time" % "2.2.0"
+// java.time API for Scala.js and Scala Native
+libraryDependencies += "io.github.cquiroz" %%% "scala-java-time" % "2.7.0"
 
-// Time zone data for java.time on Scala.js and Scala Native (test scope)
-libraryDependencies += "io.github.cquiroz" %%% "scala-java-time-tzdb" % "2.2.0"
+// Time zone data for java.time on Scala.js and Scala Native
+libraryDependencies += "io.github.cquiroz" %%% "scala-java-time-tzdb" % "2.7.0"
 ```
 
 Because of the single threaded execution model of Javascript, blocking operations are not supported on Scala.js. In addition, several other methods are not supported or are unsafe on Scala.js:
@@ -31,7 +31,7 @@ Because of the single threaded execution model of Javascript, blocking operation
 
 ## Scala Native
 
-Support for Scala Native is currently experimental. More details will be added regarding support for the Scala Native platform when they are available.
+ZIO supports Scala Native 0.5. [Build and Run a ZIO Application on Scala Native](../guides/scala-native.md) walks through a complete project, and the table below shows which artifacts are published for Scala Native.
 
 ## Module Support
 
@@ -52,3 +52,7 @@ Not every published artifact (see [Modules](modules.md)) supports every platform
 | `zio-managed` | ✅ | ✅ | ✅ |
 | `zio-macros` | ✅ | ✅ | ✅ |
 | `zio-stacktracer` | ✅ | ✅ | ✅ |
+
+## Next Steps
+
+This is the last page of the Getting Started section. From here, the [reference](../reference/index.md) covers each data type in depth, and the [guides](../guides/index.md) show how to build complete applications with ZIO.

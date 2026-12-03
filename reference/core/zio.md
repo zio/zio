@@ -529,6 +529,22 @@ Note that `zip` operates sequentially: the effect on the left side is executed b
 
 In any `zip` operation, if either the left or right-hand sides fail, then the composed effect will fail, because _both_ values are required to construct the tuple.
 
+### Flat Tuples
+
+Zipping more than two effects gives one flat tuple instead of nested pairs, and a `Unit` result on either side is dropped. The implicit `Zippable` type class computes the result type of `ZIO#zip` and of the other zip operators across ZIO, such as `ZIO#zipPar` and `ZStream#zip`:
+
+```scala
+import zio._
+
+val order: UIO[(Int, String, Boolean)] =
+  ZIO.succeed(1001).zip(ZIO.succeed("pending")).zip(ZIO.succeed(true))
+
+val total: UIO[BigDecimal] =
+  ZIO.unit.zip(ZIO.succeed(BigDecimal("42.50")))
+```
+
+`Unzippable` is the inverse, splitting a flat tuple back into its first parts and its last part. It appears in signatures such as `Metric#zip`, which combines two metrics into one that accepts a flat tuple of both inputs. We never create instances of either type class ourselves.
+
 ### zipLeft and zipRight
 
 Sometimes, when the success value of an effect is not useful (for example, it is `Unit`), it can be more convenient to use the `zipLeft` or `zipRight` functions, which first perform a `zip`, and then map over the tuple to discard one side or the other:
@@ -1048,6 +1064,117 @@ for {
 The cache uses a `Ref.Synchronized` internally to manage state safely, ensuring that only one computation runs at a time even when multiple fibers call the cached effect concurrently. This guarantees thread-safe, consistent behavior.
 :::
 
+## More Operators
+
+The sections above cover the operators most programs need. `ZIO` has many more; the families below group the rest by purpose. Each operator has Scaladoc with its exact behaviour in the API reference.
+
+### Zooming In on Either and Option
+
+`ZIO#asLeft` and `ZIO#asRight` wrap the success value in `Left` or `Right`. `ZIO#leftWith`, `ZIO#rightWith` and `ZIO#someWith` run an operation on the `Left`, `Right` or `Some` case of an effect that returns an `Either` or an `Option`, as if the effect returned only that case. The other case travels in the error channel meanwhile, and Scala needs the type of the function's parameter:
+
+```scala
+import zio._
+
+val lookup: ZIO[Any, Nothing, Either[String, Int]] = ZIO.succeed(Right(20))
+
+val doubled: ZIO[Any, Nothing, Either[String, Int]] =
+  lookup.rightWith((right: ZIO[Any, Either[String, Nothing], Int]) => right.map(_ * 2))
+```
+
+### Conditional Execution
+
+`ZIO#whenZIO` and `ZIO#when` are covered with the control-flow operators. Two more variants read the condition from a reference: `ZIO#whenRef` runs the effect when the value of a `Ref` satisfies a predicate, and `ZIO#whenFiberRef` does the same for a `FiberRef`. Both return the current value of the reference together with the optional result. `ZIO.whenCaseDiscard` and `ZIO.whenCaseZIODiscard` run an effect when a partial function matches a value, and discard the result.
+
+### Collections
+
+Besides `ZIO.foreach`, `ZIO.collectAll` and their parallel variants, these operators work on collections of effects or values:
+
+| Operator                  | What it does                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `ZIO.collectAllSuccesses` | Runs each effect and keeps the values of the ones that succeed                       |
+| `ZIO.collectAllWith`      | Runs each effect and keeps the values a partial function accepts                     |
+| `ZIO.collectPar`          | Applies an effect to each element in parallel and keeps the `Some` results           |
+| `ZIO.filterNotPar`        | Removes the elements that satisfy an effectful predicate, in parallel                |
+| `ZIO.foldRight`           | Folds a collection from right to left with an effectful function                     |
+| `ZIO.foreachExec`         | Like `ZIO.foreach`, with the `ExecutionStrategy` (sequential or parallel) as a value |
+
+### Parallelism Settings
+
+Parallel operators such as `ZIO.foreachPar` run at most as many fibers as the current parallelism setting, which `ZIO#withParallelism` and `ZIO#withParallelismUnbounded` change. `ZIO.parallelismWith` reads the setting and passes it to a function. `ZIO.withParallelismMask` and `ZIO.withParallelismUnboundedMask` change the setting for an effect, and pass it a function that restores the outer setting for the parts that should keep it.
+
+### Supervising Child Fibers
+
+By default, a fiber supervises the fibers it forks: they are interrupted when it ends. These operators change or observe that relationship:
+
+| Operator                   | What it does                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ZIO#daemonChildren`       | The fibers that this effect forks are not supervised by it, as if each were forked with `forkDaemon`       |
+| `ZIO.transplant`           | Forks inside the given effects are supervised by the fiber that runs `ZIO.transplant`, not by their parent |
+| `ZIO.withChildren`         | Passes an effect that returns all the fibers forked so far                                                 |
+| `ZIO#ensuringChild`        | Runs a callback with the forked children, collected into one fiber, when this effect ends                  |
+| `ZIO#forkWithErrorHandler` | Like `ZIO#fork`, and runs a handler in the forked fiber when it fails with a typed error                   |
+
+### Working With All FiberRefs at Once
+
+Libraries that move fiber-local state between fibers use these operators: `ZIO.getFiberRefs` returns all `FiberRef` values of the current fiber as a `FiberRefs`, `ZIO.setFiberRefs` and `ZIO.updateFiberRefs` replace them, `ZIO#diffFiberRefs` runs an effect and returns the changes it made as a patch, `ZIO.patchFiberRefs` applies such a patch, and `ZIO.inheritFiberRefs` merges in the values of the fibers that this fiber joined. `ZIO.statefulPatch` provides a `ZState` whose updates by different fibers are combined with a `Differ`.
+
+### Files and URLs
+
+The `ZIO` companion object has small helpers for files and URLs. They run on the blocking executor and fail with an `IOException`:
+
+| Operator                    | Platforms            | What it does                                                                  |
+| --------------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `ZIO.readFile`              | JVM, Native, Node.js | Reads a whole file as a `String`                                              |
+| `ZIO.writeFile`             | JVM, Native, Node.js | Writes a `String` to a file, replacing its content                            |
+| `ZIO.readFileInputStream`   | JVM, Native          | Opens a file as a `ZInputStream`, closed when the `Scope` closes              |
+| `ZIO.readURLInputStream`    | JVM, Native          | Opens a URL as a `ZInputStream`, closed when the `Scope` closes               |
+| `ZIO.readURIInputStream`    | JVM, Native          | Opens a URI (a URL, or a file path when relative) as a `ZInputStream`         |
+| `ZIO.writeFileOutputStream` | JVM, Native          | Opens a file for writing as a `ZOutputStream`, closed when the `Scope` closes |
+
+A `ZInputStream` is a source of bytes whose reads are effects: `ZInputStream#readN` reads up to `n` bytes, `ZInputStream#readAll` reads to the end, and `ZInputStream#skip` skips bytes. The two read methods fail with `None` at the end of the stream and with `Some(e)` for an `IOException`. A `ZOutputStream` is a sink of bytes with one method, `ZOutputStream#write`. `ZInputStream.fromInputStream` and `ZOutputStream.fromOutputStream` wrap Java streams. To copy a file:
+
+```scala
+import zio._
+import java.io.IOException
+import java.nio.file.Path
+
+def copy(from: Path, to: String): ZIO[Any, IOException, Unit] =
+  ZIO.scoped {
+    for {
+      in    <- ZIO.readFileInputStream(from)
+      out   <- ZIO.writeFileOutputStream(to)
+      bytes <- in.readAll(4096).catchAll {
+                 case None    => ZIO.succeed(Chunk.empty)
+                 case Some(e) => ZIO.fail(e)
+               }
+      _     <- out.write(bytes)
+    } yield ()
+  }
+```
+
+For large files, the streaming constructors `ZStream.fromFile`, `ZStream.fromPath` and `ZSink.fromFile` read and write in chunks instead of loading everything into memory; see [Creating ZIO Streams](../../stream/zstream/creating-zio-streams.md).
+
+### Effects That Need Unsafe
+
+A few constructors pass an implicit `Unsafe` value to the code they wrap, so it can call unsafe APIs such as `Runtime#unsafe` or `FiberRef#asThreadLocal`. They behave like the constructors they are named after: `ZIO.attemptUnsafe`, `ZIO.succeedUnsafe`, `ZIO.suspendSucceedUnsafe`, `ZIO.succeedBlockingUnsafe` and `ZIO.attemptBlockingIOUnsafe`.
+
+### Other Operators
+
+These operators do not fit a family:
+
+| Operator                       | What it does                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `ZIO#onDone`                   | Runs one callback with the value or another with the error, and succeeds with `()` |
+| `ZIO#timedWith`                | Like `ZIO#timed`, with the effect that reads the current time given as a parameter |
+| `ZIO#raceAwait`                | Another name for `ZIO#race`                                                        |
+| `ZIO#raceFirstAwait`           | Another name for `ZIO#raceFirst`                                                   |
+| `ZIO#toFutureWith`             | Like `ZIO#toFuture`, with a function that turns the error into a `Throwable`       |
+| `ZIO.configProviderWith`       | Passes the current `ConfigProvider` to a function                                  |
+| `ZIO.withConfigProviderScoped` | Sets the `ConfigProvider` until the scope closes                                   |
+| `ZIO.unshift`                  | Lets the fiber leave the current executor; it does not shift back automatically    |
+| `ZIO.infinity`                 | Like `ZIO.never`, and the fiber is not garbage-collected unless it is interrupted  |
+| `ZIO.whileLoop`                | A low-level loop with direct runtime support; use it only for performance          |
+
 ## ZIO Aspect
 
 There are two types of concerns in an application, _core concerns_, and _cross-cutting concerns_. Cross-cutting concerns are shared among different parts of our application. We usually find them scattered and duplicated across our application, or they are tangled up with our primary concerns. This reduces the level of modularity of our programs.
@@ -1090,3 +1217,43 @@ ZIO.foreachPar(List("zio.dev", "google.com")) { url =>
 ```
 
 The order of aspect composition matters. Therefore, if we change the order, the behavior may change.
+
+### Built-in Aspects
+
+The `ZIOAspect` companion object has these aspects:
+
+| Aspect                                                        | What it adds                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `ZIOAspect.debug`, `ZIOAspect.debug(prefix)`                  | Prints the result of the effect to the console                   |
+| `ZIOAspect.logged`, `ZIOAspect.logged(label)`                 | Logs the result of the effect                                    |
+| `ZIOAspect.loggedWith(f)`                                     | Logs the result rendered by `f`                                  |
+| `ZIOAspect.annotated(key, value)`                             | Log annotations for the effect                                   |
+| `ZIOAspect.nested(name)`                                      | Nests the config read by the effect under `name`                 |
+| `ZIOAspect.tagged(tags*)`                                     | Metric tags for the effect                                       |
+| `ZIOAspect.retry(schedule)`                                   | Retries the effect with a schedule                               |
+| `ZIOAspect.timeoutFail(e)(d)`                                 | Fails with `e` when the effect takes longer than `d`             |
+| `ZIOAspect.parallel(n)`, `ZIOAspect.parallelUnbounded`        | Sets the parallelism of the parallel operators inside the effect |
+| `ZIOAspect.onExecutor(e)`, `ZIOAspect.onExecutionContext(ec)` | Runs the effect on another executor                              |
+| `ZIOAspect.identity`                                          | Nothing; it is the neutral element of `@@`                       |
+
+Other types are aspects too: a `LogLevel` sets the level of the logs of an effect (`effect @@ LogLevel.Debug`), and each [metric](../../observability/metrics/index.md) records the result of the effect it is applied to.
+
+### Writing an Aspect
+
+An aspect is a value of type `ZIOAspect[LowerR, UpperR, LowerE, UpperE, LowerA, UpperA]`. The six type parameters give the bounds of the environment, error and success types of the effects it can be applied to. An aspect that works on any effect uses `Nothing` for the lower bounds and `Any` for the upper bounds. We implement its `apply` method:
+
+```scala
+import zio._
+
+val timedLog: ZIOAspect[Nothing, Any, Nothing, Any, Nothing, Any] =
+  new ZIOAspect[Nothing, Any, Nothing, Any, Nothing, Any] {
+    def apply[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+      zio.timed.flatMap { case (duration, a) =>
+        ZIO.logInfo(s"took ${duration.toMillis} ms").as(a)
+      }
+  }
+
+val program: UIO[Int] = ZIO.succeed(42) @@ timedLog
+```
+
+An aspect that needs something from the effect narrows a bound. `ZIOAspect.loggedWith[A]` uses `A` as the upper bound of the success type, so it can only be applied to effects whose value is an `A`. Aspects compose with `@@`, `>>>` or `ZIOAspect#andThen`, and `ZIOAspect#flip` swaps the error and success bounds.

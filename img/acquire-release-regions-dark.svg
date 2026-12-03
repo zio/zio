@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="528" viewBox="0 0 640 528" role="img" aria-labelledby="title desc">
+<title id="title">The three regions of ZIO.acquireReleaseWith</title>
+<desc id="desc">Three bands, top to bottom. acquire runs uninterruptibly. When it succeeds with r, use(r) runs, as interruptible as the caller was. However use ends, whether it succeeds, fails, dies or is interrupted, release(r) runs uninterruptibly. The result is the Exit of use. If acquire fails or dies, release never runs. An interrupt during acquire waits; then use is skipped and release still runs. If release dies, the result fails with that defect too.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<rect x="32.5" y="16.5" width="575" height="71" rx="12" fill="#9ca3af" fill-opacity="0.16" stroke="#9ca3af" stroke-width="1"/>
+<rect x="32.5" y="136.5" width="575" height="71" rx="12" fill="none" stroke="#9ca3af" stroke-width="1" stroke-dasharray="4 4"/>
+<rect x="32.5" y="256.5" width="575" height="71" rx="12" fill="#9ca3af" fill-opacity="0.16" stroke="#9ca3af" stroke-width="1"/>
+<line x1="320" y1="76" x2="320" y2="138" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M320 147 L315 137 L325 137 Z" fill="#b0b0b0"/>
+<line x1="320" y1="196" x2="320" y2="258" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M320 267 L315 257 L325 257 Z" fill="#b0b0b0"/>
+<line x1="320" y1="316" x2="320" y2="366" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M320 375 L315 365 L325 365 Z" fill="#b0b0b0"/>
+<rect x="208.5" y="28.5" width="223" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="208.5" y="148.5" width="223" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="208.5" y="268.5" width="223" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="208.5" y="376.5" width="223" height="47" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="320" y="57" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">acquire</tspan></text>
+<text x="320" y="177" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">use(r)</tspan></text>
+<text x="320" y="297" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">release(r)</tspan></text>
+<text x="320" y="405" text-anchor="middle"><tspan font-weight="700" fill="#f87171">Result</tspan> the <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Exit</tspan> of <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">use</tspan></text>
+<text x="48" y="57" font-size="13" font-weight="700" fill="#ececec">uninterruptible</text>
+<text x="48" y="166" font-size="13" font-weight="700" fill="#ececec">interruptible,</text>
+<text x="48" y="182" font-size="13" font-weight="700" fill="#ececec">as the caller was</text>
+<text x="48" y="297" font-size="13" font-weight="700" fill="#ececec">uninterruptible</text>
+<text x="332" y="116" font-size="13" fill="#b0b0b0">succeeds with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">r</tspan></text>
+<text x="332" y="236" font-size="13" fill="#b0b0b0">succeeds, fails, dies or is interrupted</text>
+<g fill="#b0b0b0">
+<text x="32" y="472">If <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">acquire</tspan> fails or dies, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">release</tspan> never runs.</text>
+<text x="32" y="494">An interrupt during <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">acquire</tspan> waits; then <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">use</tspan> is skipped and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">release</tspan> still runs.</text>
+<text x="32" y="516">If <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">release</tspan> dies, the result fails with that defect too.</text>
+</g>
+</g>
+</svg>

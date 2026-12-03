@@ -497,7 +497,7 @@ object Main:
   private val runtime = Runtime.default
 
   private def runFireAndForget(effect: UIO[Unit]): Unit =
-    Unsafe.unsafe { implicit unsafe => runtime.unsafe.fork(effect) }
+    Unsafe.unsafe(implicit unsafe => runtime.unsafe.fork(effect))
 
   def main(args: Array[String]): Unit =
     runFireAndForget(
@@ -519,11 +519,9 @@ object Main:
         newTodo.value = ""
         runFireAndForget(store.add(title) *> rerender(store))
 
-    toggleAll.onclick = (_: dom.Event) =>
-      runFireAndForget(store.toggleAll(toggleAll.checked) *> rerender(store))
+    toggleAll.onclick = (_: dom.Event) => runFireAndForget(store.toggleAll(toggleAll.checked) *> rerender(store))
 
-    clearCompleted.onclick = (_: dom.Event) =>
-      runFireAndForget(store.clearCompleted *> rerender(store))
+    clearCompleted.onclick = (_: dom.Event) => runFireAndForget(store.clearCompleted *> rerender(store))
 
     Router.onChange { f =>
       runFireAndForget(store.setFilter(f) *> rerender(store))
@@ -732,10 +730,10 @@ object View:
     s"$activeCount $noun left"
 
   def renderTodoItem(
-      todo: Todo,
-      onToggle: String => Unit,
-      onDestroy: String => Unit,
-      onCommitEdit: (String, String) => Unit
+    todo: Todo,
+    onToggle: String => Unit,
+    onDestroy: String => Unit,
+    onCommitEdit: (String, String) => Unit
   ): html.LI =
     val li = dom.document.createElement("li").asInstanceOf[html.LI]
     li.className = if todo.completed then "completed" else ""

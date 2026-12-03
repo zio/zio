@@ -307,6 +307,33 @@ val total: ZIO[Any, Nothing, Int] =
 // Output: 10
 ```
 
+## More Constructors
+
+The sections above show the common constructors. The `ZSink` companion object has more, grouped here by purpose:
+
+| Constructor                                                       | What the sink does                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `ZSink.collectAllUntil(p)`, `ZSink.collectAllUntilZIO(p)`         | Collects elements up to and including the first one that satisfies `p`                                       |
+| `ZSink.collectAllWhileZIO(p)`                                     | Collects elements while an effectful predicate holds                                                         |
+| `ZSink.collectAllToMapValue(key)(value)(merge)`                   | Collects elements into a `Map`, with separate functions for keys and values; values of equal keys are merged |
+| `ZSink.collectAllToMapValueN(n)(key)(value)(merge)`               | Like `ZSink.collectAllToMapValue`, and stops after `n` distinct keys                                         |
+| `ZSink.dropUntil(p)`, `ZSink.dropUntilZIO(p)`                     | Drops elements up to and including the first one that satisfies `p`, and leaves the rest over                |
+| `ZSink.foldLeftZIO(z)(f)`                                         | Folds every element with an effectful function                                                               |
+| `ZSink.foldUntilZIO(z, max)(f)`                                   | Folds effectfully until `max` elements have been folded                                                      |
+| `ZSink.foldLeftChunks(z)(f)`, `ZSink.foldLeftChunksZIO(z)(f)`     | Folds whole chunks instead of single elements                                                                |
+| `ZSink.foldChunks(z)(cont)(f)`, `ZSink.foldChunksZIO(z)(cont)(f)` | Folds whole chunks while `cont` holds; `cont` is checked after each chunk                                    |
+| `ZSink.foldWeightedZIO`, `ZSink.foldWeightedDecomposeZIO`         | Effectful versions of `ZSink.foldWeighted` and `ZSink.foldWeightedDecompose`                                 |
+| `ZSink.serviceWithSink[S](f)`, `ZSink.environmentWithSink[R](f)`  | Builds the sink from a service or from the environment                                                       |
+| `ZSink.fromPush(push)`                                            | Builds a sink from a low-level push function over optional chunks; you rarely need it                        |
+
+`ZSink.collectAllUntil` suits input that is split by a terminator, such as lines that end with a marker:
+
+```scala
+val untilEnd: UIO[Chunk[String]] =
+  ZStream("a", "b", "END", "c").run(ZSink.collectAllUntil[String](_ == "END"))
+// Output: Chunk(a, b, END)
+```
+
 ## From ZIO
 
 The `ZSink.fromZIO` creates a single-value sink produced from a ZIO workflow:

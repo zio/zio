@@ -36,6 +36,8 @@ ZIO provides this facility through the following concepts and data types:
 2. [ZEnvironment](#2-zenvironment) — Built-in type-level map for maintaining the environment of a `ZIO` data type. 
 3. [ZLayer](#3-zlayer) — Describes how to build one or more services in our application.
 
+Building a `ZLayer` gives a `ZEnvironment`; providing it to an effect that needs `R` gives an effect that needs nothing.
+
 Next, we discuss the _ZIO Environment_, _ZEnvironment_ and _ZLayer_; the [Service Pattern](../service-pattern/service-pattern.md) section shows how to write ZIO services.
 
 ## 1. ZIO Environment

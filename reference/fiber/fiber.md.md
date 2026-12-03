@@ -28,6 +28,8 @@ When we fork fibers, depending on how we fork them we can have four different li
 4. **Fork in Local Scope**— Sometimes, we want to run a background fiber that isn't tied to its parent fiber, but we want to live that fiber in the local scope. We can fork fibers in the local scope by using `ZIO#forkScoped`. Such fibers can outlive their parent fiber (so they are not supervised by their parents), and they will be terminated when their life end or their local scope is closed.
 5. **Fork in Specific Scope**— This is similar to the previous strategy, but we can have more fine-grained control over the lifetime of the child fiber by forking it in a specific scope. We can do this by using the `ZIO#forkIn` operator.
 
+A `fork` child ends with its parent, a `forkDaemon` child outlives it, and a `forkScoped` or `forkIn` child lives until its `Scope` closes.
+
 :::note
 Forking with **automatic supervision** is the _default strategy_. When we use the `ZIO#fork` method, the lifetime of child fibers is tied to their parent fiber. However, sometimes we don't want this behavior. Instead, we use three other alternatives.
 :::
@@ -469,6 +471,44 @@ def fib(n: Int): UIO[Int] =
     } yield v1 + v2
   }
 ```
+
+### Working With Many Fibers
+
+When we fork a group of fibers ourselves, the companion object of `Fiber` handles them as one. `Fiber.joinAll` joins them all and fails if any of them fails, `Fiber.awaitAll` waits for all of them without failing, `Fiber.interruptAll` interrupts them all, and `Fiber.collectAll` turns them into one fiber whose result is the collection of their results. `ZIO.forkAll` forks a collection of effects and returns that combined fiber directly:
+
+```scala
+import zio._
+
+def download(url: String): Task[String] = ZIO.succeed(s"content of $url")
+
+val urls = List("a.example.com", "b.example.com", "c.example.com")
+
+val all: Task[List[String]] =
+  for {
+    fiber    <- ZIO.forkAll(urls.map(download))
+    contents <- fiber.join
+  } yield contents
+
+val fireAndWait: UIO[Unit] =
+  ZIO.foreach(urls)(url => download(url).fork).flatMap(Fiber.awaitAll(_))
+```
+
+A fiber can also be continued by another one. `Fiber#mapFiber` takes a function from the result of the fiber to a new fiber, and returns that new fiber once the first one has finished.
+
+### Dumping Fibers
+
+To see what all fibers of an application are doing, for example when it hangs, `Fiber.dumpAll` prints a dump of every fiber to the standard error of the console: its id, status, and the trace of where it is suspended. `Fiber.dumpAllWith` passes each `Fiber.Dump` to a function instead, so we can log the dumps. Both start from `Fiber.roots`, the fibers with no parent such as the main fiber and the fibers started with `ZIO#forkDaemon`, which the runtime records while the `FiberRoots` runtime flag is enabled (it is by default):
+
+```scala
+import zio._
+
+val dumpOnDemand: ZIO[Any, Nothing, Unit] =
+  Fiber.dumpAllWith(dump => dump.prettyPrint.flatMap(text => ZIO.logInfo(text)))
+```
+
+### The Current Fiber
+
+Code that is not a ZIO effect, such as a callback from a Java library, sometimes needs to know which fiber is running it. `Fiber.currentFiber()` returns that fiber, or `None`. It needs an implicit `Unsafe`, and it returns `None` unless the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`, because storing the fiber in a `ThreadLocal` on every step has a cost.
 
 ## Error Model
 The `ZIO` error model is simple, consistent, permits both typed errors and termination, and does not violate any laws in the `Functor` hierarchy.

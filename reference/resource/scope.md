@@ -105,7 +105,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$19721/0x00007d383b030c10@17efa071
+//     f = zio.ZIO$$$Lambda$19817/0x000074c5a6deb3c0@27a14455
 //   ),
 //   successK = <function1>
 // )
@@ -481,6 +481,23 @@ import java.io.{BufferedReader, FileReader}
 def reader(path: String): ZIO[Scope, Throwable, BufferedReader] =
   ZIO.fromAutoCloseable(ZIO.attempt(new BufferedReader(new FileReader(path))))
 ```
+
+## Rejecting Scoped Effects at Compile Time
+
+Some methods run an effect in a way that would close its scope at the wrong time, for example a method that caches an effect's result and runs it later. Such a method can refuse effects that need a `Scope` by asking for `HasNoScope` evidence for their environment. The compiler derives `HasNoScope[R]` for a concrete type or an intersection such as `A with B` that does not contain `Scope`. It does not derive it when `R` contains `Scope`, and not when `R` is an abstract type parameter, so a generic method passes the requirement on with a context bound:
+
+```scala
+import zio._
+
+def runLater[R: HasNoScope, A](effect: ZIO[R, Nothing, A]): ZIO[R, Nothing, A] =
+  effect.delay(1.second)
+
+val fine: UIO[Int] = runLater(ZIO.succeed(1))
+
+// runLater(ZIO.scope.as(1)) does not compile: its environment is Scope
+```
+
+When the evidence is missing, the compiler reports `Can not prove that ... does not contain Scope`.
 
 ## See Also
 

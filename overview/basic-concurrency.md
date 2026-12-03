@@ -49,7 +49,7 @@ Fibers do not have an `R` type parameter, because fibers only execute effects th
 
 The most fundamental way of creating a fiber is to take an existing effect and _fork_ it. Conceptually, _forking_ an effect begins executing the effect on a new fiber, giving you a reference to the newly-created fiber.
 
-The following code creates a single fiber using `fork`, which executes `fib(100)` independently of the main fiber:
+The following code creates a single fiber using `ZIO#fork`, which executes `fib(20)` independently of the main fiber. `fib` uses [`ZIO.suspendSucceed`](creating-effects.md#suspended-effects) so that each recursive step is built only when it runs:
 
 ```scala
 def fib(n: Long): UIO[Long] = 
@@ -58,11 +58,30 @@ def fib(n: Long): UIO[Long] =
     else fib(n - 1).zipWith(fib(n - 2))(_ + _)
   }
 
-val fib100Fiber: UIO[Fiber[Nothing, Long]] = 
+val fib20Fiber: UIO[Fiber[Nothing, Long]] = 
   for {
-    fiber <- fib(100).fork
+    fiber <- fib(20).fork
   } yield fiber
 ```
+
+### Fiber Lifetime
+
+A fiber created with `ZIO#fork` belongs to the fiber that forked it. When the parent fiber ends, ZIO interrupts every child fiber that is still running, so a forked fiber never outlives the code that started it. This is called _automatic supervision_, and it is why the following effect prints nothing when it is the whole program, even though the child loops forever: the parent ends right after the fork, and the child is interrupted before its first one-second delay is over:
+
+```scala
+val shortLived: UIO[Unit] =
+  ZIO.debug("tick").delay(1.second).forever.fork.unit
+```
+
+When a fiber must keep running after its parent ends, there are two other ways to fork it:
+
+| Operator         | The fiber is interrupted when...                                                |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `ZIO#fork`       | the parent fiber ends                                                           |
+| `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes          |
+| `ZIO#forkDaemon` | never by ZIO itself; it runs until it ends on its own or is interrupted by code |
+
+Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application.
 
 ### Joining Fibers
 
@@ -92,7 +111,7 @@ Awaiting the exit values of fibers is different than joining them, because await
 
 ### Interrupting Fibers
 
-A fiber whose result is no longer needed may be _interrupted_, which immediately terminates the fiber, safely releasing all resources by running all finalizers.
+A fiber whose result is no longer needed may be _interrupted_, which terminates the fiber, safely releasing all resources by running all finalizers. If the fiber is in an uninterruptible region, such as the acquire step of `ZIO.acquireRelease`, the interruption takes effect when that region ends.
 
 Like `await`, `Fiber#interrupt` returns an `Exit` describing how the fiber completed.
 
@@ -163,9 +182,17 @@ Because all these parallel operators return all the results, if any effect being
 
 If the fail-fast behavior is not desired, potentially failing effects can be first converted into infallible effects using the `ZIO#either` or `ZIO#option` methods.
 
+By default, operators such as `ZIO.foreachPar` start one fiber per element, all at once. To limit how many run at the same time, wrap the call with `ZIO#withParallelism`:
+
+```scala
+val pages: UIO[List[Int]] =
+  ZIO.foreachPar((1 to 100).toList)(n => ZIO.succeed(n * 2))
+    .withParallelism(8)
+```
+
 ## Racing
 
-ZIO lets you race multiple effects concurrently, returning the first successful result:
+ZIO lets you race multiple effects concurrently with `ZIO#race`, returning the first successful result. As soon as one effect succeeds, the other is interrupted. If both fail, the race fails:
 
 ```scala
 for {
@@ -173,7 +200,7 @@ for {
 } yield winner
 ```
 
-If you want the first success **or** failure, rather than the first success, then you can use `left.either.race(right.either)`, for any two effects `left` and `right`.
+If you want the first result to complete, whether success **or** failure, use `ZIO#raceFirst` instead.
 
 ## Timeout
 

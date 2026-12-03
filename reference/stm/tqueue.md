@@ -108,6 +108,24 @@ val tQueueTakeAll: UIO[Chunk[Int]] = (for {
 } yield res).commit
 ```
 
+A few more methods cover the cases between taking one element and taking all of them. `TQueue#takeN` waits until `n` elements are in the queue and takes them, and `TQueue#takeBetween(min, max)` waits for at least `min` and takes at most `max`; neither takes anything while it waits. `TQueue#seek` drops elements until one satisfies a predicate and takes that one; when none does, the transaction retries, which also undoes the drops. `TQueue#peek`, `TQueue#peekOption` and `TQueue#peekAll` read the first element, or all of them, without removing anything:
+
+```scala
+def runSTM[E, A](stm: STM[E, A]): A =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stm.commit).getOrThrowFiberFailure()
+  }
+
+runSTM(for {
+  tQueue <- TQueue.unbounded[Int]
+  _      <- tQueue.offerAll(List(1, 2, 3, 4, 5))
+  pair   <- tQueue.takeN(2)
+  even   <- tQueue.seek(_ % 2 == 0)
+  rest   <- tQueue.peekAll
+} yield (pair, even, rest))
+// res0: (Chunk[Int], Int, Chunk[Int]) = (IndexedSeq(1, 2), 4, IndexedSeq(5))
+```
+
 ## Size of a TQueue
 
 The number of elements in the queue can be obtained as follows:
@@ -121,4 +139,25 @@ val tQueueSize: UIO[Int] = (for {
   _      <- tQueue.offerAll(List(1, 2))
   size   <- tQueue.size
 } yield size).commit
+```
+
+## Producer and Consumer Views
+
+A `TQueue[A]` is both a `TEnqueue[A]`, which has the methods that offer elements, and a `TDequeue[A]`, which has the methods that take and peek at them. Both views can also report the size and capacity of the queue and shut it down. Passing only one view to a component limits what it can do: a producer that receives a `TEnqueue` cannot take elements, and a consumer that receives a `TDequeue` cannot offer them. A [`THub`](thub.md) uses the same types, since it is a `TEnqueue` and each subscription is a `TDequeue`.
+
+To give a producer and a consumer one side each of the same queue:
+
+```scala
+def producer(out: TEnqueue[Int]): UIO[Unit] =
+  out.offerAll(List(1, 2, 3)).commit.unit
+
+def consumer(in: TDequeue[Int]): UIO[Chunk[Int]] =
+  in.takeN(3).commit
+
+val pipeline: UIO[Chunk[Int]] =
+  for {
+    queue  <- TQueue.bounded[Int](8).commit
+    _      <- producer(queue)
+    result <- consumer(queue)
+  } yield result
 ```

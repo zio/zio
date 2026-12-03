@@ -164,6 +164,29 @@ val spec2: Spec[Any, Nothing] =
 
 When the condition is `false`, the tests are reported as ignored. A suite that has a shared layer, as `provideLayerShared` creates, is replaced by an empty spec without acquiring its layer, so its tests do not appear in the report at all. See [Conditional Aspects](aspects/conditional-aspects.md) for the test aspects that make a test depend on the environment.
 
+### Traversing a Spec
+
+To write our own runner or report, `Spec#foldScoped` folds a spec bottom-up with an effectful function that receives each node with its children already folded, and `Spec#foreachExec` runs every test and maps each result with one function for failures and another for successes, keeping the shape of the spec. `Spec#foreach` is `Spec#foreachExec` with sequential execution as the default. Most specs never need them, since ZIO Test runs specs on its own.
+
+## What a Test Body Can Be
+
+`test` accepts a body that is a `TestResult`, a `ZIO` or `ZSTM` effect that produces one, or an `Either` whose `Right` holds one. The implicit `TestConstructor` instances decide this, and also the environment and error type of the resulting spec. In the same way, `SuiteConstructor` lets `suite` take specs, collections of specs, or effects that produce collections of specs, and `CheckConstructor` lets the function passed to `check` and its variants return a `TestResult`, an effect or an `Either`. We do not use these type classes directly; they appear in compiler messages when a body has a type that none of them accepts:
+
+```scala
+import zio._
+import zio.stm._
+import zio.test.{test, _}
+
+val pure: Spec[Any, Nothing]        = test("pure")(assertTrue(1 + 1 == 2))
+val effect: Spec[Any, Nothing]      = test("effect")(ZIO.succeed(assertTrue(true)))
+val transaction: Spec[Any, Nothing] = test("stm")(TRef.make(1).flatMap(_.get).map(n => assertTrue(n == 1)))
+val either: Spec[Any, String]       = test("either")(Right(assertTrue(true)): Either[String, TestResult])
+```
+
+## Spec Base Classes
+
+A spec object extends `ZIOSpecDefault`, or `ZIOSpec[R]` when it builds a shared environment `R` in its `bootstrap` layer, as described in [Sharing Layers Between Multiple Files](sharing-layers-between-multiple-files.md). Both extend `ZIOSpecAbstract`, the base class that ZIO Test runs. It holds the `spec`, the `bootstrap` layer that builds its `Environment`, and the `aspects` applied to the whole spec. `ZIOSpecAbstract` is a `ZIOApp`, so a spec object also runs as a main program: `ZIOSpecAbstract#run` reads the test arguments from the command line, runs the spec, and succeeds with the summary of the run, or fails when a test fails so that the program exits with a non-zero code. A method that accepts any spec object, such as one that combines several, takes a `ZIOSpecAbstract`.
+
 ## Spec-Level Aspects
 
 A spec object can also declare test aspects that apply to the whole spec, by overriding `aspects`. The default is `timeoutWarning(60.seconds)`. Two spec objects can be combined with `<>` into one that runs both specs, each with its own `aspects`, in an environment that is built from both `bootstrap` layers. See [Aspects for the Whole Spec](aspects/timing-out-tests.md#aspects-for-the-whole-spec).

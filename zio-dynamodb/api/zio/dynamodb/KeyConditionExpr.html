@@ -19,7 +19,7 @@
   <ol>
    <li>partition key equality expressions</li>
    <li>composite primary key expressions where sort key expression is equality</li>
-   <li>extended composite primary key expressions where sort key is not equality eg &gt;, &lt;, &gt;=, &lt;=, between, begins_with</li>
+   <li>extended composite primary key expressions where sort key is not equality eg &gt;, =, &lt;=, between, begins_with</li>
   </ol>
   <p>Note 1), 2) and 3) are all valid key condition expressions used in Query DynamoDB queries BUT only 1) and 2) are valid primary key expressions that can be used in GetItem, UpdateItem and DeleteItem DynamoDB queries</p>
  </div>
@@ -36,7 +36,7 @@
     Source
    </dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/KeyConditionExpr.scala#L12" target="_blank">KeyConditionExpr.scala</a>
+    <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/KeyConditionExpr.scala#L12" target="_blank">KeyConditionExpr.scala</a>
    </dd>
    <dt class="body-small">
     Graph
@@ -127,7 +127,7 @@ node4 -> node0;
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="KeyConditionExpr#render-0" t="n" class="documentableName ">render</a>: <span t="t">AliasMapRender</span>[<a href="https://www.scala-lang.org/api/3.3.7/scala/Predef$.html#String-0" t="t">String</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="KeyConditionExpr#render-0" t="n" class="documentableName ">render</a>: <span t="t">AliasMapRender</span>[<a href="https://www.scala-lang.org/api/3.3.8/scala/Predef$.html#String-0" t="t">String</a>]
            </div>
           </div>
          </div>
@@ -144,7 +144,7 @@ node4 -> node0;
                Source
               </dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/KeyConditionExpr.scala#L13" target="_blank">KeyConditionExpr.scala</a>
+               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/KeyConditionExpr.scala#L13" target="_blank">KeyConditionExpr.scala</a>
               </dd>
              </dl>
             </div>

@@ -2,11 +2,12 @@
 
 > An overview of all published ZIO artifacts (zio, zio-streams, zio-test, and more) and when to add each one to your build.
 
-[Getting Started](getting-started.md) covers the `zio` core artifact, which is all most applications need. ZIO also publishes several additional artifacts for streaming, testing, and other specialized use cases. Add only the ones your project actually uses.
+[Getting Started](index.md) covers the `zio` core artifact, which is all most applications need. ZIO also publishes several additional artifacts for streaming, testing, and other specialized use cases. Add only the ones your project actually uses.
 
 ## Core
 
 ```
+// ZIO core: effects, fibers, layers, and concurrency primitives
 libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
 ```
 
@@ -17,6 +18,7 @@ libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
 ## Streaming
 
 ```
+// ZIO Streams: ZStream, ZSink and ZPipeline
 libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
 ```
 
@@ -27,10 +29,14 @@ libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
 ## Testing
 
 ```
-libraryDependencies += "dev.zio" %% "zio-test"     % "2.1.27" % Test
+// ZIO Test: the test library (test scope)
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+
+// ZIO Test sbt integration (test scope)
 libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
-testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
 ```
+
+With sbt versions older than 1.8.0, also add `testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")`. [Writing Tests](writing-tests.md) shows how to write and run a first test.
 
 | Artifact | Description |
 | --- | --- |
@@ -53,9 +59,13 @@ testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
 | Artifact | Description |
 | --- | --- |
 | `zio-managed` | The legacy `ZManaged` resource-management API, kept for migration. New code should use `Scope`, which is built into `zio`. |
-| `zio-macros` | Macro-generated helpers (e.g. `@mockable`) used internally and by libraries built on ZIO. |
+| `zio-macros` | The `@accessible` family of annotations, which generate [accessor methods](../reference/service-pattern/accessor-methods.md) for services (Scala 2 only), and `ServiceReloader`, which backs [reloadable services](../reference/service-pattern/reloadable-services.md). |
 | `zio-stacktracer` | Lightweight fiber-tracing support used internally by `zio` for readable async stack traces. |
 
 `zio-internal-macros` is also published but is an internal implementation detail with no stable public API — do not depend on it directly.
 
 Not every artifact supports every platform — see [Platforms](platforms.md#module-support) for the full breakdown.
+
+## Next Steps
+
+If you know which modules your project needs, the last page of this section covers the [platforms](platforms.md) that ZIO runs on.

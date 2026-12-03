@@ -1,6 +1,6 @@
 # Summary
 
-> ZIO is a next-generation framework for building cloud-native applications on the JVM. With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
+> ZIO is a next-generation framework for building cloud-native applications on the JVM, with support for Scala.js and Scala Native as well (see [Platforms](platforms.md)). With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
 
 At the heart of ZIO is a powerful data type called `ZIO`, which is the fundamental building block for every ZIO application.
 
@@ -33,6 +33,8 @@ R => Either[E, A]
 This function requires an `R` and produces a failure of type `E` or a success value of type `A`. 
 
 ZIO effects are not actually functions, of course, because they model complex computations and interactions, which may be asynchronous, concurrent, or resourceful.
+
+The [`ZIO` reference page](../reference/core/zio/zio.md) covers the data type in full. The rest of this section introduces it one step at a time: how to create effects, combine them, handle their errors and resources, run them concurrently, and provide the services in `R`.
 
 ## Type Aliases
 

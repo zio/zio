@@ -187,6 +187,163 @@ object ServiceConfig {
 
 Now, if we run our application, it tries to read corresponding values from environment variables (`HOSTPORT_HOST`, `HOSTPORT_PORT` and `TIMEOUT`) and, if not found it tries to read from system properties (`hostport.host`, `hostport.port` and `timeout`).
 
+## Secrets
+
+Passwords, tokens and API keys should not end up in logs. `Config.secret` reads a value as a `Config.Secret`, whose `toString` hides the characters. We read the value with `Secret#stringValue` (a `String`) or `Secret#value` (a `Chunk[Char]`) only where it is needed.
+
+To keep the examples short, the rest of this page loads configs with `ConfigProvider#load` from a `ConfigProvider.fromMap` provider and runs the effect with a small helper:
+
+```scala
+import zio._
+
+def run[E, A](effect: IO[E, A]): Either[E, A] =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(effect.either).getOrThrowFiberFailure()
+  }
+```
+
+Reading an API key as a secret and printing it shows no characters:
+
+```scala
+val apiKey: Either[Config.Error, Config.Secret] =
+  run(ConfigProvider.fromMap(Map("apiKey" -> "sk-test-4417")).load(Config.secret("apiKey")))
+// apiKey: Either[Config.Error, Config.Secret] = Right(
+//   value = Secret(<redacted>)
+// )
+
+apiKey.map(_.toString)
+// res4: Either[Config.Error, String] = Right(value = "Secret(<redacted>)")
+
+apiKey.map(_.stringValue)
+// res5: Either[Config.Error, String] = Right(value = "sk-test-4417")
+```
+
+Two secrets are equal when they hold the same characters, and the comparison takes the same time wherever the first difference is. When a secret is no longer needed, `Secret#unsafe.wipe` overwrites its characters in place:
+
+```scala
+val token = Config.Secret("sk-test-4417")
+// token: Config.Secret = Secret(<redacted>)
+
+token == Config.Secret("sk-test-4417")
+// res6: Boolean = true
+
+Unsafe.unsafe { implicit unsafe =>
+  token.unsafe.wipe
+}
+
+token == Config.Secret("sk-test-4417")
+// res8: Boolean = false
+```
+
+## Defaults, Fallbacks and Validation
+
+A config can describe what to do when a value is missing or wrong, so the code that loads it does not have to.
+
+### Default Values
+
+`Config#withDefault` uses a default value when the data is missing. It does not hide data that is present but invalid:
+
+```scala
+val timeout: Config[Int] = Config.int("timeout").withDefault(30)
+```
+
+Loading it from data with no `timeout`, a valid one, and an invalid one:
+
+```scala
+run(ConfigProvider.fromMap(Map.empty).load(timeout))
+// res9: Either[Config.Error, Int] = Right(value = 30)
+
+run(ConfigProvider.fromMap(Map("timeout" -> "60")).load(timeout))
+// res10: Either[Config.Error, Int] = Right(value = 60)
+
+run(ConfigProvider.fromMap(Map("timeout" -> "soon")).load(timeout))
+// res11: Either[Config.Error, Int] = Left(
+//   value = InvalidData(
+//     path = IndexedSeq("timeout"),
+//     message = "Expected an integer value, but found soon"
+//   )
+// )
+```
+
+`Config#optional` is the other way to treat a missing value: it reads `None` instead of a default.
+
+### Fallbacks
+
+`Config#orElse` (also written `||`) reads another config when the first one fails for any reason. `Config#orElseIf` falls back only when the error matches a predicate on `Config.Error`. `Config#withDefault` is built this way, with the predicate `Config.Error#isMissingDataOnly`:
+
+```scala
+val port: Config[Int] =
+  Config.int("port").orElseIf(_.isMissingDataOnly)(Config.int("legacyPort"))
+```
+
+With only the legacy key, and with an invalid `port` next to it:
+
+```scala
+run(ConfigProvider.fromMap(Map("legacyPort" -> "8080")).load(port))
+// res12: Either[Config.Error, Int] = Right(value = 8080)
+
+run(ConfigProvider.fromMap(Map("port" -> "http", "legacyPort" -> "8080")).load(port))
+// res13: Either[Config.Error, Int] = Left(
+//   value = InvalidData(
+//     path = IndexedSeq("port"),
+//     message = "Expected an integer value, but found http"
+//   )
+// )
+```
+
+The second load fails: `port` is present but is not a number, so the predicate is `false` and `legacyPort` is not read.
+
+### Validation and Conversion
+
+`Config#map` changes the value; the next operators can also reject it. `Config#validate` checks a predicate, `Config#validateWith` keeps the values a partial function accepts, `Config#mapAttempt` turns an exception into an `InvalidData` error, and `Config#mapOrFail` takes a function that returns `Either[Config.Error, B]`:
+
+```scala
+final case class Port(value: Int)
+
+val serverPort: Config[Port] =
+  Config.int("port").mapOrFail { n =>
+    if (n > 0 && n < 65536) Right(Port(n))
+    else Left(Config.Error.InvalidData(message = s"$n is not a TCP port"))
+  }
+```
+
+Loading a valid port and one that is out of range:
+
+```scala
+run(ConfigProvider.fromMap(Map("port" -> "8080")).load(serverPort))
+// res14: Either[Config.Error, Port] = Right(value = Port(value = 8080))
+
+run(ConfigProvider.fromMap(Map("port" -> "70000")).load(serverPort))
+// res15: Either[Config.Error, Port] = Left(
+//   value = InvalidData(path = IndexedSeq(), message = "70000 is not a TCP port")
+// )
+```
+
+### Non-Empty Sequences
+
+`Config.nonEmptyChunkOf` reads a sequence like `Config.chunkOf`, as a `NonEmptyChunk`, and fails when the sequence is empty:
+
+```scala
+val hosts: Config[NonEmptyChunk[String]] = Config.nonEmptyChunkOf("hosts", Config.string)
+```
+
+Loading two hosts, and loading an empty sequence, which `ConfigProvider.fromMap` reads from the text `<nil>`:
+
+```scala
+run(ConfigProvider.fromMap(Map("hosts" -> "a.example.com,b.example.com")).load(hosts))
+// res16: Either[Config.Error, NonEmptyChunk[String]] = Right(
+//   value = NonEmptyChunk(a.example.com, b.example.com)
+// )
+
+run(ConfigProvider.fromMap(Map("hosts" -> "<nil>")).load(hosts))
+// res17: Either[Config.Error, NonEmptyChunk[String]] = Left(
+//   value = InvalidData(
+//     path = IndexedSeq("hosts"),
+//     message = "Expected a NonEmptyChunk, but found Chunk.Empty"
+//   )
+// )
+```
+
 ## Built-in Config Providers
 
 ZIO has some built-in config providers:
@@ -197,6 +354,114 @@ ZIO has some built-in config providers:
 - `ConfigProvider.consoleProvider` - reads configuration from interactive console prompts
 
 Other than these built-in providers, we can also use third-party providers in ZIO ecosystem libraries, such as ZIO Config which provides a rich set of backends for reading configuration from different sources such as HOCON, JSON, YAML, etc.
+
+### Choosing Delimiters
+
+`ConfigProvider.envProvider` and `ConfigProvider.propsProvider` use fixed delimiters. To change them, build the provider with its constructor. Each one takes `pathDelim`, which joins the names of a nested path, and `seqDelim`, which splits a value into the elements of a sequence:
+
+| Constructor                  | Reads                                    | Default `pathDelim` | Default `seqDelim` |
+| ---------------------------- | ---------------------------------------- | ------------------- | ------------------ |
+| `ConfigProvider.fromEnv`     | Environment variables, names upper-cased | `_`                 | `,`                |
+| `ConfigProvider.fromProps`   | System properties                        | `.`                 | `,`                |
+| `ConfigProvider.fromMap`     | A `Map[String, String]`                  | `.`                 | `,`                |
+| `ConfigProvider.fromAppArgs` | Command-line arguments (`ZIOAppArgs`)    | `.`                 | `,`                |
+
+`ConfigProvider.fromEnv` also replaces `-` with `_` in each name, so `Config.int("port").nested("http-server")` reads `HTTP_SERVER_PORT`. A map that uses `/` between names and `;` between elements needs both delimiters:
+
+```scala
+val servers: Config[List[String]] = Config.listOf("hosts", Config.string).nested("cluster")
+```
+
+Loading it from a map with those delimiters:
+
+```scala
+run(ConfigProvider.fromMap(Map("cluster/hosts" -> "a;b;c"), pathDelim = "/", seqDelim = ";").load(servers))
+// res18: Either[Config.Error, List[String]] = Right(
+//   value = List("a", "b", "c")
+// )
+```
+
+### Reading Command-Line Arguments
+
+`ConfigProvider.fromAppArgs` reads `--key value` and `--key=value` pairs from the arguments of a `ZIOApp`, which it gets as `ZIOAppArgs`. Leading dashes are removed from a key, and a key with no value reads as `true`. Arguments before the first key are ignored:
+
+```scala
+val args = ZIOAppArgs(Chunk("serve", "--host", "0.0.0.0", "--port=9000", "--verbose"))
+// args: ZIOAppArgs = ZIOAppArgs(
+//   getArgs = IndexedSeq("serve", "--host", "0.0.0.0", "--port=9000", "--verbose")
+// )
+
+run(
+  ConfigProvider
+    .fromAppArgs(args)
+    .load(Config.string("host") ++ Config.int("port") ++ Config.boolean("verbose"))
+)
+// res19: Either[Config.Error, (String, Int, Boolean)] = Right(
+//   value = ("0.0.0.0", 9000, true)
+// )
+```
+
+An argument that starts with `-` is always read as a key, so a negative number must be written as `--offset=-5`, not `--offset -5`.
+
+In an application, the `run` effect has `ZIOAppArgs` in its environment. We can use the provider for one effect with `ZIO.withConfigProvider`:
+
+```scala
+object Server extends ZIOAppDefault {
+  def run =
+    for {
+      args <- ZIO.service[ZIOAppArgs]
+      port <- ZIO.withConfigProvider(ConfigProvider.fromAppArgs(args))(ZIO.config(Config.int("port")))
+      _    <- Console.printLine(s"Listening on $port")
+    } yield ()
+}
+```
+
+## Adapting Key Names
+
+Config names usually follow Scala's camel case (`maxConnections`), while a source may use another style (`max-connections`, `MAX_CONNECTIONS`). Instead of renaming every config, we change the provider. Each method below returns a new provider that renames each name of a path before it looks the path up:
+
+| Method                         | `maxConnections2` is read as |
+| ------------------------------ | ---------------------------- |
+| `ConfigProvider#kebabCase`     | `max-connections-2`          |
+| `ConfigProvider#snakeCase`     | `max_connections_2`          |
+| `ConfigProvider#upperCase`     | `MAXCONNECTIONS2`            |
+| `ConfigProvider#lowerCase`     | `maxconnections2`            |
+| `ConfigProvider#contramapPath` | the result of your function  |
+
+A provider whose data is written in kebab case reads camel-case configs after `ConfigProvider#kebabCase`:
+
+```scala
+val pool: Config[(Int, Int)] = Config.int("maxConnections") ++ Config.int("idleTimeout")
+```
+
+Loading it from kebab-case keys:
+
+```scala
+run(ConfigProvider.fromMap(Map("max-connections" -> "16", "idle-timeout" -> "30")).kebabCase.load(pool))
+// res21: Either[Config.Error, (Int, Int)] = Right(value = (16, 30))
+```
+
+`ConfigProvider#contramapPath` takes any `String => String` function. `kebabCaseLegacy` and `snakeCaseLegacy` keep the ZIO 2.0 behaviour, which does not put a separator before digits (`max-connections2`); both are deprecated.
+
+The provider can also move the whole tree. `ConfigProvider#nested` puts a name in front of every path it looks up, so a provider whose keys all start with `app.` can serve configs that do not mention `app`. `ConfigProvider#unnested` does the reverse: it removes a leading name from each path, and a path that does not start with that name is missing:
+
+```scala
+run(ConfigProvider.fromMap(Map("app.port" -> "8080")).nested("app").load(Config.int("port")))
+// res22: Either[Config.Error, Int] = Right(value = 8080)
+
+run(ConfigProvider.fromMap(Map("port" -> "8080")).unnested("app").load(Config.int("port").nested("app")))
+// res23: Either[Config.Error, Int] = Right(value = 8080)
+
+run(ConfigProvider.fromMap(Map("port" -> "8080")).unnested("app").load(Config.int("port")))
+// res24: Either[Config.Error, Int] = Left(
+//   value = MissingData(
+//     path = IndexedSeq("port"),
+//     message = "Expected app to be in path in ConfigProvider#unnested"
+//   )
+// )
+```
+
+`ConfigProvider#within` applies one of these changes to a sub-path only.
 
 ## Custom Config Provider
 

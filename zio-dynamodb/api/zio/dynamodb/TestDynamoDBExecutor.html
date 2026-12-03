@@ -38,8 +38,8 @@
   <div class="snippet mono-small-block">
    <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>testM("getItem") {
 </span><span line-number="2" class=""><span class="tooltip-container"></span> for {
-</span><span line-number="3" class=""><span class="tooltip-container"></span>   _ &lt;- TestDynamoDBExecutor.addTable("tableName1", primaryKeyFieldName = "k1", primaryKey1 -&gt; item1, primaryKey1_2 -&gt; item1_2)
-</span><span line-number="4" class=""><span class="tooltip-container"></span>   result  &lt;- GetItem(key = primaryKey1, tableName = tableName1).execute
+</span><span line-number="3" class=""><span class="tooltip-container"></span>   _  item1, primaryKey1_2 -&gt; item1_2)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>   result  &amp;lt;- GetItem(key = primaryKey1, tableName = tableName1).execute
 </span><span line-number="5" class=""><span class="tooltip-container"></span>   expected = Some(item1)
 </span><span line-number="6" class=""><span class="tooltip-container"></span> } yield assert(result)(equalTo(expected))
 </span><span line-number="7" class=""><span class="tooltip-container"></span>}.provideLayer(DynamoDBExecutor.test)
@@ -60,7 +60,7 @@
     Source
    </dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L34" target="_blank">TestDynamoDBExecutor.scala</a>
+    <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L34" target="_blank">TestDynamoDBExecutor.scala</a>
    </dd>
    <dt class="body-small">
     Graph
@@ -128,7 +128,7 @@ node3 -> node2;
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#addItems-ffffff62" t="n" class="documentableName ">addItems</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.7/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkAndItems</span>: <a href="TestDynamoDBExecutor$#PkAndItem-0" t="t">PkAndItem</a>*): <a href="/api/zio/ZIO" t="t">ZIO</a>[<span data-unresolved-link="" t="t">Any</span>, <a href="DynamoDBError" t="t">DynamoDBError</a>, <a href="https://www.scala-lang.org/api/3.3.7/scala/Unit.html" t="t">Unit</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#addItems-ffffff62" t="n" class="documentableName ">addItems</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.8/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkAndItems</span>: <a href="TestDynamoDBExecutor$#PkAndItem-0" t="t">PkAndItem</a>*): <a href="/api/zio/ZIO" t="t">ZIO</a>[<span data-unresolved-link="" t="t">Any</span>, <a href="DynamoDBError" t="t">DynamoDBError</a>, <a href="https://www.scala-lang.org/api/3.3.8/scala/Unit.html" t="t">Unit</a>]
            </div>
           </div>
          </div>
@@ -145,7 +145,7 @@ node3 -> node2;
                Source
               </dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L36" target="_blank">TestDynamoDBExecutor.scala</a>
+               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L36" target="_blank">TestDynamoDBExecutor.scala</a>
               </dd>
              </dl>
             </div>
@@ -158,7 +158,7 @@ node3 -> node2;
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#addTable-e1d" t="n" class="documentableName ">addTable</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.7/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkFieldName</span>: <a href="https://www.scala-lang.org/api/3.3.7/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkAndItems</span>: <a href="TestDynamoDBExecutor$#PkAndItem-0" t="t">PkAndItem</a>*): <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.7/scala/Unit.html" t="t">Unit</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#addTable-e1d" t="n" class="documentableName ">addTable</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.8/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkFieldName</span>: <a href="https://www.scala-lang.org/api/3.3.8/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">pkAndItems</span>: <a href="TestDynamoDBExecutor$#PkAndItem-0" t="t">PkAndItem</a>*): <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.8/scala/Unit.html" t="t">Unit</a>]
            </div>
           </div>
          </div>
@@ -175,7 +175,7 @@ node3 -> node2;
                Source
               </dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L35" target="_blank">TestDynamoDBExecutor.scala</a>
+               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L35" target="_blank">TestDynamoDBExecutor.scala</a>
               </dd>
              </dl>
             </div>
@@ -188,7 +188,7 @@ node3 -> node2;
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#itemsForTable-92d" t="n" class="documentableName ">itemsForTable</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.7/scala/Predef$.html#String-0" t="t">String</a>): <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.7/scala/collection/immutable/Set.html" t="t">Set</a>[<a href="../dynamodb#Item-0" t="t">Item</a>]]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#itemsForTable-92d" t="n" class="documentableName ">itemsForTable</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">tableName</span>: <a href="https://www.scala-lang.org/api/3.3.8/scala/Predef$.html#String-0" t="t">String</a>): <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.8/scala/collection/immutable/Set.html" t="t">Set</a>[<a href="../dynamodb#Item-0" t="t">Item</a>]]
            </div>
           </div>
          </div>
@@ -205,7 +205,7 @@ node3 -> node2;
                Source
               </dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L38" target="_blank">TestDynamoDBExecutor.scala</a>
+               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L38" target="_blank">TestDynamoDBExecutor.scala</a>
               </dd>
              </dl>
             </div>
@@ -218,7 +218,7 @@ node3 -> node2;
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#recordedQueries-0" t="n" class="documentableName ">recordedQueries</a>: <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.7/scala/collection/immutable/List.html" t="t">List</a>[<a href="DynamoDBQuery" t="t">DynamoDBQuery</a>[<span t="k">_</span>, <span t="k">_</span>]]]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="TestDynamoDBExecutor#recordedQueries-0" t="n" class="documentableName ">recordedQueries</a>: <a href="/api/zio#UIO-0" t="t">UIO</a>[<a href="https://www.scala-lang.org/api/3.3.8/scala/collection/immutable/List.html" t="t">List</a>[<a href="DynamoDBQuery" t="t">DynamoDBQuery</a>[<span t="k">_</span>, <span t="k">_</span>]]]
            </div>
           </div>
          </div>
@@ -235,7 +235,7 @@ node3 -> node2;
                Source
               </dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC24/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L37" target="_blank">TestDynamoDBExecutor.scala</a>
+               <a href="https://github.com/zio/zio-dynamodb/blob/v1.0.0-RC27/dynamodb/src/main/scala/zio/dynamodb/TestDynamoDBExecutor.scala#L37" target="_blank">TestDynamoDBExecutor.scala</a>
               </dd>
              </dl>
             </div>

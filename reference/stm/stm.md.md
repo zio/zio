@@ -77,6 +77,85 @@ def transferMoneyFailFast(from: TRef[Long], to: TRef[Long], amount: Long): STM[S
 
 This will cause the transfer to fail immediately if the sender does not have money because of the semantics of `orTry`.
 
+## More Combinators
+
+`ZSTM` shares many operators with `ZIO`, such as `map`, `flatMap`, `catchAll` and `zip`. The ones below exist only for transactions, or behave differently inside them.
+
+To commit the examples in this section and print their results, we use a small helper:
+
+```scala
+def run[E, A](effect: IO[E, A]): Either[E, A] =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(effect.either).getOrThrowFiberFailure()
+  }
+```
+
+### Running a Workflow After the Commit
+
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once the transaction has committed, which suits side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered. When the transaction retries, its body runs again from the start, and only the workflows registered by the final run are kept:
+
+```scala
+run(for {
+  log    <- Ref.make(List.empty[String])
+  stock  <- TRef.make(3).commit
+  _      <- (stock.update(_ - 1) *> STM.onCommit(log.update("sold one" :: _))).commit
+  events <- log.get
+  left   <- stock.get.commit
+} yield (events, left))
+// res0: Either[Nothing, (List[String], Int)] = Right(
+//   value = (List("sold one"), 2)
+// )
+```
+
+### Conditional Transactions
+
+`ZSTM#when` and `ZSTM#unless` run a transaction only when a plain `Boolean` is `true` or `false`, and return its result in an `Option`. `ZSTM#whenSTM`, `ZSTM#unlessSTM` and `STM.ifSTM` take the condition as a transaction instead, so it can read a `TRef`:
+
+```scala
+run((for {
+  open  <- TRef.make(true)
+  count <- TRef.make(0)
+  _     <- STM.ifSTM(open.get)(count.update(_ + 1), STM.unit)
+  _     <- count.update(_ + 10).unlessSTM(open.get)
+  value <- count.get
+} yield value).commit)
+// res1: Either[Nothing, Int] = Right(value = 1)
+```
+
+To wait for a condition instead of skipping the work, `ZSTM#retryUntil` and `ZSTM#retryWhile` retry the transaction until its result passes a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
+
+### Repeating and Folding
+
+`STM.replicateSTM(n)(stm)` runs a transaction `n` times and collects the results. `STM.foldLeft` and `STM.foldRight` fold a collection with a function that returns a transaction, and `STM.mergeAll` runs a collection of transactions and combines their results:
+
+```scala
+run((for {
+  next  <- TRef.make(100)
+  ids   <- STM.replicateSTM(3)(next.getAndUpdate(_ + 1))
+  total <- STM.foldLeft(ids)(0)((sum, id) => STM.succeed(sum + id))
+} yield (ids.toList, total)).commit)
+// res2: Either[Nothing, (List[Int], Int)] = Right(
+//   value = (List(100, 101, 102), 303)
+// )
+```
+
+### Committing Partial Work
+
+A failing transaction normally commits nothing, as described in [Errors](#errors). `ZSTM#commitEither` commits the changes the transaction made before it failed, and then fails with the same error:
+
+```scala
+run(for {
+  attempts <- TRef.make(0).commit
+  result   <- (attempts.update(_ + 1) *> STM.fail("rejected")).commitEither.either
+  count    <- attempts.get.commit
+} yield (result, count))
+// res3: Either[Nothing, (Either[String, Nothing], Int)] = Right(
+//   value = (Left(value = "rejected"), 1)
+// )
+```
+
+With `ZSTM#commit` in place of `ZSTM#commitEither`, the count would stay at 0.
+
 ## See Also
 
 - [Introduction to Software Transactional Memory](index.md) — STM enables composable atomic transactions on memory with atomicity, consistency, and isolation guarantees for concurrent programs.

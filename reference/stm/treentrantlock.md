@@ -141,3 +141,31 @@ val saferProgram: UIO[Unit] = for {
   _    <- (f1 zip f2).join
 } yield ()
 ```
+
+## Locking Around a Workflow
+
+`TReentrantLock#withReadLock` and `TReentrantLock#withWriteLock` take the lock, run a workflow, and release the lock when the workflow completes, whether by success, failure, or interruption, so no `Scope` is needed. `TReentrantLock#withLock` and `TReentrantLock#lock` are the same as `TReentrantLock#withWriteLock` and `TReentrantLock#writeLock`; they read better in code that needs a plain reentrant lock with no separate readers and writers.
+
+## Inspecting a Lock
+
+To check who holds a lock, for example in a test or a debug log, `TReentrantLock#readLocks` and `TReentrantLock#writeLocks` count the locks held by all fibers, `TReentrantLock#fiberReadLocks` and `TReentrantLock#fiberWriteLocks` count those held by the fiber that commits the transaction, and `TReentrantLock#readLocked` and `TReentrantLock#writeLocked` tell whether any fiber holds one. A fiber that takes a read lock twice holds two read locks:
+
+```scala
+val lockCounts: UIO[(Int, Int, Boolean)] = for {
+  lock   <- TReentrantLock.make.commit
+  counts <- lock.withReadLock(
+              lock.withReadLock(
+                (lock.readLocks <*> lock.fiberReadLocks <*> lock.writeLocked).commit
+              )
+            )
+} yield counts
+```
+
+Running it shows two read locks, both held by the current fiber, and no write lock:
+
+```scala
+Unsafe.unsafe { implicit unsafe =>
+  Runtime.default.unsafe.run(lockCounts).getOrThrowFiberFailure()
+}
+// res0: (Int, Int, Boolean) = (2, 2, false)
+```

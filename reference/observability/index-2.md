@@ -96,6 +96,27 @@ The state that `Metric#value` returns depends on the metric type:
 | Summary     | `MetricState.Summary`   | `error: Double`, `quantiles: Chunk[(Double, Option[Double])]`, `count: Long`, `min: Double`, `max: Double`, `sum: Double` |
 | Frequency   | `MetricState.Frequency` | `occurrences: Map[String, Long]`                                                                                          |
 
+Each metric is identified by a `MetricKey`, which combines its name, its type (a `MetricKeyType`, which also holds settings such as the boundaries of a histogram), its tags and its description. Two metrics with the same name but a different type, tags, description or boundaries have different keys, so they keep separate states. A snapshot from `ZIO.metrics` holds a set of `MetricPair`s, each a `MetricPair#metricKey` together with the `MetricPair#metricState` of that key. To export metrics to a system that ZIO has no backend for, we read the pairs and match on the state:
+
+```scala
+import zio._
+import zio.metrics._
+
+val counterLines: UIO[List[String]] =
+  ZIO.metrics.map { snapshot =>
+    snapshot.metrics.toList.flatMap { pair =>
+      pair.metricState match {
+        case MetricState.Counter(count) =>
+          List(s"${pair.metricKey.name}${pair.metricKey.tags.mkString("{", ",", "}")} $count")
+        case _ =>
+          Nil
+      }
+    }
+  }
+```
+
+`MetricKey.counter`, `MetricKey.gauge`, `MetricKey.histogram`, `MetricKey.summary` and `MetricKey.frequency` build keys directly, and `Metric.fromMetricKey` turns a key into a metric. `MetricKey#tagged` returns a key with more tags.
+
 ## Runtime Metrics
 
 The ZIO runtime can record metrics about the fibers it runs. They are defined in `Metric.runtime`:

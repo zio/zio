@@ -330,6 +330,18 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
+`ZLayer.fromFunction` accepts functions of 0 to 22 parameters. Each parameter is read from the environment by its type, so the layer requires every parameter type, and a function with no parameters gives a layer that requires nothing and calls the function each time the layer is built. The implicit `ZLayer.FunctionConstructor` instances work out the type of the resulting layer, which is why the result type can be left out. `ZIO.fromFunction` does the same for an effect, for functions of one to seven parameters, and `ZIO.fromFunctionZIO` takes a function that returns an effect and adds that effect's environment to the requirements:
+
+```scala
+import zio._
+
+val greeting: ZIO[String with Int, Nothing, String] =
+  ZIO.fromFunction((name: String, times: Int) => name * times)
+
+val length: ZIO[String, Nothing, Int] =
+  ZIO.fromFunctionZIO((s: String) => ZIO.succeed(s.length))
+```
+
 ### Automatic Derivation
 
 Simple layers can be derived using `ZLayer.derive`. See [Automatic ZLayer Derivation](./automatic-zlayer-derivation.md).
@@ -388,6 +400,8 @@ val shards: ZLayer[Any, Nothing, List[Shard]] =
 ## Composing Layers
 
 Layers combine in two directions. `ZLayer#++` (alias `ZLayer#and`) combines two layers horizontally: it builds both in parallel, and the result has the inputs and outputs of both. `ZLayer#>>>` (alias `ZLayer#to`) combines them vertically: it feeds the outputs of the first layer into the second, so the second is built after the first and its resources are released before the first one's. `ZLayer#>+>` (alias `ZLayer#andTo`) does the same and also keeps the outputs of the first layer. [Manual Layer Construction](../di/manual-layer-construction.md) shows these operators at work, and [Automatic Layer Construction](../di/automatic-layer-construction.md) shows how `ZIO#provide` and `ZLayer.make` wire layers for us.
+
+`ZIO#provide` builds the layers of the [Cake example](../di/automatic-layer-construction.md) from the bottom up, runs `myApp`, then releases them from the top down.
 
 A few more operators control how two layers are combined:
 
@@ -600,6 +614,24 @@ val testConfig: ULayer[AppConfig] =
 ```
 
 Building `testConfig` prints a line such as `test config: ZEnvironment(AppConfig -> AppConfig(localhost,0))`.
+
+A `ZLayerAspect` is a reusable transformation that keeps the input, error and output types of a layer, applied with `ZLayer#@@`. `ZLayerAspect.debug`, `ZLayerAspect.debug(prefix)`, `ZLayerAspect.retry(schedule)` and `ZLayerAspect.identity` are built in, and `ZLayerAspect#@@` or `ZLayerAspect#andThen` chain two aspects into one. To write our own, we implement `ZLayerAspect#apply`, which receives the layer. The six type parameters are lower and upper bounds on the input, error and output types of the layers it accepts; `Nothing` and `Any` accept every layer. An aspect that logs every failure of a layer, defects included, looks like this:
+
+```scala
+import zio._
+
+val logFailures: ZLayerAspect[Nothing, Any, Nothing, Any, Nothing, Any] =
+  new ZLayerAspect[Nothing, Any, Nothing, Any, Nothing, Any] {
+    def apply[RIn, E, ROut](layer: ZLayer[RIn, E, ROut])(implicit trace: Trace): ZLayer[RIn, E, ROut] =
+      layer.tapErrorCause(cause => ZIO.logErrorCause("layer failed to build", cause))
+  }
+
+final case class Database(url: String)
+
+val database: ZLayer[Any, Throwable, Database] =
+  ZLayer.fromZIO(ZIO.attempt(Database("jdbc:postgresql://localhost/app"))) @@
+    logFailures @@ ZLayerAspect.retry(Schedule.recurs(2))
+```
 
 ## Tapping
 

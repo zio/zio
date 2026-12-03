@@ -1,13 +1,13 @@
 # Getting Started
 
 > ```scala
-> libraryDependencies += "dev.zio" %% "zio-dynamodb" % 1.0.0-RC24
+> libraryDependencies += "dev.zio" %% "zio-dynamodb" % 1.0.0-RC27
 > ```
 
 ## Add the dependency to your build.sbt file
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-dynamodb" % 1.0.0-RC24
+libraryDependencies += "dev.zio" %% "zio-dynamodb" % 1.0.0-RC27
 ```
 
 ### Read & write data to/from DynamoDB

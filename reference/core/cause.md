@@ -263,6 +263,106 @@ timestamp=2026-12-01T18:20:13.650930603Z level=ERROR thread=#zio-fiber-43572816 
 
 As we can see in the above stack trace, the first failure is reported first, and the second defect is listed after it as `Suppressed`.
 
+## Inspecting and Transforming a Cause
+
+When we do get hold of a `Cause`, for example with `ZIO#sandbox`, `ZIO#cause` or `Exit.Failure`, its methods answer questions about it and rebuild it. The examples below use a cause with a typed failure that happened in parallel with a defect:
+
+```scala
+import zio._
+
+val boom  = new IllegalStateException("boom")
+val cause: Cause[String] = Cause.fail("declined") && Cause.die(boom)
+```
+
+### Querying the Parts
+
+The query methods return the parts of a cause without changing it. `Cause#failureOption`, `Cause#dieOption` and `Cause#interruptOption` return the first part of each kind, `Cause#failures` and `Cause#defects` return all of them, and `Cause#failureOrCause` returns the first typed failure on the `Left`, or the rest of the cause when there is none:
+
+```scala
+cause.failureOption
+// res10: Option[String] = Some(value = "declined")
+cause.dieOption.map(_.getMessage)
+// res11: Option[String] = Some(value = "boom")
+cause.failureOrCause
+// res12: Either[String, Cause[Nothing]] = Left(value = "declined")
+cause.isFailure
+// res13: Boolean = true
+cause.isDie
+// res14: Boolean = true
+```
+
+`Cause#failureTraceOption` returns the first failure together with its `StackTrace`, and `Cause#isTraced` tells whether the cause has any trace at all.
+
+### Removing Parts
+
+These methods drop the parts we do not want to handle. `Cause#stripFailures` discards the typed failures, `Cause#keepDefects` keeps only the defects (`None` when there are none), `Cause#stripSomeDefects` removes the defects that a partial function matches, and `Cause#filter` keeps the nodes that satisfy a predicate:
+
+```scala
+cause.stripFailures.isFailure
+// res15: Boolean = false
+cause.keepDefects.map(_.defects.map(_.getMessage))
+// res16: Option[List[String]] = Some(value = List("boom"))
+cause.stripSomeDefects { case _: IllegalStateException => () }.map(_.isDie)
+// res17: Option[Boolean] = Some(value = false)
+```
+
+`Cause#linearize` splits a cause into the set of its parallel branches, each one a sequential chain of failures:
+
+```scala
+cause.linearize.size
+// res18: Int = 2
+```
+
+`Cause.flipCauseOption` turns a `Cause[Option[E]]` into an `Option[Cause[E]]` by removing the failures whose error is `None`.
+
+### Converting to a Throwable
+
+Code outside ZIO usually wants a single `Throwable`. `Cause#squash`, available when the error type is a `Throwable`, picks one: the first typed failure, otherwise an `InterruptedException` when the cause has an interruption, otherwise the first defect. `Cause#squashWith` takes a function that turns a typed failure into a `Throwable`. `Cause#squashTrace` and `Cause#squashTraceWith` do the same and also add the whole pretty-printed cause to the `Throwable` as a suppressed exception, so that nothing is lost when it is logged:
+
+```scala
+cause.squashWith(new RuntimeException(_)).getMessage
+// res19: String = "declined"
+```
+
+ZIO also has a `Throwable` that carries a whole cause: `FiberFailure`. `Exit#getOrThrowFiberFailure` and the `unsafe.run(...).getOrThrowFiberFailure()` call of a `Runtime` throw one, so it is what Java or Scala code catches when a ZIO effect run from it fails. Its message is the message of the first failure, defect or interruption, its `Throwable#getCause` is the first defect (or the first typed failure when that is a `Throwable`), and its `toString` and `printStackTrace` render the whole cause:
+
+```scala
+val fiberFailure = FiberFailure(cause)
+// fiberFailure: FiberFailure = FiberFailure(
+//   cause = Both(
+//     left = Fail(
+//       value = "declined",
+//       trace = StackTrace(fiberId = None, stackTrace = IndexedSeq())
+//     ),
+//     right = Die(
+//       value = java.lang.IllegalStateException: boom,
+//       trace = StackTrace(fiberId = None, stackTrace = IndexedSeq())
+//     )
+//   )
+// )
+
+fiberFailure.getMessage
+// res20: String = "declined"
+fiberFailure.getCause.getMessage
+// res21: String = "boom"
+fiberFailure.cause == cause
+// res22: Boolean = true
+```
+
+To catch it from an unsafe run:
+
+```scala
+Unsafe.unsafe { implicit unsafe =>
+  try Runtime.default.unsafe.run(ZIO.fail("declined")).getOrThrowFiberFailure()
+  catch { case FiberFailure(failed) => failed.failureOption }
+}
+// res23: Option[Any] = Some(value = "declined")
+```
+
+### Traces and Log Context
+
+Each `Fail`, `Die` and `Interrupt` node carries a `StackTrace`, and the log spans and annotations that were active when it happened. `Cause#mapTrace`, `Cause#spanned`, `Cause#mapSpans` and `Cause#mapAnnotations` change them, and `Cause#foldLog` folds a cause like `Cause#fold` while also passing each node's spans and annotations. A custom `ZLogger` uses these to render a cause with its log context. `Cause#foldContext` is the general fold behind the others: it takes a `Cause.Folder`, which has one method per kind of node.
+
 ## See Also
 
 - [Error Management](../error-management/index.md) — How ZIO's operators create, combine, inspect, and recover from the failures, defects, and interruptions that a `Cause` records.

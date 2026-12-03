@@ -9,7 +9,7 @@ Add the following line to your `build.sbt` file:
 
 ```scala
 libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-dynamodb-future" % "1.0.0-RC24"
+  "dev.zio" %% "zio-dynamodb-future" % "1.0.0-RC27"
 )
 ```
 

@@ -9,6 +9,31 @@ The fundamental operators on a `THub` are `publish` and `subscribe`:
 ```scala
 trait THub[A] {
   def publish(a: A): USTM[Boolean]
-  def subscribe: USTM[TDequeue[B]]
+  def subscribe: USTM[TDequeue[A]]
 }
 ```
+
+`THub.bounded`, `THub.dropping`, `THub.sliding` and `THub.unbounded` create hubs with the same back-pressure strategies as [`Hub`](../concurrency/hub.md). `THub#publishAll` publishes several messages in one transaction.
+
+## Subscribing in a Scope
+
+`THub#subscribe` returns a subscription, a `TDequeue`, that sees only the messages published after it was created. A subscription stays open until the subscriber shuts it down, and until then a bounded hub keeps the messages it has not taken. `THub#subscribeScoped` commits the subscription right away and shuts it down when the `Scope` closes, so the subscriber cannot forget:
+
+```scala
+import zio._
+import zio.stm._
+
+val firstMessage: UIO[String] =
+  for {
+    hub     <- THub.bounded[String](16).commit
+    message <- ZIO.scoped {
+                 for {
+                   inbox <- hub.subscribeScoped
+                   _     <- hub.publish("hello").commit
+                   first <- inbox.take.commit
+                 } yield first
+               }
+  } yield message
+```
+
+A subscription has the type `TDequeue`, the consumer side of a transactional queue, which can only take, peek and shut down. A `THub` itself is a `TEnqueue`, the producer side, which can only offer. See [Producer and Consumer Views](tqueue.md#producer-and-consumer-views) on the `TQueue` page.

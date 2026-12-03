@@ -85,6 +85,8 @@ interrupted: ensuring
 2. **`use` runs interruptibly** — more precisely, it is `restore`d to whatever interruptibility the caller had. This is the part we want to be able to cancel.
 3. **`release` runs uninterruptibly.** It runs whether `use` succeeded, failed, died, or was interrupted, and it cannot itself be interrupted away.
 
+`ZIO.acquireReleaseWith` runs `acquire` and `release` uninterruptibly, and runs `release` however `use` ends.
+
 Interrupting a fiber in the middle of `use` therefore still releases the resource:
 
 ```scala

@@ -38,6 +38,8 @@ The rest of this documentation builds on five invariants. If you only remember o
 - **Interruption is not a typed error.** `ZIO#catchAll` never sees it. When a fiber is interrupted from outside while it is interruptible, error handlers such as `ZIO#catchAllCause`, `ZIO#foldCauseZIO` and `ZIO#sandbox` do not run either; only finalizers run, and the caller reads the interruption from the fiber's `Exit` — see [Interruption Is Not a Typed Error](interruption-and-finalizers.md#interruption-is-not-a-typed-error).
 - **`Fiber#interrupt` does not return until the target has finished running all of its finalizers.** That is what makes interruption safe, and it is also why an interrupt can appear to hang — see [Interrupting Fibers](triggering-interruption.md).
 
+`Fiber#interrupt` signals the target, then waits until the target has stopped, run its finalizers and seen its children end.
+
 ## When Does a Fiber Get Interrupted?
 
 A fiber is interrupted because some other fiber explicitly asked for it, because ZIO's structured concurrency decided the fiber's work is no longer needed, or because a signal from outside ZIO reached it. The five situations below cover these cases, and each of them is shown in turn.

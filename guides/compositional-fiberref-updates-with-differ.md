@@ -652,12 +652,12 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: Last-Write-Wins vs. Compositional Merging
-  * Description: Demonstrates that Differ.update (last-write-wins) loses one fiber's update
-  * when two fibers concurrently modify a FiberRef, then contrasts it with a custom addDiffer
-  * that merges both changes faithfully.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.LastWriteWinsVsCompositionalMergingExample"
-  */
+/* Title: Last-Write-Wins vs. Compositional Merging
+ * Description: Demonstrates that Differ.update (last-write-wins) loses one fiber's update
+ * when two fibers concurrently modify a FiberRef, then contrasts it with a custom addDiffer
+ * that merges both changes faithfully.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.LastWriteWinsVsCompositionalMergingExample"
+ */
 object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
 
   // A custom Differ that records numeric deltas: diff = subtraction, patch = addition.
@@ -677,8 +677,8 @@ object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
     for {
       _      <- Console.printLine("--- Differ.update (last-write-wins) ---").orDie
       ref    <- FiberRef.makePatch(0, Differ.update[Int])
-      left   <- ref.update(_ + 10).fork  // wants to add 10
-      right  <- ref.update(_ + 5).fork   // wants to add 5
+      left   <- ref.update(_ + 10).fork // wants to add 10
+      right  <- ref.update(_ + 5).fork  // wants to add 5
       _      <- left.join
       _      <- right.join
       result <- ref.get
@@ -692,9 +692,9 @@ object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
   val compositionalMergeDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
       _      <- Console.printLine("--- addDiffer (compositional merge) ---").orDie
-      ref    <- FiberRef.makePatch(0, addDiffer, 0)  // initial = 0, fork patch = 0
-      left   <- ref.update(_ + 10).fork              // fiber 1 adds 10 → delta 10
-      right  <- ref.update(_ + 5).fork               // fiber 2 adds 5  → delta 5
+      ref    <- FiberRef.makePatch(0, addDiffer, 0) // initial = 0, fork patch = 0
+      left   <- ref.update(_ + 10).fork             // fiber 1 adds 10 → delta 10
+      right  <- ref.update(_ + 5).fork              // fiber 2 adds 5  → delta 5
       _      <- left.join
       _      <- right.join
       result <- ref.get
@@ -732,12 +732,12 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: Built-in Differs — set, map, chunk, and update
-  * Description: Shows how to wire Differ.set, Differ.map, and Differ.chunk into
-  * FiberRef.makePatch and observe that concurrent fiber additions are always merged,
-  * not overwritten.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.BuiltInDiffersExample"
-  */
+/* Title: Built-in Differs — set, map, chunk, and update
+ * Description: Shows how to wire Differ.set, Differ.map, and Differ.chunk into
+ * FiberRef.makePatch and observe that concurrent fiber additions are always merged,
+ * not overwritten.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.BuiltInDiffersExample"
+ */
 object BuiltInDiffersExample extends ZIOAppDefault {
 
   // ===== Differ.set — membership merging =====
@@ -751,7 +751,7 @@ object BuiltInDiffersExample extends ZIOAppDefault {
       _      <- left.join
       _      <- right.join
       result <- ref.get
-      _      <- Console.printLine(s"Set result: $result").orDie  // Set(left, right)
+      _      <- Console.printLine(s"Set result: $result").orDie // Set(left, right)
     } yield ()
   }
 
@@ -767,7 +767,7 @@ object BuiltInDiffersExample extends ZIOAppDefault {
       _      <- left.join
       _      <- right.join
       result <- ref.get
-      _      <- Console.printLine(s"Map result: $result").orDie  // Map(a -> 1, b -> 2)
+      _      <- Console.printLine(s"Map result: $result").orDie // Map(a -> 1, b -> 2)
     } yield ()
   }
 
@@ -783,7 +783,7 @@ object BuiltInDiffersExample extends ZIOAppDefault {
       _      <- left.join
       _      <- right.join
       result <- ref.get
-      _      <- Console.printLine(s"Chunk result: $result").orDie  // Chunk(alpha, beta) or Chunk(beta, alpha)
+      _      <- Console.printLine(s"Chunk result: $result").orDie // Chunk(alpha, beta) or Chunk(beta, alpha)
     } yield ()
   }
 
@@ -819,11 +819,11 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: Composing Differs — zip, orElseEither, and transform
-  * Description: Demonstrates how to compose Differs with <*> (zip) for product types,
-  * <+> (orElseEither) for Either values, and transform for isomorphic types.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.ComposingDiffersExample"
-  */
+/* Title: Composing Differs — zip, orElseEither, and transform
+ * Description: Demonstrates how to compose Differs with <*> (zip) for product types,
+ * <+> (orElseEither) for Either values, and transform for isomorphic types.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.ComposingDiffersExample"
+ */
 object ComposingDiffersExample extends ZIOAppDefault {
 
   // ===== zip (<*>) — product type merging =====
@@ -834,12 +834,12 @@ object ComposingDiffersExample extends ZIOAppDefault {
       _      <- Console.printLine("--- zip (<*>): (Set[String], Int) ---").orDie
       differ  = Differ.set[String] <*> Differ.update[Int]
       ref    <- FiberRef.makePatch((Set.empty[String], 0), differ)
-      left   <- ref.update { case (s, n) => (s + "item", n) }.fork   // adds to set
-      right  <- ref.update { case (s, n) => (s, 42) }.fork           // overwrites int
+      left   <- ref.update { case (s, n) => (s + "item", n) }.fork // adds to set
+      right  <- ref.update { case (s, n) => (s, 42) }.fork         // overwrites int
       _      <- left.join
       _      <- right.join
       result <- ref.get
-      _      <- Console.printLine(s"zip result: $result").orDie  // (Set(item), 42)
+      _      <- Console.printLine(s"zip result: $result").orDie    // (Set(item), 42)
     } yield ()
   }
 
@@ -848,17 +848,17 @@ object ComposingDiffersExample extends ZIOAppDefault {
   // When one switches sides, SetLeft / SetRight describes the transition.
   val orElseEitherDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
-      _      <- Console.printLine("--- orElseEither (<+>): Either[String, Int] ---").orDie
-      differ  = Differ.update[String] <+> Differ.update[Int]
-      ref    <- FiberRef.makePatch(Left("hello"): Either[String, Int], differ)
-      left   <- ref.update {
-                  case Left(s)  => Left(s + " world")   // same side: updates the string
-                  case Right(n) => Right(n)
-                }.fork
-      right  <- ref.update {
-                  case Left(_)  => Right(99)             // switches to Right side
-                  case Right(n) => Right(n)
-                }.fork
+      _     <- Console.printLine("--- orElseEither (<+>): Either[String, Int] ---").orDie
+      differ = Differ.update[String] <+> Differ.update[Int]
+      ref   <- FiberRef.makePatch(Left("hello"): Either[String, Int], differ)
+      left <- ref.update {
+                case Left(s)  => Left(s + " world") // same side: updates the string
+                case Right(n) => Right(n)
+              }.fork
+      right <- ref.update {
+                 case Left(_)  => Right(99) // switches to Right side
+                 case Right(n) => Right(n)
+               }.fork
       _      <- left.join
       _      <- right.join
       result <- ref.get
@@ -871,17 +871,19 @@ object ComposingDiffersExample extends ZIOAppDefault {
   // using the isomorphism Option[String] <-> String (with a default).
   val transformDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
-      _      <- Console.printLine("--- transform: Option[String] via Differ.update[String] ---").orDie
+      _ <- Console.printLine("--- transform: Option[String] via Differ.update[String] ---").orDie
       // f: String → Option[String], g: Option[String] → String
-      differ  = Differ.update[String].transform[Option[String]](
-                  f = s    => if (s.isEmpty) None else Some(s),
-                  g = opt  => opt.getOrElse("")
-                )
+      differ = Differ
+                 .update[String]
+                 .transform[Option[String]](
+                   f = s => if (s.isEmpty) None else Some(s),
+                   g = opt => opt.getOrElse("")
+                 )
       ref    <- FiberRef.makePatch(None: Option[String], differ)
       left   <- ref.update(_ => Some("hello")).fork
       _      <- left.join
       result <- ref.get
-      _      <- Console.printLine(s"transform result: $result").orDie  // Some(hello)
+      _      <- Console.printLine(s"transform result: $result").orDie // Some(hello)
     } yield ()
   }
 
@@ -917,12 +919,12 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: The Four Differ Laws — Verified by Hand
-  * Description: Manually verifies all four correctness laws for a custom addDiffer:
-  * associativity, identity, self-diff-is-empty, and round-trip. Violations would
-  * silently corrupt FiberRef state on join.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.DifferLawsVerificationExample"
-  */
+/* Title: The Four Differ Laws — Verified by Hand
+ * Description: Manually verifies all four correctness laws for a custom addDiffer:
+ * associativity, identity, self-diff-is-empty, and round-trip. Violations would
+ * silently corrupt FiberRef state on join.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.DifferLawsVerificationExample"
+ */
 object DifferLawsVerificationExample extends ZIOAppDefault {
 
   val addDiffer: Differ[Int, Int] = new Differ[Int, Int] {
@@ -933,12 +935,12 @@ object DifferLawsVerificationExample extends ZIOAppDefault {
   }
 
   def checkLaw(name: String, holds: Boolean): ZIO[Any, Nothing, Unit] =
-    Console.printLine(s"  [${ if (holds) "PASS" else "FAIL" }] $name").orDie
+    Console.printLine(s"  [${if (holds) "PASS" else "FAIL"}] $name").orDie
 
   override def run: ZIO[Any, Any, Unit] = {
-    val p1 = addDiffer.diff(0, 3)    // delta = 3
-    val p2 = addDiffer.diff(3, 7)    // delta = 4
-    val p3 = addDiffer.diff(7, 12)   // delta = 5
+    val p1 = addDiffer.diff(0, 3)  // delta = 3
+    val p2 = addDiffer.diff(3, 7)  // delta = 4
+    val p3 = addDiffer.diff(7, 12) // delta = 5
 
     for {
       _ <- Console.printLine("=== Concept 4: The Four Differ Laws ===").orDie
@@ -1005,13 +1007,13 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: How ZIO Uses Differ Internally — Environment, Loggers, RuntimeFlags
-  * Description: Shows that ZIO's own FiberRefs (currentEnvironment, currentLoggers,
-  * currentRuntimeFlags) are all backed by Differ, making withEnvironment and ZLayer
-  * compositional across concurrent fibers. Demonstrates via FiberRef.makeEnvironment
-  * that two concurrent fiber updates to a ZEnvironment are always merged.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.ZIOInternalDiffersExample"
-  */
+/* Title: How ZIO Uses Differ Internally — Environment, Loggers, RuntimeFlags
+ * Description: Shows that ZIO's own FiberRefs (currentEnvironment, currentLoggers,
+ * currentRuntimeFlags) are all backed by Differ, making withEnvironment and ZLayer
+ * compositional across concurrent fibers. Demonstrates via FiberRef.makeEnvironment
+ * that two concurrent fiber updates to a ZEnvironment are always merged.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.ZIOInternalDiffersExample"
+ */
 object ZIOInternalDiffersExample extends ZIOAppDefault {
 
   // Services for demonstration
@@ -1025,15 +1027,15 @@ object ZIOInternalDiffersExample extends ZIOAppDefault {
   val environmentMergeDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     val initial = ZEnvironment(ServiceA("default"), ServiceB(0))
     for {
-      _      <- Console.printLine("--- FiberRef.makeEnvironment: concurrent environment updates ---").orDie
-      ref    <- FiberRef.makeEnvironment[ServiceA with ServiceB](initial)
-      left   <- ref.update(_.add(ServiceA("hello"))).fork
-      right  <- ref.update(_.add(ServiceB(42))).fork
-      _      <- left.join
-      _      <- right.join
-      env    <- ref.get
-      _      <- Console.printLine(s"ServiceA present: ${env.get[ServiceA].value}").orDie
-      _      <- Console.printLine(s"ServiceB present: ${env.get[ServiceB].value}").orDie
+      _     <- Console.printLine("--- FiberRef.makeEnvironment: concurrent environment updates ---").orDie
+      ref   <- FiberRef.makeEnvironment[ServiceA with ServiceB](initial)
+      left  <- ref.update(_.add(ServiceA("hello"))).fork
+      right <- ref.update(_.add(ServiceB(42))).fork
+      _     <- left.join
+      _     <- right.join
+      env   <- ref.get
+      _     <- Console.printLine(s"ServiceA present: ${env.get[ServiceA].value}").orDie
+      _     <- Console.printLine(s"ServiceB present: ${env.get[ServiceB].value}").orDie
     } yield ()
   }
 
@@ -1079,13 +1081,13 @@ package differcompositionalupdates
 
 import zio._
 
-/** Title: The Differ Data Type — Compositional FiberRef Updates End-to-End
-  * Description: A comprehensive example showing how Differ[Value, Patch] enables
-  * concurrent fiber updates to a FiberRef to be merged faithfully rather than
-  * overwritten. Covers a custom Differ, built-in Differs (set, map), composed
-  * Differs (zip), and the internal ZEnvironment Differ used by ZIO itself.
-  * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.CompleteExample"
-  */
+/* Title: The Differ Data Type — Compositional FiberRef Updates End-to-End
+ * Description: A comprehensive example showing how Differ[Value, Patch] enables
+ * concurrent fiber updates to a FiberRef to be merged faithfully rather than
+ * overwritten. Covers a custom Differ, built-in Differs (set, map), composed
+ * Differs (zip), and the internal ZEnvironment Differ used by ZIO itself.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.CompleteExample"
+ */
 object CompleteExample extends ZIOAppDefault {
 
   // ===== Custom Differ: additive numeric deltas =====
@@ -1104,8 +1106,8 @@ object CompleteExample extends ZIOAppDefault {
     for {
       _      <- Console.printLine("[addDiffer] Starting concurrent fiber updates...").orDie
       ref    <- FiberRef.makePatch(0, addDiffer, 0)
-      left   <- ref.update(_ + 10).fork   // fiber 1 contributes delta +10
-      right  <- ref.update(_ + 5).fork    // fiber 2 contributes delta +5
+      left   <- ref.update(_ + 10).fork // fiber 1 contributes delta +10
+      right  <- ref.update(_ + 5).fork  // fiber 2 contributes delta +5
       _      <- left.join
       _      <- right.join
       result <- ref.get
@@ -1152,8 +1154,8 @@ object CompleteExample extends ZIOAppDefault {
       _      <- Console.printLine("[zip (<*>)] Starting concurrent fiber updates...").orDie
       differ  = Differ.set[String] <*> Differ.update[Int]
       ref    <- FiberRef.makePatch((Set.empty[String], 0), differ)
-      left   <- ref.update { case (s, n) => (s + "tag", n) }.fork   // adds "tag" to set
-      right  <- ref.update { case (s, n) => (s, 99) }.fork          // sets int to 99
+      left   <- ref.update { case (s, n) => (s + "tag", n) }.fork // adds "tag" to set
+      right  <- ref.update { case (s, n) => (s, 99) }.fork        // sets int to 99
       _      <- left.join
       _      <- right.join
       result <- ref.get
@@ -1173,15 +1175,15 @@ object CompleteExample extends ZIOAppDefault {
     // ZEnvironment.apply[A, B] creates ZEnvironment[A with B] — correctly typed
     val initial = ZEnvironment(ServiceA("default"), ServiceB(0))
     for {
-      _      <- Console.printLine("[ZEnvironment] Starting concurrent fiber updates...").orDie
-      ref    <- FiberRef.makeEnvironment[ServiceA with ServiceB](initial)
-      left   <- ref.update(_.add(ServiceA("auth"))).fork
-      right  <- ref.update(_.add(ServiceB(8080))).fork
-      _      <- left.join
-      _      <- right.join
-      env    <- ref.get
-      _      <- Console.printLine(s"[ZEnvironment] ServiceA: ${env.get[ServiceA].name}").orDie
-      _      <- Console.printLine(s"[ZEnvironment] ServiceB port: ${env.get[ServiceB].port}").orDie
+      _     <- Console.printLine("[ZEnvironment] Starting concurrent fiber updates...").orDie
+      ref   <- FiberRef.makeEnvironment[ServiceA with ServiceB](initial)
+      left  <- ref.update(_.add(ServiceA("auth"))).fork
+      right <- ref.update(_.add(ServiceB(8080))).fork
+      _     <- left.join
+      _     <- right.join
+      env   <- ref.get
+      _     <- Console.printLine(s"[ZEnvironment] ServiceA: ${env.get[ServiceA].name}").orDie
+      _     <- Console.printLine(s"[ZEnvironment] ServiceB port: ${env.get[ServiceB].port}").orDie
     } yield ()
   }
 

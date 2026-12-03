@@ -461,6 +461,47 @@ for {
 } yield v1 == "my-correlation-id" && v2 == ""
 ```
 
+`FiberRef#locallyWith` does the same with a function of the current value. When the change should last for a scope rather than for one effect, `FiberRef#locallyScoped` and `FiberRef#locallyScopedWith` set the value and restore the old one when the scope closes. That fits a value that a layer sets for every effect that uses it:
+
+```scala
+import zio._
+
+val tenant: FiberRef[String] =
+  Unsafe.unsafe(implicit unsafe => FiberRef.unsafe.make("public"))
+
+val tenantLayer: ZLayer[Any, Nothing, Unit] =
+  ZLayer.scoped(tenant.locallyScoped("acme"))
+
+val currentTenant: UIO[String] =
+  tenant.get.provideLayer(tenantLayer)
+```
+
+Besides `FiberRef.make`, the companion object has constructors for values that merge in a specific way when fibers join: `FiberRef.makeSet` keeps the elements added and removed by each fiber, `FiberRef.makeEnvironment` and `FiberRef.makeRuntimeFlags` hold a `ZEnvironment` and `RuntimeFlags`, and `FiberRef.makePatch` takes any `Differ` (see [Compositional Updates and Patch Theory](#compositional-updates-and-patch-theory)).
+
+### Built-in FiberRefs
+
+ZIO keeps its own fiber-local settings in `FiberRef`s, so they follow the same fork, join and `FiberRef#locally` rules as ours. Most of them are changed through dedicated operators, but we can read them directly:
+
+| FiberRef                         | Type                  | Changed by        |
+| -------------------------------- | --------------------- | ----------------- |
+| `FiberRef.currentLogLevel`       | `LogLevel`            | `ZIO.logLevel`    |
+| `FiberRef.currentLogSpan`        | `List[LogSpan]`       | `ZIO.logSpan`     |
+| `FiberRef.currentLogAnnotations` | `Map[String, String]` | `ZIO.logAnnotate` |
+| `FiberRef.currentTags`           | `Set[MetricLabel]`    | `ZIO.tagged`      |
+
+For example, a helper can read the log level that the current region runs with:
+
+```scala
+import zio._
+
+val level: UIO[LogLevel] =
+  ZIO.logLevel(LogLevel.Debug)(FiberRef.currentLogLevel.get)
+```
+
+### Exposing a FiberRef as a ThreadLocal
+
+Some Java libraries read context from a `ThreadLocal`, such as a logging MDC. `FiberRef#asThreadLocal` returns a `ThreadLocal` whose value on a ZIO thread is the value of the `FiberRef` in the fiber running on that thread. It needs an implicit `Unsafe`, and it works only when the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`; on other threads, the `ThreadLocal` behaves like an ordinary one. For a higher-level way to connect `FiberRef`s and `ThreadLocal`s, see [ThreadLocalBridge](./threadlocal-bridge.md).
+
 ## `Ref` vs. `FiberRef`
 
 Let's explore the distinction between `Ref` and `FiberRef` through two practical examples:

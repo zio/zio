@@ -150,6 +150,8 @@ def transfer(from: String, to: String): ZIO[Any, Throwable, Unit] = {
 }
 ```
 
+In the `transfer` example, `ZIO.scoped` closes `out` and then `in` when the block ends, the reverse of the order they were opened in.
+
 Because each resource has its own release, we can also acquire the two files in parallel. When one acquisition fails, the file that the other one opened is still closed when the scope closes:
 
 ```scala

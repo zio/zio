@@ -50,6 +50,17 @@ trait Foo
 val fooStream: ZStream[Foo, Nothing, Foo] = ZStream.service[Foo]
 ```
 
+To build the stream from the service instead of emitting it, `ZStream.serviceWithStream` passes the service to a function that returns a stream; `ZStream.serviceWith` and `ZStream.serviceWithZIO` emit one value computed from it. `ZStream.environmentWithStream` does the same with the whole `ZEnvironment`:
+
+```scala
+trait Inbox {
+  def messages: ZStream[Any, Nothing, String]
+}
+
+val allMessages: ZStream[Inbox, Nothing, String] =
+  ZStream.serviceWithStream[Inbox](_.messages)
+```
+
 **ZStream.scoped** — Creates a single-valued stream from a scoped resource:
 
 ```scala
@@ -78,14 +89,14 @@ We can create a stream from a `Chunk`:
 
 ```scala
 val s1 = ZStream.fromChunk(Chunk(1, 2, 3))
-// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@494df4ac
+// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@5a642354
 ```
 
 Or from multiple `Chunks`:
 
 ```scala
 val s2 = ZStream.fromChunks(Chunk(1, 2, 3), Chunk(4, 5, 6))
-// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@1e28c0ec
+// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@18ffb5fc
 ```
 
 ## From ZIO
@@ -444,6 +455,8 @@ val s2: ZStream[Any, Nothing, Int] =
 
 The scope of `wrappedWithZIOScoped` stays open while `s2` runs and closes when `s2` ends, so running `s2` prints `released` after the three elements are emitted.
 
+`ZStream.unwrapScopedWith` is the variant whose function receives the `Scope` of the stream explicitly, so the effect does not need `Scope` in its environment.
+
 ## From Java IO
 
 **ZStream.fromPath** — Creates a ZIO Stream from a file:
@@ -551,7 +564,7 @@ for {
 } yield ()
 ```
 
-Also, if we need to shut down a `Queue` or `Hub` once the stream is closed, we should use the `ZStream.from…WithShutdown` constructors (e.g. `ZStream.fromQueueWithShutdown`).
+Also, if we need to shut down a `Queue` or `Hub` once the stream is closed, we should use the `ZStream.from…WithShutdown` constructors (e.g. `ZStream.fromQueueWithShutdown`). `ZStream.fromChunkQueueWithShutdown` does the same for a queue of chunks. For STM queues, `ZStream.fromTPriorityQueue` emits the values of a `TPriorityQueue` in priority order, as `ZStream.fromTQueue` does for a `TQueue`.
 
 Also, we can lift a `TQueue` to the ZIO Stream:
 

@@ -838,7 +838,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Complete example combining all six migration steps:
  *   1. ZIOAppDefault entry point
@@ -857,7 +857,7 @@ case class CompleteDbConnection(id: Int) {
   def close: UIO[Unit]                 = ZIO.succeed(println(s"[cleanup] Closing connection $id"))
 }
 
-sealed trait CompleteAppError extends Throwable
+sealed trait CompleteAppError                extends Throwable
 case class CompleteDbError(msg: String)      extends CompleteAppError
 case class CompleteTimeoutError(msg: String) extends CompleteAppError
 
@@ -871,19 +871,19 @@ object CompleteExample extends ZIOAppDefault {
 
   // ── Worker: resource + typed errors + Ref + Promise ──────────────
   def worker(
-    id:      Int,
+    id: Int,
     counter: Ref[Int],
-    done:    Promise[Nothing, String]
+    done: Promise[Nothing, String]
   ): Task[Unit] =
     ZIO.scoped {
       for {
-        conn   <- makeDbConnection(id)
+        conn <- makeDbConnection(id)
         result <- conn
                     .query("SELECT 1")
                     .mapError(e => CompleteDbError(e.getMessage))
-        n      <- counter.updateAndGet(_ + 1)
-        _      <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
-        _      <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
+        n <- counter.updateAndGet(_ + 1)
+        _ <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
+        _ <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
       } yield ()
     }
 
@@ -935,7 +935,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Replacing the Application Entry Point
  *
@@ -960,7 +960,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Replacing the Application Entry Point
  *
@@ -993,7 +993,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Translating Effect Constructors
  *
@@ -1036,7 +1036,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Translating Effect Constructors
  *
@@ -1091,7 +1091,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Typing Your Error Channel
  *
@@ -1102,8 +1102,8 @@ import cats.effect.{IO, IOApp}
 object Step3ErrorHandling extends IOApp.Simple {
 
   sealed abstract class AppError(msg: String) extends RuntimeException(msg)
-  case class DbError(msg: String)      extends AppError(msg)
-  case class TimeoutError(msg: String) extends AppError(msg)
+  case class DbError(msg: String)             extends AppError(msg)
+  case class TimeoutError(msg: String)        extends AppError(msg)
 
   val failedQuery: IO[String] =
     IO.raiseError(DbError("connection refused"))
@@ -1117,7 +1117,7 @@ object Step3ErrorHandling extends IOApp.Simple {
   val typed: IO[String] =
     rawQuery.adaptError {
       case e: RuntimeException => TimeoutError(e.getMessage)
-      case other                => DbError(other.getMessage)
+      case other               => DbError(other.getMessage)
     }
 
   val inspected: IO[Either[Throwable, String]] = typed.attempt
@@ -1143,7 +1143,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Typing Your Error Channel
  *
@@ -1158,7 +1158,7 @@ import zio._
  */
 object Step3ErrorHandling extends ZIOAppDefault {
 
-  sealed trait AppError extends Throwable
+  sealed trait AppError                extends Throwable
   case class DbError(msg: String)      extends AppError
   case class TimeoutError(msg: String) extends AppError
 
@@ -1207,7 +1207,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp, Resource}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Managing Resource Lifecycles
  *
@@ -1249,7 +1249,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Managing Resource Lifecycles
  *
@@ -1303,7 +1303,7 @@ package migratecatseffect.catseffect
 import cats.effect.{IO, IOApp}
 import cats.syntax.all._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Forking Fibers and Running Effects in Parallel
  *
@@ -1351,7 +1351,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Forking Fibers and Running Effects in Parallel
  *
@@ -1412,7 +1412,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{Deferred, IO, IOApp, IOLocal, Ref}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Shared State and Cross-Fiber Signaling
  *
@@ -1466,7 +1466,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Shared State and Cross-Fiber Signaling
  *
@@ -1524,7 +1524,7 @@ package migratecatseffect.catseffect
 import cats.effect.{IO, IOApp}
 import cats.effect.std.{AtomicCell, CountDownLatch, Queue, Semaphore}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Concurrent Data Structures from cats-effect's std Module
  *
@@ -1577,7 +1577,7 @@ package migratecatseffect
 import zio._
 import zio.concurrent.CountdownLatch
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Concurrent Data Structures from cats-effect's std Module
  *
@@ -1605,10 +1605,10 @@ object Step7ConcurrentDataStructures extends ZIOAppDefault {
       _   <- sem.withPermit(ZIO.succeed(println("Semaphore: exclusive access granted")))
 
       // Ref.Synchronized — replaces cats.effect.std.AtomicCell; effectful updates never interleave
-      cell   <- Ref.Synchronized.make(0)
-      _      <- cell.updateZIO(v => ZIO.succeed(v + 1))
-      cellV  <- cell.get
-      _      <- ZIO.succeed(println(s"AtomicCell replacement: $cellV"))
+      cell  <- Ref.Synchronized.make(0)
+      _     <- cell.updateZIO(v => ZIO.succeed(v + 1))
+      cellV <- cell.get
+      _     <- ZIO.succeed(println(s"AtomicCell replacement: $cellV"))
 
       // CountdownLatch — replaces cats.effect.std.CountDownLatch
       latch <- CountdownLatch.make(2)
@@ -1641,7 +1641,7 @@ import cats.effect.{IO, IOApp}
 
 import scala.concurrent.duration.{FiniteDuration, MILLISECONDS, SECONDS}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Time, Timeouts, and Retries
  *
@@ -1678,7 +1678,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Time, Timeouts, and Retries
  *
@@ -1739,7 +1739,7 @@ import cats.syntax.all._
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  *
  * The "before" side of migratecatseffect.CompleteExample — the motivating
@@ -1750,12 +1750,12 @@ import scala.concurrent.duration._
  */
 
 sealed abstract class AppError(msg: String) extends RuntimeException(msg)
-case class DbError(msg: String)      extends AppError(msg)
-case class TimeoutError(msg: String) extends AppError(msg)
+case class DbError(msg: String)             extends AppError(msg)
+case class TimeoutError(msg: String)        extends AppError(msg)
 
 case class DbConnection(id: Int) {
   def query(sql: String): IO[String] = IO(s"conn-$id: $sql result")
-  def close(): IO[Unit] = IO(println(s"[cleanup] Closing connection $id"))
+  def close(): IO[Unit]              = IO(println(s"[cleanup] Closing connection $id"))
 }
 
 object CompleteExample extends IOApp.Simple {
@@ -1768,11 +1768,12 @@ object CompleteExample extends IOApp.Simple {
   def worker(id: Int, counter: Ref[IO, Int], done: Deferred[IO, String]): IO[Unit] =
     makeDbConnection(id).use { conn =>
       for {
-        result <- conn.query("SELECT 1")
+        result <- conn
+                    .query("SELECT 1")
                     .handleErrorWith(e => IO.raiseError(DbError(e.getMessage)))
-        n      <- counter.updateAndGet(_ + 1)
-        _      <- IO(println(s"[worker-$id] got: $result, total: $n"))
-        _      <- if (n >= 2) done.complete(s"worker-$id finished last").void else IO.unit
+        n <- counter.updateAndGet(_ + 1)
+        _ <- IO(println(s"[worker-$id] got: $result, total: $n"))
+        _ <- if (n >= 2) done.complete(s"worker-$id finished last").void else IO.unit
       } yield ()
     }
 
@@ -1783,11 +1784,11 @@ object CompleteExample extends IOApp.Simple {
       fiber1  <- worker(1, counter, done).start
       fiber2  <- worker(2, counter, done).start
       result  <- IO.race(done.get, IO.sleep(5.seconds).as("timeout"))
-      msg     <- result match {
-                   case Left(doneMsg)  => IO.pure(doneMsg)
-                   case Right(timeout) =>
-                     fiber1.cancel *> fiber2.cancel *> IO.raiseError(TimeoutError(timeout))
-                 }
+      msg <- result match {
+               case Left(doneMsg) => IO.pure(doneMsg)
+               case Right(timeout) =>
+                 fiber1.cancel *> fiber2.cancel *> IO.raiseError(TimeoutError(timeout))
+             }
       _       <- IO(println(s"[race] Final: $msg"))
       _       <- fiber1.join
       _       <- fiber2.join
@@ -1810,7 +1811,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Complete example combining all six migration steps:
  *   1. ZIOAppDefault entry point
@@ -1829,7 +1830,7 @@ case class CompleteDbConnection(id: Int) {
   def close: UIO[Unit]                 = ZIO.succeed(println(s"[cleanup] Closing connection $id"))
 }
 
-sealed trait CompleteAppError extends Throwable
+sealed trait CompleteAppError                extends Throwable
 case class CompleteDbError(msg: String)      extends CompleteAppError
 case class CompleteTimeoutError(msg: String) extends CompleteAppError
 
@@ -1843,19 +1844,19 @@ object CompleteExample extends ZIOAppDefault {
 
   // ── Worker: resource + typed errors + Ref + Promise ──────────────
   def worker(
-    id:      Int,
+    id: Int,
     counter: Ref[Int],
-    done:    Promise[Nothing, String]
+    done: Promise[Nothing, String]
   ): Task[Unit] =
     ZIO.scoped {
       for {
-        conn   <- makeDbConnection(id)
+        conn <- makeDbConnection(id)
         result <- conn
                     .query("SELECT 1")
                     .mapError(e => CompleteDbError(e.getMessage))
-        n      <- counter.updateAndGet(_ + 1)
-        _      <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
-        _      <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
+        n <- counter.updateAndGet(_ + 1)
+        _ <- ZIO.succeed(println(s"[worker-$id] got: $result, total: $n"))
+        _ <- ZIO.when(n >= 2)(done.succeed(s"worker-$id finished last").unit)
       } yield ()
     }
 

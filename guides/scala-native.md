@@ -372,16 +372,16 @@ package scalanative
 import zio._
 import zio.stream._
 
-/** Putting It Together — Complete ZIO + Scala Native Example
-  *
-  * Combines every guide step: the Job type (shared with Main.scala), the
-  * Recorder ZLayer service, a ZStream processing pipeline, and a ZIO.foreach
-  * result-collection loop.
-  *
-  * Job and Recorder are defined in Main.scala (same package) and reused here.
-  *
-  * Run with: sbt "runMain scalanative.CompleteExample"
-  */
+/* Putting It Together — Complete ZIO + Scala Native Example
+ *
+ * Combines every guide step: the Job type (shared with Main.scala), the
+ * Recorder ZLayer service, a ZStream processing pipeline, and a ZIO.foreach
+ * result-collection loop.
+ *
+ * Job and Recorder are defined in Main.scala (same package) and reused here.
+ *
+ * Run with: sbt "runMain scalanative.CompleteExample"
+ */
 object CompleteExample extends ZIOAppDefault {
 
   val jobs: List[Job] = List(
@@ -408,9 +408,7 @@ object CompleteExample extends ZIOAppDefault {
       .fromIterable(jobs)
       .mapZIO(processJob)
       .runDrain *>
-      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n =>
-        Console.printLine(s"Completed $n jobs").orDie
-      )
+      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n => Console.printLine(s"Completed $n jobs").orDie)
 
   def run: ZIO[Any, Any, Any] =
     for {
@@ -445,13 +443,13 @@ package scalanative
 import zio._
 import zio.stream._
 
-/** Step 3 — Write and Run a ZIO Program
-  *
-  * Processes a list of jobs through a ZStream, records them via a ZLayer-provided
-  * Recorder service, and prints a completion summary.
-  *
-  * Run with: sbt "runMain scalanative.Main"
-  */
+/* Step 3 — Write and Run a ZIO Program
+ *
+ * Processes a list of jobs through a ZStream, records them via a ZLayer-provided
+ * Recorder service, and prints a completion summary.
+ *
+ * Run with: sbt "runMain scalanative.Main"
+ */
 
 case class Job(id: Int, name: String)
 
@@ -463,12 +461,14 @@ trait Recorder {
 object Recorder {
   val inMemory: ZLayer[Any, Nothing, Recorder] =
     ZLayer.fromZIO(
-      Ref.make(0).map(counter =>
-        new Recorder {
-          def record(name: String): UIO[Unit] = counter.update(_ + 1)
-          def total: UIO[Int]                 = counter.get
-        }
-      )
+      Ref
+        .make(0)
+        .map(counter =>
+          new Recorder {
+            def record(name: String): UIO[Unit] = counter.update(_ + 1)
+            def total: UIO[Int]                 = counter.get
+          }
+        )
     )
 }
 
@@ -493,9 +493,7 @@ object Main extends ZIOAppDefault {
       .fromIterable(jobs)
       .mapZIO(processJob)
       .runDrain *>
-      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n =>
-        Console.printLine(s"Completed $n jobs").orDie
-      )
+      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n => Console.printLine(s"Completed $n jobs").orDie)
 
   def run: ZIO[Any, Any, Any] =
     program.provide(Recorder.inMemory)
@@ -524,13 +522,14 @@ import zio._
 import zio.test._
 import zio.test.TestAspect._
 
-/** Step 4 — Run Tests on Native
-  *
-  * Demonstrates TestAspect.exceptNative to exclude the large-concurrency test
-  * on Scala Native, keeping native test runs under the 120-second budget.
-  *
-  * Run with: sbt test
-  */
+/**
+ * Step 4 — Run Tests on Native
+ *
+ * Demonstrates TestAspect.exceptNative to exclude the large-concurrency test on
+ * Scala Native, keeping native test runs under the 120-second budget.
+ *
+ * Run with: sbt test
+ */
 
 // Job is defined in Main.scala (same package); no redefinition needed here.
 

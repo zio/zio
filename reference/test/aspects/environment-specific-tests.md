@@ -65,6 +65,17 @@ test("Java virtual machine name can be accessed") {
 } @@ TestAspect.jvmOnly
 ```
 
+The platform aspects decide with the `TestPlatform` object, whose constants `TestPlatform.isJVM`, `TestPlatform.isJS` and `TestPlatform.isNative` tell which platform the tests run on. A test that only needs a different expected value on each platform, such as the text of a whole `Double`, which Scala.js renders without `.0`, can read them directly instead of being split in two:
+
+```scala
+import zio.test.{test, _}
+
+test("a whole Double renders as text") {
+  val expected = if (TestPlatform.isJS) "1" else "1.0"
+  assertTrue(1.0.toString == expected)
+}
+```
+
 ## Version-specific Tests
 
 Various test aspects can be used to run tests for specific versions of Scala: Scala 2 (any version), 2.12, 2.13 and 3. They have the same shapes as the platform aspects, with these names:

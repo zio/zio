@@ -27,6 +27,10 @@
 10. [How to Produce/Consume Data To/From Kafka Topics?](/zio-kafka/tutorial)
 11. [How to Debug a ZIO Application?](tutorials/debug-a-zio-application.md)
 12. [How to Hot-Swap Services with Reloadable?](tutorials/reloadable-services.md)
+13. [How to Build a Concurrent Job Processor with Fibers, Queue and Ref?](tutorials/build-a-concurrent-job-processor.md)
+14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
+15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
+16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
 
 ## Integration Guides
 
@@ -42,3 +46,4 @@
 1. [ZIO 2.x Migration Guide](migrate/migration-guide.md)
 2. [How to Migrate from Cats Effect to ZIO?](migrate/from-cats-effect.md)
 3. [How to Migrate from Monix to ZIO?](migrate/from-monix.md)
+4. [How to Migrate from Scala Future to ZIO?](migrate/from-future.md)
