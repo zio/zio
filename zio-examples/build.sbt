@@ -14,6 +14,8 @@ lazy val migrateCatsEffect = RootProject(file("migrate-cats-effect"))
 
 lazy val migrateFromMonix = RootProject(file("migrate-from-monix"))
 
+lazy val migrateFromFuture = RootProject(file("migrate-from-future"))
+
 lazy val scalaJs = RootProject(file("scala-js"))
 
 lazy val testAZioApplication = RootProject(file("test-a-zio-application"))
@@ -25,4 +27,4 @@ lazy val servicesAndLayers = RootProject(file("services-and-layers"))
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
-  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, jobProcessor, migrateFromMonix, scalaJs, streamsLargeFile, servicesAndLayers, testAZioApplication)
+  .aggregate(threadlocalBridge, reloadableServices, schedule, differCompositionalUpdates, scalaNative, migrateCatsEffect, jobProcessor, migrateFromMonix, migrateFromFuture, scalaJs, streamsLargeFile, servicesAndLayers, testAZioApplication)
