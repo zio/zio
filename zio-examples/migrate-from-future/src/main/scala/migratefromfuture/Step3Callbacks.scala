@@ -3,11 +3,10 @@ package migratefromfuture
 import zio._
 
 /**
- * Guide: Migrate from Scala Future to ZIO
- * Section: Turning Callback APIs into Effects
+ * Guide: Migrate from Scala Future to ZIO Section: Turning Callback APIs into
+ * Effects
  *
- * Replaces: Promise + promise.success / promise.failure
- * With:     ZIO.async
+ * Replaces: Promise + promise.success / promise.failure With: ZIO.async
  *
  * sbt "migrate-from-future/runMain migratefromfuture.Step3Callbacks"
  */

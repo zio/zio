@@ -4,8 +4,8 @@ import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 /**
- * Guide: Migrate from Scala Future to ZIO
- * Section: Calling ZIO from Code That Still Expects a Future
+ * Guide: Migrate from Scala Future to ZIO Section: Calling ZIO from Code That
+ * Still Expects a Future
  *
  * The "before" side of migratefromfuture.Step4CallingZio: a Future-based
  * service used by a Future-based job.

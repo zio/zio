@@ -4,8 +4,8 @@ import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 /**
- * Guide: Migrate from Scala Future to ZIO
- * Section: Wrapping Existing Future Calls
+ * Guide: Migrate from Scala Future to ZIO Section: Wrapping Existing Future
+ * Calls
  *
  * The "before" side of migratefromfuture.Step1WrapAtEdges.
  *

@@ -5,8 +5,7 @@ import zio._
 import scala.concurrent.{ExecutionContext, Future}
 
 /**
- * Guide: Migrate from Scala Future to ZIO
- * Section: Putting It Together
+ * Guide: Migrate from Scala Future to ZIO Section: Putting It Together
  *
  * A migrated order-summary program. Two legacy pieces stay as they are and are
  * wrapped once each: a Future-returning repository (ZIO.fromFutureInterrupt)
@@ -58,13 +57,13 @@ object CompleteExample extends ZIOAppDefault {
 
   def run: Task[Unit] =
     for {
-      totals  <- ZIO.foreachPar(List(1, 2, 3))(orderTotal)
-      _       <- Console.printLine(s"totals: $totals")
+      totals <- ZIO.foreachPar(List(1, 2, 3))(orderTotal)
+      _      <- Console.printLine(s"totals: $totals")
       missing <- orderTotal(500).catchSome { case e: NoSuchElementException =>
                    ZIO.succeed(s"skipped: ${e.getMessage}")
                  }
-      _       <- Console.printLine(missing)
-      slow    <- orderTotal(4).timeout(10.millis)
-      _       <- Console.printLine(s"with a 10 ms timeout: $slow")
+      _    <- Console.printLine(missing)
+      slow <- orderTotal(4).timeout(10.millis)
+      _    <- Console.printLine(s"with a 10 ms timeout: $slow")
     } yield ()
 }

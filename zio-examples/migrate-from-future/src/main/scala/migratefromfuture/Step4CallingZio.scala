@@ -6,12 +6,11 @@ import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 /**
- * Guide: Migrate from Scala Future to ZIO
- * Section: Calling ZIO from Code That Still Expects a Future
+ * Guide: Migrate from Scala Future to ZIO Section: Calling ZIO from Code That
+ * Still Expects a Future
  *
- * Replaces: a Future-returning PriceService
- * With:     a ZIO service, exposed to Future callers through
- *           Runtime.default.unsafe.runToFuture
+ * Replaces: a Future-returning PriceService With: a ZIO service, exposed to
+ * Future callers through Runtime.default.unsafe.runToFuture
  *
  * sbt "migrate-from-future/runMain migratefromfuture.Step4CallingZio"
  */
