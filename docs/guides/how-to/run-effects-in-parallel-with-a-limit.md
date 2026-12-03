@@ -14,11 +14,11 @@ keywords:
 
 You have a list of items, such as 1,000 user ids, and a call to make for each one. You want the calls to run in parallel, but never more than a fixed number at a time. In this guide we pick the right tool for three situations: one batch of items (`ZIO.foreachPar` with `ZIO#withParallelism`), several places in a program that must share one limit (`Semaphore`), and items that arrive as a stream (`ZStream#mapZIOPar`).
 
-| Your situation                                        | Use                                  |
-| ----------------------------------------------------- | ------------------------------------ |
-| One list of items, one place in the code              | `ZIO.foreachPar(...).withParallelism(n)` |
-| Several places must stay under one shared limit       | `Semaphore.withPermit`               |
-| The items come from a `ZStream`                       | `ZStream#mapZIOPar(n)`               |
+| Your situation                                  | Use                                      |
+| ----------------------------------------------- | ---------------------------------------- |
+| One list of items, one place in the code        | `ZIO.foreachPar(...).withParallelism(n)` |
+| Several places must stay under one shared limit | `Semaphore.withPermit`                   |
+| The items come from a `ZStream`                 | `ZStream#mapZIOPar(n)`                   |
 
 ## The Problem
 
@@ -182,7 +182,7 @@ val users: UIO[Chunk[String]] =
   ZStream.fromIterable(1 to 1000).mapZIOPar(5)(fetchUser).runCollect
 ```
 
-The stream pulls new items only as fast as the calls finish, so it does not need to hold all the items in memory.
+The stream does not read all the items up front. It reads ahead only as far as a small buffer (16 by default, set with the `bufferSize` parameter), so it does not need to hold all the items in memory.
 
 <details>
 <summary>StreamExample.scala</summary>
@@ -205,13 +205,13 @@ The ordered version keeps the input order. The unordered version returned result
 
 ## Choosing Between Them
 
-| Tool                         | Limit applies to              | Result order       | Use it when                                     |
-| ---------------------------- | ----------------------------- | ------------------ | ----------------------------------------------- |
-| `foreachPar` + `withParallelism(n)` | One batch                | Same as input      | You have a list and one place that processes it |
-| `foreachParDiscard` + `withParallelism(n)` | One batch         | None (returns `Unit`) | You only need the side effects               |
-| `Semaphore#withPermit`       | Every call that shares the semaphore | Same as the surrounding operator | Several call sites must stay under one limit |
-| `ZStream#mapZIOPar(n)`       | One stream                    | Same as input      | Items arrive over time or are too many to hold  |
-| `ZStream#mapZIOParUnordered(n)` | One stream                 | Order of completion | As above, and order does not matter            |
+| Tool                                       | Limit applies to                     | Result order                     | Use it when                                     |
+| ------------------------------------------ | ------------------------------------ | -------------------------------- | ----------------------------------------------- |
+| `foreachPar` + `withParallelism(n)`        | One batch                            | Same as input                    | You have a list and one place that processes it |
+| `foreachParDiscard` + `withParallelism(n)` | One batch                            | None (returns `Unit`)            | You only need the side effects                  |
+| `Semaphore#withPermit`                     | Every call that shares the semaphore | Same as the surrounding operator | Several call sites must stay under one limit    |
+| `ZStream#mapZIOPar(n)`                     | One stream                           | Same as input                    | Items arrive over time or are too many to hold  |
+| `ZStream#mapZIOParUnordered(n)`            | One stream                           | Order of completion              | As above, and order does not matter             |
 
 ## Running the Examples
 
