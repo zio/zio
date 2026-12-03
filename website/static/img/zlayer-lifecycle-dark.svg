@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="368" viewBox="0 0 640 368" role="img" aria-labelledby="title desc">
+<title id="title">How ZIO#provide builds, runs and releases the layers of the Cake example</title>
+<desc id="desc">A stack of layers: Spoon.live at the bottom, built once and shared; Chocolate.live and Flour.live side by side on it; Cake.live on top of them; myApp runs on top. Step 1, Build, goes from the bottom to the top. Step 2 runs myApp. Step 3, Release, goes from the top to the bottom. Side by side means at the same time. Spoon.live is built once for both, and released after both. Release starts when myApp ends: it succeeds, fails or is interrupted.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="144" y1="256" x2="144" y2="89" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M144 80 L139 90 L149 90 Z" fill="#b0b0b0"/>
+<line x1="496" y1="80" x2="496" y2="247" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M496 256 L491 246 L501 246 Z" fill="#b0b0b0"/>
+<rect x="176.5" y="16.5" width="287" height="47" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="320" y="45" text-anchor="middle"><tspan font-weight="700" fill="#f87171">2. Run</tspan> <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">myApp</tspan></text>
+<rect x="176.5" y="80.5" width="287" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="320" y="109" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cake.live</text>
+<rect x="176.5" y="144.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="244" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Chocolate.live</text>
+<rect x="328.5" y="144.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="396" y="173" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Flour.live</text>
+<rect x="176.5" y="208.5" width="287" height="47" rx="10" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="1"/>
+<text x="320" y="237" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Spoon.live</tspan> · built once, shared</text>
+<text x="128" y="163" text-anchor="end" font-weight="700" fill="#f87171">1. Build</text>
+<text x="128" y="183" text-anchor="end" fill="#b0b0b0">bottom to top</text>
+<text x="512" y="163" font-weight="700" fill="#f87171">3. Release</text>
+<text x="512" y="183" fill="#b0b0b0">top to bottom</text>
+<g fill="#b0b0b0">
+<text x="32" y="304">Side by side means at the same time.</text>
+<text x="32" y="326"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Spoon.live</tspan> is built once for both, and released after both.</text>
+<text x="32" y="348">Release starts when <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">myApp</tspan> ends: it succeeds, fails or is interrupted.</text>
+</g>
+</g>
+</svg>
