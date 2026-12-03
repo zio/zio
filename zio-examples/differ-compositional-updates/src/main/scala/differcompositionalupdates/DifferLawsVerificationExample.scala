@@ -3,11 +3,16 @@ package differcompositionalupdates
 import zio._
 
 /**
- * Title: The Four Differ Laws — Verified by Hand Description: Manually verifies
- * all four correctness laws for a custom addDiffer: associativity, identity,
- * self-diff-is-empty, and round-trip. Violations would silently corrupt
- * FiberRef state on join. Run: sbt "differ-compositional-updates/runMain
- * differcompositionalupdates.DifferLawsVerificationExample"
+ * Title: The Four Differ Laws — Verified by Hand
+ *
+ * Description: Manually verifies all four correctness laws for a custom
+ * addDiffer: associativity, identity, self-diff-is-empty, and round-trip.
+ * Violations would silently corrupt FiberRef state on join.
+ *
+ * Run:
+ * {{{
+ * sbt "differ-compositional-updates/runMain differcompositionalupdates.DifferLawsVerificationExample"
+ * }}}
  */
 object DifferLawsVerificationExample extends ZIOAppDefault {
 

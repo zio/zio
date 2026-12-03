@@ -3,10 +3,15 @@ package threadlocalbridge
 import zio._
 
 /**
- * Title: ThreadLocalBridge with Inheritance and Cleanup Description: This
- * example demonstrates how ThreadLocalBridge handles value inheritance in
- * nested fibers and resource cleanup. Run: sbt "threadlocal-bridge/runMain
- * threadlocalbridge.Concept3Example"
+ * Title: ThreadLocalBridge with Inheritance and Cleanup
+ *
+ * Description: This example demonstrates how ThreadLocalBridge handles value
+ * inheritance in nested fibers and resource cleanup.
+ *
+ * Run:
+ * {{{
+ * sbt "threadlocal-bridge/runMain threadlocalbridge.Concept3Example"
+ * }}}
  */
 object Concept3Example extends ZIOAppDefault {
 

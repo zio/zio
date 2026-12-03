@@ -3,11 +3,16 @@ package differcompositionalupdates
 import zio._
 
 /**
- * Title: Built-in Differs — set, map, chunk, and update Description: Shows how
- * to wire Differ.set, Differ.map, and Differ.chunk into FiberRef.makePatch and
- * observe that concurrent fiber additions are always merged, not overwritten.
- * Run: sbt "differ-compositional-updates/runMain
- * differcompositionalupdates.BuiltInDiffersExample"
+ * Title: Built-in Differs — set, map, chunk, and update
+ *
+ * Description: Shows how to wire Differ.set, Differ.map, and Differ.chunk into
+ * FiberRef.makePatch and observe that concurrent fiber additions are always
+ * merged, not overwritten.
+ *
+ * Run:
+ * {{{
+ * sbt "differ-compositional-updates/runMain differcompositionalupdates.BuiltInDiffersExample"
+ * }}}
  */
 object BuiltInDiffersExample extends ZIOAppDefault {
 
