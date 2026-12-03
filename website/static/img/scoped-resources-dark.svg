@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="384" viewBox="0 0 640 384" role="img" aria-labelledby="title desc">
+<title id="title">How ZIO.scoped opens and closes the two files of the transfer example</title>
+<desc id="desc">Inside the Scope made by ZIO.scoped: open in, then open out, then copy(in, out) runs. When the block ends, the scope closes out, then in: the files are opened in order and closed in reverse order. Each acquireRelease opens uninterruptibly, then adds its close to the scope. The block ends when it succeeds, fails or is interrupted. If opening out fails, only in has a close in the scope, so only in is closed.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<rect x="32.5" y="16.5" width="575" height="247" rx="12" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="1"/>
+<line x1="200" y1="88" x2="246" y2="88" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M255 88 L245 83 L245 93 Z" fill="#b0b0b0"/>
+<line x1="392" y1="88" x2="438" y2="88" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M447 88 L437 83 L437 93 Z" fill="#b0b0b0"/>
+<line x1="516" y1="112" x2="516" y2="208" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<line x1="516" y1="208" x2="402" y2="208" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M393 208 L403 203 L403 213 Z" fill="#b0b0b0"/>
+<line x1="256" y1="208" x2="210" y2="208" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M201 208 L211 203 L211 213 Z" fill="#b0b0b0"/>
+<rect x="64.5" y="64.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="256.5" y="64.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="448.5" y="64.5" width="135" height="47" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<rect x="256.5" y="184.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="64.5" y="184.5" width="135" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="132" y="93" text-anchor="middle">open <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">in</tspan></text>
+<text x="324" y="93" text-anchor="middle">open <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">out</tspan></text>
+<text x="516" y="93" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">copy(in, out)</tspan></text>
+<text x="324" y="213" text-anchor="middle">close <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">out</tspan></text>
+<text x="132" y="213" text-anchor="middle">close <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">in</tspan></text>
+<text x="48" y="40" font-size="13" font-weight="700" fill="#fbbf24">The <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Scope</tspan> made by <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.scoped</tspan></text>
+<text x="456" y="189" text-anchor="middle" font-size="13" fill="#b0b0b0">block ends</text>
+<text x="64" y="136" font-size="13" fill="#b0b0b0">opened in order</text>
+<text x="64" y="252" font-size="13" fill="#b0b0b0">closed in reverse order</text>
+<g fill="#b0b0b0">
+<text x="32" y="312">Each <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">acquireRelease</tspan> opens uninterruptibly, then adds its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">close</tspan> to the scope.</text>
+<text x="32" y="334">The block ends when it succeeds, fails or is interrupted.</text>
+<text x="32" y="356">If opening <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">out</tspan> fails, only <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">in</tspan> has a <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">close</tspan> in the scope, so only <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">in</tspan> is closed.</text>
+</g>
+</g>
+</svg>
