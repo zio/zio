@@ -12,6 +12,8 @@ keywords:
   - "Type-Safe Dependencies"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ZIO provides a contextual abstraction that encodes the environment of the running effect. This means, every effect can work within a specific context, called an environment.
 
 So when we have a [`ZIO[R, E, A]`](../core/zio/zio.md) effect, we can say "given `R` as the environment of the effect, the effect may fail with an error type of `E`, or may succeed with a value of type `A`".
@@ -45,6 +47,16 @@ ZIO provides this facility through the following concepts and data types:
 1. [ZIO Environment](#1-zio-environment) — The `R` type parameter of `ZIO[R, E, A]` data type.
 2. [ZEnvironment](#2-zenvironment) — Built-in type-level map for maintaining the environment of a `ZIO` data type. 
 3. [ZLayer](#3-zlayer) — Describes how to build one or more services in our application.
+
+<ThemedImage
+  alt="ZLayer[Any, E, R], a recipe for services, is built into ZEnvironment[R], the built services by type. provideEnvironment combines ZIO[R, E, A], an effect that needs R, with that ZEnvironment[R], giving ZIO[Any, E, A], which needs nothing and is ready to run. myApp.provide(layer1, layer2, …) wires the layers into one ZLayer, then does both steps. Inside the effect, ZIO.service[S] reads S from this ZEnvironment. Built-in services such as Clock and Console are not in ZEnvironment."
+  sources={{
+    light: '/img/zlayer-zenvironment-light.svg',
+    dark: '/img/zlayer-zenvironment-dark.svg',
+  }}
+/>
+
+Building a `ZLayer` gives a `ZEnvironment`; providing it to an effect that needs `R` gives an effect that needs nothing.
 
 Next, we discuss the _ZIO Environment_, _ZEnvironment_ and _ZLayer_; the [Service Pattern](../service-pattern/service-pattern.md) section shows how to write ZIO services.
 
