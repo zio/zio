@@ -1,0 +1,58 @@
+name: Docs version monitor
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # daily, 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docs-version-monitor
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check zio.dev docs versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read   # read package.json, compare commits
+      actions: read    # find the last site.yml deploy
+      issues: write    # keep the one tracking issue
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: |
+            website/package.json
+            website/scripts/check-docs-versions.sh
+          sparse-checkout-cone-mode: false
+      - name: Run the check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          bash website/scripts/check-docs-versions.sh website/package.json > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.check.outputs.status }}
+          ASSIGNEE: khajavi   # who is told when the issue opens
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label=docs-version-monitor
+          gh label create "$label" -R "$GITHUB_REPOSITORY" --color FBCA04 \
+            --description "Daily check: zio.dev docs pins behind a release" 2>/dev/null || true
+          issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label "$label" --json number --jq '.[0].number // empty')
+          { echo "Daily check of the @zio.dev docs pins against each project's latest release."; echo
+            cat report.md; echo; echo "Last run: $RUN_URL"; } > body.md
+          if [ "$STATUS" != "0" ]; then
+            if [ -n "$issue" ]; then gh issue edit "$issue" -R "$GITHUB_REPOSITORY" --body-file body.md --add-assignee "$ASSIGNEE"
+            else gh issue create -R "$GITHUB_REPOSITORY" --title "zio.dev docs are behind some releases" --label "$label" \
+                   --assignee "$ASSIGNEE" --body-file body.md; fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" -R "$GITHUB_REPOSITORY" --comment "All docs pins match their latest release ($RUN_URL)."
+          fi

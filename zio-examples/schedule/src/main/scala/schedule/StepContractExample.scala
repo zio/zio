@@ -2,7 +2,7 @@ package schedule
 
 import zio._
 
-/**
+/*
  * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
  * Concept: The step-function contract — initial, step, and Decision
  *
@@ -23,7 +23,7 @@ object StepContractExample extends App {
 
   val program: ZIO[Any, Nothing, Unit] =
     for {
-      now    <- Clock.currentDateTime
+      now <- Clock.currentDateTime
       // run simulates 5 steps without sleeping
       output <- doublingSchedule.run(now, List.fill(5)(()))
       _      <- Console.printLine(s"[unfold]    Doubling schedule outputs: $output").orDie

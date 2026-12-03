@@ -14,6 +14,8 @@ keywords:
   - "asyncInterrupt"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 Interruption is only safe because of what happens on the way out. A fiber that is interrupted does not vanish: it unwinds, running every finalizer that was installed along the way, and it runs them in a region where interruption cannot be delivered. This page covers the operators that install those finalizers, the contract `ZIO.acquireReleaseWith` builds from them, and the two places where interruption interacts with the error channel and with callback-based APIs.
 
 ## Finalizers Always Run, and Run Uninterruptibly
@@ -96,6 +98,16 @@ interrupted: ensuring
 1. **`acquire` runs uninterruptibly.** An interrupt cannot land between "the resource was opened" and "the release finalizer was registered", which is the window in which a resource would leak.
 2. **`use` runs interruptibly** — more precisely, it is `restore`d to whatever interruptibility the caller had. This is the part we want to be able to cancel.
 3. **`release` runs uninterruptibly.** It runs whether `use` succeeded, failed, died, or was interrupted, and it cannot itself be interrupted away.
+
+<ThemedImage
+  alt="Three bands, top to bottom. acquire runs uninterruptibly. When it succeeds with r, use(r) runs, as interruptible as the caller was. However use ends, release(r) runs uninterruptibly, and the result is the Exit of use. If acquire fails or dies, release never runs. An interrupt during acquire waits; then use is skipped and release still runs. If release dies, the result fails with that defect too."
+  sources={{
+    light: '/img/acquire-release-regions-light.svg',
+    dark: '/img/acquire-release-regions-dark.svg',
+  }}
+/>
+
+`ZIO.acquireReleaseWith` runs `acquire` and `release` uninterruptibly, and runs `release` however `use` ends.
 
 Interrupting a fiber in the middle of `use` therefore still releases the resource:
 

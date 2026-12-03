@@ -4,7 +4,7 @@ import cats.effect.{IO, IOApp}
 
 import scala.concurrent.duration.{FiniteDuration, MILLISECONDS, SECONDS}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Time, Timeouts, and Retries
  *

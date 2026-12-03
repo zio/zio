@@ -3,7 +3,7 @@ package migratefromfuture.future
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future, TimeoutException}
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Interruption
  *

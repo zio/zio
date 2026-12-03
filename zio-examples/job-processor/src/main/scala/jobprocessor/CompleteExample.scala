@@ -2,7 +2,7 @@ package jobprocessor
 
 import zio._
 
-/**
+/*
  * Tutorial: Build a Concurrent Job Processor with Fibers, Queue and Ref
  * Section: Putting It Together
  *
@@ -86,14 +86,13 @@ object CompleteExample extends ZIOAppDefault {
 
   // Run 2: the program is interrupted after 350 ms, long before 40 jobs can finish
   val interrupted: UIO[Unit] =
-    ZIO
-      .scoped {
-        for {
-          processor <- JobProcessor.make(workerCount = 3, capacity = 5, total = 40)
-          _         <- produce(processor, (1 to 40).map(Job(_)))
-          _         <- processor.awaitDone
-        } yield ()
-      }
+    ZIO.scoped {
+      for {
+        processor <- JobProcessor.make(workerCount = 3, capacity = 5, total = 40)
+        _         <- produce(processor, (1 to 40).map(Job(_)))
+        _         <- processor.awaitDone
+      } yield ()
+    }
       .timeout(350.millis)
       .flatMap(result => ZIO.debug(s"finished before the timeout: ${result.isDefined}"))
 

@@ -2,7 +2,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Shared State and Cross-Fiber Signaling
  *

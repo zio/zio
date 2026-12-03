@@ -3,7 +3,7 @@ package migratecatseffect.catseffect
 import cats.effect.{IO, IOApp}
 import cats.effect.std.{AtomicCell, CountDownLatch, Queue, Semaphore}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Concurrent Data Structures from cats-effect's std Module
  *

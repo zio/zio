@@ -3,7 +3,7 @@ package migratefrommonix.monix
 import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Managing Resource Lifecycles
  *

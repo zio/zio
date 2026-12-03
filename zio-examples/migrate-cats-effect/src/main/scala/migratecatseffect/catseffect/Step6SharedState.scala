@@ -2,7 +2,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{Deferred, IO, IOApp, IOLocal, Ref}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Shared State and Cross-Fiber Signaling
  *
