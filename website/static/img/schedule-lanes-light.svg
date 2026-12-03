@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="330" viewBox="0 0 640 330" role="img" aria-labelledby="title desc">
+<title id="title">The order in which ZIO#repeat, ZIO#retry and ZIO#schedule run the effect and ask the Schedule</title>
+<desc id="desc">repeat: run the effect, step with its value a, sleep, and again. retry: run the effect, step with its error e, sleep, and again. schedule: step with (), sleep, run the effect, and again with its output. With Schedule.recurs(0), repeat runs the effect once and schedule never runs it. scheduleFrom(a) is the schedule lane with a in place of ().</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#000000" flood-opacity="0.05"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a">
+<text x="32" y="37" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">repeat</tspan></text>
+<rect x="136.5" y="8.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="204" y="37" text-anchor="middle">run the effect</text>
+<rect x="304.5" y="8.5" width="135" height="47" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="372" y="37" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">step</tspan> with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">a</tspan></text>
+<rect x="472.5" y="8.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="540" y="37" text-anchor="middle">sleep</text>
+<line x1="272" y1="32" x2="295" y2="32" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M304 32 L294 27 L294 37 Z" fill="#6b7280"/>
+<line x1="440" y1="32" x2="463" y2="32" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M472 32 L462 27 L462 37 Z" fill="#6b7280"/>
+<line x1="540" y1="56" x2="540" y2="72" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="540" y1="72" x2="204" y2="72" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="204" y1="72" x2="204" y2="65" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M204 56 L199 66 L209 66 Z" fill="#6b7280"/>
+<text x="32" y="125" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">retry</tspan></text>
+<rect x="136.5" y="96.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="204" y="125" text-anchor="middle">run the effect</text>
+<rect x="304.5" y="96.5" width="135" height="47" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="372" y="125" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">step</tspan> with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">e</tspan></text>
+<rect x="472.5" y="96.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="540" y="125" text-anchor="middle">sleep</text>
+<line x1="272" y1="120" x2="295" y2="120" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M304 120 L294 115 L294 125 Z" fill="#6b7280"/>
+<line x1="440" y1="120" x2="463" y2="120" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M472 120 L462 115 L462 125 Z" fill="#6b7280"/>
+<line x1="540" y1="144" x2="540" y2="160" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="540" y1="160" x2="204" y2="160" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="204" y1="160" x2="204" y2="153" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M204 144 L199 154 L209 154 Z" fill="#6b7280"/>
+<text x="32" y="213" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">schedule</tspan></text>
+<rect x="136.5" y="184.5" width="135" height="47" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="204" y="213" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">step</tspan> with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">()</tspan></text>
+<rect x="304.5" y="184.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="372" y="213" text-anchor="middle">sleep</text>
+<rect x="472.5" y="184.5" width="135" height="47" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="540" y="213" text-anchor="middle">run the effect</text>
+<line x1="272" y1="208" x2="295" y2="208" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M304 208 L294 203 L294 213 Z" fill="#6b7280"/>
+<line x1="440" y1="208" x2="463" y2="208" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M472 208 L462 203 L462 213 Z" fill="#6b7280"/>
+<line x1="540" y1="232" x2="540" y2="248" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="540" y1="248" x2="204" y2="248" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="204" y1="248" x2="204" y2="241" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M204 232 L199 242 L209 242 Z" fill="#6b7280"/>
+<g fill="#000000" fill-opacity="0.7">
+<text x="32" y="284">With <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Schedule.recurs(0)</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">repeat</tspan> runs the effect once and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">schedule</tspan> never runs it.</text>
+<text x="32" y="306"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">scheduleFrom(a)</tspan> is the <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">schedule</tspan> lane with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">a</tspan> in place of <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">()</tspan>.</text>
+</g>
+</g>
+</svg>
