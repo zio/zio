@@ -3,11 +3,10 @@ package scalanative
 import zio._
 import zio.stream._
 
-/**
- * Step 3 — Write and Run a ZIO Program
+/* Step 3 — Write and Run a ZIO Program
  *
- * Processes a list of jobs through a ZStream, records them via a
- * ZLayer-provided Recorder service, and prints a completion summary.
+ * Processes a list of jobs through a ZStream, records them via a ZLayer-provided
+ * Recorder service, and prints a completion summary.
  *
  * Run with: sbt "runMain scalanative.Main"
  */

@@ -2,17 +2,11 @@ package threadlocalbridge
 
 import zio._
 
-/**
- * Title: Complete ThreadLocalBridge Example - Request Context Propagation
- *
- * Description: A realistic end-to-end example showing how to use
- * ThreadLocalBridge to manage request context (request ID, user, correlation
- * ID) across multiple async operations, including database queries and logging.
- *
- * Run:
- * {{{
- * sbt "threadlocal-bridge/runMain threadlocalbridge.CompleteExample"
- * }}}
+/* Title: Complete ThreadLocalBridge Example - Request Context Propagation
+ * Description: A realistic end-to-end example showing how to use ThreadLocalBridge
+ * to manage request context (request ID, user, correlation ID) across multiple
+ * async operations, including database queries and logging.
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.CompleteExample"
  */
 object CompleteExample extends ZIOAppDefault {
 

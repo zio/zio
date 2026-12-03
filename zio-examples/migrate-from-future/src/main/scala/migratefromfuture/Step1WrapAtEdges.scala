@@ -4,12 +4,12 @@ import zio._
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Wrapping Existing Future
- * Calls
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Wrapping Existing Future Calls
  *
- * Replaces: Await.result(repo.find(1).map(...), 5.seconds) With:
- * ZIO.fromFuture, leaving UserRepo untouched
+ * Replaces: Await.result(repo.find(1).map(...), 5.seconds)
+ * With:     ZIO.fromFuture, leaving UserRepo untouched
  *
  * sbt "migrate-from-future/runMain migratefromfuture.Step1WrapAtEdges"
  */

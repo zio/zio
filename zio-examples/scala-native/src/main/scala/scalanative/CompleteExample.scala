@@ -3,8 +3,7 @@ package scalanative
 import zio._
 import zio.stream._
 
-/**
- * Putting It Together — Complete ZIO + Scala Native Example
+/* Putting It Together — Complete ZIO + Scala Native Example
  *
  * Combines every guide step: the Job type (shared with Main.scala), the
  * Recorder ZLayer service, a ZStream processing pipeline, and a ZIO.foreach

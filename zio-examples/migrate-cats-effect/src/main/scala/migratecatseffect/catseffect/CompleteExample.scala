@@ -6,15 +6,14 @@ import cats.syntax.all._
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  *
  * The "before" side of migratecatseffect.CompleteExample — the motivating
- * cats-effect program from the guide's "The Problem" section, combining IOApp,
- * Resource, typed-ish errors, Ref, Deferred, and fiber concurrency.
+ * cats-effect program from the guide's "The Problem" section, combining
+ * IOApp, Resource, typed-ish errors, Ref, Deferred, and fiber concurrency.
  *
- * sbt "migrate-cats-effect/runMain
- * migratecatseffect.catseffect.CompleteExample"
+ * sbt "migrate-cats-effect/runMain migratecatseffect.catseffect.CompleteExample"
  */
 
 sealed abstract class AppError(msg: String) extends RuntimeException(msg)

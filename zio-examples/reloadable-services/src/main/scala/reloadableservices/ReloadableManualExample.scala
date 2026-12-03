@@ -18,13 +18,12 @@ package reloadableservices
 
 import zio._
 
-/**
- * Tutorial: Hot-Swapping Services with Reloadable
+/* Tutorial: Hot-Swapping Services with Reloadable
  *
  * Concept: Wrapping a Layer — `Reloadable.manual` and `Reloadable.get`
  *
- * Shows how to lift any resource-managed ZLayer into a Reloadable wrapper, then
- * access the live service instance via `Reloadable.get[Counter]`.
+ * Shows how to lift any resource-managed ZLayer into a Reloadable wrapper,
+ * then access the live service instance via `Reloadable.get[Counter]`.
  *
  * Run:
  * {{{

@@ -2,18 +2,12 @@ package differcompositionalupdates
 
 import zio._
 
-/**
- * Title: The Differ Data Type — Compositional FiberRef Updates End-to-End
- *
+/* Title: The Differ Data Type — Compositional FiberRef Updates End-to-End
  * Description: A comprehensive example showing how Differ[Value, Patch] enables
  * concurrent fiber updates to a FiberRef to be merged faithfully rather than
  * overwritten. Covers a custom Differ, built-in Differs (set, map), composed
  * Differs (zip), and the internal ZEnvironment Differ used by ZIO itself.
- *
- * Run:
- * {{{
- * sbt "differ-compositional-updates/runMain differcompositionalupdates.CompleteExample"
- * }}}
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.CompleteExample"
  */
 object CompleteExample extends ZIOAppDefault {
 

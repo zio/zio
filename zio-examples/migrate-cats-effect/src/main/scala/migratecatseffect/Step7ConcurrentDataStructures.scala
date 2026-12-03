@@ -3,16 +3,17 @@ package migratecatseffect
 import zio._
 import zio.concurrent.CountdownLatch
 
-/**
- * Guide: Migrate from Cats Effect to ZIO Section: Concurrent Data Structures
- * from cats-effect's std Module
+/*
+ * Guide: Migrate from Cats Effect to ZIO
+ * Section: Concurrent Data Structures from cats-effect's std Module
  *
- * Replaces: Queue[F, A] -> zio.Queue[A] Semaphore[F] -> zio.Semaphore
- * CountDownLatch[F] -> zio.concurrent.CountdownLatch AtomicCell[F, A] ->
- * Ref.Synchronized
+ * Replaces:
+ *   Queue[F, A]           -> zio.Queue[A]
+ *   Semaphore[F]          -> zio.Semaphore
+ *   CountDownLatch[F]     -> zio.concurrent.CountdownLatch
+ *   AtomicCell[F, A]      -> Ref.Synchronized
  *
- * sbt "migrate-cats-effect/runMain
- * migratecatseffect.Step7ConcurrentDataStructures"
+ * sbt "migrate-cats-effect/runMain migratecatseffect.Step7ConcurrentDataStructures"
  */
 object Step7ConcurrentDataStructures extends ZIOAppDefault {
 

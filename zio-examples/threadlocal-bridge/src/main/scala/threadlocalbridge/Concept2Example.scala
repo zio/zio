@@ -2,16 +2,10 @@ package threadlocalbridge
 
 import zio._
 
-/**
- * Title: Creating and Using ThreadLocalBridge
- *
+/* Title: Creating and Using ThreadLocalBridge
  * Description: This example shows how to use ThreadLocalBridge to safely manage
  * ThreadLocal values across ZIO fiber boundaries.
- *
- * Run:
- * {{{
- * sbt "threadlocal-bridge/runMain threadlocalbridge.Concept2Example"
- * }}}
+ * Run: sbt "threadlocal-bridge/runMain threadlocalbridge.Concept2Example"
  */
 object Concept2Example extends ZIOAppDefault {
 

@@ -2,11 +2,12 @@ package migratefromfuture
 
 import zio._
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Removing the Wrappers
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Removing the Wrappers
  *
- * Replaces: Future combinators, Promise, blocking and Await.result With: the
- * matching ZIO operators, with no Future left in the program
+ * Replaces: Future combinators, Promise, blocking and Await.result
+ * With:     the matching ZIO operators, with no Future left in the program
  *
  * sbt "migrate-from-future/runMain migratefromfuture.Step5RemoveWrappers"
  */

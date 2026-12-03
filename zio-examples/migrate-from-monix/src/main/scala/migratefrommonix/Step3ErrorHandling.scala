@@ -2,8 +2,9 @@ package migratefrommonix
 
 import zio._
 
-/**
- * Guide: Migrate from Monix to ZIO Section: Mapping the Error Channel
+/*
+ * Guide: Migrate from Monix to ZIO
+ * Section: Mapping the Error Channel
  *
  * sbt "migrate-from-monix/runMain migratefrommonix.Step3ErrorHandling"
  */

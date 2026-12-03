@@ -18,8 +18,7 @@ package reloadableservices
 
 import zio._
 
-/**
- * Tutorial: Hot-Swapping Services with Reloadable
+/* Tutorial: Hot-Swapping Services with Reloadable
  *
  * Concept: Automatic Scheduled Reloads — `Reloadable.auto`
  *

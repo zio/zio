@@ -3,11 +3,12 @@ package migratefromfuture.future
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future, TimeoutException}
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Interruption
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Interruption
  *
- * The "before" side of migratefromfuture.Step2Interruption: a Future cannot be
- * cancelled, and Await.result timing out does not stop it.
+ * The "before" side of migratefromfuture.Step2Interruption: a Future cannot
+ * be cancelled, and Await.result timing out does not stop it.
  *
  * sbt "migrate-from-future/runMain migratefromfuture.future.Step2Interruption"
  */

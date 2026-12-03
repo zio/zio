@@ -4,8 +4,9 @@ import zio._
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Putting It Together
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Putting It Together
  *
  * A migrated order-summary program. Two legacy pieces stay as they are and are
  * wrapped once each: a Future-returning repository (ZIO.fromFutureInterrupt)

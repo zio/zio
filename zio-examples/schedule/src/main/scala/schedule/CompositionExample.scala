@@ -2,14 +2,13 @@ package schedule
 
 import zio._
 
-/**
- * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO Concept:
- * Composing two schedules with &&, ||, and ++
+/*
+ * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
+ * Concept: Composing two schedules with &&, ||, and ++
  *
  * `&&` (intersection): both must say Continue; takes the later interval; output
- * is a tuple. `||` (union): either can say Continue; takes the earlier
- * interval. `++` (andThen): runs first schedule to Done, then hands off to the
- * second.
+ * is a tuple. `||` (union): either can say Continue; takes the earlier interval.
+ * `++` (andThen): runs first schedule to Done, then hands off to the second.
  *
  * sbt "runMain schedule.CompositionExample"
  */

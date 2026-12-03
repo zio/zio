@@ -2,13 +2,13 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp}
 
-/**
- * Guide: Migrate from Cats Effect to ZIO Section: Typing Your Error Channel
+/*
+ * Guide: Migrate from Cats Effect to ZIO
+ * Section: Typing Your Error Channel
  *
  * The "before" side of migratecatseffect.Step3ErrorHandling.
  *
- * sbt "migrate-cats-effect/runMain
- * migratecatseffect.catseffect.Step3ErrorHandling"
+ * sbt "migrate-cats-effect/runMain migratecatseffect.catseffect.Step3ErrorHandling"
  */
 object Step3ErrorHandling extends IOApp.Simple {
 

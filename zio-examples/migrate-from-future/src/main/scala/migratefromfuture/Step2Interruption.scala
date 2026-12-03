@@ -4,8 +4,9 @@ import zio._
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Interruption
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Interruption
  *
  * Compares ZIO.fromFuture, ZIO.fromFutureInterrupt and Fiber.fromFuture when
  * the waiting fiber is interrupted.

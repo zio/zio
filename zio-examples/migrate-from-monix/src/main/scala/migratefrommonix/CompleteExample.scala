@@ -3,15 +3,17 @@ package migratefrommonix
 import zio._
 import zio.stream._
 
-/**
- * Guide: Migrate from Monix to ZIO Complete example combining all migration
- * patterns:
- *   1. ZIOAppDefault entry point 2. ZIO.attempt / ZIO.succeed effect
- *      constructors 3. Typed error channel with mapError / catchAll 4.
- *      ZIO.acquireRelease + ZIO.scoped resource management 5. fork / interrupt
- *      / raceEither / collectAllPar / withParallelism 6. Ref / FiberRef shared
- *      state 7. Queue / Semaphore / Hub concurrent data structures 8. ZStream
- *      streaming with runCollect
+/*
+ * Guide: Migrate from Monix to ZIO
+ * Complete example combining all migration patterns:
+ *   1. ZIOAppDefault entry point
+ *   2. ZIO.attempt / ZIO.succeed effect constructors
+ *   3. Typed error channel with mapError / catchAll
+ *   4. ZIO.acquireRelease + ZIO.scoped resource management
+ *   5. fork / interrupt / raceEither / collectAllPar / withParallelism
+ *   6. Ref / FiberRef shared state
+ *   7. Queue / Semaphore / Hub concurrent data structures
+ *   8. ZStream streaming with runCollect
  *
  * sbt "migrate-from-monix/runMain migratefrommonix.CompleteExample"
  */

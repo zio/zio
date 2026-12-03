@@ -3,8 +3,9 @@ package migratefrommonix.monix
 import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 
-/**
- * Guide: Migrate from Monix to ZIO Section: Mapping the Error Channel
+/*
+ * Guide: Migrate from Monix to ZIO
+ * Section: Mapping the Error Channel
  *
  * sbt "migrate-from-monix/runMain migratefrommonix.monix.Step3ErrorHandling"
  */

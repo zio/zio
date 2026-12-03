@@ -3,12 +3,12 @@ package migratefromfuture.future
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 
-/**
- * Guide: Migrate from Scala Future to ZIO Section: Turning Callback APIs into
- * Effects
+/*
+ * Guide: Migrate from Scala Future to ZIO
+ * Section: Turning Callback APIs into Effects
  *
- * The "before" side of migratefromfuture.Step3Callbacks: a callback API adapted
- * to a Future by hand with a Promise.
+ * The "before" side of migratefromfuture.Step3Callbacks: a callback API
+ * adapted to a Future by hand with a Promise.
  *
  * sbt "migrate-from-future/runMain migratefromfuture.future.Step3Callbacks"
  */

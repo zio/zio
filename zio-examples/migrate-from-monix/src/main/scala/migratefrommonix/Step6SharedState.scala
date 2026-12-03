@@ -2,9 +2,9 @@ package migratefrommonix
 
 import zio._
 
-/**
- * Guide: Migrate from Monix to ZIO Section: Shared State (Atomic → Ref,
- * TaskLocal → FiberRef)
+/*
+ * Guide: Migrate from Monix to ZIO
+ * Section: Shared State (Atomic → Ref, TaskLocal → FiberRef)
  *
  * sbt "migrate-from-monix/runMain migratefrommonix.Step6SharedState"
  */

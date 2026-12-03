@@ -2,14 +2,13 @@ package schedule
 
 import zio._
 
-/**
- * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO Concept:
- * Putting It All Together — realistic HTTP retry policy
+/*
+ * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
+ * Concept: Putting It All Together — realistic HTTP retry policy
  *
  * Combines exponential backoff with a hard retry cap using `&&`, logs each
  * failure with `tapError`, and handles eventual exhaustion with `catchAll`.
- * Also demonstrates adding jitter to reduce retry storms in distributed
- * systems.
+ * Also demonstrates adding jitter to reduce retry storms in distributed systems.
  *
  * sbt "runMain schedule.CompleteExample"
  */

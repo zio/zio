@@ -2,14 +2,15 @@ package migratecatseffect
 
 import zio._
 
-/**
- * Guide: Migrate from Cats Effect to ZIO Complete example combining all six
- * migration steps:
- *   1. ZIOAppDefault entry point 2. ZIO.attempt / ZIO.succeed effect
- *      constructors 3. Typed error channel with mapError / catchAll 4.
- *      ZIO.acquireRelease + ZIO.scoped resource management 5. fork / interrupt
- *      / race / foreachPar / <&> concurrency 6. Ref / Promise shared state and
- *      cross-fiber signaling
+/*
+ * Guide: Migrate from Cats Effect to ZIO
+ * Complete example combining all six migration steps:
+ *   1. ZIOAppDefault entry point
+ *   2. ZIO.attempt / ZIO.succeed effect constructors
+ *   3. Typed error channel with mapError / catchAll
+ *   4. ZIO.acquireRelease + ZIO.scoped resource management
+ *   5. fork / interrupt / race / foreachPar / <&> concurrency
+ *   6. Ref / Promise shared state and cross-fiber signaling
  *
  * sbt "migrate-cats-effect/runMain migratecatseffect.CompleteExample"
  */

@@ -2,17 +2,11 @@ package differcompositionalupdates
 
 import zio._
 
-/**
- * Title: Last-Write-Wins vs. Compositional Merging
- *
- * Description: Demonstrates that Differ.update (last-write-wins) loses one
- * fiber's update when two fibers concurrently modify a FiberRef, then contrasts
- * it with a custom addDiffer that merges both changes faithfully.
- *
- * Run:
- * {{{
- * sbt "differ-compositional-updates/runMain differcompositionalupdates.LastWriteWinsVsCompositionalMergingExample"
- * }}}
+/* Title: Last-Write-Wins vs. Compositional Merging
+ * Description: Demonstrates that Differ.update (last-write-wins) loses one fiber's update
+ * when two fibers concurrently modify a FiberRef, then contrasts it with a custom addDiffer
+ * that merges both changes faithfully.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.LastWriteWinsVsCompositionalMergingExample"
  */
 object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
 

@@ -2,9 +2,9 @@ package schedule
 
 import zio._
 
-/**
- * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO Concept:
- * Driving a schedule manually with the Driver API
+/*
+ * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
+ * Concept: Driving a schedule manually with the Driver API
  *
  * Every Schedule can produce a Driver — a stateful, effectful runner that
  * exposes one step at a time. `driver.next(in)` advances one step and fails

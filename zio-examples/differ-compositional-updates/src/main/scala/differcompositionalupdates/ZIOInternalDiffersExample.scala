@@ -2,19 +2,12 @@ package differcompositionalupdates
 
 import zio._
 
-/**
- * Title: How ZIO Uses Differ Internally — Environment, Loggers, RuntimeFlags
- *
- * Description: Shows that ZIO's own FiberRefs (currentEnvironment,
- * currentLoggers, currentRuntimeFlags) are all backed by Differ, making
- * withEnvironment and ZLayer compositional across concurrent fibers.
- * Demonstrates via FiberRef.makeEnvironment that two concurrent fiber updates
- * to a ZEnvironment are always merged.
- *
- * Run:
- * {{{
- * sbt "differ-compositional-updates/runMain differcompositionalupdates.ZIOInternalDiffersExample"
- * }}}
+/* Title: How ZIO Uses Differ Internally — Environment, Loggers, RuntimeFlags
+ * Description: Shows that ZIO's own FiberRefs (currentEnvironment, currentLoggers,
+ * currentRuntimeFlags) are all backed by Differ, making withEnvironment and ZLayer
+ * compositional across concurrent fibers. Demonstrates via FiberRef.makeEnvironment
+ * that two concurrent fiber updates to a ZEnvironment are always merged.
+ * Run: sbt "differ-compositional-updates/runMain differcompositionalupdates.ZIOInternalDiffersExample"
  */
 object ZIOInternalDiffersExample extends ZIOAppDefault {
 
