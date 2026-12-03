@@ -24,6 +24,8 @@ lazy val streamsLargeFile = RootProject(file("streams-large-file"))
 
 lazy val servicesAndLayers = RootProject(file("services-and-layers"))
 
+lazy val parallelWithALimit = RootProject(file("parallel-with-a-limit"))
+
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
@@ -31,6 +33,7 @@ lazy val root = project
     threadlocalBridge,
     reloadableServices,
     schedule,
+    parallelWithALimit,
     differCompositionalUpdates,
     scalaNative,
     migrateCatsEffect,

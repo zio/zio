@@ -535,6 +535,11 @@ module.exports = {
     },
     {
       type: "category",
+      label: "How-to Guides",
+      items: ["guides/how-to/run-effects-in-parallel-with-a-limit"]
+    },
+    {
+      type: "category",
       label: "Integration Guides",
       items: [
         { type: "doc", id: "guides/scala-native", label: "Scala Native" },
