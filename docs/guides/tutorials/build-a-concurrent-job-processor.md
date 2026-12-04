@@ -13,6 +13,8 @@ keywords:
   - "Graceful Shutdown"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 Welcome! In this tutorial we build a small **job processor**: a program that receives jobs from producers, hands them to a fixed number of workers, counts how the jobs went, tells us when everything is done, and stops cleanly when it is interrupted.
 
 You should know basic Scala and have read [Basic Concurrency](../../overview/basic-concurrency.md), which introduces fibers, `ZIO#fork`, `Fiber#join` and `Fiber#interrupt`. We use those without explaining them again.
@@ -323,6 +325,16 @@ The output is:
 ```
 all 12 jobs finished: Stats(9,3)
 ```
+
+<ThemedImage
+  alt="Producer fibers (two of them) offer jobs to Queue.bounded[Job](5). Worker fibers (three of them) take jobs from the queue. The workers update a Ref[Stats] with updateAndGet and complete a Promise[Nothing, Unit] with succeed. The main fiber awaits the Promise. A full queue suspends producers in offer; an empty queue suspends workers in take. Each job goes to exactly one worker. Exactly one worker completes the Promise: the one whose updateAndGet sees finished == total."
+  sources={{
+    light: '/img/job-processor-architecture-light.svg',
+    dark: '/img/job-processor-architecture-dark.svg',
+  }}
+/>
+
+The picture shows the whole processor at once: the producers fill the bounded queue, the workers empty it and count each result in the `Ref`, and the worker that finishes the last job completes the `Promise` that the main fiber awaits.
 
 ## 6. Shutting Down Cleanly
 
