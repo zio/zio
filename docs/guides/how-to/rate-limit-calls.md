@@ -129,7 +129,7 @@ throttleShape(5, 1.second) then mapZIOPar(8):
  1182 ms  call 10
 ```
 
-The rate is 5 calls per second on average, but the full bucket lets 9 calls start within the first second of this run. If the API counts calls in fixed one-second windows and allows no burst at all, give the bucket room for one token and refill it more often. `throttleShape(1, 200.millis)` spaces the calls evenly, one every 200 milliseconds:
+The rate is 5 calls per second on average, but the full bucket let 9 calls start before the 1000 ms mark in this run. If the API counts calls in fixed one-second windows and allows no burst at all, give the bucket room for one token and refill it more often. `throttleShape(1, 200.millis)` spaces the calls evenly, one every 200 milliseconds:
 
 ```
 throttleShape(1, 200.millis) then mapZIOPar(8):
@@ -392,7 +392,7 @@ RateLimiter.layer(1, 200.millis):
 
 The three callers together stayed under the limit. Here is exactly what this limiter does:
 
-- **It starts full.** `make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `throttleShape`, 9 calls started within the first second of this run. `make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
+- **It starts full.** `make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `throttleShape`, 9 calls started before the 1000 ms mark in this run. `make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
 - **It saves at most `calls` tokens.** Tokens added while the bucket is full are dropped, so a long quiet period never allows more than `calls` calls at once.
 - **Waiting callers take turns.** `Queue#take` serves waiting fibers in the order they arrived, so no caller is starved. In the output, `users`, `orders` and `invoices` took turns.
 - **It limits when calls start, not how long they run.** A slow call keeps running while the next calls start. To also cap the calls in flight, add a `Semaphore`, as the next section shows.
