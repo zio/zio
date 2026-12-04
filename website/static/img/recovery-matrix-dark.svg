@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+<title id="title">Which recovery operators run their handler for a typed failure, a defect or an interruption</title>
+<desc id="desc">A grid of four operator groups against three kinds of cause. catchAll, catchSome, either, foldZIO and retry run on a typed failure only. orElse, orElseFail, orElseSucceed and orElseEither run on a typed failure or an interruption raised with ZIO.interrupt, not on a defect. catchAllDefect and catchSomeDefect run on a defect only. catchAllCause and foldCauseZIO run on all three. If the fiber is interrupted by another fiber, no handler runs: use onInterrupt, ensuring or onExit. With a failure and a defect, catchAll runs and drops the defect; orElse does not. catchSome and catchSomeDefect run only when their partial function matches.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<text x="48" y="32" font-size="13" fill="#b0b0b0">the handler runs on a</text>
+<text x="328" y="20" text-anchor="middle" font-weight="600">typed failure</text>
+<text x="328" y="40" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.fail</tspan></text>
+<text x="440" y="20" text-anchor="middle" font-weight="600">defect</text>
+<text x="440" y="40" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.die</tspan></text>
+<text x="552" y="20" text-anchor="middle" font-weight="600">interruption</text>
+<text x="552" y="40" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.interrupt</tspan></text>
+<rect x="32.5" y="56.5" width="575" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="48" y="76"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAll, catchSome,</tspan></text>
+<text x="48" y="94"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">either, foldZIO, retry</tspan></text>
+<rect x="296.5" y="67.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="328" y="85" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<text x="440" y="85" text-anchor="middle" font-size="13" fill="#b0b0b0">no</text>
+<text x="552" y="85" text-anchor="middle" font-size="13" fill="#b0b0b0">no</text>
+<rect x="32.5" y="112.5" width="575" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="48" y="132"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">orElse, orElseFail,</tspan></text>
+<text x="48" y="150"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">orElseSucceed, orElseEither</tspan></text>
+<rect x="296.5" y="123.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="328" y="141" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<text x="440" y="141" text-anchor="middle" font-size="13" fill="#b0b0b0">no</text>
+<rect x="520.5" y="123.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="552" y="141" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<rect x="32.5" y="168.5" width="575" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="48" y="188"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAllDefect,</tspan></text>
+<text x="48" y="206"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchSomeDefect</tspan></text>
+<text x="328" y="197" text-anchor="middle" font-size="13" fill="#b0b0b0">no</text>
+<rect x="408.5" y="179.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="440" y="197" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<text x="552" y="197" text-anchor="middle" font-size="13" fill="#b0b0b0">no</text>
+<rect x="32.5" y="224.5" width="575" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="48" y="244"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAllCause,</tspan></text>
+<text x="48" y="262"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">foldCauseZIO</tspan></text>
+<rect x="296.5" y="235.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="328" y="253" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<rect x="408.5" y="235.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="440" y="253" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<rect x="520.5" y="235.5" width="63" height="25" rx="13" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="552" y="253" text-anchor="middle" font-size="13" font-weight="600">runs</text>
+<g fill="#b0b0b0">
+<text x="32" y="300">Interrupted by another fiber, no handler runs: use <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">onInterrupt</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ensuring</tspan> or <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">onExit</tspan>.</text>
+<text x="32" y="322">With a failure and a defect, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAll</tspan> runs and drops the defect; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">orElse</tspan> does not.</text>
+<text x="32" y="344"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchSome</tspan> and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchSomeDefect</tspan> run only when their partial function matches.</text>
+</g>
+</g>
+</svg>
