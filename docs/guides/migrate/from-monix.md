@@ -637,7 +637,7 @@ Monix's `monix.catnap` module provides concurrent primitives built on cats-effec
 
 | Monix `monix.catnap`                        | ZIO 2.x                           | Notes                                                              |
 | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `MVar[F].empty[A]` / `MVar[F].of(a)`        | `Queue.bounded[A](1)`              | Single-slot channel: `offer` blocks when full, `take` blocks when empty |
+| `MVar[F].empty[A]()` / `MVar[F].of(a)`      | `Queue.bounded[A](1)`              | Single-slot channel: `offer` blocks when full, `take` blocks when empty |
 | `ConcurrentQueue[F].bounded[A](n)`           | `Queue.bounded[A](n)`              | Blocks producers when full                                          |
 | `ConcurrentQueue[F].unbounded[A]`            | `Queue.unbounded[A]`               | Never blocks producers                                              |
 | `ConcurrentQueue[F].withConfig(dropping)`    | `Queue.dropping[A](n)`             | Drops newest elements when full                                     |
@@ -653,7 +653,7 @@ import monix.catnap.{MVar, ConcurrentQueue}
 
 val program: Task[Unit] = for {
   // MVar — single-slot channel
-  mv <- MVar[Task].empty[Int]
+  mv <- MVar[Task].empty[Int]()
   _  <- mv.put(42)
   n  <- mv.take
 

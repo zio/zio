@@ -28,7 +28,7 @@ import zio._
  *
  * Run:
  * {{{
- *   sbt "examplesJVM/runMain zio.examples.ReloadableReloadExample"
+ *   sbt "reloadable-services/runMain reloadableservices.ReloadableReloadExample"
  * }}}
  */
 object ReloadableReloadExample extends ZIOAppDefault {

@@ -1006,7 +1006,7 @@ sbt "migrate-cats-effect/runMain migratecatseffect.catseffect.Step6SharedState"
 ```scala mdoc:embed:zio-examples/migrate-cats-effect/src/main/scala/migratecatseffect/Step6SharedState.scala:show-line-numbers
 ```
 
-Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path:
+Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path, and the `FiberRef` that replaces `IOLocal`:
 
 ```bash
 sbt "migrate-cats-effect/runMain migratecatseffect.Step6SharedState"
