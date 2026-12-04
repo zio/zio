@@ -11,6 +11,8 @@ keywords:
   - "Fiber Coordination"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 `Queue` is a lightweight in-memory queue built on ZIO with composable and transparent back-pressure. It is fully asynchronous (no locks or blocking), purely-functional and type-safe.
 
 A `Queue[A]` contains values of type `A` and has two basic operations: `offer`, which places an `A` in the `Queue`, and `take` which removes and returns the oldest value in the `Queue`.
@@ -34,6 +36,16 @@ There are several strategies to process new values when the queue is full:
 - The default `bounded` queue is back-pressured: when full, any offering [fiber](../fiber/index.md) will be suspended until the queue is able to add the item
 - A `dropping` queue will drop new items when the queue is full
 - A `sliding` queue will drop old items when the queue is full
+
+<ThemedImage
+  alt="queue.offer(a) checks whether there is room in the queue. If there is, a is added and offer returns true; if a take is waiting on an empty queue, a goes straight to it. If the queue is full, it depends on how the queue was made: Queue.bounded makes the offer wait for space, then returns true; Queue.dropping drops a and returns false; Queue.sliding drops the oldest value, adds a and returns true. Queue.unbounded always has room, so its offer always returns true. An empty queue suspends take until an offer arrives. After shutdown, offer and take are interrupted."
+  sources={{
+    light: '/img/queue-offer-light.svg',
+    dark: '/img/queue-offer-dark.svg',
+  }}
+/>
+
+Only a full queue tells the three strategies apart: a bounded queue makes the offering fiber wait, while a dropping or a sliding queue answers at once and loses a value.
 
 To create a back-pressured bounded queue:
 ```scala mdoc:silent
