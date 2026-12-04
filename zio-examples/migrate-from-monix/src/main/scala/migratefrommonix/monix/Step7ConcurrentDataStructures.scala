@@ -1,7 +1,7 @@
 package migratefrommonix.monix
 
 import cats.effect.{ContextShift, ExitCode}
-import monix.catnap.{ConcurrentQueue, Semaphore}
+import monix.catnap.{ConcurrentQueue, MVar, Semaphore}
 import monix.eval.{Task, TaskApp}
 import monix.execution.Scheduler
 
@@ -17,11 +17,11 @@ object Step7ConcurrentDataStructures extends TaskApp {
 
   def run(args: List[String]): Task[ExitCode] =
     for {
-      // ConcurrentQueue(capacity=1) — simulates a single-slot channel (MVar)
-      mv <- ConcurrentQueue[Task].bounded[Int](1)
-      _  <- mv.offer(42)
-      n  <- mv.poll
-      _  <- Task.eval(println(s"ConcurrentQueue(1) value: $n"))
+      // MVar — single-slot channel: put blocks when full, take blocks when empty
+      mv <- MVar[Task].empty[Int]()
+      _  <- mv.put(42)
+      n  <- mv.take
+      _  <- Task.eval(println(s"MVar value: $n"))
 
       // ConcurrentQueue — multi-slot
       q <- ConcurrentQueue[Task].bounded[String](10)
