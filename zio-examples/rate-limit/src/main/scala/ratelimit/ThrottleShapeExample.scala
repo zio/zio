@@ -6,6 +6,7 @@ import zio.stream._
 /**
  * Limits a stream of calls to 5 per second with `throttleShape`, first with
  * `mapZIOPar` and then with `mapZIO`, when each call takes 300 milliseconds.
+ * The last run spaces the calls evenly, one every 200 milliseconds.
  */
 object ThrottleShapeExample extends ZIOAppDefault {
 
@@ -29,6 +30,13 @@ object ThrottleShapeExample extends ZIOAppDefault {
              .rechunk(1)
              .throttleShape(5, 1.second)(_.size.toLong)
              .mapZIO(callApi(timeline, _))
+             .runDrain
+      _        <- Console.printLine("throttleShape(1, 200.millis) then mapZIOPar(8):")
+      timeline <- Timeline.make
+      _ <- ids
+             .rechunk(1)
+             .throttleShape(1, 200.millis)(_.size.toLong)
+             .mapZIOPar(8)(callApi(timeline, _))
              .runDrain
     } yield ()
 }
