@@ -30,6 +30,8 @@ lazy val backgroundJob = RootProject(file("background-job"))
 
 lazy val rateLimit = RootProject(file("rate-limit"))
 
+lazy val handleErrors = RootProject(file("handle-errors"))
+
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
@@ -49,5 +51,6 @@ lazy val root = project
     scalaJs,
     streamsLargeFile,
     servicesAndLayers,
+    handleErrors,
     testAZioApplication
   )
