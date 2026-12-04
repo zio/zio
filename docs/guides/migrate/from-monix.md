@@ -33,7 +33,7 @@ What this guide covers:
 - [Running Effects Unsafely](#running-effects-unsafely) — `runSyncUnsafe`, `runToFuture`, `runAsync`
 - [Testing](#testing) — `TestScheduler` → `TestClock`
 
-The six patterns hit most often — entry point, effect constructors, error channel, resources, fibers, shared state — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together). The remaining sections extend the reference to the rest of the Monix 3.x surface.
+The patterns hit most often — entry point, effect constructors, error channel, resources, fibers, shared state, concurrent data structures and streaming — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together). The remaining sections extend the reference to the rest of the Monix 3.x surface. The snippets are shortened versions of the programs in `zio-examples/migrate-from-monix/`; the full programs are embedded in [Running the Examples](#running-the-examples).
 
 ## The Problem
 
@@ -61,7 +61,7 @@ def makeConnection(id: Int): Task[DbConnection] =
   Task.eval(DbConnection(id))
 
 def withConnection[A](id: Int)(use: DbConnection => Task[A]): Task[A] =
-  makeConnection(id).bracket(conn => conn.close())(use)
+  makeConnection(id).bracket(use)(conn => conn.close())
 
 def queryWorker(id: Int): Task[String] =
   withConnection(id) { conn =>
@@ -148,7 +148,7 @@ import monix.eval.{Task, TaskApp}
 
 object MyApp extends TaskApp {
   def run(args: List[String]): Task[ExitCode] =
-    Task.eval(println("Hello from Monix")).as(ExitCode.Success)
+    Task.eval(println("Hello from Monix TaskApp")).as(ExitCode.Success)
 }
 ```
 
@@ -159,7 +159,7 @@ import zio._
 
 object MyApp extends ZIOAppDefault {
   def run: Task[Unit] =
-    ZIO.succeed(println("Hello from ZIO"))
+    ZIO.succeed(println("Hello from ZIOAppDefault"))
 }
 ```
 
@@ -222,7 +222,7 @@ val never:      Task[Nothing] = Task.never
 val raiseErr:   Task[Nothing] = Task.raiseError(new RuntimeException("oops"))
 val fromEither: Task[Int]     = Task.fromEither(Right(1): Either[Throwable, Int])
 val fromTry:    Task[Int]     = Task.fromTry(scala.util.Try(1))
-val slept:      Task[Unit]    = Task.sleep(1.second)
+val slept:      Task[Unit]    = Task.sleep(10.millis)
 val deferred:   Task[String]  = Task.defer(Task.eval("deferred"))
 ```
 
@@ -236,9 +236,9 @@ val constant:   UIO[Int]      = ZIO.succeed(42)
 val unit:       UIO[Unit]     = ZIO.unit
 val never:      UIO[Nothing]  = ZIO.never
 val raiseErr:   Task[Nothing] = ZIO.fail(new RuntimeException("oops"))
-val fromEither: IO[String, Int] = ZIO.fromEither(Right(1): Either[String, Int])
+val fromEither: IO[Throwable, Int] = ZIO.fromEither(Right(1): Either[Throwable, Int])
 val fromTry:    Task[Int]     = ZIO.fromTry(scala.util.Try(1))
-val slept:      UIO[Unit]     = ZIO.sleep(1.second)
+val slept:      UIO[Unit]     = ZIO.sleep(10.millis)
 val deferred:   Task[String]  = ZIO.suspend(ZIO.attempt("deferred"))
 ```
 
@@ -354,10 +354,10 @@ val typed: IO[AppError, String] =
 
 // Replace task.redeem — pure handlers on both branches
 val summarized: UIO[String] =
-  typed.fold(e => s"failed: ${e.msg}", a => s"ok: $a")
+  failedQuery.fold(e => s"failed: ${e.msg}", a => s"ok: $a")
 
 // Replace task.attempt — materialize failure as Either
-val inspected: UIO[Either[AppError, String]] = typed.either
+val inspected: UIO[Either[DbError, String]] = failedQuery.either
 ```
 
 `mapError` is the primary tool for lifting an untyped `Task[A]` (error = `Throwable`) into a domain-specific `IO[AppError, A]`. It has no Monix equivalent because `Task[A]` cannot represent typed errors at all.
@@ -368,8 +368,8 @@ Monix's `bracket` maps to `ZIO.acquireRelease` used inside `ZIO.scoped`. The sco
 
 | Monix 3.x                                          | ZIO 2.x                                                    | Notes                                                          |
 | --------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
-| `task.bracket(release)(use)`                        | `ZIO.acquireReleaseWith(acquire)(release)(use)`             | All three phases explicit; no ambient `Scope`                   |
-| `task.bracketCase(release)(use)`                    | `ZIO.acquireReleaseExitWith(acquire)(release)(use)`         | `release` receives `(A, Exit[E, B])` — both the acquired resource and the exit value |
+| `task.bracket(use)(release)`                        | `ZIO.acquireReleaseWith(acquire)(release)(use)`             | All three phases explicit; no ambient `Scope`                   |
+| `task.bracketCase(use)(release)`                    | `ZIO.acquireReleaseExitWith(acquire)(release)(use)`         | `release` receives `(A, Exit[E, B])` — both the acquired resource and the exit value |
 | `task.guarantee(finalizer)`                         | `zio.ensuring(finalizer)`                                   | Finalizer runs on success, failure, or interruption             |
 | `task.guaranteeCase(f)`                             | `zio.onExit(f)`                                            | Finalizer receives `Exit[E, A]`                                 |
 | `ZIO.acquireRelease(acq)(rel)` inside `ZIO.scoped`  | `ZIO.acquireRelease(acq)(rel)`                              | Registers finalizer with ambient `Scope`; preferred for composition |
@@ -390,11 +390,11 @@ def openConn(id: Int): Task[DbConnection] =
   Task.eval { println(s"Opening connection $id"); DbConnection(id) }
 
 val program: Task[String] =
-  openConn(1).bracket(_.close()) { conn1 =>
-    openConn(2).bracket(_.close()) { conn2 =>
+  openConn(1).bracket { conn1 =>
+    openConn(2).bracket { conn2 =>
       conn1.query("SELECT 1")
-    }
-  }
+    }(_.close())
+  }(_.close())
 ```
 
 **After (ZIO)** — one flat `for`-comprehension inside a single `ZIO.scoped`:
@@ -434,7 +434,7 @@ val task: Task[String] = ZIO.attempt("work")
 
 // Replace task.guarantee(finalizer)
 val withFinalizer: Task[String] =
-  task.ensuring(ZIO.succeed(println("always runs")))
+  task.ensuring(ZIO.succeed(println("finalizer always runs")))
 
 // Replace task.guaranteeCase(f)
 val withExitFinalizer: Task[String] =
@@ -484,7 +484,7 @@ val program: Task[Unit] = for {
   cancelable <- Task.eval("work").start
 
   // race — returns Either[A, B] discriminating by which side won
-  raced <- Task.race(Task.eval("left"), Task.sleep(1.second).as("right"))
+  raced <- Task.race(Task.eval("left"), Task.sleep(10.millis).as("right"))
 
   // parSequence — parallel collection
   results <- Task.parSequence(List(Task.eval(1), Task.eval(2), Task.eval(3)))
@@ -509,7 +509,7 @@ val program: Task[Unit] = for {
   fiber   <- ZIO.attempt("work").fork
 
   // raceEither — returns Either[A, B] (true Monix race equivalent)
-  raced   <- ZIO.attempt("left").raceEither(ZIO.sleep(1.second).as("right"))
+  raced   <- ZIO.attempt("left").raceEither(ZIO.sleep(10.millis).as("right"))
 
   // collectAllPar — parallel collection
   results <- ZIO.collectAllPar(List(ZIO.succeed(1), ZIO.succeed(2), ZIO.succeed(3)))
@@ -578,7 +578,7 @@ import monix.execution.atomic.Atomic
 val counter = Atomic(0)
 counter.transform(_ + 1)
 val v: Int = counter.get()
-println(s"counter: $v")
+println(s"Atomic counter: $v")
 ```
 
 **After (ZIO):**
@@ -590,7 +590,7 @@ val program: UIO[Unit] = for {
   counter <- Ref.make(0)
   _       <- counter.update(_ + 1)
   v       <- counter.get
-  _       <- ZIO.succeed(println(s"counter: $v"))
+  _       <- ZIO.succeed(println(s"Ref counter: $v"))
 } yield ()
 ```
 
@@ -598,7 +598,7 @@ val program: UIO[Unit] = for {
 
 ### Replacing `TaskLocal` with `FiberRef`
 
-Monix's `TaskLocal[A]` holds fiber-local state: each fiber sees its own value, child fibers inherit the parent's value at fork time, and changes a child makes are not visible to the parent by default. `FiberRef[A]` in ZIO provides the same guarantee with the same `get`/`set`/`update` surface:
+Monix's `TaskLocal[A]` holds fiber-local state: each fiber sees its own value, child fibers inherit the parent's value at fork time, and changes a child makes are not visible to the parent by default. `FiberRef[A]` in ZIO has the same `get`/`set`/`update` surface and the same fork behavior. By default, a value the child set is merged back into the parent when you `join` the child (see the `join` parameter below):
 
 | Monix `TaskLocal[A]`                   | ZIO `FiberRef[A]`                        | Notes                                                            |
 | --------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
@@ -621,9 +621,9 @@ val program: Task[Unit] =
       requestId <- FiberRef.make("unset")
       _         <- requestId.set("req-42")
       // A forked child fiber inherits the parent's current value
-      child     <- requestId.get.flatMap(v => ZIO.succeed(println(s"child sees: $v"))).fork
+      child     <- requestId.get.flatMap(v => ZIO.succeed(println(s"FiberRef value: $v"))).fork
       _         <- child.join
-      // Changes the child makes are not visible to the parent
+      // The child only read the value, so the parent's value is unchanged after join
       _         <- requestId.get.flatMap(v => ZIO.succeed(println(s"parent still sees: $v")))
     } yield ()
   }
@@ -695,7 +695,7 @@ val broadcast: Task[Unit] = ZIO.scoped {
     _    <- hub.publish("hello, all")
     m1   <- sub1.take
     m2   <- sub2.take
-    _    <- ZIO.succeed(println(s"sub1=$m1 sub2=$m2"))
+    _    <- ZIO.succeed(println(s"Hub sub1=$m1 sub2=$m2"))
   } yield ()
 }
 ```
@@ -708,7 +708,7 @@ import zio._
 
 val program: Task[Unit] = for {
   sem <- Semaphore.make(2)
-  _   <- sem.withPermit(ZIO.succeed(println("exclusive section")))
+  _   <- sem.withPermit(ZIO.succeed(println("In critical section")))
   _   <- sem.withPermits(2)(ZIO.succeed(println("holds both permits")))
 } yield ()
 ```
@@ -864,7 +864,7 @@ import monix.eval.Task
 import monix.execution.Scheduler.Implicits.global
 
 val result: String  = Task.eval("hello").runSyncUnsafe()
-val future          = Task.eval("hello").runToFuture
+val future          = Task.eval("async").runToFuture
 ```
 
 **After (ZIO):**
@@ -887,7 +887,7 @@ val value: String =
 // Run to Future — for interop with Future-based libraries
 val future =
   Unsafe.unsafe { implicit unsafe =>
-    Runtime.default.unsafe.runToFuture(ZIO.attempt("hello"))
+    Runtime.default.unsafe.runToFuture(ZIO.attempt("async"))
   }
 ```
 
@@ -1113,7 +1113,7 @@ sbt "migrate-from-monix/runMain migratefrommonix.monix.Step5Concurrency"
 ```scala mdoc:embed:zio-examples/migrate-from-monix/src/main/scala/migratefrommonix/Step5Concurrency.scala:show-line-numbers
 ```
 
-Run the ZIO concurrency example to observe `fork`, `interrupt`, `raceEither`, and `foreachPar`:
+Run the ZIO concurrency example to observe `fork`, `interrupt`, `raceEither`, `collectAllPar`, and `withParallelism`:
 
 ```bash
 sbt "migrate-from-monix/runMain migratefrommonix.Step5Concurrency"
@@ -1221,7 +1221,7 @@ sbt "migrate-from-monix/runMain migratefrommonix.monix.Step9RunningUnsafely"
 ```scala mdoc:embed:zio-examples/migrate-from-monix/src/main/scala/migratefrommonix/Step9RunningUnsafely.scala:show-line-numbers
 ```
 
-Run the ZIO unsafe-execution example to see `Unsafe.unsafe` and `Exit` pattern-matching:
+Run the ZIO unsafe-execution example to see `Unsafe.unsafe`, `getOrThrow`, and `runToFuture`:
 
 ```bash
 sbt "migrate-from-monix/runMain migratefrommonix.Step9RunningUnsafely"

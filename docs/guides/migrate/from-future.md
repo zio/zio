@@ -72,6 +72,8 @@ object Main {
 
 A migration that rewrites everything at once is risky, because every caller of `UserRepo` changes with it. In this guide, you migrate one layer at a time instead.
 
+The snippets in this guide are shortened to show one idea each. The full programs are in `zio-examples/migrate-from-future/`; see [Running the Examples](#running-the-examples).
+
 ## Prerequisites
 
 Add ZIO to your build:
@@ -150,7 +152,7 @@ val greeting: Task[String] =
 
 The wrapper is now the only place in the new code that knows the repository returns a `Future`. Callers of `findUser` use ZIO operators, and the old `Await.result` goes away in the code you migrate.
 
-Here is the `Future` program from the problem section, followed by its migrated version:
+Here is a runnable version of the `Future` program from the problem section, followed by its migrated version:
 
 <details>
 <summary>Run the "before" and "after" programs</summary>
