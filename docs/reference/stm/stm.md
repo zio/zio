@@ -70,7 +70,7 @@ def transferMoneyNoMatterWhat(from: TRef[Long], to: TRef[Long], amount: Long): S
 
 Note that the transaction will only be retried when one of the underlying transactional data structures have been changed.
 
-There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal < amount)`.
+There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal >= amount)`: `STM.check` lets the transaction go on when its condition is `true`, and retries it otherwise.
 
 ## Composing alternatives
 
