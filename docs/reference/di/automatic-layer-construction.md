@@ -3,6 +3,8 @@ id: automatic-layer-construction
 title: "Automatic Layer Construction"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ZIO also has an automatic layer construction facility, which takes care of building dependency graphs from the individual layers and building blocks. So instead of manually composing layers together to build the final layer, we can only provide individual layers to the ZIO application, and it will do the rest.
 
 The automatic layer construction takes place at the _compile-time_, so if there is a problem in providing a layer, we will receive an error or warning message. The macro reports a missing layer, two layers for the same type, or a cycle between layers as a compile error, and an unused layer as a compile warning. So it helps us to diagnose the problem; see [Compile-Time Errors and Warnings](#compile-time-errors-and-warnings). Additionally, it has a way to print the dependency graph using built-in debug layers.
@@ -51,13 +53,15 @@ object Flour {
 
 The `Cake` service has the following dependency graph:
 
-```
-          Cake
-          /   \
-   Chocolate   Flour
-       |         |
-     Spoon     Spoon
-```
+<ThemedImage
+  alt="ZLayer.Debug.tree prints: Cake.live, with Chocolate.live and Flour.live under it, and Spoon.live under each of those. From the same layers, provide builds this graph: Spoon.live, built once and shared, goes to Chocolate.live and to Flour.live, and both go to Cake.live. The tree lists who needs whom, so Spoon.live appears twice; provide builds it once. Each arrow goes from a layer to the one that needs it. It is the same graph that ZLayer.Debug.mermaid draws."
+  sources={{
+    light: '/img/layer-sharing-light.svg',
+    dark: '/img/layer-sharing-dark.svg',
+  }}
+/>
+
+`Chocolate.live` and `Flour.live` both need `Spoon.live`, and `provide` builds it once and shares it, even though the [debug tree](#zlayer-debugging) lists it under each of them.
 
 Now we can write an application that uses the `Cake` service as below:
 
