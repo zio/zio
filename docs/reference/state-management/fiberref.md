@@ -11,6 +11,8 @@ keywords:
   - "Copy-on-Fork Semantics"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 `FiberRef` is a data structure for managing and accessing thread-local values within a ZIO fiber. Thread-local storage (TLS) is a mechanism that provides each fiber its own separate storage space. A `FiberRef[A]` is a specialized type of mutable reference (`Ref[A]`) that allows us to store and retrieve values of type `A` that are local to a specific fiber.  
 
 The `FiberRef` data structure allows us to perform operations such as reading the current value, updating the value, or modifying the value atomically within a fiber. It ensures thread-safety and isolation between different fibers, allowing them to have their own independent values for the `FiberRef`. Each fiber maintains its own copy of the fiber-specific variable, and modifications to the variable made by one fiber do not affect the values seen by other fibers.
@@ -589,6 +591,16 @@ Let's go back to the `FiberRef`s analog called `ThreadLocal` and see how it work
 
 `FiberRef`s improve on that model quite dramatically. Basically, whenever a child's fiber is created from its parent, the `FiberRef` value of parent fiber propagated to its child fiber.
 
+<ThemedImage
+  alt="The parent fiber makes a FiberRef with value 5 and forks a child. The child starts with a copy of the parent's value, 5, and sets its own copy to 6, while the parent still reads 5. When the child succeeds, child.join merges its value into the parent, which then reads 6. join merges only when the child succeeds; child.await never merges, so the parent keeps 5. A child that never wrote the FiberRef leaves the parent's value alone; of two children, the last one joined wins. With FiberRef.make(5, fork, join), a child starts with fork(5), and join sets join(parent, child)."
+  sources={{
+    light: '/img/fiberref-fork-join-light.svg',
+    dark: '/img/fiberref-fork-join-dark.svg',
+  }}
+/>
+
+A forked child starts with a copy of the parent's `FiberRef` value and changes only its own copy, until `child.join` merges the child's value back into the parent.
+
 ### Copy-on-Fork 
 
 `FiberRef[A]` has *copy-on-fork* semantics for `ZIO#fork`. This essentially means that a child `Fiber` starts with `FiberRef` values of its parent. When the child sets a new value of `FiberRef`, the change is visible only to the child itself. The parent fiber still has its own value.
@@ -615,7 +627,7 @@ ZIO does not only support to propagate `FiberRef` values from parents to childs,
 
 ### join
 
-If we `join` a fiber then the value of its `FiberRef` is merged back into the parent fiber. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
+If we `join` a fiber that succeeded, the value of its `FiberRef` is merged back into the parent fiber; if the fiber failed or was interrupted, `join` fails and nothing is merged. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
 
 ```scala mdoc:compile-only
 import zio._
