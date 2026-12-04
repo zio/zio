@@ -12,6 +12,8 @@ keywords:
   - "Optimistic Concurrency"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ## Overview
 
 ZIO supports Software Transactional Memory (STM) which is a modular composable concurrency data structure. It allows us to combine and compose a group of memory operations and perform all of them in one single atomic operation.
@@ -188,6 +190,16 @@ The mechanism behind the compositional part is obvious. The `STM` has its own wo
 3. **Commit Phase (Real Execution)** — When it comes to the end of the transaction the runtime system should check everything it has read. It should make sure that it sees a consistent state of the universe and if it has, then it atomically commits. As the STM is optimistic, it assumes that in the middle of a transaction, the chance of interfering with the shared state by other fibers is very rare. But it must ready itself for the worst cases. It should validate its assumption in the final stage. It checks whether the transactional variables involved were modified by any other threads or not. If its assumption got invalidated in the meanwhile of the transaction, it should abandon the transaction and retry it again. It jumps to the start of the transaction with the original and default values and tries again until it succeeds; This is necessary to resolve conflicts. Otherwise, if there is no conflict, it commits the final value atomically to the memory and succeeds. From the point of view of other fibers, all values in memory exchange in one blink of an eye. It's all atomic.
 
 Everything done within a transaction to other transactions looks like it happens at once or not at all. So no matter how many pieces of memory it touches during the transaction. From the other transaction perspective, all of these changes happen at once.
+
+<ThemedImage
+  alt="stm.commit runs the transaction on a fresh journal, which logs its reads and writes and leaves the TRefs untouched. When the run ends, the journal is checked. If a TRef it used changed, or one of their locks is busy, it runs again. If the journal is still valid, there are three outcomes: it succeeds and all writes land at once; it fails or dies and the writes are thrown away; or it calls STM.retry and the fiber waits on its TRefs until it is woken, then runs again. The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed. The check needs the lock of every TRef it used; after 11 re-runs, it takes the locks first. After STM.retry, any transaction that finishes using one of its TRefs wakes it, changed or not."
+  sources={{
+    light: '/img/stm-transaction-light.svg',
+    dark: '/img/stm-transaction-dark.svg',
+  }}
+/>
+
+A transaction has two ways to run again: after a conflict it runs again at once, while after `STM.retry` it waits until another transaction uses one of its `TRef`s.
 
 
 ## STM Data Types
