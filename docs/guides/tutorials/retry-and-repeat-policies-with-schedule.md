@@ -549,11 +549,11 @@ val jitteredPolicy: Schedule[Any, Any, (Duration, Long)] =
 
 ## 8. Running the Examples
 
-The companion source files for this tutorial live in the `zio-examples/schedule-basics` directory of the ZIO repository. Clone the repository and change into that directory:
+The companion source files for this tutorial live in the `zio-examples/schedule` directory of the ZIO repository. Clone the repository and change into that directory:
 
 ```bash
 git clone https://github.com/zio/zio.git
-cd zio/zio-examples/schedule-basics
+cd zio/zio-examples/schedule
 ```
 
 To compile all examples without running them:
@@ -565,17 +565,13 @@ sbt compile
 To run each example individually from the sbt shell:
 
 ```bash
-sbt "runMain schedulebasics.HelloRepeat"
-sbt "runMain schedulebasics.RepeatCounter"
-sbt "runMain schedulebasics.RetryOnce"
-sbt "runMain schedulebasics.StepContract"
-sbt "runMain schedulebasics.ExponentialDemo"
-sbt "runMain schedulebasics.MapDemo"
-sbt "runMain schedulebasics.CollectAllDemo"
-sbt "runMain schedulebasics.IntersectionDemo"
-sbt "runMain schedulebasics.AndThenDemo"
-sbt "runMain schedulebasics.DriverDemo"
-sbt "runMain schedulebasics.HttpRetryApp"
+sbt "runMain schedule.PrimitiveFactoriesExample"
+sbt "runMain schedule.StepContractExample"
+sbt "runMain schedule.OutputTransformExample"
+sbt "runMain schedule.CompositionExample"
+sbt "runMain schedule.RepeatRetryExample"
+sbt "runMain schedule.DriverApiExample"
+sbt "runMain schedule.CompleteExample"
 ```
 
 `Schedule` is part of ZIO core and requires no extra dependency. Add ZIO core to your own project with:
