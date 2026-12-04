@@ -44,13 +44,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the string, file, path and reader constructors of <code>TomlConfigProvider</code> to the <code>ConfigProvider</code> companion, so that <code>import zio.config.toml._</code> makes <code>ConfigProvider.fromTomlString</code>, <code>ConfigProvider.fromTomlFile</code> and the others available. Each method calls the <code>TomlConfigProvider</code> method of the same name. <code>TomlConfigProvider.fromToml</code>, which takes a tomlj <code>TomlParseResult</code>, has no counterpart here.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the string, file, path and reader constructors of <code>TomlConfigProvider</code> to the <code>ConfigProvider</code> companion, so that <code>import zio.config.toml._</code> makes <code>ConfigProvider.fromTomlString</code>, <code>ConfigProvider.fromTomlFile</code> and the others available. Each method calls the <code>TomlConfigProvider</code> method of the same name. <code>TomlConfigProvider.fromToml</code>, which takes a tomlj <code>TomlParseResult</code>, has no counterpart here.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/toml/shared/src/main/scala/zio/config/toml/package.scala#L9" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/toml/shared/src/main/scala/zio/config/toml/package.scala#L16" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -87,13 +92,53 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>ConfigProvider</code> from TOML, parsed with the tomlj library. <code>import zio.config.toml._</code> adds the string, file, path and reader constructors to <code>ConfigProvider</code> as well, as <code>ConfigProvider.fromTomlString</code> and so on.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>ConfigProvider</code> from TOML, parsed with the tomlj library. <code>import zio.config.toml._</code> adds the string, file, path and reader constructors to <code>ConfigProvider</code> as well, as <code>ConfigProvider.fromTomlString</code> and so on.</p>
+              <p>The string, file, path and reader constructors parse their input when they are called. They throw a <code>java.nio.file.NoSuchFileException</code> when a file is missing, and a <code>RuntimeException</code> whose message starts with <code>Unable to parse TOML:</code> when the TOML has syntax errors. Each constructor has a <code>...ZIO</code> variant that returns a <code>Task[ConfigProvider]</code> and fails the task instead.</p>
+              <p>A table, inline table or dotted key becomes nested keys, an array or array of tables becomes a list, and an empty array is an empty list. Date and time values are passed on as the <code>toString</code> of their <code>java.time</code> value, such as <code>2026-11-17</code> or <code>10:30</code> for <code>10:30:00</code>, so they load with <code>Config.localDate</code>, <code>Config.localTime</code> and the like. An array placed directly inside another array keeps only its last element: <code>a = [ [1, 2], [3, 4] ]</code> read with <code>Config.listOf("a", Config.listOf(Config.int))</code> gives <code>List(List(2), List(4))</code>.</p>
+              <p>By default a string value is not split at <code>,</code>. With <code>enableCommaSeparatedValueAsList = true</code>, a string value read as a list is split at each <code>,</code>, so <code>ports = "8080,8443"</code> read with <code>Config.listOf("ports", Config.int)</code> gives <code>List(8080, 8443)</code>, and each string element of an array is split as well, so <code>a = ["x,y", "z"]</code> gives <code>List(x, y, z)</code>. TOML arrays are lists with or without the flag.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Backend(url: String, weight: Int)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val backends: Config[List[Backend]] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> Config.listOf("backends", (Config.string("url") zip Config.int("weight")).map { case (url, weight) =&gt;
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   Backend(url, weight)
+</span><span line-number="8" class=""><span class="tooltip-container"></span> })
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, List[Backend]] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> TomlConfigProvider.fromTomlString("""
+</span><span line-number="12" class=""><span class="tooltip-container"></span>[[backends]]
+</span><span line-number="13" class=""><span class="tooltip-container"></span>url = "http://a.internal"
+</span><span line-number="14" class=""><span class="tooltip-container"></span>weight = 3
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>[[backends]]
+</span><span line-number="17" class=""><span class="tooltip-container"></span>url = "http://b.internal"
+</span><span line-number="18" class=""><span class="tooltip-container"></span>weight = 1
+</span><span line-number="19" class=""><span class="tooltip-container"></span>""").load(backends)
+</span><span line-number="20" class=""><span class="tooltip-container"></span>// List(Backend(http://a.internal,3), Backend(http://b.internal,1))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/read-from-various-sources/">Config providers</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/toml/shared/src/main/scala/zio/config/toml/TomlConfigProvider.scala#L12" target="_blank">TomlConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/toml/shared/src/main/scala/zio/config/toml/TomlConfigProvider.scala#L58" target="_blank">TomlConfigProvider.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -154,13 +199,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the string, file, path and reader constructors of <code>TomlConfigProvider</code> to the <code>ConfigProvider</code> companion, so that <code>import zio.config.toml._</code> makes <code>ConfigProvider.fromTomlString</code>, <code>ConfigProvider.fromTomlFile</code> and the others available. Each method calls the <code>TomlConfigProvider</code> method of the same name. <code>TomlConfigProvider.fromToml</code>, which takes a tomlj <code>TomlParseResult</code>, has no counterpart here.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the string, file, path and reader constructors of <code>TomlConfigProvider</code> to the <code>ConfigProvider</code> companion, so that <code>import zio.config.toml._</code> makes <code>ConfigProvider.fromTomlString</code>, <code>ConfigProvider.fromTomlFile</code> and the others available. Each method calls the <code>TomlConfigProvider</code> method of the same name. <code>TomlConfigProvider.fromToml</code>, which takes a tomlj <code>TomlParseResult</code>, has no counterpart here.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/toml/shared/src/main/scala/zio/config/toml/package.scala#L9" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/toml/shared/src/main/scala/zio/config/toml/package.scala#L16" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

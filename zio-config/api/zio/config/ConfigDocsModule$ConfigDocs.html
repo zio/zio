@@ -12,14 +12,14 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p><code>ConfigDocs</code> holds the descriptions and details of a <code>Config</code> which can be used to produce documentation.</p>
+  <p>The documentation of a <code>Config</code>, built by <code>generateDocs</code>: its keys, their descriptions, and how they combine (nested keys, <code>zip</code>, <code>orElse</code>, lists and maps). Its cases are not public; convert it with <code>toTable</code> to read or render it.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L11" target="_blank">ConfigDocsModule.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L31" target="_blank">ConfigDocsModule.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -104,30 +104,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Convert a</p>
+             <p>Converts these docs into a <code>Table</code>. Each row holds a key with its format and descriptions, and a row whose key holds other keys points to a nested table. Render it with <code>Table#toGithubFlavouredMarkdown</code>, <code>Table#toConfluenceMarkdown</code> or <code>Table#toMarkdown</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Convert a</p>
-              <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>ConfigDocs
-</span></code></pre>
-               <div class="buttons"></div>
-              </div>
-              <p>to a</p>
-              <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>Table
-</span></code></pre>
-               <div class="buttons"></div>
-              </div>
-              <p>.</p>
-              <p>A Table is a recursive structure that is more easier to be interpreted as Json or Markdown than trying to convert <code>ConfigDocs</code> to a readable format.</p>
+              <p>Converts these docs into a <code>Table</code>. Each row holds a key with its format and descriptions, and a row whose key holds other keys points to a nested table. Render it with <code>Table#toGithubFlavouredMarkdown</code>, <code>Table#toConfluenceMarkdown</code> or <code>Table#toMarkdown</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L21" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L40" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>

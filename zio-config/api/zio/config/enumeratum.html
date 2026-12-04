@@ -10,6 +10,25 @@
   <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="enumeratum" t="n" class="documentableName ">zio.config.enumeratum</a>
  </div>
 </div>
+<div class="cover">
+ <div class="doc">
+  <p>Descriptions that read enumeratum enums: an <code>Enum</code> entry by its name, or a value enum entry (<code>IntEnum</code>, <code>LongEnum</code>, <code>ShortEnum</code>, <code>StringEnum</code>, <code>ByteEnum</code>, <code>CharEnum</code>) by its value. They take the enum's companion and need no derivation.</p>
+  <p>After <code>import zio.config._</code>, the name <code>enumeratum</code> refers to this package and hides the library's own <code>enumeratum</code> package, so write the enumeratum imports with <code>_root_</code>, as in <code>import _root_.enumeratum.EnumEntry</code>.</p>
+ </div>
+ <section id="attributes">
+  <h2 class="h500">Attributes</h2>
+  <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-config/integrations/">Integrations</a></p>
+     </div>
+    </div>
+   </dd>
+  </dl>
+ </section>
+</div>
 <section id="members-list">
  <h2 class="h500">Members list</h2>
  <div class="documentableFilter">
@@ -44,13 +63,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>ByteEnum</code> by its value, parsed as a <code>Byte</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Byte</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. For example, <code>300</code> dies. An empty value fails with the message <code>Empty string</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>ByteEnum</code> by its value, parsed as a <code>Byte</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Byte</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. For example, <code>300</code> dies. An empty value fails with the message <code>Empty string</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{ByteEnum, ByteEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class Version(val value: Byte) extends ByteEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object Version extends ByteEnum[Version] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[Version] = IndexedSeq(V1, V2)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object V1 extends Version(1)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object V2 extends Version(2)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val version: Config[Version] = byteEnum(Version).nested("version")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Version] = ConfigProvider.fromMap(Map("version" -&gt; "2")).load(version)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with V2
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L52" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L222" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -72,13 +117,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>CharEnum</code> by its value, which must be exactly one character. A longer value fails with a message such as <code>Failed to read a character from List(A, B)</code>, and a character that matches no entry fails with enumeratum's message.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>CharEnum</code> by its value, which must be exactly one character. A longer value fails with a message such as <code>Failed to read a character from List(A, B)</code>, and a character that matches no entry fails with enumeratum's message.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{CharEnum, CharEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class Grade(val value: Char) extends CharEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object Grade extends CharEnum[Grade] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[Grade] = IndexedSeq(A, B)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object A extends Grade('A')
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object B extends Grade('B')
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val grade: Config[Grade] = charEnum(Grade).nested("grade")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Grade] = ConfigProvider.fromMap(Map("grade" -&gt; "B")).load(grade)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with B
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L60" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L255" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -100,13 +171,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of <code>enum</code> by its name (<code>entryName</code>), which must match exactly, including case. An empty value fails with the message <code>Empty string</code>, and a name that matches no entry fails with enumeratum's message, such as <code>Blue is not a member of Enum (Red, Green)</code>. <code>enum</code> is a keyword in Scala 3, so write the name with backticks.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of <code>enum</code> by its name (<code>entryName</code>), which must match exactly, including case. An empty value fails with the message <code>Empty string</code>, and a name that matches no entry fails with enumeratum's message, such as <code>Blue is not a member of Enum (Red, Green)</code>. <code>enum</code> is a keyword in Scala 3, so write the name with backticks.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.{Enum, EnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed trait Color extends EnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object Color extends Enum[Color] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values = findValues
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object Red   extends Color
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object Green extends Color
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val color: Config[Color] = `enum`(Color).nested("color")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Color] = ConfigProvider.fromMap(Map("color" -&gt; "Green")).load(color)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with Green
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L15" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L56" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -128,13 +225,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>IntEnum</code> by its value, parsed as an <code>Int</code>. A number that matches no entry fails with enumeratum's message, such as <code>3 is not a member of ValueEnum (1, 5)</code>. A value that is not a number, or is out of range for <code>Int</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>IntEnum</code> by its value, parsed as an <code>Int</code>. A number that matches no entry fails with enumeratum's message, such as <code>3 is not a member of ValueEnum (1, 5)</code>. A value that is not a number, or is out of range for <code>Int</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{IntEnum, IntEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class Priority(val value: Int) extends IntEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object Priority extends IntEnum[Priority] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[Priority] = IndexedSeq(Low, High)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object Low  extends Priority(1)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object High extends Priority(5)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val priority: Config[Priority] = intEnum(Priority).nested("priority")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Priority] = ConfigProvider.fromMap(Map("priority" -&gt; "5")).load(priority)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with High
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L20" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L87" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -156,13 +279,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>LongEnum</code> by its value, parsed as a <code>Long</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Long</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>LongEnum</code> by its value, parsed as a <code>Long</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Long</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{LongEnum, LongEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class Quota(val value: Long) extends LongEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object Quota extends LongEnum[Quota] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[Quota] = IndexedSeq(Free, Paid)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object Free extends Quota(1000L)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object Paid extends Quota(5000000000L)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val quota: Config[Quota] = longEnum(Quota).nested("quota")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Quota] = ConfigProvider.fromMap(Map("quota" -&gt; "5000000000")).load(quota)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with Paid
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L28" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L121" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -184,13 +333,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads a string and fails with <code>Config.Error.InvalidData</code> and the message <code>Empty string</code> when it is empty. A string of spaces is not empty and is accepted.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads a string and fails with <code>Config.Error.InvalidData</code> and the message <code>Empty string</code> when it is empty. A string of spaces is not empty and is accepted.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L12" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L28" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -212,13 +366,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>ShortEnum</code> by its value, parsed as a <code>Short</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Short</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>ShortEnum</code> by its value, parsed as a <code>Short</code>. A number that matches no entry fails with enumeratum's message. A value that is not a number, or is out of range for <code>Short</code>, makes the load die with a <code>java.lang.NumberFormatException</code> instead of failing with a <code>Config.Error</code>. An empty value fails with the message <code>Empty string</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{ShortEnum, ShortEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class HttpPort(val value: Short) extends ShortEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object HttpPort extends ShortEnum[HttpPort] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[HttpPort] = IndexedSeq(Plain, Secure)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object Plain  extends HttpPort(80)
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object Secure extends HttpPort(443)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val port: Config[HttpPort] = shortEnum(HttpPort).nested("port")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, HttpPort] = ConfigProvider.fromMap(Map("port" -&gt; "443")).load(port)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with Secure
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L36" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L155" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -240,13 +420,39 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads an entry of the <code>StringEnum</code> by its value. Unlike the other functions in this package, it accepts an empty value, which matches an entry whose value is the empty string. A value that matches no entry fails with enumeratum's message, such as <code>trace is not a member of ValueEnum (warn, info)</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads an entry of the <code>StringEnum</code> by its value. Unlike the other functions in this package, it accepts an empty value, which matches an entry whose value is the empty string. A value that matches no entry fails with enumeratum's message, such as <code>trace is not a member of ValueEnum (warn, info)</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.enumeratum._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import _root_.enumeratum.values.{StringEnum, StringEnumEntry}
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed abstract class LogLevel(val value: String) extends StringEnumEntry
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>object LogLevel extends StringEnum[LogLevel] {
+</span><span line-number="8" class=""><span class="tooltip-container"></span> val values: IndexedSeq[LogLevel] = IndexedSeq(Warn, Info)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span> case object Warn extends LogLevel("warn")
+</span><span line-number="11" class=""><span class="tooltip-container"></span> case object Info  extends LogLevel("info")
+</span><span line-number="12" class=""><span class="tooltip-container"></span>}
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val level: Config[LogLevel] = stringEnum(LogLevel).nested("level")
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, LogLevel] = ConfigProvider.fromMap(Map("level" -&gt; "info")).load(level)
+</span><span line-number="17" class=""><span class="tooltip-container"></span>// succeeds with Info
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L44" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/enumeratum/shared/src/main/scala/zio/config/enumeratum/package.scala#L188" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -261,4 +467,4 @@
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

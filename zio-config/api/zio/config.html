@@ -37,18 +37,76 @@
        </div>
        <div class="documentableElement">
         <div class="documentableElement-expander">
+         <button class="icon-button ar show-content"></button>
          <div class="header monospace mono-medium">
           <div class="signature">
            <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="config/cats" t="n" class="documentableName ">zio.config.cats</a>
           </div>
          </div>
         </div>
+        <div class="docs">
+         <span class="modifiers"></span>
+         <div>
+          <div class="originInfo"></div>
+          <div class="memberDocumentation">
+           <div class="documentableBrief doc">
+            <p>Descriptions that read cats data types: <code>Chain</code>, <code>NonEmptyChain</code>, <code>NonEmptyList</code> and <code>NonEmptyMap</code>. Each function takes the description of one element, with or without the name of the key that holds the collection. Type class instances for <code>Config</code> are in <code>zio.config.cats.instances</code>.</p>
+           </div>
+           <div class="cover">
+            <div class="doc">
+             <p>Descriptions that read cats data types: <code>Chain</code>, <code>NonEmptyChain</code>, <code>NonEmptyList</code> and <code>NonEmptyMap</code>. Each function takes the description of one element, with or without the name of the key that holds the collection. Type class instances for <code>Config</code> are in <code>zio.config.cats.instances</code>.</p>
+             <p>After <code>import zio.config._</code>, the name <code>cats</code> refers to this package and hides the library's own <code>cats</code> package, so write the cats imports with <code>_root_</code>, as in <code>import _root_.cats.data.NonEmptyList</code>.</p>
+            </div>
+            <h2 class="h200">Attributes</h2>
+            <dl class="attributes attributes-small">
+             <dt class="body-small">See also</dt>
+             <dd class="body-medium">
+              <div>
+               <div>
+                <p><a href="https://zio.dev/zio-config/integrations/">Integrations</a></p>
+               </div>
+              </div>
+             </dd>
+            </dl>
+           </div>
+          </div>
+         </div>
+        </div>
        </div>
        <div class="documentableElement">
         <div class="documentableElement-expander">
+         <button class="icon-button ar show-content"></button>
          <div class="header monospace mono-medium">
           <div class="signature">
            <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="config/enumeratum" t="n" class="documentableName ">zio.config.enumeratum</a>
+          </div>
+         </div>
+        </div>
+        <div class="docs">
+         <span class="modifiers"></span>
+         <div>
+          <div class="originInfo"></div>
+          <div class="memberDocumentation">
+           <div class="documentableBrief doc">
+            <p>Descriptions that read enumeratum enums: an <code>Enum</code> entry by its name, or a value enum entry (<code>IntEnum</code>, <code>LongEnum</code>, <code>ShortEnum</code>, <code>StringEnum</code>, <code>ByteEnum</code>, <code>CharEnum</code>) by its value. They take the enum's companion and need no derivation.</p>
+           </div>
+           <div class="cover">
+            <div class="doc">
+             <p>Descriptions that read enumeratum enums: an <code>Enum</code> entry by its name, or a value enum entry (<code>IntEnum</code>, <code>LongEnum</code>, <code>ShortEnum</code>, <code>StringEnum</code>, <code>ByteEnum</code>, <code>CharEnum</code>) by its value. They take the enum's companion and need no derivation.</p>
+             <p>After <code>import zio.config._</code>, the name <code>enumeratum</code> refers to this package and hides the library's own <code>enumeratum</code> package, so write the enumeratum imports with <code>_root_</code>, as in <code>import _root_.enumeratum.EnumEntry</code>.</p>
+            </div>
+            <h2 class="h200">Attributes</h2>
+            <dl class="attributes attributes-small">
+             <dt class="body-small">See also</dt>
+             <dd class="body-medium">
+              <div>
+               <div>
+                <p><a href="https://zio.dev/zio-config/integrations/">Integrations</a></p>
+               </div>
+              </div>
+             </dd>
+            </dl>
+           </div>
           </div>
          </div>
         </div>
@@ -64,18 +122,75 @@
        </div>
        <div class="documentableElement">
         <div class="documentableElement-expander">
+         <button class="icon-button ar show-content"></button>
          <div class="header monospace mono-medium">
           <div class="signature">
            <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="config/refined" t="n" class="documentableName ">zio.config.refined</a>
           </div>
          </div>
         </div>
+        <div class="docs">
+         <span class="modifiers"></span>
+         <div>
+          <div class="originInfo"></div>
+          <div class="memberDocumentation">
+           <div class="documentableBrief doc">
+            <p>Reads refined types (from the refined library) with ZIO Config. A value that fails the predicate fails with <code>Config.Error.InvalidData</code>, whose message is refined's message, such as <code>Predicate failed: (0 &gt; 0).</code>. When the refinement is applied to a description that is already nested under a key, as <code>refine[A, P](path)</code> and <code>refineType[R](path)</code> do, the error's path leaves out that key, and is empty unless the description is nested further.</p>
+           </div>
+           <div class="cover">
+            <div class="doc">
+             <p>Reads refined types (from the refined library) with ZIO Config. A value that fails the predicate fails with <code>Config.Error.InvalidData</code>, whose message is refined's message, such as <code>Predicate failed: (0 &gt; 0).</code>. When the refinement is applied to a description that is already nested under a key, as <code>refine[A, P](path)</code> and <code>refineType[R](path)</code> do, the error's path leaves out that key, and is empty unless the description is nested further.</p>
+            </div>
+            <h2 class="h200">Attributes</h2>
+            <dl class="attributes attributes-small">
+             <dt class="body-small">See also</dt>
+             <dd class="body-medium">
+              <div>
+               <div>
+                <p><a href="https://zio.dev/zio-config/integrations/">Integrations</a></p>
+               </div>
+              </div>
+             </dd>
+            </dl>
+           </div>
+          </div>
+         </div>
+        </div>
        </div>
        <div class="documentableElement">
         <div class="documentableElement-expander">
+         <button class="icon-button ar show-content"></button>
          <div class="header monospace mono-medium">
           <div class="signature">
            <span class="modifiers"></span><span class="kind"><span t="k">package </span></span><a href="config/scalaz" t="n" class="documentableName ">zio.config.scalaz</a>
+          </div>
+         </div>
+        </div>
+        <div class="docs">
+         <span class="modifiers"></span>
+         <div>
+          <div class="originInfo"></div>
+          <div class="memberDocumentation">
+           <div class="documentableBrief doc">
+            <p>Descriptions that read scalaz data types: <code>IList</code>, <code>ISet</code>, <code>==&gt;&gt;</code> and <code>Maybe</code>. An <code>Applicative[Config]</code> is in <code>zio.config.scalaz.instances</code>.</p>
+           </div>
+           <div class="cover">
+            <div class="doc">
+             <p>Descriptions that read scalaz data types: <code>IList</code>, <code>ISet</code>, <code>==&gt;&gt;</code> and <code>Maybe</code>. An <code>Applicative[Config]</code> is in <code>zio.config.scalaz.instances</code>.</p>
+             <p>After <code>import zio.config._</code>, the name <code>scalaz</code> refers to this package and hides the library's own <code>scalaz</code> package, so write the scalaz imports with <code>_root_</code>, as in <code>import _root_.scalaz.IList</code>.</p>
+            </div>
+            <h2 class="h200">Attributes</h2>
+            <dl class="attributes attributes-small">
+             <dt class="body-small">See also</dt>
+             <dd class="body-medium">
+              <div>
+               <div>
+                <p><a href="https://zio.dev/zio-config/integrations/">Integrations</a></p>
+               </div>
+              </div>
+             </dd>
+            </dl>
+           </div>
           </div>
          </div>
         </div>
@@ -164,7 +279,7 @@
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/jvm/target/scala-3.9.0/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/jvm/target/scala-3.9.0/src_managed/main/sbt-buildinfo/BuildInfo.scala#L5" target="_blank">BuildInfo.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -228,13 +343,37 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Generates documentation for a <code>Config</code>. <code>generateDocs</code> describes a config as <code>ConfigDocs</code>, <code>ConfigDocs#toTable</code> turns that into a <code>Table</code>, and the table renders as Markdown. The <code>zio.config</code> package object extends this trait, so <code>import zio.config._</code> brings <code>generateDocs</code> and <code>Table</code> into scope.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Generates documentation for a <code>Config</code>. <code>generateDocs</code> describes a config as <code>ConfigDocs</code>, <code>ConfigDocs#toTable</code> turns that into a <code>Table</code>, and the table renders as Markdown. The <code>zio.config</code> package object extends this trait, so <code>import zio.config._</code> brings <code>generateDocs</code> and <code>Table</code> into scope.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val database: Config[(String, Int)] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> (Config.string("host") ?? "Database host").zip(Config.int("port") ?? "Database port").nested("database")
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val markdown: String = generateDocs(database).toTable.toGithubFlavouredMarkdown
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/dive-into-zio-config/">Dive Into ZIO Config</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L5" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L23" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -271,13 +410,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Provides the <code>TupleConversion</code> instances for case classes. The compiler finds them without an import: the <code>zio.config</code> package object extends this trait, and on Scala 3 the <code>TupleConversion</code> companion extends it too.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Provides the <code>TupleConversion</code> instances for case classes. The compiler finds them without an import: the <code>zio.config</code> package object extends this trait, and on Scala 3 the <code>TupleConversion</code> companion extends it too.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L12" target="_blank">TupleConversion.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L43" target="_blank">TupleConversion.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -323,8 +467,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The path types of <a href="config/IndexedFlat">IndexedFlat</a>: <code>ConfigPath</code> and <code>KeyComponent</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The path types of <a href="config/IndexedFlat">IndexedFlat</a>: <code>ConfigPath</code> and <code>KeyComponent</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -333,7 +482,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/IndexedFlat.scala#L33" target="_blank">IndexedFlat.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/IndexedFlat.scala#L75" target="_blank">IndexedFlat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -379,8 +528,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <code>ConfigProvider.Flat</code> that addresses values by <code>IndexedFlat.ConfigPath</code>, where a list index is a component of its own (<code>KeyComponent.Index</code>) instead of text inside a key. An implementation provides <code>enumerateChildrenIndexed</code> and <code>loadIndexed</code>. The <code>Chunk[String]</code> methods of <code>ConfigProvider.Flat</code> are final here: they convert their path with <code>ConfigPath.fromPath</code>, which turns a segment such as <code>employees[0]</code> into a key name and an index, and call those two.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <code>ConfigProvider.Flat</code> that addresses values by <code>IndexedFlat.ConfigPath</code>, where a list index is a component of its own (<code>KeyComponent.Index</code>) instead of text inside a key. An implementation provides <code>enumerateChildrenIndexed</code> and <code>loadIndexed</code>. The <code>Chunk[String]</code> methods of <code>ConfigProvider.Flat</code> are final here: they convert their path with <code>ConfigPath.fromPath</code>, which turns a segment such as <code>employees[0]</code> into a key name and an index, and call those two.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.config.IndexedFlat._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val path: ConfigPath = ConfigPath.fromPath(Chunk("employees[0]", "age"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>// Chunk(KeyName(employees),Index(0),KeyName(age))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val back: Chunk[String] = ConfigPath.toPath(path)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// Chunk(employees[0],age)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -389,7 +556,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/IndexedFlat.scala#L5" target="_blank">IndexedFlat.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/IndexedFlat.scala#L23" target="_blank">IndexedFlat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -429,13 +596,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the <code>path</code> string interpolator, which splits a dotted key into its parts.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the <code>path</code> string interpolator, which splits a dotted key into its parts.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/package.scala#L9" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/package.scala#L12" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -472,8 +644,25 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts between a case class <code>A</code> and <code>B</code>, the tuple of its field types, or the field's type for a case class with one field. <code>Config#to</code> uses it to turn a config of a tuple into a config of a case class. <code>ImplicitTupleConversion</code> derives instances for case classes: on Scala 2 with a macro, on Scala 3 from the case class's <code>Mirror</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts between a case class <code>A</code> and <code>B</code>, the tuple of its field types, or the field's type for a case class with one field. <code>Config#to</code> uses it to turn a config of a tuple into a config of a case class. <code>ImplicitTupleConversion</code> derives instances for case classes: on Scala 2 with a macro, on Scala 3 from the case class's <code>Mirror</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Endpoint(host: String, port: Int)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val conversion = implicitly[TupleConversion[Endpoint, (String, Int)]]
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val fields: (String, Int) = conversion.to(Endpoint("api.example.com", 443))
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// (api.example.com,443)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -482,7 +671,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L5" target="_blank">TupleConversion.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L21" target="_blank">TupleConversion.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -519,8 +708,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Companion of <a href="config/TupleConversion">TupleConversion</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Companion of <a href="config/TupleConversion">TupleConversion</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -529,7 +723,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L10" target="_blank">TupleConversion.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L37" target="_blank">TupleConversion.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -586,8 +780,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>mapLast</code> to a <code>Chunk</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>mapLast</code> to a <code>Chunk</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -596,7 +795,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L466" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L739" target="_blank">ConfigSyntax.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -634,11 +833,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p><code>ConfigDocs</code> holds the descriptions and details of a <code>Config</code> which can be used to produce documentation.</p>
+             <p>The documentation of a <code>Config</code>, built by <code>generateDocs</code>: its keys, their descriptions, and how they combine (nested keys, <code>zip</code>, <code>orElse</code>, lists and maps). Its cases are not public; convert it with <code>toTable</code> to read or render it.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p><code>ConfigDocs</code> holds the descriptions and details of a <code>Config</code> which can be used to produce documentation.</p>
+              <p>The documentation of a <code>Config</code>, built by <code>generateDocs</code>: its keys, their descriptions, and how they combine (nested keys, <code>zip</code>, <code>orElse</code>, lists and maps). Its cases are not public; convert it with <code>toTable</code> to read or render it.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -648,7 +847,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L11" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L31" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -685,8 +884,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>prettyPrint</code> to <code>Config.Error</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>prettyPrint</code> to <code>Config.Error</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -695,7 +899,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L36" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L111" target="_blank">ConfigSyntax.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -732,8 +936,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds key mapping, <code>orElseEither</code>, <code>to</code> and <code>from</code> to a <code>Config</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds key mapping, <code>orElseEither</code>, <code>to</code> and <code>from</code> to a <code>Config</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -742,7 +951,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L156" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L261" target="_blank">ConfigSyntax.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -779,8 +988,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>byte</code>, <code>short</code>, <code>uuid</code>, <code>constant</code>, <code>collectAll</code> and <code>long</code> to the <code>Config</code> companion.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>byte</code>, <code>short</code>, <code>uuid</code>, <code>constant</code>, <code>collectAll</code> and <code>long</code> to the <code>Config</code> companion.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -789,7 +1003,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L413" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L626" target="_blank">ConfigSyntax.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -826,8 +1040,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Syntax for the <code>ConfigProvider</code> companion. It currently adds no methods.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Syntax for the <code>ConfigProvider</code> companion. It currently adds no methods.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -836,7 +1055,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L211" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L419" target="_blank">ConfigSyntax.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -874,17 +1093,17 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A Table is a recursive structure that is more easier to be interpreted as Json or Markdown than trying to convert <code>ConfigDocs</code> to a readable format.</p>
+             <p>A table of config documentation, built by <code>ConfigDocs#toTable</code>. Each <code>Table.TableRow</code> describes a key, or a group of keys, and can point to a nested table for the keys under it. Render it with <code>toGithubFlavouredMarkdown</code>, <code>toConfluenceMarkdown</code> or <code>toMarkdown</code>, or read <code>rows</code> to produce another format.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A Table is a recursive structure that is more easier to be interpreted as Json or Markdown than trying to convert <code>ConfigDocs</code> to a readable format.</p>
+              <p>A table of config documentation, built by <code>ConfigDocs#toTable</code>. Each <code>Table.TableRow</code> describes a key, or a group of keys, and can point to a nested table for the keys under it. Render it with <code>toGithubFlavouredMarkdown</code>, <code>toConfluenceMarkdown</code> or <code>toMarkdown</code>, or read <code>rows</code> to produce another format.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">rows:</dt>
+              <dt class="body-small">rows</dt>
               <dd class="body-medium">
-               <p>A table consist of multiple <code>TableRow</code>s where each <code>TableRow</code> holds the information about the config path.</p>
+               <p>the rows of this table, in the order of the config</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
@@ -895,7 +1114,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L222" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L242" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -941,8 +1160,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The parts of a <code>Table</code> and its Markdown rendering: headings, links, rows, formats and field names.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The parts of a <code>Table</code> and its Markdown rendering: headings, links, rows, formats and field names.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -951,7 +1175,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L393" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L468" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1010,11 +1234,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Add a post fix to an existing key</p>
+             <p>Returns a function that capitalizes the first letter of <code>string</code> and puts it after a key, keeping camelCase: <code>addPostFixToKey("timeout")("read")</code> is <code>readTimeout</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Add a post fix to an existing key</p>
+              <p>Returns a function that capitalizes the first letter of <code>string</code> and puts it after a key, keeping camelCase: <code>addPostFixToKey("timeout")("read")</code> is <code>readTimeout</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -1024,7 +1248,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L73" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L88" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1047,11 +1271,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Add a prefix to an existing key</p>
+             <p>Returns a function that puts <code>prefix</code> before a key and capitalizes the key's first letter, keeping camelCase: <code>addPrefixToKey("db")("poolSize")</code> is <code>dbPoolSize</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Add a prefix to an existing key</p>
+              <p>Returns a function that puts <code>prefix</code> before a key and capitalizes the key's first letter, keeping camelCase: <code>addPrefixToKey("db")("poolSize")</code> is <code>dbPoolSize</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -1061,7 +1285,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L67" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L81" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1084,13 +1308,16 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Convert camelCase to any delimited string. Example:</p>
+             <p>Splits a camelCase string into words, lower-cases each word and joins the words with <code>delimiter</code>. A new word starts at an uppercase letter, unless the current word so far holds only uppercase letters and non-letters. So <code>maxPoolSize</code> splits into <code>max</code>, <code>pool</code> and <code>size</code>, <code>version2Name</code> splits before <code>N</code>, and <code>HTTPServer</code> stays one word. Other characters, such as an existing <code>-</code> or <code>_</code>, are kept.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Convert camelCase to any delimited string. Example:</p>
+              <p>Splits a camelCase string into words, lower-cases each word and joins the words with <code>delimiter</code>. A new word starts at an uppercase letter, unless the current word so far holds only uppercase letters and non-letters. So <code>maxPoolSize</code> splits into <code>max</code>, <code>pool</code> and <code>size</code>, <code>version2Name</code> splits before <code>N</code>, and <code>HTTPServer</code> stays one word. Other characters, such as an existing <code>-</code> or <code>_</code>, are kept.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>camelToDelimiter("abcDef", "-") === abc-def
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val key: String = camelToDelimiter("maxPoolSize", ".")
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// max.pool.size
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -1103,7 +1330,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L14" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L20" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1126,30 +1353,43 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Generate documentation based on the <code>Config</code>, where a <code>Config</code> is a structure representing the logic to fetch the application config from various sources.</p>
+             <p>Builds the documentation of <code>config</code>: its keys, the built-in description of each value (such as <code>an integer property</code>), the descriptions added with <code>??</code>, and how the keys combine. Convert the result with <code>toTable</code> and render that as Markdown. The table shows the key that a <code>switch</code> reads, with the format <code>map</code>, and leaves out its branches.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Generate documentation based on the <code>Config</code>, where a <code>Config</code> is a structure representing the logic to fetch the application config from various sources.</p>
-              <p>Once we generate the docs, this can be converted to a light weight <code>Table</code> structure which is much more easier to be converted to markdown or json formats.</p>
-              <p>Example :</p>
+              <p>Builds the documentation of <code>config</code>: its keys, the built-in description of each value (such as <code>an integer property</code>), the descriptions added with <code>??</code>, and how the keys combine. Convert the result with <code>toTable</code> and render that as Markdown. The table shows the key that a <code>switch</code> reads, with the format <code>map</code>, and leaves out its branches.</p>
+              <p><code>generateDocs</code> does not support recursive configs built with <code>Config.defer</code>.</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span> val configDescriptor: Config[MyAppConfig] = ???
-</span><span line-number="2" class=""><span class="tooltip-container"></span>
-</span><span line-number="3" class=""><span class="tooltip-container"></span> generatedDocs(configDescriptor).toTable.toGithubFlavouredMarkdown
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Database(host: String, port: Int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val database: Config[Database] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> (Config.string("host") ?? "Database host").zip(Config.int("port") ?? "Database port").to[Database]
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val markdown: String = generateDocs(database.nested("database")).toTable.toGithubFlavouredMarkdown
 </span></code></pre>
                <div class="buttons"></div>
               </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/dive-into-zio-config/">Dive Into ZIO Config</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Inherited from:</dt>
               <dd class="body-medium">
                <a href="config/ConfigDocsModule#generateDocs-745">ConfigDocsModule</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L573" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L758" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -1171,8 +1411,25 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs <code>reader.configProvider</code> to build the provider, then loads <code>reader.config</code> from it. Build the <code>ReadZIO</code> with <code>config.from(task)</code>; a failure of the task becomes a <code>Config.Error.Unsupported</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs <code>reader.configProvider</code> to build the provider, then loads <code>reader.config</code> from it. Build the <code>ReadZIO</code> with <code>config.from(task)</code>; a failure of the task becomes a <code>Config.Error.Unsupported</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val provider: Task[ConfigProvider] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZIO.attempt(ConfigProvider.fromMap(Map("timeout" -&gt; "30")))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val timeout: IO[Config.Error, Int] = read(Config.int("timeout").from(provider))
+</span><span line-number="8" class=""><span class="tooltip-container"></span>// succeeds with 30
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1181,7 +1438,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L33" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L105" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>
@@ -1212,16 +1469,19 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Convert a camelCase key to kebab-case val s = abcDef toKebabCase(s) === abc-def</p>
+             <p>Converts a camelCase key to kebab-case with <code>camelToDelimiter(_, "-")</code>. <code>maxPoolSize</code> becomes <code>max-pool-size</code> and <code>version2Name</code> becomes <code>version2-name</code>. Digits stay in the word before them, and a run of capitals at the start of a word stays in that word: <code>myValue123</code> becomes <code>my-value123</code>, and <code>QAndA</code> becomes <code>qand-a</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Convert a camelCase key to kebab-case val s = abcDef toKebabCase(s) === abc-def</p>
-              <p>This version handles numeric boundaries properly:</p>
-              <ul>
-               <li>"myValue123" -&gt; "my-value-123"</li>
-               <li>"QAndA" -&gt; "q-and-a"</li>
-              </ul>
+              <p>Converts a camelCase key to kebab-case with <code>camelToDelimiter(_, "-")</code>. <code>maxPoolSize</code> becomes <code>max-pool-size</code> and <code>version2Name</code> becomes <code>version2-name</code>. Digits stay in the word before them, and a run of capitals at the start of a word stays in that word: <code>myValue123</code> becomes <code>my-value123</code>, and <code>QAndA</code> becomes <code>qand-a</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val key: String = toKebabCase("version2Name")
+</span><span line-number="4" class=""><span class="tooltip-container"></span>// version2-name
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -1231,7 +1491,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L44" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L55" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1254,16 +1514,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Legacy kebab-case conversion that only handles lowercase-uppercase boundaries. Use this for backward compatibility with configs created before zio-config 4.0.5.</p>
+             <p>Converts a camelCase key to kebab-case with the older rule: it inserts <code>-</code> only where a lowercase letter <code>a</code> to <code>z</code> is followed by an uppercase letter <code>A</code> to <code>Z</code>, then lower-cases the whole key. <code>toKebabCase</code> splits there too, and in more places: before an uppercase letter that follows a digit, <code>_</code> or <code>-</code> in a word that already has a lowercase letter, and between a lowercase and an uppercase letter when either is not ASCII. So <code>version2Name</code> becomes <code>version2name</code> here and <code>version2-name</code> there, <code>max_Pool</code> becomes <code>max_pool</code> here and <code>max_-pool</code> there, and <code>fooÉtat</code> becomes <code>fooétat</code> here and <code>foo-état</code> there. Both turn <code>myValue123</code> into <code>my-value123</code> and <code>QAndA</code> into <code>qand-a</code>. Use it to keep keys written for the older rule.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Legacy kebab-case conversion that only handles lowercase-uppercase boundaries. Use this for backward compatibility with configs created before zio-config 4.0.5.</p>
-              <p>Example:</p>
-              <ul>
-               <li>"myValue123" -&gt; "my-value123" (numbers not separated)</li>
-               <li>"QAndA" -&gt; "qand-a" (consecutive capitals not separated)</li>
-              </ul>
+              <p>Converts a camelCase key to kebab-case with the older rule: it inserts <code>-</code> only where a lowercase letter <code>a</code> to <code>z</code> is followed by an uppercase letter <code>A</code> to <code>Z</code>, then lower-cases the whole key. <code>toKebabCase</code> splits there too, and in more places: before an uppercase letter that follows a digit, <code>_</code> or <code>-</code> in a word that already has a lowercase letter, and between a lowercase and an uppercase letter when either is not ASCII. So <code>version2Name</code> becomes <code>version2name</code> here and <code>version2-name</code> there, <code>max_Pool</code> becomes <code>max_pool</code> here and <code>max_-pool</code> there, and <code>fooÉtat</code> becomes <code>fooétat</code> here and <code>foo-état</code> there. Both turn <code>myValue123</code> into <code>my-value123</code> and <code>QAndA</code> into <code>qand-a</code>. Use it to keep keys written for the older rule.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -1273,7 +1528,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L55" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L67" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1296,11 +1551,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Convert a camelCase key to snake_case</p>
+             <p>Converts a camelCase key to snake_case with <code>camelToDelimiter(_, "_")</code>, splitting words as <code>toKebabCase</code> does: <code>maxPoolSize</code> becomes <code>max_pool_size</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Convert a camelCase key to snake_case</p>
+              <p>Converts a camelCase key to snake_case with <code>camelToDelimiter(_, "_")</code>, splitting words as <code>toKebabCase</code> does: <code>maxPoolSize</code> becomes <code>max_pool_size</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -1310,7 +1565,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L61" target="_blank">KeyConversionFunctions.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/KeyConversionFunctions.scala#L74" target="_blank">KeyConversionFunctions.scala</a>
               </dd>
              </dl>
             </div>
@@ -1347,8 +1602,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Derives a <code>TupleConversion</code> from a case class to the tuple of its field types. On Scala 2, a case class with one field converts to that field's type. On Scala 3, it converts to a <code>Tuple1</code>, and <code>autoTupleConversion1</code> gives the conversion to the field's type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Derives a <code>TupleConversion</code> from a case class to the tuple of its field types. On Scala 2, a case class with one field converts to that field's type. On Scala 3, it converts to a <code>Tuple1</code>, and <code>autoTupleConversion1</code> gives the conversion to the field's type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1357,7 +1617,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L13" target="_blank">TupleConversion.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L50" target="_blank">TupleConversion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1379,8 +1639,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>On Scala 3, turns a conversion to <code>Tuple1[A]</code> into a conversion to <code>A</code>, so a case class with one field converts to that field's type. On Scala 2 it is not implicit and has no implementation: it exists so that code built for both versions can import it by name, and calling it throws <code>scala.NotImplementedError</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>On Scala 3, turns a conversion to <code>Tuple1[A]</code> into a conversion to <code>A</code>, so a case class with one field converts to that field's type. On Scala 2 it is not implicit and has no implementation: it exists so that code built for both versions can import it by name, and calling it throws <code>scala.NotImplementedError</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1389,7 +1654,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L21" target="_blank">TupleConversion.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala-3.x/zio/config/TupleConversion.scala#L63" target="_blank">TupleConversion.scala</a>
               </dd>
              </dl>
             </div>
@@ -1426,13 +1691,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds the <code>path</code> string interpolator, which splits a dotted key into its parts.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds the <code>path</code> string interpolator, which splits a dotted key into its parts.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/package.scala#L9" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/package.scala#L12" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -1462,8 +1732,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>mapLast</code> to a <code>Chunk</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>mapLast</code> to a <code>Chunk</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1472,7 +1747,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L466" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L739" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>
@@ -1494,8 +1769,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>prettyPrint</code> to <code>Config.Error</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>prettyPrint</code> to <code>Config.Error</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1504,7 +1784,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L36" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L111" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>
@@ -1526,8 +1806,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds key mapping, <code>orElseEither</code>, <code>to</code> and <code>from</code> to a <code>Config</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds key mapping, <code>orElseEither</code>, <code>to</code> and <code>from</code> to a <code>Config</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1536,7 +1821,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L156" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L261" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>
@@ -1558,8 +1843,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>byte</code>, <code>short</code>, <code>uuid</code>, <code>constant</code>, <code>collectAll</code> and <code>long</code> to the <code>Config</code> companion.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>byte</code>, <code>short</code>, <code>uuid</code>, <code>constant</code>, <code>collectAll</code> and <code>long</code> to the <code>Config</code> companion.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1568,7 +1858,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L413" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L626" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>
@@ -1590,8 +1880,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Syntax for the <code>ConfigProvider</code> companion. It currently adds no methods.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Syntax for the <code>ConfigProvider</code> companion. It currently adds no methods.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Inherited from:</dt>
@@ -1600,7 +1895,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L211" target="_blank">ConfigSyntax.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/syntax/ConfigSyntax.scala#L419" target="_blank">ConfigSyntax.scala</a>
               </dd>
              </dl>
             </div>

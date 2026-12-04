@@ -12,14 +12,14 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Configurator for ENV format</p>
+  <p>The snakeyaml-engine <code>EnvConfig</code> that <a href="YamlConfigProvider$">YamlConfigProvider</a> uses to replace a value written as <code>${NAME}</code> with the environment variable <code>NAME</code>. The expression must be the whole value and unquoted, and a default or message after the separator may contain only letters, digits and <code>_</code>; any other value, such as <code>${NAME:-a/b}</code>, <code>"${NAME}"</code> or <code>http://${NAME}</code>, is kept as written. A variable that is set, even to the empty string, is used as is. When the variable is not set, <code>${NAME:-default}</code> and <code>${NAME-default}</code> give <code>default</code>, <code>${NAME:?message}</code> and <code>${NAME?message}</code> make parsing throw a <code>java.lang.Exception</code> whose message is <code>message</code>, and <code>${NAME}</code> keeps the text <code>${NAME}</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/EnvConfigImpl.scala#L10" target="_blank">EnvConfigImpl.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/EnvConfigImpl.scala#L16" target="_blank">EnvConfigImpl.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -110,36 +110,36 @@ node4 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Implement deviation from the standard logic.</p>
+             <p>Returns the text that replaces one <code>${...}</code> expression. The YAML parser calls it for each unquoted value that is exactly <code>${NAME}</code>, <code>${NAME-default}</code>, <code>${NAME:-default}</code>, <code>${NAME?message}</code> or <code>${NAME:?message}</code>, where the default or message contains only letters, digits and <code>_</code>. When the variable is not set and the separator is <code>:?</code> or <code>?</code>, it throws a <code>java.lang.Exception</code> with <code>value</code> as the message.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Implement deviation from the standard logic.</p>
+              <p>Returns the text that replaces one <code>${...}</code> expression. The YAML parser calls it for each unquoted value that is exactly <code>${NAME}</code>, <code>${NAME-default}</code>, <code>${NAME:-default}</code>, <code>${NAME?message}</code> or <code>${NAME:?message}</code>, where the default or message contains only letters, digits and <code>_</code>. When the variable is not set and the separator is <code>:?</code> or <code>?</code>, it throws a <code>java.lang.Exception</code> with <code>value</code> as the message.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">environment</dt>
               <dd class="body-medium">
-               <p>- the value from environment for the provided variable or null if unset</p>
+               <p>the value of the environment variable, or <code>null</code> when it is not set</p>
               </dd>
               <dt class="body-small">name</dt>
               <dd class="body-medium">
-               <p>- variable name in the template</p>
+               <p>the variable name in the expression</p>
               </dd>
               <dt class="body-small">separator</dt>
               <dd class="body-medium">
-               <p>- separator in the template, can be :-, -, :?, ? or null if not present</p>
+               <p>the separator in the expression: <code>:-</code>, <code>-</code>, <code>:?</code>, <code>?</code>, or <code>null</code> when there is none</p>
               </dd>
               <dt class="body-small">value</dt>
               <dd class="body-medium">
-               <p>- default value or the error in the template or empty if not present</p>
+               <p>the default value or the error message that follows the separator</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Returns</dt>
               <dd class="body-medium">
-               <p>the value to apply in the template or empty to follow the standard logic</p>
+               <p><code>environment</code> when the variable is set; otherwise <code>value</code> for <code>:-</code> and <code>-</code>, and the original text <code>${name}</code> when there is no separator</p>
               </dd>
               <dt class="body-small">Definition Classes</dt>
               <dd class="body-medium">
@@ -149,7 +149,7 @@ node4 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/EnvConfigImpl.scala#L26" target="_blank">EnvConfigImpl.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/EnvConfigImpl.scala#L36" target="_blank">EnvConfigImpl.scala</a>
               </dd>
              </dl>
             </div>

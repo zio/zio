@@ -31,6 +31,14 @@
 14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
 15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
 16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
+17. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
+18. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
+19. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
+20. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
+
+## How-to Guides
+
+1. [Run Many Effects in Parallel with a Concurrency Limit](how-to/run-effects-in-parallel-with-a-limit.md)
 
 ## Integration Guides
 
@@ -47,3 +55,4 @@
 2. [How to Migrate from Cats Effect to ZIO?](migrate/from-cats-effect.md)
 3. [How to Migrate from Monix to ZIO?](migrate/from-monix.md)
 4. [How to Migrate from Scala Future to ZIO?](migrate/from-future.md)
+5. [How to Migrate From Akka to ZIO?](migrate/from-akka.md)

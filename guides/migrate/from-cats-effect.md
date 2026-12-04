@@ -21,7 +21,7 @@ What this guide covers:
 - [Testing](#testing) — munit-cats-effect, `TestControl`
 - [Streaming: fs2 to ZStream](#streaming-fs2-to-zstream)
 
-The six patterns most commonly hit first — entry point, effect constructors, error channel, resources, fibers, shared state — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together); the remaining sections extend the reference to the rest of the cats-effect 3.x surface, even where no single example uses every construct at once.
+The six patterns most commonly hit first — entry point, effect constructors, error channel, resources, fibers, shared state — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together); the remaining sections extend the reference to the rest of the cats-effect 3.x surface, even where no single example uses every construct at once. The snippets in each section are shortened for reading; the full runnable programs are in the `zio-examples/migrate-cats-effect/` directory and are embedded under [Running the Examples](#running-the-examples).
 
 ## The Problem
 
@@ -44,12 +44,12 @@ case class TimeoutError(msg: String) extends AppError(msg)
 
 case class DbConnection(id: Int) {
   def query(sql: String): IO[String] = IO(s"conn-$id: $sql result")
-  def close(): IO[Unit] = IO(println(s"Closing connection $id"))
+  def close(): IO[Unit] = IO(println(s"[cleanup] Closing connection $id"))
 }
 
 def makeDbConnection(id: Int): Resource[IO, DbConnection] =
   Resource.make(
-    IO(println(s"Opening connection $id")).as(DbConnection(id))
+    IO(println(s"[acquire] Opening connection $id")).as(DbConnection(id))
   )(conn => conn.close())
 
 def worker(id: Int, counter: Ref[IO, Int], done: Deferred[IO, String]): IO[Unit] =
@@ -58,8 +58,8 @@ def worker(id: Int, counter: Ref[IO, Int], done: Deferred[IO, String]): IO[Unit]
       result <- conn.query("SELECT 1")
                   .handleErrorWith(e => IO.raiseError(DbError(e.getMessage)))
       n      <- counter.updateAndGet(_ + 1)
-      _      <- IO(println(s"Worker $id got: $result, total: $n"))
-      _      <- if (n >= 2) done.complete(s"Worker $id finished last").void else IO.unit
+      _      <- IO(println(s"[worker-$id] got: $result, total: $n"))
+      _      <- if (n >= 2) done.complete(s"worker-$id finished last").void else IO.unit
     } yield ()
   }
 
@@ -76,13 +76,13 @@ object WorkerPool extends IOApp.Simple {
                    case Right(timeout) =>
                      fiber1.cancel *> fiber2.cancel *> IO.raiseError(TimeoutError(timeout))
                  }
-      _       <- IO(println(s"Final: $msg"))
+      _       <- IO(println(s"[race] Final: $msg"))
       _       <- fiber1.join
       _       <- fiber2.join
       results <- List(1, 2, 3).parTraverse(i => IO(i * i))
-      _       <- IO(println(s"Squares: $results"))
+      _       <- IO(println(s"[parallel] Squares: $results"))
       pair    <- (IO(42), IO("hello")).parMapN((x, y) => (x, y))
-      _       <- IO(println(s"parMapN: ${pair._1}, ${pair._2}"))
+      _       <- IO(println(s"[parMapN] pair: ${pair._1}, ${pair._2}"))
     } yield ()
 }
 ```
@@ -283,9 +283,9 @@ The block below demonstrates each replacement, starting from `raiseError`/`ZIO.f
 ```scala
 import cats.effect.IO
 
-sealed trait AppError extends Throwable { def msg: String }
-case class DbError(msg: String)      extends AppError
-case class TimeoutError(msg: String) extends AppError
+sealed abstract class AppError(msg: String) extends RuntimeException(msg)
+case class DbError(msg: String)             extends AppError(msg)
+case class TimeoutError(msg: String)        extends AppError(msg)
 
 // Raise a typed domain error
 val failedQuery: IO[String] =
@@ -525,8 +525,8 @@ import zio._
 
 val step5: Task[Unit] = for {
   // fork replaces .start
-  fiber1 <- ZIO.attempt(println("worker-1")).fork
-  fiber2 <- ZIO.attempt(println("worker-2")).fork
+  fiber1 <- ZIO.succeed(println("worker-1")).fork
+  fiber2 <- ZIO.succeed(println("worker-2")).fork
 
   // interrupt replaces .cancel; always succeeds, returns UIO[Exit[E, A]]
   _ <- fiber1.interrupt
@@ -791,7 +791,14 @@ val step8: IO[Unit] = for {
 ```scala
 import zio._
 
-val flaky: Task[String] = ZIO.attempt(if (scala.util.Random.nextBoolean()) "ok" else throw new RuntimeException("boom"))
+var attempts = 0
+
+def flaky: Task[String] =
+  ZIO.attempt {
+    attempts += 1
+    if (attempts < 3) throw new RuntimeException(s"attempt $attempts failed")
+    else s"succeeded on attempt $attempts"
+  }
 
 val step8: Task[Unit] = for {
   // sleep replaces IO.sleep
@@ -801,7 +808,7 @@ val step8: Task[Unit] = for {
   maybe    <- ZIO.succeed("slow computation").timeout(1.second)
 
   // retry with exponential backoff, capped at 5 attempts — replaces cats-retry
-  retried  <- flaky.retry(Schedule.exponential(100.millis) && Schedule.recurs(5))
+  retried  <- flaky.retry(Schedule.exponential(10.millis) && Schedule.recurs(5))
   _        <- ZIO.succeed(println(s"timeout result: $maybe, retried: $retried"))
 } yield ()
 ```

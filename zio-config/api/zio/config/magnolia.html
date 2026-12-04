@@ -63,13 +63,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>autoLoad</code> to a <code>ConfigProvider</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>autoLoad</code> to a <code>ConfigProvider</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L28" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L126" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -106,17 +111,48 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The type class behind derivation: a <code>DeriveConfig[A]</code> holds the <code>Config[A]</code> description that <code>deriveConfig[A]</code> returns. ZIO Config provides instances for common types (<code>String</code>, <code>Int</code>, <code>zio.Duration</code>, <code>List[A]</code>, <code>Map[String, A]</code> and others) and derives instances for case classes and sealed traits at compile time.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The type class behind derivation: a <code>DeriveConfig[A]</code> holds the <code>Config[A]</code> description that <code>deriveConfig[A]</code> returns. ZIO Config provides instances for common types (<code>String</code>, <code>Int</code>, <code>zio.Duration</code>, <code>List[A]</code>, <code>Map[String, A]</code> and others) and derives instances for case classes and sealed traits at compile time.</p>
+              <p>To read a type that derivation can't handle, transform an existing instance with <code>map</code>, <code>mapAttempt</code> or <code>mapOrFail</code>, or wrap a hand-written description with <code>DeriveConfig(config)</code>, and put the result in implicit scope.</p>
+              <p>Derivation also stores data that it uses to read sealed traits: on Scala 2, whether the type is a case object or a case class without fields (<code>isObject</code>) and a case object's value (<code>constValue</code>); on Scala 3, its names (<code>metadata</code>). An instance built by hand, or returned by <code>map</code>, <code>describe</code> or the other methods, has none of it. A subtype of a sealed trait with such an instance is read differently on Scala 2 and Scala 3, and on Scala 3 <code>@discriminator</code> can't select it.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import java.nio.file.{Path, Paths}
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>implicit val pathConfig: DeriveConfig[Path] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> DeriveConfig[String].mapAttempt(Paths.get(_)) ?? "a file system path"
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>final case class Storage(dataDir: Path, maxFiles: Int)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val storage: IO[Config.Error, Storage] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ConfigProvider.fromMap(Map("dataDir" -&gt; "/var/lib/app", "maxFiles" -&gt; "100")).load(deriveConfig[Storage])
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// succeeds with Storage(/var/lib/app,100)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/automatic-derivation-of-config/">Automatic Derivation of Config</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="magnolia/DeriveConfig$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/DeriveConfig.scala#L17" target="_blank">DeriveConfig.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/DeriveConfig.scala#L49" target="_blank">DeriveConfig.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -162,8 +198,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Instances of <code>DeriveConfig</code> for common types, and the derivation of instances for case classes and sealed traits.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Instances of <code>DeriveConfig</code> for common types, and the derivation of instances for case classes and sealed traits.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -172,7 +213,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/DeriveConfig.scala#L34" target="_blank">DeriveConfig.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/DeriveConfig.scala#L129" target="_blank">DeriveConfig.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -224,13 +265,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compile-time helpers for Scala 3 derivation: they read the derivation annotations and the default values of a type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compile-time helpers for Scala 3 derivation: they read the derivation annotations and the default values of a type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/Macros.scala#L6" target="_blank">Macros.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/Macros.scala#L9" target="_blank">Macros.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -284,13 +330,28 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>@describe</code> annotation, <code>zio.config.derivation.describe</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>@describe</code> annotation, <code>zio.config.derivation.describe</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Config
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Server(@describe("Port the server listens on") port: Int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val server: Config[Server] = deriveConfig[Server]
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L12" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L53" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -312,13 +373,33 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>@discriminator</code> annotation, <code>zio.config.derivation.discriminator</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>@discriminator</code> annotation, <code>zio.config.derivation.discriminator</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Config
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>@discriminator("kind")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>sealed trait Storage
+</span><span line-number="6" class=""><span class="tooltip-container"></span>final case class S3(bucket: String) extends Storage
+</span><span line-number="7" class=""><span class="tooltip-container"></span>case object InMemory extends Storage
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>final case class App(storage: Storage)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val app: Config[App] = deriveConfig[App]
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L21" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L113" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -340,13 +421,29 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>@kebabCaseLegacy</code> annotation, <code>zio.config.derivation.kebabCaseLegacy</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>@kebabCaseLegacy</code> annotation, <code>zio.config.derivation.kebabCaseLegacy</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Config
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>@kebabCaseLegacy
+</span><span line-number="5" class=""><span class="tooltip-container"></span>final case class Api(version2Name: String)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val api: Config[Api] = deriveConfig[Api]
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L18" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L90" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -368,13 +465,28 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The <code>@name</code> annotation, <code>zio.config.derivation.name</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The <code>@name</code> annotation, <code>zio.config.derivation.name</code>, re-exported so that <code>import zio.config.magnolia._</code> brings it into scope with <code>deriveConfig</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.Config
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Server(@name("listen-port") port: Int)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val server: Config[Server] = deriveConfig[Server]
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L15" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L71" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -411,13 +523,42 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the <code>Config</code> description of a type, built from the type's <code>DeriveConfig</code> instance.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the <code>Config</code> description of a type, built from the type's <code>DeriveConfig</code> instance.</p>
+              <p>For a case class, each field is read under a key with the field's name. A field with a default value uses it when the key is missing, and an <code>Option</code> field gives <code>None</code>. For a sealed trait, a case object is read as its name, and a case class under a key with its name. The annotations in <code>zio.config.derivation</code> (<code>@name</code>, <code>@describe</code>, <code>@discriminator</code>, <code>@kebabCase</code>, <code>@kebabCaseLegacy</code>, <code>@snakeCase</code>, <code>@prefix</code> and <code>@postfix</code>) change these rules. On Scala 2, a value class (<code>extends AnyVal</code>) is read as its single field; on Scala 3, it needs its own instance. Compilation fails when the type of a field has no instance.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config.magnolia._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Database(url: String, poolSize: Int = 10)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>final case class AppConfig(name: String, database: Database, replicas: Option[List[String]])
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, AppConfig] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ConfigProvider
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .fromMap(Map("name" -&gt; "orders", "database.url" -&gt; "jdbc:postgresql://localhost/orders"))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .load(deriveConfig[AppConfig])
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// succeeds with AppConfig(orders,Database(jdbc:postgresql://localhost/orders,10),None)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/automatic-derivation-of-config/">Automatic Derivation of Config</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L9" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L37" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -447,13 +588,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The companion of the <code>@describe</code> annotation, re-exported with the type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The companion of the <code>@describe</code> annotation, re-exported with the type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L13" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L56" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -475,13 +621,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The companion of the <code>@discriminator</code> annotation, re-exported with the type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The companion of the <code>@discriminator</code> annotation, re-exported with the type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L22" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L116" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -503,13 +654,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The companion of the <code>@kebabCaseLegacy</code> annotation, re-exported with the type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The companion of the <code>@kebabCaseLegacy</code> annotation, re-exported with the type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L19" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L93" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -531,13 +687,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The companion of the <code>@name</code> annotation, re-exported with the type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The companion of the <code>@name</code> annotation, re-exported with the type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L16" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L74" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -577,17 +738,17 @@
             <div class="originInfo"></div>
             <div class="memberDocumentation">
              <div class="documentableBrief doc">
-              <p>Enables derivation of Config via the <code>derives Config</code> syntax</p>
+              <p>Derives a <code>Config[A]</code> with the same rules as <code>deriveConfig</code>; <code>derives Config</code> calls it.</p>
              </div>
              <div class="cover">
               <div class="doc">
-               <p>Enables derivation of Config via the <code>derives Config</code> syntax</p>
+               <p>Derives a <code>Config[A]</code> with the same rules as <code>deriveConfig</code>; <code>derives Config</code> calls it.</p>
               </div>
               <h2 class="h200">Attributes</h2>
               <dl class="attributes attributes-small">
                <dt class="body-small">Source</dt>
                <dd class="body-medium">
-                <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L37" target="_blank">package.scala</a>
+                <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L154" target="_blank">package.scala</a>
                </dd>
               </dl>
              </div>
@@ -625,13 +786,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds <code>autoLoad</code> to a <code>ConfigProvider</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds <code>autoLoad</code> to a <code>ConfigProvider</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L28" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L126" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -653,13 +819,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Uses an implicit or given <code>Config[A]</code> as the <code>DeriveConfig[A]</code>, so that derivation reads a field of type <code>A</code> with it. Implicit search finds it only where it is imported, for example with <code>import zio.config.magnolia._</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Uses an implicit or given <code>Config[A]</code> as the <code>DeriveConfig[A]</code>, so that derivation reads a field of type <code>A</code> with it. Implicit search finds it only where it is imported, for example with <code>import zio.config.magnolia._</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L25" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/magnolia/shared/src/main/scala-dotty/zio/config/magnolia/package.scala#L122" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

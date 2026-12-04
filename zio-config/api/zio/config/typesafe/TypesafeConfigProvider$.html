@@ -11,13 +11,43 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Builds a <code>ConfigProvider</code> from HOCON, the format of the Typesafe Config library. HOCON is a superset of JSON, so the same constructors read JSON. <code>import zio.config.typesafe._</code> adds these constructors to <code>ConfigProvider</code> as well, as <code>ConfigProvider.fromHoconString</code> and so on.</p>
+  <p>The constructors that take a string or a file parse it when they are called, and throw when it is not valid HOCON. Each constructor has a <code>...ZIO</code> variant that returns a <code>Task[ConfigProvider]</code> and fails the task instead. A HOCON object becomes nested keys, an array becomes a list, and an empty array is an empty list. An explicit <code>null</code> as the value of a key reads as an empty string, so <code>Config.string("region").optional</code> gives <code>Some("")</code> for <code>region = null</code>, and <code>Config.int("port").optional</code> fails for <code>port = null</code>. A <code>null</code> element of an array is left out: <code>a = [1, null, 3]</code> read with <code>Config.listOf("a", Config.int)</code> gives <code>List(1, 3)</code>. An array placed directly inside another array keeps only its last element: <code>a = [ [1, 2], [3, 4] ]</code> read with <code>Config.listOf("a", Config.listOf(Config.int))</code> gives <code>List(List(2), List(4))</code>.</p>
+  <p>By default a string value is not split at <code>,</code>. With <code>enableCommaSeparatedValueAsList = true</code>, a string value read as a list is split at each <code>,</code>, so <code>ports = "8080,8443"</code> read with <code>Config.listOf("ports", Config.int)</code> gives <code>List(8080, 8443)</code>, and each string element of an array is split as well, so <code>a = ["x,y", "z"]</code> gives <code>List(x, y, z)</code>. HOCON arrays are lists with or without the flag.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Database(url: String, poolSize: Int)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val database: Config[Database] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> (Config.string("url") zip Config.int("poolSize")).nested("database").map { case (url, poolSize) =&gt;
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   Database(url, poolSize)
+</span><span line-number="8" class=""><span class="tooltip-container"></span> }
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Database] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> TypesafeConfigProvider
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .fromHoconString("""database { url = "postgres://localhost/orders", poolSize = 10 }""")
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .load(database)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// Database(postgres://localhost/orders,10)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-config/read-from-various-sources/">Config providers</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L11" target="_blank">TypesafeConfigProvider.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L50" target="_blank">TypesafeConfigProvider.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -102,17 +132,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a given config file</p>
+             <p>Builds a <code>ConfigProvider</code> from a HOCON or JSON file, resolving its substitutions. An <code>include</code> with a relative name is read relative to the file's folder. A missing file reads as an empty configuration, so a required key is reported as missing data; a malformed file makes it throw a <code>com.typesafe.config.ConfigException.Parse</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a given config file</p>
+              <p>Builds a <code>ConfigProvider</code> from a HOCON or JSON file, resolving its substitutions. An <code>include</code> with a relative name is read relative to the file's folder. A missing file reads as an empty configuration, so a required key is reported as missing data; a malformed file makes it throw a <code>com.typesafe.config.ConfigException.Parse</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L32" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L89" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -135,17 +165,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a path to a config file</p>
+             <p>Builds a <code>ConfigProvider</code> from the HOCON or JSON file at <code>filePath</code>, the same way as <code>fromHoconFile</code>. A missing file reads as an empty configuration.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a path to a config file</p>
+              <p>Builds a <code>ConfigProvider</code> from the HOCON or JSON file at <code>filePath</code>, the same way as <code>fromHoconFile</code>. A missing file reads as an empty configuration.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L38" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L96" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -167,13 +197,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>fromHoconFilePath</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>fromHoconFilePath</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L71" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L157" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -195,13 +230,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>fromHoconFile</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>fromHoconFile</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L68" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L151" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -224,17 +264,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> HOCON string.</p>
+             <p>Builds a <code>ConfigProvider</code> from a HOCON or JSON string. Substitutions are resolved first: <code>${path}</code> refers to another key, and <code>${?NAME}</code> is looked up in the process environment as in Typesafe Config, and skipped when nothing is found. Throws a <code>com.typesafe.config.ConfigException</code> when the string is not valid HOCON or a required substitution can't be resolved.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> HOCON string.</p>
+              <p>Builds a <code>ConfigProvider</code> from a HOCON or JSON string. Substitutions are resolved first: <code>${path}</code> refers to another key, and <code>${?NAME}</code> is looked up in the process environment as in Typesafe Config, and skipped when nothing is found. Throws a <code>com.typesafe.config.ConfigException</code> when the string is not valid HOCON or a required substitution can't be resolved.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>val ports: Config[List[Int]] = Config.listOf("ports", Config.int).nested("http")
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, List[Int]] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> ConfigProvider.fromHoconString("""{ "http": { "ports": [8080, 8443] } }""").load(ports)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// List(8080, 8443)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L44" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L115" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -256,13 +307,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>fromHoconString</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>fromHoconString</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L74" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L163" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -285,18 +341,32 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a given file in resource classpath.</p>
+             <p>Builds a <code>ConfigProvider</code> from <code>ConfigFactory.load()</code>, the standard Typesafe Config lookup: it reads <code>application.conf</code>, <code>application.properties</code> and <code>reference.conf</code> from the classpath, and JVM system properties such as <code>-Dapp.port=7000</code> override their keys.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Retrieve a <code>ConfigProvider</code> from <code>typesafe-config</code> from a given file in resource classpath.</p>
-              <p>A complete example usage:</p>
+              <p>Builds a <code>ConfigProvider</code> from <code>ConfigFactory.load()</code>, the standard Typesafe Config lookup: it reads <code>application.conf</code>, <code>application.properties</code> and <code>reference.conf</code> from the classpath, and JVM system properties such as <code>-Dapp.port=7000</code> override their keys.</p>
+              <p>With this <code>application.conf</code> on the classpath:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>
-</span><span line-number="2" class=""><span class="tooltip-container"></span> case class MyConfig(port: Int, url: String)
-</span><span line-number="3" class=""><span class="tooltip-container"></span>
-</span><span line-number="4" class=""><span class="tooltip-container"></span> val result: IO[Config.Error, MyConfig] =
-</span><span line-number="5" class=""><span class="tooltip-container"></span>  ConfigProvider.fromResourcePath.load(deriveConfig[MyConfig])
+               <pre><code class="language-hocon"><span line-number="1" class=""><span class="tooltip-container"></span>app {
+</span><span line-number="2" class=""><span class="tooltip-container"></span> port = 8080
+</span><span line-number="3" class=""><span class="tooltip-container"></span> url = "http://localhost"
+</span><span line-number="4" class=""><span class="tooltip-container"></span>}
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+              <p>the provider reads the <code>app</code> object:</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class Server(port: Int, url: String)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val server: Config[Server] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> (Config.int("port") zip Config.string("url")).nested("app").map { case (port, url) =&gt; Server(port, url) }
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val loaded: IO[Config.Error, Server] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> TypesafeConfigProvider.fromResourcePath().load(server)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// Server(8080,http://localhost)
 </span></code></pre>
                <div class="buttons"></div>
               </div>
@@ -305,7 +375,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L26" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L81" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -327,13 +397,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>fromResourcePath</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>fromResourcePath</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L65" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L145" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -355,13 +430,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>ConfigProvider</code> from a <code>com.typesafe.config.Config</code> that you have already built, for example by merging several files with <code>withFallback</code>. It does not resolve substitutions, so pass a resolved config: with an unresolved <code>${...}</code> it throws a <code>RuntimeException</code> whose message starts with <code>Unable to form the zio.config.PropertyTree from Hocon string.</code></p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>ConfigProvider</code> from a <code>com.typesafe.config.Config</code> that you have already built, for example by merging several files with <code>withFallback</code>. It does not resolve substitutions, so pass a resolved config: with an unresolved <code>${...}</code> it throws a <code>RuntimeException</code> whose message starts with <code>Unable to form the zio.config.PropertyTree from Hocon string.</code></p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L47" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L124" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>
@@ -383,13 +463,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>fromTypesafeConfig</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>fromTypesafeConfig</code>, but returns a <code>Task</code> that fails with the exception instead of throwing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L77" target="_blank">TypesafeConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/typesafe/shared/src/main/scala/zio/config/typesafe/TypesafeConfigProvider.scala#L169" target="_blank">TypesafeConfigProvider.scala</a>
               </dd>
              </dl>
             </div>

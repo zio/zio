@@ -15,10 +15,7 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Format is further used in <code>Table</code> which is used for config documentation. Format helps the readers of the documentation understand the details of the format of each paths that forms their application config.</p>
-  <p>Example: A format can be <code>List</code>, <code>Map</code>, <code>Primitive</code>, or it can even be even more complex such as <code>AllOf</code> or <code>AnyOneOf</code>. If <code>Format</code> of paths <code>K</code> is <code>AllOf</code>, it implies that there are more distinct paths under the paths <code>K</code>, and user need to satisfy (i.e, provide them in the source) all of the paths under <code>K</code>.</p>
-  <p>If <code>Format</code> of paths <code>K</code> is <code>AnyOneOf</code>, it implies there are more distinct paths under the paths <code>K</code>, then user need to satisfy (i.e, provide them in the source) any one of the paths under <code>K</code>.</p>
-  <p>If <code>Format</code> of oaths <code>K</code> is <code>Recursion</code> then that means there is a repetition of same path structure under the paths <code>K</code></p>
+  <p>The shape of the value at a row's key, shown in the <code>Format</code> column. <code>Primitive</code> is a single value; <code>List</code> and <code>Map</code> are collections; <code>Nested</code> is a key that holds other keys. <code>AllOf</code> means the keys under it must all be given, as built by <code>zip</code>, and <code>AnyOneOf</code> means one of the alternatives under it must be given, as built by <code>orElse</code>. <code>NotApplicable</code> renders as an empty cell. <code>Recursion</code> and <code>RecursionList</code> name recursive configs, but <code>toTable</code> doesn't produce them.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
@@ -29,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L518" target="_blank">ConfigDocsModule.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L631" target="_blank">ConfigDocsModule.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -164,13 +161,18 @@ node12 -> node0;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the text of the <code>Format</code> column: <code>list</code>, <code>map</code>, <code>primitive</code>, <code>nested</code>, <code>any-one-of</code>, <code>all-of</code>, <code>recursion</code>, <code>list of recursion</code>, or an empty string for <code>NotApplicable</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the text of the <code>Format</code> column: <code>list</code>, <code>map</code>, <code>primitive</code>, <code>nested</code>, <code>any-one-of</code>, <code>all-of</code>, <code>recursion</code>, <code>list of recursion</code>, or an empty string for <code>NotApplicable</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L519" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L637" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The parts of a <code>Table</code> and its Markdown rendering: headings, links, rows, formats and field names.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L393" target="_blank">ConfigDocsModule.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L468" target="_blank">ConfigDocsModule.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -120,8 +122,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The cases of <code>FieldName</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The cases of <code>FieldName</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -130,7 +137,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L553" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L721" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -182,8 +189,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The text of a row's <code>FieldName</code> column: a key, or blank.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The text of a row's <code>FieldName</code> column: a key, or blank.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -192,7 +204,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L545" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L706" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -241,8 +253,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The cases of <code>Format</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The cases of <code>Format</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -251,7 +268,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L533" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L654" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -304,14 +321,11 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Format is further used in <code>Table</code> which is used for config documentation. Format helps the readers of the documentation understand the details of the format of each paths that forms their application config.</p>
+             <p>The shape of the value at a row's key, shown in the <code>Format</code> column. <code>Primitive</code> is a single value; <code>List</code> and <code>Map</code> are collections; <code>Nested</code> is a key that holds other keys. <code>AllOf</code> means the keys under it must all be given, as built by <code>zip</code>, and <code>AnyOneOf</code> means one of the alternatives under it must be given, as built by <code>orElse</code>. <code>NotApplicable</code> renders as an empty cell. <code>Recursion</code> and <code>RecursionList</code> name recursive configs, but <code>toTable</code> doesn't produce them.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Format is further used in <code>Table</code> which is used for config documentation. Format helps the readers of the documentation understand the details of the format of each paths that forms their application config.</p>
-              <p>Example: A format can be <code>List</code>, <code>Map</code>, <code>Primitive</code>, or it can even be even more complex such as <code>AllOf</code> or <code>AnyOneOf</code>. If <code>Format</code> of paths <code>K</code> is <code>AllOf</code>, it implies that there are more distinct paths under the paths <code>K</code>, and user need to satisfy (i.e, provide them in the source) all of the paths under <code>K</code>.</p>
-              <p>If <code>Format</code> of paths <code>K</code> is <code>AnyOneOf</code>, it implies there are more distinct paths under the paths <code>K</code>, then user need to satisfy (i.e, provide them in the source) any one of the paths under <code>K</code>.</p>
-              <p>If <code>Format</code> of oaths <code>K</code> is <code>Recursion</code> then that means there is a repetition of same path structure under the paths <code>K</code></p>
+              <p>The shape of the value at a row's key, shown in the <code>Format</code> column. <code>Primitive</code> is a single value; <code>List</code> and <code>Map</code> are collections; <code>Nested</code> is a key that holds other keys. <code>AllOf</code> means the keys under it must all be given, as built by <code>zip</code>, and <code>AnyOneOf</code> means one of the alternatives under it must be given, as built by <code>orElse</code>. <code>NotApplicable</code> renders as an empty cell. <code>Recursion</code> and <code>RecursionList</code> name recursive configs, but <code>toTable</code> doesn't produce them.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -321,7 +335,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L518" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L631" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -400,8 +414,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The heading of a nested table in the Markdown, named by the path of keys that leads to it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The heading of a nested table in the Markdown, named by the path of keys that leads to it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -410,7 +429,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L395" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L473" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -456,8 +475,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>Heading</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>Heading</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -466,7 +490,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L397" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L478" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -512,8 +536,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The Markdown text of a table cell: plain text or a link.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The Markdown text of a table cell: plain text or a link.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -522,7 +551,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L404" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L493" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -568,8 +597,13 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>Link</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>Link</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -578,7 +612,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L406" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L498" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -625,40 +659,40 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <code>TableRow</code> represents each row in a <code>Table</code> which is an intermediate light-weight structure produced from <code>ConfigDocs</code>. <code>Table</code> is more easier to be converted to formats such as Json, markdown or any custom format fo your choice.</p>
+             <p>One row of a <code>Table</code>, shown as one line of a Markdown table.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <code>TableRow</code> represents each row in a <code>Table</code> which is an intermediate light-weight structure produced from <code>ConfigDocs</code>. <code>Table</code> is more easier to be converted to formats such as Json, markdown or any custom format fo your choice.</p>
+              <p>One row of a <code>Table</code>, shown as one line of a Markdown table.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">description</dt>
               <dd class="body-medium">
-               <p>: Description (zio-config in-built or user-provided) of the key (paths).</p>
+               <p>the descriptions of the key: the built-in one, such as <code>an integer property</code>, and those added with <code>??</code></p>
               </dd>
               <dt class="body-small">format</dt>
               <dd class="body-medium">
-               <p>: The format of value of key (paths). Example: it can be a Primitive type (String, Int etc), or it can be complex structures as such as List or Map.</p>
+               <p>the shape of the value: a primitive, a list, a map, nested keys, or a group of keys (<code>AllOf</code>, <code>AnyOneOf</code>)</p>
               </dd>
               <dt class="body-small">nested</dt>
               <dd class="body-medium">
-               <p>: A <code>TableRow</code> can be pointed to a nested table that has the details of all the child paths that are under <code>paths</code>. Hence <code>TableRow</code> is a recursive structure.</p>
+               <p>the table of the keys under this row, when it has any</p>
               </dd>
               <dt class="body-small">paths</dt>
               <dd class="body-medium">
-               <p>: Each config key is basically a list of paths representing its hierarchy. Example: "aws.ec2.instance.type" where list of paths is List("aws", "ec2", "instance", "type")</p>
+               <p>the keys that lead to this row, such as <code>aws</code>, <code>ec2</code>, <code>type</code> for the key <code>aws.ec2.type</code>. In a nested table they can start below the root, and they are empty for a row that groups keys without a key of its own.</p>
               </dd>
-              <dt class="body-small">sources:</dt>
+              <dt class="body-small">sources</dt>
               <dd class="body-medium">
-               <p>All the sources from which <code>paths</code> can be retrieved.</p>
+               <p>the names shown in the <code>Sources</code> column; <code>toTable</code> leaves it empty</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L492" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L609" target="_blank">ConfigDocsModule.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -727,7 +761,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/deriving/Mirror.scala#L15" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/deriving/Mirror.scala#L15" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -764,7 +798,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/deriving/Mirror.scala#L12" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/deriving/Mirror.scala#L12" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -801,13 +835,32 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The link builder that <code>toConfluenceMarkdown</code> passes to <code>toMarkdown</code>. It links to the heading's key names joined together, with dots and spaces removed and case kept, prefixed by <code>baseLink</code> and <code>-</code> when <code>baseLink</code> is given. It ignores the heading index.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The link builder that <code>toConfluenceMarkdown</code> passes to <code>toMarkdown</code>. It links to the heading's key names joined together, with dots and spaces removed and case kept, prefixed by <code>baseLink</code> and <code>-</code> when <code>baseLink</code> is given. It ignores the heading index.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val link: Table.Link =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> Table.confluenceFlavoured(Some("https://wiki.example.com/display/OPS"))(
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   Table.Heading.mk(List(Table.FieldName.Key("database"))),
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   0,
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   Right(Table.Format.AllOf)
+</span><span line-number="9" class=""><span class="tooltip-container"></span> )
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// Link([all-of|https://wiki.example.com/display/OPS-database])
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L453" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L571" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -830,18 +883,17 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Internal function that represents the creation of a github flavoured markdown. The implementation can be used as reference for users who would like to produce a different style markdown rendering by specifying how to create <code>Link</code> given a <code>Heading</code>, <code>Int</code> representing the index of the key (or paths) and <code>Either[FieldName, Format]</code>.</p>
+             <p>The link builder that <code>toGithubFlavouredMarkdown</code> passes to <code>toMarkdown</code>, and a model for writing your own. It links to the GitHub anchor of the heading: the heading's key names joined together, lower-cased, with dots removed and spaces turned into <code>-</code>. So the heading <code>x.y</code> gives <code>#xy</code>, and an empty path gives <code>#field-descriptions</code>. A non-zero index is added as <code>-1</code>, <code>-2</code> and so on, the suffix GitHub gives a repeated heading. <code>toMarkdown</code> numbers repeated headings from the last row up, so when both sides of an <code>orElse</code> use the key <code>db</code>, the first row links to <code>#db-1</code>, which GitHub gives to the second <code>### db</code> table.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Internal function that represents the creation of a github flavoured markdown. The implementation can be used as reference for users who would like to produce a different style markdown rendering by specifying how to create <code>Link</code> given a <code>Heading</code>, <code>Int</code> representing the index of the key (or paths) and <code>Either[FieldName, Format]</code>.</p>
-              <p>The index exists because it represents the index of a heading (which is the individual key of paths) in markdown. This is usually zero for all headings unless there are duplicate headings in the markdown. There is a possibility of duplicate headings in the markdown, if for instance, given a path <code>x.y</code> and <code>k.y</code>, the heading <code>y</code> can appear twice in the markdown file with indices as 0 and 1. Depending on the flavour of markdown (Example: Github, Confluence) we have different ways to produce links towards those headings. In this case, we employ the strategy used by Github.</p>
+              <p>The link builder that <code>toGithubFlavouredMarkdown</code> passes to <code>toMarkdown</code>, and a model for writing your own. It links to the GitHub anchor of the heading: the heading's key names joined together, lower-cased, with dots removed and spaces turned into <code>-</code>. So the heading <code>x.y</code> gives <code>#xy</code>, and an empty path gives <code>#field-descriptions</code>. A non-zero index is added as <code>-1</code>, <code>-2</code> and so on, the suffix GitHub gives a repeated heading. <code>toMarkdown</code> numbers repeated headings from the last row up, so when both sides of an <code>orElse</code> use the key <code>db</code>, the first row links to <code>#db-1</code>, which GitHub gives to the second <code>### db</code> table.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L433" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L533" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -863,13 +915,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a table with the single row <code>tableRow</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a table with the single row <code>tableRow</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L470" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L591" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>

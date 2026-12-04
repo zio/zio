@@ -15,14 +15,14 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A Table is a recursive structure that is more easier to be interpreted as Json or Markdown than trying to convert <code>ConfigDocs</code> to a readable format.</p>
+  <p>A table of config documentation, built by <code>ConfigDocs#toTable</code>. Each <code>Table.TableRow</code> describes a key, or a group of keys, and can point to a nested table for the keys under it. Render it with <code>toGithubFlavouredMarkdown</code>, <code>toConfluenceMarkdown</code> or <code>toMarkdown</code>, or read <code>rows</code> to produce another format.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
-   <dt class="body-small">rows:</dt>
+   <dt class="body-small">rows</dt>
    <dd class="body-medium">
-    <p>A table consist of multiple <code>TableRow</code>s where each <code>TableRow</code> holds the information about the config path.</p>
+    <p>the rows of this table, in the order of the config</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
@@ -33,7 +33,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L222" target="_blank">ConfigDocsModule.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L242" target="_blank">ConfigDocsModule.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,13 +135,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The position of a Markdown column, from <code>0</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The position of a Markdown column, from <code>0</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L371" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L443" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -163,13 +168,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The width of a Markdown column, in characters.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The width of a Markdown column, in characters.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L370" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L438" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -206,13 +216,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a table with the rows of this table followed by the rows of <code>that</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a table with the rows of this table followed by the rows of <code>that</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L223" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L247" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,13 +249,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a table whose rows have their format replaced with <code>f</code> of the current format. Nested tables are not changed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a table whose rows have their format replaced with <code>f</code> of the current format. Nested tables are not changed.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L353" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L415" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -263,24 +283,24 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Create a Confluence flavored markdown string from Table. This can be used if you are planning to render this markdown in Atlassian's Confluence pages.</p>
+             <p>Renders this table as Markdown for Atlassian Confluence, with <code>Table.confluenceFlavoured</code> links of the form <code>[name|target]</code>. With <code>Some(url)</code>, a link to the heading <code>database</code> targets <code>url-database</code>; with <code>None</code>, it targets <code>database</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Create a Confluence flavored markdown string from Table. This can be used if you are planning to render this markdown in Atlassian's Confluence pages.</p>
+              <p>Renders this table as Markdown for Atlassian Confluence, with <code>Table.confluenceFlavoured</code> links of the form <code>[name|target]</code>. With <code>Some(url)</code>, a link to the heading <code>database</code> targets <code>url-database</code>; with <code>None</code>, it targets <code>database</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">baseUrl:</dt>
+              <dt class="body-small">baseUrl</dt>
               <dd class="body-medium">
-               <p>Every heading in a markdown rendered through Atlassian's Confluence page needs to have a baseUrl. This can be the baseUrl of the confluence page in which markdown is rendered. The heading in markdown will be the keys of your application config.</p>
+               <p>the URL of the Confluence page that shows the Markdown, or <code>None</code></p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L235" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L258" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -303,17 +323,33 @@ node6 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Create a Github flavored markdown string from Table. This can be used to render markdowns in Github, Gitlab etc</p>
+             <p>Renders this table as GitHub-flavoured Markdown: a <code>## Configuration Details</code> heading, then one Markdown table for this table and one under a <code>###</code> heading for each nested table. In a row with a nested table, the format, and the name when the row has a key, link to that table's heading.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Create a Github flavored markdown string from Table. This can be used to render markdowns in Github, Gitlab etc</p>
+              <p>Renders this table as GitHub-flavoured Markdown: a <code>## Configuration Details</code> heading, then one Markdown table for this table and one under a <code>###</code> heading for each nested table. In a row with a nested table, the format, and the name when the row has a key, link to that table's heading.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val markdown: String =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> generateDocs(Config.int("port") ?? "HTTP port").toTable.toGithubFlavouredMarkdown
+</span><span line-number="6" class=""><span class="tooltip-container"></span>//
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// ## Configuration Details
+</span><span line-number="8" class=""><span class="tooltip-container"></span>//
+</span><span line-number="9" class=""><span class="tooltip-container"></span>//
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// |FieldName|Format   |Description                   |Sources|
+</span><span line-number="11" class=""><span class="tooltip-container"></span>// |---      |---      |---                           |---    |
+</span><span line-number="12" class=""><span class="tooltip-container"></span>// |port     |primitive|an integer property, HTTP port|       |
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L243" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L283" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -335,13 +371,29 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Renders this table as Markdown, building each link with <code>getLink</code>. For a row that has a nested table, <code>getLink</code> receives the heading of that table, the heading's index, and either the row's field name or its format. The index is <code>0</code> for the first use of a heading and goes up by one for each further use; rows are counted from the last row of a table to the first, and a nested table continues the count of the table that contains it. Rows without a nested table show plain text. <code>toGithubFlavouredMarkdown</code> and <code>toConfluenceMarkdown</code> call this method with <code>Table.githubFlavoured</code> and <code>Table.confluenceFlavoured</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Renders this table as Markdown, building each link with <code>getLink</code>. For a row that has a nested table, <code>getLink</code> receives the heading of that table, the heading's index, and either the row's field name or its format. The index is <code>0</code> for the first use of a heading and goes up by one for each further use; rows are counted from the last row of a table to the first, and a nested table continues the count of the table that contains it. Rows without a nested table show plain text. <code>toGithubFlavouredMarkdown</code> and <code>toConfluenceMarkdown</code> call this method with <code>Table.githubFlavoured</code> and <code>Table.confluenceFlavoured</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val table: Table = generateDocs(Config.int("port").zip(Config.string("host")).nested("server")).toTable
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val plain: String =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> table.toMarkdown((_, _, nameOrFormat) =&gt; Table.Link.rawString(nameOrFormat.fold(_.asString(None), _.asString)))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L246" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L304" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -363,13 +415,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a table whose rows all have the format <code>format</code>. Nested tables are not changed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a table whose rows all have the format <code>format</code>. Nested tables are not changed.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L356" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L421" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -414,7 +471,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/Product.scala#L68" target="_blank">Product.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/Product.scala#L68" target="_blank">Product.scala</a>
               </dd>
              </dl>
             </div>
@@ -455,7 +512,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/Product.scala#L40" target="_blank">Product.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/Product.scala#L40" target="_blank">Product.scala</a>
               </dd>
              </dl>
             </div>

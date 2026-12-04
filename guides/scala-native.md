@@ -90,7 +90,7 @@ Add the following two plugins to `project/plugins.sbt`:
 
 ```scala
 addSbtPlugin("org.portable-scala" % "sbt-scala-native-crossproject" % "1.4.0")
-addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.12")
+addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.13")
 ```
 
 `sbt-scala-native-crossproject` provides the `crossProject`, `NativePlatform`, and `nativeSettings(...)` DSL that lets a single `build.sbt` source tree target multiple platforms. `sbt-scala-native` provides the `nativeLink`, `nativeConfig`, and related tasks that compile Scala to LLVM IR and link it into a native binary.
@@ -157,9 +157,19 @@ $ ./my-app/.native/target/scala-2.13/my-app-out
 
 A [`ZIOAppDefault`](../reference/core/zioapp.md) compiled for Scala Native works identically to its JVM counterpart. The following program processes a list of jobs through a [`ZStream`](../reference/stream/zstream/index.md), records them via a `ZLayer`-provided `Recorder` service, and prints a completion summary:
 
-```scala
+```scala title="zio-examples/scala-native/src/main/scala/scalanative/Main.scala" showLineNumbers
+package scalanative
+
 import zio._
 import zio.stream._
+
+/* Step 3 — Write and Run a ZIO Program
+ *
+ * Processes a list of jobs through a ZStream, records them via a ZLayer-provided
+ * Recorder service, and prints a completion summary.
+ *
+ * Run with: sbt "runMain scalanative.Main"
+ */
 
 case class Job(id: Int, name: String)
 
@@ -171,12 +181,14 @@ trait Recorder {
 object Recorder {
   val inMemory: ZLayer[Any, Nothing, Recorder] =
     ZLayer.fromZIO(
-      Ref.make(0).map(counter =>
-        new Recorder {
-          def record(name: String): UIO[Unit] = counter.update(_ + 1)
-          def total: UIO[Int]                 = counter.get
-        }
-      )
+      Ref
+        .make(0)
+        .map(counter =>
+          new Recorder {
+            def record(name: String): UIO[Unit] = counter.update(_ + 1)
+            def total: UIO[Int]                 = counter.get
+          }
+        )
     )
 }
 
@@ -201,9 +213,7 @@ object Main extends ZIOAppDefault {
       .fromIterable(jobs)
       .mapZIO(processJob)
       .runDrain *>
-      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n =>
-        Console.printLine(s"Completed $n jobs").orDie
-      )
+      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n => Console.printLine(s"Completed $n jobs").orDie)
 
   def run: ZIO[Any, Any, Any] =
     program.provide(Recorder.inMemory)
@@ -263,12 +273,23 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
 
 Write a spec that marks expensive tests with [`TestAspect.exceptNative`](../reference/test/aspects/environment-specific-tests.md) to keep native test runs within reasonable time budgets:
 
-```scala
+```scala title="zio-examples/scala-native/src/test/scala/scalanative/JobQueueSpec.scala" showLineNumbers
+package scalanative
+
 import zio._
 import zio.test._
 import zio.test.TestAspect._
 
-case class Job(id: Int, name: String)
+/**
+ * Step 4 — Run Tests on Native
+ *
+ * Demonstrates TestAspect.exceptNative to exclude the large-concurrency test on
+ * Scala Native, keeping native test runs under the 120-second budget.
+ *
+ * Run with: sbt test
+ */
+
+// Job is defined in Main.scala (same package); no redefinition needed here.
 
 object JobQueueSpec extends ZIOSpecDefault {
   def spec = suite("JobQueueSpec")(
@@ -421,7 +442,7 @@ object CompleteExample extends ZIOAppDefault {
 
 ## Running the Examples
 
-The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the Configure the Cross Build step above.
+The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the [Configure the Cross Build](#configure-the-cross-build) section.
 
 Clone the repository and navigate to the examples module:
 
@@ -432,75 +453,7 @@ cd zio/zio-examples/scala-native
 
 ### Run the ZIO Application
 
-The `Main` object uses `ZIOAppDefault` with `ZStream` and `ZLayer` to process jobs and print a summary:
-
-<details>
-<summary>Main.scala — source with line numbers</summary>
-
-```scala title="zio-examples/scala-native/src/main/scala/scalanative/Main.scala" showLineNumbers
-package scalanative
-
-import zio._
-import zio.stream._
-
-/* Step 3 — Write and Run a ZIO Program
- *
- * Processes a list of jobs through a ZStream, records them via a ZLayer-provided
- * Recorder service, and prints a completion summary.
- *
- * Run with: sbt "runMain scalanative.Main"
- */
-
-case class Job(id: Int, name: String)
-
-trait Recorder {
-  def record(name: String): UIO[Unit]
-  def total: UIO[Int]
-}
-
-object Recorder {
-  val inMemory: ZLayer[Any, Nothing, Recorder] =
-    ZLayer.fromZIO(
-      Ref
-        .make(0)
-        .map(counter =>
-          new Recorder {
-            def record(name: String): UIO[Unit] = counter.update(_ + 1)
-            def total: UIO[Int]                 = counter.get
-          }
-        )
-    )
-}
-
-object Main extends ZIOAppDefault {
-
-  val jobs: List[Job] = List(
-    Job(1, "compile"),
-    Job(2, "test"),
-    Job(3, "package")
-  )
-
-  def processJob(job: Job): ZIO[Recorder, Nothing, Unit] =
-    for {
-      now      <- Clock.currentDateTime
-      _        <- Console.printLine(s"[$now] Processing job ${job.id}: ${job.name}").orDie
-      recorder <- ZIO.service[Recorder]
-      _        <- recorder.record(job.name)
-    } yield ()
-
-  val program: ZIO[Recorder, Nothing, Unit] =
-    ZStream
-      .fromIterable(jobs)
-      .mapZIO(processJob)
-      .runDrain *>
-      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n => Console.printLine(s"Completed $n jobs").orDie)
-
-  def run: ZIO[Any, Any, Any] =
-    program.provide(Recorder.inMemory)
-}
-```
-
-</details>
+The `Main` object is the program from [Write and Run a ZIO Program](#write-and-run-a-zio-program). It uses `ZIOAppDefault` with `ZStream` and `ZLayer` to process jobs and print a summary.
 
 Run the application on the JVM to confirm the logic:
 
@@ -510,50 +463,7 @@ sbt "runMain scalanative.Main"
 
 ### Run the Test Suite
 
-The `JobQueueSpec` demonstrates `TestAspect.exceptNative` excluding the large-concurrency test on Native:
-
-<details>
-<summary>JobQueueSpec.scala — source with line numbers</summary>
-
-```scala title="zio-examples/scala-native/src/test/scala/scalanative/JobQueueSpec.scala" showLineNumbers
-package scalanative
-
-import zio._
-import zio.test._
-import zio.test.TestAspect._
-
-/**
- * Step 4 — Run Tests on Native
- *
- * Demonstrates TestAspect.exceptNative to exclude the large-concurrency test on
- * Scala Native, keeping native test runs under the 120-second budget.
- *
- * Run with: sbt test
- */
-
-// Job is defined in Main.scala (same package); no redefinition needed here.
-
-object JobQueueSpec extends ZIOSpecDefault {
-  def spec = suite("JobQueueSpec")(
-    test("processes a short job list in order") {
-      val jobs = List(Job(1, "compile"), Job(2, "test"), Job(3, "package"))
-      for {
-        results <- ZIO.foreach(jobs)(job => ZIO.succeed(job.name))
-      } yield assertTrue(results == List("compile", "test", "package"))
-    },
-    test("handles a large workload concurrently") {
-      // Excluded on Scala Native to keep native test runs under the 120-second timeout
-      val jobs = List.fill(500)(Job(1, "work"))
-      for {
-        fibers  <- ZIO.foreach(jobs)(j => ZIO.succeed(j.id).fork)
-        results <- ZIO.foreach(fibers)(_.join)
-      } yield assertTrue(results.length == 500)
-    } @@ exceptNative
-  )
-}
-```
-
-</details>
+The `JobQueueSpec` is the spec from [Run Tests on Native](#run-tests-on-native). It uses `TestAspect.exceptNative` to exclude the large-concurrency test on Native.
 
 Execute the test suite:
 

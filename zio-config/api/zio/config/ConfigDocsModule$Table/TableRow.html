@@ -12,37 +12,37 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>A <code>TableRow</code> represents each row in a <code>Table</code> which is an intermediate light-weight structure produced from <code>ConfigDocs</code>. <code>Table</code> is more easier to be converted to formats such as Json, markdown or any custom format fo your choice.</p>
+  <p>One row of a <code>Table</code>, shown as one line of a Markdown table.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">description</dt>
    <dd class="body-medium">
-    <p>: Description (zio-config in-built or user-provided) of the key (paths).</p>
+    <p>the descriptions of the key: the built-in one, such as <code>an integer property</code>, and those added with <code>??</code></p>
    </dd>
    <dt class="body-small">format</dt>
    <dd class="body-medium">
-    <p>: The format of value of key (paths). Example: it can be a Primitive type (String, Int etc), or it can be complex structures as such as List or Map.</p>
+    <p>the shape of the value: a primitive, a list, a map, nested keys, or a group of keys (<code>AllOf</code>, <code>AnyOneOf</code>)</p>
    </dd>
    <dt class="body-small">nested</dt>
    <dd class="body-medium">
-    <p>: A <code>TableRow</code> can be pointed to a nested table that has the details of all the child paths that are under <code>paths</code>. Hence <code>TableRow</code> is a recursive structure.</p>
+    <p>the table of the keys under this row, when it has any</p>
    </dd>
    <dt class="body-small">paths</dt>
    <dd class="body-medium">
-    <p>: Each config key is basically a list of paths representing its hierarchy. Example: "aws.ec2.instance.type" where list of paths is List("aws", "ec2", "instance", "type")</p>
+    <p>the keys that lead to this row, such as <code>aws</code>, <code>ec2</code>, <code>type</code> for the key <code>aws.ec2.type</code>. In a nested table they can start below the root, and they are empty for a row that groups keys without a key of its own.</p>
    </dd>
-   <dt class="body-small">sources:</dt>
+   <dt class="body-small">sources</dt>
    <dd class="body-medium">
-    <p>All the sources from which <code>paths</code> can be retrieved.</p>
+    <p>the names shown in the <code>Sources</code> column; <code>toTable</code> leaves it empty</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L492" target="_blank">ConfigDocsModule.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L609" target="_blank">ConfigDocsModule.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -135,13 +135,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a table with this row only.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a table with this row only.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L500" target="_blank">ConfigDocsModule.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/core/shared/src/main/scala/zio/config/ConfigDocsModule.scala#L620" target="_blank">ConfigDocsModule.scala</a>
               </dd>
              </dl>
             </div>
@@ -186,7 +191,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/Product.scala#L68" target="_blank">Product.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/Product.scala#L68" target="_blank">Product.scala</a>
               </dd>
              </dl>
             </div>
@@ -227,7 +232,7 @@ node6 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/library/src/scala/Product.scala#L40" target="_blank">Product.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/library/src/scala/Product.scala#L40" target="_blank">Product.scala</a>
               </dd>
              </dl>
             </div>

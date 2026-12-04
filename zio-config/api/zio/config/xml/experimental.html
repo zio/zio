@@ -44,13 +44,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds an XML constructor to the <code>ConfigProvider</code> companion after <code>import zio.config.xml.experimental._</code>. The constructor is named <code>fromYamlString</code>, but it parses XML: it is the same as <code>XmlConfigProvider.fromXmlString</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds an XML constructor to the <code>ConfigProvider</code> companion after <code>import zio.config.xml.experimental._</code>. The constructor is named <code>fromYamlString</code>, but it parses XML: it is the same as <code>XmlConfigProvider.fromXmlString</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/package.scala#L6" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/package.scala#L11" target="_blank">package.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -87,13 +92,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The character-level parsers that <a href="experimental/XmlParser$">XmlParser</a> is built from. Its members are internal to zio-config.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The character-level parsers that <a href="experimental/XmlParser$">XmlParser</a> is built from. Its members are internal to zio-config.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/Parsers.scala#L7" target="_blank">Parsers.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/Parsers.scala#L10" target="_blank">Parsers.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -139,13 +149,26 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>ConfigProvider</code> from XML. It is experimental and reads a subset of XML with its own parser.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>ConfigProvider</code> from XML. It is experimental and reads a subset of XML with its own parser.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-config/read-from-various-sources/">Config Providers</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/XmlConfigProvider.scala#L6" target="_blank">XmlConfigProvider.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/XmlConfigProvider.scala#L12" target="_blank">XmlConfigProvider.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -191,8 +214,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The two kinds of <a href="experimental/XmlObject">XmlObject</a> node, and the <code>XmlObject.Attribute</code> type.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The two kinds of <a href="experimental/XmlObject">XmlObject</a> node, and the <code>XmlObject.Attribute</code> type.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -201,7 +229,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/XmlObject.scala#L39" target="_blank">XmlObject.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/XmlObject.scala#L52" target="_blank">XmlObject.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -253,8 +281,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A node of a parsed XML document, as the experimental XML parser produces it: an element (<code>XmlObject.TagElement</code>) or the text inside one (<code>XmlObject.Text</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A node of a parsed XML document, as the experimental XML parser produces it: an element (<code>XmlObject.TagElement</code>) or the text inside one (<code>XmlObject.Text</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -263,7 +296,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/XmlObject.scala#L7" target="_blank">XmlObject.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/XmlObject.scala#L11" target="_blank">XmlObject.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -312,13 +345,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The parser behind <code>XmlConfigProvider.fromXmlString</code>, which turns an XML string into an <a href="experimental/XmlObject">XmlObject</a>. Its members are internal to zio-config.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The parser behind <code>XmlConfigProvider.fromXmlString</code>, which turns an XML string into an <a href="experimental/XmlObject">XmlObject</a>. Its members are internal to zio-config.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/XmlParser.scala#L8" target="_blank">XmlParser.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/XmlParser.scala#L12" target="_blank">XmlParser.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -379,13 +417,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Adds an XML constructor to the <code>ConfigProvider</code> companion after <code>import zio.config.xml.experimental._</code>. The constructor is named <code>fromYamlString</code>, but it parses XML: it is the same as <code>XmlConfigProvider.fromXmlString</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Adds an XML constructor to the <code>ConfigProvider</code> companion after <code>import zio.config.xml.experimental._</code>. The constructor is named <code>fromYamlString</code>, but it parses XML: it is the same as <code>XmlConfigProvider.fromXmlString</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/xml/shared/src/main/scala/zio/config/xml/experimental/package.scala#L6" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/xml/shared/src/main/scala/zio/config/xml/experimental/package.scala#L11" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>

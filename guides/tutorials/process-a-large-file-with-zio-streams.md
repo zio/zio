@@ -191,6 +191,8 @@ def enriched(path: Path, bad: Ref[Long]): ZStream[Any, Throwable, EnrichedOrder]
   orders(path, bad).mapZIOPar(8)(enrich)
 ```
 
+In the full program in `zio-examples/streams-large-file/`, the parallel, batching and writing steps are written as one pipeline inside `run`; here they are split into small functions that behave the same.
+
 `mapZIOPar(8)` starts up to eight calls at once. It never starts a ninth until one finishes, so the other system sees at most eight requests at a time. The results come out in the same order as the input.
 
 `mapZIOParUnordered(8)` also runs eight at a time, but it emits each result as soon as it is ready. Orders with a short delay can overtake orders with a long delay. Here are the first twelve ids from each:

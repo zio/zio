@@ -144,7 +144,9 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
 
 `State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a tuple of the originals' states — `(self.State, that.State)` for `&&` and `***`, `(self.State, that.State, Boolean)` for `andThen` — and its shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
 
-Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (or not, for `ZIO#schedule`), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
+Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (`ZIO#schedule` calls `step` first), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
+
+Every caller runs this one loop: `ZIO#repeat` and `ZIO#retry` enter it by running the effect, `ZIO#schedule` by asking the schedule.
 
 ## Usage
 
@@ -156,7 +158,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@5653cfdb
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@17928bb5
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -169,12 +171,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(schedule.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19021/0x000074c5a5ff1088@3573775f
+//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
 //     ),
-//     successK = zio.ZIO$$$Lambda$19807/0x000074c5a6de4578@36548afb
+//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@721db42c
 //   ),
-//   successK = zio.ZIO$$$Lambda$19025/0x000074c5a5ff3300@4065f0df,
-//   failureK = zio.ZIO$$Lambda$20632/0x000074c5a6f52af0@2a7a54c
+//   successK = zio.ZIO$$$Lambda$18982/0x0000749f2ad99fa0@319bb05e,
+//   failureK = zio.ZIO$$Lambda$20584/0x0000749f29d88580@6448e97a
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -186,11 +188,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(schedule.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19021/0x000074c5a5ff1088@3573775f
+//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
 //     ),
-//     successK = zio.ZIO$$$Lambda$19807/0x000074c5a6de4578@45b94c71
+//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@3f58f2e1
 //   ),
-//   successK = zio.ZIO$$Lambda$21040/0x000074c5a70902c0@70d374
+//   successK = zio.ZIO$$Lambda$20992/0x0000749f29fc6000@7377638
 // )
 ```
 
@@ -1964,6 +1966,8 @@ def customRetryLoop[R, E, A](
 | `schedule(s)`           | `Schedule[R1, Any, B]`   | `In = Any`: the effect's own output is ignored                                     |
 
 Both `ZIO#repeat` and `ZIO#retry` run the effect *first*, then consult the schedule. "Once" means one *additional* execution after the first.
+
+`ZIO#repeat` and `ZIO#retry` run the effect before the first `step`; `ZIO#schedule` asks the schedule first.
 
 ### Repeating Effects — `ZIO#repeat`
 

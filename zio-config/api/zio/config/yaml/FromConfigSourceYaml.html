@@ -11,13 +11,23 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Adds the YAML constructors of <a href="YamlConfigProvider$">YamlConfigProvider</a> to the <code>ConfigProvider</code> companion, so that <code>import zio.config.yaml._</code> makes <code>ConfigProvider.fromYamlString</code>, <code>ConfigProvider.fromYamlFile</code> and the others available. It also adds <code>fromYamlRepr</code>, which takes YAML that is already parsed.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-config/read-from-various-sources/">Config Providers</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L9" target="_blank">package.scala</a>
+    <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L18" target="_blank">package.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -92,13 +102,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads and parses a YAML file into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlFile</code>. Throws when the file does not exist or the YAML is malformed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads and parses a YAML file into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlFile</code>. Throws when the file does not exist or the YAML is malformed.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L10" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L28" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -120,13 +142,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>ConfigProvider.fromYamlFile</code>, but suspended in a <code>Task</code>: a missing file or malformed YAML fails the task instead of throwing.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>ConfigProvider.fromYamlFile</code>, but suspended in a <code>Task</code>: a missing file or malformed YAML fails the task instead of throwing.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L34" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L129" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -148,13 +182,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads and parses the YAML file at <code>path</code> into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlPath</code>. Throws when the file does not exist or the YAML is malformed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads and parses the YAML file at <code>path</code> into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlPath</code>. Throws when the file does not exist or the YAML is malformed.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L13" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L39" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -176,13 +222,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>ConfigProvider.fromYamlPath</code>, but suspended in a <code>Task</code>: a missing file or malformed YAML fails the task instead of throwing.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>ConfigProvider.fromYamlPath</code>, but suspended in a <code>Task</code>: a missing file or malformed YAML fails the task instead of throwing.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L37" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L140" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -204,13 +262,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Reads YAML from <code>reader</code> to the end and parses it into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlReader</code>. It does not close the reader.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Reads YAML from <code>reader</code> to the end and parses it into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlReader</code>. It does not close the reader.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L16" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L50" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -232,13 +302,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>ConfigProvider.fromYamlReader</code>, but suspended in a <code>Task</code>: malformed YAML fails the task instead of throwing. It does not close the reader.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>ConfigProvider.fromYamlReader</code>, but suspended in a <code>Task</code>: malformed YAML fails the task instead of throwing. It does not close the reader.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L40" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L151" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -260,13 +342,47 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds a <code>ConfigProvider</code> from YAML that another parser has already read. <code>loadYaml</code> turns <code>repr</code> into the values snakeyaml-engine produces: a <code>java.util.Map</code>, a <code>java.lang.Iterable</code>, a <code>String</code>, a boxed <code>Integer</code>, <code>Long</code>, <code>Float</code>, <code>Double</code> or <code>Boolean</code>, or <code>null</code>. Any other value makes it throw a <code>java.lang.RuntimeException</code> whose message starts with <code>Invalid yaml.</code>. A map key that is not a <code>String</code> makes every load from the provider die with a <code>java.lang.ClassCastException</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds a <code>ConfigProvider</code> from YAML that another parser has already read. <code>loadYaml</code> turns <code>repr</code> into the values snakeyaml-engine produces: a <code>java.util.Map</code>, a <code>java.lang.Iterable</code>, a <code>String</code>, a boxed <code>Integer</code>, <code>Long</code>, <code>Float</code>, <code>Double</code> or <code>Boolean</code>, or <code>null</code>. Any other value makes it throw a <code>java.lang.RuntimeException</code> whose message starts with <code>Invalid yaml.</code>. A map key that is not a <code>String</code> makes every load from the provider die with a <code>java.lang.ClassCastException</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.config.yaml._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val parsed: java.util.Map[String, AnyRef] = new java.util.HashMap[String, AnyRef]()
+</span><span line-number="6" class=""><span class="tooltip-container"></span>parsed.put("port", Integer.valueOf(8443))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val port: IO[Config.Error, Int] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ConfigProvider.fromYamlRepr(parsed)(identity).load(Config.int("port"))
+</span><span line-number="10" class=""><span class="tooltip-container"></span>// succeeds with 8443
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+              <dt class="body-small">loadYaml</dt>
+              <dd class="body-medium">
+               <p>turns <code>repr</code> into Java maps, lists and scalar values</p>
+              </dd>
+              <dt class="body-small">repr</dt>
+              <dd class="body-medium">
+               <p>the already parsed input</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L28" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L115" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -288,13 +404,43 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Parses a YAML string into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlString</code>. Throws when the YAML is malformed or holds more than one document, or when a <code>${NAME:?message}</code> variable is not set.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Parses a YAML string into a <code>ConfigProvider</code>; the same as <code>YamlConfigProvider.fromYamlString</code>. Throws when the YAML is malformed or holds more than one document, or when a <code>${NAME:?message}</code> variable is not set.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.config._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.config.yaml._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val replicas: IO[Config.Error, List[String]] =
+</span><span line-number="6" class=""><span class="tooltip-container"></span> ConfigProvider
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   .fromYamlString(
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     """|replicas:
+</span><span line-number="9" class=""><span class="tooltip-container"></span>        |  - eu-west-1
+</span><span line-number="10" class=""><span class="tooltip-container"></span>        |  - eu-central-1
+</span><span line-number="11" class=""><span class="tooltip-container"></span>        |""".stripMargin
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   )
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .load(Config.listOf("replicas", Config.string))
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// succeeds with List(eu-west-1, eu-central-1)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L22" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L81" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
@@ -316,13 +462,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Same as <code>ConfigProvider.fromYamlString</code>, but suspended in a <code>Task</code>: malformed YAML, or a <code>${NAME:?message}</code> variable that is not set, fails the task instead of throwing.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Same as <code>ConfigProvider.fromYamlString</code>, but suspended in a <code>Task</code>: malformed YAML, or a <code>${NAME:?message}</code> variable that is not set, fails the task instead of throwing.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">enableCommaSeparatedValueAsList</dt>
+              <dd class="body-medium">
+               <p>when <code>true</code>, a string value that is read as a list is split on commas, so <code>hosts: a,b</code> reads as <code>List(a, b)</code> with <code>Config.listOf</code>; <code>false</code> by default, where it reads as the one-element list <code>List(a,b)</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-config/blob/v4.1.2/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L46" target="_blank">package.scala</a>
+               <a href="https://github.com/zio/zio-config/blob/v4.1.3/yaml/shared/src/main/scala/zio/config/yaml/package.scala#L165" target="_blank">package.scala</a>
               </dd>
              </dl>
             </div>
