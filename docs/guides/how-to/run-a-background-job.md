@@ -61,7 +61,7 @@ val live: ZLayer[Any, Nothing, PriceCache] =
   }
 ```
 
-(The complete file is below. This sketch leaves out the helper values.)
+(The complete file is below. This sketch leaves out the helper values, and the two `Console.printLine` calls that print the shutdown messages in the output.)
 
 There are four things to notice:
 
@@ -140,7 +140,7 @@ See [Fiber](../../reference/fiber/fiber.md#lifetime-of-child-fibers) for the ful
 
 ## What Happens When a Run Fails
 
-If one run of the job fails, `repeat` and `schedule` stop, and the fiber ends with that failure. Nothing else is told. By default ZIO writes this event at the `Debug` level, which the default loggers leave out, so the cache just stops updating while the application keeps serving old data.
+If one run of the job fails, `repeat` and `schedule` stop, and the fiber ends with that failure. Nothing reports it. ZIO does log the failure, but at the `Debug` level, and the default loggers leave that level out. The cache then stops updating, and the application keeps serving old data.
 
 The program below uses a refresh that fails on its third run. It starts the job three ways and looks at it after 200 milliseconds:
 
