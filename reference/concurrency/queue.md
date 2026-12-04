@@ -26,6 +26,8 @@ There are several strategies to process new values when the queue is full:
 - A `dropping` queue will drop new items when the queue is full
 - A `sliding` queue will drop old items when the queue is full
 
+Only a full queue tells the three strategies apart: a bounded queue makes the offering fiber wait, while a dropping or a sliding queue answers at once and loses a value.
+
 To create a back-pressured bounded queue:
 ```scala
 val boundedQueue: UIO[Queue[Int]] = Queue.bounded[Int](100)

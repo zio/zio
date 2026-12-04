@@ -2969,6 +2969,8 @@ There are several strategies to process new values when the queue is full:
 - A `dropping` queue will drop new items when the queue is full
 - A `sliding` queue will drop old items when the queue is full
 
+Only a full queue tells the three strategies apart: a bounded queue makes the offering fiber wait, while a dropping or a sliding queue answers at once and loses a value.
+
 To create a back-pressured bounded queue:
 ```scala
 val boundedQueue: UIO[Queue[Int]] = Queue.bounded[Int](100)
@@ -3193,12 +3195,12 @@ Let's create some `Ref`s from immutable values:
 val makeCounter = Ref.make(0)
 // makeCounter: UIO[Ref[Int]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20662/0x0000749f2a204e78@aee4a04
+//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@4ba882a9
 // )
 val makeString  = Ref.make("initial")
 // makeString: UIO[Ref[String]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20662/0x0000749f2a204e78@395a4159
+//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@797b043b
 // )
 
 sealed trait State
@@ -3209,7 +3211,7 @@ case object Closed  extends State
 val makeState = Ref.make[State](Active)
 // makeState: UIO[Ref[State]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20662/0x0000749f2a204e78@6d62b83b
+//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@1e7dde5b
 // )
 ```
 
@@ -3228,7 +3230,7 @@ val init = collection.mutable.Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20662/0x0000749f2a204e78@708b4361
+//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@357f865c
 // )
 ```
 
@@ -3240,7 +3242,7 @@ val init = Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20662/0x0000749f2a204e78@6ba55aa8
+//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@49b65df
 // )
 ```
 
@@ -9347,13 +9349,7 @@ object Flour {
 
 The `Cake` service has the following dependency graph:
 
-```
-          Cake
-          /   \
-   Chocolate   Flour
-       |         |
-     Spoon     Spoon
-```
+`Chocolate.live` and `Flour.live` both need `Spoon.live`, and `provide` builds it once and shares it, even though the [debug tree](#zlayer-debugging) lists it under each of them.
 
 Now we can write an application that uses the `Cake` service as below:
 
@@ -13394,54 +13390,23 @@ The error management area is organized into the following topics, each covering 
 
 ### How They Work Together
 
-The three core types interact through a single data flow: constructors create `Cause` leaf nodes, composition combines them into a `Cause` graph, the fiber runtime records the graph in an `Exit` value, and recovery operators intercept the graph at different granularities. Here is the step-by-step workflow:
+The three core types interact through a single data flow: constructors create `Cause` leaf nodes, composition combines them into a `Cause` graph, recovery operators can intercept the graph at different granularities while the fiber is still running, and the fiber runtime records whatever no operator recovered from in an `Exit` value. Here is the step-by-step workflow:
 
 1. `ZIO.fail(e)` produces a `Cause.Fail(e, trace)` node; `ZIO.die(t)` produces `Cause.Die(t, trace)`; `ZIO.interrupt` produces `Cause.Interrupt(fiberId, trace)`.
 2. When two sequential effects both fail, their causes are joined with `++`, producing `Cause.Then(left, right)` — a node that preserves temporal ordering.
 3. When two parallel effects both fail, their causes are joined with `&&`, producing `Cause.Both(left, right)` — a node that records concurrent failures without imposing an order.
-4. When a fiber finishes, the runtime wraps the outcome in an `Exit`: either `Exit.Success(value)` for a successful result or `Exit.Failure(cause)` carrying the full `Cause[E]` graph.
+4. When a fiber finishes, the runtime wraps the outcome in an `Exit`: either `Exit.Success(value)` for a successful result or `Exit.Failure(cause)` carrying the full `Cause[E]` graph. A fiber ends with `Exit.Failure` only when no recovery operator on its stack recovered from the cause first.
 5. Recovery operators such as `ZIO#catchAll` and `ZIO#catchSome` work on the typed `E` channel: they run when the cause contains a `Cause.Fail` node. The handler receives the first failure, and any `Cause.Die` or `Cause.Interrupt` nodes in the same cause are discarded. A cause with no `Cause.Fail` node passes through unchanged.
 6. `sandbox` promotes the full `Cause[E]` into the typed error channel, producing `ZIO[R, Cause[E], A]`, so any `catch*` operator can then pattern-match against `Cause.Die`, `Cause.Interrupt`, `Cause.Then`, or `Cause.Both`.
 7. `ZIO#unsandbox` (or the companion-object form `ZIO.unsandbox(v)`) reverts the sandbox, moving `Cause[E]` back out of the typed channel and restoring the effect's original `E` type.
 
-The diagram below maps this data flow from construction through composition, fiber exit, and recovery:
+The first diagram below shows how a `Cause` is built, steps 1 to 3:
 
-```
-  ┌────────────┐   ┌────────────┐   ┌────────────────┐
-  │  ZIO.fail  │   │  ZIO.die   │   │ ZIO.interrupt  │
-  └─────┬──────┘   └─────┬──────┘   └───────┬────────┘
-        │                │                  │
-        ▼                ▼                  ▼
-  ┌────────────┐   ┌────────────┐   ┌────────────────┐
-  │ Cause.Fail │   │ Cause.Die  │   │Cause.Interrupt │
-  └─────┬──────┘   └─────┬──────┘   └───────┬────────┘
-        │ (++)           │ (&&)             │
-        └────────────────┘                  │
-                 │        ┌─────────────────┘
-                 ▼        ▼
-         ┌──────────────────────────────┐
-         │  Cause.Then  /  Cause.Both   │
-         │  (sequential/parallel graph) │
-         └──────────────┬───────────────┘
-                        │
-         ┌──────────────┴───────────────┐
-         ▼                              ▼
-  ┌─────────────────────┐  ┌─────────────────────┐
-  │ Exit.Failure(cause) │  │  Exit.Success(value) │
-  └──────────┬──────────┘  └──────────────────────┘
-             │
-             ▼
-  ┌──────────────────────────────────────────────────┐
-  │  catchAll      (typed E only)                    │
-  │  catchAllCause (full Cause[E] graph)             │
-  │  sandbox       → promotes Cause[E] to E channel  │
-  └──────────────────────────────────────────────────┘
-             │
-             ▼
-  ┌──────────────────────────────────────────────────┐
-  │       recovered ZIO[R, E2, A]  effect            │
-  └──────────────────────────────────────────────────┘
-```
+Each constructor creates one leaf node, and `++` and `&&` join any two causes into a larger tree.
+
+The second diagram shows where that cause goes while the fiber runs, steps 4 and 5, up to the `Exit` value the fiber ends with:
+
+A handler on the fiber's stack can recover from a `Cause[E]` while the fiber is still running; only a cause that no handler takes ends the fiber as `Exit.Failure`.
 
 `foldCauseZIO` is the primitive from which all `catch*` and `fold*` operators are derived — every recovery method in ZIO is ultimately expressed in terms of it.
 
@@ -15284,6 +15249,21 @@ When a ZIO effect fails, we have several strategies for bringing it back to a su
 4. **[Retrying](retrying.md)** re-runs a failing effect according to a `Schedule` policy, with configurable delays, attempt limits, and fallback strategies.
 5. **[Timing Out](timing-out.md)** bounds effect execution time with timeout combinators that safely interrupt the effect and optionally convert the result to a typed failure.
 6. **[Sandboxing](sandboxing.md)** exposes the full `Cause` graph — including defects and interruptions — using `sandbox`, `unsandbox`, and `sandboxWith`, so any recovery operator can reach them.
+
+### Which Operator Runs for Which Cause
+
+A failed effect ends with a `Cause`, which can hold typed failures (`ZIO.fail`), defects (`ZIO.die`, or an exception thrown inside `ZIO.succeed`) and interruptions. Each recovery operator looks at that cause to decide whether its handler runs:
+
+Each cell says whether the operator's handler runs for a cause of that kind.
+
+Read the grid one row at a time. "runs" means the handler, fallback or retry runs; "no" means the operator passes the cause on and the effect still fails. The rows differ because each operator asks a different question about the cause:
+
+- `catchAll`, `catchSome`, `either`, `foldZIO` and `retry` ask whether the cause holds a typed failure. If it does, the handler gets the first failure, and the rest of the cause is dropped, defects included. If it does not, the cause passes through.
+- `orElse`, `orElseFail`, `orElseSucceed` and `orElseEither` ask whether the cause holds a defect. If it does not, the fallback runs, so it also replaces an interruption the effect raised itself. If it does, the effect fails with only the defects.
+- `catchAllDefect` and `catchSomeDefect` also ask about defects, the other way round: the handler gets the first defect, and any typed failures are dropped. With no defect the handler does not run, and a cause with typed failures is cut down to its first failure.
+- `catchAllCause` and `foldCauseZIO` ask nothing: their handler gets the whole cause, whatever it holds.
+
+The interruption column covers an interruption the effect raises itself, with `ZIO.interrupt`. When another fiber interrupts this one while it is interruptible, no recovery handler runs, not even `catchAllCause`: the fiber skips every handler on its way out, and only finalizers such as `onInterrupt`, `ensuring` and `onExit` run.
 
 ---
 
@@ -18707,25 +18687,25 @@ import zio._
 // 1. Build a minimal logger from a pure function
 val msgLogger: ZLogger[String, Unit] =
   ZLogger.simple[String, Unit](msg => println(s"LOG: $msg"))
-// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@7c29e731
+// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@655cb336
 
 // 2. Adapt it to accept integers as messages
 val intLogger: ZLogger[Int, Unit] =
   msgLogger.contramap[Int](_.toString)
-// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@6202e625
+// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@2d1b765
 
 // 3. Filter so only Warning and above produce output
 val warnLogger: ZLogger[String, Option[Unit]] =
   msgLogger.filterLogLevel(_ >= LogLevel.Warning)
-// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@576b7669
+// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@29fc58c3
 
 // 4. Test the formatted output of ZLogger.default without a running fiber
 val sampleLine: String = ZLogger.default.test("something happened")
-// sampleLine: String = "timestamp=2026-12-04T16:27:26.479747073Z level=INFO thread=#zio-fiber- message=\"something happened\""
+// sampleLine: String = "timestamp=2026-12-04T18:37:59.976297048Z level=INFO thread=#zio-fiber- message=\"something happened\""
 
 // 5. Fan both loggers together; Zippable[String, Unit].Out = String
 val combined: ZLogger[String, String] = ZLogger.default ++ msgLogger
-// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@7748511a
+// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@228cb435
 ```
 
 ### Construction / Creating Instances
@@ -21213,7 +21193,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$19770/0x0000749f2af58c80@2a0e4861
+//     f = zio.ZIO$$$Lambda$19901/0x00007b966affdc80@5dde1318
 //   ),
 //   successK = <function1>
 // )
@@ -22176,7 +22156,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@17928bb5
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@72b831ff
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -22189,12 +22169,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(schedule.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
+//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
 //     ),
-//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@721db42c
+//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@4ced4d6a
 //   ),
-//   successK = zio.ZIO$$$Lambda$18982/0x0000749f2ad99fa0@319bb05e,
-//   failureK = zio.ZIO$$Lambda$20584/0x0000749f29d88580@6448e97a
+//   successK = zio.ZIO$$$Lambda$19057/0x00007b966ae28c08@fcfb77,
+//   failureK = zio.ZIO$$Lambda$20715/0x00007b966b1b7a58@10226784
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -22206,11 +22186,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(schedule.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
+//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
 //     ),
-//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@3f58f2e1
+//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@593f1bf3
 //   ),
-//   successK = zio.ZIO$$Lambda$20992/0x0000749f29fc6000@7377638
+//   successK = zio.ZIO$$Lambda$21123/0x00007b966a25c000@5f41568
 // )
 ```
 
@@ -26974,6 +26954,8 @@ Let's go back to the `FiberRef`s analog called `ThreadLocal` and see how it work
 
 `FiberRef`s improve on that model quite dramatically. Basically, whenever a child's fiber is created from its parent, the `FiberRef` value of parent fiber propagated to its child fiber.
 
+A forked child starts with a copy of the parent's `FiberRef` value and changes only its own copy, until `child.join` merges the child's value back into the parent.
+
 #### Copy-on-Fork 
 
 `FiberRef[A]` has *copy-on-fork* semantics for `ZIO#fork`. This essentially means that a child `Fiber` starts with `FiberRef` values of its parent. When the child sets a new value of `FiberRef`, the change is visible only to the child itself. The parent fiber still has its own value.
@@ -27000,7 +26982,7 @@ ZIO does not only support to propagate `FiberRef` values from parents to childs,
 
 #### join
 
-If we `join` a fiber then the value of its `FiberRef` is merged back into the parent fiber. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
+If we `join` a fiber that succeeded, the value of its `FiberRef` is merged back into the parent fiber; if the fiber failed or was interrupted, `join` fails and nothing is merged. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
 
 ```scala
 import zio._
@@ -27786,7 +27768,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@10850140
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@1b0ee930
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -27814,9 +27796,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@489d695d
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@178a2ad7
 // )
 ```
 
@@ -27865,7 +27847,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@706d6c37
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@4a9423f0
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -27895,9 +27877,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@6d10daae
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@5f9a7976
 // )
 ```
 
@@ -27928,7 +27910,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@3f045057
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@4c0ba151
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -27943,9 +27925,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@6b1080f3
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@8d1a041
 // )
 ```
 
@@ -27989,7 +27971,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@c6f00e3
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@294a52df
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28006,9 +27988,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@3424ae31
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@791d9cd5
 // )
 ```
 
@@ -28040,7 +28022,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@3518f303
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@7b3f8400
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -28057,9 +28039,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@3914ae31
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2a60736a
 // )
 ```
 
@@ -28091,7 +28073,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@2b492b2d
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@63c0d142
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -28122,9 +28104,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@39604ae1
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@22c9479d
 // )
 ```
 
@@ -28157,7 +28139,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@416cb97c
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@5680ad8f
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28173,9 +28155,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@3b6991d7
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@79595c79
 // )
 ```
 
@@ -28206,7 +28188,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@37999ac7
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@71734dbb
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -28233,9 +28215,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@6090aa45
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2c06aa2f
 // )
 ```
 
@@ -28255,7 +28237,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@42af4eb8
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@269ed6a0
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28278,9 +28260,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@54a0fc0
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2be51198
 // )
 ```
 
@@ -28296,7 +28278,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@216071de
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@6ee0c1ab
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -28318,9 +28300,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@608d6935
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@5aca067b
 // )
 ```
 
@@ -28336,7 +28318,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@53a64ce9
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@4b5af4ee
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -28356,9 +28338,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@541d7437
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@56e4a84b
 // )
 ```
 
@@ -28376,7 +28358,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@3db057ca
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@70c73459
 
 val example = {
   val scoped = ZIO.scoped {
@@ -28398,9 +28380,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//       eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //     ),
-//     successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@2889e928
+//     successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@7ca2bea8
 //   ),
 //   successK = <function1>
 // )
@@ -33487,14 +33469,14 @@ We can create a stream from a `Chunk`:
 
 ```scala
 val s1 = ZStream.fromChunk(Chunk(1, 2, 3))
-// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@19517f6c
+// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@46394490
 ```
 
 Or from multiple `Chunks`:
 
 ```scala
 val s2 = ZStream.fromChunks(Chunk(1, 2, 3), Chunk(4, 5, 6))
-// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@51a4871c
+// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@229e9936
 ```
 
 ### From ZIO
@@ -42928,9 +42910,9 @@ test("Use setSeed to generate stable values") {
 //           trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
 //           first = Stateful(
 //             trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
-//             onState = zio.ZIO$$$Lambda$20277/0x0000749f2b03d518@2b3a20c4
+//             onState = zio.ZIO$$$Lambda$20408/0x00007b966b0e5518@b108f81
 //           ),
-//           successK = zio.test.package$ZTest$$$Lambda$20285/0x0000749f2b042b18@6e38abc7
+//           successK = zio.test.package$ZTest$$$Lambda$20416/0x00007b966b0eab18@4e120087
 //         ),
 //         annotations = Map(zio.test.TestAnnotation@b4aaf9ee -> List(SourceLocation(random.md,17)))
 //       )
@@ -45304,6 +45286,384 @@ Here is a summary of what you now understand:
 
 ---
 
+## Run a Background Job for the Lifetime of the Application
+
+Many services need work that runs on its own while the application serves requests: refreshing a cache, sending a heartbeat, flushing a buffer. In this guide we start a periodic job when the application starts and have it stop cleanly when the application shuts down. The recipe has three parts: repeat the job with a `Schedule`, start it with `ZIO#forkScoped`, and do both inside a `ZLayer.scoped`, so that the job lives exactly as long as the layer.
+
+### The Problem
+
+A first attempt is often a loop that sleeps and calls itself, started on a fiber (a lightweight thread) that nobody owns:
+
+```scala
+import zio._
+
+def refreshCache: UIO[Unit] = ZIO.unit
+
+// Runs forever, and nothing can stop it.
+def loop: UIO[Nothing] = refreshCache *> ZIO.sleep(5.minutes) *> loop
+
+val startJob: UIO[Fiber.Runtime[Nothing, Nothing]] = loop.forkDaemon
+```
+
+`forkDaemon` attaches the fiber to the global scope, so it keeps running until the process exits. At shutdown, the resources the job uses, such as a database connection pool, are released while the job may still be using them. The job also never reports that it has stopped, and a test that builds the application twice ends up with two jobs.
+
+The rest of this guide replaces the loop with a `Schedule`, and the `forkDaemon` with a start that is tied to the lifetime of a layer.
+
+### Prerequisites
+
+Add ZIO to your build:
+
+```scala
+// ZIO core: ZLayer.scoped, forkScoped, repeat and Schedule
+libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+```
+
+We assume you know what a fiber and a `ZLayer` are. If you want a refresher on schedules, read [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md). Every program below uses short intervals so that a run takes under a second.
+
+### The Recipe
+
+We build a `PriceCache` service. Other code reads prices from it, and a background job keeps the prices fresh. The service is a layer, and the job starts when the layer is built:
+
+```scala
+val live: ZLayer[Any, Nothing, PriceCache] =
+  ZLayer.scoped {
+    for {
+      // ... create the Refs that hold the version and the prices ...
+      _ <- refresh
+      _ <- refresh
+             .schedule(Schedule.spaced(100.millis))
+             .forkScoped
+    } yield PriceCacheLive(prices)
+  }
+```
+
+(The complete file is below. This sketch leaves out the helper values, and the two `Console.printLine` calls that print the shutdown messages in the output.)
+
+There are four things to notice:
+
+1. `ZLayer.scoped` builds a layer from an effect that needs a `Scope`. The scope closes when the layer is released, which for a layer you pass to `provide` happens when the effect ends.
+2. `ZIO#forkScoped` starts the job on a new fiber and registers that fiber in the layer's scope. When the scope closes, ZIO interrupts the fiber.
+3. `refresh.schedule(Schedule.spaced(100.millis))` waits 100 milliseconds, runs `refresh`, waits again, and so on, until the fiber is interrupted. `Schedule.spaced` counts the wait from the end of the previous run, so a slow run never overlaps the next one.
+4. The `refresh` before the job fills the cache once, before the layer is ready. A reader of the cache never sees it empty, and if the first load fails, the layer fails to build instead of serving nothing.
+
+:::note
+`ZIO#repeat` and `ZIO#schedule` both run an effect many times. `repeat` runs the effect once and then waits according to the schedule. `schedule` waits first. Use `repeat` when the first run should happen right away, and `schedule` when the first run should wait for the first interval, as it does here after the explicit first `refresh`.
+:::
+
+The program below defines the service and the layer, reads the cache four times while the job runs, and then ends the application:
+
+<details>
+<summary>RefresherExample.scala</summary>
+
+```scala title="zio-examples/background-job/src/main/scala/backgroundjob/RefresherExample.scala" showLineNumbers
+package backgroundjob
+
+import zio._
+
+/**
+ * A price cache that a background job keeps fresh. The job starts when the
+ * layer is built and stops when the layer's scope closes.
+ */
+trait PriceCache {
+  def price(item: String): UIO[Option[Double]]
+}
+
+final case class PriceCacheLive(prices: Ref[Map[String, Double]]) extends PriceCache {
+  def price(item: String): UIO[Option[Double]] = prices.get.map(_.get(item))
+}
+
+object PriceCache {
+
+  /** Stands in for a call to a remote service. */
+  private def fetchPrices(version: Int): UIO[Map[String, Double]] =
+    ZIO.succeed(Map("apple" -> (1.0 + version / 10.0), "pear" -> (2.0 + version / 10.0)))
+
+  val live: ZLayer[Any, Nothing, PriceCache] =
+    ZLayer.scoped {
+      for {
+        version <- Ref.make(0)
+        prices  <- Ref.make(Map.empty[String, Double])
+        refresh = for {
+                    v   <- version.updateAndGet(_ + 1)
+                    map <- fetchPrices(v)
+                    _   <- prices.set(map)
+                    _   <- Console.printLine(s"job: refreshed prices (version $v)").orDie
+                  } yield ()
+        // Fill the cache once before the layer is ready, then keep it fresh.
+        _ <- refresh
+        _ <- refresh
+               .schedule(Schedule.spaced(100.millis))
+               .onInterrupt(Console.printLine("job: interrupted").orDie)
+               .forkScoped
+        _ <- ZIO.addFinalizer(Console.printLine("layer: scope closed").orDie)
+      } yield PriceCacheLive(prices)
+    }
+}
+
+object RefresherExample extends ZIOAppDefault {
+
+  val readPrices: ZIO[PriceCache, Nothing, Unit] =
+    for {
+      cache <- ZIO.service[PriceCache]
+      _ <- ZIO.foreachDiscard(1 to 4) { _ =>
+             cache.price("apple").flatMap(p => Console.printLine(s"app: apple costs $p").orDie) *>
+               ZIO.sleep(150.millis)
+           }
+    } yield ()
+
+  val run =
+    readPrices.provide(PriceCache.live) *> Console.printLine("app: finished")
+}
+```
+
+</details>
+
+Output:
+
+```
+job: refreshed prices (version 1)
+app: apple costs Some(1.1)
+job: refreshed prices (version 2)
+app: apple costs Some(1.2)
+job: refreshed prices (version 3)
+app: apple costs Some(1.3)
+job: refreshed prices (version 4)
+job: refreshed prices (version 5)
+app: apple costs Some(1.5)
+job: refreshed prices (version 6)
+layer: scope closed
+job: interrupted
+app: finished
+```
+
+The price the application reads goes from 1.1 to 1.5 because the job kept replacing it. When the application finished, the layer's scope closed. The finalizer ran (`layer: scope closed`), and the job was interrupted (`job: interrupted`) before the program ended. The timing of the `job:` lines can shift by a line between runs.
+
+In a real application that extends `ZIOAppDefault`, you provide the layer to your whole program (`program.provide(PriceCache.live, ...)`). The scope then closes when `run` ends, whether it ends because the work finished, a signal such as Ctrl+C interrupted it, or an error occurred.
+
+### Why forkScoped and Not fork or forkDaemon
+
+ZIO has three ways to start a fiber that are easy to confuse here. They differ in what ends the fiber:
+
+| Method          | The fiber ends when                                    | In a layer                                                  |
+| --------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| `fork`          | The fiber that started it ends                         | Tied to the fiber that built the layer, not to the layer    |
+| `forkDaemon`    | The process exits                                      | Nothing stops it when the layer is released                 |
+| `forkScoped`    | The enclosing `Scope` closes, or the process exits     | Stops when the layer is released                            |
+
+The next program builds the same layer three times, once for each method. It closes the layer's scope, waits, and checks whether the job kept counting:
+
+<details>
+<summary>ForkKindsExample.scala</summary>
+
+```scala title="zio-examples/background-job/src/main/scala/backgroundjob/ForkKindsExample.scala" showLineNumbers
+package backgroundjob
+
+import zio._
+
+/**
+ * Builds the same layer three times, once for each way of starting the job,
+ * closes the layer's scope, and checks whether the job is still running.
+ */
+object ForkKindsExample extends ZIOAppDefault {
+
+  /** A job that counts how many times it has run. */
+  def job(ticks: Ref[Int]): UIO[Long] =
+    ticks.update(_ + 1).repeat(Schedule.spaced(10.millis))
+
+  def layerWith(
+    ticks: Ref[Int],
+    start: UIO[Long] => ZIO[Scope, Nothing, Any]
+  ): ZLayer[Any, Nothing, Unit] =
+    ZLayer.scoped(start(job(ticks)).unit)
+
+  def check(name: String)(start: UIO[Long] => ZIO[Scope, Nothing, Any]): UIO[Unit] =
+    for {
+      ticks  <- Ref.make(0)
+      scope  <- Scope.make
+      _      <- layerWith(ticks, start).build.provideEnvironment(ZEnvironment(scope))
+      _      <- ZIO.sleep(100.millis)
+      _      <- scope.close(Exit.unit)
+      before <- ticks.get
+      _      <- ZIO.sleep(100.millis)
+      after  <- ticks.get
+      status  = if (after > before) "still running after the scope closed" else "stopped when the scope closed"
+      _      <- Console.printLine(f"$name%-12s $status").orDie
+    } yield ()
+
+  val run =
+    check("fork")(_.fork) *>
+      check("forkDaemon")(_.forkDaemon) *>
+      check("forkScoped")(_.forkScoped)
+}
+```
+
+</details>
+
+Output:
+
+```
+fork         still running after the scope closed
+forkDaemon   still running after the scope closed
+forkScoped   stopped when the scope closed
+```
+
+Only `forkScoped` stops the job at the right moment. With `fork`, the job belongs to the fiber that built the layer. In this program that fiber is still alive, so the job runs on after its layer is gone. In a real application the job would use resources that the layer has already released.
+
+See [Fiber](../../reference/fiber/fiber.md#lifetime-of-child-fibers) for the full lifetime rules, and [Scope](../../reference/resource/scope.md) for how scopes close.
+
+### What Happens When a Run Fails
+
+If one run of the job fails, `repeat` and `schedule` stop, and the fiber ends with that failure. Nothing reports it. ZIO does log the failure, but at the `Debug` level, and the default loggers leave that level out. The cache then stops updating, and the application keeps serving old data.
+
+The program below uses a refresh that fails on its third run. It starts the job three ways and looks at it after 200 milliseconds:
+
+<details>
+<summary>FailureExample.scala</summary>
+
+```scala title="zio-examples/background-job/src/main/scala/backgroundjob/FailureExample.scala" showLineNumbers
+package backgroundjob
+
+import zio._
+
+/**
+ * Shows what a failing run does to a background job, and two ways to keep the
+ * job alive.
+ */
+object FailureExample extends ZIOAppDefault {
+
+  /** A refresh that fails on its third run. */
+  def refresh(runs: Ref[Int]): IO[String, Unit] =
+    for {
+      n <- runs.updateAndGet(_ + 1)
+      _ <- ZIO.fail(s"run $n failed").when(n == 3)
+      _ <- Console.printLine(s"  run $n ok").orDie
+    } yield ()
+
+  val every = Schedule.spaced(20.millis)
+
+  def demo(title: String)(job: Ref[Int] => ZIO[Any, Any, Any]): UIO[Unit] =
+    for {
+      _     <- Console.printLine(title).orDie
+      runs  <- Ref.make(0)
+      fiber <- job(runs).forkDaemon
+      _     <- ZIO.sleep(200.millis)
+      done  <- fiber.poll
+      n     <- runs.get
+      _     <- Console.printLine(s"  after 200 ms: $n runs, job ${if (done.isEmpty) "alive" else "ended"}").orDie
+      _     <- fiber.interrupt
+    } yield ()
+
+  val run =
+    demo("No handling:")(runs => refresh(runs).repeat(every)) *>
+      demo("Log the failure and carry on:")(runs =>
+        refresh(runs)
+          .catchAll(e => Console.printLine(s"  refresh failed ($e), will try again").orDie)
+          .repeat(every)
+      ) *>
+      demo("Retry the failed run:")(runs =>
+        refresh(runs)
+          .retry(Schedule.spaced(20.millis))
+          .repeat(every)
+      )
+}
+```
+
+</details>
+
+Output:
+
+```
+No handling:
+  run 1 ok
+  run 2 ok
+  after 200 ms: 3 runs, job ended
+Log the failure and carry on:
+  run 1 ok
+  run 2 ok
+  refresh failed (run 3 failed), will try again
+  run 4 ok
+  run 5 ok
+  run 6 ok
+  run 7 ok
+  run 8 ok
+  run 9 ok
+  run 10 ok
+  after 200 ms: 10 runs, job alive
+Retry the failed run:
+  run 1 ok
+  run 2 ok
+  run 4 ok
+  run 5 ok
+  run 6 ok
+  run 7 ok
+  run 8 ok
+  run 9 ok
+  run 10 ok
+  after 200 ms: 10 runs, job alive
+```
+
+Without handling, the job ended after the failed run 3. The two other versions kept going:
+
+- **Handle the failure inside each run.** Put `ZIO#catchAll` (or `ZIO#catchAllCause`, if defects should not stop the job either) on the effect you repeat. Log the problem and return, and the schedule starts the next run on time. This is the best choice for a refresh job, because the next run is a fresh attempt anyway.
+- **Retry the failed run.** `ZIO#retry` with a `Schedule` runs the effect again after a failure. Use a schedule with a growing delay, such as `Schedule.exponential`, when the failure is likely to last a while, such as an unreachable service. In the output above the failed run 3 was tried again, so the next line is run 4.
+
+In both versions the job is still a child of the layer's scope, so it stops at shutdown as before.
+
+:::tip
+To see unhandled failures of background fibers while you develop, raise their log level with the `Runtime.setUnhandledErrorLogLevel` layer:
+
+```scala
+import zio._
+
+object MyApp extends ZIOAppDefault {
+  override val bootstrap: ZLayer[Any, Any, Any] =
+    Runtime.setUnhandledErrorLogLevel(LogLevel.Warning)
+
+  def run = ZIO.unit
+}
+```
+
+A fiber that ends only because it was interrupted logs nothing, so a clean shutdown stays quiet.
+:::
+
+### Letting a Run Finish Before Shutdown
+
+Interruption can arrive in the middle of a run. For a cache refresh that is harmless. For a job that must not stop halfway, such as one that writes a file or sends a batch, mark the run uninterruptible. ZIO then waits for the current run to end before it stops the fiber, and the schedule never starts another one:
+
+```scala
+import zio._
+
+def flushBuffer: UIO[Unit] = ZIO.unit
+
+val job: ZIO[Scope, Nothing, Fiber.Runtime[Nothing, Long]] =
+  flushBuffer.uninterruptible
+    .schedule(Schedule.spaced(1.second))
+    .forkScoped
+```
+
+The wait for a long run delays shutdown by that long, so keep each run short. See [Interruption](../../reference/interruption/index.md) for how uninterruptible regions work.
+
+### Running the Examples
+
+The companion source files for this guide live in the `zio-examples/background-job` directory of the ZIO repository. Clone the repository and run any program with sbt:
+
+```bash
+git clone https://github.com/zio/zio.git
+cd zio/zio-examples/background-job
+sbt "runMain backgroundjob.RefresherExample"
+```
+
+The other programs are `ForkKindsExample` and `FailureExample`. All of them live in the `backgroundjob` package.
+
+### Going Further
+
+- [Fiber](../../reference/fiber/fiber.md) explains the fork variants, including `forkIn` for a scope you manage yourself.
+- [Scope](../../reference/resource/scope.md) covers how scopes are created and closed.
+- [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `fixed`, `exponential` and how to combine them.
+- [Build a Concurrent Job Processor](../tutorials/build-a-concurrent-job-processor.md) stops background workers at shutdown with `ZIO.addFinalizer` and `forkScoped` in a larger program.
+
+---
+
 ## Run Many Effects in Parallel with a Concurrency Limit
 
 You have a list of items, such as 1,000 user ids, and a call to make for each one. You want the calls to run in parallel, but never more than a fixed number at a time. In this guide we pick the right tool for three situations: one batch of items (`ZIO.foreachPar` with `ZIO#withParallelism`), several places in a program that must share one limit (`Semaphore`), and items that arrive as a stream (`ZStream#mapZIOPar`).
@@ -45696,6 +46056,7 @@ The following guides have been written to help you get started with ZIO with min
 ### How-to Guides
 
 1. [Run Many Effects in Parallel with a Concurrency Limit](how-to/run-effects-in-parallel-with-a-limit.md)
+2. [Run a Background Job for the Lifetime of the Application](how-to/run-a-background-job.md)
 
 ### Integration Guides
 
@@ -46699,7 +47060,7 @@ Include ZIO in your Scala.js project by adding the following to your `build.sbt`
 ```
 scalaJSUseMainModuleInitializer := true
 resolvers += Resolver.sonatypeRepo("snapshots")
-libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+211-d287abd3-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+219-ab6a8145-SNAPSHOT"
 ```
 
 ### Example
@@ -49506,6 +49867,7 @@ import zio._
  *   deferred.get        -> promise.await
  *   deferred.complete   -> promise.succeed
  *   (no equivalent)     -> promise.fail
+ *   IOLocal(initial)    -> FiberRef.make(initial)
  *
  * sbt "migrate-cats-effect/runMain migratecatseffect.Step6SharedState"
  */
@@ -49531,11 +49893,23 @@ object Step6SharedState extends ZIOAppDefault {
       _       <- errored.fail("something went wrong")
       result  <- errored.await.either
       _       <- ZIO.succeed(println(s"Promise failed: $result"))
+
+      // FiberRef — replaces IOLocal: fiber-local state, inherited by children at fork time.
+      // FiberRef.make is scoped, so it runs inside ZIO.scoped.
+      _ <- ZIO.scoped {
+             for {
+               requestId <- FiberRef.make("unset")
+               _         <- requestId.set("req-42")
+               child     <- requestId.get.debug("child sees").fork
+               _         <- child.join
+               _         <- requestId.get.debug("parent still sees")
+             } yield ()
+           }
     } yield ()
 }
 ```
 
-Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path:
+Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path, and the `FiberRef` that replaces `IOLocal`:
 
 ```bash
 sbt "migrate-cats-effect/runMain migratecatseffect.Step6SharedState"
@@ -51512,7 +51886,7 @@ Monix's `monix.catnap` module provides concurrent primitives built on cats-effec
 
 | Monix `monix.catnap`                        | ZIO 2.x                           | Notes                                                              |
 | -------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
-| `MVar[F].empty[A]` / `MVar[F].of(a)`        | `Queue.bounded[A](1)`              | Single-slot channel: `offer` blocks when full, `take` blocks when empty |
+| `MVar[F].empty[A]()` / `MVar[F].of(a)`      | `Queue.bounded[A](1)`              | Single-slot channel: `offer` blocks when full, `take` blocks when empty |
 | `ConcurrentQueue[F].bounded[A](n)`           | `Queue.bounded[A](n)`              | Blocks producers when full                                          |
 | `ConcurrentQueue[F].unbounded[A]`            | `Queue.unbounded[A]`               | Never blocks producers                                              |
 | `ConcurrentQueue[F].withConfig(dropping)`    | `Queue.dropping[A](n)`             | Drops newest elements when full                                     |
@@ -51528,7 +51902,7 @@ import monix.catnap.{MVar, ConcurrentQueue}
 
 val program: Task[Unit] = for {
   // MVar — single-slot channel
-  mv <- MVar[Task].empty[Int]
+  mv <- MVar[Task].empty[Int]()
   _  <- mv.put(42)
   n  <- mv.take
 
@@ -52144,6 +52518,7 @@ sbt "migrate-from-monix/runMain migratefrommonix.Step2EffectConstructors"
 package migratefrommonix.monix
 
 import cats.effect.ExitCode
+import java.util.concurrent.atomic.AtomicInteger
 import monix.eval.{Task, TaskApp}
 
 /*
@@ -52170,9 +52545,12 @@ object Step3ErrorHandling extends TaskApp {
       // attempt — materialize failure
       r3 <- failedQuery.attempt
 
-      // onErrorRestart — retry N times
+      // onErrorRestart — retry N times; the counter lives outside the thunk so it survives restarts
+      attempts = new AtomicInteger(0)
       r4 <- Task
-              .eval({ var n = 0; n += 1; if (n < 2) throw new RuntimeException("retry") else "ok" })
+              .eval({
+                val n = attempts.incrementAndGet(); if (n < 3) throw new RuntimeException("retry") else "ok"
+              })
               .onErrorRestart(3)
 
       _ <- Task.eval(println(s"r1=$r1 r2=$r2 r3=$r3 r4=$r4"))
@@ -52543,7 +52921,7 @@ sbt "migrate-from-monix/runMain migratefrommonix.Step6SharedState"
 package migratefrommonix.monix
 
 import cats.effect.{ContextShift, ExitCode}
-import monix.catnap.{ConcurrentQueue, Semaphore}
+import monix.catnap.{ConcurrentQueue, MVar, Semaphore}
 import monix.eval.{Task, TaskApp}
 import monix.execution.Scheduler
 
@@ -52559,11 +52937,11 @@ object Step7ConcurrentDataStructures extends TaskApp {
 
   def run(args: List[String]): Task[ExitCode] =
     for {
-      // ConcurrentQueue(capacity=1) — simulates a single-slot channel (MVar)
-      mv <- ConcurrentQueue[Task].bounded[Int](1)
-      _  <- mv.offer(42)
-      n  <- mv.poll
-      _  <- Task.eval(println(s"ConcurrentQueue(1) value: $n"))
+      // MVar — single-slot channel: put blocks when full, take blocks when empty
+      mv <- MVar[Task].empty[Int]()
+      _  <- mv.put(42)
+      n  <- mv.take
+      _  <- Task.eval(println(s"MVar value: $n"))
 
       // ConcurrentQueue — multi-slot
       q <- ConcurrentQueue[Task].bounded[String](10)
@@ -61135,9 +61513,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20267/0x0000749f2b030fe0@6dbf3b31
+//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
 //   ),
-//   successK = zio.ZIO$$$Lambda$20268/0x0000749f2b031298@cce3460
+//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@775c21a7
 // )
 ```
 
@@ -74573,12 +74951,14 @@ Several how-to guides take the work queue further:
 "dev.zio" %% "zio-aws-amp" % "<version>"
 "dev.zio" %% "zio-aws-amplify" % "<version>"
 "dev.zio" %% "zio-aws-amplifybackend" % "<version>"
+"dev.zio" %% "zio-aws-amplifygen3" % "<version>"
 "dev.zio" %% "zio-aws-amplifyuibuilder" % "<version>"
 "dev.zio" %% "zio-aws-apigateway" % "<version>"
 "dev.zio" %% "zio-aws-apigatewaymanagementapi" % "<version>"
 "dev.zio" %% "zio-aws-apigatewayv2" % "<version>"
 "dev.zio" %% "zio-aws-apiportal" % "<version>"
 "dev.zio" %% "zio-aws-appconfig" % "<version>"
+"dev.zio" %% "zio-aws-appconfigcloudextension" % "<version>"
 "dev.zio" %% "zio-aws-appconfigdata" % "<version>"
 "dev.zio" %% "zio-aws-appfabric" % "<version>"
 "dev.zio" %% "zio-aws-appflow" % "<version>"
@@ -74589,6 +74969,7 @@ Several how-to guides take the work queue further:
 "dev.zio" %% "zio-aws-applicationinsights" % "<version>"
 "dev.zio" %% "zio-aws-applicationsignals" % "<version>"
 "dev.zio" %% "zio-aws-appmesh" % "<version>"
+"dev.zio" %% "zio-aws-appmonetization" % "<version>"
 "dev.zio" %% "zio-aws-apprunner" % "<version>"
 "dev.zio" %% "zio-aws-appstream" % "<version>"
 "dev.zio" %% "zio-aws-appsync" % "<version>"
@@ -74601,6 +74982,7 @@ Several how-to guides take the work queue further:
 "dev.zio" %% "zio-aws-autoscalingplans" % "<version>"
 "dev.zio" %% "zio-aws-b2bi" % "<version>"
 "dev.zio" %% "zio-aws-backup" % "<version>"
+"dev.zio" %% "zio-aws-backupexternal" % "<version>"
 "dev.zio" %% "zio-aws-backupgateway" % "<version>"
 "dev.zio" %% "zio-aws-backupsearch" % "<version>"
 "dev.zio" %% "zio-aws-batch" % "<version>"
@@ -74632,6 +75014,7 @@ Several how-to guides take the work queue further:
 "dev.zio" %% "zio-aws-cloud9" % "<version>"
 "dev.zio" %% "zio-aws-cloudcontrol" % "<version>"
 "dev.zio" %% "zio-aws-clouddirectory" % "<version>"
+"dev.zio" %% "zio-aws-cloudextensions" % "<version>"
 "dev.zio" %% "zio-aws-cloudformation" % "<version>"
 "dev.zio" %% "zio-aws-cloudfront" % "<version>"
 "dev.zio" %% "zio-aws-cloudfrontkeyvaluestore" % "<version>"
@@ -74679,6 +75062,8 @@ Several how-to guides take the work queue further:
 "dev.zio" %% "zio-aws-costandusagereport" % "<version>"
 "dev.zio" %% "zio-aws-costexplorer" % "<version>"
 "dev.zio" %% "zio-aws-costoptimizationhub" % "<version>"
+"dev.zio" %% "zio-aws-credentialbroker" % "<version>"
+"dev.zio" %% "zio-aws-credentialbrokercontrol" % "<version>"
 "dev.zio" %% "zio-aws-customerprofiles" % "<version>"
 "dev.zio" %% "zio-aws-databasemigration" % "<version>"
 "dev.zio" %% "zio-aws-databrew" % "<version>"
@@ -75939,7 +76324,7 @@ In the other direction, the companion's `wrap` method, here `Region.wrap`, turns
 ```scala
 val wrapped: Region.ReadOnly =
   Region.wrap(sdk.Region.builder().regionName("eu-west-1").build())
-// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@608a29a
+// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@1643e33e
 
 wrapped.regionName
 // res1: prelude.data.Optional[String] = Present(get = "eu-west-1")
@@ -76800,7 +77185,7 @@ val localProvider: ConfigProvider =
       "credentials.secretAccessKey" -> "test"
     )
   )
-// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@2425d034
+// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@3b751ac5
 
 val loaded: CommonAwsConfig =
   Unsafe.unsafe { implicit unsafe =>

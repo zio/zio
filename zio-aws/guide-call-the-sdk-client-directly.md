@@ -129,7 +129,7 @@ In the other direction, the companion's `wrap` method, here `Region.wrap`, turns
 ```scala
 val wrapped: Region.ReadOnly =
   Region.wrap(sdk.Region.builder().regionName("eu-west-1").build())
-// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@608a29a
+// wrapped: Region.ReadOnly = zio.aws.ec2.model.Region$Wrapper@1643e33e
 
 wrapped.regionName
 // res1: prelude.data.Optional[String] = Present(get = "eu-west-1")

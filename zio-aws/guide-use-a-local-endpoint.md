@@ -91,7 +91,7 @@ val localProvider: ConfigProvider =
       "credentials.secretAccessKey" -> "test"
     )
   )
-// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@2425d034
+// localProvider: ConfigProvider = zio.ConfigProvider$$anon$9@3b751ac5
 
 val loaded: CommonAwsConfig =
   Unsafe.unsafe { implicit unsafe =>

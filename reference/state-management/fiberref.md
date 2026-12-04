@@ -567,6 +567,8 @@ Let's go back to the `FiberRef`s analog called `ThreadLocal` and see how it work
 
 `FiberRef`s improve on that model quite dramatically. Basically, whenever a child's fiber is created from its parent, the `FiberRef` value of parent fiber propagated to its child fiber.
 
+A forked child starts with a copy of the parent's `FiberRef` value and changes only its own copy, until `child.join` merges the child's value back into the parent.
+
 ### Copy-on-Fork 
 
 `FiberRef[A]` has *copy-on-fork* semantics for `ZIO#fork`. This essentially means that a child `Fiber` starts with `FiberRef` values of its parent. When the child sets a new value of `FiberRef`, the change is visible only to the child itself. The parent fiber still has its own value.
@@ -593,7 +595,7 @@ ZIO does not only support to propagate `FiberRef` values from parents to childs,
 
 ### join
 
-If we `join` a fiber then the value of its `FiberRef` is merged back into the parent fiber. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
+If we `join` a fiber that succeeded, the value of its `FiberRef` is merged back into the parent fiber; if the fiber failed or was interrupted, `join` fails and nothing is merged. The default strategy for merging back, is **replacement**. This means whenever a forked fiber joined to its parent fiber, the value of its parent will be replaced with the value of its child `FiberRef`:
 
 ```scala
 import zio._

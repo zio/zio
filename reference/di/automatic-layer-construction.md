@@ -48,13 +48,7 @@ object Flour {
 
 The `Cake` service has the following dependency graph:
 
-```
-          Cake
-          /   \
-   Chocolate   Flour
-       |         |
-     Spoon     Spoon
-```
+`Chocolate.live` and `Flour.live` both need `Spoon.live`, and `provide` builds it once and shares it, even though the [debug tree](#zlayer-debugging) lists it under each of them.
 
 Now we can write an application that uses the `Cake` service as below:
 

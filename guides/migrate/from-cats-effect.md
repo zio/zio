@@ -1483,6 +1483,7 @@ import zio._
  *   deferred.get        -> promise.await
  *   deferred.complete   -> promise.succeed
  *   (no equivalent)     -> promise.fail
+ *   IOLocal(initial)    -> FiberRef.make(initial)
  *
  * sbt "migrate-cats-effect/runMain migratecatseffect.Step6SharedState"
  */
@@ -1508,11 +1509,23 @@ object Step6SharedState extends ZIOAppDefault {
       _       <- errored.fail("something went wrong")
       result  <- errored.await.either
       _       <- ZIO.succeed(println(s"Promise failed: $result"))
+
+      // FiberRef — replaces IOLocal: fiber-local state, inherited by children at fork time.
+      // FiberRef.make is scoped, so it runs inside ZIO.scoped.
+      _ <- ZIO.scoped {
+             for {
+               requestId <- FiberRef.make("unset")
+               _         <- requestId.set("req-42")
+               child     <- requestId.get.debug("child sees").fork
+               _         <- child.join
+               _         <- requestId.get.debug("parent still sees")
+             } yield ()
+           }
     } yield ()
 }
 ```
 
-Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path:
+Run the shared-state example to see `Ref` updates and `Promise` completion, including the typed-failure path, and the `FiberRef` that replaces `IOLocal`:
 
 ```bash
 sbt "migrate-cats-effect/runMain migratecatseffect.Step6SharedState"

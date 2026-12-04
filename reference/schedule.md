@@ -158,7 +158,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@17928bb5
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@72b831ff
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -171,12 +171,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(schedule.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
+//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
 //     ),
-//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@721db42c
+//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@4ced4d6a
 //   ),
-//   successK = zio.ZIO$$$Lambda$18982/0x0000749f2ad99fa0@319bb05e,
-//   failureK = zio.ZIO$$Lambda$20584/0x0000749f29d88580@6448e97a
+//   successK = zio.ZIO$$$Lambda$19057/0x00007b966ae28c08@fcfb77,
+//   failureK = zio.ZIO$$Lambda$20715/0x00007b966b1b7a58@10226784
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -188,11 +188,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(schedule.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$18976/0x0000749f2ad97ba0@4967f3f9
+//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
 //     ),
-//     successK = zio.ZIO$$$Lambda$19760/0x0000749f2af4a800@3f58f2e1
+//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@593f1bf3
 //   ),
-//   successK = zio.ZIO$$Lambda$20992/0x0000749f29fc6000@7377638
+//   successK = zio.ZIO$$Lambda$21123/0x00007b966a25c000@5f41568
 // )
 ```
 
