@@ -302,7 +302,7 @@ A common first instinct is to render by building an HTML string and assigning it
 ```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/View.scala:show-line-numbers
 ```
 
-`renderTodoItem` builds the checkbox, label, destroy button and edit input one by one, and wires the double-click-to-edit behaviour through `enterEditMode`, `exitEditMode` and `commit`. It never calls into ZIO itself. It takes three plain callbacks — `onToggle`, `onDestroy`, `onCommitEdit` — as `String => Unit` functions, and the caller (`Main`, next) is the only place those callbacks are connected to ZIO effects. This keeps `View` a pure DOM-building function: given a `Todo` and three callbacks, it always produces the same element tree, which makes it easy to reason about independent of the ZIO runtime.
+`renderTodoItem` builds the checkbox, label, destroy button and edit input one by one, and wires the double-click-to-edit behaviour through `enterEditMode`, `exitEditMode` and `commit`. It never calls into ZIO itself. It takes three plain callbacks — `onToggle`, `onDestroy`, `onCommitEdit` — as `String => Unit` functions, and the caller (`Main`) is the only place those callbacks are connected to ZIO effects. This keeps `View` a pure DOM-building function: given a `Todo` and three callbacks, it always produces the same element tree, which makes it easy to reason about independent of the ZIO runtime.
 
 ### Wiring It Together: `Main`
 

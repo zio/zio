@@ -306,7 +306,7 @@ The complete example combining every step — cross-project setup, `ZLayer`-base
 
 ## Running the Examples
 
-The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the Configure the Cross Build step above.
+The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the [Configure the Cross Build](#configure-the-cross-build) section.
 
 Clone the repository and navigate to the examples module:
 
