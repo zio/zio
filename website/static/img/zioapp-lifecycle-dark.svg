@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="616" viewBox="0 0 768 616" role="img" aria-labelledby="title desc">
+<title id="title">main runs your code after bootstrap, then cleans up and exits; Ctrl+C makes the JVM shutdown hook interrupt the run</title>
+<desc id="desc">main starts the app with runtime.unsafe.run(app). Your code runs after bootstrap, inside ZIO.scoped. When it ends, finalizers run, the other root fibers are interrupted, and the exit code is 0 on success and 1 otherwise. On Ctrl+C (SIGINT) the JVM shutdown hook interrupts the run; the hook waits at most gracefulShutdownTimeout (default: forever), then the JVM exits. ZIOApp#exit(code) calls System.exit at once, so finalizers do not run. JVM only: Scala.js and Scala Native install no shutdown hook.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="210" y1="88" x2="210" y2="143" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 151 L205 141 L215 141 Z" fill="#b0b0b0"/>
+<line x1="210" y1="216" x2="210" y2="271" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 279 L205 269 L215 269 Z" fill="#b0b0b0"/>
+<line x1="210" y1="344" x2="210" y2="399" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 407 L205 397 L215 397 Z" fill="#b0b0b0"/>
+<rect x="70.5" y="24.5" width="279" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="52" text-anchor="middle"><tspan font-weight="600">main</tspan></text>
+<text x="210" y="72" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">runtime.unsafe.run(app)</tspan></text>
+<rect x="70.5" y="152.5" width="279" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="180" text-anchor="middle"><tspan font-weight="600">Run your code</tspan></text>
+<text x="210" y="200" text-anchor="middle" font-size="13" fill="#b0b0b0">after <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">bootstrap</tspan>, inside <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.scoped</tspan></text>
+<rect x="70.5" y="280.5" width="279" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="308" text-anchor="middle"><tspan font-weight="600">Clean up</tspan></text>
+<text x="210" y="328" text-anchor="middle" font-size="13" fill="#b0b0b0">finalizers run, other root fibers stop</text>
+<rect x="70.5" y="408.5" width="279" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="436" text-anchor="middle"><tspan font-weight="600">Exit</tspan></text>
+<text x="210" y="456" text-anchor="middle" font-size="13" fill="#b0b0b0">code 0 on success, else 1</text>
+<line x1="450" y1="184" x2="360" y2="184" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M351 184 L361 179 L361 189 Z" fill="#b0b0b0"/>
+<rect x="450.5" y="152.5" width="199" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="550" y="180" text-anchor="middle"><tspan font-weight="600">JVM shutdown hook</tspan></text>
+<text x="550" y="200" text-anchor="middle" font-size="13" fill="#b0b0b0">Ctrl+C (SIGINT)</text>
+<text x="400" y="176" text-anchor="middle" font-size="13" fill="#b0b0b0">interrupt</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="540">On Ctrl+C the hook waits at most <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">gracefulShutdownTimeout</tspan> (default: forever), then the JVM exits.</text>
+<text x="32" y="562"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIOApp#exit(code)</tspan> calls <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">System.exit</tspan> at once, so finalizers do not run.</text>
+<text x="32" y="584">JVM only: Scala.js and Scala Native install no shutdown hook.</text>
+</g>
+</g>
+</svg>
