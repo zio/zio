@@ -99,7 +99,7 @@ Add the following two plugins to `project/plugins.sbt`:
 
 ```scala
 addSbtPlugin("org.portable-scala" % "sbt-scala-native-crossproject" % "1.4.0")
-addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.12")
+addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.13")
 ```
 
 `sbt-scala-native-crossproject` provides the `crossProject`, `NativePlatform`, and `nativeSettings(...)` DSL that lets a single `build.sbt` source tree target multiple platforms. `sbt-scala-native` provides the `nativeLink`, `nativeConfig`, and related tasks that compile Scala to LLVM IR and link it into a native binary.
