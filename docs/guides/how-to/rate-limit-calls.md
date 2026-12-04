@@ -308,43 +308,206 @@ The first 5 ids used the full bucket. After that, the bucket refilled one token 
 
 The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference also covers `throttleShapeZIO` and `throttleEnforceZIO`, which take an effectful cost function.
 
-<!-- Outline (to be replaced section by section):
-
-Intro: goal (at most N calls per interval), three situations, decision table.
-
-## The Problem
-- A remote API allows N calls per second and answers 429 above that.
-- "Before": ZIO.foreach with ZIO.sleep between calls: serial, adds call time to the gap, not shared.
-
-## Prerequisites
-- zio + zio-streams, links to Semaphore / ZStream / Schedule references.
-
-## Rate Is Not the Same as Concurrency
-- Semaphore(5) with 200 ms calls: 15 calls start within 0.4 s. Link H-2.
-
-## Limiting a Stream of Calls with throttleShape
-- rechunk(1).throttleShape(5, 1.second)(_.size).mapZIOPar(n)(call): timestamps.
-- Token bucket: starts with `units` tokens, refills `units` per `duration`.
-- mapZIO vs mapZIOPar when calls are slower than the gap.
-- burst: tokens saved while idle.
-
-## Why the Stream Needs rechunk(1)
-- Cost is per chunk. Without rechunk: `_.size` waits then sends all; `_ => 1` limits nothing.
-
-## Dropping Calls Instead of Delaying Them with throttleEnforce
-
 ## Sharing One Limit Across the Program
-- RateLimiter built from Queue.dropping + refill fiber (forkScoped) inside ZLayer.scoped.
-- Exact semantics: full bucket at start, one token per interval/n, FIFO waiters, counts starts,
-  shutdown interrupts waiters. No-burst setting: make(1, interval / n).
+
+A throttle limits one stream. When several fibers or several parts of the program call the same API, they must all draw from one limit. We build a small `RateLimiter` service for that. It is the same token bucket, made from core parts:
+
+- A `Queue` holds the tokens. `Queue.dropping(calls)` makes a queue with room for `calls` tokens that silently drops any token offered while it is full, so the bucket never holds more than `calls`.
+- A background fiber adds one token every `interval / calls`, repeated with `Schedule.fixed`.
+- Each call first takes a token with `Queue#take`, which waits while the queue is empty.
+
+```scala mdoc:silent
+import zio._
+
+final class RateLimiter private (tokens: Queue[Unit]) {
+
+  /** Waits for a token, then runs `call`. */
+  def apply[R, E, A](call: ZIO[R, E, A]): ZIO[R, E, A] =
+    tokens.take *> call
+}
+
+object RateLimiter {
+
+  def make(calls: Int, interval: Duration): ZIO[Scope, Nothing, RateLimiter] =
+    for {
+      tokens <- Queue.dropping[Unit](calls)
+      _      <- tokens.offerAll(List.fill(calls)(()))
+      _      <- tokens.offer(()).repeat(Schedule.fixed(interval.dividedBy(calls.toLong))).forkScoped
+      _      <- ZIO.addFinalizer(tokens.shutdown)
+    } yield new RateLimiter(tokens)
+
+  def layer(calls: Int, interval: Duration): ULayer[RateLimiter] =
+    ZLayer.scoped(make(calls, interval))
+}
+```
+
+`make` fills the bucket, starts the refill fiber with `ZIO#forkScoped`, and registers a finalizer (an effect that runs when the scope closes) that shuts the queue down. `layer` wraps it in `ZLayer.scoped`, so the refill fiber lives exactly as long as the layer. This is the pattern from [Run a Background Job for the Lifetime of the Application](run-a-background-job.md).
+
+Every part of the program that calls the API asks for the `RateLimiter` and wraps its call with it. The program below loads users, orders and invoices at the same time, 4 calls each, through one shared limiter:
+
+```scala mdoc:compile-only
+def callApi(caller: String, n: Int): UIO[Unit] = ZIO.unit
+
+def loadAll(caller: String): ZIO[RateLimiter, Nothing, Unit] =
+  ZIO.serviceWithZIO[RateLimiter] { limiter =>
+    ZIO.foreachDiscard(1 to 4)(n => limiter(callApi(caller, n)))
+  }
+
+val program: ZIO[RateLimiter, Nothing, Unit] =
+  ZIO.foreachParDiscard(List("users", "orders", "invoices"))(loadAll)
+
+val run = program.provide(RateLimiter.layer(5, 1.second))
+```
+
+Output of the first two runs of `SharedLimiterExample`, with `RateLimiter.layer(5, 1.second)` and then `RateLimiter.layer(1, 200.millis)`:
+
+```
+RateLimiter.layer(5, 1.second):
+   12 ms  orders call 1
+   12 ms  invoices call 1
+   13 ms  orders call 2
+   12 ms  users call 1
+   14 ms  invoices call 2
+  219 ms  orders call 3
+  408 ms  users call 2
+  608 ms  invoices call 3
+  808 ms  orders call 4
+ 1008 ms  users call 3
+ 1208 ms  invoices call 4
+ 1408 ms  users call 4
+RateLimiter.layer(1, 200.millis):
+    0 ms  users call 1
+  200 ms  orders call 1
+  400 ms  invoices call 1
+  600 ms  users call 2
+  800 ms  orders call 2
+ 1000 ms  invoices call 2
+ 1200 ms  users call 3
+ 1400 ms  orders call 3
+ 1600 ms  invoices call 3
+ 1800 ms  users call 4
+ 2000 ms  orders call 4
+ 2200 ms  invoices call 4
+```
+
+The three callers together stayed under the limit. Here is exactly what this limiter does:
+
+- **It starts full.** `make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `throttleShape`, 9 calls started within the first second of this run. `make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
+- **It saves at most `calls` tokens.** Tokens added while the bucket is full are dropped, so a long quiet period never allows more than `calls` calls at once.
+- **Waiting callers take turns.** `Queue#take` serves waiting fibers in the order they arrived, so no caller is starved. In the output, `users`, `orders` and `invoices` took turns.
+- **It limits when calls start, not how long they run.** A slow call keeps running while the next calls start. To also cap the calls in flight, add a `Semaphore`, as the next section shows.
+- **A call uses its token even if it fails.** The token is taken before the call runs and is never given back.
+- **Shutdown interrupts waiting callers.** When the layer's scope closes, the refill fiber stops and the queue shuts down. A fiber still waiting for a token is interrupted rather than left waiting forever.
+
+The last run of `SharedLimiterExample` closes the scope of a `make(2, 1.second)` limiter while calls 3 and 4 still wait for a token:
+
+```
+Scope closes while calls 3 and 4 wait:
+    2 ms  call 1
+    2 ms  call 2
+call 1: done, call 2: done, call 3: interrupted, call 4: interrupted
+```
+
+<details>
+<summary>SharedLimiterExample.scala</summary>
+
+```scala mdoc:embed:zio-examples/rate-limit/src/main/scala/ratelimit/SharedLimiterExample.scala:show-line-numbers
+```
+
+</details>
 
 ## Combining a Rate Limit with a Concurrency Limit
-- permits.withPermit(limiter(call)).
+
+Some APIs limit both: at most 5 calls per second and at most 2 at once. Use the `RateLimiter` for the first and a `Semaphore` for the second. Take the permit first and the token second, so that a call takes its token only when it is ready to start:
+
+```scala mdoc:compile-only
+def callApi(id: Int): UIO[Unit] = ZIO.sleep(100.millis)
+
+val program: UIO[Unit] =
+  ZIO.scoped {
+    for {
+      limiter <- RateLimiter.make(5, 1.second)
+      permits <- Semaphore.make(2)
+      _       <- ZIO.foreachParDiscard(1 to 10)(id => permits.withPermit(limiter(callApi(id))))
+    } yield ()
+  }
+```
+
+Output of `CombinedLimitsExample`, with calls that take 100 milliseconds:
+
+```
+   51 ms  call 7 starts
+   51 ms  call 10 starts
+  164 ms  call 9 starts
+  164 ms  call 8 starts
+  266 ms  call 3 starts
+  266 ms  call 4 starts
+  429 ms  call 5 starts
+  629 ms  call 6 starts
+  829 ms  call 2 starts
+ 1029 ms  call 1 starts
+```
+
+While the bucket still had tokens, the `Semaphore` was the limit: calls started two at a time, as soon as the previous two finished. Once the bucket was empty, the rate was the limit: one call every 200 milliseconds.
 
 ## Retrying When the Server Still Says 429
-- limiter(call).retry(...) so each retry takes a new token. Link Schedule tutorial.
 
-## Choosing Between Them (table)
+Even under your own limit, the server can reject a call, for example when another client shares the same API key. Retry those calls with a `Schedule`, and put the retry outside the limiter, so that every attempt waits for its own token:
+
+```scala mdoc:compile-only
+sealed trait ApiError
+object ApiError {
+  case object TooManyRequests          extends ApiError
+  final case class Failed(status: Int) extends ApiError
+}
+
+def callApi: IO[ApiError, String] = ZIO.fail(ApiError.TooManyRequests)
+
+val retryOn429: Schedule[Any, ApiError, Any] =
+  Schedule.exponential(100.millis).whileInput[ApiError](_ == ApiError.TooManyRequests) &&
+    Schedule.recurs(5)
+
+def callWithRetry(limiter: RateLimiter): IO[ApiError, String] =
+  limiter(callApi).retry(retryOn429)
+```
+
+The schedule waits 100 milliseconds, then 200, then 400, and so on, retries only on `TooManyRequests`, and gives up after 5 retries. Output of `RetryExample`, where the simulated server rejects the first two attempts and the limiter is `make(1, 500.millis)`:
+
+```
+   18 ms  attempt 1
+  523 ms  attempt 2
+ 1018 ms  attempt 3
+ 1019 ms  result: 200 OK
+```
+
+Each retry waited for its back-off delay and then for the next token, so the attempts were about 500 milliseconds apart. [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) explains `exponential`, `whileInput` and how to combine schedules.
+
+## Choosing Between Them
+
+| Tool                                           | Limits                              | Calls over the limit | Use it when                                      |
+| ---------------------------------------------- | ----------------------------------- | -------------------- | ------------------------------------------------ |
+| `Semaphore#withPermit`                         | Calls in flight                     | Wait                 | The API limits concurrent calls, not their rate  |
+| `rechunk(1).throttleShape(n, interval)`        | Calls started by one stream         | Wait                 | The calls come from one stream                   |
+| `rechunk(1).throttleEnforce(n, interval)`      | Calls started by one stream         | Dropped              | Late calls are worth nothing                     |
+| Shared `RateLimiter`                           | Calls started by the whole program  | Wait, in turn        | Many fibers or parts of the program call the API |
+| `RateLimiter` inside `Semaphore#withPermit`    | Both rate and calls in flight       | Wait                 | The API limits both                              |
+
 ## Running the Examples
+
+The companion source files for this guide live in the `zio-examples/rate-limit` directory of the ZIO repository. Clone the repository and run any program with sbt:
+
+```bash
+git clone https://github.com/zio/zio.git
+cd zio/zio-examples/rate-limit
+sbt "runMain ratelimit.ThrottleShapeExample"
+```
+
+The other programs are `RateVsConcurrencyExample`, `BurstExample`, `ChunkCostExample`, `ThrottleEnforceExample`, `SharedLimiterExample`, `CombinedLimitsExample` and `RetryExample`. All of them live in the `ratelimit` package, next to `RateLimiter.scala` and the `Timeline.scala` helper.
+
 ## Going Further
--->
+
+- [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) covers limits on calls in flight.
+- The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference lists every throttle operator.
+- The [Queue reference](../../reference/concurrency/queue.md) covers the dropping and sliding strategies and what `shutdown` does.
+- [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) explains why the refill fiber uses `forkScoped` inside `ZLayer.scoped`.
+- [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `fixed` and `exponential`.
