@@ -108,6 +108,12 @@ object ZPoolSpec extends ZIOBaseSpec {
             error <- Live.live(ZIO.scoped(pool.get.retryN(5)).timeoutFail(new Exception("timeout"))(1.second).flip)
           } yield assertTrue(error.getMessage == "err")
         } @@ exceptJS(nonFlaky) +
+        test("self-interrupted acquisition does not retry indefinitely") {
+          for {
+            pool   <- ZPool.make(ZIO.interrupt.as(1), 0 to 1, Duration.Infinity)
+            result <- ZIO.scoped(pool.get).exit
+          } yield assertTrue(result.isInterrupted)
+        } @@ exceptJS(nonFlaky) +
         test("compositional retry") {
           def cond(i: Int) = if (i <= 10) ZIO.fail(i) else ZIO.succeed(i)
 
