@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="360" viewBox="0 0 768 360" role="img" aria-labelledby="title desc">
+<title id="title">How a FiberRef value is copied to a child fiber at fork and merged back into the parent at join</title>
+<desc id="desc">The parent fiber makes a FiberRef with value 5 and forks a child. The child starts with a copy of the parent's value, 5, and sets its own copy to 6, while the parent still reads 5. When the child succeeds, child.join merges its value into the parent, which then reads 6. join merges only when the child succeeds; child.await never merges, so the parent keeps 5. A child that never wrote the FiberRef leaves the parent's value alone; of two children, the last one joined wins. With FiberRef.make(5, fork, join), a child starts with fork(5), and join sets join(parent, child).</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="224" y1="72" x2="277" y2="72" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M286 72 L276 67 L276 77 Z" fill="#b0b0b0"/>
+<line x1="480" y1="72" x2="533" y2="72" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M542 72 L532 67 L532 77 Z" fill="#b0b0b0"/>
+<line x1="128" y1="104" x2="128" y2="173" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M128 182 L123 172 L133 172 Z" fill="#b0b0b0"/>
+<line x1="224" y1="216" x2="277" y2="216" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M286 216 L276 211 L276 221 Z" fill="#b0b0b0"/>
+<path d="M480 216 H640 V115" fill="none" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M640 106 L635 116 L645 116 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="40.5" width="191" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="128" y="67" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">FiberRef.make(5)</tspan></text>
+<text x="128" y="88" text-anchor="middle" font-size="13" fill="#b0b0b0">parent: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ref</tspan> = 5</text>
+<rect x="288.5" y="40.5" width="191" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="384" y="67" text-anchor="middle">parent still reads 5</text>
+<text x="384" y="88" text-anchor="middle" font-size="13" fill="#b0b0b0">can&#8217;t see the child&#8217;s 6</text>
+<rect x="544.5" y="40.5" width="191" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="640" y="67" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">child.join</tspan></text>
+<text x="640" y="88" text-anchor="middle" font-size="13" fill="#b0b0b0">parent: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ref</tspan> = 6</text>
+<rect x="32.5" y="184.5" width="191" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="128" y="211" text-anchor="middle">child starts with 5</text>
+<text x="128" y="232" text-anchor="middle" font-size="13" fill="#b0b0b0">copied from the parent</text>
+<rect x="288.5" y="184.5" width="191" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="384" y="211" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ref.set(6)</tspan></text>
+<text x="384" y="232" text-anchor="middle" font-size="13" fill="#b0b0b0">child: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ref</tspan> = 6</text>
+<text x="32" y="28" font-size="13" fill="#b0b0b0">parent fiber</text>
+<text x="32" y="172" font-size="13" fill="#b0b0b0">child fiber</text>
+<text x="140" y="148" font-size="13" fill="#b0b0b0">fork</text>
+<text x="652" y="148" font-size="13" fill="#b0b0b0">child succeeds</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="292"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">join</tspan> merges only when the child succeeds; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">child.await</tspan> never merges, so the parent keeps 5.</text>
+<text x="32" y="314">A child that never wrote <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ref</tspan> leaves the parent&#8217;s value alone; of two children, the last one joined wins.</text>
+<text x="32" y="336">With <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">FiberRef.make(5, fork, join)</tspan>, a child starts with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fork(5)</tspan>, and join sets <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">join(parent, child)</tspan>.</text>
+</g>
+</g>
+</svg>
