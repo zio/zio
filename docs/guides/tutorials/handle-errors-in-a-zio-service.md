@@ -452,7 +452,7 @@ bob: Response(404,no user with id bob)
 
 The log line has our message, the exception, and a stack trace that runs through `OrderService#findUser`, `OrderService#placeOrder` and `Step7Report.handle` (shortened here), so we can find where the defect came from. The broken order gets a `500`, and Bob's order still runs.
 
-There are a few related tools. `Cause#prettyPrint` renders a `Cause` as the same text, if we want to send it somewhere other than the log. `ZIO#tapErrorCause` logs a `Cause` and passes the error on, for code in the middle of the application that should not handle it; see [Tapping Errors](../../reference/error-management/operations/tapping-errors.md). A `Cause` can also hold several errors at once, for example from effects that run in parallel, as [Sequential and Parallel Errors](../../reference/error-management/sequential-and-parallel-errors.md) shows.
+There are a few related tools. `Cause#prettyPrint` renders a `Cause` as the same text, if we want to send it somewhere other than the log. `ZIO#tapErrorCause` runs an effect with the `Cause`, for example one that logs it, and then fails again with the same `Cause`, for code in the middle of the application that should not handle it; see [Tapping Errors](../../reference/error-management/operations/tapping-errors.md). A `Cause` can also hold several errors at once, for example from effects that run in parallel, as [Sequential and Parallel Errors](../../reference/error-management/sequential-and-parallel-errors.md) shows.
 
 <details>
   <summary><code>Step7Report.scala</code></summary>
