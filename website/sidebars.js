@@ -539,6 +539,7 @@ module.exports = {
       items: [
         "guides/how-to/run-effects-in-parallel-with-a-limit",
         "guides/how-to/run-a-background-job",
+        "guides/how-to/rate-limit-calls",
       ]
     },
     {
