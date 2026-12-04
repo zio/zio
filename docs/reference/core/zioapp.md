@@ -11,6 +11,8 @@ keywords:
   - "Command-line Arguments"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 The `ZIOApp` trait is an entry point for a ZIO application that allows sharing layers between applications. It also
 provides us the ability to compose multiple ZIO applications.
 
@@ -122,6 +124,16 @@ The `<>` operator combines the layers of the two applications and then runs the 
 
 When a ZIO application (e.g. one extending `ZIOAppDefault`) receives an external interruption signal such as **SIGINT** when pressing **Ctrl+C**, the runtime will attempt to run all finalizers (cleanup logic) before exiting. By default, `gracefulShutdownTimeout` set to `Duration.Infinity`, which means ZIO will wait indefinitely for finalizers unless you override it.
 
+<ThemedImage
+  alt="main starts the app with runtime.unsafe.run(app). Your code runs after bootstrap, inside ZIO.scoped. When it ends, finalizers run, the other root fibers are interrupted, and the exit code is 0 on success and 1 otherwise. On Ctrl+C (SIGINT) the JVM shutdown hook interrupts the run; the hook waits at most gracefulShutdownTimeout (default: forever), then the JVM exits. ZIOApp#exit(code) calls System.exit at once, so finalizers do not run. JVM only: Scala.js and Scala Native install no shutdown hook."
+  sources={{
+    light: '/img/zioapp-lifecycle-light.svg',
+    dark: '/img/zioapp-lifecycle-dark.svg',
+  }}
+/>
+
+The diagram follows `main` from start to exit code: `run` ends by itself, or Ctrl+C makes the JVM shutdown hook interrupt it, and the finalizers run before the application exits, unless the shutdown timeout runs out first.
+
 Below are two examples: one where cleanup finishes within the timeout and one where cleanup deliberately exceeds it.
 
 ### Example 1: Finalizer completes within the timeout
@@ -178,7 +190,7 @@ Timed out waiting for ZIO application to shut down after 5 seconds. You can adju
 At that point, the JVM process exits immediately even though the 20-second finalizer has not yet finished.
 
 :::note
-Currently, `gracefulShutdownTimeout` is implemented for the **JVM** and **Scala Native** only
+`gracefulShutdownTimeout` is used on the **JVM** only. On Scala.js and Scala Native the application installs no shutdown hook, so this value has no effect
 :::
 
 **See also:** [How to Build and Run a ZIO Application on Scala Native](../../guides/scala-native.md) — a step-by-step guide to cross-compiling a `ZIOApp` as a Scala Native binary.
