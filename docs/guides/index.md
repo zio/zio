@@ -43,6 +43,7 @@ The following guides have been written to help you get started with ZIO with min
 ## How-to Guides
 
 1. [Run Many Effects in Parallel with a Concurrency Limit](how-to/run-effects-in-parallel-with-a-limit.md)
+2. [Run a Background Job for the Lifetime of the Application](how-to/run-a-background-job.md)
 
 ## Integration Guides
 
