@@ -536,7 +536,10 @@ module.exports = {
     {
       type: "category",
       label: "How-to Guides",
-      items: ["guides/how-to/run-effects-in-parallel-with-a-limit"]
+      items: [
+        "guides/how-to/run-effects-in-parallel-with-a-limit",
+        "guides/how-to/run-a-background-job",
+      ]
     },
     {
       type: "category",
