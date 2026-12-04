@@ -44,7 +44,19 @@ The three core types interact through a single data flow: constructors create `C
 6. `sandbox` promotes the full `Cause[E]` into the typed error channel, producing `ZIO[R, Cause[E], A]`, so any `catch*` operator can then pattern-match against `Cause.Die`, `Cause.Interrupt`, `Cause.Then`, or `Cause.Both`.
 7. `ZIO#unsandbox` (or the companion-object form `ZIO.unsandbox(v)`) reverts the sandbox, moving `Cause[E]` back out of the typed channel and restoring the effect's original `E` type.
 
-The diagram below shows this flow, from a running effect to the `Exit` value its fiber ends with:
+The first diagram below shows how a `Cause` is built, steps 1 to 3:
+
+<ThemedImage
+  alt="ZIO.fail(e), a typed failure, creates Cause.Fail(e). ZIO.die(t), a defect, creates Cause.Die(t). ZIO.interrupt, an interruption, creates Cause.Interrupt(id). Each becomes part of one Cause[E]: a single node, or a tree of them. c1 ++ c2 builds Cause.Then, in sequence; c1 && c2 builds Cause.Both, in parallel. Either operator joins any two causes, of any kind. An exception thrown inside ZIO.succeed or map also becomes a Cause.Die. c ++ Cause.empty is c: the empty cause adds nothing."
+  sources={{
+    light: '/img/cause-construction-light.svg',
+    dark: '/img/cause-construction-dark.svg',
+  }}
+/>
+
+Each constructor creates one leaf node, and `++` and `&&` join any two causes into a larger tree.
+
+The second diagram shows where that cause goes while the fiber runs, steps 4 and 5, up to the `Exit` value the fiber ends with:
 
 <ThemedImage
   alt="A ZIO[R, E, A] runs. If it succeeds, the fiber ends with Exit.Success(a), its value. If it fails, the failure is a Cause[E], made of Fail(e), Die(t) and Interrupt(id) nodes. If a handler is on the stack, it recovers and a new effect runs. If no handler is left, the fiber ends with Exit.Failure(cause). ++ joins any two causes into Cause.Then, in sequence; && joins them into Cause.Both, in parallel. catchAll needs a Cause.Fail and gets the first E; catchAllCause gets the whole Cause[E]. A fiber interrupted from outside skips its catch handlers; finalizers still run."
