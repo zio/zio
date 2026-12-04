@@ -10,6 +10,8 @@ keywords:
   - "Schedule"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 `Schedule[-Env, -In, +Out]` is a composable, time-aware state machine that describes when and how often a ZIO effect should execute. It observes an input `In` at each step — the effect's success value when repeating, or its error value when retrying — produces an output `Out`, and may require an environment `Env` for effects embedded in the schedule itself.
 
 | Type parameter | Variance            | Role                                                                                                                              |
@@ -152,7 +154,17 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
 
 `State` is an abstract type member rather than a type parameter for a practical reason: when two schedules combine (`&&`, `***`, `andThen`, …), their combined state is a tuple of the originals' states — `(self.State, that.State)` for `&&` and `***`, `(self.State, that.State, Boolean)` for `andThen` — and its shape is different for every combination. Making `State` a member lets each combinator declare its own concrete state shape via `WithState` without polluting `Schedule`'s own type parameter list with a fourth, ever-changing parameter.
 
-Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (or not, for `ZIO#schedule`), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
+Everything documented in [Core Operations](#core-operations) is a function that builds a *new* `step` out of one or two existing ones — `Schedule#map` runs `self.step` and transforms the `Out` in the result; `&&` runs both sides' `step` against the same `now` and combines their decisions by intersecting their `Intervals`; `Schedule.recurs(n)` is `Schedule.forever` — a `step` that counts up from 0 in its `State` — with `whileOutput(_ < n)` on top. There's no separate execution engine hidden elsewhere — `ZIO#repeat`, `ZIO#retry`, `ZIO#schedule`, and manual [driving](#manual-driving) are all callers that do the same thing: run the effect (`ZIO#schedule` calls `step` first), call `step`, and either sleep until the returned `Intervals` and call it again, or stop on `Decision.Done`. Once `step` is understood, so is the entire type.
+
+<ThemedImage
+  alt="One loop shared by ZIO#repeat, ZIO#retry and ZIO#schedule: run the effect, then call step(now, in, state) with its value a (repeat) or its error e (retry). On Continue, sleep until the interval and run the effect again; on Done, stop. repeat and retry start by running the effect; schedule starts at step with in = (). A failure ends repeat and schedule; retry retries typed failures only. On Done, repeat and schedule succeed with the last Out; retry fails with the last error."
+  sources={{
+    light: '/img/schedule-loop-light.svg',
+    dark: '/img/schedule-loop-dark.svg',
+  }}
+/>
+
+Every caller runs this one loop: `ZIO#repeat` and `ZIO#retry` enter it by running the effect, `ZIO#schedule` by asking the schedule.
 
 ## Usage
 
@@ -1946,6 +1958,16 @@ def customRetryLoop[R, E, A](
 | `schedule(s)`           | `Schedule[R1, Any, B]`   | `In = Any`: the effect's own output is ignored                                     |
 
 Both `ZIO#repeat` and `ZIO#retry` run the effect *first*, then consult the schedule. "Once" means one *additional* execution after the first.
+
+<ThemedImage
+  alt="Three lanes. repeat: run the effect, step with its value a, sleep, and again. retry: run the effect, step with its error e, sleep, and again. schedule: step with (), sleep, run the effect, and again with its output. With Schedule.recurs(0), repeat runs the effect once and schedule never runs it. scheduleFrom(a) is the schedule lane with a in place of ()."
+  sources={{
+    light: '/img/schedule-lanes-light.svg',
+    dark: '/img/schedule-lanes-dark.svg',
+  }}
+/>
+
+`ZIO#repeat` and `ZIO#retry` run the effect before the first `step`; `ZIO#schedule` asks the schedule first.
 
 ### Repeating Effects — `ZIO#repeat`
 
