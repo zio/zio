@@ -144,7 +144,7 @@ object DerivedLayers {
 }
 ```
 
-Some snippets in this tutorial are shortened to show one idea; the full programs are in `zio-examples/services-and-layers/` (see "Running the Examples" at the end).
+Some snippets in this tutorial are shortened to show one idea; the full programs are in `zio-examples/services-and-layers/` (see "Running the Examples" near the end).
 
 The first layer needs nothing, because `ConsoleNotifier` has no constructor parameters. The second needs a `UserRepo` and a `Notifier`, the same as the layer we wrote by hand. The layers have the type of the trait on the left, even though `derive` builds the class on the right.
 

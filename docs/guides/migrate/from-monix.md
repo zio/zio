@@ -33,7 +33,7 @@ What this guide covers:
 - [Running Effects Unsafely](#running-effects-unsafely) — `runSyncUnsafe`, `runToFuture`, `runAsync`
 - [Testing](#testing) — `TestScheduler` → `TestClock`
 
-The six patterns hit most often — entry point, effect constructors, error channel, resources, fibers, shared state — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together). The remaining sections extend the reference to the rest of the Monix 3.x surface. The snippets are shortened versions of the programs in `zio-examples/migrate-from-monix/`; the full programs are embedded in [Running the Examples](#running-the-examples).
+The patterns hit most often — entry point, effect constructors, error channel, resources, fibers, shared state, concurrent data structures and streaming — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together). The remaining sections extend the reference to the rest of the Monix 3.x surface. The snippets are shortened versions of the programs in `zio-examples/migrate-from-monix/`; the full programs are embedded in [Running the Examples](#running-the-examples).
 
 ## The Problem
 
@@ -598,7 +598,7 @@ val program: UIO[Unit] = for {
 
 ### Replacing `TaskLocal` with `FiberRef`
 
-Monix's `TaskLocal[A]` holds fiber-local state: each fiber sees its own value, child fibers inherit the parent's value at fork time, and changes a child makes are not visible to the parent by default. `FiberRef[A]` in ZIO provides the same guarantee with the same `get`/`set`/`update` surface:
+Monix's `TaskLocal[A]` holds fiber-local state: each fiber sees its own value, child fibers inherit the parent's value at fork time, and changes a child makes are not visible to the parent by default. `FiberRef[A]` in ZIO has the same `get`/`set`/`update` surface and the same fork behavior. By default, a value the child set is merged back into the parent when you `join` the child (see the `join` parameter below):
 
 | Monix `TaskLocal[A]`                   | ZIO `FiberRef[A]`                        | Notes                                                            |
 | --------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
@@ -623,7 +623,7 @@ val program: Task[Unit] =
       // A forked child fiber inherits the parent's current value
       child     <- requestId.get.flatMap(v => ZIO.succeed(println(s"FiberRef value: $v"))).fork
       _         <- child.join
-      // Changes the child makes are not visible to the parent
+      // The child only read the value, so the parent's value is unchanged after join
       _         <- requestId.get.flatMap(v => ZIO.succeed(println(s"parent still sees: $v")))
     } yield ()
   }
