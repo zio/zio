@@ -144,6 +144,8 @@ object DerivedLayers {
 }
 ```
 
+Some snippets in this tutorial are shortened to show one idea; the full programs are in `zio-examples/services-and-layers/` (see "Running the Examples" at the end).
+
 The first layer needs nothing, because `ConsoleNotifier` has no constructor parameters. The second needs a `UserRepo` and a `Notifier`, the same as the layer we wrote by hand. The layers have the type of the trait on the left, even though `derive` builds the class on the right.
 
 `ZLayer.derive` works only for a class with a constructor. It does not compile for a trait or an abstract class. It also cannot create something that is not a service. If we try `ZLayer.derive[InMemoryUserRepo]`, the layer requires a `Ref[Map[String, User]]` from the environment, because nothing in the constructor says how to make one. That is why `InMemoryUserRepo.layer` stays a `ZLayer { ... }` that creates the `Ref`.
