@@ -14,10 +14,10 @@ keywords:
 
 A remote API often allows only a fixed number of calls per second, such as 5, and rejects the rest with "429 Too Many Requests". In this guide we keep a program under such a limit. ZIO has no rate limiter type, so we build the limit from parts you already have: `ZStream#throttleShape` when the calls come from a stream, and a small shared `RateLimiter` made from a `Queue` and a `Schedule` when the calls come from many places in the program.
 
-| Your situation                                               | Use                                                 |
-| ------------------------------------------------------------ | --------------------------------------------------- |
-| The calls come from a `ZStream`, or a list you can stream    | `rechunk(1).throttleShape(n, interval)(_.size)`     |
-| Calls over the limit should be skipped, not delayed          | `rechunk(1).throttleEnforce(n, interval)(_.size)`   |
+| Your situation                                               | Use                                                      |
+| ------------------------------------------------------------ | -------------------------------------------------------- |
+| The calls come from a `ZStream`, or a list you can stream    | `rechunk(1).throttleShape(n, interval)(_.size)`          |
+| Calls over the limit should be skipped, not delayed          | `rechunk(1).throttleEnforce(n, interval)(_.size)`        |
 | The calls come from many fibers or many parts of the program | A shared `RateLimiter` built from `Queue` and `Schedule` |
 
 ## The Problem
@@ -37,7 +37,7 @@ val forecasts: UIO[List[String]] =
 
 This works for one loop, but it has three problems. The calls run one after another, so the time each call takes is added to the 200-millisecond gap and the loop runs slower than the API allows. The limit lives inside this one loop, so a second loop elsewhere in the program can double the rate. And nothing here helps when the calls arrive as a stream or from many fibers.
 
-The rest of this guide fixes all three. Every program below calls a simulated API that prints the time at which each call starts, so no network is needed. A `Timeline` (a small helper in the example project) prints that time in milliseconds since the program started. Times vary by a few milliseconds from run to run, and the first stream in a program starts a little late while the JVM warms up.
+The rest of this guide fixes all three. Every program below calls a simulated API that prints the time at which each call starts, so no network is needed. A `Timeline` (a small helper in the example project) prints that time in milliseconds since the program started. Times vary by a few milliseconds from run to run, and the first stream in a program starts a little later than the others.
 
 ## Prerequisites
 
@@ -146,7 +146,7 @@ throttleShape(1, 200.millis) then mapZIOPar(8):
 ```
 
 :::tip
-Use `mapZIOPar(n)` after the throttle, not `mapZIO`. `ZStream#mapZIO` waits for each call to finish before it takes the next element, so when a call takes longer than the gap, the calls start less often than the limit allows. With `mapZIO` and 300-millisecond calls, the same stream started one call every 300 milliseconds:
+Use `ZStream#mapZIOPar(n)` after the throttle, not `ZStream#mapZIO`. `ZStream#mapZIO` waits for each call to finish before it takes the next element, so when a call takes longer than the gap, the calls start less often than the limit allows. With `mapZIO` and 300-millisecond calls, the same stream started one call every 300 milliseconds:
 
 ```
 throttleShape(5, 1.second) then mapZIO:
@@ -158,7 +158,7 @@ throttleShape(5, 1.second) then mapZIO:
 ...
 ```
 
-The `n` of `mapZIOPar` caps the calls in flight, so set it high enough that the throttle, not `n`, decides when calls start. Above, at most 5 calls of 300 milliseconds overlap, so 8 is enough.
+The `n` of `mapZIOPar` caps the calls in flight, so set it high enough that the throttle, not `n`, decides when calls start. Above, at most 6 calls of 300 milliseconds overlap, so 8 is enough.
 :::
 
 <details>
@@ -215,7 +215,7 @@ After two quiet seconds the bucket held 10 tokens, so 10 calls started at once. 
 
 ## Why the Stream Needs rechunk(1)
 
-A `ZStream` moves elements in chunks, and the throttle charges each chunk, not each element. `ZStream.fromIterable` puts the whole collection into one chunk, so without `rechunk(1)` the cost function sees one chunk of 10 ids. See [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) for more on chunks.
+A `ZStream` moves elements in chunks, and the throttle charges each chunk, not each element. `ZStream.fromIterable` emits a collection in chunks of up to `DefaultChunkSize` elements, so a small collection such as these 10 ids arrives as one chunk, and without `rechunk(1)` the cost function sees one chunk of 10 ids. See [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) for more on chunks. The program below applies the throttle with two different cost functions to the same stream:
 
 ```scala mdoc:compile-only
 import zio._
@@ -266,7 +266,7 @@ With the size as the cost, the chunk of 10 waited one second until the bucket co
 
 ## Dropping Calls Instead of Delaying Them with throttleEnforce
 
-`ZStream#throttleEnforce` takes the same parameters as `throttleShape`, but it drops a chunk that costs more than the tokens in the bucket, instead of waiting. Use it when an old element is worth nothing, such as a price update that a newer one replaces. The program below receives 10 ids per second and lets 5 per second through:
+`ZStream#throttleEnforce` takes the same parameters as `ZStream#throttleShape`, but it drops a chunk that costs more than the tokens in the bucket, instead of waiting. Use it when an old element is worth nothing, such as a price update that a newer one replaces. The program below receives 10 ids per second and lets 5 per second through:
 
 ```scala mdoc:compile-only
 import zio._
@@ -316,6 +316,8 @@ A throttle limits one stream. When several fibers or several parts of the progra
 - A background fiber adds one token every `interval / calls`, repeated with `Schedule.fixed`.
 - Each call first takes a token with `Queue#take`, which waits while the queue is empty.
 
+The service has one class and one companion object:
+
 ```scala mdoc:silent
 import zio._
 
@@ -341,7 +343,7 @@ object RateLimiter {
 }
 ```
 
-`make` fills the bucket, starts the refill fiber with `ZIO#forkScoped`, and registers a finalizer (an effect that runs when the scope closes) that shuts the queue down. `layer` wraps it in `ZLayer.scoped`, so the refill fiber lives exactly as long as the layer. This is the pattern from [Run a Background Job for the Lifetime of the Application](run-a-background-job.md).
+`RateLimiter.make` fills the bucket, starts the refill fiber with `ZIO#forkScoped`, and registers a finalizer (an effect that runs when the scope closes) that shuts the queue down. `RateLimiter.layer` wraps it in `ZLayer.scoped`, so the refill fiber lives exactly as long as the layer. This is the pattern from [Run a Background Job for the Lifetime of the Application](run-a-background-job.md).
 
 Every part of the program that calls the API asks for the `RateLimiter` and wraps its call with it. The program below loads users, orders and invoices at the same time, 4 calls each, through one shared limiter:
 
@@ -392,7 +394,7 @@ RateLimiter.layer(1, 200.millis):
 
 The three callers together stayed under the limit. Here is exactly what this limiter does:
 
-- **It starts full.** `make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `throttleShape`, 9 calls started before the 1000 ms mark in this run. `make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
+- **It starts full.** `RateLimiter.make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `ZStream#throttleShape`, 9 calls started before the 1000 ms mark in this run. `RateLimiter.make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
 - **It saves at most `calls` tokens.** Tokens added while the bucket is full are dropped, so a long quiet period never allows more than `calls` calls at once.
 - **Waiting callers take turns.** `Queue#take` serves waiting fibers in the order they arrived, so no caller is starved. In the output, `users`, `orders` and `invoices` took turns.
 - **It limits when calls start, not how long they run.** A slow call keeps running while the next calls start. To also cap the calls in flight, add a `Semaphore`, as the next section shows.
@@ -471,7 +473,7 @@ def callWithRetry(limiter: RateLimiter): IO[ApiError, String] =
   limiter(callApi).retry(retryOn429)
 ```
 
-The schedule waits 100 milliseconds, then 200, then 400, and so on, retries only on `TooManyRequests`, and gives up after 5 retries. Output of `RetryExample`, where the simulated server rejects the first two attempts and the limiter is `make(1, 500.millis)`:
+The schedule waits 100 milliseconds, then 200, then 400, and so on, retries only on `TooManyRequests`, and gives up after 5 retries. Output of `RetryExample`, where the simulated server rejects the first two attempts and the limiter is `RateLimiter.make(1, 500.millis)`:
 
 ```
    18 ms  attempt 1
@@ -480,7 +482,7 @@ The schedule waits 100 milliseconds, then 200, then 400, and so on, retries only
  1019 ms  result: 200 OK
 ```
 
-Each retry waited for its back-off delay and then for the next token, so the attempts were about 500 milliseconds apart. [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) explains `exponential`, `whileInput` and how to combine schedules.
+Each retry waited for its back-off delay and then for the next token, so the attempts were about 500 milliseconds apart. [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) explains `Schedule.exponential`, `Schedule#whileInput` and how to combine schedules.
 
 ## Choosing Between Them
 
@@ -508,6 +510,6 @@ The other programs are `RateVsConcurrencyExample`, `BurstExample`, `ChunkCostExa
 
 - [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) covers limits on calls in flight.
 - The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference lists every throttle operator.
-- The [Queue reference](../../reference/concurrency/queue.md) covers the dropping and sliding strategies and what `shutdown` does.
+- The [Queue reference](../../reference/concurrency/queue.md) covers the dropping and sliding strategies.
 - [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) explains why the refill fiber uses `forkScoped` inside `ZLayer.scoped`.
-- [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `fixed` and `exponential`.
+- [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `Schedule.fixed` and `Schedule.exponential`.
