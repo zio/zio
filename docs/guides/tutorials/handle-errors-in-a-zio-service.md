@@ -491,21 +491,21 @@ broken: Response(500,internal error)
 
 Each operator in this tutorial answers one question about an error:
 
-| When we want to...                                         | We use                            | Section |
-| ---------------------------------------------------------- | --------------------------------- | ------- |
-| Translate an error into our own type                       | `ZIO#mapError`                    | 3       |
-| Fail with our own error when an `Option` is empty          | `ZIO#someOrFail`                  | 3       |
-| Turn every error of an effect into a defect                | `ZIO#orDie`                       | 3       |
-| Keep some errors and turn the rest into defects            | `ZIO#refineOrDie`                 | 3       |
-| Handle some errors and let the others through              | `ZIO#catchSome`                   | 4       |
-| Handle every failure                                       | `ZIO#catchAll`                    | 4       |
-| See failures as values                                     | `ZIO#either`                      | 3       |
-| Fail with our own error when an effect is too slow         | `ZIO#timeoutFail`                 | 5       |
-| Get `None` when an effect is too slow                      | `ZIO#timeout`                     | 5       |
-| Run an effect again after some errors                      | `ZIO#retry` with a `Schedule`     | 6       |
-| Look at an error without handling it                       | `ZIO#tapError`                    | 6       |
-| Handle defects and interruptions too, with the full `Cause` | `ZIO#catchAllCause`               | 7       |
-| Log an error with its full `Cause`                         | `ZIO.logErrorCause`               | 7       |
+| When we want to...                                          | We use                        | Section |
+| ----------------------------------------------------------- | ----------------------------- | ------- |
+| Translate an error into our own type                        | `ZIO#mapError`                | 3       |
+| Fail with our own error when an `Option` is empty           | `ZIO#someOrFail`              | 3       |
+| Turn every error of an effect into a defect                 | `ZIO#orDie`                   | 3       |
+| Keep some errors and turn the rest into defects             | `ZIO#refineOrDie`             | 3       |
+| Handle some errors and let the others through               | `ZIO#catchSome`               | 4       |
+| Handle every failure                                        | `ZIO#catchAll`                | 4       |
+| See failures as values                                      | `ZIO#either`                  | 3       |
+| Fail with our own error when an effect is too slow          | `ZIO#timeoutFail`             | 5       |
+| Get `None` when an effect is too slow                       | `ZIO#timeout`                 | 5       |
+| Run an effect again after some errors                       | `ZIO#retry` with a `Schedule` | 6       |
+| Look at an error without handling it                        | `ZIO#tapError`                | 6       |
+| Handle defects and interruptions too, with the full `Cause` | `ZIO#catchAllCause`           | 7       |
+| Log an error with its full `Cause`                          | `ZIO.logErrorCause`           | 7       |
 
 ## Running the Examples
 
