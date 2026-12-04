@@ -28,6 +28,8 @@ lazy val parallelWithALimit = RootProject(file("parallel-with-a-limit"))
 
 lazy val backgroundJob = RootProject(file("background-job"))
 
+lazy val rateLimit = RootProject(file("rate-limit"))
+
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
@@ -37,6 +39,7 @@ lazy val root = project
     schedule,
     parallelWithALimit,
     backgroundJob,
+    rateLimit,
     differCompositionalUpdates,
     scalaNative,
     migrateCatsEffect,
