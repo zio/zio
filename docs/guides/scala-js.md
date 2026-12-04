@@ -264,30 +264,12 @@ Three settings are new here, all specific to browser apps:
 
 `TodoStore` holds all mutable state behind two `Ref`s — one for the todo list, one for the current filter — and exposes every mutation as a `UIO[Unit]`:
 
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/TodoStore.scala (excerpt)
-final class TodoStore(todosRef: Ref[List[Todo]], filterRef: Ref[Filter]):
-
-  def all: UIO[List[Todo]] = todosRef.get
-
-  def visible: UIO[List[Todo]] =
-    for
-      todos <- todosRef.get
-      f     <- filterRef.get
-    yield Filter(todos, f)
-
-  def add(title: String): UIO[Unit] =
-    val trimmed = title.trim
-    if trimmed.isEmpty then ZIO.unit
-    else
-      val todo = Todo(TodoStore.freshId(), trimmed, completed = false)
-      todosRef.update(_ :+ todo) *> persist
-
-  def toggle(id: String): UIO[Unit] =
-    todosRef.update(_.map(t => if t.id == id then t.copy(completed = !t.completed) else t)) *> persist
+```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/TodoStore.scala:show-line-numbers
 ```
 
-Every method returns `UIO[Unit]`, not `Task[Unit]`: there is no failure mode for adding a todo to an in-memory list, so the error channel is `Nothing`. `add` and `toggle` both end with `*> persist` — every mutation immediately writes the new list to `localStorage` before the effect completes, so the UI and the storage layer can never observe different states. The full file — including `edit`, `delete`, `toggleAll`, and `clearCompleted`, all following the same one-line-mutation-plus-persist pattern — is embedded in full under [Running the Examples](#running-the-examples).
+`all` reads the todo list, `visible` applies the current filter to it through `Filter.apply`, `filter` reads the filter, and `setFilter` replaces it.
+
+Every method returns a `UIO`, not a `Task`: there is no failure mode for changing an in-memory list, so the error channel is `Nothing`. `add` and `toggle` both end with `*> persist` — every mutation immediately writes the new list to `localStorage` before the effect completes, so the UI and the storage layer can never observe different states. `edit`, `delete`, `toggleAll`, and `clearCompleted` follow the same one-line-mutation-plus-persist pattern. `add` ignores a blank title, and `edit` deletes the todo when the new title is blank.
 
 ### Persistence: `zio-json` and `localStorage`
 
@@ -300,107 +282,38 @@ val todo = Todo("1", "Buy milk", completed = false)
 todo.toJson
 ```
 
-`TodoStore` uses exactly this — `.toJson` and `.fromJson[List[Todo]]` — to bridge between the in-memory `List[Todo]` and the browser's `localStorage`, which only stores strings:
+`TodoStore` uses exactly this — `.toJson` in `persist` and `.fromJson[List[Todo]]` in `loadFromStorage` — to bridge between the in-memory `List[Todo]` and the browser's `localStorage`, which only stores strings. Both methods are in the file embedded above.
 
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/TodoStore.scala (excerpt)
-private def persist: UIO[Unit] =
-  todosRef.get.map { todos =>
-    dom.window.localStorage.setItem(TodoStore.storageKey, todos.toJson)
-  }
-
-private def loadFromStorage(): List[Todo] =
-  Option(dom.window.localStorage.getItem(storageKey)) match
-    case Some(raw) => raw.fromJson[List[Todo]].getOrElse(Nil)
-    case None      => Nil
-```
-
-`fromJson` returns an `Either[String, List[Todo]]`; `getOrElse(Nil)` treats a missing key or a corrupted stored value the same way — an empty list — rather than crashing the app on startup. `localStorage.setItem`/`getItem` are synchronous browser APIs, so both methods run as plain (non-ZIO) code and are lifted into the effect system at their call sites — `persist` inside `todosRef.get.map`, `loadFromStorage` inside the `ZIO.succeed` you will see in `TodoStore.make` in the full embedded file.
+`fromJson` returns an `Either[String, List[Todo]]`; `getOrElse(Nil)` treats a missing key or a corrupted stored value the same way — an empty list — rather than crashing the app on startup. `localStorage.setItem`/`getItem` are synchronous browser APIs, so both methods run as plain (non-ZIO) code and are lifted into the effect system at their call sites — `persist` inside `todosRef.get.map`, `loadFromStorage` inside the `ZIO.succeed` in `TodoStore.make`.
 
 ### Routing: Hash-Based Navigation
 
 TodoMVC's three views — All, Active, Completed — are selected by the URL fragment (`#/`, `#/active`, `#/completed`), not by a server route. `Router` reads the current hash and re-invokes a callback whenever it changes:
 
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/Router.scala (complete file)
-object Router:
-
-  def current: Filter = Filter.fromHash(dom.window.location.hash)
-
-  def onChange(handler: Filter => Unit): Unit =
-    dom.window.onhashchange = (_: dom.Event) => handler(current)
+```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/Router.scala:show-line-numbers
 ```
 
-Hash routing needs no server-side support at all — the browser never sends the fragment in an HTTP request — which is why it is the standard choice for a purely client-side app like this one. `Filter.fromHash` and `Filter.hash` — the two conversions between a URL fragment and a `Filter` value — are part of the full `Filter.scala` embedded under [Running the Examples](#running-the-examples).
+Hash routing needs no server-side support at all — the browser never sends the fragment in an HTTP request — which is why it is the standard choice for a purely client-side app like this one. `Filter.fromHash` and `Filter.hash` — the two conversions between a URL fragment and a `Filter` value — are part of `Filter.scala`, embedded under [Running the Examples](#running-the-examples).
 
 ### Rendering: Real DOM Elements, Not Strings
 
 A common first instinct is to render by building an HTML string and assigning it to `container.innerHTML`. That approach silently destroys any element the browser is tracking internally — most importantly, a todo item mid-edit loses focus and its cursor position on every re-render. `View.renderTodoItem` instead builds real `dom.Element` nodes with `document.createElement`, the same way the browser's own APIs expect:
 
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/View.scala (excerpt)
-def renderTodoItem(
-    todo: Todo,
-    onToggle: String => Unit,
-    onDestroy: String => Unit,
-    onCommitEdit: (String, String) => Unit
-): html.LI =
-  val li = dom.document.createElement("li").asInstanceOf[html.LI]
-  li.className = if todo.completed then "completed" else ""
-
-  val toggle = dom.document.createElement("input").asInstanceOf[html.Input]
-  toggle.`type` = "checkbox"
-  toggle.checked = todo.completed
-  toggle.onclick = (_: dom.Event) => onToggle(todo.id)
-
-  val label = dom.document.createElement("label").asInstanceOf[html.Label]
-  label.textContent = todo.title
-
-  // ... destroy button, edit input, and the double-click-to-edit state
-  // machine follow the same createElement-and-wire pattern — see the
-  // full file below.
-  li
+```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/View.scala:show-line-numbers
 ```
 
-`renderTodoItem` never calls into ZIO itself. It takes three plain callbacks — `onToggle`, `onDestroy`, `onCommitEdit` — as `String => Unit` functions, and the caller (`Main`, next) is the only place those callbacks are connected to ZIO effects. This keeps `View` a pure DOM-building function: given a `Todo` and three callbacks, it always produces the same element tree, which makes it easy to reason about independent of the ZIO runtime.
+`renderTodoItem` builds the checkbox, label, destroy button and edit input one by one, and wires the double-click-to-edit behaviour through `enterEditMode`, `exitEditMode` and `commit`. It never calls into ZIO itself. It takes three plain callbacks — `onToggle`, `onDestroy`, `onCommitEdit` — as `String => Unit` functions, and the caller (`Main`, next) is the only place those callbacks are connected to ZIO effects. This keeps `View` a pure DOM-building function: given a `Todo` and three callbacks, it always produces the same element tree, which makes it easy to reason about independent of the ZIO runtime.
 
 ### Wiring It Together: `Main`
 
 `Main` is the one place a DOM callback — synchronous, `Unit`-returning, and outside ZIO's control — is bridged into a ZIO effect:
 
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/Main.scala (excerpt)
-object Main:
-
-  private val runtime = Runtime.default
-
-  private def runFireAndForget(effect: UIO[Unit]): Unit =
-    Unsafe.unsafe { implicit unsafe => runtime.unsafe.fork(effect) }
-
-  def main(args: Array[String]): Unit =
-    runFireAndForget(
-      for
-        store <- TodoStore.make
-        _     <- ZIO.succeed(wire(store))
-        _     <- rerender(store)
-      yield ()
-    )
+```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/Main.scala:show-line-numbers
 ```
 
 `runFireAndForget` is the bridge used everywhere in this app that a DOM event needs to trigger a ZIO effect — every `onclick`, every `onkeydown`, and the top-level `Router.onChange` callback all call it. It matches the `unsafe.fork`-not-`unsafe.run` rule from [Write a Cross-Platform ZIO Program](#write-a-cross-platform-zio-program) exactly: DOM callbacks are synchronous `Unit`-returning functions, so the effect inside must be forked, not run to completion, at the call site.
 
-`wire` attaches every top-level listener once, at startup; `rerender` — called after every single mutation — reads the current state back out of `TodoStore` and repaints the whole list:
-
-```scala
-// zio-examples/scala-js/src/main/scala/scalasjs/Main.scala (excerpt)
-private def rerender(store: TodoStore): UIO[Unit] =
-  for
-    all     <- store.all
-    visible <- store.visible
-    f       <- store.filter
-    _       <- ZIO.succeed(paint(store, all, visible, f))
-  yield ()
-```
+`main` builds the `TodoStore`, calls `wire`, then calls `rerender` once. `wire` attaches every top-level listener once, at startup; `rerender` — called after every single mutation — reads `all`, `visible` and `filter` back out of `TodoStore` and hands them to `paint`, which repaints the whole list.
 
 There is no diffing and no virtual DOM here: `paint` clears `todoList` and rebuilds every visible `<li>` from scratch on every state change. At TodoMVC's scale this is simple, correct, and fast enough that the cost is invisible to a user. A larger application would want to diff against the previous render instead of rebuilding everything — that technique is outside this guide's scope, but the `Ref`-in, `UIO[Unit]`-out shape of every `TodoStore` method stays the same regardless of how rendering is eventually optimized.
 
@@ -492,14 +405,11 @@ Consumers write `"com.example" %%% "mylib" % "<version>"` in their own `crossPro
 
 ## Putting It Together
 
-`Main` is the file that ties every other piece of the app — `TodoStore`, `Router`, `View` — into a running program:
-
-```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/Main.scala:show-line-numbers
-```
+`Main` is the file that ties every other piece of the app — `TodoStore`, `Router`, `View` — into a running program. It is shown in full under [Wiring It Together: `Main`](#wiring-it-together-main).
 
 ## Running the Examples
 
-Every file this guide referenced by excerpt is embedded here in full, exactly as it compiles and runs in `zio-examples/scala-js/`.
+`TodoStore.scala`, `Router.scala`, `View.scala` and `Main.scala` are embedded in full in the walk-through above. The remaining files are embedded here, exactly as they compile and run in `zio-examples/scala-js/`.
 
 ### The Domain Model
 
@@ -519,31 +429,7 @@ Every file this guide referenced by excerpt is embedded here in full, exactly as
 
 </details>
 
-### State, Routing, and Rendering
-
-<details>
-<summary>TodoStore.scala — source with line numbers</summary>
-
-```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/TodoStore.scala:show-line-numbers
-```
-
-</details>
-
-<details>
-<summary>Router.scala — source with line numbers</summary>
-
-```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/Router.scala:show-line-numbers
-```
-
-</details>
-
-<details>
-<summary>View.scala — source with line numbers</summary>
-
-```scala mdoc:embed:zio-examples/scala-js/src/main/scala/scalasjs/View.scala:show-line-numbers
-```
-
-</details>
+### The App
 
 Run the app itself with `sbt fastLinkJS` and open `index.html`, as shown in [Running the App in a Browser](#running-the-app-in-a-browser).
 
