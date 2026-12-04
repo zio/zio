@@ -3,6 +3,8 @@ id: index
 title: "Introduction to ZIO Streams"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ```scala mdoc:invisible
 import zio.{ZIO, Task}
 import zio.Queue
@@ -255,3 +257,13 @@ Pipelines can be thought of as **element transformers**. They transform elements
 2. Also, we can stack a pipeline onto the front of a sink to change the input element type. If some sink consumes `B`s, and we have a pipeline from `A` to `B` we can take that pipeline stack it onto the front of the sink and get back a new sink that consumes `A`s. 
 
 Assume we are building the data pipeline, the elements come from the far left, and they end up on the far right. Events come from the stream, they end up on the sink, along the way they're transformed by pipelines. **Pipelines are the middle section of the pipe that keep on transforming those elements in a stateful way**. 
+
+<ThemedImage
+  alt="A ZStream[R, E, A] produces elements, a ZPipeline[R, E, A, B] transforms them, and a ZSink[R, E, B, L, Z] consumes them and ends with a Z. Elements flow downstream, left to right, in chunks: Chunk[A], then Chunk[B]. Demand flows upstream, right to left: the sink pulls, and each stage pulls from the one before. What >>> returns: stream >>> pipeline is a ZStream, the same as stream.via(pipeline); pipeline >>> pipeline is a ZPipeline; pipeline >>> sink is a ZSink; stream >>> sink is a ZIO, the same as stream.run(sink). Nothing is pulled until that ZIO runs. buffer, merge and mapZIOPar let upstream run ahead by a bounded amount. All three types wrap a ZChannel, and >>> pipes one channel into the next."
+  sources={{
+    light: '/img/stream-pipe-light.svg',
+    dark: '/img/stream-pipe-dark.svg',
+  }}
+/>
+
+Elements flow from the stream to the sink, while the sink's demand flows back the other way.
