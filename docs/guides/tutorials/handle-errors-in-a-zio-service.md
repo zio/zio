@@ -317,7 +317,7 @@ Each error now has its own answer, and the order for three lamps succeeds with t
 
 ## 5. Putting a Timeout on a Slow Dependency
 
-Checking the piano takes 3 seconds, and a customer should not wait that long. A timeout is a limit on how long an effect may run. When the inventory is too slow, a caller can do something useful, for example ask the customer to try again later, so a timeout is a domain error. We add a case for it:
+Checking the piano takes 3 seconds, and a customer should not wait that long. A timeout is a limit on how long an effect may run. When the inventory is too slow, a caller can do something useful, for example ask the customer to try again later, so a timeout is a domain error. We add a case for it, and answer it in `OrderError.toResponse` with `503 Service Unavailable`:
 
 ```scala mdoc:silent:nest
 sealed trait OrderError
@@ -325,13 +325,19 @@ final case class UserNotFound(userId: String)             extends OrderError
 final case class OutOfStock(item: String, available: Int) extends OrderError
 final case class PaymentDeclined(reason: String)          extends OrderError
 final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
 ```
 
-The match in `OrderError.toResponse` now warns that `InventoryTimedOut` is not handled, just as in Section 2. We answer it with `503 Service Unavailable`:
-
-```scala
-case InventoryTimedOut(item) => Response(503, s"could not check the stock of $item in time")
-```
+Until we add the last line of the match, the compiler warns that `InventoryTimedOut` is not handled, just as in Section 2.
 
 `ZIO#timeoutFail` takes the error to fail with and the time limit. If the effect does not finish in time, ZIO interrupts it and fails with that error:
 
