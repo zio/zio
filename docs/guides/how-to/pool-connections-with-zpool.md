@@ -370,7 +370,7 @@ Output:
 application ended
 ```
 
-The connections opened while the layers were built, before the first lookup. When the program finished, the layer was released and both connections closed before `application ended` was printed. In an application that extends `ZIOAppDefault`, this also happens when the application is stopped, for example with Ctrl+C. [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) uses the same pattern for a background fiber.
+The connections opened while the layers were built, before the first lookup. When the program finished, the layer was released and both connections closed before `application ended` was printed. [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) uses the same pattern for a background fiber, and explains when the layer's scope closes in an application that extends `ZIOAppDefault`.
 
 ## When Not to Use ZPool
 
