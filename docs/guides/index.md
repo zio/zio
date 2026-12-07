@@ -47,6 +47,7 @@ The following guides have been written to help you get started with ZIO with min
 2. [Run a Background Job for the Lifetime of the Application](how-to/run-a-background-job.md)
 3. [Limit the Rate of Calls to an External Service](how-to/rate-limit-calls.md)
 4. [Batch and Debounce Stream Events](how-to/batch-and-debounce-stream-events.md)
+5. [Pool Connections with ZPool](how-to/pool-connections-with-zpool.md)
 
 ## Integration Guides
 
