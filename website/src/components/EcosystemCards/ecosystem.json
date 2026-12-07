@@ -331,6 +331,14 @@
       "api": false
     },
     {
+      "name": "oauth4s",
+      "href": "/ecosystem/community/oauth4s",
+      "kind": "community",
+      "category": "web",
+      "description": "An OAuth 2.0 and OpenID Connect client for Scala 3, with eight providers, PKCE by default and a ZIO module.",
+      "api": false
+    },
+    {
       "name": "Tapir",
       "href": "/ecosystem/community/tapir",
       "kind": "community",
@@ -392,6 +400,14 @@
       "kind": "community",
       "category": "data",
       "description": "A functional and idiomatic interface for MongoDB, with a dedicated ZIO 2 module.",
+      "api": false
+    },
+    {
+      "name": "mongo4s",
+      "href": "/ecosystem/community/mongo4s",
+      "kind": "community",
+      "category": "data",
+      "description": "An effect-agnostic MongoDB client and repository layer for Scala 3, on the official Java driver, with a ZIO module.",
       "api": false
     },
     {
@@ -459,11 +475,27 @@
       "api": false
     },
     {
+      "name": "logging4s",
+      "href": "/ecosystem/community/logging4s",
+      "kind": "community",
+      "category": "observability",
+      "description": "Structured, type-class-based logging for Scala 3 over Logback, Log4j2 or SLF4J, with a ZIO module and fiber-local context.",
+      "api": false
+    },
+    {
       "name": "LogStage",
       "href": "/ecosystem/community/logstage",
       "kind": "community",
       "category": "observability",
       "description": "A zero-cost structural logging framework for Scala and Scala.js.",
+      "api": false
+    },
+    {
+      "name": "metrics4s",
+      "href": "/ecosystem/community/metrics4s",
+      "kind": "community",
+      "category": "observability",
+      "description": "Typed Prometheus metrics for Scala 3, checked at compile time, with a ZIO module, ZIO runtime metrics and Grafana dashboards.",
       "api": false
     },
     {
