@@ -10,14 +10,14 @@ keywords:
   - "ZStream"
 ---
 
-A stream of events, such as clicks, log lines or sensor readings, rarely suits the system that receives it. A database wants a few large writes, not thousands of small ones. A search box wants one request when the user stops typing, not one per key. In this guide we handle both cases with two `ZStream` operators: `ZStream#groupedWithin(n, d)` collects events into batches that are sent when they reach `n` events or when `d` has passed, whichever comes first, and `ZStream#debounce(d)` passes on an event only after `d` has gone by without a newer one.
+A stream of events, such as clicks, log lines or sensor readings, rarely suits the system that receives it. A database wants a few large writes, not thousands of small ones. A search box wants one request when the user stops typing, not one per key. In this guide we handle both cases with two `ZStream` operators: `ZStream#groupedWithin(n, d)` collects events into batches that are sent when they reach `n` events or when `d` passes, whichever comes first, and `ZStream#debounce(d)` passes on an event only after `d` goes by without a newer one.
 
-| You want to                                                       | Use                                          |
-| ----------------------------------------------------------------- | -------------------------------------------- |
-| Send events in batches of a fixed size                            | `ZStream#grouped(n)`                                 |
-| Send events in batches, but never hold one for longer than a time | `ZStream#groupedWithin(n, d)`                        |
-| Batch by total size (such as bytes) instead of by count           | `aggregateAsyncWithin(sink, schedule)`       |
-| Act on the last event once the events stop arriving               | `ZStream#debounce(d)`                                |
+| You want to                                                       | Use                                    |
+| ----------------------------------------------------------------- | -------------------------------------- |
+| Send events in batches of a fixed size                            | `ZStream#grouped(n)`                   |
+| Send events in batches, but never hold one for longer than a time | `ZStream#groupedWithin(n, d)`          |
+| Batch by total size (such as bytes) instead of by count           | `ZStream#aggregateAsyncWithin(sink, schedule)` |
+| Act on the last event once the events stop arriving               | `ZStream#debounce(d)`                  |
 
 ## The Problem
 
@@ -63,10 +63,9 @@ import zio.stream._
 
 val batches: ZStream[Any, Nothing, Chunk[Int]] =
   ZStream.range(1, 8).grouped(3)
-// runCollect gives Chunk(Chunk(1, 2, 3), Chunk(4, 5, 6), Chunk(7))
 ```
 
-The last batch is shorter than `n` when the stream ends before it fills up. That is fine when the stream is finite and fast. It is a problem when events arrive slowly, because a batch is sent only when it is full or when the stream ends. The program below sends events 1 to 4 at 300-millisecond intervals, and then the stream stays open for 3 seconds without sending anything. The batch size is 3:
+Running `batches` with `runCollect` gives `Chunk(Chunk(1, 2, 3), Chunk(4, 5, 6), Chunk(7))`. The last batch is shorter than `n` when the stream ends before it fills up. That is fine when the stream is finite and fast. It is a problem when events arrive slowly, because a batch is sent only when it is full or when the stream ends. The program below sends events 1 to 4 at 300-millisecond intervals, and then the stream stays open for 3 seconds without sending anything. The batch size is 3:
 
 ```
   461 ms  event 1 arrives
@@ -90,7 +89,7 @@ Event 4 arrives at 1387 ms, but its batch goes out at 4407 ms, when the stream e
 
 ## Batching by Size or Time with groupedWithin
 
-`ZStream#groupedWithin(n, d)` ends a batch when it holds `n` events, or when `d` has passed, whichever comes first. The reference page [groupedWithin](../../reference/stream/zstream/operations.md#groupedwithin) gives the one-line description; here we measure what it does:
+`ZStream#groupedWithin(n, d)` ends a batch when it holds `n` events, or when `d` passes, whichever comes first. The reference page [groupedWithin](../../reference/stream/zstream/operations.md#groupedwithin) gives the one-line description; here we measure what it does:
 
 ```scala mdoc:compile-only
 import zio._
@@ -142,7 +141,7 @@ A trickle: 6 events, 400 ms apart
  2420 ms  stream ended
 ```
 
-The batches hold 2 events each. The first two are sent about one second after the one before, not when they fill, and the last is sent when the stream ends, at 2418 ms. Compare this with the `ZStream#grouped` program above, where event 4 waited 3 seconds: here every event went out within about a second of its arrival.
+The batches hold 2 events each. The first two are sent about one second after the one before, not when they fill, and the last is sent when the stream ends, at 2418 ms. Compare this with the `ZStream#grouped` program above, where event 4 waits 3 seconds: here every event goes out within about a second of its arrival.
 
 <details>
 <summary>GroupedWithinExample.scala</summary>
@@ -154,7 +153,7 @@ The batches hold 2 events each. The first two are sent about one second after th
 
 ### When the Timer Starts and Empty Batches
 
-The timer does not start at the first event of a batch. It starts when the stream starts, and it starts again each time a batch is sent. In the trickle above, the first batch went out at 1010 ms, one second after the stream started, even though its first event arrived at 402 ms. The second batch went out at 2014 ms, one second after the first.
+The timer does not start at the first event of a batch. It starts when the stream starts, and it starts again each time a batch is sent. In the trickle above, the first batch goes out at 1010 ms, one second after the stream starts, even though its first event arrives at 402 ms. The second batch goes out at 2014 ms, one second after the first.
 
 What happens when the timer runs out while no event is waiting? The next program uses a limit of 10 events or 1 second. Events 1 and 2 arrive 1.5 seconds after the start, then nothing arrives for 3.5 seconds, then event 3 arrives and the stream ends:
 
@@ -170,9 +169,9 @@ What happens when the timer runs out while no event is waiting? The next program
 
 This run shows three facts:
 
-- **No empty batch is sent.** During the quiet time before event 1, and between 2688 ms and 5221 ms, the timer ran out several times and nothing was sent.
-- **An element that arrives after the timer ran out is sent at once, as a batch of its own.** Event 1 and event 3 both arrived late and were sent within a few tens of milliseconds.
-- **The timer then starts again from the batch that was sent.** Event 2 arrived at 1720 ms, 36 milliseconds after batch `[1]`, so it waited for the next full second.
+- **No empty batch is sent.** During the quiet time before event 1, and between 2688 ms and 5221 ms, the timer runs out several times and nothing is sent.
+- **An element that arrives after the timer ran out is sent at once, as a batch of its own.** Event 1 and event 3 both arrive late and are sent within a few tens of milliseconds.
+- **The timer then starts again from the batch that was sent.** Event 2 arrives at 1720 ms, 36 milliseconds after batch `[1]`, so it waits for the next full second.
 
 A longer `d` gives fewer, fuller batches and a longer delay; a shorter `d` gives more, smaller batches and a shorter delay.
 
@@ -186,7 +185,7 @@ A longer `d` gives fewer, fuller batches and a longer delay; a shorter `d` gives
 
 ## Writing Each Batch in One Call
 
-A batch is a `Chunk` of events, so `mapZIO` over the batches runs one effect per batch. This is the fix for the problem we started with: one database call for each batch instead of one for each event:
+A batch is a `Chunk` of events, so `ZStream#mapZIO` over the batches runs one effect per batch. This is the fix for the problem we started with: one database call for each batch instead of one for each event:
 
 ```scala mdoc:compile-only
 import zio._
@@ -286,7 +285,7 @@ In the next program, the user types "zio", pauses for 900 milliseconds, and type
  2686 ms  stream ended
 ```
 
-There are two searches, each 500 milliseconds after the last key of its burst. The texts "z" and "zi" were replaced, because the next key came within 500 milliseconds. The search for "zio" started at 1013 ms, because the 900-millisecond pause is longer than 500 milliseconds. The last event is not emitted at once when the stream ends: "zio stream" waited for its quiet period too, and came out at 2671 ms.
+There are two searches, each 500 milliseconds after the last key of its burst. The texts "z" and "zi" are replaced, because the next key comes within 500 milliseconds. The search for "zio" starts at 1013 ms, because the 900-millisecond pause is longer than 500 milliseconds. The last event is not emitted at once when the stream ends: "zio stream" waits for its quiet period too, and comes out at 2671 ms.
 
 :::warning
 `ZStream#debounce` drops the events it replaces. Use it only when the last event of a burst is all you need. When every event must be processed, use `ZStream#groupedWithin`.
@@ -300,11 +299,11 @@ There are two searches, each 500 milliseconds after the last key of its burst. T
 
 </details>
 
-### Elements in the Same Chunk
+## Debouncing Elements in the Same Chunk
 
 `ZStream#debounce` looks at chunks, not at single elements. Elements that arrive in the same chunk count as one burst, and only the last one of the chunk is held. A stream often delivers several elements in one chunk, for example when it reads a file or a network buffer, so this matters when the events are far apart in time but share a chunk.
 
-The next program sends 6 events 700 milliseconds apart, which is longer than the quiet period of 500 milliseconds, so none of them should be dropped. First each event is a chunk of its own, then the stream is regrouped into chunks of 3 with `rechunk(3)`, which waits until it has 3 events:
+The next program sends 6 events 700 milliseconds apart, which is longer than the quiet period of 500 milliseconds, so none of them should be dropped. First each event is a chunk of its own, then the stream is regrouped into chunks of 3 with `ZStream#rechunk(3)`, which waits until it has 3 events:
 
 ```
 One event per chunk:
@@ -331,9 +330,9 @@ Chunks of 3 events (rechunk(3)):
  4716 ms  debounce emits 6
 ```
 
-With one event per chunk, all 6 events come out. With chunks of 3, only 3 and 6 come out, the last element of each chunk. Events 1 and 2 arrived at the same moment as event 3, so they counted as part of its burst.
+With one event per chunk, all 6 events come out. With chunks of 3, only 3 and 6 come out, the last element of each chunk. Events 1 and 2 arrive at the same moment as event 3, so they count as part of its burst.
 
-To debounce by time, make every event its own chunk before `ZStream#debounce`. A `rechunk(1)` in front of `ZStream#debounce` does that:
+To debounce by time, make every event its own chunk before `ZStream#debounce`. A `ZStream#rechunk(1)` in front of `ZStream#debounce` does that:
 
 ```scala mdoc:compile-only
 import zio._
@@ -345,7 +344,7 @@ val debounced: ZStream[Any, Nothing, Int] =
   events.rechunk(1).debounce(500.millis)
 ```
 
-`rechunk(1)` cannot restore the time between events that arrived together in one chunk. It only stops `ZStream#debounce` from treating events that arrive later as part of a chunk they were never in.
+`ZStream#rechunk(1)` cannot restore the time between events that arrived together in one chunk. It only stops `ZStream#debounce` from treating events that arrive later as part of a chunk they were never in.
 
 <details>
 <summary>ChunkRuleExample.scala</summary>
@@ -377,11 +376,11 @@ events.groupedWithin(10, 1.second)
 
 `ZStream#debounce` keeps the last event of each burst and drops the rest. `ZStream#throttleShape` keeps every event but delays them, so that no two leave less than 500 milliseconds apart. `ZStream#groupedWithin` keeps every event and sends them together.
 
-| Operator                 | What it does                                                    | Keeps                         | Use it to                                              |
-| ------------------------ | --------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------ |
-| `ZStream#debounce(d)`            | Waits until `d` passes without a newer event                    | Only the last event of a burst | Search as the user types, save after edits stop       |
-| `ZStream#throttleShape(n, d)`    | Spaces events out so that at most `n` leave in each `d`         | Every event, delayed          | Stay under the rate limit of an external service       |
-| `ZStream#groupedWithin(n, d)`    | Collects events until there are `n` of them or `d` has passed   | Every event, in batches       | Write many events in one call                          |
+| Operator                      | What it does                                                  | Keeps                          | Use it to                                        |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------ | ------------------------------------------------ |
+| `ZStream#debounce(d)`         | Waits until `d` passes without a newer event                  | Only the last event of a burst | Search as the user types, save after edits stop  |
+| `ZStream#throttleShape(n, d)` | Spaces events out so that at most `n` leave in each `d`       | Every event, delayed           | Stay under the rate limit of an external service |
+| `ZStream#groupedWithin(n, d)` | Collects events until there are `n` of them or `d` passes | Every event, in batches        | Write many events in one call                    |
 
 [Limit the Rate of Calls to an External Service](rate-limit-calls.md) covers `ZStream#throttleShape` and the `rechunk(1)` it needs, in the same way as this guide covers `ZStream#debounce`.
 
@@ -395,7 +394,7 @@ events.groupedWithin(10, 1.second)
 
 ## Batching by Weight
 
-Sometimes the limit is not a count of events but a total size, such as bytes in one request. `ZStream#groupedWithin(n, d)` is `aggregateAsyncWithin` with a sink that collects `n` elements and a schedule that fires every `d`. We can give `aggregateAsyncWithin` another sink to change the size rule. `ZSink.foldWeighted(z)(costFn, max)(f)` folds elements into a value until the total cost reaches `max`:
+Sometimes the limit is not a count of events but a total size, such as bytes in one request. `ZStream#groupedWithin(n, d)` is `ZStream#aggregateAsyncWithin` with a sink that collects `n` elements and a schedule that fires every `d`. We can give `ZStream#aggregateAsyncWithin` another [sink](../../reference/stream/zsink/index.md) to change the size rule. `ZSink.foldWeighted(z)(costFn, max)(f)` folds elements into a value until the total cost reaches `max`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -423,7 +422,7 @@ The sink here starts a new batch when the next message would take the total over
   700 ms  batch of 10 bytes: [eeeeeeee, ff]
 ```
 
-The first batch holds two messages and not three, because the third would bring the total to 12. The last batch is sent when the stream ends, and the one second limit did not matter in this run.
+The first batch holds two messages and not three, because the third would bring the total to 12. The last batch is sent when the stream ends, and the one-second limit does not matter in this run.
 
 <details>
 <summary>WeightedExample.scala</summary>
@@ -450,4 +449,4 @@ The other programs are `GroupedExample`, `TimerExample`, `WriteBatchesExample`, 
 - The [Grouping](../../reference/stream/zstream/operations.md#grouping) and [Aggregation](../../reference/stream/zstream/operations.md#aggregation) sections of the stream reference list the other ways to group and aggregate a stream.
 - [Process a Large File with ZIO Streams](../tutorials/process-a-large-file-with-zio-streams.md) uses `ZStream#groupedWithin` on a file read as a stream.
 - [Limit the Rate of Calls to an External Service](rate-limit-calls.md) covers throttling.
-- The [ZSink reference](../../reference/stream/zsink/index.md) lists the sinks that can be used with `aggregateAsyncWithin`.
+- The [ZSink reference](../../reference/stream/zsink/index.md) lists the sinks that you can pass to `ZStream#aggregateAsyncWithin`.
