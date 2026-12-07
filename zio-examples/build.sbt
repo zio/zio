@@ -36,6 +36,8 @@ lazy val zpool = RootProject(file("zpool"))
 
 lazy val handleErrors = RootProject(file("handle-errors"))
 
+lazy val stm = RootProject(file("stm"))
+
 lazy val root = project
   .in(file("."))
   .settings(publish / skip := true)
@@ -58,5 +60,6 @@ lazy val root = project
     streamsLargeFile,
     servicesAndLayers,
     handleErrors,
+    stm,
     testAZioApplication
   )
