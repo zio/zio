@@ -1,7 +1,7 @@
 name: Auto-approve bot dependency PRs
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
@@ -18,7 +18,7 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Approve PR
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: gh pr review --approve ${{ github.event.number }}
         env:
           GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
