@@ -4,6 +4,8 @@ title: "Introduction to Test Aspects"
 sidebar_label: "Test Aspects"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `TestAspect` is an aspect that can be weaved into specs. We can think of an aspect as a polymorphic function, capable of transforming one test into another, possibly enlarging the environment or error type. We use them to change existing tests or even entire suites or specs that we have already created.
 
 We can think of a test aspect as a Spec transformer. It takes one spec, transforms it, and produces another spec (`Spec => Spec`). Test aspects are applied to a test or suite using the `@@` operator:
@@ -68,6 +70,16 @@ test("test") {
 
 When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. In `test @@ a @@ b`, the aspect `a` is applied first, so it wraps the test most closely, and then `b` is applied to the result. An aspect that sets a configuration value, such as `repeats` or `retries`, only affects the aspects applied before it, so it must come after the aspect that reads the value.
 
+<ThemedImage
+  alt="test @@ a @@ b is the same as b(a(test)): a is applied first and wraps the test most closely, then b wraps the result. A setting that b makes reaches a and the test; a setting that a makes reaches only the test. So an aspect that sets a value, such as repeats or retries, must come after the aspect that reads it, such as nonFlaky. Exception: of several sequential, parallel or executionStrategy aspects, the first one applied wins. success only sees tests that the aspects inside it ignored, so it must come after ignore."
+  sources={{
+    light: '/img/test-aspect-order-light.svg',
+    dark: '/img/test-aspect-order-dark.svg',
+  }}
+/>
+
+`test @@ a @@ b` is `b(a(test))`: a setting reaches only the aspects and the test inside it.
+
 For example, the following test runs three times: the first run, and two repeats. `repeats(2)` is applied after `nonFlaky`, so `nonFlaky` reads the value 2:
 
 ```scala mdoc:compile-only
@@ -125,6 +137,18 @@ executing test
 
 Executed in 665 ms
 ```
+
+The two orders side by side:
+
+<ThemedImage
+  alt="In test @@ nonFlaky @@ repeats(2), repeats(2) is the outer aspect: it sets TestConfig.repeats to 2 for everything inside it, nonFlaky inside it reads 2 when the test runs, and the test runs 3 times: the first run and 2 repeats. In test @@ repeats(2) @@ nonFlaky, nonFlaky is the outer aspect: it reads TestConfig.repeats outside repeats(2), gets the default 100, and the test runs 101 times; repeats(2) sets the value only for the test body, where nothing reads it."
+  sources={{
+    light: '/img/test-aspect-order-example-light.svg',
+    dark: '/img/test-aspect-order-example-dark.svg',
+  }}
+/>
+
+`repeats(2)` reaches `nonFlaky` only when it is written after `nonFlaky`, because then it wraps it.
 
 ## Examples
 
