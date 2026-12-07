@@ -55,6 +55,21 @@ Here we verify that no effect is performed before the recurrence period, that an
 
 The key thing to note here is that after each recurrence the next recurrence is scheduled to occur at the appropriate time in the future, so when we adjust the clock by 60 minutes exactly one value is placed in the queue, and when we adjust the clock by another 60 minutes exactly one more value is placed in the queue.
 
+## How `TestClock.adjust` Moves the Clock
+
+Think of a small hotel whose hall clock has no motor. Guests who want to be woken write a time in the night porter's wake-up book and go to sleep, and the hands of the clock move only when the owner tells the porter to move them. The test is the owner, `TestClock` is the porter with the clock and the book, and each forked fiber is a guest: `ZIO.sleep` writes the fiber's end time in the book and suspends the fiber until the porter knocks on its door.
+
+When the test calls `TestClock.adjust(12.seconds)`, the porter does not move the hands straight to the end:
+
+1. The porter first walks the corridors until every guest is in bed or has checked out, that is, until the other fibers of the test are done or suspended. A fiber that was just forked may not have reached its `ZIO.sleep` call yet, and this wait lets it write its end time in the book before the clock moves.
+2. The porter takes the earliest end time in the book. If it is on or before the target, the porter sets the clock to that end time, not to the target, and knocks on that one door. The fiber resumes and sees `Clock.instant` at its own end time.
+3. The porter walks the corridors again until the hotel settles, because the guest who was just woken may go back to bed with a new time. Then the porter repeats step 2. This is why the stream in [Example 5](#example-5) gets all 30 elements from one call to `TestClock.adjust`.
+4. When no end time in the book is on or before the target, the porter sets the clock to the target and `TestClock.adjust` returns.
+
+The owner never goes to bed: if the test fiber calls `ZIO.sleep` itself instead of forking it, nobody is left to call `TestClock.adjust`, and the test hangs. A guest who never settles keeps the porter walking; after 5 seconds of real time, `TestClock.adjust` logs the second warning described in [Warnings](#warnings).
+
+The analogy stops in two places. Nothing really sleeps: the hours are numbers on the clock, and each step of the loop takes only a few milliseconds of real time. And `TestClock` cannot look at every fiber at once, so it treats two snapshots of the fibers' statuses, taken a few milliseconds apart, as settled when they are the same.
+
 ## Controlling the Clock
 
 `TestClock` has the following operations to control and inspect the clock:
