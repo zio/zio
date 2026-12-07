@@ -542,6 +542,7 @@ module.exports = {
         "guides/how-to/run-a-background-job",
         "guides/how-to/rate-limit-calls",
         "guides/how-to/batch-and-debounce-stream-events",
+        "guides/how-to/pool-connections-with-zpool",
       ]
     },
     {
