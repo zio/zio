@@ -85,7 +85,7 @@ object Connection {
 }
 ```
 
-A `Timeline` (a small helper in the example project) prints each line with the time in milliseconds since the program started. Times vary by a few milliseconds from run to run, and so does the order of lines printed at the same moment.
+A `Timeline` (a small helper in the example project) prints each line with the time in milliseconds since the timeline was made, at the start of the program. Times vary by a few milliseconds from run to run, and so does the order of lines printed at the same moment.
 
 ## Make a Fixed Pool
 
@@ -257,7 +257,7 @@ The [Resource Invalidation](../../reference/resource/zpool.md#resource-invalidat
 
 ## Grow and Shrink with Load
 
-A fixed pool holds its connections all the time, even at night when no one uses them. `ZPool.make` also takes a range and a time to live. The pool opens the minimum number of connections at start, opens more on demand up to the maximum, and closes the extra ones once the pool has been idle long enough:
+A fixed pool holds its connections all the time, even at night when no one uses them. `ZPool.make` also takes a range and a time to live. The pool opens the minimum number of connections at start, opens more on demand up to the maximum, and closes the extra ones when no connection has been opened or returned for the time to live:
 
 ```scala mdoc:compile-only
 def makePool(ids: Ref[Int], timeline: Timeline): ZIO[Scope, Nothing, ZPool[Nothing, Connection]] =
@@ -307,10 +307,10 @@ Here is what happened:
 
 - The pool opened 2 connections at start, and 2 more when the burst arrived. Requests 6 and 2 found all 4 in use and waited.
 - During the light traffic only one connection was in use at a time, yet no connection closed. The pool lent its 4 connections in turn, and every returned connection resets the time to live.
-- About 0.66 seconds after the traffic ended, the pool closed 2 idle connections and went back to its minimum of 2. It closed connections 1 and 4, not the two it opened last.
+- About 0.66 seconds after the traffic ended, the pool closed 2 idle connections and went back to its minimum of 2. It closed connections 1 and 4, the two that had been returned longest ago. Which ones close depends on the order in which requests returned them, not on when they were opened.
 - The last 2 connections stayed open until the pool's scope closed.
 
-The time to live is measured for the whole pool, not for each connection: it counts from the last time a connection is opened or returned. The pool checks it once every `timeToLive`, so the extra connections close between one and two `timeToLive` after the last return. Choose a time to live longer than the usual gap between requests, or the pool closes connections that the next burst opens again.
+The time to live is measured for the whole pool, not for each connection: it counts from the last time a connection is opened or returned. The pool checks it once every `timeToLive`, so when no connection is in use, the extra connections close one right after the other, between one and two `timeToLive` after the last return. The [Dynamically-sized Pools](../../reference/resource/zpool.md#dynamically-sized-pools) section of the reference describes how many idle connections the pool keeps while others are lent out. Choose a time to live longer than the usual gap between requests, or the pool closes connections that the next burst opens again.
 
 ## Share the Pool as a Layer
 
