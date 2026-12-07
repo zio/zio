@@ -118,7 +118,7 @@ Whether the registered workflows run depends on how the transaction ran, not onl
 
 - When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
 - When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
-- A workflow registered in a part of the transaction that failed and was then recovered, with `ZSTM#orElse` or `ZSTM#catchAll`, still runs, although the writes of that part are thrown away
+- A workflow registered in the first transaction of `ZSTM#orElse` still runs when that transaction fails or retries and the second one runs instead, although `ZSTM#orElse` throws away the first transaction's writes
 
 To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
 
