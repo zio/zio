@@ -174,7 +174,7 @@ Push-based streams are good at splitting streams because we have one element, an
 
 In ZIO when we merge streams, ZIO uses pull-based streams. They need minimal computation because we pull elements at the end of our data pipeline when needed. When the sink asks for one element, then that ripples all the way back through the very edges of the system. 
 
-A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded buffer; when the buffer is full the producer waits, which gives back-pressure without a separate protocol.
+A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded amount (`buffer` and `mapZIOPar` through a bounded queue, `merge` by at most one chunk per side); when that limit is reached the producer waits, which gives back-pressure without a separate protocol.
 
 <ThemedImage
   alt="Without buffer, stream.mapZIO(f).run(sink) runs on one fiber: the sink pulls mapZIO, mapZIO pulls the upstream, and one chunk flows back each time. With buffer(16), a producer fiber runs the upstream and calls offerAll to fill Queue.bounded(16), and the sink takes one element at a time. When the queue is full, the producer waits. bufferSliding(n) drops the oldest element and bufferDropping(n) the new one, so neither waits. When the stream is done, the producer fiber is interrupted and the queue is shut down. mapZIOPar also uses a bounded queue of 16; merge runs each side at most one chunk ahead."
