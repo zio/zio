@@ -198,7 +198,7 @@ Output:
 Request 2 got connection 1 after request 1 failed, and request 3 got it after request 2 was interrupted, so both returned it. Request 3 kept it, because its `ZPool#get` ran in the scope of the whole program: request 4 timed out without getting a connection. Connection 1 came back only when the program's scope closed, just before the pool closed it.
 
 :::warning
-Wrap each `pool.get` in its own `ZIO.scoped`, as small as the work that needs the connection. A `ZPool#get` that borrows for a long-lived scope, such as the scope of a layer or of the whole application, keeps the connection out of the pool for that long.
+Wrap each `ZPool#get` in its own `ZIO.scoped`, as small as the work that needs the connection. A `ZPool#get` that borrows for a long-lived scope, such as the scope of a layer or of the whole application, keeps the connection out of the pool for that long.
 :::
 
 ## Replace a Broken Connection
