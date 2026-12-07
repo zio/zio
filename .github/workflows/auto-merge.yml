@@ -1,7 +1,7 @@
 name: Auto-merge bot dependency PRs
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
@@ -24,8 +24,25 @@ jobs:
       # runs. Use the repo's GitHub App identity instead, so the eventual
       # auto-merge push is attributed to a real actor and the `push` event
       # on series/2.x fires normally.
+      #
+      # Runs triggered by Dependabot read only the Dependabot secrets store, so
+      # APP_ID is empty there unless it is also stored as a Dependabot secret.
+      # In that case skip the app token and fall back to GITHUB_TOKEN, which can
+      # still enable auto-merge on PRs that don't touch .github/workflows.
+      - name: Check App Token
+        id: check-app-token
+        run: |
+          if [ -n "$APP_ID" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+
       - name: Generate a token
         id: generate-token
+        if: steps.check-app-token.outputs.configured == 'true'
         uses: actions/create-github-app-token@v3.3.0
         with:
           app-id: ${{ secrets.APP_ID }}
@@ -33,10 +50,10 @@ jobs:
           owner: ${{ github.repository_owner }}
 
       - name: Enable auto-merge for bot PR
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: gh pr merge --auto --squash ${{ github.event.number }}
         env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          GH_TOKEN: ${{ steps.generate-token.outputs.token || secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
 
       - name: Backfill auto-merge for existing bot PRs
@@ -52,5 +69,5 @@ jobs:
             xargs -I{} gh pr merge --auto --squash {}
           done
         env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          GH_TOKEN: ${{ steps.generate-token.outputs.token || secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
