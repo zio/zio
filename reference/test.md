@@ -60,6 +60,8 @@ test("test") {
 
 When composing test aspects, **the order of test aspects is important**. So if we change the order, their behavior may change. In `test @@ a @@ b`, the aspect `a` is applied first, so it wraps the test most closely, and then `b` is applied to the result. An aspect that sets a configuration value, such as `repeats` or `retries`, only affects the aspects applied before it, so it must come after the aspect that reads the value.
 
+`test @@ a @@ b` is `b(a(test))`: a setting reaches only the aspects and the test inside it.
+
 For example, the following test runs three times: the first run, and two repeats. `repeats(2)` is applied after `nonFlaky`, so `nonFlaky` reads the value 2:
 
 ```scala
@@ -117,6 +119,10 @@ executing test
 
 Executed in 665 ms
 ```
+
+The two orders side by side:
+
+`repeats(2)` reaches `nonFlaky` only when it is written after `nonFlaky`, because then it wraps it.
 
 ## Examples
 
