@@ -76,6 +76,8 @@ We cannot do transactional changes across two or more of such concurrency primit
 
 Let's take a quick look at ZIO concurrency primitives, what they are and why they exist.
 
+The diagram starts from what the fibers need to do and names the primitive that fits; the sections below describe each one.
+
 ### Basic Operations
 
 `Ref` and `Promise` are the two simple concurrency primitives which provide an orthogonal basis for building concurrency structures. They are assembly language of other concurrent data structures:

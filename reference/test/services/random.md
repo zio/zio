@@ -41,9 +41,9 @@ test("Use setSeed to generate stable values") {
 //           trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
 //           first = Stateful(
 //             trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
-//             onState = zio.ZIO$$$Lambda$20408/0x00007b966b0e5518@b108f81
+//             onState = zio.ZIO$$$Lambda$20565/0x00007dc64a008b28@6abde62d
 //           ),
-//           successK = zio.test.package$ZTest$$$Lambda$20416/0x00007b966b0eab18@4e120087
+//           successK = zio.test.package$ZTest$$$Lambda$20573/0x00007dc649f92230@2fbf651e
 //         ),
 //         annotations = Map(zio.test.TestAnnotation@b4aaf9ee -> List(SourceLocation(random.md,17)))
 //       )

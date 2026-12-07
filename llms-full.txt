@@ -2797,6 +2797,8 @@ We cannot do transactional changes across two or more of such concurrency primit
 
 Let's take a quick look at ZIO concurrency primitives, what they are and why they exist.
 
+The diagram starts from what the fibers need to do and names the primitive that fits; the sections below describe each one.
+
 #### Basic Operations
 
 `Ref` and `Promise` are the two simple concurrency primitives which provide an orthogonal basis for building concurrency structures. They are assembly language of other concurrent data structures:
@@ -3195,12 +3197,12 @@ Let's create some `Ref`s from immutable values:
 val makeCounter = Ref.make(0)
 // makeCounter: UIO[Ref[Int]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@4ba882a9
+//   eval = zio.Ref$$$Lambda$20934/0x00007dc649aba460@1d40cf2
 // )
 val makeString  = Ref.make("initial")
 // makeString: UIO[Ref[String]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@797b043b
+//   eval = zio.Ref$$$Lambda$20934/0x00007dc649aba460@35c89230
 // )
 
 sealed trait State
@@ -3211,7 +3213,7 @@ case object Closed  extends State
 val makeState = Ref.make[State](Active)
 // makeState: UIO[Ref[State]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@1e7dde5b
+//   eval = zio.Ref$$$Lambda$20934/0x00007dc649aba460@75f4e15c
 // )
 ```
 
@@ -3230,7 +3232,7 @@ val init = collection.mutable.Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@357f865c
+//   eval = zio.Ref$$$Lambda$20934/0x00007dc649aba460@36be8bd3
 // )
 ```
 
@@ -3242,7 +3244,7 @@ val init = Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20793/0x00007b966b1e6e18@49b65df
+//   eval = zio.Ref$$$Lambda$20934/0x00007dc649aba460@5fe5782e
 // )
 ```
 
@@ -10271,11 +10273,13 @@ Following is a summary of some essential points when using dependency injection 
 
 Layer memoization allows a layer to be created once and used multiple times in the dependency graph. So if we use the same layer value twice, e.g. `(a >>> b) ++ (a >>> c)`, then the `a` layer will be allocated only once.
 
+The diagram compares the four cases below by how many times the layer `a` is built. Sharing happens inside one build, and every `provide` call is one build.
+
 ### Layers are Memoized by Default When Providing Globally
 
 One important feature of a ZIO application is that layers are shared by default, meaning that if the same layer is used twice, and if we provide the layer [globally](overriding-dependency-graph.md#global-environment) the layer will only be allocated a single time. For every layer in our dependency graph, there is only one instance of it that is shared between all the layers that depend on it.
 
-Sharing is by layer value: every place that uses the same `val` gets one instance within one `provide` call. A layer defined with `def`, or created twice (for example, two separate `ZLayer.succeed(...)` calls), is a different value each time and is built once for each.
+Sharing is by layer value: every place that uses the same `val` gets one instance within one `provide` or `provideLayer` call. A layer defined with `def`, or created twice (for example, two separate `ZLayer.succeed(...)` calls), is a different value each time and is built once for each.
 
 For example, assume we have the three `A`, `B`, and `C` services. The implementation of both `B` and `C` are dependent on the `A` service:
 
@@ -10357,9 +10361,9 @@ object MainApp extends ZIOAppDefault {
 
 ### Layers Are Not Memoized When Providing Locally
 
-If we don't provide a layer globally but instead provide them [locally](overriding-dependency-graph.md#local-environment), that layer doesn't support memoization by default.
+Every `provide` call is a separate build, so two separate calls do not share a layer, even if both provide it [locally](overriding-dependency-graph.md#local-environment). Inside one call the layer is still shared.
 
-In the following example, we provided the `A` layer two times locally and the ZIO doesn't memoize the construction of the `A` layer. So, it will be initialized two times:
+In the following example, we provide the `A` layer in two separate calls, so ZIO builds it twice:
 
 ```scala
 import zio._
@@ -13387,6 +13391,7 @@ The error management area is organized into the following topics, each covering 
 - **[Error Channel Operations](operations/index.md)** — mapping, filtering, refining, flipping, and otherwise transforming the error channel without necessarily recovering from it.
 - **[Best Practices](best-practices/index.md)** — modelling domain errors as sealed ADTs, keeping defects out of the typed channel, avoiding reflexive logging, and using union types (Scala 3) for lightweight error composition.
 - **[Examples](examples.md)** — an end-to-end example that separates expected errors from defects in a small console application.
+- **[Handle Errors in a Real Service](../../guides/tutorials/handle-errors-in-a-zio-service.md)** — a step-by-step tutorial that applies these topics to a small order service.
 
 ### How They Work Together
 
@@ -13603,8 +13608,14 @@ ZIO has some operators useful for converting defects into failures. So we can ta
 
 Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior, but only change the error model. That is to say, if an effect fails or die, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still fail or die; and if an effect succeeds, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still succeed; only the manner in which it signals the error will be altered by these two methods:
 
-1. The `ZIO#refine*` pinches off a piece of _failure_ of type `E`, and converts it into a _defect_.
-2. The `ZIO#unrefine*` pinches off a piece of a _defect_, and converts it into a _failure_ of type `E`.
+1. The `ZIO#refine*` keeps the _failures_ its partial function matches, and converts the rest into _defects_.
+2. The `ZIO#unrefine*` converts the first _defect_ its partial function matches into a typed _failure_.
+
+`refine*` turns the failures its partial function does not match into defects, and `unrefine*` turns the first defect it matches back into a failure.
+
+Here is what each one does to a cause that holds more than one error:
+
+`refineOrDie` keeps the failures it matches and turns the rest into defects; `unrefine` keeps only the first defect it matches, as a failure.
 
 ### Refining
 
@@ -13769,7 +13780,7 @@ val unrefined: ZIO[Any, Throwable, String] =
 
 #### `ZIO#unrefineWith`
 
-This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If it doesn't find any defect, it will apply the `f` which is a function from `E` to `E1`, and map all typed errors using this function:
+This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If no defect matches the partial function, it keeps the defects and applies `f`, a function from `E` to `E1`, to every typed error:
 
 ```scala
 trait ZIO[-R, +E, +A] {
@@ -17794,6 +17805,8 @@ Wrapping a whole workflow in `ZIO#uninterruptible` is almost never what we want,
 
 The rule that makes this compose — and the one that is most often misread — is that **`restore` returns the region to the interruptibility status of the enclosing region, not unconditionally to interruptible**. If `ZIO.uninterruptibleMask` was invoked from an interruptible region, `restore` makes its argument interruptible. If it was invoked from a region that was already uninterruptible, `restore` leaves its argument uninterruptible.
 
+`restore` goes back to the status of the region the mask was called from, so the same masked effect behaves differently in each panel.
+
 Running the same masked effect from both kinds of enclosing region shows the difference:
 
 ```scala
@@ -18687,25 +18700,25 @@ import zio._
 // 1. Build a minimal logger from a pure function
 val msgLogger: ZLogger[String, Unit] =
   ZLogger.simple[String, Unit](msg => println(s"LOG: $msg"))
-// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@655cb336
+// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@33928e7f
 
 // 2. Adapt it to accept integers as messages
 val intLogger: ZLogger[Int, Unit] =
   msgLogger.contramap[Int](_.toString)
-// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@2d1b765
+// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@5feb3af4
 
 // 3. Filter so only Warning and above produce output
 val warnLogger: ZLogger[String, Option[Unit]] =
   msgLogger.filterLogLevel(_ >= LogLevel.Warning)
-// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@29fc58c3
+// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@7d361e52
 
 // 4. Test the formatted output of ZLogger.default without a running fiber
 val sampleLine: String = ZLogger.default.test("something happened")
-// sampleLine: String = "timestamp=2026-12-04T18:37:59.976297048Z level=INFO thread=#zio-fiber- message=\"something happened\""
+// sampleLine: String = "timestamp=2026-12-07T15:25:43.462890921Z level=INFO thread=#zio-fiber- message=\"something happened\""
 
 // 5. Fan both loggers together; Zippable[String, Unit].Out = String
 val combined: ZLogger[String, String] = ZLogger.default ++ msgLogger
-// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@228cb435
+// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@1a58161b
 ```
 
 ### Construction / Creating Instances
@@ -21193,7 +21206,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$19901/0x00007b966affdc80@5dde1318
+//     f = zio.ZIO$$$Lambda$20042/0x00007dc64b1f57d8@10cc438e
 //   ),
 //   successK = <function1>
 // )
@@ -22156,7 +22169,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@72b831ff
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@2718335b
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -22169,12 +22182,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(schedule.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
+//       eval = zio.ZIO$$$Lambda$19413/0x00007dc64b0b9d08@2d40e7c4
 //     ),
-//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@4ced4d6a
+//     successK = zio.ZIO$$$Lambda$20032/0x00007dc64b1e7028@e0947c5
 //   ),
-//   successK = zio.ZIO$$$Lambda$19057/0x00007b966ae28c08@fcfb77,
-//   failureK = zio.ZIO$$Lambda$20715/0x00007b966b1b7a58@10226784
+//   successK = zio.ZIO$$$Lambda$19417/0x00007dc64b0c4000@3e99dc39,
+//   failureK = zio.ZIO$$Lambda$20856/0x00007dc64a004c10@1143bccb
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -22186,11 +22199,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(schedule.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19054/0x00007b966ae228f0@210ee115
+//       eval = zio.ZIO$$$Lambda$19413/0x00007dc64b0b9d08@2d40e7c4
 //     ),
-//     successK = zio.ZIO$$$Lambda$19891/0x00007b966aff6ce8@593f1bf3
+//     successK = zio.ZIO$$$Lambda$20032/0x00007dc64b1e7028@9dbd4b7
 //   ),
-//   successK = zio.ZIO$$Lambda$21123/0x00007b966a25c000@5f41568
+//   successK = zio.ZIO$$Lambda$21264/0x00007dc64a397b58@78e9c634
 // )
 ```
 
@@ -27768,7 +27781,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@1b0ee930
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@28a08019
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -27796,9 +27809,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@178a2ad7
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@64838b97
 // )
 ```
 
@@ -27847,7 +27860,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@4a9423f0
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@7a00a41
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -27877,9 +27890,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@5f9a7976
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@684e0e46
 // )
 ```
 
@@ -27910,7 +27923,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@4c0ba151
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@69d06b86
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -27925,9 +27938,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@8d1a041
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@f5935ca
 // )
 ```
 
@@ -27971,7 +27984,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@294a52df
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@487429ab
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -27988,9 +28001,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@791d9cd5
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@58c242d8
 // )
 ```
 
@@ -28022,7 +28035,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@7b3f8400
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@7a72a4d9
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -28039,9 +28052,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2a60736a
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@2602e0c1
 // )
 ```
 
@@ -28073,7 +28086,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@63c0d142
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@3613eef5
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -28104,9 +28117,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@22c9479d
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@787f54ec
 // )
 ```
 
@@ -28139,7 +28152,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@5680ad8f
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@f3665da
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28155,9 +28168,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@79595c79
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@35a3ff77
 // )
 ```
 
@@ -28188,7 +28201,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@71734dbb
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@1f2b4320
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -28215,9 +28228,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2c06aa2f
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@48f5ea09
 // )
 ```
 
@@ -28237,7 +28250,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@269ed6a0
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@322d05a4
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28260,9 +28273,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@2be51198
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@60868b09
 // )
 ```
 
@@ -28278,7 +28291,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@6ee0c1ab
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@66c7113e
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -28300,9 +28313,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@5aca067b
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@1ff2bfad
 // )
 ```
 
@@ -28318,7 +28331,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@4b5af4ee
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@23f2de59
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -28338,9 +28351,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@56e4a84b
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@42a909bc
 // )
 ```
 
@@ -28358,7 +28371,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@70c73459
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@5edc6cc9
 
 val example = {
   val scoped = ZIO.scoped {
@@ -28380,9 +28393,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//       eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //     ),
-//     successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@7ca2bea8
+//     successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@58fa2516
 //   ),
 //   successK = <function1>
 // )
@@ -28684,6 +28697,8 @@ The mechanism behind the compositional part is obvious. The `STM` has its own wo
 
 Everything done within a transaction to other transactions looks like it happens at once or not at all. So no matter how many pieces of memory it touches during the transaction. From the other transaction perspective, all of these changes happen at once.
 
+A transaction has two ways to run again: after a conflict it runs again at once, while after `STM.retry` it waits until another transaction uses one of its `TRef`s.
+
 ### STM Data Types
 
 Like the `ZIO` data type, the `ZSTM` has some type aliases as follows:
@@ -28786,9 +28801,9 @@ def transferMoneyNoMatterWhat(from: TRef[Long], to: TRef[Long], amount: Long): S
 
 `STM.retry` will abort and retry the entire transaction until it succeeds (instead of failing like the previous example).
 
-Note that the transaction will only be retried when one of the underlying transactional data structures have been changed.
+Note that the transaction runs again only after another transaction has used one of its `TRef`s; if what it reads has not changed, it calls `STM.retry` again and goes back to waiting.
 
-There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal < amount)`.
+There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal >= amount)`: `STM.check` lets the transaction go on when its condition is `true`, and retries it otherwise.
 
 ### Composing alternatives
 
@@ -30950,7 +30965,9 @@ Push-based streams are good at splitting streams because we have one element, an
 
 In ZIO when we merge streams, ZIO uses pull-based streams. They need minimal computation because we pull elements at the end of our data pipeline when needed. When the sink asks for one element, then that ripples all the way back through the very edges of the system. 
 
-A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded buffer; when the buffer is full the producer waits, which gives back-pressure without a separate protocol.
+A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded amount (`buffer` and `mapZIOPar` through a bounded queue, `merge` by at most one chunk per side); when that limit is reached the producer waits, which gives back-pressure without a separate protocol.
+
+Without a buffer the upstream runs only when the sink pulls; with `buffer(16)` it runs ahead on its own fiber until the queue is full.
 
 #### 8. Infinite Data using Finite Memory
 
@@ -33469,14 +33486,14 @@ We can create a stream from a `Chunk`:
 
 ```scala
 val s1 = ZStream.fromChunk(Chunk(1, 2, 3))
-// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@46394490
+// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@39a219c9
 ```
 
 Or from multiple `Chunks`:
 
 ```scala
 val s2 = ZStream.fromChunks(Chunk(1, 2, 3), Chunk(4, 5, 6))
-// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@229e9936
+// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@2f58ec30
 ```
 
 ### From ZIO
@@ -42910,9 +42927,9 @@ test("Use setSeed to generate stable values") {
 //           trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
 //           first = Stateful(
 //             trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
-//             onState = zio.ZIO$$$Lambda$20408/0x00007b966b0e5518@b108f81
+//             onState = zio.ZIO$$$Lambda$20565/0x00007dc64a008b28@6abde62d
 //           ),
-//           successK = zio.test.package$ZTest$$$Lambda$20416/0x00007b966b0eab18@4e120087
+//           successK = zio.test.package$ZTest$$$Lambda$20573/0x00007dc649f92230@2fbf651e
 //         ),
 //         annotations = Map(zio.test.TestAnnotation@b4aaf9ee -> List(SourceLocation(random.md,17)))
 //       )
@@ -45286,6 +45303,1300 @@ Here is a summary of what you now understand:
 
 ---
 
+## Batch and Debounce Stream Events
+
+A stream of events, such as clicks, log lines or sensor readings, rarely suits the system that receives it. A database wants a few large writes, not thousands of small ones. A search box wants one request when the user stops typing, not one per key. In this guide we handle both cases with two `ZStream` operators: `ZStream#groupedWithin(n, d)` collects events into batches that are sent when they reach `n` events or when `d` passes, whichever comes first, and `ZStream#debounce(d)` passes on an event only after `d` goes by without a newer one.
+
+| You want to                                                       | Use                                    |
+| ----------------------------------------------------------------- | -------------------------------------- |
+| Send events in batches of a fixed size                            | `ZStream#grouped(n)`                   |
+| Send events in batches, but never hold one for longer than a time | `ZStream#groupedWithin(n, d)`          |
+| Batch by total size (such as bytes) instead of by count           | `ZStream#aggregateAsyncWithin(sink, schedule)` |
+| Act on the last event once the events stop arriving               | `ZStream#debounce(d)`                  |
+
+### The Problem
+
+Suppose a service receives events and stores each one in a database. The first attempt writes every event as soon as it arrives:
+
+```scala
+import zio._
+import zio.stream._
+
+final case class Event(id: Int)
+
+def insertRow(event: Event): UIO[Unit] = ZIO.sleep(20.millis)
+
+def events: ZStream[Any, Nothing, Event] = ZStream.fromIterable((1 to 1000).map(Event(_)))
+
+val store: UIO[Unit] = events.mapZIO(insertRow).runDrain
+```
+
+Every write pays the full cost of a round trip to the database, so 1000 events pay that cost 1000 times. A database can usually take 100 rows in one call for little more than the price of one row. The obvious fix is to group the events first, but a group of a fixed size has its own problem: when events arrive slowly, the last events of a group wait until enough newer events arrive to fill it.
+
+The rest of this guide fixes this, and then turns to the opposite need: ignoring a burst of events and acting once on the last one. Every program below is a simulation that prints the time at which each event and batch arrives, so no database is needed. A `Timeline` (a small helper in the example project) prints that time in milliseconds since the program started. Times vary by a few tens of milliseconds from run to run, and the first stream in a program starts a little later than the others.
+
+### Prerequisites
+
+Add ZIO and ZIO Streams to your build:
+
+```scala
+// ZIO core: Clock, Schedule and the effects that run in each batch
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+// ZIO Streams: grouped, groupedWithin and debounce
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+```
+
+We assume you can build and run a simple `ZStream`. The [ZStream reference](../../reference/stream/zstream/index.md) covers that, and [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) explains the chunks that matter in the debounce section.
+
+### Batching by Size with grouped
+
+`ZStream#grouped(n)` collects the elements of a stream into `Chunk`s of `n` elements. Each `Chunk` is one batch:
+
+```scala
+import zio._
+import zio.stream._
+
+val batches: ZStream[Any, Nothing, Chunk[Int]] =
+  ZStream.range(1, 8).grouped(3)
+```
+
+Running `batches` with `runCollect` gives `Chunk(Chunk(1, 2, 3), Chunk(4, 5, 6), Chunk(7))`. The last batch is shorter than `n` when the stream ends before it fills up. That is fine when the stream is finite and fast. It is a problem when events arrive slowly, because a batch is sent only when it is full or when the stream ends. The program below sends events 1 to 4 at 300-millisecond intervals, and then the stream stays open for 3 seconds without sending anything. The batch size is 3:
+
+```
+  461 ms  event 1 arrives
+  780 ms  event 2 arrives
+ 1081 ms  event 3 arrives
+ 1086 ms  batch sent: [1, 2, 3]
+ 1387 ms  event 4 arrives
+ 4407 ms  batch sent: [4]
+ 4421 ms  stream ended
+```
+
+Event 4 arrives at 1387 ms, but its batch goes out at 4407 ms, when the stream ends. If the stream never ended, event 4 would wait for two more events. For a live stream of events, we need a time limit as well.
+
+<details>
+<summary>GroupedExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/GroupedExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Groups a slow stream into batches of 3 with `grouped`. Events 1 to 3 arrive
+ * 300 ms apart, event 4 arrives next, and then the stream stays open for 3
+ * seconds without sending anything. The batch holding event 4 is not sent until
+ * the stream ends.
+ */
+object GroupedExample extends ZIOAppDefault {
+
+  val run =
+    for {
+      timeline <- Timeline.make
+      events    = Events.every(300.millis, 4) ++ ZStream.fromZIO(ZIO.sleep(3.seconds)).drain
+      _ <- events
+             .tap(n => timeline.log(s"event $n arrives"))
+             .grouped(3)
+             .tap(batch => timeline.log(s"batch sent: ${batch.mkString("[", ", ", "]")}"))
+             .runDrain
+      _ <- timeline.log("stream ended")
+    } yield ()
+}
+```
+
+</details>
+
+### Batching by Size or Time with groupedWithin
+
+`ZStream#groupedWithin(n, d)` ends a batch when it holds `n` events, or when `d` passes, whichever comes first. The reference page [groupedWithin](../../reference/stream/zstream/operations.md#groupedwithin) gives the one-line description; here we measure what it does:
+
+```scala
+import zio._
+import zio.stream._
+
+def events: ZStream[Any, Nothing, Int] = ZStream.range(1, 100)
+
+val batches: ZStream[Any, Nothing, Chunk[Int]] =
+  events.groupedWithin(4, 1.second)
+```
+
+#### The Size Trigger and the Time Trigger
+
+First, a burst: 10 events arrive 20 milliseconds apart, and the limits are 4 events or 1 second. The size limit is reached long before the second is over:
+
+```
+A burst: 10 events, 20 ms apart
+  133 ms  event 1 arrives
+  158 ms  event 2 arrives
+  180 ms  event 3 arrives
+  202 ms  event 4 arrives
+  224 ms  event 5 arrives
+  233 ms  batch sent: [1, 2, 3, 4]
+  250 ms  event 6 arrives
+  272 ms  event 7 arrives
+  294 ms  event 8 arrives
+  299 ms  batch sent: [5, 6, 7, 8]
+  315 ms  event 9 arrives
+  337 ms  event 10 arrives
+  343 ms  batch sent: [9, 10]
+  352 ms  stream ended
+```
+
+Every batch has 4 events, and each is sent as soon as it is full. The last batch holds the 2 events that are left. It is sent at 343 ms, right after event 10, which is the end of the stream: a partial batch is not held back when the stream ends.
+
+Next, a trickle: 6 events arrive 400 milliseconds apart, with the same limits. Now a second passes before 4 events can arrive, so the time limit decides:
+
+```
+A trickle: 6 events, 400 ms apart
+  402 ms  event 1 arrives
+  804 ms  event 2 arrives
+ 1010 ms  batch sent: [1, 2]
+ 1205 ms  event 3 arrives
+ 1611 ms  event 4 arrives
+ 2012 ms  event 5 arrives
+ 2014 ms  batch sent: [3, 4]
+ 2415 ms  event 6 arrives
+ 2418 ms  batch sent: [5, 6]
+ 2420 ms  stream ended
+```
+
+The batches hold 2 events each. The first two are sent about one second after the one before, not when they fill, and the last is sent when the stream ends, at 2418 ms. Compare this with the `ZStream#grouped` program above, where event 4 waits 3 seconds: here every event goes out within about a second of its arrival.
+
+<details>
+<summary>GroupedWithinExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/GroupedWithinExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Shows both triggers of `groupedWithin(4, 1.second)`: a fast burst that fills
+ * batches by size, and a trickle where the timer ends each batch.
+ */
+object GroupedWithinExample extends ZIOAppDefault {
+
+  def show(label: String, events: ZStream[Any, Nothing, Int]): UIO[Unit] =
+    for {
+      _        <- Console.printLine(label).orDie
+      timeline <- Timeline.make
+      _ <- events
+             .tap(n => timeline.log(s"event $n arrives"))
+             .groupedWithin(4, 1.second)
+             .tap(batch => timeline.log(s"batch sent: ${batch.mkString("[", ", ", "]")}"))
+             .runDrain
+      _ <- timeline.log("stream ended")
+    } yield ()
+
+  val run =
+    show("A burst: 10 events, 20 ms apart", Events.every(20.millis, 10)) *>
+      show("A trickle: 6 events, 400 ms apart", Events.every(400.millis, 6))
+}
+```
+
+</details>
+
+#### When the Timer Starts and Empty Batches
+
+The timer does not start at the first event of a batch. It starts when the stream starts, and it starts again each time a batch is sent. In the trickle above, the first batch goes out at 1010 ms, one second after the stream starts, even though its first event arrives at 402 ms. The second batch goes out at 2014 ms, one second after the first.
+
+What happens when the timer runs out while no event is waiting? The next program uses a limit of 10 events or 1 second. Events 1 and 2 arrive 1.5 seconds after the start, then nothing arrives for 3.5 seconds, then event 3 arrives and the stream ends:
+
+```
+ 1655 ms  event 1 arrives
+ 1684 ms  batch sent: [1]
+ 1720 ms  event 2 arrives
+ 2688 ms  batch sent: [2]
+ 5221 ms  event 3 arrives
+ 5224 ms  batch sent: [3]
+ 5239 ms  stream ended
+```
+
+This run shows three facts:
+
+- **No empty batch is sent.** During the quiet time before event 1, and between 2688 ms and 5221 ms, the timer runs out several times and nothing is sent.
+- **An element that arrives after the timer ran out is sent at once, as a batch of its own.** Event 1 and event 3 both arrive late and are sent within a few tens of milliseconds.
+- **The timer then starts again from the batch that was sent.** Event 2 arrives at 1720 ms, 36 milliseconds after batch `[1]`, so it waits for the next full second.
+
+A longer `d` gives fewer, fuller batches and a longer delay; a shorter `d` gives more, smaller batches and a shorter delay.
+
+<details>
+<summary>TimerExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/TimerExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Measures the edge cases of `groupedWithin(10, 1.second)`: when the timer
+ * starts, whether a batch is ever empty, and what happens to a partial batch
+ * when the stream ends.
+ *
+ * Events 1 and 2 arrive 1.5 seconds after the start, then nothing arrives for
+ * 3.5 seconds, then event 3 arrives and the stream ends.
+ */
+object TimerExample extends ZIOAppDefault {
+
+  val run =
+    for {
+      timeline <- Timeline.make
+      _ <- Events
+             .steps[Int]((1500.millis, 1), (50.millis, 2), (3500.millis, 3))
+             .tap(n => timeline.log(s"event $n arrives"))
+             .groupedWithin(10, 1.second)
+             .tap(batch => timeline.log(s"batch sent: ${batch.mkString("[", ", ", "]")}"))
+             .runDrain
+      _ <- timeline.log("stream ended")
+    } yield ()
+}
+```
+
+</details>
+
+### Writing Each Batch in One Call
+
+A batch is a `Chunk` of events, so `ZStream#mapZIO` over the batches runs one effect per batch. This is the fix for the problem we started with: one database call for each batch instead of one for each event:
+
+```scala
+import zio._
+import zio.stream._
+
+final case class Event(id: Int)
+
+def insertBatch(batch: Chunk[Event]): UIO[Unit] = ZIO.sleep(400.millis)
+
+def events: ZStream[Any, Nothing, Event] = ZStream.fromIterable((1 to 1000).map(Event(_)))
+
+val store: UIO[Unit] =
+  events
+    .groupedWithin(100, 500.millis)
+    .mapZIO(insertBatch)
+    .runDrain
+```
+
+Choose the batch size from what the receiver accepts in one call, such as the maximum rows in an `INSERT` or the maximum messages in one request. Choose the time from how long an event may wait before it is stored.
+
+The stream does not keep reading while a write runs. The next program groups 20 events, 50 milliseconds apart, into batches of 5, and each write takes 400 milliseconds:
+
+```
+  205 ms  event 1 arrives
+  273 ms  event 2 arrives
+  324 ms  event 3 arrives
+  376 ms  event 4 arrives
+  428 ms  event 5 arrives
+  453 ms  write starts: 5 rows (1 to 5)
+  480 ms  event 6 arrives
+  531 ms  event 7 arrives
+  583 ms  event 8 arrives
+  635 ms  event 9 arrives
+  687 ms  event 10 arrives
+  739 ms  event 11 arrives
+  854 ms  write done
+  857 ms  write starts: 5 rows (6 to 10)
+  909 ms  event 12 arrives
+  961 ms  event 13 arrives
+ 1013 ms  event 14 arrives
+ 1064 ms  event 15 arrives
+ 1116 ms  event 16 arrives
+ 1258 ms  write done
+ 1261 ms  write starts: 5 rows (11 to 15)
+ 1312 ms  event 17 arrives
+ 1363 ms  event 18 arrives
+ 1414 ms  event 19 arrives
+ 1466 ms  event 20 arrives
+ 1661 ms  write done
+ 1664 ms  write starts: 5 rows (16 to 20)
+ 2064 ms  write done
+```
+
+While the first write runs, events 6 to 11 arrive and the batch of events 6 to 10 is ready. Then the stream stops reading: no event arrives between 739 ms and 909 ms, and event 12 arrives only after the first write is done. The events would take one second to arrive, but the last write finishes at 2064 ms, because the writes are slower than the events. When the writes cannot keep up, the source feels it as back-pressure. If that is too slow, make the batches larger.
+
+<details>
+<summary>WriteBatchesExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/WriteBatchesExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Writes each batch of events to a simulated database with one call. A write
+ * takes 400 ms, and the events arrive every 50 ms, faster than the writes can
+ * keep up with. The log shows what the stream does while a write runs.
+ */
+object WriteBatchesExample extends ZIOAppDefault {
+
+  final case class Event(id: Int)
+
+  def writeBatch(timeline: Timeline, batch: Chunk[Event]): UIO[Unit] =
+    timeline.log(s"write starts: ${batch.size} rows (${batch.head.id} to ${batch.last.id})") *>
+      ZIO.sleep(400.millis) *>
+      timeline.log("write done")
+
+  val run =
+    for {
+      timeline <- Timeline.make
+      _ <- Events
+             .every(50.millis, 20)
+             .tap(n => timeline.log(s"event $n arrives"))
+             .map(Event(_))
+             .groupedWithin(5, 500.millis)
+             .mapZIO(writeBatch(timeline, _))
+             .runDrain
+    } yield ()
+}
+```
+
+</details>
+
+### Acting After a Quiet Period with debounce
+
+Sometimes the goal is not to keep every event but to act on the last one of a burst. A search box should search for "zio stream", not for each of the ten texts the user passes through while typing. `ZStream#debounce(d)` holds each element for `d`. If a newer element arrives within `d`, the new one replaces the held one, and the wait starts again. The [Debouncing](../../reference/stream/zstream/operations.md#debouncing) reference section describes the operator in one paragraph:
+
+```scala
+import zio._
+import zio.stream._
+
+def keystrokes: ZStream[Any, Nothing, String] = ZStream("z", "zi", "zio")
+
+def search(text: String): UIO[Unit] = ZIO.unit
+
+val searches: UIO[Unit] =
+  keystrokes
+    .debounce(500.millis)
+    .mapZIO(search)
+    .runDrain
+```
+
+In the next program, the user types "zio", pauses for 900 milliseconds, and types "zio stream". The text after each key is an event, and a search starts after 500 milliseconds without typing:
+
+```
+  184 ms  typed:    z
+  357 ms  typed:    zi
+  508 ms  typed:    zio
+ 1013 ms  search:   zio
+ 1410 ms  typed:    zio s
+ 1562 ms  typed:    zio st
+ 1714 ms  typed:    zio str
+ 1865 ms  typed:    zio stre
+ 2017 ms  typed:    zio strea
+ 2169 ms  typed:    zio stream
+ 2671 ms  search:   zio stream
+ 2686 ms  stream ended
+```
+
+There are two searches, each 500 milliseconds after the last key of its burst. The texts "z" and "zi" are replaced, because the next key comes within 500 milliseconds. The search for "zio" starts at 1013 ms, because the 900-millisecond pause is longer than 500 milliseconds. The last event is not emitted at once when the stream ends: "zio stream" waits for its quiet period too, and comes out at 2671 ms.
+
+:::warning
+`ZStream#debounce` drops the events it replaces. Use it only when the last event of a burst is all you need. When every event must be processed, use `ZStream#groupedWithin`.
+:::
+
+<details>
+<summary>DebounceExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/DebounceExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Shows `debounce(500.millis)` on a user typing "zio", pausing for 900 ms, and
+ * then typing "stream". A search starts only after 500 ms without typing.
+ */
+object DebounceExample extends ZIOAppDefault {
+
+  val typing: ZStream[Any, Nothing, String] =
+    Events.steps(
+      (100.millis, "z"),
+      (150.millis, "zi"),
+      (150.millis, "zio"),
+      (900.millis, "zio s"),
+      (150.millis, "zio st"),
+      (150.millis, "zio str"),
+      (150.millis, "zio stre"),
+      (150.millis, "zio strea"),
+      (150.millis, "zio stream")
+    )
+
+  val run =
+    for {
+      timeline <- Timeline.make
+      _ <- typing
+             .tap(text => timeline.log(s"typed:    $text"))
+             .debounce(500.millis)
+             .tap(text => timeline.log(s"search:   $text"))
+             .runDrain
+      _ <- timeline.log("stream ended")
+    } yield ()
+}
+```
+
+</details>
+
+### Debouncing Elements in the Same Chunk
+
+`ZStream#debounce` looks at chunks, not at single elements. Elements that arrive in the same chunk count as one burst, and only the last one of the chunk is held. A stream often delivers several elements in one chunk, for example when it reads a file or a network buffer, so this matters when the events are far apart in time but share a chunk.
+
+The next program sends 6 events 700 milliseconds apart, which is longer than the quiet period of 500 milliseconds, so none of them should be dropped. First each event is a chunk of its own, then the stream is regrouped into chunks of 3 with `ZStream#rechunk(3)`, which waits until it has 3 events:
+
+```
+One event per chunk:
+  781 ms  event 1 arrives
+ 1297 ms  debounce emits 1
+ 1486 ms  event 2 arrives
+ 1990 ms  debounce emits 2
+ 2188 ms  event 3 arrives
+ 2690 ms  debounce emits 3
+ 2889 ms  event 4 arrives
+ 3392 ms  debounce emits 4
+ 3591 ms  event 5 arrives
+ 4094 ms  debounce emits 5
+ 4293 ms  event 6 arrives
+ 4795 ms  debounce emits 6
+Chunks of 3 events (rechunk(3)):
+ 2107 ms  event 1 arrives
+ 2109 ms  event 2 arrives
+ 2109 ms  event 3 arrives
+ 2613 ms  debounce emits 3
+ 4213 ms  event 4 arrives
+ 4214 ms  event 5 arrives
+ 4215 ms  event 6 arrives
+ 4716 ms  debounce emits 6
+```
+
+With one event per chunk, all 6 events come out. With chunks of 3, only 3 and 6 come out, the last element of each chunk. Events 1 and 2 arrive at the same moment as event 3, so they count as part of its burst.
+
+To debounce by time, make every event its own chunk before `ZStream#debounce`. A `ZStream#rechunk(1)` in front of `ZStream#debounce` does that:
+
+```scala
+import zio._
+import zio.stream._
+
+def events: ZStream[Any, Nothing, Int] = ZStream.range(1, 100)
+
+val debounced: ZStream[Any, Nothing, Int] =
+  events.rechunk(1).debounce(500.millis)
+```
+
+`ZStream#rechunk(1)` cannot restore the time between events that arrived together in one chunk. It only stops `ZStream#debounce` from treating events that arrive later as part of a chunk they were never in.
+
+<details>
+<summary>ChunkRuleExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/ChunkRuleExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Shows the chunk rule of `debounce`: elements that arrive in one chunk count
+ * as one burst, so only the last element of the chunk is held. Six events
+ * arrive 700 ms apart, which is longer than the quiet period of 500 ms. When
+ * each event is its own chunk, every event comes out. When the stream is
+ * regrouped into chunks of 3, only the last event of each chunk does.
+ */
+object ChunkRuleExample extends ZIOAppDefault {
+
+  def show(label: String, events: ZStream[Any, Nothing, Int]): UIO[Unit] =
+    for {
+      _        <- Console.printLine(label).orDie
+      timeline <- Timeline.make
+      _ <- events
+             .tap(n => timeline.log(s"event $n arrives"))
+             .debounce(500.millis)
+             .tap(n => timeline.log(s"debounce emits $n"))
+             .runDrain
+    } yield ()
+
+  val events: ZStream[Any, Nothing, Int] = Events.every(700.millis, 6)
+
+  val run =
+    show("One event per chunk:", events) *>
+      show("Chunks of 3 events (rechunk(3)):", events.rechunk(3))
+}
+```
+
+</details>
+
+### Choosing Between debounce, throttle and groupedWithin
+
+The three operators all change when events leave a stream, but they answer different questions. The program below runs each of them on the same events: a burst of 4 events 100 milliseconds apart (`a1` to `a4`), 1.5 seconds of quiet, and a second burst of 2 events (`b1` and `b2`):
+
+```
+events.debounce(500.millis)
+  989 ms  a4
+ 2588 ms  b2
+events.throttleShape(1, 500.millis)(_.size.toLong)
+  113 ms  a1
+  717 ms  a2
+ 1319 ms  a3
+ 1921 ms  a4
+ 3422 ms  b1
+ 4023 ms  b2
+events.groupedWithin(10, 1.second)
+ 1042 ms  [a1, a2, a3, a4]
+ 2035 ms  [b1, b2]
+```
+
+`ZStream#debounce` keeps the last event of each burst and drops the rest. `ZStream#throttleShape` keeps every event but delays them, so that no two leave less than 500 milliseconds apart. `ZStream#groupedWithin` keeps every event and sends them together.
+
+| Operator                      | What it does                                                  | Keeps                          | Use it to                                        |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------ | ------------------------------------------------ |
+| `ZStream#debounce(d)`         | Waits until `d` passes without a newer event                  | Only the last event of a burst | Search as the user types, save after edits stop  |
+| `ZStream#throttleShape(n, d)` | Spaces events out so that at most `n` leave in each `d`       | Every event, delayed           | Stay under the rate limit of an external service |
+| `ZStream#groupedWithin(n, d)` | Collects events until there are `n` of them or `d` passes | Every event, in batches        | Write many events in one call                    |
+
+[Limit the Rate of Calls to an External Service](rate-limit-calls.md) covers `ZStream#throttleShape` and the `rechunk(1)` it needs, in the same way as this guide covers `ZStream#debounce`.
+
+<details>
+<summary>CompareExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/CompareExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Runs `debounce`, `throttleShape` and `groupedWithin` on the same events: a
+ * burst of 4 events 100 ms apart, 1.5 seconds of quiet, and a second burst of 2
+ * events.
+ */
+object CompareExample extends ZIOAppDefault {
+
+  val events: ZStream[Any, Nothing, String] =
+    Events.steps(
+      (100.millis, "a1"),
+      (100.millis, "a2"),
+      (100.millis, "a3"),
+      (100.millis, "a4"),
+      (1500.millis, "b1"),
+      (100.millis, "b2")
+    )
+
+  def show[A](label: String, f: ZStream[Any, Nothing, String] => ZStream[Any, Nothing, A]): UIO[Unit] =
+    for {
+      _        <- Console.printLine(label).orDie
+      timeline <- Timeline.make
+      _        <- f(events).tap(a => timeline.log(a.toString)).runDrain
+    } yield ()
+
+  val run =
+    show("events.debounce(500.millis)", _.debounce(500.millis)) *>
+      show("events.throttleShape(1, 500.millis)(_.size.toLong)", _.throttleShape(1, 500.millis)(_.size.toLong)) *>
+      show("events.groupedWithin(10, 1.second)", _.groupedWithin(10, 1.second).map(_.mkString("[", ", ", "]")))
+}
+```
+
+</details>
+
+### Batching by Weight
+
+Sometimes the limit is not a count of events but a total size, such as bytes in one request. `ZStream#groupedWithin(n, d)` is `ZStream#aggregateAsyncWithin` with a sink that collects `n` elements and a schedule that fires every `d`. We can give `ZStream#aggregateAsyncWithin` another [sink](../../reference/stream/zsink/index.md) to change the size rule. `ZSink.foldWeighted(z)(costFn, max)(f)` folds elements into a value until the total cost reaches `max`:
+
+```scala
+import zio._
+import zio.stream._
+
+final case class Message(text: String) {
+  def size: Int = text.length
+}
+
+def messages: ZStream[Any, Nothing, Message] =
+  ZStream(Message("hello"), Message("world"))
+
+val upTo10Bytes: ZSink[Any, Nothing, Message, Message, Chunk[Message]] =
+  ZSink.foldWeighted[Message, Chunk[Message]](Chunk.empty)((_, m) => m.size.toLong, 10)(_ :+ _)
+
+val batches: ZStream[Any, Nothing, Chunk[Message]] =
+  messages.aggregateAsyncWithin(upTo10Bytes, Schedule.spaced(1.second))
+```
+
+The sink here starts a new batch when the next message would take the total over 10 bytes. The program below sends six messages of 4, 4, 4, 2, 8 and 2 bytes:
+
+```
+  439 ms  batch of 8 bytes: [aaaa, bbbb]
+  598 ms  batch of 6 bytes: [cccc, dd]
+  700 ms  batch of 10 bytes: [eeeeeeee, ff]
+```
+
+The first batch holds two messages and not three, because the third would bring the total to 12. The last batch is sent when the stream ends, and the one-second limit does not matter in this run.
+
+<details>
+<summary>WeightedExample.scala</summary>
+
+```scala title="zio-examples/batch-debounce/src/main/scala/batchdebounce/WeightedExample.scala" showLineNumbers
+package batchdebounce
+
+import zio._
+import zio.stream._
+
+/**
+ * Batches messages by their total size instead of by their count: a batch is
+ * sent when adding the next message would take it over 10 bytes, or after 1
+ * second.
+ */
+object WeightedExample extends ZIOAppDefault {
+
+  final case class Message(text: String) { def size: Int = text.length }
+
+  val messages: ZStream[Any, Nothing, Message] =
+    Events.steps(
+      (100.millis, Message("aaaa")),
+      (100.millis, Message("bbbb")),
+      (100.millis, Message("cccc")),
+      (100.millis, Message("dd")),
+      (100.millis, Message("eeeeeeee")),
+      (100.millis, Message("ff"))
+    )
+
+  val upTo10Bytes: ZSink[Any, Nothing, Message, Message, Chunk[Message]] =
+    ZSink.foldWeighted[Message, Chunk[Message]](Chunk.empty)((_, m) => m.size.toLong, 10)(_ :+ _)
+
+  val run =
+    for {
+      timeline <- Timeline.make
+      _ <- messages
+             .aggregateAsyncWithin(upTo10Bytes, Schedule.spaced(1.second))
+             .tap { batch =>
+               timeline.log(s"batch of ${batch.map(_.size).sum} bytes: ${batch.map(_.text).mkString("[", ", ", "]")}")
+             }
+             .runDrain
+    } yield ()
+}
+```
+
+</details>
+
+### Running the Examples
+
+The companion source files for this guide live in the `zio-examples/batch-debounce` directory of the ZIO repository. Clone the repository and run any program with sbt:
+
+```bash
+git clone https://github.com/zio/zio.git
+cd zio/zio-examples/batch-debounce
+sbt "runMain batchdebounce.GroupedWithinExample"
+```
+
+The other programs are `GroupedExample`, `TimerExample`, `WriteBatchesExample`, `DebounceExample`, `ChunkRuleExample`, `CompareExample` and `WeightedExample`. All of them live in the `batchdebounce` package, next to the `Events.scala` and `Timeline.scala` helpers.
+
+### Going Further
+
+- The [Grouping](../../reference/stream/zstream/operations.md#grouping) and [Aggregation](../../reference/stream/zstream/operations.md#aggregation) sections of the stream reference list the other ways to group and aggregate a stream.
+- [Process a Large File with ZIO Streams](../tutorials/process-a-large-file-with-zio-streams.md) uses `ZStream#groupedWithin` on a file read as a stream.
+- [Limit the Rate of Calls to an External Service](rate-limit-calls.md) covers throttling.
+- The [ZSink reference](../../reference/stream/zsink/index.md) lists the sinks that you can pass to `ZStream#aggregateAsyncWithin`.
+
+---
+
+## Limit the Rate of Calls to an External Service
+
+A remote API often allows only a fixed number of calls per second, such as 5, and rejects the rest with "429 Too Many Requests". In this guide we keep a program under such a limit. ZIO has no rate limiter type, so we build the limit from parts you already have: `ZStream#throttleShape` when the calls come from a stream, and a small shared `RateLimiter` made from a `Queue` and a `Schedule` when the calls come from many places in the program.
+
+| Your situation                                               | Use                                                      |
+| ------------------------------------------------------------ | -------------------------------------------------------- |
+| The calls come from a `ZStream`, or a list you can stream    | `rechunk(1).throttleShape(n, interval)(_.size)`          |
+| Calls over the limit should be skipped, not delayed          | `rechunk(1).throttleEnforce(n, interval)(_.size)`        |
+| The calls come from many fibers or many parts of the program | A shared `RateLimiter` built from `Queue` and `Schedule` |
+
+### The Problem
+
+Suppose a weather API allows 5 calls per second. A first attempt is to wait 200 milliseconds after each call:
+
+```scala
+import zio._
+
+def fetchForecast(city: String): UIO[String] = ZIO.succeed(s"sunny in $city")
+
+val cities = List("Berlin", "Lisbon", "Oslo", "Rome", "Tokyo", "Lima")
+
+val forecasts: UIO[List[String]] =
+  ZIO.foreach(cities)(city => fetchForecast(city) <* ZIO.sleep(200.millis))
+```
+
+This works for one loop, but it has three problems. The calls run one after another, so the time each call takes is added to the 200-millisecond gap and the loop runs slower than the API allows. The limit lives inside this one loop, so a second loop elsewhere in the program can double the rate. And nothing here helps when the calls arrive as a stream or from many fibers.
+
+The rest of this guide fixes all three. Every program below calls a simulated API that prints the time at which each call starts, so no network is needed. A `Timeline` (a small helper in the example project) prints that time in milliseconds since the program started. Times vary by a few milliseconds from run to run, and the first stream in a program starts a little later than the others.
+
+### Prerequisites
+
+Add ZIO to your build. The stream sections also need `zio-streams`:
+
+```scala
+// ZIO core: Queue, Schedule, Semaphore and ZLayer for the shared limiter
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+// ZIO Streams: throttleShape and throttleEnforce
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+```
+
+We assume you know how to fork fibers and how to build a simple `ZStream`. The [Basic Concurrency](../../overview/basic-concurrency.md) overview and the [ZStream reference](../../reference/stream/zstream/index.md) cover both.
+
+### Rate Is Not the Same as Concurrency
+
+A limit on **concurrency** says how many calls may run at the same moment. A limit on **rate** says how many calls may start in a period of time. The guide [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) covers the first kind with `withParallelism` and `Semaphore`. A `Semaphore` does not limit the rate: when calls are short, its permits come back quickly and new calls start right away.
+
+The program below makes 15 calls that each take 200 milliseconds, through a `Semaphore` with 5 permits:
+
+```scala
+import zio._
+
+def callApi: UIO[Unit] = ZIO.sleep(200.millis)
+
+val program: UIO[Unit] =
+  for {
+    permits <- Semaphore.make(5)
+    _       <- ZIO.foreachParDiscard(1 to 15)(_ => permits.withPermit(callApi))
+  } yield ()
+```
+
+Output of `RateVsConcurrencyExample`:
+
+```
+   37 ms  call starts
+   37 ms  call starts
+   37 ms  call starts
+   37 ms  call starts
+   37 ms  call starts
+  260 ms  call starts
+  260 ms  call starts
+  260 ms  call starts
+  260 ms  call starts
+  260 ms  call starts
+  462 ms  call starts
+  462 ms  call starts
+  462 ms  call starts
+  462 ms  call starts
+  462 ms  call starts
+```
+
+Never more than 5 calls ran at once, yet all 15 started within half a second, a rate of about 30 calls per second. An API that allows 5 calls per second would reject most of them. To limit the rate, we need to control when each call may start.
+
+### Limiting a Stream of Calls with throttleShape
+
+When the calls come from a `ZStream`, such as ids read from a file or jobs taken from a queue, put `ZStream#throttleShape` in front of the call. It delays elements so that they leave the stream no faster than the rate you give it:
+
+```scala
+import zio._
+import zio.stream._
+
+def callApi(id: Int): UIO[String] = ZIO.sleep(300.millis).as(s"result $id")
+
+val calls: UIO[Unit] =
+  ZStream
+    .fromIterable(1 to 10)
+    .rechunk(1)
+    .throttleShape(5, 1.second)(_.size.toLong)
+    .mapZIOPar(8)(callApi)
+    .runDrain
+```
+
+`throttleShape(units, duration)(costFn)` uses a **token bucket**: a counter of tokens that refills at `units` tokens per `duration`. Each chunk of the stream costs `costFn(chunk)` tokens, and a chunk that costs more than the tokens in the bucket waits until enough have come in. Nothing is dropped. Here the cost of a chunk is its size, and `rechunk(1)` makes every chunk hold one element, so each call costs one token. The next section shows why `rechunk(1)` matters.
+
+The bucket starts full, with `units` tokens. So the first 5 calls start at once, and after that one call starts every 200 milliseconds. Output of the first run of `ThrottleShapeExample`, where each call takes 300 milliseconds:
+
+```
+throttleShape(5, 1.second) then mapZIOPar(8):
+  153 ms  call 1
+  160 ms  call 2
+  163 ms  call 3
+  164 ms  call 4
+  166 ms  call 5
+  371 ms  call 6
+  574 ms  call 7
+  776 ms  call 8
+  979 ms  call 9
+ 1182 ms  call 10
+```
+
+The rate is 5 calls per second on average, but the full bucket let 9 calls start before the 1000 ms mark in this run. If the API counts calls in fixed one-second windows and allows no burst at all, give the bucket room for one token and refill it more often. `throttleShape(1, 200.millis)` spaces the calls evenly, one every 200 milliseconds:
+
+```
+throttleShape(1, 200.millis) then mapZIOPar(8):
+    3 ms  call 1
+  205 ms  call 2
+  407 ms  call 3
+  609 ms  call 4
+  811 ms  call 5
+ 1013 ms  call 6
+ 1215 ms  call 7
+ 1417 ms  call 8
+ 1619 ms  call 9
+ 1821 ms  call 10
+```
+
+:::tip
+Use `ZStream#mapZIOPar(n)` after the throttle, not `ZStream#mapZIO`. `ZStream#mapZIO` waits for each call to finish before it takes the next element, so when a call takes longer than the gap, the calls start less often than the limit allows. With `mapZIO` and 300-millisecond calls, the same stream started one call every 300 milliseconds:
+
+```
+throttleShape(5, 1.second) then mapZIO:
+    5 ms  call 1
+  308 ms  call 2
+  610 ms  call 3
+  911 ms  call 4
+ 1213 ms  call 5
+...
+```
+
+The `n` of `mapZIOPar` caps the calls in flight, so set it high enough that the throttle, not `n`, decides when calls start. Above, at most 6 calls of 300 milliseconds overlap, so 8 is enough.
+:::
+
+<details>
+<summary>ThrottleShapeExample.scala</summary>
+
+```scala title="zio-examples/rate-limit/src/main/scala/ratelimit/ThrottleShapeExample.scala" showLineNumbers
+package ratelimit
+
+import zio._
+import zio.stream._
+
+/**
+ * Limits a stream of calls to 5 per second with `throttleShape`, first with
+ * `mapZIOPar` and then with `mapZIO`, when each call takes 300 milliseconds.
+ * The last run spaces the calls evenly, one every 200 milliseconds.
+ */
+object ThrottleShapeExample extends ZIOAppDefault {
+
+  def callApi(timeline: Timeline, id: Int): UIO[String] =
+    timeline.log(s"call $id") *> ZIO.sleep(300.millis).as(s"result $id")
+
+  val ids: ZStream[Any, Nothing, Int] = ZStream.fromIterable(1 to 10)
+
+  val run =
+    for {
+      _        <- Console.printLine("throttleShape(5, 1.second) then mapZIOPar(8):")
+      timeline <- Timeline.make
+      _ <- ids
+             .rechunk(1)
+             .throttleShape(5, 1.second)(_.size.toLong)
+             .mapZIOPar(8)(callApi(timeline, _))
+             .runDrain
+      _        <- Console.printLine("throttleShape(5, 1.second) then mapZIO:")
+      timeline <- Timeline.make
+      _ <- ids
+             .rechunk(1)
+             .throttleShape(5, 1.second)(_.size.toLong)
+             .mapZIO(callApi(timeline, _))
+             .runDrain
+      _        <- Console.printLine("throttleShape(1, 200.millis) then mapZIOPar(8):")
+      timeline <- Timeline.make
+      _ <- ids
+             .rechunk(1)
+             .throttleShape(1, 200.millis)(_.size.toLong)
+             .mapZIOPar(8)(callApi(timeline, _))
+             .runDrain
+    } yield ()
+}
+```
+
+</details>
+
+#### Allowing Short Bursts
+
+The third parameter, `burst`, lets the bucket hold more than `units` tokens. It still starts with `units` tokens, but while the stream is idle it fills up to `units + burst`. A stream that has been quiet can then start a few extra calls at once:
+
+```scala
+import zio._
+import zio.stream._
+
+def callApi(id: Int): UIO[Unit] = ZIO.unit
+
+// The first ids arrive after two quiet seconds.
+val ids: ZStream[Any, Nothing, Int] =
+  ZStream.fromZIO(ZIO.sleep(2.seconds)).drain ++ ZStream.fromIterable(1 to 14)
+
+val calls: UIO[Unit] =
+  ids
+    .rechunk(1)
+    .throttleShape(5, 1.second, burst = 5)(_.size.toLong)
+    .mapZIO(callApi)
+    .runDrain
+```
+
+Output of `BurstExample`:
+
+```
+throttleShape(5, 1.second, burst = 5):
+ 2075 ms  call 1
+ 2077 ms  call 2
+ 2078 ms  call 3
+ 2078 ms  call 4
+ 2078 ms  call 5
+ 2079 ms  call 6
+ 2079 ms  call 7
+ 2079 ms  call 8
+ 2080 ms  call 9
+ 2080 ms  call 10
+ 2282 ms  call 11
+ 2483 ms  call 12
+ 2685 ms  call 13
+ 2886 ms  call 14
+```
+
+After two quiet seconds the bucket held 10 tokens, so 10 calls started at once. Then the calls went back to one every 200 milliseconds. Leave `burst` at its default of 0 unless the API documents that it accepts bursts.
+
+### Why the Stream Needs rechunk(1)
+
+A `ZStream` moves elements in chunks, and the throttle charges each chunk, not each element. `ZStream.fromIterable` emits a collection in chunks of up to `DefaultChunkSize` elements, so a small collection such as these 10 ids arrives as one chunk, and without `rechunk(1)` the cost function sees one chunk of 10 ids. See [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) for more on chunks. The program below applies the throttle with two different cost functions to the same stream:
+
+```scala
+import zio._
+import zio.stream._
+
+def callApi(id: Int): UIO[Unit] = ZIO.unit
+
+val ids: ZStream[Any, Nothing, Int] = ZStream.fromIterable(1 to 10)
+
+// The cost is the chunk size, but there is one chunk of 10.
+val sizeCost: UIO[Unit] =
+  ids.throttleShape(5, 1.second)(_.size.toLong).mapZIO(callApi).runDrain
+
+// The cost is 1 per chunk, so all 10 ids cost 1 token.
+val oneCost: UIO[Unit] =
+  ids.throttleShape(5, 1.second)(_ => 1L).mapZIO(callApi).runDrain
+```
+
+Output of `ChunkCostExample`:
+
+```
+Chunk sizes: 10
+No rechunk, cost = chunk size:
+ 1029 ms  call 1
+ 1032 ms  call 2
+ 1032 ms  call 3
+ 1032 ms  call 4
+ 1033 ms  call 5
+ 1033 ms  call 6
+ 1034 ms  call 7
+ 1034 ms  call 8
+ 1034 ms  call 9
+ 1034 ms  call 10
+No rechunk, cost = 1 per chunk:
+    2 ms  call 1
+    2 ms  call 2
+    3 ms  call 3
+    3 ms  call 4
+    3 ms  call 5
+    3 ms  call 6
+    4 ms  call 7
+    4 ms  call 8
+    4 ms  call 9
+    4 ms  call 10
+```
+
+With the size as the cost, the chunk of 10 waited one second until the bucket could pay for it, and then all 10 calls started at once. With a cost of 1, the chunk passed at once and the throttle limited nothing. Put `rechunk(1)` right before the throttle whenever you mean "per element".
+
+### Dropping Calls Instead of Delaying Them with throttleEnforce
+
+`ZStream#throttleEnforce` takes the same parameters as `ZStream#throttleShape`, but it drops a chunk that costs more than the tokens in the bucket, instead of waiting. Use it when an old element is worth nothing, such as a price update that a newer one replaces. The program below receives 10 ids per second and lets 5 per second through:
+
+```scala
+import zio._
+import zio.stream._
+
+def callApi(id: Int): UIO[Int] = ZIO.succeed(id)
+
+// One id every 100 milliseconds: 10 per second.
+val ids: ZStream[Any, Nothing, Int] =
+  ZStream.fromIterable(1 to 20).schedule(Schedule.spaced(100.millis))
+
+val called: UIO[Chunk[Int]] =
+  ids
+    .rechunk(1)
+    .throttleEnforce(5, 1.second)(_.size.toLong)
+    .mapZIO(callApi)
+    .runCollect
+```
+
+Output of `ThrottleEnforceExample`:
+
+```
+  193 ms  call 1
+  307 ms  call 2
+  409 ms  call 3
+  511 ms  call 4
+  612 ms  call 5
+  816 ms  call 7
+ 1019 ms  call 9
+ 1222 ms  call 11
+ 1425 ms  call 13
+ 1627 ms  call 15
+ 1830 ms  call 17
+ 2033 ms  call 19
+Called 12 of 20: 1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19
+```
+
+The first 5 ids used the full bucket. After that, the bucket refilled one token every 200 milliseconds while ids arrived every 100 milliseconds, so every other id was dropped. The stream did not slow down, and 8 of the 20 ids were never sent.
+
+The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference also covers `throttleShapeZIO` and `throttleEnforceZIO`, which take an effectful cost function.
+
+### Sharing One Limit Across the Program
+
+A throttle limits one stream. When several fibers or several parts of the program call the same API, they must all draw from one limit. We build a small `RateLimiter` service for that. It is the same token bucket, made from core parts:
+
+- A `Queue` holds the tokens. `Queue.dropping(calls)` makes a queue with room for `calls` tokens that silently drops any token offered while it is full, so the bucket never holds more than `calls`.
+- A background fiber adds one token every `interval / calls`, repeated with `Schedule.fixed`.
+- Each call first takes a token with `Queue#take`, which waits while the queue is empty.
+
+The service has one class and one companion object:
+
+```scala
+import zio._
+
+final class RateLimiter private (tokens: Queue[Unit]) {
+
+  /** Waits for a token, then runs `call`. */
+  def apply[R, E, A](call: ZIO[R, E, A]): ZIO[R, E, A] =
+    tokens.take *> call
+}
+
+object RateLimiter {
+
+  def make(calls: Int, interval: Duration): ZIO[Scope, Nothing, RateLimiter] =
+    for {
+      tokens <- Queue.dropping[Unit](calls)
+      _      <- tokens.offerAll(List.fill(calls)(()))
+      _      <- tokens.offer(()).repeat(Schedule.fixed(interval.dividedBy(calls.toLong))).forkScoped
+      _      <- ZIO.addFinalizer(tokens.shutdown)
+    } yield new RateLimiter(tokens)
+
+  def layer(calls: Int, interval: Duration): ULayer[RateLimiter] =
+    ZLayer.scoped(make(calls, interval))
+}
+```
+
+`RateLimiter.make` fills the bucket, starts the refill fiber with `ZIO#forkScoped`, and registers a finalizer (an effect that runs when the scope closes) that shuts the queue down. `RateLimiter.layer` wraps it in `ZLayer.scoped`, so the refill fiber lives exactly as long as the layer. This is the pattern from [Run a Background Job for the Lifetime of the Application](run-a-background-job.md).
+
+Every part of the program that calls the API asks for the `RateLimiter` and wraps its call with it. The program below loads users, orders and invoices at the same time, 4 calls each, through one shared limiter:
+
+```scala
+def callApi(caller: String, n: Int): UIO[Unit] = ZIO.unit
+
+def loadAll(caller: String): ZIO[RateLimiter, Nothing, Unit] =
+  ZIO.serviceWithZIO[RateLimiter] { limiter =>
+    ZIO.foreachDiscard(1 to 4)(n => limiter(callApi(caller, n)))
+  }
+
+val program: ZIO[RateLimiter, Nothing, Unit] =
+  ZIO.foreachParDiscard(List("users", "orders", "invoices"))(loadAll)
+
+val run = program.provide(RateLimiter.layer(5, 1.second))
+```
+
+Output of the first two runs of `SharedLimiterExample`, with `RateLimiter.layer(5, 1.second)` and then `RateLimiter.layer(1, 200.millis)`:
+
+```
+RateLimiter.layer(5, 1.second):
+   12 ms  orders call 1
+   12 ms  invoices call 1
+   13 ms  orders call 2
+   12 ms  users call 1
+   14 ms  invoices call 2
+  219 ms  orders call 3
+  408 ms  users call 2
+  608 ms  invoices call 3
+  808 ms  orders call 4
+ 1008 ms  users call 3
+ 1208 ms  invoices call 4
+ 1408 ms  users call 4
+RateLimiter.layer(1, 200.millis):
+    0 ms  users call 1
+  200 ms  orders call 1
+  400 ms  invoices call 1
+  600 ms  users call 2
+  800 ms  orders call 2
+ 1000 ms  invoices call 2
+ 1200 ms  users call 3
+ 1400 ms  orders call 3
+ 1600 ms  invoices call 3
+ 1800 ms  users call 4
+ 2000 ms  orders call 4
+ 2200 ms  invoices call 4
+```
+
+The three callers together stayed under the limit. Here is exactly what this limiter does:
+
+- **It starts full.** `RateLimiter.make(5, 1.second)` lets the first 5 calls start at once, then one more every 200 milliseconds. As with `ZStream#throttleShape`, 9 calls started before the 1000 ms mark in this run. `RateLimiter.make(1, 200.millis)` has room for one token, so it spaces the calls evenly, one every 200 milliseconds.
+- **It saves at most `calls` tokens.** Tokens added while the bucket is full are dropped, so a long quiet period never allows more than `calls` calls at once.
+- **Waiting callers take turns.** `Queue#take` serves waiting fibers in the order they arrived, so no caller is starved. In the output, `users`, `orders` and `invoices` took turns.
+- **It limits when calls start, not how long they run.** A slow call keeps running while the next calls start. To also cap the calls in flight, add a `Semaphore`, as the next section shows.
+- **A call uses its token even if it fails.** The token is taken before the call runs and is never given back.
+- **Shutdown interrupts waiting callers.** When the layer's scope closes, the refill fiber stops and the queue shuts down. A fiber still waiting for a token is interrupted rather than left waiting forever.
+
+The last run of `SharedLimiterExample` closes the scope of a `make(2, 1.second)` limiter while calls 3 and 4 still wait for a token:
+
+```
+Scope closes while calls 3 and 4 wait:
+    2 ms  call 1
+    2 ms  call 2
+call 1: done, call 2: done, call 3: interrupted, call 4: interrupted
+```
+
+<details>
+<summary>SharedLimiterExample.scala</summary>
+
+```scala title="zio-examples/rate-limit/src/main/scala/ratelimit/SharedLimiterExample.scala" showLineNumbers
+package ratelimit
+
+import zio._
+
+/**
+ * Three parts of a program call the same service through one shared
+ * `RateLimiter`. The last part shows what a waiting caller sees when the
+ * limiter's scope closes.
+ */
+object SharedLimiterExample extends ZIOAppDefault {
+
+  def callApi(timeline: Timeline, caller: String, n: Int): UIO[Unit] =
+    timeline.log(s"$caller call $n")
+
+  def loadAll(timeline: Timeline, caller: String): ZIO[RateLimiter, Nothing, Unit] =
+    ZIO.serviceWithZIO[RateLimiter] { limiter =>
+      ZIO.foreachDiscard(1 to 4)(n => limiter(callApi(timeline, caller, n)))
+    }
+
+  val program: ZIO[RateLimiter, Nothing, Unit] =
+    for {
+      timeline <- Timeline.make
+      _        <- ZIO.foreachParDiscard(List("users", "orders", "invoices"))(loadAll(timeline, _))
+    } yield ()
+
+  val shutdown =
+    for {
+      timeline <- Timeline.make
+      callers <- ZIO.scoped {
+                   for {
+                     limiter <- RateLimiter.make(2, 1.second)
+                     callers <- ZIO.foreach(1 to 4)(n => limiter(timeline.log(s"call $n")).fork)
+                     _       <- ZIO.sleep(100.millis)
+                   } yield callers
+                 }
+      exits <- ZIO.foreach(callers)(_.await)
+      _ <- Console.printLine(
+             exits.zipWithIndex.map { case (exit, i) =>
+               s"call ${i + 1}: ${if (exit.isInterrupted) "interrupted" else "done"}"
+             }.mkString(", ")
+           )
+    } yield ()
+
+  val run =
+    for {
+      _ <- Console.printLine("RateLimiter.layer(5, 1.second):")
+      _ <- program.provide(RateLimiter.layer(5, 1.second))
+      _ <- Console.printLine("RateLimiter.layer(1, 200.millis):")
+      _ <- program.provide(RateLimiter.layer(1, 200.millis))
+      _ <- Console.printLine("Scope closes while calls 3 and 4 wait:")
+      _ <- shutdown
+    } yield ()
+}
+```
+
+</details>
+
+### Combining a Rate Limit with a Concurrency Limit
+
+Some APIs limit both: at most 5 calls per second and at most 2 at once. Use the `RateLimiter` for the first and a `Semaphore` for the second. Take the permit first and the token second, so that a call takes its token only when it is ready to start:
+
+```scala
+def callApi(id: Int): UIO[Unit] = ZIO.sleep(100.millis)
+
+val program: UIO[Unit] =
+  ZIO.scoped {
+    for {
+      limiter <- RateLimiter.make(5, 1.second)
+      permits <- Semaphore.make(2)
+      _       <- ZIO.foreachParDiscard(1 to 10)(id => permits.withPermit(limiter(callApi(id))))
+    } yield ()
+  }
+```
+
+Output of `CombinedLimitsExample`, with calls that take 100 milliseconds:
+
+```
+   51 ms  call 7 starts
+   51 ms  call 10 starts
+  164 ms  call 9 starts
+  164 ms  call 8 starts
+  266 ms  call 3 starts
+  266 ms  call 4 starts
+  429 ms  call 5 starts
+  629 ms  call 6 starts
+  829 ms  call 2 starts
+ 1029 ms  call 1 starts
+```
+
+While the bucket still had tokens, the `Semaphore` was the limit: calls started two at a time, as soon as the previous two finished. Once the bucket was empty, the rate was the limit: one call every 200 milliseconds.
+
+### Retrying When the Server Still Says 429
+
+Even under your own limit, the server can reject a call, for example when another client shares the same API key. Retry those calls with a `Schedule`, and put the retry outside the limiter, so that every attempt waits for its own token:
+
+```scala
+sealed trait ApiError
+object ApiError {
+  case object TooManyRequests          extends ApiError
+  final case class Failed(status: Int) extends ApiError
+}
+
+def callApi: IO[ApiError, String] = ZIO.fail(ApiError.TooManyRequests)
+
+val retryOn429: Schedule[Any, ApiError, Any] =
+  Schedule.exponential(100.millis).whileInput[ApiError](_ == ApiError.TooManyRequests) &&
+    Schedule.recurs(5)
+
+def callWithRetry(limiter: RateLimiter): IO[ApiError, String] =
+  limiter(callApi).retry(retryOn429)
+```
+
+The schedule waits 100 milliseconds, then 200, then 400, and so on, retries only on `TooManyRequests`, and gives up after 5 retries. Output of `RetryExample`, where the simulated server rejects the first two attempts and the limiter is `RateLimiter.make(1, 500.millis)`:
+
+```
+   18 ms  attempt 1
+  523 ms  attempt 2
+ 1018 ms  attempt 3
+ 1019 ms  result: 200 OK
+```
+
+Each retry waited for its back-off delay and then for the next token, so the attempts were about 500 milliseconds apart. [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) explains `Schedule.exponential`, `Schedule#whileInput` and how to combine schedules.
+
+### Choosing Between Them
+
+| Tool                                           | Limits                              | Calls over the limit | Use it when                                      |
+| ---------------------------------------------- | ----------------------------------- | -------------------- | ------------------------------------------------ |
+| `Semaphore#withPermit`                         | Calls in flight                     | Wait                 | The API limits concurrent calls, not their rate  |
+| `rechunk(1).throttleShape(n, interval)`        | Calls started by one stream         | Wait                 | The calls come from one stream                   |
+| `rechunk(1).throttleEnforce(n, interval)`      | Calls started by one stream         | Dropped              | Late calls are worth nothing                     |
+| Shared `RateLimiter`                           | Calls started by the whole program  | Wait, in turn        | Many fibers or parts of the program call the API |
+| `RateLimiter` inside `Semaphore#withPermit`    | Both rate and calls in flight       | Wait                 | The API limits both                              |
+
+### Running the Examples
+
+The companion source files for this guide live in the `zio-examples/rate-limit` directory of the ZIO repository. Clone the repository and run any program with sbt:
+
+```bash
+git clone https://github.com/zio/zio.git
+cd zio/zio-examples/rate-limit
+sbt "runMain ratelimit.ThrottleShapeExample"
+```
+
+The other programs are `RateVsConcurrencyExample`, `BurstExample`, `ChunkCostExample`, `ThrottleEnforceExample`, `SharedLimiterExample`, `CombinedLimitsExample` and `RetryExample`. All of them live in the `ratelimit` package, next to `RateLimiter.scala` and the `Timeline.scala` helper.
+
+### Going Further
+
+- [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) covers limits on calls in flight.
+- The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference lists every throttle operator.
+- The [Queue reference](../../reference/concurrency/queue.md) covers the dropping and sliding strategies.
+- [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) explains why the refill fiber uses `forkScoped` inside `ZLayer.scoped`.
+- [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `Schedule.fixed` and `Schedule.exponential`.
+
+---
+
 ## Run a Background Job for the Lifetime of the Application
 
 Many services need work that runs on its own while the application serves requests: refreshing a cache, sending a heartbeat, flushing a buffer. In this guide we start a periodic job when the application starts and have it stop cleanly when the application shuts down. The recipe has three parts: repeat the job with a `Schedule`, start it with `ZIO#forkScoped`, and do both inside a `ZLayer.scoped`, so that the job lives exactly as long as the layer.
@@ -46048,15 +47359,18 @@ The following guides have been written to help you get started with ZIO with min
 14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
 15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
 16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
-17. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
-18. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
-19. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
-20. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
+17. [How to Handle Errors in a Real Service?](tutorials/handle-errors-in-a-zio-service.md)
+18. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
+19. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
+20. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
+21. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
 
 ### How-to Guides
 
 1. [Run Many Effects in Parallel with a Concurrency Limit](how-to/run-effects-in-parallel-with-a-limit.md)
 2. [Run a Background Job for the Lifetime of the Application](how-to/run-a-background-job.md)
+3. [Limit the Rate of Calls to an External Service](how-to/rate-limit-calls.md)
+4. [Batch and Debounce Stream Events](how-to/batch-and-debounce-stream-events.md)
 
 ### Integration Guides
 
@@ -47060,7 +48374,7 @@ Include ZIO in your Scala.js project by adding the following to your `build.sbt`
 ```
 scalaJSUseMainModuleInitializer := true
 resolvers += Resolver.sonatypeRepo("snapshots")
-libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+219-ab6a8145-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+231-5ca8cb7c-SNAPSHOT"
 ```
 
 ### Example
@@ -58100,6 +59414,8 @@ The output is:
 all 12 jobs finished: Stats(9,3)
 ```
 
+The picture shows the whole processor at once: the producers fill the bounded queue, the workers empty it and count each result in the `Ref`, and the worker that finishes the last job completes the `Promise` that the main fiber awaits.
+
 ### 6. Shutting Down Cleanly
 
 So far we stopped the workers with `Fiber.interruptAll` once everything was done. A real processor must also stop when it is interrupted halfway, for example when the user presses Ctrl-C. The question is what happens to the job a worker is running at that moment.
@@ -61513,9 +62829,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20398/0x00007b966b0dcfe0@2d2a195a
+//     eval = zio.Scope$$$Lambda$20555/0x00007dc64a22c690@362b8ad2
 //   ),
-//   successK = zio.ZIO$$$Lambda$20399/0x00007b966b0dd298@775c21a7
+//   successK = zio.ZIO$$$Lambda$20556/0x00007dc64a22c948@7236f8f7
 // )
 ```
 
@@ -62251,6 +63567,1113 @@ This allows us to coordinate the release of resources, complete pending operatio
 ### Conclusion
 
 The combination of ZIO's ensuring operator and the resource management utilities provided by the integrated libraries ensures that the resources acquired by those libraries will be released properly. This helps prevent resource leaks, maintain data integrity, and provide a graceful shutdown experience for our ZIO application, including handling ongoing requests and tasks.
+
+---
+
+## Handle Errors in a Real Service
+
+Welcome! In this tutorial we build a small **order service** and give it good error handling, one step at a time. The service looks up a user, reserves an item in the inventory, and charges a card. Each of these can go wrong in its own way, and by the end each problem is either answered with the right response or reported with everything we need to fix it.
+
+You should know basic Scala and how to write a ZIO program, for example from [Handling Errors](../../overview/handling-errors.md) in the overview. ZIO has a deep reference on [error management](../../reference/error-management/index.md). This tutorial does not repeat it: it walks one path through it, and links each reference page at the step where it helps.
+
+### Learning Objectives
+
+By the end of this tutorial, you will understand:
+
+- Why `Task` and `Throwable` hide the errors a caller needs to know about
+- How to model the errors a caller can handle as a sealed trait
+- The difference between a failure and a defect, and how to turn errors nobody can handle into defects
+- How to recover where the caller can act, and how to put a timeout on a slow call and retry a busy one
+- How to report an unexpected error with its full `Cause`
+
+We learn these through:
+
+1. A Service That Fails with `Throwable`
+2. A Domain Error Type
+3. Failures and Defects at the Boundary
+4. Recovering Where the Caller Can Act
+5. Putting a Timeout on a Slow Dependency
+6. Retrying a Busy Dependency Once
+7. Reporting Unexpected Errors with Their Cause
+8. Putting It Together
+
+We recommend reading from top to bottom. Each section builds on the one before.
+
+### Background
+
+A `ZIO[R, E, A]` has an error type `E`. It is the list of things that can go wrong that the caller is expected to handle. When `E` is `Throwable`, as in `Task`, the list says "anything", and the caller learns nothing. When `E` is a sealed trait of our own, the compiler knows every case, and the caller can answer each one.
+
+Not every error belongs in that list. If the database is unreachable, the code that places an order cannot do anything useful about it. ZIO calls such an error a _defect_: it is not part of the type, it travels past the normal error handlers, and it is reported at the edge of the application. The skill this tutorial teaches is deciding, at each call, which errors are which.
+
+### Setup
+
+The code needs only ZIO core:
+
+```scala
+// ZIO core
+libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+```
+
+The order service works with three dependencies. We do not write them: they stand for a database driver, a client library from another team, and a payment SDK. Each one reports errors in its own way:
+
+```scala
+import zio._
+
+final case class User(id: String, name: String)
+final case class Receipt(userId: String, item: String, quantity: Int, paymentId: String)
+final case class Response(status: Int, body: String)
+
+// A user database. It fails with an IOException when it cannot be reached.
+trait UserRepo {
+  def find(id: String): Task[Option[User]]
+}
+
+// An inventory client written by another team. It has its own error type.
+final case class InsufficientStock(item: String, available: Int)
+
+trait Inventory {
+  def reserve(item: String, quantity: Int): IO[InsufficientStock, Unit]
+}
+
+// A payment SDK. It reports a declined card with CardDeclinedException,
+// a busy gateway with GatewayBusyException, and network problems with IOException.
+final class CardDeclinedException(val reason: String) extends Exception(s"card declined: $reason")
+final class GatewayBusyException                      extends Exception("payment gateway is busy")
+
+trait PaymentGateway {
+  def charge(userId: String, amount: Int): Task[String]
+}
+
+object Shop {
+  val prices: Map[String, Int] = Map("book" -> 12, "lamp" -> 30, "piano" -> 90)
+}
+```
+
+`Response` stands for an HTTP response: the code at the edge of our application turns the result of an order into a status code and a body. The example project has in-memory versions of the three dependencies, so it needs no network. They behave like this:
+
+- The user database knows the users `ada` and `grace`, and fails with an `IOException` for the id `broken`, to stand for an outage
+- The inventory has 10 books, 2 lamps and 1 piano. Checking the piano takes 3 seconds
+- The payment gateway declines any charge over 100, and in Sections 6 and 8 it is busy on the first call
+
+<details>
+  <summary>The in-memory dependencies: <code>Shop.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Shop.scala" showLineNumbers
+package handleerrors
+
+import zio._
+
+import java.io.IOException
+
+// The data our shop works with.
+final case class User(id: String, name: String)
+final case class Receipt(userId: String, item: String, quantity: Int, paymentId: String)
+final case class Response(status: Int, body: String)
+
+// A user database. It fails with an IOException when it cannot be reached.
+trait UserRepo {
+  def find(id: String): Task[Option[User]]
+}
+
+// An inventory client written by another team. It has its own error type.
+final case class InsufficientStock(item: String, available: Int)
+
+trait Inventory {
+  def reserve(item: String, quantity: Int): IO[InsufficientStock, Unit]
+}
+
+// A payment SDK. It reports a declined card with CardDeclinedException,
+// a busy gateway with GatewayBusyException, and network problems with IOException.
+final class CardDeclinedException(val reason: String) extends Exception(s"card declined: $reason")
+final class GatewayBusyException                      extends Exception("payment gateway is busy")
+
+trait PaymentGateway {
+  def charge(userId: String, amount: Int): Task[String]
+}
+
+// In-memory stand-ins for the three dependencies, so the examples need no network.
+object FakeUserRepo extends UserRepo {
+  private val users = Map("ada" -> User("ada", "Ada"), "grace" -> User("grace", "Grace"))
+
+  def find(id: String): Task[Option[User]] =
+    if (id == "broken") ZIO.fail(new IOException("user database is unreachable"))
+    else ZIO.succeed(users.get(id))
+}
+
+object FakeInventory extends Inventory {
+  private val stock = Map("book" -> 10, "lamp" -> 2, "piano" -> 1)
+
+  def reserve(item: String, quantity: Int): IO[InsufficientStock, Unit] = {
+    val available = stock.getOrElse(item, 0)
+    // The piano is kept in a slow warehouse: checking it takes 3 seconds.
+    val delay = if (item == "piano") 3.seconds else Duration.Zero
+    ZIO.sleep(delay) *>
+      (if (quantity <= available) ZIO.unit else ZIO.fail(InsufficientStock(item, available)))
+  }
+}
+
+final class FakePaymentGateway(busyCalls: Ref[Int]) extends PaymentGateway {
+  def charge(userId: String, amount: Int): Task[String] =
+    busyCalls.getAndUpdate(n => (n - 1).max(0)).flatMap { busy =>
+      if (busy > 0) ZIO.fail(new GatewayBusyException)
+      else if (amount > 100) ZIO.fail(new CardDeclinedException("amount is over the card limit"))
+      else ZIO.succeed(s"pay-$userId-$amount")
+    }
+}
+
+object FakePaymentGateway {
+  // The first `busyCalls` charges fail with GatewayBusyException.
+  def make(busyCalls: Int): UIO[PaymentGateway] =
+    Ref.make(busyCalls).map(new FakePaymentGateway(_))
+}
+
+object Shop {
+  val prices: Map[String, Int] = Map("book" -> 12, "lamp" -> 30, "piano" -> 90)
+}
+```
+
+</details>
+
+### 1. A Service That Fails with `Throwable`
+
+Let's start the way many services start: every method returns a `Task`, so every error is a `Throwable`. To fit the two dependencies that do not fail with a `Throwable` into a `Task`, we turn their errors into exceptions:
+
+```scala
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  def placeOrder(userId: String, item: String, quantity: Int): Task[Receipt] =
+    for {
+      user      <- users.find(userId).someOrFail(new NoSuchElementException(s"no user with id $userId"))
+      _         <- inventory.reserve(item, quantity).mapError(e => new IllegalStateException(s"only ${e.available} left"))
+      paymentId <- payments.charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+```
+
+The code above:
+
+- `ZIO#someOrFail` takes the `Option[User]` from the database and fails with the given error when it is `None`
+- `ZIO#mapError` changes the error of an effect, here from `InsufficientStock` to an `IllegalStateException`
+- `PaymentGateway#charge` already fails with a `Throwable`, so it fits as it is
+
+The edge of the application turns the result into a response. It has to answer every error, and all it knows about an error is that it is a `Throwable`:
+
+```scala
+def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+  service
+    .placeOrder(userId, item, quantity)
+    .map(receipt => Response(200, s"paid ${receipt.paymentId}"))
+    .catchAll(e => ZIO.succeed(Response(500, e.getMessage)))
+```
+
+`ZIO#catchAll` handles every failure, and the result is a `UIO[Response]`, an effect that cannot fail. `Step1Throwable` places five orders: one that works, one for an unknown user, one for more lamps than are in stock, one over the card limit, and one while the database is down. The output is:
+
+```text
+ada: Response(200,paid pay-ada-24)
+bob: Response(500,no user with id bob)
+ada: Response(500,only 2 left)
+grace: Response(500,card declined: amount is over the card limit)
+broken: Response(500,user database is unreachable)
+```
+
+Every problem becomes a `500 Internal Server Error`. An unknown user should be a `404`, and a declined card is the customer's problem, not the server's. To answer them differently, the handler would need to know which exception classes `OrderService#placeOrder` throws for which problem, and nothing in the type `Task[Receipt]` says so. If someone later changes an exception class, the handler still compiles and quietly answers `500`.
+
+<details>
+  <summary><code>Step1Throwable.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step1Throwable.scala" showLineNumbers
+package handleerrors.step1
+
+import handleerrors._
+import zio._
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  def placeOrder(userId: String, item: String, quantity: Int): Task[Receipt] =
+    for {
+      user      <- users.find(userId).someOrFail(new NoSuchElementException(s"no user with id $userId"))
+      _         <- inventory.reserve(item, quantity).mapError(e => new IllegalStateException(s"only ${e.available} left"))
+      paymentId <- payments.charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step1Throwable extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),   // succeeds
+    ("bob", "book", 1),   // no such user
+    ("ada", "lamp", 3),   // only 2 lamps in stock
+    ("grace", "book", 9), // over the card limit
+    ("broken", "book", 1) // the user database is unreachable
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .map(receipt => Response(200, s"paid ${receipt.paymentId}"))
+      .catchAll(e => ZIO.succeed(Response(500, e.getMessage)))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 0)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 2. A Domain Error Type
+
+The fix starts with a type for the errors a caller can do something about. These are part of the business: the user does not exist, there is not enough stock, the card was declined. We model them as a sealed trait with one case class for each, an _algebraic data type_:
+
+```scala
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+```
+
+Notice what is not in the list: "the database is unreachable" and "the network to the payment gateway is down". A caller who places an order cannot fix those, so they do not belong in the type. Section 3 shows where they go instead. `OrderError` does not extend `Exception` either: the error type of a ZIO effect can be any type, and a domain error is plain data.
+
+Because the trait is sealed, the compiler knows every case. Let's write the function that turns an `OrderError` into a response:
+
+```scala
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+    }
+}
+```
+
+Running `Step2DomainErrors` turns one value of each case into a response:
+
+```text
+UserNotFound(bob) -> Response(404,no user with id bob)
+OutOfStock(lamp,2) -> Response(409,only 2 lamp left)
+PaymentDeclined(amount is over the card limit) -> Response(402,amount is over the card limit)
+```
+
+Try deleting the `PaymentDeclined` line from the match. The program still compiles, but the compiler warns us about the missing case:
+
+```text
+[warn] match may not be exhaustive.
+[warn] It would fail on the following input: PaymentDeclined(_)
+[warn]     error match {
+[warn]     ^
+```
+
+When we add a new kind of error later, this warning points at every place that does not answer it yet. With the `-Xfatal-warnings` compiler option, the warning becomes an error. [Model Domain Errors Using Algebraic Data Types](../../reference/error-management/best-practices/algebraic-data-types.md) goes deeper into this pattern.
+
+<details>
+  <summary><code>Step2DomainErrors.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step2DomainErrors.scala" showLineNumbers
+package handleerrors.step2
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+    }
+}
+
+object Step2DomainErrors extends ZIOAppDefault {
+  val errors: List[OrderError] =
+    List(UserNotFound("bob"), OutOfStock("lamp", 2), PaymentDeclined("amount is over the card limit"))
+
+  def run =
+    ZIO.foreachDiscard(errors)(e => Console.printLine(s"$e -> ${OrderError.toResponse(e)}"))
+}
+```
+
+</details>
+
+### 3. Failures and Defects at the Boundary
+
+ZIO has two kinds of errors. A _failure_ is an expected error: it appears in the error type `E`, and the caller is expected to handle it. A _defect_ is an unexpected error: it does not appear in the type, normal error handlers such as `ZIO#catchAll` do not see it, and it travels up to the edge of the application. [Expected and Unexpected Errors](../../reference/error-management/expected-and-unexpected-errors.md) explains the idea, and [Failures](../../reference/error-management/types/failures.md) and [Defects](../../reference/error-management/types/defects.md) show how to create each one.
+
+Now we change `OrderService#placeOrder` to return `IO[OrderError, Receipt]`. Each dependency needs one small step at the boundary, the place where its result enters our service. In each step we keep the errors that belong in `OrderError`, and we turn the rest into defects:
+
+```scala
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OutOfStock, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+```
+
+The code above:
+
+- `ZIO#orDie` turns every failure of the database into a defect, so `OrderService#findUser` has no `Throwable` in its type. Then `ZIO#someOrFail` fails with our own `UserNotFound` when the user is missing
+- `ZIO#mapError` translates the inventory's `InsufficientStock` into our `OutOfStock`. Every inventory error is one a caller can handle, so nothing becomes a defect, and callers never see the other team's types
+- `ZIO#refineOrDie` keeps the errors that its partial function matches and turns the rest into defects. A declined card becomes a `PaymentDeclined` failure, while an `IOException` from the network becomes a defect
+- `OrderService#placeOrder` combines three effects that fail with `UserNotFound`, `OutOfStock` and `PaymentDeclined`. Each of them is an `OrderError`, so the for-comprehension fits the declared type `IO[OrderError, Receipt]`
+
+The full list of operators that narrow an error type is in [Error Refinement](../../reference/error-management/operations/error-refinement.md), and the operators that change it are in [Map Operations](../../reference/error-management/operations/map-operations.md). [Don't Type Unexpected Errors](../../reference/error-management/best-practices/dont-type-unexpected-errors.md) explains why errors like an unreachable database stay out of the type.
+
+`Step3Boundary` places the same orders as Section 1, and prints the result of each with `ZIO#either`, which moves a failure into a `Left` and a success into a `Right`. The output is:
+
+```text
+ada: Right(Receipt(ada,book,2,pay-ada-24))
+bob: Left(UserNotFound(bob))
+ada: Left(OutOfStock(lamp,2))
+grace: Left(PaymentDeclined(amount is over the card limit))
+timestamp=2026-12-04T20:04:25.099619441Z level=ERROR thread=#zio-fiber-735196781 message="" cause="java.io.IOException: user database is unreachable
+	at handleerrors.FakeUserRepo.find(Shop.scala:38)
+	at handleerrors.step3.OrderService.findUser(Step3Boundary.scala:15)
+	...
+	at handleerrors.step3.OrderService.placeOrder(Step3Boundary.scala:30)
+	...
+"
+```
+
+The first four orders give a precise value, and the type tells the caller exactly which values can come back. The last order is different. `ZIO#either` sees only failures, so the defect from the database goes past it. It reaches the top of the program, ZIO logs it with its stack trace (shortened here), and the program stops. Section 7 catches such defects at the edge, so one broken order does not stop the others.
+
+<details>
+  <summary><code>Step3Boundary.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step3Boundary.scala" showLineNumbers
+package handleerrors.step3
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OutOfStock, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step3Boundary extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),   // succeeds
+    ("bob", "book", 1),   // no such user
+    ("ada", "lamp", 3),   // only 2 lamps in stock
+    ("grace", "book", 9), // over the card limit
+    ("broken", "book", 1) // the user database is unreachable
+  )
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 0)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             service.placeOrder(userId, item, quantity).either.flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 4. Recovering Where the Caller Can Act
+
+Now that the errors have names, a caller can choose which ones to handle. Our shop has a rule: when there are not enough items in stock, sell what is left instead. `ZIO#catchSome` handles only the errors that its partial function matches, and lets the others through. The edge then answers whatever is left with `ZIO#catchAll` and `OrderError.toResponse`:
+
+```scala
+def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+  service
+    .placeOrder(userId, item, quantity)
+    .catchSome { case OutOfStock(_, available) if available > 0 =>
+      service.placeOrder(userId, item, available)
+    }
+    .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+    .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+```
+
+The code above:
+
+- `ZIO#catchSome` runs a second order for the available quantity when the first one fails with `OutOfStock`. Its type is still `IO[OrderError, Receipt]`, because the other errors, and the errors of the second order, are still possible
+- `ZIO#map` turns a receipt into a `200` response
+- `ZIO#catchAll` answers every remaining `OrderError`. After it, the type is `UIO[Response]`: the compiler knows every failure has been handled
+
+`Step4Recover` places the first four orders. The output is:
+
+```text
+ada: Response(200,paid pay-ada-24 for 2 book)
+bob: Response(404,no user with id bob)
+ada: Response(200,paid pay-ada-60 for 2 lamp)
+grace: Response(402,amount is over the card limit)
+```
+
+Each error now has its own answer, and the order for three lamps succeeds with the two that are left. Compare this with Section 1, where every answer was `500`. [Catching](../../reference/error-management/recovering/catching.md) lists the other ways to catch errors, [Fallback](../../reference/error-management/recovering/fallback.md) shows how to try another effect when one fails, and [Folding](../../reference/error-management/recovering/folding.md) shows how to handle failure and success in one step.
+
+<details>
+  <summary><code>Step4Recover.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step4Recover.scala" showLineNumbers
+package handleerrors.step4
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+    }
+}
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OutOfStock, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step4Recover extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),  // succeeds
+    ("bob", "book", 1),  // no such user
+    ("ada", "lamp", 3),  // only 2 lamps in stock
+    ("grace", "book", 9) // over the card limit
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .catchSome {
+        case OutOfStock(_, available) if available > 0 =>
+          service.placeOrder(userId, item, available)
+      }
+      .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+      .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 0)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 5. Putting a Timeout on a Slow Dependency
+
+Checking the piano takes 3 seconds, and a customer should not wait that long. A timeout is a limit on how long an effect may run. When the inventory is too slow, a caller can do something useful, for example ask the customer to try again later, so a timeout is a domain error. We add a case for it, and answer it in `OrderError.toResponse` with `503 Service Unavailable`:
+
+```scala
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
+```
+
+Until we add the last line of the match, the compiler warns that `InventoryTimedOut` is not handled, just as in Section 2.
+
+`ZIO#timeoutFail` takes the error to fail with and the time limit. If the effect does not finish in time, ZIO interrupts it and fails with that error:
+
+```scala
+def reserve(inventory: Inventory, item: String, quantity: Int): IO[OrderError, Unit] =
+  inventory
+    .reserve(item, quantity)
+    .mapError(e => OutOfStock(e.item, e.available))
+    .timeoutFail(InventoryTimedOut(item))(1.second)
+```
+
+The type of `reserve` widens from `IO[OutOfStock, Unit]` to `IO[OrderError, Unit]`, because it can now fail with either case. `Step5Timeout` orders two books and a piano, and prints how long each order takes:
+
+```text
+ada: Response(200,paid pay-ada-24 for 2 book) after 0 s
+ada: Response(503,could not check the stock of piano in time) after 1 s
+```
+
+The piano order gives up after 1 second instead of 3. `ZIO#timeoutFail` is one of a family. `ZIO#timeout` does not fail at all: it returns `None` when time runs out and `Some` with the result otherwise, so the type changes from `A` to `Option[A]`:
+
+```scala
+def slowCheck(inventory: Inventory): IO[InsufficientStock, Option[Unit]] =
+  inventory.reserve("piano", 1).timeout(1.second)
+```
+
+[Timing Out](../../reference/error-management/recovering/timing-out.md) covers the whole family, including what happens to an effect that is slow to stop.
+
+<details>
+  <summary><code>Step5Timeout.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step5Timeout.scala" showLineNumbers
+package handleerrors.step5
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OrderError, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+      .timeoutFail(InventoryTimedOut(item))(1.second)
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step5Timeout extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2), // succeeds
+    ("ada", "piano", 1) // the piano warehouse takes 3 seconds to answer
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .catchSome {
+        case OutOfStock(_, available) if available > 0 =>
+          service.placeOrder(userId, item, available)
+      }
+      .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+      .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 0)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).timed.flatMap { case (took, r) =>
+               Console.printLine(s"$userId: $r after ${took.getSeconds} s")
+             }
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 6. Retrying a Busy Dependency Once
+
+Sometimes the payment gateway is busy and fails with `GatewayBusyException`. The same charge usually works a moment later. Retrying makes sense for this error only: retrying a declined card gives the same answer, and charging again after a network problem could charge the customer twice.
+
+`ZIO#retry` runs an effect again when it fails, as often as a `Schedule` allows. A schedule is a policy that decides whether to try again and how long to wait. We combine three small schedules with `&&`, which goes on only while all of them go on:
+
+```scala
+val retryWhenBusy: Schedule[Any, Throwable, Any] =
+  Schedule.recurWhile[Throwable](_.isInstanceOf[GatewayBusyException]) &&
+    Schedule.recurs(1) &&
+    Schedule.spaced(200.millis)
+
+def charge(payments: PaymentGateway, userId: String, amount: Int): IO[PaymentDeclined, String] =
+  payments
+    .charge(userId, amount)
+    .tapError(e => Console.printLine(s"  charge failed: ${e.getMessage}").orDie)
+    .retry(retryWhenBusy)
+    .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+```
+
+The code above:
+
+- `Schedule.recurWhile` goes on only while the error is a `GatewayBusyException`, `Schedule.recurs(1)` allows one retry, and `Schedule.spaced(200.millis)` waits 200 milliseconds before it
+- `ZIO#tapError` prints each failure and passes it on unchanged, so we can see every attempt
+- `ZIO#retry` comes before `ZIO#refineOrDie`. A retry reacts only to failures. If we refined first, a busy gateway would already be a defect, and nothing would retry it
+
+`Step6Retry` uses a gateway that is busy on the first call. The output is:
+
+```text
+  charge failed: payment gateway is busy
+ada: Response(200,paid pay-ada-24 for 2 book)
+  charge failed: card declined: amount is over the card limit
+grace: Response(402,amount is over the card limit)
+```
+
+Ada's charge fails once, is retried, and succeeds, and the caller never sees the busy gateway. Grace's declined card is tried only once, because the schedule does not retry that error. To build other retry policies, read [Retry and Repeat Policies with Schedule](./retry-and-repeat-policies-with-schedule.md). [Retrying](../../reference/error-management/recovering/retrying.md) lists the retry operators.
+
+<details>
+  <summary><code>Step6Retry.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step6Retry.scala" showLineNumbers
+package handleerrors.step6
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OrderError, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+      .timeoutFail(InventoryTimedOut(item))(1.second)
+
+  private val retryWhenBusy: Schedule[Any, Throwable, Any] =
+    Schedule.recurWhile[Throwable](_.isInstanceOf[GatewayBusyException]) &&
+      Schedule.recurs(1) &&
+      Schedule.spaced(200.millis)
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .tapError(e => Console.printLine(s"  charge failed: ${e.getMessage}").orDie)
+      .retry(retryWhenBusy)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step6Retry extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),  // the gateway is busy on the first try
+    ("grace", "book", 9) // over the card limit
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .catchSome {
+        case OutOfStock(_, available) if available > 0 =>
+          service.placeOrder(userId, item, available)
+      }
+      .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+      .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 1)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 7. Reporting Unexpected Errors with Their Cause
+
+The last piece is the defect from Section 3: when the database is down, the program stops. The edge of the application should answer `500` to that one order, log what happened, and go on with the next.
+
+ZIO records everything that went wrong in an effect as a [`Cause`](../../reference/core/cause.md): the failures, the defects with their stack traces, and interruptions. `ZIO#catchAllCause` receives that `Cause`, so it sees defects too. `ZIO.logErrorCause` logs a message together with the full `Cause` at the error level. We add both to the edge of Section 4, after `ZIO#catchAll`. To keep the snippet short, it takes any order effect and leaves out the `ZIO#catchSome` step:
+
+```scala
+def respond(userId: String, order: IO[OrderError, Receipt]): UIO[Response] =
+  order
+    .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} ${receipt.item}"))
+    .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+    .catchAllCause(cause => ZIO.logErrorCause(s"order for $userId failed", cause).as(Response(500, "internal error")))
+```
+
+After `ZIO#catchAll`, every failure is handled, so the `Cause` that reaches `ZIO#catchAllCause` holds only defects and interruptions. Domain errors are not logged: they are normal answers, and the caller already gets a precise response for each. [Don't Reflexively Log Errors](../../reference/error-management/best-practices/logging-errors.md) explains why.
+
+`Step7Report` orders books for Ada, then for the broken user, then for Bob. The output is:
+
+```text
+ada: Response(200,paid pay-ada-24 for 2 book)
+timestamp=2026-12-04T20:04:28.335068832Z level=ERROR thread=#zio-fiber-1618974662 message="order for broken failed" cause="java.io.IOException: user database is unreachable
+	at handleerrors.FakeUserRepo.find(Shop.scala:38)
+	at handleerrors.step7.OrderService.findUser(Step7Report.scala:26)
+	...
+	at handleerrors.step7.OrderService.placeOrder(Step7Report.scala:49)
+	at handleerrors.step7.Step7Report.handle(Step7Report.scala:66)
+	...
+" location=handleerrors.step7.Step7Report.handle file=Step7Report.scala line=72
+broken: Response(500,internal error)
+bob: Response(404,no user with id bob)
+```
+
+The log line has our message, the exception, and a stack trace that runs through `OrderService#findUser`, `OrderService#placeOrder` and `Step7Report.handle` (shortened here), so we can find where the defect came from. The broken order gets a `500`, and Bob's order still runs.
+
+There are a few related tools. `Cause#prettyPrint` renders a `Cause` as the same text, if we want to send it somewhere other than the log. `ZIO#tapErrorCause` runs an effect with the `Cause`, for example one that logs it, and then fails again with the same `Cause`, for code in the middle of the application that should not handle it; see [Tapping Errors](../../reference/error-management/operations/tapping-errors.md). A `Cause` can also hold several errors at once, for example from effects that run in parallel, as [Sequential and Parallel Errors](../../reference/error-management/sequential-and-parallel-errors.md) shows.
+
+<details>
+  <summary><code>Step7Report.scala</code></summary>
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/Step7Report.scala" showLineNumbers
+package handleerrors.step7
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OrderError, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+      .timeoutFail(InventoryTimedOut(item))(1.second)
+
+  private val retryWhenBusy: Schedule[Any, Throwable, Any] =
+    Schedule.recurWhile[Throwable](_.isInstanceOf[GatewayBusyException]) &&
+      Schedule.recurs(1) &&
+      Schedule.spaced(200.millis)
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .tapError(e => Console.printLine(s"  charge failed: ${e.getMessage}").orDie)
+      .retry(retryWhenBusy)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object Step7Report extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),    // succeeds
+    ("broken", "book", 1), // the user database is unreachable
+    ("bob", "book", 1)     // no such user
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .catchSome {
+        case OutOfStock(_, available) if available > 0 =>
+          service.placeOrder(userId, item, available)
+      }
+      .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+      .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+      .catchAllCause(cause => ZIO.logErrorCause(s"order for $userId failed", cause).as(Response(500, "internal error")))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 0)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+</details>
+
+### 8. Putting It Together
+
+The complete example combines all the steps: the `OrderError` type with its timeout case, the boundary that turns infrastructure errors into defects, the timeout on the inventory, the retry on a busy gateway, the "sell what is left" rule, and an edge that answers every failure and logs every defect. It places all six kinds of orders with a gateway that is busy on the first call:
+
+```scala title="zio-examples/handle-errors/src/main/scala/handleerrors/CompleteExample.scala" showLineNumbers
+package handleerrors.complete
+
+import handleerrors._
+import zio._
+
+sealed trait OrderError
+final case class UserNotFound(userId: String)             extends OrderError
+final case class OutOfStock(item: String, available: Int) extends OrderError
+final case class PaymentDeclined(reason: String)          extends OrderError
+final case class InventoryTimedOut(item: String)          extends OrderError
+
+object OrderError {
+  def toResponse(error: OrderError): Response =
+    error match {
+      case UserNotFound(userId)        => Response(404, s"no user with id $userId")
+      case OutOfStock(item, available) => Response(409, s"only $available $item left")
+      case PaymentDeclined(reason)     => Response(402, reason)
+      case InventoryTimedOut(item)     => Response(503, s"could not check the stock of $item in time")
+    }
+}
+
+final case class OrderService(users: UserRepo, inventory: Inventory, payments: PaymentGateway) {
+  private def findUser(userId: String): IO[UserNotFound, User] =
+    users
+      .find(userId)
+      .orDie
+      .someOrFail(UserNotFound(userId))
+
+  private def reserve(item: String, quantity: Int): IO[OrderError, Unit] =
+    inventory
+      .reserve(item, quantity)
+      .mapError(e => OutOfStock(e.item, e.available))
+      .timeoutFail(InventoryTimedOut(item))(1.second)
+
+  private val retryWhenBusy: Schedule[Any, Throwable, Any] =
+    Schedule.recurWhile[Throwable](_.isInstanceOf[GatewayBusyException]) &&
+      Schedule.recurs(1) &&
+      Schedule.spaced(200.millis)
+
+  private def charge(userId: String, amount: Int): IO[PaymentDeclined, String] =
+    payments
+      .charge(userId, amount)
+      .tapError(e => Console.printLine(s"  charge failed: ${e.getMessage}").orDie)
+      .retry(retryWhenBusy)
+      .refineOrDie { case e: CardDeclinedException => PaymentDeclined(e.reason) }
+
+  def placeOrder(userId: String, item: String, quantity: Int): IO[OrderError, Receipt] =
+    for {
+      user      <- findUser(userId)
+      _         <- reserve(item, quantity)
+      paymentId <- charge(user.id, Shop.prices(item) * quantity)
+    } yield Receipt(user.id, item, quantity, paymentId)
+}
+
+object CompleteExample extends ZIOAppDefault {
+  val orders = List(
+    ("ada", "book", 2),   // the gateway is busy on the first try
+    ("bob", "book", 1),   // no such user
+    ("ada", "lamp", 3),   // only 2 lamps in stock: buy 2
+    ("grace", "book", 9), // over the card limit
+    ("ada", "piano", 1),  // the piano warehouse is too slow
+    ("broken", "book", 1) // the user database is unreachable
+  )
+
+  // The edge of the application: it turns the result of the service into a response.
+  def handle(service: OrderService)(userId: String, item: String, quantity: Int): UIO[Response] =
+    service
+      .placeOrder(userId, item, quantity)
+      .catchSome {
+        case OutOfStock(_, available) if available > 0 =>
+          service.placeOrder(userId, item, available)
+      }
+      .map(receipt => Response(200, s"paid ${receipt.paymentId} for ${receipt.quantity} $item"))
+      .catchAll(e => ZIO.succeed(OrderError.toResponse(e)))
+      .catchAllCause(cause => ZIO.logErrorCause(s"order for $userId failed", cause).as(Response(500, "internal error")))
+
+  def run =
+    for {
+      payments <- FakePaymentGateway.make(busyCalls = 1)
+      service   = OrderService(FakeUserRepo, FakeInventory, payments)
+      _ <- ZIO.foreachDiscard(orders) { case (userId, item, quantity) =>
+             handle(service)(userId, item, quantity).flatMap(r => Console.printLine(s"$userId: $r"))
+           }
+    } yield ()
+}
+```
+
+The output, with the stack trace shortened, is:
+
+```text
+  charge failed: payment gateway is busy
+ada: Response(200,paid pay-ada-24 for 2 book)
+bob: Response(404,no user with id bob)
+ada: Response(200,paid pay-ada-60 for 2 lamp)
+  charge failed: card declined: amount is over the card limit
+grace: Response(402,amount is over the card limit)
+ada: Response(503,could not check the stock of piano in time)
+timestamp=2026-12-04T20:04:30.060579480Z level=ERROR thread=#zio-fiber-1728980010 message="order for broken failed" cause="java.io.IOException: user database is unreachable
+	at handleerrors.FakeUserRepo.find(Shop.scala:38)
+	at handleerrors.complete.OrderService.findUser(CompleteExample.scala:26)
+	...
+" location=handleerrors.complete.CompleteExample.handle file=CompleteExample.scala line=75
+broken: Response(500,internal error)
+```
+
+### Which Operator to Use
+
+Each operator in this tutorial answers one question about an error:
+
+| When we want to...                                          | We use                        | Section |
+| ----------------------------------------------------------- | ----------------------------- | ------- |
+| Translate an error into our own type                        | `ZIO#mapError`                | 3       |
+| Fail with our own error when an `Option` is empty           | `ZIO#someOrFail`              | 3       |
+| Turn every error of an effect into a defect                 | `ZIO#orDie`                   | 3       |
+| Keep some errors and turn the rest into defects             | `ZIO#refineOrDie`             | 3       |
+| Handle some errors and let the others through               | `ZIO#catchSome`               | 4       |
+| Handle every failure                                        | `ZIO#catchAll`                | 4       |
+| See failures as values                                      | `ZIO#either`                  | 3       |
+| Fail with our own error when an effect is too slow          | `ZIO#timeoutFail`             | 5       |
+| Get `None` when an effect is too slow                       | `ZIO#timeout`                 | 5       |
+| Run an effect again after some errors                       | `ZIO#retry` with a `Schedule` | 6       |
+| Look at an error without handling it                        | `ZIO#tapError`                | 6       |
+| Handle defects and interruptions too, with the full `Cause` | `ZIO#catchAllCause`           | 7       |
+| Log an error with its full `Cause`                          | `ZIO.logErrorCause`           | 7       |
+
+### Running the Examples
+
+All runnable code from this tutorial is in [`zio-examples/handle-errors/src/main/scala/handleerrors/`](https://github.com/zio/zio/tree/series/2.x/zio-examples/handle-errors/src/main/scala/handleerrors). From the `zio-examples/handle-errors` folder, run any file with `sbt "runMain handleerrors.<package>.<ObjectName>"`, for example `sbt "runMain handleerrors.step4.Step4Recover"`. There is one file for each of Sections 1 to 7, named `Step1Throwable` to `Step7Report`, each in its own package `step1` to `step7`. `CompleteExample` is in the package `complete`, and `Shop.scala` holds the in-memory dependencies that every step shares.
+
+### What You've Learned
+
+In this tutorial, you learned:
+
+- Why a `Task` hides the errors a caller needs, and how every error then ends up as the same answer
+- How a sealed trait of domain errors lets the compiler check that every error is answered
+- What a failure and a defect are, and how `ZIO#orDie`, `ZIO#mapError` and `ZIO#refineOrDie` decide which is which at the boundary
+- How `ZIO#catchSome` and `ZIO#catchAll` recover where the caller can act
+- How `ZIO#timeoutFail` turns a slow call into a domain error, and how `ZIO#retry` with a `Schedule` retries only the errors worth retrying
+- How `ZIO#catchAllCause` and `ZIO.logErrorCause` answer and report a defect with its full `Cause`
+
+You now have a service whose type tells its callers what can go wrong, and an edge that answers every expected error and reports every unexpected one.
+
+### Where to Go Next
+
+- To see every error-handling operator, read the [error management](../../reference/error-management/index.md) reference, starting with [Types of Errors](../../reference/error-management/types/index.md)
+- To learn the structure of a `Cause`, read [`Cause`](../../reference/core/cause.md)
+- To build other retry policies, read [Retry and Repeat Policies with Schedule](./retry-and-repeat-policies-with-schedule.md)
+- To build the dependencies of a service as layers, read [Build an Application from Services and Layers](./build-an-app-with-services-and-layers.md)
+- To check error handling in tests, read [Test a ZIO Application](./test-a-zio-application.md)
 
 ---
 
@@ -65579,6 +68002,62 @@ object DistageExample extends zio.App {
 
 ---
 
+## logging4s
+
+[logging4s](https://oss.sendline.now/logging4s/) is a structured logging library for Scala 3 built around one type class, `Loggable`. It has a ZIO module, `logging4s-zio`.
+
+### Introduction
+
+A `Loggable[A]` says once how a type renders, and every log call that takes a value of that type gets a structured JSON field and a readable message from it. The backend (Logback, Log4j2, SLF4J or a standalone console), the runtime and the JSON library are separate modules, each wired in through a `given` import.
+
+Key features of logging4s:
+- **Values, Not Strings** — `derives Loggable` builds the JSON field and the plain rendering from a case class, with no JSON library involved.
+- **ZIO Integration** — Logs in `Task` or `UIO`, with plain renderings from `zio.prelude.Debug` and JSON from `zio-json` if you want it.
+- **Fiber-Local Context** — `ZioLoggingContext.scoped` attaches values, such as a request id, to everything logged while an effect runs, through a `FiberRef`.
+- **Safe by Default** — A value that fails to render never costs you the record, and control characters in values cannot forge a log line.
+
+### Installation
+
+In order to use this library, we need to add the following lines to our `build.sbt` file:
+
+```scala
+libraryDependencies ++= Seq(
+  "now.sendline" %% "logging4s-zio"     % "7.0.3",
+  "now.sendline" %% "logging4s-logback" % "7.0.3"
+)
+```
+
+### Example
+
+In the following example, we log a user inside a scope that carries a request id. With the Logback backend, both are written as JSON fields of the record:
+
+```scala
+import zio.*
+
+import logging4s.core.{Loggable, Logging}
+import logging4s.core.syntax.all.*
+import logging4s.zio.ZioLoggingContext
+
+import logging4s.zio.ZioInstances.given
+import logging4s.logback.LogbackInstances.given
+
+final case class User(id: Int, name: String) derives Loggable
+
+object Main extends ZIOAppDefault:
+  def run =
+    for
+      base <- Logging.create[Task]("Main")
+      log   = Logging.contextual(base)
+      _    <- ZioLoggingContext.scoped("req-1".asLogValue("request_id")) {
+                log.info("user created", User(1, "John"))
+              }
+    yield ()
+```
+
+For the full documentation, see the [logging4s documentation](https://oss.sendline.now/logging4s/).
+
+---
+
 ## LogStage
 
 [LogStage](https://izumi.7mind.io/logstage/) is a zero-cost structural logging framework for Scala & Scala.js.
@@ -65658,6 +68137,80 @@ I 2021-07-26T21:27:35.270 (LogStageExample.scala:12)  <.L.m.8.10.11 [16:zio-defa
 
 ---
 
+## metrics4s
+
+[metrics4s](https://oss.sendline.now/metrics4s/) is a typed metrics library for Scala 3 on the native Prometheus Java client. It has a ZIO module, `metrics4s-zio`, with metrics of the ZIO runtime itself.
+
+### Introduction
+
+Metrics are defined once as values, registered against a backend, and recorded through typed handles. The runtime and the backend are separate modules, each wired in through a `given` import.
+
+Key features of metrics4s:
+- **Compile-Time Checks** — Prometheus naming rules are checked by the compiler, the unit is part of the type, and labels come from enums or named tuples.
+- **Every Series From the First Scrape** — Labelled metrics are created at zero for every known label value, so dashboards and alerts see them before the first event.
+- **ZIO Runtime Metrics** — `ZioRuntimeMetrics.scoped` exports executor metrics and fiber counts, collected through a `Supervisor`.
+- **Dashboards From Definitions** — `metrics4s-grafana` builds Grafana dashboards and documentation tables from the same definitions.
+- **Testkit** — `metrics4s-testkit` gives each test its own registry, typed reads of the recorded values and a check that every metric is on a dashboard.
+
+### Installation
+
+In order to use this library, we need to add the following lines to our `build.sbt` file:
+
+```scala
+libraryDependencies ++= Seq(
+  "now.sendline" %% "metrics4s-zio"        % "1.1.0",
+  "now.sendline" %% "metrics4s-prometheus" % "1.1.0"
+)
+```
+
+### Example
+
+In the following example, we define a counter labelled by an enum and a histogram, serve them on `http://localhost:9090/metrics` together with JVM and ZIO runtime metrics, and record one item:
+
+```scala
+import zio.*
+import io.prometheus.metrics.model.registry.PrometheusRegistry
+
+import metrics4s.*
+import metrics4s.prometheus.{PrometheusExporter, PrometheusMetrics}
+import metrics4s.runtime.zio.ZioRuntimeMetrics
+
+import metrics4s.runtime.zio.ZioInstances.given
+import metrics4s.runtime.zio.syntax.given
+
+enum Outcome derives LabelValue:
+  case Ok, Skipped, Error
+
+object Outcome:
+  given Labels[Outcome] = Labels.single("outcome")
+
+object ProcessorMetrics:
+  val processed   = Counter("processor_items", "Processed items by outcome").labelled[Outcome]
+  val processTime = Histogram.seconds("processor_process_seconds", "Processing of one item", Buckets.Normal)
+
+object Main extends ZIOAppDefault:
+  private val registry = PrometheusRegistry()
+
+  given Metrics[Task] = PrometheusMetrics[Task](registry)
+
+  def run =
+    for
+      _                        <- PrometheusExporter.allocated[Task](9090, registry).toScoped
+      _                        <- PrometheusMetrics.jvm[Task](registry)
+      _                        <- ZioRuntimeMetrics.scoped
+      (processed, processTime) <- Metrics[Task].registerAll((ProcessorMetrics.processed, ProcessorMetrics.processTime))
+      _                        <- processTime.timed(Console.printLine("first item"))
+      _                        <- processed.inc(Outcome.Ok)
+      _                        <- ZIO.never
+    yield ()
+```
+
+The first scrape already shows `processor_items_total` for all three outcomes, the last two at zero.
+
+For the full documentation, see the [metrics4s documentation](https://oss.sendline.now/metrics4s/).
+
+---
+
 ## Mongo4cats
 
 [Mongo4cats](https://github.com/Kirill5k/mongo4cats) is a Scala library that provides a functional and idiomatic interface for working with MongoDB. It is built on top of the official MongoDB Java driver and has a dedicated ZIO 2 module.
@@ -65715,6 +68268,71 @@ object Zio extends ZIOAppDefault {
 ```
 
 For the full documentation, see the [Mongo4cats microsite](https://kirill5k.github.io/mongo4cats/docs/).
+
+---
+
+## mongo4s
+
+[mongo4s](https://oss.sendline.now/mongo4s/) is an effect-agnostic MongoDB client and repository layer for Scala 3. It is built on top of the official MongoDB Java driver and has a ZIO module, `mongo4s-zio`.
+
+### Introduction
+
+The runtime and the BSON codec are separate modules, each wired in through a `given` import, so the same code runs on ZIO, cats-effect, Kyo or rapid. On ZIO, effects are `Task` and streams are `ZStream`.
+
+Key features of mongo4s:
+- **Typed Queries** — Fields, filters, updates, projections and aggregation pipelines are checked against the model at compile time.
+- **AST-Free Codecs** — `derives WireCodec` encodes a case class straight to BSON, with no intermediate tree and no third-party codec library. Bridges for `zio-bson`, medeia and calypso are available as well.
+- **Repositories** — `BaseMongoRepository` gives CRUD operations for a model with a primary key, plus counters and leases.
+- **Change Streams, Sessions and Transactions** — Change streams arrive as a `ZStream`, and `withTransaction` closes its session on every path.
+- **Testing Without a Server** — `FakeMongoCollection` runs the same queries in memory for unit tests.
+
+### Installation
+
+In order to use this library, we need to add the following lines to our `build.sbt` file:
+
+```scala
+libraryDependencies ++= Seq(
+  "now.sendline" %% "mongo4s-zio"          % "6.3.0",
+  "now.sendline" %% "mongo4s-repositories" % "6.3.0"
+)
+```
+
+### Example
+
+In the following example, we open a client, insert a user and read it back by its key and by a filter:
+
+```scala
+import zio.*
+
+import mongo4s.{Field, PrimaryKey}
+import mongo4s.bson.direct.WireCodec
+import mongo4s.repositories.BaseMongoRepository
+import mongo4s.zio.MongoClientResource
+
+import mongo4s.zio.ZioInstances.given
+
+final case class User(id: String, name: String, age: Int) derives WireCodec
+
+object User:
+  given PrimaryKey[User, String] = PrimaryKey.single("id")(_.id)
+
+object Main extends ZIOAppDefault:
+  def run =
+    ZIO.scoped {
+      for
+        client     <- MongoClientResource.fromConnectionString("mongodb://localhost:27017")
+        db         <- client.getDatabase("myapp")
+        collection <- db.getDirectCollection[User]("users")
+        users       = BaseMongoRepository(collection)
+        _          <- users.insertOne(User("1", "Alice", 30))
+        alice      <- users.findOne("1")
+        adults     <- users.findByFilter(Field.of[User, Int](_.age).gte(18))
+        _          <- Console.printLine(s"$alice, ${adults.size} adults")
+      yield ()
+    }
+```
+
+For the full documentation, see the [mongo4s documentation](https://oss.sendline.now/mongo4s/).
 
 ---
 
@@ -65846,6 +68464,65 @@ val failed = """{"name": "", "age": 30}""".fromJson[Person]
 The import has to be in the same file as `Person`, not in the file of `NonEmptyString`. The generated codec is only available in the file that imports it.
 
 The other ZIO integrations are for ZIO Quill, ZIO Config, ZIO Schema, and `DeriveGen` of ZIO Test. See the [Neotype README](https://github.com/kitlangton/neotype) for the complete list of integrations.
+
+---
+
+## oauth4s
+
+[oauth4s](https://oss.sendline.now/oauth4s/) is an OAuth 2.0 and OpenID Connect client for Scala 3. It has a ZIO module, `oauth4s-zio`.
+
+### Introduction
+
+The runtime, the JSON library and the HTTP client are separate modules, each wired in through a `given` import. On ZIO, every call returns a `Task`.
+
+Key features of oauth4s:
+- **Every Common Grant** — Authorization code with PKCE by default, client credentials, refresh, the device flow, token exchange, revocation and introspection.
+- **OpenID Connect** — Discovery, and ID token verification against the issuer's keys and the nonce of the flow.
+- **Eight Providers** — Google, Microsoft, Apple, Facebook, Instagram, Strava, VK ID and X, each returning the tokens and a common `UserProfile`.
+- **Your Choice of HTTP Client** — `java.net.http` with no extra dependency, http4s, sttp, or a few lines of your own.
+- **Testkit** — `oauth4s-testkit` has an HTTP client that answers from a script and remembers what it was asked.
+
+### Installation
+
+In order to use this library, we need to add the following lines to our `build.sbt` file:
+
+```scala
+libraryDependencies ++= Seq(
+  "now.sendline" %% "oauth4s-zio"       % "1.0.1",
+  "now.sendline" %% "oauth4s-http-jdk"  % "1.0.1",
+  "now.sendline" %% "oauth4s-providers" % "1.0.1"
+)
+```
+
+### Example
+
+In the following example, we sign a user in with Google. `start` gives the URL to send the browser to, and `signedIn` finishes the flow when the browser comes back: it checks the state, exchanges the code with the PKCE verifier, verifies the ID token and reads the profile:
+
+```scala
+import zio.Task
+
+import oauth4s.*
+import oauth4s.http.HttpClient
+import oauth4s.http.jdk.JdkHttpClient
+import oauth4s.providers.{Google, Login}
+
+import oauth4s.runtime.zio.ZioInstances.given
+
+object SignIn:
+  given HttpClient[Task] = JdkHttpClient[Task]()
+
+  val google   = Google[Task](ClientId("…apps.googleusercontent.com"), ClientSecret("…"))
+  val redirect = RedirectUri("https://app.example.com/callback")
+
+  // 1. send the browser to flow.url and keep the flow next to the user's session
+  val start: Task[AuthorizationFlow] = google.authorize(redirect)
+
+  // 2. the provider sends the browser back
+  def signedIn(flow: AuthorizationFlow, requestUrl: String): Task[Login] =
+    google.login(flow, AuthorizationCallback.fromUrl(requestUrl))
+```
+
+For the full documentation, see the [oauth4s documentation](https://oss.sendline.now/oauth4s/).
 
 ---
 
@@ -162301,11 +164978,11 @@ We need an sbt build with a `project/build.properties` file that names a current
 To add the plugins, put these lines in `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")
 
-addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.14")
 
-addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.14")
 
 resolvers ++= Resolver.sonatypeOssRepos("public")
 ```
@@ -162410,7 +165087,9 @@ Job(
 
 Besides `ci.yml`, the `ciGenerateGithubWorkflow` task also generates two more workflow files: `auto-approve.yml` and `auto-merge.yml`. These workflows automatically approve, and squash-merge once CI is green, pull requests opened by dependency-update bots, such as [Scala Steward](https://github.com/scala-steward-org/scala-steward), [Dependabot](https://github.com/dependabot), and [Renovate](https://github.com/renovatebot/renovate).
 
-Both workflows trigger on `pull_request_target` and also support `workflow_dispatch`, which backfills the approval/auto-merge on every currently open PR from the configured bots—handy for recovering PRs that were opened before the workflow existed, or after a workflow bug is fixed.
+Both workflows trigger on `pull_request` and also support `workflow_dispatch`, which backfills the approval/auto-merge on every currently open PR from the configured bots—handy for recovering PRs that were opened before the workflow existed, or after a workflow bug is fixed.
+
+On `pull_request`, GitHub grants the requested write permissions only to PRs from branches of the repository itself, so the bots must push their branches there rather than to a fork. Dependabot PRs always get a read-only token.
 
 The set of trusted bots is controlled by the `ciDependencyUpdateBots` setting, which takes a `Seq[DependencyBot]`:
 
@@ -162478,7 +165157,7 @@ Code examples in Scaladoc comments are not compiled with the code, so they break
 Add the plugin to `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.14")
 ```
 
 It turns itself on in every module of the build.
@@ -162942,13 +165621,13 @@ Add the following lines to your `project/plugins.sbt` file:
 
 ```scala
 // Standard settings, compiler options and the fmt, lint and prepare commands
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")
 
 // Generates the GitHub Actions workflows from build.sbt
-addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.14")
 
 // Builds, previews and publishes the documentation website
-addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.14")
 ```
 
 Then you can enable them by using the following code in your `build.sbt` file:
@@ -162968,13 +165647,13 @@ Always try to keep the SBT version specified in the `project/build.properties` f
 To compile the code examples in Scaladoc comments (`sbt +scaladocCheck`), also add `zio-sbt-scaladoc` to `project/plugins.sbt`. It turns itself on in every module:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc"  % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc"  % "0.8.14")
 ```
 
 To embed source files into the documentation, also add `zio-sbt-source`, which is a regular library dependency and belongs in the `build.sbt` of the docs project:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.13"
+libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.14"
 ```
 
 ### Where to Go Next
@@ -162987,7 +165666,7 @@ Read [Getting Started](https://zio.dev/zio-sbt/getting-started) to set up a proj
 
 `ZioSbtCiPlugin` generates the GitHub Actions workflows of a project from its `build.sbt`, so continuous integration (CI) is configured in one place. The default workflow builds, tests, lints and publishes the project, and every part of it can be changed with sbt settings or replaced by custom jobs. The model of workflows, jobs and steps lives in [ZIO SBT GitHub Actions](./githubactions.md).
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.13")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.14")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
 
 The plugin declares `trigger = allRequirements`, so having it on the classpath is enough, and `enablePlugins(ZioSbtCiPlugin)` is not strictly required. Its settings are defined at `ThisBuild` level, so set them as `ThisBuild / ciSomething := ...`, or inside `inThisBuild(...)`.
 
@@ -163015,6 +165694,7 @@ The generated `ci.yml` contains these jobs:
 | Job | What it does |
 | --- | --- |
 | `build` | Compiles everything, publishes locally, and builds the website. With `ciCheckScaladocExamples`, also compiles the Scaladoc examples |
+| `build-website` | Only with `ciSeparateWebsiteBuildJob`: builds the website, and uploads the preview artifacts when `ciEnableDeployPreview` is on. Then `build` no longer does these |
 | `lint` | Checks the generated workflow is up to date, then runs `sbt lint` |
 | `test` | Runs the test suite across the target Java versions |
 | `update-readme` | Regenerates `README.md` from `docs/index.md` and opens a PR |
@@ -163051,6 +165731,7 @@ All settings are `ThisBuild`-scoped.
 | `ciSwapSizeGB` | `Int` | `0` | Adds a swap-space step to every job when greater than zero |
 | `ciBackgroundJobs` | `Seq[String]` | `Seq.empty` | Commands prefixed to each `run`, for daemons a job needs |
 | `ciCheckScaladocExamples` | `Boolean` | `false` | Adds a "Check Scaladoc examples" step to `build` that runs `sbt +scaladocCheck`. Needs the [ZIO SBT Scaladoc](./scaladoc.md) plugin |
+| `ciSeparateWebsiteBuildJob` | `Boolean` | `false` | Moves the website steps (the website build check and, with `ciEnableDeployPreview`, the artifact upload) out of `build` into a `build-website` job that runs beside it. `build` keeps the compile, artifact and Scaladoc steps, and `ci` waits for both. A pull request then waits for the slower of the two jobs instead of their sum |
 | `ciEnableDeployPreview` | `Boolean` | `false` | Adds website-artifact upload steps to `build` and generates `deploy-preview.yml`. Requires `NETLIFY_AUTH_TOKEN`/`NETLIFY_SITE_ID` secrets |
 | `ciDeployPreviewMode` | `DeployPreviewMode` | `DeployPreviewMode.Automatic` | Only used with `ciEnableDeployPreview`. `Automatic` deploys every successful pull-request CI run; `OnDemand` posts a "Deploy preview" checkbox comment and deploys only when it is ticked |
 | `ciEnableReleaseDrafter` | `Boolean` | `true` | Generates `release-drafter.yml` and scaffolds `.github/release-drafter.yml` (once). Overwrites a hand-written `release-drafter.yml` when on; when off, only deletes a copy it generated itself |
@@ -163059,6 +165740,7 @@ All settings are `ThisBuild`-scoped.
 | `ciReleaseDrafterAutolabeler` | `Seq[ReleaseDrafterAutolabelerRule]` | `Seq.empty` | Optional `autolabeler` rules for the scaffolded config |
 | `ciReleaseDrafterExcludeLabels` | `Seq[String]` | `Seq("skip-changelog")` | `exclude-labels` for the scaffolded config |
 | `ciReleaseDrafterBranch` | `Option[Branch]` | `None` | Branch `release-drafter.yml`'s `push` trigger runs on. Falls back to the first of `ciEnabledBranches`, then `"main"` |
+| `ciUpstreamRepository` | `Option[String]` | the GitHub `owner/name` of `scmInfo` | Repository the release, docs, README, release-drafter and Scala Steward jobs run in; elsewhere, such as in a fork, they are skipped. `None` runs them everywhere |
 | `ciEnableScalaSteward` | `Boolean` | `true` | Generates `scala-steward.yml` and scaffolds `.scala-steward.conf` (once, only if non-empty). Overwrites a hand-written `scala-steward.yml` when on; when off, only deletes a copy it generated itself |
 | `ciScalaStewardSchedule` | `String` | `"0 0 * * *"` | Cron schedule for `scala-steward.yml`'s `schedule` trigger |
 | `ciScalaStewardTimeoutMinutes` | `Int` | `45` | `timeout-minutes` for the scala-steward job |
@@ -163131,7 +165813,7 @@ The types that the settings above take, such as `Job`, `Step`, `Concurrency`, `D
 
 `ZioSbtEcosystemPlugin` provides the settings, tasks and commands that are common to every ZIO project. It is an auto plugin with `trigger = allRequirements`, so having it on the classpath enables it. It requires the sbt-header, sbt-scalafix, sbt-scalafmt and sbt-buildinfo plugins, which come with it.
 
-To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
+To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
 
 ### Settings
 
@@ -163343,7 +166025,7 @@ ZIO SBT Scaladoc is an sbt plugin that compiles the code examples in Scaladoc co
 Add the following line to your `project/plugins.sbt` file:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.14")
 ```
 
 The plugin turns itself on in every module of the build; nothing else is needed. To run the check in CI, also set `ciCheckScaladocExamples` from ZIO SBT CI (see [Check Scaladoc Examples in CI](../how-to-guides/check-scaladoc-examples-in-ci.md)).
@@ -163455,7 +166137,7 @@ ZIO SBT Source is a Scala 2.13 and Scala 3 cross-compiled library, not an sbt pl
 Add the following line to your `libraryDependencies` in the `build.sbt` of the docs project:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.13"
+libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.14"
 ```
 
 ### ExprEval
@@ -163559,7 +166241,7 @@ Both forms emit `showLineNumbers` in the code fence header.
 
 `WebsitePlugin` compiles the documentation in the `docs` directory with mdoc, scaffolds, builds and previews a Docusaurus website, publishes the docs to npm and generates the `README.md` of the project. `UnifiedScaladocPlugin` is a small companion that publishes one Scaladoc for several modules.
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.13")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.14")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
 
 ### Tasks
 
@@ -163616,9 +166298,9 @@ The plugin adds these variables to `mdocVariables`, so a documentation page can 
 
 | Variable           | Value                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------- |
-| `0.8.13`        | The latest release version, or the project version when there is no release                  |
-| `0.8.13` | The latest release version, or `NOT RELEASED YET`                                            |
-| `0.8.13` | The current project version                                                                 |
+| `0.8.14`        | The latest release version, or the project version when there is no release                  |
+| `0.8.14` | The latest release version, or `NOT RELEASED YET`                                            |
+| `0.8.14` | The current project version                                                                 |
 | `[![Production Ready](https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg)](https://github.com/zio/zio/wiki/Project-Stages) ![CI Badge](https://github.com/zio/zio-sbt/workflows/CI/badge.svg) [![Sonatype Releases](https://img.shields.io/maven-central/v/dev.zio/zio-sbt-website_2.12_1.0.svg?label=Sonatype%20Release)](https://central.sonatype.com/artifact/dev.zio/zio-sbt-website_2.12_1.0) [![Sonatype Snapshots](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fzio-sbt-website_2.12_1.0%2Fmaven-metadata.xml&label=Sonatype%20Snapshot)](https://central.sonatype.com/repository/maven-snapshots/dev/zio/zio-sbt-website_2.12_1.0/) [![javadoc](https://javadoc.io/badge2/dev.zio/zio-sbt-website_2.12_1.0/javadoc.svg)](https://javadoc.io/doc/dev.zio/zio-sbt-website_2.12_1.0) [![ZIO SBT](https://img.shields.io/github/stars/zio/zio-sbt?style=social)](https://github.com/zio/zio-sbt)` | The stage, CI, snapshot and GitHub star badges, plus the release and javadoc badges once a release exists |
 
 The plugin also passes `--markdown-extensions` for `md`, `html` and `mdx` to mdoc, so `docs/index.mdx` is processed like `docs/index.md`.
@@ -163670,7 +166352,7 @@ Let's start with the files sbt needs. In an empty directory, create `project/bui
 
 ```scala
 // Standard settings, compiler options and the fmt, lint and prepare commands
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")
 ```
 
 Next, create `build.sbt`. We set the ZIO version explicitly, so that upgrading the plugin never changes it:
@@ -163710,7 +166392,7 @@ Now we add the website plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Builds, previews and publishes the documentation website
-addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.14")
 ```
 
 In `build.sbt`, add a `docs` project that depends on the library:
@@ -163775,7 +166457,7 @@ Finally, we add the CI plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Generates the GitHub Actions workflows from build.sbt
-addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.14")
 ```
 
 Tell the workflow which Scala versions to test:

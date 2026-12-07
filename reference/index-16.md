@@ -156,7 +156,9 @@ Push-based streams are good at splitting streams because we have one element, an
 
 In ZIO when we merge streams, ZIO uses pull-based streams. They need minimal computation because we pull elements at the end of our data pipeline when needed. When the sink asks for one element, then that ripples all the way back through the very edges of the system. 
 
-A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded buffer; when the buffer is full the producer waits, which gives back-pressure without a separate protocol.
+A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded amount (`buffer` and `mapZIOPar` through a bounded queue, `merge` by at most one chunk per side); when that limit is reached the producer waits, which gives back-pressure without a separate protocol.
+
+Without a buffer the upstream runs only when the sink pulls; with `buffer(16)` it runs ahead on its own fiber until the queue is full.
 
 ### 8. Infinite Data using Finite Memory
 

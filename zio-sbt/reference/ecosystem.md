@@ -2,7 +2,7 @@
 
 > `ZioSbtEcosystemPlugin` provides the settings, tasks and commands that are common to every ZIO project. It is an auto plugin with `trigger = allRequirements`, so having it on the classpath enables it. It requires the sbt-header, sbt-scalafix, sbt-scalafmt and sbt-buildinfo plugins, which come with it.
 
-To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
+To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
 
 ## Settings
 

@@ -309,6 +309,8 @@ The output is:
 all 12 jobs finished: Stats(9,3)
 ```
 
+The picture shows the whole processor at once: the producers fill the bounded queue, the workers empty it and count each result in the `Ref`, and the worker that finishes the last job completes the `Promise` that the main fiber awaits.
+
 ## 6. Shutting Down Cleanly
 
 So far we stopped the workers with `Fiber.interruptAll` once everything was done. A real processor must also stop when it is interrupted halfway, for example when the user presses Ctrl-C. The question is what happens to the job a worker is running at that moment.

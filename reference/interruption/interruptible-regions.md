@@ -93,6 +93,8 @@ Wrapping a whole workflow in `ZIO#uninterruptible` is almost never what we want,
 
 The rule that makes this compose — and the one that is most often misread — is that **`restore` returns the region to the interruptibility status of the enclosing region, not unconditionally to interruptible**. If `ZIO.uninterruptibleMask` was invoked from an interruptible region, `restore` makes its argument interruptible. If it was invoked from a region that was already uninterruptible, `restore` leaves its argument uninterruptible.
 
+`restore` goes back to the status of the region the mask was called from, so the same masked effect behaves differently in each panel.
+
 Running the same masked effect from both kinds of enclosing region shows the difference:
 
 ```scala

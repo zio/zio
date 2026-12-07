@@ -21,6 +21,7 @@ The error management area is organized into the following topics, each covering 
 - **[Error Channel Operations](operations/index.md)** — mapping, filtering, refining, flipping, and otherwise transforming the error channel without necessarily recovering from it.
 - **[Best Practices](best-practices/index.md)** — modelling domain errors as sealed ADTs, keeping defects out of the typed channel, avoiding reflexive logging, and using union types (Scala 3) for lightweight error composition.
 - **[Examples](examples.md)** — an end-to-end example that separates expected errors from defects in a small console application.
+- **[Handle Errors in a Real Service](../../guides/tutorials/handle-errors-in-a-zio-service.md)** — a step-by-step tutorial that applies these topics to a small order service.
 
 ## How They Work Together
 

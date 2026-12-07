@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="468" viewBox="0 0 768 468" role="img" aria-labelledby="title desc">
+<title id="title">Moving errors between failures and defects</title>
+<desc id="desc">ZIO.fail(e), or an exception thrown inside ZIO.attempt, gives a typed failure: Cause.Fail, shown in the error type E. ZIO.die(t), or an exception thrown inside ZIO.succeed, gives a defect: Cause.Die, not in the type. refineOrDie, refineToOrDie and refineOrDieWith turn the failures that the partial function does not match into defects; matched failures stay failures. unrefine, unrefineTo and unrefineWith turn the first defect that the partial function matches into the failure. orDie and orDieWith turn every failure into a defect; resurrect turns any defect into a failure. unrefine, unrefineTo and unrefineWith fail with the first matching defect and drop the rest of the cause. With no matching defect, unrefineWith maps each failure with f and keeps the defects.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.06"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#111827">
+<rect x="40.5" y="16.5" width="303" height="63" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="192" y="43" text-anchor="middle" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">ZIO.fail(e)</tspan></text>
+<text x="192" y="63" text-anchor="middle" font-size="13" fill="#4b5563">or a throw inside <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ZIO.attempt</tspan></text>
+<rect x="424.5" y="16.5" width="303" height="63" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="576" y="43" text-anchor="middle" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">ZIO.die(t)</tspan></text>
+<text x="576" y="63" text-anchor="middle" font-size="13" fill="#4b5563">or a throw inside <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ZIO.succeed</tspan></text>
+<path d="M192 80 V118" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M192 127 L187.5 118 L196.5 118 Z" fill="#9ca3af"/>
+<path d="M576 80 V118" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M576 127 L571.5 118 L580.5 118 Z" fill="#9ca3af"/>
+<rect x="40.5" y="128.5" width="303" height="87" rx="12" fill="#2563eb" fill-opacity="0.08" stroke="#2563eb" stroke-opacity="0.4" stroke-width="1"/>
+<text x="192" y="167" text-anchor="middle" font-weight="500">typed failure</text>
+<text x="192" y="187" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">Cause.Fail</tspan>, shown in <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">E</tspan></text>
+<rect x="424.5" y="128.5" width="303" height="87" rx="12" fill="#dc2626" fill-opacity="0.08" stroke="#dc2626" stroke-opacity="0.4" stroke-width="1"/>
+<text x="576" y="167" text-anchor="middle" font-weight="500">defect</text>
+<text x="576" y="187" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">Cause.Die</tspan>, not in the type</text>
+<path d="M232 216 V256 H536 V226" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M536 217 L531.5 226 L540.5 226 Z" fill="#dc2626"/>
+<text x="384" y="276" text-anchor="middle" font-size="13" fill="#b91c1c"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">refineOrDie</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">refineToOrDie</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">refineOrDieWith</tspan></text>
+<text x="384" y="294" text-anchor="middle" font-size="13" fill="#b91c1c">failures the partial function does not match</text>
+<path d="M616 216 V320 H152 V226" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M152 217 L147.5 226 L156.5 226 Z" fill="#2563eb"/>
+<text x="384" y="340" text-anchor="middle" font-size="13" fill="#1d4ed8"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefine</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefineTo</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefineWith</tspan></text>
+<text x="384" y="358" text-anchor="middle" font-size="13" fill="#1d4ed8">the first defect the partial function matches</text>
+<g font-size="13" fill="#4b5563">
+<text x="24" y="400"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">orDie</tspan> and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">orDieWith</tspan> turn every failure into a defect; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">resurrect</tspan> turns any defect into a failure.</text>
+<text x="24" y="422"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefine</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefineTo</tspan> and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefineWith</tspan> fail with the first matching defect and drop the rest of the cause.</text>
+<text x="24" y="444">With no matching defect, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">unrefineWith</tspan> maps each failure with <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">f</tspan> and keeps the defects.</text>
+</g>
+</g>
+</svg>

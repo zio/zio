@@ -164,6 +164,8 @@ The mechanism behind the compositional part is obvious. The `STM` has its own wo
 
 Everything done within a transaction to other transactions looks like it happens at once or not at all. So no matter how many pieces of memory it touches during the transaction. From the other transaction perspective, all of these changes happen at once.
 
+A transaction has two ways to run again: after a conflict it runs again at once, while after `STM.retry` it waits until another transaction uses one of its `TRef`s.
+
 ## STM Data Types
 
 Like the `ZIO` data type, the `ZSTM` has some type aliases as follows:

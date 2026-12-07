@@ -7,7 +7,7 @@
 Add the plugin to `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.14")
 ```
 
 It turns itself on in every module of the build.

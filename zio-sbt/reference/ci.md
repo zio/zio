@@ -2,7 +2,7 @@
 
 > `ZioSbtCiPlugin` generates the GitHub Actions workflows of a project from its `build.sbt`, so continuous integration (CI) is configured in one place. The default workflow builds, tests, lints and publishes the project, and every part of it can be changed with sbt settings or replaced by custom jobs. The model of workflows, jobs and steps lives in [ZIO SBT GitHub Actions](./githubactions.md).
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.13")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.14")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
 
 The plugin declares `trigger = allRequirements`, so having it on the classpath is enough, and `enablePlugins(ZioSbtCiPlugin)` is not strictly required. Its settings are defined at `ThisBuild` level, so set them as `ThisBuild / ciSomething := ...`, or inside `inThisBuild(...)`.
 
@@ -30,6 +30,7 @@ The generated `ci.yml` contains these jobs:
 | Job | What it does |
 | --- | --- |
 | `build` | Compiles everything, publishes locally, and builds the website. With `ciCheckScaladocExamples`, also compiles the Scaladoc examples |
+| `build-website` | Only with `ciSeparateWebsiteBuildJob`: builds the website, and uploads the preview artifacts when `ciEnableDeployPreview` is on. Then `build` no longer does these |
 | `lint` | Checks the generated workflow is up to date, then runs `sbt lint` |
 | `test` | Runs the test suite across the target Java versions |
 | `update-readme` | Regenerates `README.md` from `docs/index.md` and opens a PR |
@@ -66,6 +67,7 @@ All settings are `ThisBuild`-scoped.
 | `ciSwapSizeGB` | `Int` | `0` | Adds a swap-space step to every job when greater than zero |
 | `ciBackgroundJobs` | `Seq[String]` | `Seq.empty` | Commands prefixed to each `run`, for daemons a job needs |
 | `ciCheckScaladocExamples` | `Boolean` | `false` | Adds a "Check Scaladoc examples" step to `build` that runs `sbt +scaladocCheck`. Needs the [ZIO SBT Scaladoc](./scaladoc.md) plugin |
+| `ciSeparateWebsiteBuildJob` | `Boolean` | `false` | Moves the website steps (the website build check and, with `ciEnableDeployPreview`, the artifact upload) out of `build` into a `build-website` job that runs beside it. `build` keeps the compile, artifact and Scaladoc steps, and `ci` waits for both. A pull request then waits for the slower of the two jobs instead of their sum |
 | `ciEnableDeployPreview` | `Boolean` | `false` | Adds website-artifact upload steps to `build` and generates `deploy-preview.yml`. Requires `NETLIFY_AUTH_TOKEN`/`NETLIFY_SITE_ID` secrets |
 | `ciDeployPreviewMode` | `DeployPreviewMode` | `DeployPreviewMode.Automatic` | Only used with `ciEnableDeployPreview`. `Automatic` deploys every successful pull-request CI run; `OnDemand` posts a "Deploy preview" checkbox comment and deploys only when it is ticked |
 | `ciEnableReleaseDrafter` | `Boolean` | `true` | Generates `release-drafter.yml` and scaffolds `.github/release-drafter.yml` (once). Overwrites a hand-written `release-drafter.yml` when on; when off, only deletes a copy it generated itself |
@@ -74,6 +76,7 @@ All settings are `ThisBuild`-scoped.
 | `ciReleaseDrafterAutolabeler` | `Seq[ReleaseDrafterAutolabelerRule]` | `Seq.empty` | Optional `autolabeler` rules for the scaffolded config |
 | `ciReleaseDrafterExcludeLabels` | `Seq[String]` | `Seq("skip-changelog")` | `exclude-labels` for the scaffolded config |
 | `ciReleaseDrafterBranch` | `Option[Branch]` | `None` | Branch `release-drafter.yml`'s `push` trigger runs on. Falls back to the first of `ciEnabledBranches`, then `"main"` |
+| `ciUpstreamRepository` | `Option[String]` | the GitHub `owner/name` of `scmInfo` | Repository the release, docs, README, release-drafter and Scala Steward jobs run in; elsewhere, such as in a fork, they are skipped. `None` runs them everywhere |
 | `ciEnableScalaSteward` | `Boolean` | `true` | Generates `scala-steward.yml` and scaffolds `.scala-steward.conf` (once, only if non-empty). Overwrites a hand-written `scala-steward.yml` when on; when off, only deletes a copy it generated itself |
 | `ciScalaStewardSchedule` | `String` | `"0 0 * * *"` | Cron schedule for `scala-steward.yml`'s `schedule` trigger |
 | `ciScalaStewardTimeoutMinutes` | `Int` | `45` | `timeout-minutes` for the scala-steward job |

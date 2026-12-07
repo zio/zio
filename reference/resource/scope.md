@@ -105,7 +105,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$19901/0x00007b966affdc80@5dde1318
+//     f = zio.ZIO$$$Lambda$20042/0x00007dc64b1f57d8@10cc438e
 //   ),
 //   successK = <function1>
 // )

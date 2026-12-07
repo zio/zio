@@ -31,15 +31,18 @@
 14. [How to Process a Large File with ZIO Streams?](tutorials/process-a-large-file-with-zio-streams.md)
 15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
 16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
-17. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
-18. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
-19. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
-20. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
+17. [How to Handle Errors in a Real Service?](tutorials/handle-errors-in-a-zio-service.md)
+18. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
+19. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
+20. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
+21. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
 
 ## How-to Guides
 
 1. [Run Many Effects in Parallel with a Concurrency Limit](how-to/run-effects-in-parallel-with-a-limit.md)
 2. [Run a Background Job for the Lifetime of the Application](how-to/run-a-background-job.md)
+3. [Limit the Rate of Calls to an External Service](how-to/rate-limit-calls.md)
+4. [Batch and Debounce Stream Events](how-to/batch-and-debounce-stream-events.md)
 
 ## Integration Guides
 

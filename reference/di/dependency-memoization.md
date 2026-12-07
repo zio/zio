@@ -2,11 +2,13 @@
 
 > Layer memoization allows a layer to be created once and used multiple times in the dependency graph. So if we use the same layer value twice, e.g. `(a >>> b) ++ (a >>> c)`, then the `a` layer will be allocated only once.
 
+The diagram compares the four cases below by how many times the layer `a` is built. Sharing happens inside one build, and every `provide` call is one build.
+
 ## Layers are Memoized by Default When Providing Globally
 
 One important feature of a ZIO application is that layers are shared by default, meaning that if the same layer is used twice, and if we provide the layer [globally](overriding-dependency-graph.md#global-environment) the layer will only be allocated a single time. For every layer in our dependency graph, there is only one instance of it that is shared between all the layers that depend on it.
 
-Sharing is by layer value: every place that uses the same `val` gets one instance within one `provide` call. A layer defined with `def`, or created twice (for example, two separate `ZLayer.succeed(...)` calls), is a different value each time and is built once for each.
+Sharing is by layer value: every place that uses the same `val` gets one instance within one `provide` or `provideLayer` call. A layer defined with `def`, or created twice (for example, two separate `ZLayer.succeed(...)` calls), is a different value each time and is built once for each.
 
 For example, assume we have the three `A`, `B`, and `C` services. The implementation of both `B` and `C` are dependent on the `A` service:
 
@@ -88,9 +90,9 @@ object MainApp extends ZIOAppDefault {
 
 ## Layers Are Not Memoized When Providing Locally
 
-If we don't provide a layer globally but instead provide them [locally](overriding-dependency-graph.md#local-environment), that layer doesn't support memoization by default.
+Every `provide` call is a separate build, so two separate calls do not share a layer, even if both provide it [locally](overriding-dependency-graph.md#local-environment). Inside one call the layer is still shared.
 
-In the following example, we provided the `A` layer two times locally and the ZIO doesn't memoize the construction of the `A` layer. So, it will be initialized two times:
+In the following example, we provide the `A` layer in two separate calls, so ZIO builds it twice:
 
 ```scala
 import zio._

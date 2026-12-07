@@ -58,9 +58,9 @@ def transferMoneyNoMatterWhat(from: TRef[Long], to: TRef[Long], amount: Long): S
 
 `STM.retry` will abort and retry the entire transaction until it succeeds (instead of failing like the previous example).
 
-Note that the transaction will only be retried when one of the underlying transactional data structures have been changed.
+Note that the transaction runs again only after another transaction has used one of its `TRef`s; if what it reads has not changed, it calls `STM.retry` again and goes back to waiting.
 
-There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal < amount)`.
+There are many other variants of the `STM.retry` combinator like `STM.check` so rather than writing `if (senderBal < amount) STM.retry else STM.unit`, you can replace it with `STM.check(senderBal >= amount)`: `STM.check` lets the transaction go on when its condition is `true`, and retries it otherwise.
 
 ## Composing alternatives
 

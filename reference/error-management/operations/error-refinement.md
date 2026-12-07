@@ -6,8 +6,14 @@ ZIO has some operators useful for converting defects into failures. So we can ta
 
 Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior, but only change the error model. That is to say, if an effect fails or die, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still fail or die; and if an effect succeeds, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still succeed; only the manner in which it signals the error will be altered by these two methods:
 
-1. The `ZIO#refine*` pinches off a piece of _failure_ of type `E`, and converts it into a _defect_.
-2. The `ZIO#unrefine*` pinches off a piece of a _defect_, and converts it into a _failure_ of type `E`.
+1. The `ZIO#refine*` keeps the _failures_ its partial function matches, and converts the rest into _defects_.
+2. The `ZIO#unrefine*` converts the first _defect_ its partial function matches into a typed _failure_.
+
+`refine*` turns the failures its partial function does not match into defects, and `unrefine*` turns the first defect it matches back into a failure.
+
+Here is what each one does to a cause that holds more than one error:
+
+`refineOrDie` keeps the failures it matches and turns the rest into defects; `unrefine` keeps only the first defect it matches, as a failure.
 
 ## Refining
 
@@ -172,7 +178,7 @@ val unrefined: ZIO[Any, Throwable, String] =
 
 ### `ZIO#unrefineWith`
 
-This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If it doesn't find any defect, it will apply the `f` which is a function from `E` to `E1`, and map all typed errors using this function:
+This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If no defect matches the partial function, it keeps the defects and applies `f`, a function from `E` to `E1`, to every typed error:
 
 ```scala
 trait ZIO[-R, +E, +A] {

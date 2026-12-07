@@ -10,7 +10,7 @@ Let's start with the files sbt needs. In an empty directory, create `project/bui
 
 ```scala
 // Standard settings, compiler options and the fmt, lint and prepare commands
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")
 ```
 
 Next, create `build.sbt`. We set the ZIO version explicitly, so that upgrading the plugin never changes it:
@@ -50,7 +50,7 @@ Now we add the website plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Builds, previews and publishes the documentation website
-addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.14")
 ```
 
 In `build.sbt`, add a `docs` project that depends on the library:
@@ -115,7 +115,7 @@ Finally, we add the CI plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Generates the GitHub Actions workflows from build.sbt
-addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.13")
+addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.14")
 ```
 
 Tell the workflow which Scala versions to test:
