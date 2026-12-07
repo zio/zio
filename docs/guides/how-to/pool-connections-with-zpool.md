@@ -53,8 +53,6 @@ libraryDependencies += "dev.zio" %% "zio" % "@VERSION@"
 
 We assume you know how `ZIO.acquireRelease` ties a resource to a `Scope`. The [Scope](../../reference/resource/scope.md) reference covers it.
 
-So that every program runs without a database, the examples use a fake connection. Opening one prints `open connection <id>`, and closing it prints `close connection <id>`:
-
 ```scala mdoc:invisible
 import zio._
 
@@ -71,6 +69,8 @@ object Timeline {
   val layer: ULayer[Timeline] = ZLayer(make)
 }
 ```
+
+So that every program runs without a database, the examples use a fake connection. Opening one prints `open connection <id>`, and closing it prints `close connection <id>`:
 
 ```scala mdoc:silent
 import zio._
@@ -137,7 +137,7 @@ def handle(pool: ZPool[Nothing, Connection], timeline: Timeline, request: Int): 
   }
 ```
 
-When every connection is lent out, `get` waits until one comes back. So a pool of 3 connections also lets at most 3 requests talk to the database at the same moment. The program below sends 6 requests at once to a pool of 3, and each request holds its connection for 100 milliseconds:
+When every connection is lent out, `ZPool#get` waits until one comes back. So a pool of 3 connections also lets at most 3 requests talk to the database at the same moment. The program below sends 6 requests at once to a pool of 3, and each request holds its connection for 100 milliseconds:
 
 <details>
 <summary>BorrowExample.scala</summary>
@@ -169,9 +169,9 @@ Three requests start at 75 ms. The other three wait for a free connection and st
 
 ## Make Sure Every Connection Comes Back
 
-The connection goes back when the scope around `get` closes, however the request ends: with a result, with an error, or by interruption. The scope matters, though. A `get` without a `ZIO.scoped` of its own borrows the connection for the enclosing scope, which may live much longer than the request.
+The connection goes back when the scope around `ZPool#get` closes, however the request ends: with a result, with an error, or by interruption. The scope matters, though. A `ZPool#get` without a `ZIO.scoped` of its own borrows the connection for the enclosing scope, which may live much longer than the request.
 
-The program below uses a pool of one connection. Request 1 fails, request 2 is interrupted by a timeout, and request 3 calls `get` without its own scope. Request 4 then waits 300 milliseconds for a connection:
+The program below uses a pool of one connection. Request 1 fails, request 2 is interrupted by a timeout, and request 3 calls `ZPool#get` without its own scope. Request 4 then waits 300 milliseconds for a connection:
 
 <details>
 <summary>ReturnExample.scala</summary>
@@ -195,10 +195,10 @@ Output:
   493 ms  pool closed
 ```
 
-Request 2 got connection 1 after request 1 failed, and request 3 got it after request 2 was interrupted, so both returned it. Request 3 kept it, because its `get` ran in the scope of the whole program: request 4 timed out without getting a connection. Connection 1 came back only when the program's scope closed, just before the pool closed it.
+Request 2 got connection 1 after request 1 failed, and request 3 got it after request 2 was interrupted, so both returned it. Request 3 kept it, because its `ZPool#get` ran in the scope of the whole program: request 4 timed out without getting a connection. Connection 1 came back only when the program's scope closed, just before the pool closed it.
 
 :::warning
-Wrap each `pool.get` in its own `ZIO.scoped`, as small as the work that needs the connection. A `get` that borrows for a long-lived scope, such as the scope of a layer or of the whole application, keeps the connection out of the pool for that long.
+Wrap each `pool.get` in its own `ZIO.scoped`, as small as the work that needs the connection. A `ZPool#get` that borrows for a long-lived scope, such as the scope of a layer or of the whole application, keeps the connection out of the pool for that long.
 :::
 
 ## Replace a Broken Connection
@@ -247,7 +247,7 @@ Output:
    97 ms  close connection 2
 ```
 
-`invalidate` only marks the connection. The pool closed connection 1 when the failed request's scope closed and the connection came back, and it opened connection 3 right away to keep 2 connections. The retry of request 1 borrowed connection 2, the free one at that moment, and connection 1 never served another request.
+`ZPool#invalidate` only marks the connection. The pool closed connection 1 when the failed request's scope closed and the connection came back, and it opened connection 3 right away to keep 2 connections. The retry of request 1 borrowed connection 2, the free one at that moment, and connection 1 never served another request.
 
 :::tip
 Invalidate only on errors that mean the connection itself is broken, such as a closed socket. A query that fails because of bad input or a missing row leaves the connection healthy, and replacing it would only cost a new connection.
@@ -310,7 +310,7 @@ Here is what happened:
 - About 0.66 seconds after the traffic ended, the pool closed 2 idle connections and went back to its minimum of 2. It closed connections 1 and 4, not the two it opened last.
 - The last 2 connections stayed open until the pool's scope closed.
 
-The time to live is measured for the whole pool, not for each connection: it counts from the last time a connection was opened or returned. The pool checks it once every `timeToLive`, so the extra connections close between one and two `timeToLive` after the last return. Choose a time to live longer than the usual gap between requests, or the pool closes connections that the next burst opens again.
+The time to live is measured for the whole pool, not for each connection: it counts from the last time a connection is opened or returned. The pool checks it once every `timeToLive`, so the extra connections close between one and two `timeToLive` after the last return. Choose a time to live longer than the usual gap between requests, or the pool closes connections that the next burst opens again.
 
 ## Share the Pool as a Layer
 
