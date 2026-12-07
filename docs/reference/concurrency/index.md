@@ -12,6 +12,8 @@ keywords:
   - "Fibers"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ## Overview
 
 Most of the time in concurrent programming we have a single state that we need to read and update concurrently. When we have multiple fibers reading or writing to the same memory location we encounter race conditions. The main goal in every concurrent program is to have a consistent view of states among all threads.
@@ -90,6 +92,16 @@ We cannot do transactional changes across two or more of such concurrency primit
 ## Concurrency Primitives
 
 Let's take a quick look at ZIO concurrency primitives, what they are and why they exist.
+
+<ThemedImage
+  alt="Start with the question: what do the fibers need to do? To share one value, use Ref, or Ref.Synchronized if the update runs an effect. To wait for one event, use Promise. To limit how many fibers run at once, use Semaphore. To send each message to one consumer, use Queue. To send every message to all consumers, use Hub. To change several values in one atomic step, use STM (TRef, TQueue, and so on). To keep a value private to each fiber, use FiberRef. To wait for N events, use CountdownLatch from zio-concurrent."
+  sources={{
+    light: '/img/concurrency-primitives-light.svg',
+    dark: '/img/concurrency-primitives-dark.svg',
+  }}
+/>
+
+The diagram starts from what the fibers need to do and names the primitive that fits; the sections below describe each one.
 
 ### Basic Operations
 
