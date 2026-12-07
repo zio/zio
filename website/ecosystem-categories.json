@@ -27,6 +27,7 @@
       ],
       "community": [
         "caliban",
+        "oauth4s",
         "tapir",
         "zio-grpc",
         "zio-http-mcp"
@@ -45,6 +46,7 @@
       "community": [
         "decrel",
         "mongo4cats",
+        "mongo4s",
         "tranzactio",
         "zio-elasticsearch",
         "zio-lmdb",
@@ -89,7 +91,9 @@
         "zio-telemetry"
       ],
       "community": [
+        "logging4s",
         "logstage",
+        "metrics4s",
         "tofu-zio2-logging"
       ]
     },

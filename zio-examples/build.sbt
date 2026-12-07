@@ -30,6 +30,8 @@ lazy val backgroundJob = RootProject(file("background-job"))
 
 lazy val rateLimit = RootProject(file("rate-limit"))
 
+lazy val batchDebounce = RootProject(file("batch-debounce"))
+
 lazy val handleErrors = RootProject(file("handle-errors"))
 
 lazy val root = project
@@ -42,6 +44,7 @@ lazy val root = project
     parallelWithALimit,
     backgroundJob,
     rateLimit,
+    batchDebounce,
     differCompositionalUpdates,
     scalaNative,
     migrateCatsEffect,
