@@ -102,7 +102,7 @@ def run[E, A](effect: IO[E, A]): Either[E, A] =
 
 ### Running a Workflow After the Commit
 
-A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once the transaction has committed, which suits side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered. When the transaction retries, its body runs again from the start, and only the workflows registered by the final run are kept:
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs after the transaction ends, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered:
 
 ```scala mdoc
 run(for {
@@ -112,6 +112,25 @@ run(for {
   events <- log.get
   left   <- stock.get.commit
 } yield (events, left))
+```
+
+Whether the registered workflows run depends on how the transaction ran, not only on whether it committed:
+
+- When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
+- When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
+- A workflow registered in a part of the transaction that failed and was then recovered, with `ZSTM#orElse` or `ZSTM#catchAll`, still runs, although the writes of that part are thrown away
+
+To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
+
+```scala mdoc
+run(for {
+  log    <- Ref.make(List.empty[String])
+  ready  <- TRef.make(false).commit
+  waiter <- (ready.get.flatMap(STM.check(_)).commit *> log.update("ready" :: _)).fork
+  _      <- ready.set(true).commit
+  _      <- waiter.join
+  events <- log.get
+} yield events)
 ```
 
 ### Conditional Transactions
