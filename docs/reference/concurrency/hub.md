@@ -11,6 +11,8 @@ keywords:
   - "ZStream Integration"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `Hub` is an asynchronous message hub. Publishers can publish messages to the hub and subscribers can subscribe to receive messages from the hub.
 
 Unlike a `Queue`, where each value offered to the [Queue](queue.md) can be taken by _one_ taker, each value published to a hub can be received by _all_ subscribers. Whereas a `Queue` represents the optimal solution to the problem of how to _distribute_ values, a `Hub` represents the optimal solution to the problem of how to _broadcast_ them.
@@ -68,6 +70,8 @@ For maximum efficiency you should create hubs with capacities that are powers of
 
 Just like a bounded queue, a bounded hub applies back pressure to publishers when it is at capacity, so publishers will semantically block on calls to `publish` if the hub is full.
 
+All subscribers of a hub share one buffer. A slot in that buffer is freed only after every current subscriber has read it, so the slowest subscriber decides when a bounded or dropping hub is full.
+
 The advantage of the back pressure strategy is that it guarantees that all subscribers will receive all messages published to the hub while they are subscribed. However, it does create the risk that a slow subscriber will slow down the rate at which messages are published and received by other subscribers.
 
 If you do not want this you can create a hub with `Hub.dropping`:
@@ -105,6 +109,13 @@ object Hub {
 An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds. Its `capacity` is `Int.MaxValue`.
 
 The advantage of an unbounded hub is that it combines the guarantees that all subscribers will receive all messages published to the hub and that a slow subscriber will not slow down the rate at which messages are published and received by other subscribers. However, it does this at the cost of potentially growing without bound if messages are published to the hub more quickly than they are taken by the slowest subscriber.
+
+<ThemedImage
+  alt="Four rows showing the shared buffer of a hub with capacity 2 after the values 1 to 5 are published while one subscriber never reads. Bounded keeps 1 and 2 and the publisher waits with 3. Dropping keeps 1 and 2 and drops 3, 4 and 5. Sliding keeps 4 and 5 and pushes out 1, 2 and 3. Unbounded keeps all five."
+  sources={{ light: '/img/hub-strategies-light.svg', dark: '/img/hub-strategies-dark.svg' }}
+/>
+
+Each strategy leaves a different set of values in the shared buffer when a subscriber stops reading.
 
 In general you should prefer bounded, dropping, or sliding hubs for this reason. However, unbounded hubs can be useful in certain situations where you do not know exactly how many values will be published to the hub but are confident that it will not exceed a reasonable size or want to handle that concern at a higher level of your application.
 
