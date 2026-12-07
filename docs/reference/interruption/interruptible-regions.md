@@ -12,6 +12,8 @@ keywords:
   - "Critical Section"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 Interruption is asynchronous: another fiber can ask for our fiber to stop at any moment, and we never poll for that request. That is exactly what we want almost all of the time, and exactly what we do not want while we are halfway through updating shared state or acquiring a resource. ZIO's answer is the *region*: a lexically scoped block of an effect that declares whether interruption may be delivered inside it.
 
 ## Every Fiber Is Interruptible by Default
@@ -102,6 +104,13 @@ This is the single most important reason to keep uninterruptible regions small a
 Wrapping a whole workflow in `ZIO#uninterruptible` is almost never what we want, because the workflow usually contains one part that must be atomic and another part that should stay cancellable. `ZIO.uninterruptibleMask` expresses exactly that: it makes the region uninterruptible and hands us a `restore` function we can wrap around the parts that should remain interruptible.
 
 The rule that makes this compose — and the one that is most often misread — is that **`restore` returns the region to the interruptibility status of the enclosing region, not unconditionally to interruptible**. If `ZIO.uninterruptibleMask` was invoked from an interruptible region, `restore` makes its argument interruptible. If it was invoked from a region that was already uninterruptible, `restore` leaves its argument uninterruptible.
+
+<ThemedImage
+  alt="Two panels of nested regions. Called from an interruptible region, restore(e) is interruptible inside the uninterruptible mask body. Called inside ZIO.uninterruptible, restore(e) stays uninterruptible."
+  sources={{ light: '/img/restore-regions-light.svg', dark: '/img/restore-regions-dark.svg' }}
+/>
+
+`restore` goes back to the status of the region the mask was called from, so the same masked effect behaves differently in each panel.
 
 Running the same masked effect from both kinds of enclosing region shows the difference:
 
