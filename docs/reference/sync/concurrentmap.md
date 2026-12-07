@@ -103,13 +103,13 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 ### Removing values
 
-| Method                                      | Definition                                                                                                 |
-|---------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it.                        |                        
-| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.                                      |                                      
-| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `clear: UIO[Unit]`                          | Removes all elements.                                                                                      |
+| Method                                      | Definition                                                                          |
+|---------------------------------------------|-------------------------------------------------------------------------------------|
+| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it. |
+| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.               |
+| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which satisfy the given predicate.                             |
+| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                      |
+| `clear: UIO[Unit]`                          | Removes all elements.                                                               |
 
 ### Replacing values
 
@@ -120,11 +120,11 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 ### Remapping Values
 
-| Method                                                         | Definition                                                                                                 |
-|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `compute(key: K, remap: (K, V) => V): UIO[Option[V]]`          | Attempts to compute a mapping for the given key and its current mapped value.                              |
-| `def computeIfAbsent(key: K, map: K => V): UIO[V]`             | Computes a value of a non-existing key.                                                                    |
-| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]` | Attempts to compute a new mapping of an existing key.                                                      |
+| Method                                                                | Definition                                                                                                 |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `compute(key: K, remap: (K, Option[V]) => Option[V]): UIO[Option[V]]` | Attempts to compute a mapping for the given key and its current mapped value (or `None` if there is none). |
+| `def computeIfAbsent(key: K, map: K => V): UIO[V]`                    | Computes a value of a non-existing key.                                                                    |
+| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]`        | Attempts to compute a new mapping of an existing key.                                                      |
 
 ## Retrieval Operations
 
@@ -160,7 +160,7 @@ for {
 |----------------------------------------------------------|---------|
 | `mapA.collectFirst { case (3, _) => "Three" }`           | "Three" |
 | `mapA.collectFirst { case (4, _) => "Four" }`            | Empty   |
-| `map100.compute(1, _+_).get(1)`                          | 101     |
+| `map100.compute(1, (_, v) => v.map(_ + 1)).get(1)`       | 101     |
 | `emptyMap.computeIfAbsent("abc", _.length).get("abc")`   | 3       |
 | `map100.computeIfPresent(1, _+_).get(1)`                 | 101     |
 | `mapA.exists((k, _) => k % 2 == 0)`                      | true    |
