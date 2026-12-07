@@ -27,7 +27,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@tailwindcss/postcss": "4.3.5",
     "@zio.dev/interop-cats": "2026.11.10-cbe9deb96597",
-    "@zio.dev/izumi-reflect": "2026.11.14-a5a1ccce3725",
+    "@zio.dev/izumi-reflect": "2026.12.7-a4283cc69284",
     "@zio.dev/zio-amqp": "1.0.3",
     "@zio.dev/zio-aws": "2026.12.4-75670e3dba24",
     "@zio.dev/zio-bson": "1.0.12",
