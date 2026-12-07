@@ -531,6 +531,7 @@ module.exports = {
         "guides/tutorials/build-an-app-with-services-and-layers",
         "guides/tutorials/test-a-zio-application",
         "guides/tutorials/handle-errors-in-a-zio-service",
+        "guides/tutorials/coordinate-state-with-stm",
         "guides/compositional-fiberref-updates-with-differ",
       ]
     },
