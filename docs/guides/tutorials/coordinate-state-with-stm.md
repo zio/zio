@@ -185,7 +185,7 @@ def book(seats: TMap[String, String], seat: String, customer: String): STM[SeatT
   }
 ```
 
-`TMap#get` returns the owner of a seat as an `Option`, and `TMap#put` sets the owner. Now a couple wants two seats next to each other. They want both seats or neither: one seat on its own is no use to them. We already have a transaction that books one seat, so we combine two of them with `*>`, which runs the first and then the second:
+`TMap#get` returns the owner of a seat as an `Option`, and `TMap#put` sets the owner. Now a couple wants two seats next to each other. They want both seats or neither: one seat on its own is no use to them. We already have a transaction that books one seat, so we combine two of them with `ZSTM#*>`, which runs the first and then the second:
 
 ```scala mdoc:silent
 def bookPair(seats: TMap[String, String], first: String, second: String, customer: String): STM[SeatTaken, Unit] =
@@ -263,7 +263,7 @@ The code above:
 [1.0s] seats: A1: cy
 ```
 
-Cy's fiber waits for a whole second without doing any work, and books the seat as soon as Ada cancels. `STM.check` is built on `STM.retry`, which retries unconditionally, and `ZSTM#retryUntil` retries until the result of a transaction passes a test; [`retry`](../../reference/stm/stm.md#retry) in the reference covers them.
+Cy's fiber waits for a whole second without doing any work, and books the seat as soon as Ada cancels. `STM.check` is built on `STM.retry`, which retries unconditionally, and `ZSTM#retryUntil` retries until the result of a transaction passes a test; [`STM.retry`](../../reference/stm/stm.md#retry) in the reference covers them.
 
 <details>
   <summary><code>Step4WaitForSeat.scala</code></summary>
@@ -359,7 +359,7 @@ The check inside the transaction prints twice: once when the transaction first r
 
 ## 7. Putting It Together
 
-The complete example combines all the steps into a `BookingService` class. Its transactions are private building blocks: booking one seat, booking a pair, and waiting until a seat is free. Its public methods combine them, commit the result as one transaction, and log after the commit. Unlike the sections, the `TMap` is hidden inside the service, `BookingService#bookPair` takes a second pair as an alternative with `ZSTM#orElse`, and three customers race for one seat while Dee waits for another:
+The complete example combines all the steps into a `BookingService` class. Its transactions are private building blocks: booking one seat, booking a pair, and waiting until a seat is free. Its public methods combine them, commit the result as one transaction, and log after the commit. Unlike the sections, the `TMap` is hidden inside the service, `BookingService#bookPair` takes a second pair as an alternative with `ZSTM#orElse`, and the private pair transaction returns the booked seats with `ZSTM#as` so the log can name them. `BookingService#bookWhenFree` builds the wait from a private `waitUntilFreeTx` followed by `TMap#put`, and `BookingService#cancel` logs that the seat is free again. A failed booking is turned into a log line with `ZIO#catchAll` instead of `ZIO#either`, three customers race for one seat, and Dee waits for another:
 
 ```scala mdoc:embed:zio-examples/stm/src/main/scala/stmtutorial/CompleteExample.scala:show-line-numbers
 ```
@@ -384,11 +384,11 @@ Bob's first pair overlaps with Ada's, so he gets his second choice. Cy asks for 
 
 ZIO has several tools for state that many fibers share. Each fits a different job:
 
-| When we need...                                                                      | We use                                                                      |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| When we need...                                                                      | We use                                                                         |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | One value that every fiber updates in one step, such as a counter                    | [`Ref`](../../reference/concurrency/ref.md), with `Ref#update` or `Ref#modify` |
-| At most N fibers in one piece of code at a time, such as N open connections          | [`Semaphore`](../../reference/concurrency/semaphore.md)                     |
-| Several values that change together, operations that combine, or waiting for a state | STM, with `TRef`, `TMap` and the other transactional data types             |
+| At most N fibers in one piece of code at a time, such as N open connections          | [`Semaphore`](../../reference/concurrency/semaphore.md)                        |
+| Several values that change together, operations that combine, or waiting for a state | STM, with `TRef`, `TMap` and the other transactional data types                |
 
 STM costs more than a `Ref`: ZIO keeps a log for every transaction, and a transaction that many fibers fight over may run many times. Keep transactions small and quick, and keep slow work outside of them.
 
@@ -402,7 +402,7 @@ In this tutorial, you learned:
 
 - Why reading a `Ref`, checking the value and then writing it lets several fibers act on the same old value
 - How a transaction built from a `TRef` reads and writes as one step when it runs with `ZSTM#commit`, and how ZIO runs it again after a conflict
-- How a `TMap` holds many values, and how `*>` combines two transactions into one, so that both happen or neither does
+- How a `TMap` holds many values, and how `ZSTM#*>` combines two transactions into one, so that both happen or neither does
 - How `STM.check` suspends a fiber until another transaction changes what it read, without polling
 - How `ZSTM#orElse` throws away the writes of a failed or retried transaction and runs an alternative
 - Why side effects inside a transaction can run many times, and how running them after `ZSTM#commit` runs them once
