@@ -16,9 +16,13 @@ on:
   repository_dispatch:
     types: [update-docs]
 
+# A repository_dispatch run (update-docs) has github.ref = the default branch, the same as a push to
+# series/2.x, so with a ref-only group a push cancelled a library's docs update mid-run. Give each
+# library's docs update its own group, and don't cancel the one in progress. GitHub still keeps at
+# most one run waiting per group: a newer dispatch for the same library replaces the waiting one.
 concurrency:
-  group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('docs-{0}', github.event.client_payload.package_name) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}
 
 jobs:
   # Decides whether a pull request changes anything besides the documentation. The Scala jobs below run only when it
@@ -372,6 +376,9 @@ jobs:
 
   update-docs:
     runs-on: ubuntu-latest
+    # Nothing cancels this run any more (see `concurrency` above), so bound it: a hung step would
+    # otherwise hold the library's group for GitHub's 6-hour default.
+    timeout-minutes: 15
     if: ${{ ((github.event_name == 'repository_dispatch') && (github.event.action == 'update-docs')) }}
     steps:
       - name: Git Checkout
