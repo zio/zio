@@ -60,7 +60,7 @@ object MainApp extends ZIOAppDefault {
       _ <- ZIO.sleep(Duration.fromMillis(d))
       _ <- ZIO.debug(s"task-$name: finished my job and waiting for other parties to finish their jobs")
       _ <- b.await 
-      _ <- ZIO.debug(s"task-$name: the barrier is now broken, so I'm going to exit immediately!")
+      _ <- ZIO.debug(s"task-$name: the barrier is now released, so I'm going to exit immediately!")
     } yield ()
 
   def run =
@@ -74,7 +74,7 @@ object MainApp extends ZIOAppDefault {
 
 ## Cyclic Example
 
-ّIf we change the previous example and add more than three tasks, the first three arriving tasks will be blocked and wait for synchronization. After the barrier is broken, the next three tasks will be blocked on the next barrier. **This process will be executed again and again for further tasks. This is why we say that the barrier is cyclic**:
+ّIf we change the previous example and add more than three tasks, the first three arriving tasks will be blocked and wait for synchronization. After the barrier is released, the next three tasks will be blocked on the next barrier. **This process will be executed again and again for further tasks. This is why we say that the barrier is cyclic**:
 
 ```scala mdoc:compile-only
 import zio._
@@ -90,7 +90,7 @@ object MainApp extends ZIOAppDefault {
       _ <- ZIO.sleep(Duration.fromMillis(d))
       _ <- ZIO.debug(s"task-$name: finished my job and waiting for other parties to finish their jobs")
       _ <- b.await
-      _ <- ZIO.debug(s"task-$name: the barrier is now broken, so I'm going to exit immediately!")
+      _ <- ZIO.debug(s"task-$name: the barrier is now released, so I'm going to exit immediately!")
     } yield ()
 
   def run =
@@ -112,7 +112,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-In this example after breakage of the barrier by proceeding with `task 1`, `task 2`, and `task 3`, the `CyclicBarrier` will be reset to the initial state, so other tasks can come in and `await` on the barrier. So here, `task 4` and `task 5`, proceed with their job and finally wait for all parties to come into the barrier point, but in this example, as we didn't provide `task 6`, the remaining tasks will block the execution of the whole program, infinitely; because the number of waiting fibers are not equal to `parties`.
+In this example after the barrier is released by `task 1`, `task 2`, and `task 3`, the `CyclicBarrier` will be reset to the initial state, so other tasks can come in and `await` on the barrier. So here, `task 4` and `task 5`, proceed with their job and finally wait for all parties to come into the barrier point, but in this example, as we didn't provide `task 6`, the remaining tasks will block the execution of the whole program, infinitely; because the number of waiting fibers are not equal to `parties`.
 
 If we add another concurrent task (e.g. `task("6")`) to our list of tasks, finally the next group of jobs that are waiting for each other will trip the barrier.
 
@@ -122,17 +122,20 @@ Each `CyclicBarrier` has the following internal _private_ properties, knowing th
 
 ```scala mdoc:compile-only
 class CyclicBarrier private (
-  private val _parties: Int,
-  private val _waiting: Ref[Int],
-  private val _lock: Ref[Promise[Unit, Unit]],
-  private val _action: UIO[Any],
-  private val _broken: Ref[Boolean]
-)
+  val parties: Int,
+  _action: UIO[Any]
+) {
+  @volatile private var _broken: Boolean           = false
+  @volatile private var _lock: Promise[Unit, Unit] = ???
+  @volatile private var _waiting: Int              = 0
+
+  private val semaphore: Semaphore = ???
+}
 ```
 
 Let's introduce each one:
 
-1. `_parties`— The fibers that need to synchronize their execution are called _parties_. It is an immutable property and will be assigned when we create a `CyclicBarrier` using one of the `make` constructors of the `CyclicBarrier`.
+1. `parties`— The fibers that need to synchronize their execution are called _parties_. It is an immutable property and will be assigned when we create a `CyclicBarrier` using one of the `make` constructors of the `CyclicBarrier`.
 2. `_waiting`— This is a mutable property that denotes the number of already fibers waiting for the release of the barrier. These fibers are waiting together for synchronization purpose. To access this property, we can use the `waiting` member of a `CyclicBarrier` which returns `UIO[Int]`.
 3. `_lock`— This is a mutable property that contains a `Promise[Unit, Unit]`:
   - When a barrier is _released_, the value of this promise internally will be succeeded with a `Unit` value.
@@ -143,6 +146,7 @@ Let's introduce each one:
   - The default value of `_broken` is `false`.
   - When one of the `_waiting` fibers is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
   - We can access this value using `isBroken` method on a `CyclicBarrier`.
+6. `semaphore`— A `Semaphore` with a single permit. Every change to `_waiting`, `_lock` and `_broken` happens while holding its permit, so the state changes one `await` or `reset` at a time.
 
 ## Diagram
 
@@ -159,18 +163,18 @@ Let's take a look at the operations defined on a `CyclicBarrier`, then we'll dri
 | `parties: Int`           | The number of parties required to trip this barrier.                                        |
 | `waiting: UIO[Int]`      | The number of parties currently waiting at the barrier.                                     |
 | `await: IO[Unit, Int]`   | Waits until all parties have invoked await on this barrier. Fails if the barrier is broken. |
-| `reset: UIO[Unit]`       | Resets the barrier to its initial state. Breaks any waiting party.                          |
+| `reset: UIO[Unit]`       | Resets the barrier to its initial state. Any waiting party fails with `()`.                 |
 | `isBroken: UIO[Boolean]` | Queries if this barrier is in a broken state.                                               |
 
 ### reset
 
-When we reset a barrier, the barrier will be reset to its _initial state_ through the following uninterruptible steps:
-- It breaks any waiting party. So all _waiting_ fibers will be interrupted correspondingly.
+When we reset a barrier, the barrier will be reset to its _initial state_ in a single step that no other `await` or `reset` call can interleave with:
+- Any waiting party fails with `()`. The waiting fibers are not interrupted, and the barrier is not marked as broken.
 - The barrier will be ready to synchronize the next groups of parties. So further `await` calls will be accepted for synchronization. This is why we say that the barrier is cyclic.
 - Number of _waiting_ fibers will be reset to zero, so there is no fiber in a _waiting_ state.
 - If the barrier is broken, it will set its _broken status_ to `false`.
 
-Here is an example shows the mechanism of `reset` method:
+In the following example, two of three parties wait at the barrier when we call `reset`. Both fail with `()`, none of them is interrupted, and the barrier is not broken afterwards:
 
 ```scala mdoc:compile-only
 import zio._
@@ -178,45 +182,44 @@ import zio.concurrent.CyclicBarrier
 
 object MainApp extends ZIOAppDefault {
   def task(name: String, b: CyclicBarrier) =
-    for {
+    (for {
       _ <- ZIO.debug(s"task-$name: started my job right now!")
       _ <- b.await
       _ <- ZIO.debug(
              s"task-$name: the barrier is now released, " +
                s"so I'm going to exit immediately!"
            )
-    } yield ()
+    } yield ()).onInterrupt(ZIO.debug(s"task-$name: interrupted!")).either
 
   def run =
     for {
       b  <- CyclicBarrier.make(3)
       f1 <- task("1", b).fork
       f2 <- task("2", b).fork
-      f3 <-
-        (ZIO.sleep(1.second) *> task("3", b))
-          .onInterrupt(
-            ZIO.debug(
-              "task-3: I started my job with some delay! " +
-                "so before getting the chance to await on the barrier, " +
-                "the reset operation interrupted me!"
-            )
-          )
-          .fork
-      _ <- f1.status.repeatWhile(!_.isInstanceOf[Fiber.Status.Suspended])
-      _ <- f2.status.repeatWhile(!_.isInstanceOf[Fiber.Status.Suspended])
-      _ <- b.waiting.debug("waiting fibers before reset")
-      _ <- ZIO.whenZIO(f3.status.map(_.isInstanceOf[Fiber.Status.Running]))(b.reset)
-      _ <- b.waiting.debug("waiting fibers after reset")
-      _ <- f1.join
-      _ <- f2.join
-      _ <- f3.join
+      _  <- b.waiting.repeatUntil(_ == 2)
+      _  <- b.waiting.debug("waiting fibers before reset")
+      _  <- b.reset
+      _  <- b.waiting.debug("waiting fibers after reset")
+      _  <- b.isBroken.debug("barrier is broken after reset")
+      _  <- f1.join.debug("task-1 result")
+      _  <- f2.join.debug("task-2 result")
     } yield ()
 }
+// Output:
+// task-1: started my job right now!
+// task-2: started my job right now!
+// waiting fibers before reset: 2
+// waiting fibers after reset: 0
+// barrier is broken after reset: false
+// task-1 result: Left(())
+// task-2 result: Left(())
 ```
+
+The `Left(())` results show that `reset` made `await` fail with `()` in both tasks. The `interrupted!` message never appears, because the waiting fibers are not interrupted.
 
 ### await
 
-When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Unit, Int]` through the following uninterruptible steps:
+When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Unit, Int]`. Its bookkeeping steps are uninterruptible, but waiting for the other parties and running the _action_ are interruptible:
 - If the barrier is broken, it will fail with the type of `Unit`.
 - Then, it will wait until all parties have invoked `await` on this barrier:
   - If the number of _waiting_ fibers reaches the number of _parties_:
@@ -227,9 +230,9 @@ When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Un
 
 ### Barrier Breakage Model
 
-A barrier can be broken in one of the following cases:
-1. The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: If a fiber leaves a barrier point prematurely because of interruption, failure, or timeout, all other fibers waiting at that barrier point will break other parties.
-2. Manual reset of a barrier will break all waiting parties.
+The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: if a waiting fiber is interrupted, the barrier breaks, all other fibers waiting at that barrier point fail with `()`, and every later `await` fails with `()` until we call `reset`. A `timeout` that runs out interrupts the waiting fiber, so it breaks the barrier too.
+
+A manual `reset` is different: it makes the waiting parties fail with `()`, but it does not mark the barrier as broken. It also clears any earlier broken state.
 
 An example:
 
