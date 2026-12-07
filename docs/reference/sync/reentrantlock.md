@@ -21,7 +21,7 @@ Therefore, in reentrancy locks are acquired per-fiber instead of per-invocation.
 
 ## Creating ReentrantLocks
 
-Using `ReentrantLocks.make` we can create a reentrant lock in the _unlocked state_:
+Using `ReentrantLock.make` we can create a reentrant lock in the _unlocked state_:
 
 ```scala
 object ReentrantLock {
@@ -48,7 +48,7 @@ trait ReentrantLock {
 
    - When the state is _locked_ and the current fiber already holds the lock, then the _hold count_ is incremented by one, and the method returns immediately. 
 
-   - When the state is _locked_ and the lock is held by another fiber, then the current fiber will be put to sleep until the lock has been acquired, at which point the lock hold count will be reset to one.
+   - When the state is _locked_ and the lock is held by another fiber, then the current fiber will be put to sleep until the lock has been acquired, at which point the lock hold count will be reset to one. If that waiting fiber is interrupted (for example by `ZIO#timeout`), it leaves the queue of waiting fibers.
 
 2. **`ReentrantLock#unlock`**— When a fiber attempt to release the lock, one of the following cases will happen:
     - If the current fiber is the holder of this lock then the hold count is decremented. If the hold count is now zero then the lock is released. So if there are any fibers blocked on acquire, one fiber will be picked using (fairness or unfairness policy) and woken up.
@@ -60,7 +60,7 @@ The ReentrantLock constructor offers two fairness policies:
   - unfair policy (the default)
   - fair policy
 
-When a fiber fails to acquire the lock, it is placed in the waiting queue. So when the owning fiber releases the lock, the next waiting fiber chosen by the fairness policy is allowed to try acquiring the lock:
+When a fiber fails to acquire the lock, it is placed in the waiting queue. So when the owning fiber releases the lock, the next waiting fiber chosen by the fairness policy becomes the new owner directly, with a hold count of one. The lock is handed over directly, so no other fiber, including one that calls `ReentrantLock#lock` or `ReentrantLock#tryLock` at that moment, can take it first:
   - In the case of a fairness policy, fibers always acquire a lock in the order in which they requested it. So the reentrant lock will pick the longest waiting fiber from the waiting queue.
   - In case of unfair policy, the reentrant lock will pick a random fiber from the waiting queue.
 
@@ -69,7 +69,8 @@ When a fiber fails to acquire the lock, it is placed in the waiting queue. So wh
 1. **`ReentrantLock#tryLock`**— Acquires the lock only if it is not held by another fiber at the time of invocation otherwise it will return immediately, so it is a non-blocking operation.
 
 - When the state is _unlocked_ `tryLock` changes the state to _locked_ (with the current fiber as owner and a hold count of 1) and returns `true`.
-- When the state is _locked_ `tryLock` leaves the state _unchanged_ and returns `false`.
+- When the state is _locked_ and the current fiber already holds the lock, `ReentrantLock#tryLock` increments the _hold count_ by one and returns `true`.
+- When the state is _locked_ and another fiber holds the lock, `ReentrantLock#tryLock` leaves the state _unchanged_ and returns `false`.
 
 ```scala
 trait ReentrantLock {
@@ -241,6 +242,6 @@ zio-fiber-8 trying to lock the l1 while the Some(zio-fiber-7) is its owner
 ```
 
 When we run two workflows concurrently, it can cause a deadlock when the first workflow obtains `l1` and in the meantime, the second workflow obtains `l2`, now:
-  - When the first workflow tries to obtain `l2` while `l2` is being obtained by `l1`.
-  - When the second workflow tries to obtain the `l1` while the `l2` is being obtained by `l1`.
+  - When the first workflow tries to obtain `l2` while `l2` is held by the second workflow.
+  - When the second workflow tries to obtain `l1` while `l1` is held by the first workflow.
 Eventually, both fibers will enter a waiting state, and there will be a deadlock.
