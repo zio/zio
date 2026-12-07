@@ -11,35 +11,38 @@ keywords:
 
 A synchronization aid that allows one or more fibers to wait until a set of operations being performed in other fibers completes.
 
-A `CountDownLatch` is initialized with a given count. The `await` method block until the current count reaches zero due to invocations of the `countDown` method, after which all waiting fibers are released and any subsequent invocations of `await` return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that
+A `CountdownLatch` is initialized with a given count. The `await` method block until the current count reaches zero due to invocations of the `countDown` method, after which all waiting fibers are released and any subsequent invocations of `await` return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that
 resets the count, consider using a [`CyclicBarrier`](cyclicbarrier.md).
 
-A `CountDownLatch` is a versatile synchronization tool and can be used for a number of purposes. A `CountDownLatch` initialized with a count of one serves as a simple on/off latch, or gate: all fibers invoking `await` wait at the gate until it is opened by a fiber invoking `countDown`. A `CountDownLatch`initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.
+A `CountdownLatch` is a versatile synchronization tool and can be used for a number of purposes. A `CountdownLatch` initialized with a count of one serves as a simple on/off latch, or gate: all fibers invoking `await` wait at the gate until it is opened by a fiber invoking `countDown`. A `CountdownLatch` initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.
 
-A useful property of a `CountDownLatch` is that it doesn't require that fibers calling `countDown` wait for the count to reach zero before proceeding, it simply prevents any fiber from proceeding past an `await`until all fibers could pass.
+A useful property of a `CountdownLatch` is that it doesn't require that fibers calling `countDown` wait for the count to reach zero before proceeding, it simply prevents any fiber from proceeding past an `await` until all fibers could pass.
 
 ## Creation
 
-To create a `CountDownLatch` we can simply use the `make` constructor. It takes an initial number, for the countdown counter:
+To create a `CountdownLatch` we can simply use the `make` constructor. It takes an initial number, for the countdown counter:
 
 ```scala
 object CountdownLatch {
-  def make(n: Int): IO[Option[Nothing], CountdownLatch]
+  def make(n: Int): UIO[CountdownLatch]
 }
 ```
 
+The count must be positive: `CountdownLatch.make` dies with an `IllegalArgumentException` ("n must be positive") when `n` is zero or negative.
+
 ## Operations
 
-There are two important operations defined on `CountdownLatch`:
+There are two important operations defined on `CountdownLatch`, plus an accessor for the current count:
 
 ```scala
 class CountdownLatch {
   val countDown: UIO[Unit]
   val await: UIO[Unit]
+  val count: UIO[Int]
 }
 ```
 
-The **`countDown`** operation decrements the count of the latch, releasing all waiting fibers if the count reaches zero, and the **`await`** operation causes the current fiber to wait until the latch has counted down to zero.
+The **`countDown`** operation decrements the count of the latch, releasing all waiting fibers if the count reaches zero, and the **`await`** operation causes the current fiber to wait until the latch has counted down to zero. The **`count`** accessor returns the current count. Once the count is zero, `countDown` does nothing and `await` returns immediately.
 
 ## Examples
 
@@ -72,7 +75,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Alternatively, we can have an on/off latch using `CountDownLatch` with an initial count of _one_:
+Alternatively, we can have an on/off latch using `CountdownLatch` with an initial count of _one_:
 
 ```scala mdoc:compile-only
 import zio._

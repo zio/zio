@@ -15,7 +15,7 @@ An `MVar[A]` is a mutable location that is either empty or contains a value of t
 
 `MVar` can be used in multiple different ways:
 - As a simple on/off latch
-- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as [`acquire`](../resource/index.md) and `release`
+- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
 - As a synchronized mutable variable
 - As a channel, with `take` and `put` as `receive` and `send`
 
@@ -71,11 +71,16 @@ So we can put something into it, making it full, or take something out, making i
 
 These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
 
+Two more operations also wait while the `MVar` is empty and leave it full: `MVar#read` returns the current value without emptying the `MVar`, and `MVar#swap` replaces the value and returns the previous one in a single step. If a `take` is waiting too, it can empty the `MVar` before a waiting `read` sees it, so `read` does not always receive the next `put`. Fibers waiting on the same `MVar` are not guaranteed to be served in the order they started waiting.
+
 ### Nonblocking `tryPut` and `tryTake`
 
 While `put` and `take` are blocking operations, there are also non-blocking versions of these operations:
 - `MVar#tryPut` which tries to fill an `MVar` and returns `true` if successful or `false` if it is full.
 - `MVar#tryTake` which tries to empty an `MVar` and returns `Some(x)` if it is full of `x` or `None` if it is empty.
+- `MVar#tryRead` which returns `Some(x)` if the `MVar` is full of `x`, leaving it full, or `None` if it is empty.
+
+To check the state, `MVar#isEmpty` returns whether the `MVar` is empty. The result is only a snapshot, because another fiber can fill or empty the `MVar` right after the check, so prefer `tryTake` when we want to act on the content.
 
 ```scala mdoc:invisible
 import zio._
@@ -85,6 +90,8 @@ import zio._
 class MVar[A] {
   def tryPut(x: A): UIO[Boolean] = ???
   def tryTake: UIO[Option[A]] = ???
+  def tryRead: UIO[Option[A]] = ???
+  def isEmpty: UIO[Boolean] = ???
 }
 ```
 
@@ -148,7 +155,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one will wait for the second one to finish its work. But the second one at some point in its execution will need to synchronize with the first one. It needs to make sure that the first one has finished its work before it continues its own work.
+In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one (`job1`) does its work and then puts the unit value into the `MVar`. The second one (`job2`) starts by waiting in `take` until the first one has done that, so it makes sure that the first one has finished its work before it continues its own work.
 
 ### Binary Semaphore
 
