@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="520" viewBox="0 0 768 520" role="img" aria-labelledby="title desc">
+<title id="title">The life of one STM transaction: it runs again on a conflict, and waits after STM.retry</title>
+<desc id="desc">stm.commit runs the transaction on a fresh journal, which logs its reads and writes and leaves the TRefs untouched. When the run ends, the journal is checked. If a TRef it used changed, or one of their locks is busy, it runs again. If the journal is still valid, there are three outcomes: it succeeds and all writes land at once; it fails or dies and the writes are thrown away; or it calls STM.retry and the fiber waits on its TRefs until it is woken, then runs again. The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed. The check needs the lock of every TRef it used; after 11 re-runs, it takes the locks first. After STM.retry, any transaction that finishes using one of its TRefs wakes it, changed or not.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
+<path d="M384 64 V93" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M384 95 L379.5 86 L388.5 86 Z" fill="#6b7280"/>
+<path d="M384 160 V189" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M384 191 L379.5 182 L388.5 182 Z" fill="#6b7280"/>
+<path d="M384 288 V320 M256 320 H512" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M256 320 V349" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M256 351 L251.5 342 L260.5 342 Z" fill="#6b7280"/>
+<path d="M512 320 V349" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M512 351 L507.5 342 L516.5 342 Z" fill="#6b7280"/>
+<path d="M496 240 H542" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M551 240 L542 235.5 L542 244.5 Z" fill="#6b7280"/>
+<path d="M272 240 H176 V128 H214" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M223 128 L214 123.5 L214 132.5 Z" fill="#fbbf24"/>
+<path d="M652 208 V128 H554" fill="none" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M545 128 L554 123.5 L554 132.5 Z" fill="#60a5fa"/>
+<rect x="296.5" y="16.5" width="175" height="47" rx="24" fill="#f3f4f6" stroke="none" stroke-width="1"/>
+<text x="384" y="45" text-anchor="middle" fill="#111827"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">stm.commit</tspan></text>
+<rect x="224.5" y="96.5" width="319" height="63" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="384" y="123" text-anchor="middle" font-weight="500">runs on a fresh journal</text>
+<text x="384" y="143" text-anchor="middle" font-size="13" fill="#9ca3af">logs reads and writes; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">TRef</tspan>s untouched</text>
+<path d="M384 192 L496 240 L384 288 L272 240 Z" fill="#818cf8" fill-opacity="0.16" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1" stroke-linejoin="round"/>
+<text x="384" y="245" text-anchor="middle" font-weight="500">journal still valid?</text>
+<rect x="552.5" y="208.5" width="199" height="63" rx="12" fill="#60a5fa" fill-opacity="0.14" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+<text x="652" y="235" text-anchor="middle" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">STM.retry</tspan></text>
+<text x="652" y="255" text-anchor="middle" font-size="13" fill="#9ca3af">fiber waits on its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">TRef</tspan>s</text>
+<rect x="152.5" y="352.5" width="207" height="63" rx="12" fill="#4ade80" fill-opacity="0.12" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1"/>
+<text x="256" y="379" text-anchor="middle" font-weight="500">succeeds</text>
+<text x="256" y="399" text-anchor="middle" font-size="13" fill="#9ca3af">all writes land at once</text>
+<rect x="408.5" y="352.5" width="207" height="63" rx="12" fill="#f87171" fill-opacity="0.14" stroke="#f87171" stroke-opacity="0.45" stroke-width="1"/>
+<text x="512" y="379" text-anchor="middle" font-weight="500">fails or dies</text>
+<text x="512" y="399" text-anchor="middle" font-size="13" fill="#9ca3af">writes are thrown away</text>
+<text x="188" y="180" text-anchor="start" font-size="13" fill="#fbbf24">no, or a lock is busy:</text>
+<text x="188" y="198" text-anchor="start" font-size="13" fill="#fbbf24">run again</text>
+<text x="396" y="308" text-anchor="start" font-size="13" fill="#9ca3af">yes</text>
+<text x="524" y="230" text-anchor="middle" font-size="13" fill="#9ca3af">yes</text>
+<text x="640" y="180" text-anchor="end" font-size="13" fill="#93c5fd">woken: run again</text>
+<g font-size="13" fill="#9ca3af">
+<text x="24" y="456">The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed.</text>
+<text x="24" y="478">The check needs the lock of every <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan> it used; after 11 re-runs, it takes the locks first.</text>
+<text x="24" y="500">After <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">STM.retry</tspan>, any transaction that finishes using one of its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan>s wakes it, changed or not.</text>
+</g>
+</g>
+</svg>
