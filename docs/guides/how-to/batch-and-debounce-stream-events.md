@@ -142,7 +142,7 @@ A trickle: 6 events, 400 ms apart
  2420 ms  stream ended
 ```
 
-The batches hold 2 events each, and each is sent about one second after the previous one, not when it fills. Compare this with the `ZStream#grouped` program above, where event 4 waited 3 seconds: here every event went out within about a second of its arrival.
+The batches hold 2 events each. The first two are sent about one second after the one before, not when they fill, and the last is sent when the stream ends, at 2418 ms. Compare this with the `ZStream#grouped` program above, where event 4 waited 3 seconds: here every event went out within about a second of its arrival.
 
 <details>
 <summary>GroupedWithinExample.scala</summary>
