@@ -530,6 +530,7 @@ module.exports = {
         "guides/tutorials/process-a-large-file-with-zio-streams",
         "guides/tutorials/build-an-app-with-services-and-layers",
         "guides/tutorials/test-a-zio-application",
+        "guides/tutorials/handle-errors-in-a-zio-service",
         "guides/compositional-fiberref-updates-with-differ",
       ]
     },
