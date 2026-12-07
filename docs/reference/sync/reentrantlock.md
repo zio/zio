@@ -11,6 +11,8 @@ keywords:
   - "Concurrent Programming"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `ReentrantLock` is a lock which can be acquired multiple times by the same fiber. When a fiber acquires (`lock`) a reentrant lock, it will become the owner of that lock. Other fibers cannot obtain the lock unless the lock owner releases (`unlock`) the lock. As the lock is reentrant, the lock owner can call the `lock` again, multiple times.
 
 ## Reentrancy
@@ -54,6 +56,16 @@ trait ReentrantLock {
     - If the current fiber is the holder of this lock then the hold count is decremented. If the hold count is now zero then the lock is released. So if there are any fibers blocked on acquire, one fiber will be picked using (fairness or unfairness policy) and woken up.
     - If the current fiber is not the holder of this lock then nothing happens.
 
+<ThemedImage
+  alt="Three fibers share a ReentrantLock made with fairness = true, time going from left to right. Fiber A calls lock twice: owner A, 2 holds. Fiber B calls lock and waits. Fiber C calls lock and waits. A calls unlock: 1 hold left, B and C still wait. A calls unlock again: the lock passes straight to B, which waited longest, with 1 hold, and C keeps waiting. The default unfair lock picks a random waiter instead. Because the lock passes straight to the waiter, a newcomer's lock or tryLock cannot grab it first. Only the owner can unlock: unlock from any other fiber, even the owner's child, does nothing."
+  sources={{
+    light: '/img/reentrantlock-handoff-light.svg',
+    dark: '/img/reentrantlock-handoff-dark.svg',
+  }}
+/>
+
+Fiber A locks twice, so it must unlock twice; its last `unlock` hands the lock straight to B, the fiber that has waited longest.
+
 ## Fairness Policy
 
 The ReentrantLock constructor offers two fairness policies:
@@ -63,6 +75,16 @@ The ReentrantLock constructor offers two fairness policies:
 When a fiber fails to acquire the lock, it is placed in the waiting queue. So when the owning fiber releases the lock, the next waiting fiber chosen by the fairness policy becomes the new owner directly, with a hold count of one. The lock is handed over directly, so no other fiber, including one that calls `ReentrantLock#lock` or `ReentrantLock#tryLock` at that moment, can take it first:
   - In the case of a fairness policy, fibers always acquire a lock in the order in which they requested it. So the reentrant lock will pick the longest waiting fiber from the waiting queue.
   - In case of unfair policy, the reentrant lock will pick a random fiber from the waiting queue.
+
+<ThemedImage
+  alt="Two rows, the same situation: A's last unlock, while B, C and D wait, in that arrival order. With ReentrantLock.make(fairness = true), the lock always goes to B, which waited longest. With the default ReentrantLock.make(), it goes to any one of B, C and D, picked at random. Either way the lock goes straight to the chosen waiter, with 1 hold, and the others keep waiting. A later lock cannot slip in at the hand-over; with the default it joins the waiters and can be picked. In Java's unfair ReentrantLock, a newcomer can take a just-freed lock ahead of every waiter."
+  sources={{
+    light: '/img/reentrantlock-fairness-light.svg',
+    dark: '/img/reentrantlock-fairness-dark.svg',
+  }}
+/>
+
+A fair lock gives a released lock to the fiber that has waited longest; the default lock gives it to a waiting fiber picked at random.
 
 ## Convenience Operations
 
