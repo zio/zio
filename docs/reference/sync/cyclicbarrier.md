@@ -10,7 +10,7 @@ keywords:
   - "Cyclic Reset"
 ---
 
-import CyclicBarrierDiagram from './CyclicBarrierDiagram.jsx';
+import ThemedImage from '@theme/ThemedImage';
 
 A synchronization aid that allows a set of fibers to all wait for each other to reach a common barrier point.
 
@@ -72,6 +72,18 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
+The following diagram shows one round of such a barrier, created with `CyclicBarrier.make(3, action)` so that it also runs an action:
+
+<ThemedImage
+  alt="One cycle of a CyclicBarrier made with 3 parties and an action, time going from left to right. Party 1 calls await and waits: waiting 1. Party 2 calls await and waits: waiting 2. Party 3 calls await: 3 of 3 have arrived, and party 3 runs the action on its own fiber. Then all three are released: party 1's await returns 2, party 2's returns 1 and party 3's returns 0, the number of parties still to come when each called await. The action runs before any party is released. The barrier is then ready for the next 3 parties; no reset is needed."
+  sources={{
+    light: '/img/cyclicbarrier-cycle-light.svg',
+    dark: '/img/cyclicbarrier-cycle-dark.svg',
+  }}
+/>
+
+Parties 1 and 2 wait in `await`; party 3 arrives last, runs `action` on its own fiber, and then all three are released. Each `await` returns the number of parties that were still to come: 2, 1 and 0.
+
 ## Cyclic Example
 
 ّIf we change the previous example and add more than three tasks, the first three arriving tasks will be blocked and wait for synchronization. After the barrier is released, the next three tasks will be blocked on the next barrier. **This process will be executed again and again for further tasks. This is why we say that the barrier is cyclic**:
@@ -116,6 +128,16 @@ In this example after the barrier is released by `task 1`, `task 2`, and `task 3
 
 If we add another concurrent task (e.g. `task("6")`) to our list of tasks, finally the next group of jobs that are waiting for each other will trip the barrier.
 
+<ThemedImage
+  alt="Two workers share a CyclicBarrier made with 2 parties and an action, and each calls await once per step, time going from left to right. Round 1: worker 1 calls await and waits; worker 2 calls await last, runs the action on its own fiber, and both go on. They do their step 2 work. Round 2: worker 2 calls await first and waits; worker 1 calls await last, runs the action, and both go on. The same barrier serves round after round; no reset is needed between them. Whoever arrives last runs action on its own fiber, before the round is released. A worker that is not in the round blocks it: with 2 parties, every round needs both workers."
+  sources={{
+    light: '/img/cyclicbarrier-rounds-light.svg',
+    dark: '/img/cyclicbarrier-rounds-dark.svg',
+  }}
+/>
+
+The same barrier serves round after round without a `reset`: whichever worker arrives last runs `action` and releases the round.
+
 ## Internals
 
 Each `CyclicBarrier` has the following internal _private_ properties, knowing them helps us to have a deep understanding of how `CyclicBarrier` works:
@@ -147,12 +169,6 @@ Let's introduce each one:
   - When one of the `_waiting` fibers is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
   - We can access this value using `isBroken` method on a `CyclicBarrier`.
 6. `semaphore`— A `Semaphore` with a single permit. Every change to `_waiting`, `_lock` and `_broken` happens while holding its permit, so the state changes one `await` or `reset` at a time.
-
-## Diagram
-
-The following diagram visualizes how fibers interact with a CyclicBarrier as they progress through synchronization points. It demonstrates the flow of fibers awaiting the barrier, the barrier being released when all parties arrive, and how the barrier resets for subsequent cycles.
-
-<CyclicBarrierDiagram />
 
 ## Operations
 
@@ -234,6 +250,16 @@ The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronizat
 
 A manual `reset` is different: it makes the waiting parties fail with `()`, but it does not mark the barrier as broken. It also clears any earlier broken state.
 
+<ThemedImage
+  alt="Two states of a CyclicBarrier. Not broken: isBroken is false and await waits for the others. When a waiting party is interrupted, the barrier becomes broken and the other waiting parties fail with (). Broken: isBroken is true and await fails with () at once. reset takes the barrier from broken back to not broken. reset while parties wait makes them fail with (), and the barrier stays not broken. reset does not interrupt the waiting parties. barrier.await.timeout(d) interrupts its party when time runs out, so it breaks the barrier too. While broken, waiting still counts the parties that were waiting when it broke."
+  sources={{
+    light: '/img/cyclicbarrier-break-reset-light.svg',
+    dark: '/img/cyclicbarrier-break-reset-dark.svg',
+  }}
+/>
+
+An interrupted waiting party breaks the barrier, and `reset` makes it not broken again; a `reset` while parties wait makes them fail with `()` without breaking the barrier.
+
 An example:
 
 ```scala mdoc:compile-only
@@ -254,6 +280,16 @@ for {
   res2      <- f2.await
 } yield assert(!isBroken1 && isBroken2)
 ```
+
+<ThemedImage
+  alt="A CyclicBarrier made with 3 parties, time going from left to right. Party 1 calls await.timeout(d) and waits: waiting 1, not broken. Party 2 calls await and waits: waiting 2. Party 1's timeout runs out, so its await is interrupted and returns None; the barrier becomes broken and party 2 fails with (). Later party 3 calls await and fails with () at once, because the barrier is still broken. Then reset makes the barrier not broken again. A timeout interrupts the waiting party, and an interrupted waiting party breaks the barrier. While broken, every await fails with () at once, until someone calls reset. reset also makes any waiting party fail with (), but leaves the barrier not broken."
+  sources={{
+    light: '/img/cyclicbarrier-break-timeline-light.svg',
+    dark: '/img/cyclicbarrier-break-timeline-dark.svg',
+  }}
+/>
+
+A timeout breaks the barrier: the timed-out party gets `None`, the other waiting party fails with `()`, a later `await` fails at once, and `reset` makes the barrier usable again.
 
 ## See Also
 
