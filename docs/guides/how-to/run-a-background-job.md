@@ -136,7 +136,7 @@ forkScoped   stopped when the scope closed
 
 Only `forkScoped` stops the job at the right moment. With `fork`, the job belongs to the fiber that built the layer. In this program that fiber is still alive, so the job runs on after its layer is gone. In a real application the job would use resources that the layer has already released.
 
-See [Fiber](../../reference/fiber/fiber.md#lifetime-of-child-fibers) for the full lifetime rules, and [Scope](../../reference/resource/scope.md) for how scopes close.
+See [Fiber](../../reference/fiber/index.md#lifetime-of-child-fibers) for the full lifetime rules, and [Scope](../../reference/resource/scope.md) for how scopes close.
 
 ## What Happens When a Run Fails
 
@@ -239,7 +239,7 @@ The other programs are `ForkKindsExample` and `FailureExample`. All of them live
 
 ## Going Further
 
-- [Fiber](../../reference/fiber/fiber.md) explains the fork variants, including `forkIn` for a scope you manage yourself.
+- [Fiber](../../reference/fiber/index.md) explains the fork variants, including `forkIn` for a scope you manage yourself.
 - [Scope](../../reference/resource/scope.md) covers how scopes are created and closed.
 - [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `fixed`, `exponential` and how to combine them.
 - [Build a Concurrent Job Processor](../tutorials/build-a-concurrent-job-processor.md) stops background workers at shutdown with `ZIO.addFinalizer` and `forkScoped` in a larger program.

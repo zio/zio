@@ -468,6 +468,6 @@ In this tutorial, you learned:
 
 ## Where to Go Next
 
-- To go deeper on the data types, read the reference pages for [`Queue`](../../reference/concurrency/primitives/queue.md), [`Ref`](../../reference/concurrency/primitives/ref.md), [`Promise`](../../reference/concurrency/primitives/promise.md) and [`Fiber`](../../reference/fiber/fiber.md)
+- To go deeper on the data types, read the reference pages for [`Queue`](../../reference/concurrency/primitives/queue.md), [`Ref`](../../reference/concurrency/primitives/ref.md), [`Promise`](../../reference/concurrency/primitives/promise.md) and [`Fiber`](../../reference/fiber/index.md)
 - To learn how interruption really works, read [Interruption](../../reference/interruption/index.md)
 - To make a whole application stop in order, read [Gracefully Shutdown a ZIO Application](./gracefully-shutdown-zio-application.md)

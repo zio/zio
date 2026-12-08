@@ -253,14 +253,9 @@ module.exports = {
       link: { type: "doc", id: "reference/concurrency/index" },
       items: [
         {
-          type: "category",
+          type: "doc",
+          id: "reference/fiber/index",
           label: "ZIO Fibers",
-          link: { type: "doc", id: "reference/fiber/index" },
-          items: [
-            "reference/fiber/fiber",
-            "reference/fiber/fiberid",
-            "reference/fiber/fiberstatus"
-          ]
         },
         {
           type: "category",

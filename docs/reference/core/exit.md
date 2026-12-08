@@ -11,7 +11,7 @@ keywords:
   - "Effect Results"
 ---
 
-An `Exit[E, A]` value describes [how fibers end life](../fiber/fiber.md). It has two possible values:
+An `Exit[E, A]` value describes [how fibers end life](../fiber/index.md). It has two possible values:
 - `Exit.Success` contains a success value of type `A`. 
 - `Exit.Failure` contains a failure [Cause](cause.md) of type `E`.
 

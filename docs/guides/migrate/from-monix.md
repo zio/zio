@@ -1267,7 +1267,7 @@ The following reference pages cover the ZIO types used throughout this guide in 
 - [Hub](../../reference/concurrency/primitives/hub.md) — full reference for `Hub`, the broadcast channel that replaces `ConcurrentChannel`.
 - [Promise](../../reference/concurrency/primitives/promise.md) — full reference for `Promise[E, A]`, ZIO's typed one-shot completion mechanism.
 - [FiberRef](../../reference/state-management/fiberref.md) — the replacement for `TaskLocal`, covering fork/join value propagation and the `locally` scoping combinator.
-- [Fiber](../../reference/fiber/fiber.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and structured concurrency patterns.
+- [Fiber](../../reference/fiber/index.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and structured concurrency patterns.
 - [Schedule](../../reference/schedule.md) — the retry and repetition API, covering built-in schedules, combinators, and the full replacement for Monix's scheduling patterns.
 - [ZStream Overview](../../reference/stream/zstream/index.md) — introduction to `ZStream` and its place in the ZIO ecosystem.
 - [Creating ZStreams](../../reference/stream/zstream/creating-zio-streams.md) — detailed coverage of all `ZStream` constructors, including resource-safe streams.
