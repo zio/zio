@@ -84,7 +84,7 @@ val scopedWork: UIO[Unit] = for {
 
 `Semaphore#available` returns the number of free permits, and `Semaphore#awaiting` returns the number of fibers waiting for permits. Both return what was true at the moment they ran; other fibers can change it right after.
 
-`Semaphore.unsafe.make(permits)` creates a semaphore outside of a ZIO effect and needs an implicit `Unsafe`. For coordination that `Semaphore` does not offer, such as taking permits from several semaphores in one atomic step, use [`TSemaphore`](../stm/tsemaphore.md) in an STM transaction.
+`Semaphore.unsafe.make(permits)` creates a semaphore outside of a ZIO effect and needs an implicit `Unsafe`. For coordination that `Semaphore` does not offer, such as taking permits from several semaphores in one atomic step, use [`TSemaphore`](../../stm/tsemaphore.md) in an STM transaction.
 
 ## See Also
 
