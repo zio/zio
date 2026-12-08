@@ -277,21 +277,21 @@ module.exports = {
         },
         {
           type: "category",
-          label: "Concurrency Primitives",
-          link: { type: "doc", id: "reference/concurrency/primitives" },
+          label: "Primitives",
+          link: { type: "doc", id: "reference/concurrency/primitives/index" },
           items: [
             {
               type: "category",
               label: "Mutable Reference",
               items: [
-                "reference/concurrency/ref",
-                "reference/concurrency/refsynchronized",
+                "reference/concurrency/primitives/ref",
+                "reference/concurrency/primitives/refsynchronized",
               ]
             },
-            "reference/concurrency/promise",
-            "reference/concurrency/queue",
-            "reference/concurrency/hub",
-            "reference/concurrency/semaphore"
+            "reference/concurrency/primitives/promise",
+            "reference/concurrency/primitives/queue",
+            "reference/concurrency/primitives/hub",
+            "reference/concurrency/primitives/semaphore"
           ]
         },
         {
