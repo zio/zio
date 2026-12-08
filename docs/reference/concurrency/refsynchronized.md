@@ -9,6 +9,9 @@ keywords:
   - "Actor Model Pattern"
   - "Synchronized Operations"
 ---
+
+import ThemedImage from '@theme/ThemedImage';
+
 `Ref.Synchronized[A]` models a **mutable reference** to a value of type `A` in which we can store **immutable** data, and update it atomically **and** effectfully.
 
 :::note
@@ -58,6 +61,16 @@ val meanAge =
 ```
 
 ## How Updates Are Ordered
+
+<ThemedImage
+  alt="A Ref.Synchronized made with Ref.Synchronized.make(0), time going from left to right. Fiber A calls updateZIO and its effect runs. Fiber B calls updateZIO meanwhile and waits. Fiber C calls get while A's effect runs, and get returns 0 at once. A's effect ends and the value becomes 1; then it is B's turn. B's effect fails, so the value stays 1 and B fails with that error. get never waits; it returns the value from before the update in progress. set, setAsync and the pure update and modify also wait their turn. Updates take turns through a one-permit Semaphore."
+  sources={{
+    light: '/img/refsync-order-light.svg',
+    dark: '/img/refsync-order-dark.svg',
+  }}
+/>
+
+Updates run one at a time, and a failed update leaves the value unchanged, while `Ref.Synchronized#get` returns at once with the value from before the update in progress.
 
 Because `Ref.Synchronized` runs its writes one at a time, its operations follow these rules:
 
