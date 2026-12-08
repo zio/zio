@@ -299,6 +299,19 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // Fiber reference pages merged into /reference/fiber/
+          {
+            from: '/reference/fiber/fiber',
+            to: '/reference/fiber/',
+          },
+          {
+            from: '/reference/fiber/fiberid',
+            to: '/reference/fiber/#fiberid',
+          },
+          {
+            from: '/reference/fiber/fiberstatus',
+            to: '/reference/fiber/#fiberstatus',
+          },
           {
             to: '/contributor-guidelines',
             from: '/about/about_contributing',

@@ -149,7 +149,7 @@ val modifyMultiple: UIO[(String, Int)] = for {
 
 ## Example usage
 
-Here is a scenario where we use a `TRef` to hand-off a value between two [`Fiber`](../fiber/fiber.md)s
+Here is a scenario where we use a `TRef` to hand-off a value between two [`Fiber`](../fiber/index.md)s
 
 ```scala mdoc:silent
 import zio._

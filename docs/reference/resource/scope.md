@@ -443,7 +443,7 @@ Besides `acquireRelease` and `ZIO.scoped`, `ZIO` has several operators that work
 | `ZIO.fromAutoCloseable(effect)` | Acquires an `AutoCloseable` and calls its `close` method when the scope closes; `zio.withFinalizerAuto` does the same as a method. |
 | `zio.acquireReleaseWithAuto(use)` | `acquireReleaseWith` for an effect that produces an `AutoCloseable`, closing it after `use`. |
 | `ZIO.acquireReleaseExitWith(acquire)(release)(use)` | `acquireReleaseWith` whose `release` also receives the `Exit` value of `use`. |
-| `zio.forkScoped` / `zio.forkIn(scope)` | Fork a fiber that is interrupted when the scope closes; see [Fork in Local Scope](../fiber/fiber.md#fork-in-local-scope). |
+| `zio.forkScoped` / `zio.forkIn(scope)` | Fork a fiber that is interrupted when the scope closes; see [Fork in Local Scope](../fiber/index.md#fork-in-local-scope). |
 | `ZIO.withClockScoped`, `ZIO.logAnnotateScoped`, `ZIO.withRuntimeFlagsScoped`, … | Change a setting for the rest of the scope and restore it when the scope closes. |
 | `HasNoScope[R]` | Evidence that the environment `R` does not contain `Scope`; a context bound for methods that must not receive scoped effects. |
 
