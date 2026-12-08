@@ -12,6 +12,8 @@ keywords:
   - "Fiber Coordination"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 When several fibers share data or wait for each other, they need a safe way to do it. ZIO provides a small set of concurrency primitives for this job. Each one solves a specific coordination problem, and all of them work safely with many fibers at once, without locks.
 
 This page introduces the primitives in the Concurrency Primitives section and helps you choose one. For the general ideas behind them, such as shared state, message passing and the lock-free model, read [Introduction to Concurrent Programming in ZIO](../index.md).
@@ -23,6 +25,18 @@ A concurrency primitive is a building block that a fiber uses to share a value o
 ## Choosing a Primitive
 
 To choose a primitive, start from the question your fibers need answered. The table maps each common question to the primitive that fits it:
+
+The picture shows the same choice as the table, starting from what the fibers need to do.
+
+<ThemedImage
+  alt="Start with the question: what do the fibers need to do? To share one value, use Ref, or Ref.Synchronized if the update runs an effect. To wait for one event, use Promise. To limit how many fibers run at once, use Semaphore. To send each message to one consumer, use Queue. To send every message to all consumers, use Hub. To change several values in one atomic step, use STM (TRef, TQueue, and so on). To keep a value private to each fiber, use FiberRef. To wait for N events, use CountdownLatch from zio-concurrent."
+  sources={{
+    light: '/img/primitives-choice-light.svg',
+    dark: '/img/primitives-choice-dark.svg',
+  }}
+/>
+
+The picture starts from the question each fiber faces and names the primitive that fits it.
 
 | Question                                                       | Primitive                                    |
 | -------------------------------------------------------------- | -------------------------------------------- |
