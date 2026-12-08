@@ -80,3 +80,29 @@ The rest of this page explains each way of forking a child fiber, and how the ch
 `FiberId` is the identity of a Fiber, described by a globally unique sequence number and the time when it began life:
   * `id` — unique monotonically increasing sequence number `0,1,2,...`, derived from an atomic counter
   * `startTimeSeconds` — UTC time seconds, derived from `java.lang.System.currentTimeMillis / 1000`
+
+## Fiber.Status
+
+`Fiber.Status` describes the current status of a Fiber.
+
+Each fiber can be in one of the following status:
+
+- Done
+- Running
+- Suspended
+
+In the following example, we are going to `await` on a never-ending fiber and determine the id of that fiber, which we are blocking on:
+
+```scala mdoc:silent
+import zio._
+
+for {
+  f1 <- ZIO.never.fork
+  f2 <- f1.await.fork
+  blockingOn <- f2.status
+    .collect(()) { case Fiber.Status.Suspended(_, _, blockingOn) =>
+      blockingOn
+    }
+    .eventually
+} yield (assert(blockingOn == f1.id))
+```
