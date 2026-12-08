@@ -314,7 +314,7 @@ object MainApp extends ZIOAppDefault {
 
 In this case, we executed the same `inc` workflow 100 times concurrently. All the concurrent fibers access the same shared mutable variable called `state` in a synchronized way. In this case, we used the `update`, a safe operation that will atomically update the value of `MVar`.
 
-A question that may be raised is that can we compose `take` and `update` to implement the same functionality for the `inc` workflow as below?
+A question that may be raised is that can we compose `take` and `put` to implement the same functionality for the `inc` workflow as below?
 
 ```scala mdoc:invisible
 import zio._
@@ -330,7 +330,11 @@ def inc(state: MVar[Int]) =
 
 ```
 
-Can we say this is the same as the previous `inc` function? No, because although the `take` and `put` are atomic by themselves, their composition is not. So in a real-world scenario, in a concurrent environment it is possible that in between the `take` and `put` operations, the `state` is modified by another fiber. So this is why we used the `update` operation instead, which is an atomic operation.
+Can we say this is the same as the previous `inc` function? Not quite. While a fiber is between its `take` and its `put`, the `MVar` is empty, so the `take` calls of the other fibers wait, and no update is lost. But `take` and `put` are two separate steps:
+- If the fiber is interrupted after its `take` and before its `put`, nothing fills the `MVar` again, and every later `take` waits forever.
+- If another fiber calls `put` (or `tryPut`) without taking first, it can fill the `MVar` in between, and then this fiber's `put` waits.
+
+The `update` operation changes the value in a single step, with no empty gap, so it has neither problem. This is why we used it instead.
 
 ### Producer/Consumer Channel
 
