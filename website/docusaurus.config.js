@@ -239,6 +239,14 @@ const config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: require.resolve('./sidebars.js'),
+          // Keep the agent instructions out of the site; keep Docusaurus's default exclusions.
+          exclude: [
+            '**/_*.{js,jsx,ts,tsx,md,mdx}',
+            '**/_*/**',
+            '**/*.test.{js,jsx,ts,tsx}',
+            '**/__tests__/**',
+            '**/AGENTS.md',
+          ],
           lastVersion: 'current',
           versions: {
             current: {
