@@ -17,6 +17,16 @@ A `Hub` is an asynchronous message hub. Publishers can publish messages to the h
 
 Unlike a `Queue`, where each value offered to the [Queue](./queue.md) can be taken by _one_ taker, each value published to a hub can be received by _all_ subscribers. Whereas a `Queue` represents the optimal solution to the problem of how to _distribute_ values, a `Hub` represents the optimal solution to the problem of how to _broadcast_ them.
 
+<ThemedImage
+  alt="The values 1, 2 and 3 go in and two fibers read. Left, Queue, distribute: the values go into the Queue with offer, and each value has one arrow out of the Queue to one taker; here taker 1 gets 1 and 3, and taker 2 gets 2. Right, Hub, broadcast: the values go into the Hub with publish, and each value has two arrows out of the Hub, one to each subscriber, so subscriber 1 and subscriber 2 each get 1, 2, 3. Which taker gets which value depends on who takes first; together they get each value once. The Hub keeps one copy of each value until every subscriber has taken it. Each subscriber gets only what is published after its subscribe."
+  sources={{
+    light: '/img/hub-vs-queue-light.svg',
+    dark: '/img/hub-vs-queue-dark.svg',
+  }}
+/>
+
+A `Queue` gives each value to one taker; a `Hub` gives every value to every subscriber.
+
 ```scala mdoc:invisible
 import zio._
 ```

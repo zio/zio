@@ -11,6 +11,8 @@ keywords:
   - "Race Condition Prevention"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 `Ref[A]` models a **mutable reference** to a value of type `A` in which we can store **immutable** data. The two basic operations are `set`, which fills the `Ref` with a new value, and `get`, which retrieves its current content.
 
 `Ref` provides us a way to functionally manage in-memory state. All operations on `Ref` are atomic and thread-safe, giving us a reliable foundation for synchronizing concurrent programs.
@@ -126,6 +128,16 @@ sealed abstract class Ref[A] {
   def update(f: A => A): UIO[Unit]
 }
 ```
+
+<ThemedImage
+  alt="A Ref made with Ref.make(0); fibers A and B each call update(_ + 1), time going from left to right. A reads 0 and computes 1. B reads 0 and computes 1, then writes 1. A's write is refused because the value changed. A reads 1, computes 2 and writes 2. A's function ran twice, on 0 and then on 1, so keep it pure. With get then set instead, A would write 1 over B's 1, and one update would be lost."
+  sources={{
+    light: '/img/ref-update-retry-light.svg',
+    dark: '/img/ref-update-retry-dark.svg',
+  }}
+/>
+
+When fiber B writes between fiber A's read and write, `update` runs A's function again on the new value.
 
 Assume we have a counter, we can increase its value with the `update` method:
 

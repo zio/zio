@@ -11,6 +11,8 @@ keywords:
   - "Resource Blocking"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `Semaphore` lets fibers synchronize with `Semaphore#withPermit`, which acquires a permit before an effect runs and releases it when the effect ends. `Semaphore` is built from [`Ref`](ref.md) and [`Promise`](promise.md).
 
 ## Operations
@@ -39,6 +41,16 @@ val program = for {
 } yield ()
 ```
 
+<ThemedImage
+  alt="A Semaphore made with Semaphore.make(permits = 1); fibers A, B and C each call withPermit(task), in that order, time going from left to right. A gets the permit and its task runs. B and C ask while A's task runs, and wait; once all three have asked, available is 0 and awaiting is 2. When A's task ends, the permit goes to B, and B's task runs. When B's task ends, the permit goes to C. The permit comes back when the task ends: it succeeds, fails or is interrupted. A fiber interrupted while it waits keeps no permit. withPermits(n) takes n permits in the same order."
+  sources={{
+    light: '/img/semaphore-fifo-light.svg',
+    dark: '/img/semaphore-fifo-dark.svg',
+  }}
+/>
+
+With one permit, the three tasks run one after another, and the permit goes to waiting fibers in the order they asked.
+
 A binary semaphore is a special case of a counting semaphore, which can hand out several permits at once. `Semaphore#withPermits(n)` acquires `n` permits for the duration of an effect, so the semaphore must have been created with at least `n` permits:
 
 ```scala mdoc:silent
@@ -53,6 +65,16 @@ val programN = for {
 ```
 
 Permits are handed to waiting fibers in the order they asked. A request for more permits than the semaphore was created with never completes, and the fibers that ask after it wait behind it. `withPermits(0)` runs the effect without waiting, and a negative number of permits makes the effect die with an `IllegalArgumentException`. `Semaphore.make` does not check its argument: with a negative number of permits, `Semaphore#available` returns that number and `Semaphore#withPermit` waits.
+
+<ThemedImage
+  alt="A Semaphore made with Semaphore.make(permits = 2), time going from left to right. Fiber A calls withPermit and holds 1 permit. Fiber B calls withPermits(2) and waits; fiber C calls withPermit and waits too; once C has asked, available is 0 and awaiting is 2. When A is done, it is B's turn and B holds 2 permits. When B is done, it is C's turn. B takes the free permit at once and waits for the second; C waits behind B. Requests are served in the order they came, even small ones behind a big one. A request for more permits than the semaphore was made with never completes."
+  sources={{
+    light: '/img/semaphore-line-light.svg',
+    dark: '/img/semaphore-line-dark.svg',
+  }}
+/>
+
+Requests are served in the order they came: C's request for one permit waits behind B's request for two.
 
 The guarantee of `Semaphore#withPermit` (and its corresponding counting version `Semaphore#withPermits`) is that each acquisition will be followed by the equivalent number of releases, regardless of whether the task succeeds, fails, or is interrupted. A fiber that is interrupted while it waits for permits does not keep any of them.
 
