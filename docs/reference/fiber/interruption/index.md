@@ -21,7 +21,7 @@ import ThemedImage from '@theme/ThemedImage';
 
 While developing concurrent applications, there are several cases that we need to _interrupt_ the execution of other fibers, for example:
 
-1. A parent [Fiber](../fiber/index.md) might start some child fibers to perform a task, and later the parent might decide that it doesn't need the result of some or all of the child fibers.
+1. A parent [Fiber](../index.md) might start some child fibers to perform a task, and later the parent might decide that it doesn't need the result of some or all of the child fibers.
 2. Two or more fibers start a race with each other. The fiber whose result is computed first wins and all other fibers are no longer needed so they should be interrupted.
 3. In interactive applications, a user may want to stop some already running tasks, such as clicking on the "stop" button to prevent downloading more files.
 4. Computations that run longer than expected should be aborted by using timeout operations.
@@ -71,7 +71,7 @@ A fiber is interrupted because some other fiber explicitly asked for it, because
 
 ### Calling `Fiber#interrupt` Explicitly
 
-A fiber can be interrupted by calling [`Fiber#interrupt`](../fiber/index.md#fiber-interruption) on that fiber.
+A fiber can be interrupted by calling [`Fiber#interrupt`](../index.md#fiber-interruption) on that fiber.
 
 Let's try to make a fiber and then interrupt it:
 
@@ -177,7 +177,7 @@ the child task was interrupted
 
 If the parent has *already* been interrupted at the moment it forks, the child is interrupted at birth and its body may never run at all. That is the usual explanation for "my forked fiber printed nothing".
 
-`ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../fiber/index.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
+`ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../index.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
 
 A parent's lifetime is often longer than we want for its helpers. `ZIO#interruptAllChildren` interrupts every fiber that an effect forked before the effect returns, whether it succeeds or fails, and waits for their finalizers. `ZIO#awaitAllChildren` waits for those fibers to finish instead, and `ZIO#ensuringChildren` passes them to a finalizer of our own:
 
@@ -245,7 +245,7 @@ An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconn
 
 ### Application Shutdown and Thread Interrupts
 
-Some interrupts come from outside ZIO. On the JVM, when a `ZIOAppDefault` application receives a shutdown signal such as SIGINT (Ctrl+C), the runtime interrupts the main fiber, so `run` unwinds and its finalizers run; `ZIOApp#gracefulShutdownTimeout` sets how long the process waits for them, as described in [Graceful Shutdown Timeout](../core/zioapp.md#graceful-shutdown-timeout). When `run` ends, the application also interrupts the root fibers that are still running, such as fibers started with `ZIO#forkDaemon`.
+Some interrupts come from outside ZIO. On the JVM, when a `ZIOAppDefault` application receives a shutdown signal such as SIGINT (Ctrl+C), the runtime interrupts the main fiber, so `run` unwinds and its finalizers run; `ZIOApp#gracefulShutdownTimeout` sets how long the process waits for them, as described in [Graceful Shutdown Timeout](../../core/zioapp.md#graceful-shutdown-timeout). When `run` ends, the application also interrupts the root fibers that are still running, such as fibers started with `ZIO#forkDaemon`.
 
 Java thread interrupts are translated as well. When a thread that waits in `Runtime#unsafe.run` is interrupted with `Thread#interrupt`, the runtime interrupts the fiber, waits for its finalizers, and then throws `InterruptedException` to the caller. When code inside `ZIO.succeed` throws `InterruptedException`, the fiber ends with a cause that holds both an interruption by `FiberId.None` and the exception as a defect. `ZIO.attempt` and `ZIO.attemptBlocking` turn the same exception into an ordinary typed failure.
 
@@ -335,6 +335,6 @@ The rest of this section goes into depth on each part of the model:
 
 Related pages elsewhere in the documentation:
 
-- [Fiber](../fiber/index.md) — fiber lifetimes, forking strategies, and the `Fiber` API.
-- [Resource Management](../resource/index.md#acquire-release) — `ZIO.acquireRelease` and `Scope` from the resource-safety side.
-- [Typed Errors Guarantees](../error-management/typed-errors-guarantees.md) — why the typed error channel does not model interruption.
+- [Fiber](../index.md) — fiber lifetimes, forking strategies, and the `Fiber` API.
+- [Resource Management](../../resource/index.md#acquire-release) — `ZIO.acquireRelease` and `Scope` from the resource-safety side.
+- [Typed Errors Guarantees](../../error-management/typed-errors-guarantees.md) — why the typed error channel does not model interruption.

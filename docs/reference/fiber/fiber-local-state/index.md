@@ -1,5 +1,5 @@
 ---
-id: fiber-local-state
+id: index
 title: "Fiber-local State"
 ---
 

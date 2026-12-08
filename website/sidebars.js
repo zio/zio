@@ -123,18 +123,6 @@ module.exports = {
     },
     {
       type: "category",
-      label: "Interruption Model",
-      link: { type: "doc", id: "reference/interruption/index" },
-      items: [
-        "reference/interruption/interruptible-regions",
-        "reference/interruption/triggering-interruption",
-        "reference/interruption/interruption-and-finalizers",
-        "reference/interruption/blocking-operations",
-        "reference/interruption/common-pitfalls"
-      ]
-    },
-    {
-      type: "category",
       label: "Built-in Services",
       link: { type: "doc", id: "reference/services/index" },
       items: [
@@ -226,36 +214,38 @@ module.exports = {
     "reference/schedule",
     {
       type: "category",
-      label: "State Management",
-      link: { type: "doc", id: "reference/state-management/index" },
-      collapsed: true,
-      items:
-        [
-          "reference/state-management/recursion",
-          "reference/state-management/global-shared-state",
-          {
-            type: "category",
-            label: "Fiber-local State",
-            link: { type: "doc", id: "reference/state-management/fiber-local-state" },
-            collapsed: true,
-            items:
-              [
-                "reference/state-management/fiberref",
-                "reference/state-management/zstate",
-                "reference/state-management/threadlocal-bridge",
-              ]
-          }
-        ]
-    },
-    {
-      type: "category",
       label: "Concurrency",
       link: { type: "doc", id: "reference/concurrency/index" },
       items: [
         {
-          type: "doc",
-          id: "reference/fiber/index",
-          label: "ZIO Fibers",
+          type: "category",
+          label: "Fibers",
+          link: { type: "doc", id: "reference/fiber/index" },
+          items: [
+            {
+              type: "category",
+              label: "Interruption",
+              link: { type: "doc", id: "reference/fiber/interruption/index" },
+              items: [
+                "reference/fiber/interruption/interruptible-regions",
+                "reference/fiber/interruption/triggering-interruption",
+                "reference/fiber/interruption/interruption-and-finalizers",
+                "reference/fiber/interruption/blocking-operations",
+                "reference/fiber/interruption/common-pitfalls"
+              ]
+            },
+            {
+              type: "category",
+              label: "Fiber-local State",
+              link: { type: "doc", id: "reference/fiber/fiber-local-state/index" },
+              items: [
+                "reference/fiber/fiber-local-state/fiberref",
+                "reference/fiber/fiber-local-state/zstate",
+                "reference/fiber/fiber-local-state/threadlocal-bridge",
+              ]
+            },
+            "reference/fiber/supervisor",
+          ]
         },
         {
           type: "category",
@@ -309,6 +299,20 @@ module.exports = {
           ]
         },
       ]
+    },
+    {
+      type: "category",
+      label: "State Management",
+      link: { type: "doc", id: "reference/state-management/index" },
+      collapsed: true,
+      items:
+        [
+          "reference/state-management/recursion",
+          "reference/state-management/global-shared-state",
+          { type: "link", label: "FiberRef", href: "/reference/fiber/fiber-local-state/fiberref" },
+          { type: "link", label: "ZState", href: "/reference/fiber/fiber-local-state/zstate" },
+          { type: "link", label: "ThreadLocalBridge", href: "/reference/fiber/fiber-local-state/threadlocal-bridge" },
+        ]
     },
     {
       type: "category",
@@ -403,7 +407,7 @@ module.exports = {
           ]
         },
         "reference/observability/tracing",
-        "reference/observability/supervisor",
+        { type: "link", label: "Supervisor", href: "/reference/fiber/supervisor" },
       ]
     },
     {

@@ -125,4 +125,4 @@ The `cancel` effect plays the same role for blocking code that the `Left` cancel
 
 `ZIO.attemptBlockingCancelable` runs the blocking code on a child fiber. When the fiber that waits for that code is interrupted, `cancel` runs as a `ZIO#onInterrupt` finalizer, and the finalizers after it run without waiting for the blocking code to stop. The waiting fiber still waits for its child fiber before it ends, so in the `BlockingService` example, `fiber.interrupt` returns only after `BlockingService#start` returns.
 
-See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.
+See [Interrupting Asynchronous Effects](interruption-and-finalizers.md#interrupting-asynchronous-effects) for the asynchronous counterpart, and the [ZIO data type](../../core/zio/zio.md#blocking-synchronous-side-effects) page for the full set of blocking constructors.

@@ -769,6 +769,6 @@ Here is a summary of what you now understand:
 
 ## Where to Go Next
 
-- **FiberRef reference** — the [FiberRef documentation](../reference/state-management/fiberref.md) covers the complete `FiberRef` API including `locally`, `getWith`, and the `join` function used by plain `FiberRef.make`. Understanding `FiberRef.make`'s `join` parameter alongside `FiberRef.makePatch`'s `Differ` gives you the full picture of fiber-local state merging strategies.
+- **FiberRef reference** — the [FiberRef documentation](../reference/fiber/fiber-local-state/fiberref.md) covers the complete `FiberRef` API including `locally`, `getWith`, and the `join` function used by plain `FiberRef.make`. Understanding `FiberRef.make`'s `join` parameter alongside `FiberRef.makePatch`'s `Differ` gives you the full picture of fiber-local state merging strategies.
 - **Fiber reference** — the [Fiber documentation](../reference/fiber/index.md) explains the fiber lifecycle and how ZIO's runtime calls `combine` at join time.
 - **ZIO test for property-based law testing** — run `sbt "coreTestsJVM/testOnly *DifferSpec"` to see how ZIO's `diffLaws` helper checks each built-in `Differ` against random inputs. The same pattern works for custom `Differ`s in your own test suites.

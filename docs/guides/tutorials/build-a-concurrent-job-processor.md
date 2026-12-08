@@ -383,7 +383,7 @@ val program: UIO[Unit] =
 The code above:
 
 - `abruptWorker` — an ordinary loop. `ZIO#onInterrupt` prints a line if the job is cut short
-- `carefulWorker` — `ZIO.uninterruptibleMask` makes the whole loop body uninterruptible, and `restore` makes only the `take` interruptible again. A worker that waits for a job can be stopped at once. A worker that has taken a job is not stopped until the job has finished. The [reference page on interruptible regions](../../reference/interruption/interruptible-regions.md#uninterruptiblemask-and-restore) explains `restore` in detail
+- `carefulWorker` — `ZIO.uninterruptibleMask` makes the whole loop body uninterruptible, and `restore` makes only the `take` interruptible again. A worker that waits for a job can be stopped at once. A worker that has taken a job is not stopped until the job has finished. The [reference page on interruptible regions](../../reference/fiber/interruption/interruptible-regions.md#uninterruptiblemask-and-restore) explains `restore` in detail
 - `queue.size` — counts the jobs nobody has taken
 - `queue.shutdown` — shuts the queue down. Fibers suspended in `offer` or `take` are interrupted, and later calls to `offer` and `take` are interrupted immediately
 - `queue.offer(Job(99)).exit` — shows that last point. We use `ZIO#exit` so that the interruption becomes a value that we can print, instead of interrupting our own program
@@ -420,7 +420,7 @@ offer after shutdown was interrupted: true
 With the abrupt workers, jobs 3 and 4 were running at the shutdown and were lost. With the careful workers, the same two jobs ran to the end, and only then did the workers stop. In both cases jobs 5 and 6 never left the queue. The order of the lines that belong to the two workers can differ from run to run.
 
 :::caution
-`ZIO#fork` gives the new fiber the interruptibility of the place where it was forked. A worker forked from the acquire step of `ZIO.acquireRelease`, or from any other uninterruptible region, cannot be interrupted at all, not even while it waits in `take`, because `restore` returns to the region it was called in. Fork workers from an interruptible region, as the program above does. The [reference page](../../reference/interruption/interruptible-regions.md#interruptibility-is-inherited-by-forked-fibers) has the details.
+`ZIO#fork` gives the new fiber the interruptibility of the place where it was forked. A worker forked from the acquire step of `ZIO.acquireRelease`, or from any other uninterruptible region, cannot be interrupted at all, not even while it waits in `take`, because `restore` returns to the region it was called in. Fork workers from an interruptible region, as the program above does. The [reference page](../../reference/fiber/interruption/interruptible-regions.md#interruptibility-is-inherited-by-forked-fibers) has the details.
 :::
 
 Jobs that are still in the queue at shutdown are not processed. A processor that must not lose them would first stop its producers, wait for the queue to empty, and only then shut down. We keep to the simple version here.
@@ -469,5 +469,5 @@ In this tutorial, you learned:
 ## Where to Go Next
 
 - To go deeper on the data types, read the reference pages for [`Queue`](../../reference/concurrency/primitives/queue.md), [`Ref`](../../reference/concurrency/primitives/ref.md), [`Promise`](../../reference/concurrency/primitives/promise.md) and [`Fiber`](../../reference/fiber/index.md)
-- To learn how interruption really works, read [Interruption](../../reference/interruption/index.md)
+- To learn how interruption really works, read [Interruption](../../reference/fiber/interruption/index.md)
 - To make a whole application stop in order, read [Gracefully Shutdown a ZIO Application](./gracefully-shutdown-zio-application.md)

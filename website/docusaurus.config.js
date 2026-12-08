@@ -372,6 +372,51 @@ const config = {
             to: '/reference/concurrency/primitives/semaphore',
           },
           // Concurrency primitive pages moved into the primitives folder
+          // Fiber pages moved under /reference/fiber/ (interruption, fiber-local state, Supervisor)
+          {
+            from: '/reference/interruption',
+            to: '/reference/fiber/interruption/',
+          },
+          {
+            from: '/reference/interruption/interruptible-regions',
+            to: '/reference/fiber/interruption/interruptible-regions',
+          },
+          {
+            from: '/reference/interruption/triggering-interruption',
+            to: '/reference/fiber/interruption/triggering-interruption',
+          },
+          {
+            from: '/reference/interruption/interruption-and-finalizers',
+            to: '/reference/fiber/interruption/interruption-and-finalizers',
+          },
+          {
+            from: '/reference/interruption/blocking-operations',
+            to: '/reference/fiber/interruption/blocking-operations',
+          },
+          {
+            from: '/reference/interruption/common-pitfalls',
+            to: '/reference/fiber/interruption/common-pitfalls',
+          },
+          {
+            from: '/reference/state-management/fiber-local-state',
+            to: '/reference/fiber/fiber-local-state/',
+          },
+          {
+            from: '/reference/state-management/fiberref',
+            to: '/reference/fiber/fiber-local-state/fiberref',
+          },
+          {
+            from: '/reference/state-management/zstate',
+            to: '/reference/fiber/fiber-local-state/zstate',
+          },
+          {
+            from: '/reference/state-management/threadlocal-bridge',
+            to: '/reference/fiber/fiber-local-state/threadlocal-bridge',
+          },
+          {
+            from: '/reference/observability/supervisor',
+            to: '/reference/fiber/supervisor',
+          },
           // zio-metrics-connectors: pages moved in the docs restructure (zio-metrics-connectors#301)
           {
             from: '/zio-metrics-connectors/metrics/index',
