@@ -9,6 +9,8 @@ keywords:
   - "Atomic Updates"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `ConcurrentMap` is a wrapper over `java.util.concurrent.ConcurrentHashMap`.
 
 ## Motivation
@@ -70,6 +72,18 @@ object MainApp extends ZIOAppDefault {
 // The final value of foo is Some(100)
 ```
 
+Each call on a `ConcurrentMap` is safe on its own, but an update split into two calls is not:
+
+<ThemedImage
+  alt="Fibers A and B both add 1 to the key foo, which starts at 0. Left, with get then put, two calls each: A gets Some(0), B gets Some(0), A puts 1, B puts 1, so foo can end at 1 and an update is lost. Right, with compute, one call each, where inc is (_, v) => v.map(_ + 1): A's compute turns 0 into 1, B's compute sees A's result and turns 1 into 2, so foo is 2. One call is atomic: compute, computeIfAbsent, computeIfPresent, putIfAbsent, replace. ConcurrentSet works the same: act on the Boolean that add returns, not on contains first. toList, fold and collectFirst see the entries in hash-table order, not insertion order."
+  sources={{
+    light: '/img/concurrentmap-compute-light.svg',
+    dark: '/img/concurrentmap-compute-dark.svg',
+  }}
+/>
+
+With `get` then `put`, fiber B can read the old value before fiber A writes, so one increment is lost; `compute` reads and writes in one step, so `"foo"` ends at 2.
+
 ## Creation
 
 To make an empty `ConcurrentMap` we use `ConcurrentMap.empty`:
@@ -91,7 +105,17 @@ val map2 = ConcurrentMap.fromIterable(List(("foo", 0), ("bar", 1), ("baz", 2)))
 
 ## Update Operations
 
-Basic operations are provided to manipulate the values in the `ConcurrentMap`:
+Basic operations are provided to manipulate the values in the `ConcurrentMap`. To change a key that other fibers also use, pick the one call that does the whole update:
+
+<ThemedImage
+  alt="A table: what I want to do, the one ConcurrentMap call that does it, and what it returns. Add a key only if it is missing: putIfAbsent(k, v), which returns None if added, else the value. Load a value once, then reuse it: computeIfAbsent(k, load), which returns the value in the map. Change a value from its old value: computeIfPresent(k, f), which returns the new value, or None if absent. Add, change or remove in one step: compute(k, f), which returns the new value; None removes. Swap only if it still equals old: replace(k, old, new), which returns true if swapped. Remove only if it still equals v: remove(k, v), which returns true if removed. Each call checks and changes its key in one step: no other fiber can change that key in between. Two calls in a row, such as get then put, are two steps, and an update can be lost. f and load are plain functions, not ZIO effects; they run while the key is locked, so keep them short."
+  sources={{
+    light: '/img/concurrentmap-calls-light.svg',
+    dark: '/img/concurrentmap-calls-dark.svg',
+  }}
+/>
+
+Each of these calls checks and changes its key in one step, so no other fiber can change the key in between.
 
 ### Putting values
 
@@ -125,6 +149,26 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 | `compute(key: K, remap: (K, Option[V]) => Option[V]): UIO[Option[V]]` | Attempts to compute a mapping for the given key and its current mapped value (or `None` if there is none). |
 | `def computeIfAbsent(key: K, map: K => V): UIO[V]`                    | Computes a value of a non-existing key.                                                                    |
 | `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]`        | Attempts to compute a new mapping of an existing key.                                                      |
+
+<ThemedImage
+  alt="A table of three calls, for a key that is absent and for a key that is present with value v. compute(k, f): when absent, it calls f(k, None), and Some(x) adds x while None adds nothing; when present, it calls f(k, Some(v)), and Some(x) stores x while None removes k. computeIfPresent(k, f): when absent, f is not called and it returns None; when present, it calls f(k, v) and stores and returns the result. computeIfAbsent(k, load): when absent, it calls load(k) and stores and returns the result; when present, load is not called and it returns v. compute can add, change or remove a key: its function gets None when the key is absent. computeIfPresent and computeIfAbsent call their function in only one of the two cases. While the function runs, other updates of the same key wait; a get does not wait."
+  sources={{
+    light: '/img/concurrentmap-remap-light.svg',
+    dark: '/img/concurrentmap-remap-dark.svg',
+  }}
+/>
+
+`compute` gets `None` for an absent key and can add, change or remove it; `computeIfPresent` and `computeIfAbsent` call their function in only one of the two cases.
+
+<ThemedImage
+  alt="Three fibers call computeIfAbsent('cfg', load) on a map without 'cfg', time going from left to right. Fiber A calls first and runs load('cfg'). Fibers B and C call computeIfAbsent while load runs, and wait. When load returns, 'cfg' is 42, and all three get 42 and go on. load runs once: with 50 fibers calling at the same time, it still ran only once. B and C wait inside the call, which holds their threads too, so load must be quick. load is a plain function K => V; it cannot run a ZIO effect."
+  sources={{
+    light: '/img/concurrentmap-load-once-light.svg',
+    dark: '/img/concurrentmap-load-once-dark.svg',
+  }}
+/>
+
+When several fibers call `computeIfAbsent` for the same missing key, `load` runs once and every fiber gets its result; the others wait meanwhile, holding their threads.
 
 ## Retrieval Operations
 
