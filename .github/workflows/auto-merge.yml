@@ -16,7 +16,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.user.login == 'renovate[bot]' ||
       github.event.pull_request.user.login == 'zio-scala-steward[bot]' ||
-      github.event.pull_request.user.login == 'dependabot[bot]'
+      github.event.pull_request.user.login == 'dependabot[bot]' ||
+      (github.event.pull_request.user.login == 'zio-assistant[bot]' &&
+       startsWith(github.event.pull_request.head.ref, 'zio-sbt/update-docs/'))
     steps:
       # Merges performed with the default GITHUB_TOKEN don't trigger downstream
       # `push`-triggered workflows (e.g. the website's publish-website job) —
