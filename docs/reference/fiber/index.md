@@ -57,7 +57,7 @@ The fact that fibers are typed allows us to write more type-safe programs. Also,
 
 Threads in Java can be terminated via the stop method, but this is not a safe operation. The stop operation has been [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). So this is not a safe way to force kill a thread. Instead, we should try to request an interruption of the thread, but in this case, **the thread may not respond to our request, and it may just go forever**.
 
-**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](../interruption/index.md) too, but interruption of fibers is much more reliable. An interrupt is never lost: it takes effect as soon as the fiber leaves any uninterruptible region, and `Fiber#interrupt` returns once the fiber's finalizers have run.
+**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](../interruption/index.md) too, but interruption of fibers is much more reliable.
 
 ### Structured Concurrency
 
@@ -73,18 +73,10 @@ ZIO provides structured concurrency. The way ZIO's structured concurrency works 
 
 The structured concurrency gives us a way to reason about fiber lifespans. We can statically reason about the lifetimes of children fibers just by looking at our code. We don't need to insert complicated logic to keep track of all the child fibers and manually shut them down.
 
-#### Global Lifetime
+The rest of this page explains each way of forking a child fiber, and how the child's lifetime follows from it, in [Lifetime of Child Fibers](#lifetime-of-child-fibers).
 
-Sometimes we want a child fiber to outlive the scope of the parent. What can we do in that case? Well, ZIO offers an operator called `forkDaemon` which forks the fiber as a daemon fiber. Daemon fibers can outlive their parents. They can live forever. They run in the background doing their work until they end with failure or success. This gives us a way to spawn background jobs that should just keep on going regardless of what happens to the parent.
+## FiberId
 
-#### Fine-grained Scope
-
-If we need a very flexible fine-grained control over the lifetime of a fiber there is another operator called `forkin`. We can fork a fiber inside a specific scope, and when that scope is closed then the fiber will be terminated.
-
-## Fiber Data Types
-
-ZIO fiber contains a few data types that can help us to solve complex problems:
-
-- **[Fiber](fiber.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
-- **[Fiber.Status](fiberstatus.md)** — `Fiber.Status` describes the current status of a Fiber.
-- **[FiberId](fiberid.md)** — `FiberId` describes the unique identity of a Fiber.
+`FiberId` is the identity of a Fiber, described by a globally unique sequence number and the time when it began life:
+  * `id` — unique monotonically increasing sequence number `0,1,2,...`, derived from an atomic counter
+  * `startTimeSeconds` — UTC time seconds, derived from `java.lang.System.currentTimeMillis / 1000`
