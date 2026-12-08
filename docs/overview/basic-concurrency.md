@@ -90,11 +90,11 @@ val shortLived: UIO[Unit] =
 
 When a fiber must keep running after its parent ends, there are two other ways to fork it:
 
-| Operator         | The fiber is interrupted when...                                                |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `ZIO#fork`       | the parent fiber ends                                                           |
-| `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes          |
-| `ZIO#forkDaemon` | never by ZIO itself; it runs until it ends on its own or is interrupted by code |
+| Operator         | The fiber is interrupted when...                                                        |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `ZIO#fork`       | the parent fiber ends                                                                   |
+| `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes                  |
+| `ZIO#forkDaemon` | the application ends: a `ZIOApp` interrupts daemon fibers still running when `run` ends |
 
 Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application.
 
