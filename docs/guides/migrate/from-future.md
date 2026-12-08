@@ -466,5 +466,5 @@ sbt "runMain migratefromfuture.CompleteExample"
 - [How to Interop with Future?](../interop/with-future.md) lists the plain conversion functions.
 - [Interruption](../../reference/interruption/index.md) explains what happens to a fiber when it is interrupted.
 - [Blocking Operations](../../reference/interruption/blocking-operations.md) covers `ZIO.attemptBlocking` and interruption.
-- [Promise](../../reference/concurrency/promise.md) replaces `scala.concurrent.Promise`.
+- [Promise](../../reference/concurrency/primitives/promise.md) replaces `scala.concurrent.Promise`.
 - [Migrate from Cats Effect to ZIO](./from-cats-effect.md) and [Migrate from Monix to ZIO](./from-monix.md) follow the same approach for other libraries.

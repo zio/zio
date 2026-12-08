@@ -1,5 +1,5 @@
 ---
-id: primitives
+id: index
 title: "Concurrency Primitives"
 description: "Guide to ZIO's concurrency primitives: Ref, Ref.Synchronized, Promise, Semaphore, Queue and Hub, and how to choose between them."
 keywords:
@@ -14,7 +14,7 @@ keywords:
 
 When several fibers share data or wait for each other, they need a safe way to do it. ZIO provides a small set of concurrency primitives for this job. Each one solves a specific coordination problem, and all of them work safely with many fibers at once, without locks.
 
-This page introduces the primitives in the Concurrency Primitives section and helps you choose one. For the general ideas behind them, such as shared state, message passing and the lock-free model, read [Introduction to Concurrent Programming in ZIO](./index.md).
+This page introduces the primitives in the Concurrency Primitives section and helps you choose one. For the general ideas behind them, such as shared state, message passing and the lock-free model, read [Introduction to Concurrent Programming in ZIO](../index.md).
 
 ## Overview
 
@@ -32,8 +32,8 @@ To choose a primitive, start from the question your fibers need answered. The ta
 | Allow at most N fibers into a section at the same time?        | [Semaphore](./semaphore.md)                  |
 | Pass each message to exactly one of many consumers?            | [Queue](./queue.md)                          |
 | Deliver each message to every subscriber?                      | [Hub](./hub.md)                              |
-| Change several values in one atomic step?                      | [STM](../stm/index.md)                       |
-| Wait until N events have happened?                             | [CountdownLatch](../sync/countdownlatch.md)  |
+| Change several values in one atomic step?                      | [STM](../../stm/index.md)                       |
+| Wait until N events have happened?                             | [CountdownLatch](../../sync/countdownlatch.md)  |
 
 ## The Primitives
 
@@ -67,11 +67,11 @@ A `Hub` broadcasts values. Each value published to a hub is received by every su
 
 `Ref` and `Promise` are the foundation. `Semaphore` is built from both of them. `Ref.Synchronized` uses a semaphore with a single permit internally, which is why its updates run one at a time. `Queue` and `Hub` are built from lock-free queues and `Promise`.
 
-None of these primitives are transactional. A change that spans two of them is not atomic, so another fiber can observe the intermediate state. When you need several values to change together, use [STM](../stm/index.md) instead.
+None of these primitives are transactional. A change that spans two of them is not atomic, so another fiber can observe the intermediate state. When you need several values to change together, use [STM](../../stm/index.md) instead.
 
 ## Related Topics
 
-- [Introduction to Concurrent Programming in ZIO](./index.md) explains the shared-state and message-passing models behind these primitives.
-- [Synchronization](../sync/index.md) covers higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `MVar` and the concurrent collections.
-- [STM](../stm/index.md) provides transactional versions of these primitives for changes across several of them.
-- [Fibers](../fiber/index.md) describes the fibers that these primitives coordinate.
+- [Introduction to Concurrent Programming in ZIO](../index.md) explains the shared-state and message-passing models behind these primitives.
+- [Synchronization](../../sync/index.md) covers higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `MVar` and the concurrent collections.
+- [STM](../../stm/index.md) provides transactional versions of these primitives for changes across several of them.
+- [Fibers](../../fiber/index.md) describes the fibers that these primitives coordinate.

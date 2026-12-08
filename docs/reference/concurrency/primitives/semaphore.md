@@ -88,6 +88,6 @@ val scopedWork: UIO[Unit] = for {
 
 ## See Also
 
-- [Fiber](../fiber/fiber.md) — lightweight concurrency mechanism that Semaphore synchronizes between
-- [Ref.Synchronized](refsynchronized.md) — a `Ref` whose effectful updates run one at a time, built on a one-permit `Semaphore`
-- [Migrate from Cats Effect to ZIO](../../guides/migrate/from-cats-effect.md) — shows how `cats.effect.std.Semaphore` maps to `zio.Semaphore`, and how a binary semaphore replaces `cats.effect.std.Mutex`.
+- [Fiber](../../fiber/fiber.md) — lightweight concurrency mechanism that Semaphore synchronizes between
+- [Ref.Synchronized](./refsynchronized.md) — a `Ref` whose effectful updates run one at a time, built on a one-permit `Semaphore`
+- [Migrate from Cats Effect to ZIO](../../../guides/migrate/from-cats-effect.md) — shows how `cats.effect.std.Semaphore` maps to `zio.Semaphore`, and how a binary semaphore replaces `cats.effect.std.Mutex`.

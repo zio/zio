@@ -116,5 +116,5 @@ To create a `Ref.Synchronized` outside of a ZIO effect, `Ref.Synchronized.unsafe
 
 ## See Also
 
-- [Ref](ref.md) — Ref is a purely functional description of a mutable reference, which can be used to manage shared state in concurrent applications.
-- [Shared State Management](../state-management/global-shared-state.md) — Manage global shared state in ZIO applications using Ref, enabling safe concurrent state sharing between fibers.
+- [Ref](./ref.md) — Ref is a purely functional description of a mutable reference, which can be used to manage shared state in concurrent applications.
+- [Shared State Management](../../state-management/global-shared-state.md) — Manage global shared state in ZIO applications using Ref, enabling safe concurrent state sharing between fibers.

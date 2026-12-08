@@ -21,7 +21,7 @@ keywords:
 - updates and modifies atomically
 
 ## Concurrent Stateful Application
-**`Ref` is the foundation for writing concurrent stateful applications**. Anytime we need to share information between [multiple fibers](../fiber/index.md), and those fibers have to update the same information, they need to communicate through something that provides the guarantee of atomicity. Because `Ref` is **concurrent-safe**, we can share the same `Ref` among many fibers. All of which can update `Ref` concurrently, removing the worry of race conditions. Even if we had ten thousand fibers all updating the same `Ref`, as long as they are using atomic update and modify functions, we will have zero race conditions.
+**`Ref` is the foundation for writing concurrent stateful applications**. Anytime we need to share information between [multiple fibers](../../fiber/index.md), and those fibers have to update the same information, they need to communicate through something that provides the guarantee of atomicity. Because `Ref` is **concurrent-safe**, we can share the same `Ref` among many fibers. All of which can update `Ref` concurrently, removing the worry of race conditions. Even if we had ten thousand fibers all updating the same `Ref`, as long as they are using atomic update and modify functions, we will have zero race conditions.
 
 
 ## Operations
@@ -391,9 +391,9 @@ The type of `ref.modify { state => ... }` is an effect that produces another eff
 
 **Important:** The continuation is **not** part of the atomic modification. The state modification completes before the continuation runs, and it doesn't depend on the continuation's result. If multiple fibers execute this pattern concurrently, their continuations may be interleaved, even though their state modifications are atomic.
 
-If you need the continuation to be part of the atomic operation—ensuring no other fiber can modify the state between the modification and the continuation—use `Ref.Synchronized` instead. See [Ref.Synchronized](refsynchronized.md) for more details.
+If you need the continuation to be part of the atomic operation—ensuring no other fiber can modify the state between the modification and the continuation—use `Ref.Synchronized` instead. See [Ref.Synchronized](./refsynchronized.md) for more details.
 
 ## See Also
 
-- [Global Shared State](../state-management/global-shared-state.md) — Manage global shared state in ZIO applications using Ref, enabling safe concurrent state sharing between fibers.
-- [Migrate from Cats Effect to ZIO](../../guides/migrate/from-cats-effect.md) — step-by-step guide showing how `Ref.of[IO](v)` maps to `Ref.make(v)` and how the rest of the `Ref` API carries over unchanged.
+- [Global Shared State](../../state-management/global-shared-state.md) — Manage global shared state in ZIO applications using Ref, enabling safe concurrent state sharing between fibers.
+- [Migrate from Cats Effect to ZIO](../../../guides/migrate/from-cats-effect.md) — step-by-step guide showing how `Ref.of[IO](v)` maps to `Ref.make(v)` and how the rest of the `Ref` API carries over unchanged.

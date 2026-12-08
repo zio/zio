@@ -510,6 +510,6 @@ The other programs are `RateVsConcurrencyExample`, `BurstExample`, `ChunkCostExa
 
 - [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) covers limits on calls in flight.
 - The [Throttling](../../reference/stream/zstream/operations.md#throttling) section of the stream reference lists every throttle operator.
-- The [Queue reference](../../reference/concurrency/queue.md) covers the dropping and sliding strategies.
+- The [Queue reference](../../reference/concurrency/primitives/queue.md) covers the dropping and sliding strategies.
 - [Run a Background Job for the Lifetime of the Application](run-a-background-job.md) explains why the refill fiber uses `forkScoped` inside `ZLayer.scoped`.
 - [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `Schedule.fixed` and `Schedule.exponential`.

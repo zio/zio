@@ -1261,11 +1261,11 @@ sbt "migrate-from-monix/runMain migratefrommonix.Step10Testing"
 The following reference pages cover the ZIO types used throughout this guide in full detail:
 
 - [Migrate from Cats Effect](./from-cats-effect.md) — a parallel guide for codebases coming from cats-effect 3.x `IO`, `Resource`, and `IOLocal`.
-- [Ref](../../reference/concurrency/ref.md) — full reference for ZIO's concurrent mutable reference, covering `modify`, continuations, and `Ref.Synchronized`.
-- [Queue](../../reference/concurrency/queue.md) — full reference for `Queue`, covering all four constructor variants and their backpressure semantics.
-- [Semaphore](../../reference/concurrency/semaphore.md) — full reference for `Semaphore`, including `withPermit`, `withPermits`, and `available`.
-- [Hub](../../reference/concurrency/hub.md) — full reference for `Hub`, the broadcast channel that replaces `ConcurrentChannel`.
-- [Promise](../../reference/concurrency/promise.md) — full reference for `Promise[E, A]`, ZIO's typed one-shot completion mechanism.
+- [Ref](../../reference/concurrency/primitives/ref.md) — full reference for ZIO's concurrent mutable reference, covering `modify`, continuations, and `Ref.Synchronized`.
+- [Queue](../../reference/concurrency/primitives/queue.md) — full reference for `Queue`, covering all four constructor variants and their backpressure semantics.
+- [Semaphore](../../reference/concurrency/primitives/semaphore.md) — full reference for `Semaphore`, including `withPermit`, `withPermits`, and `available`.
+- [Hub](../../reference/concurrency/primitives/hub.md) — full reference for `Hub`, the broadcast channel that replaces `ConcurrentChannel`.
+- [Promise](../../reference/concurrency/primitives/promise.md) — full reference for `Promise[E, A]`, ZIO's typed one-shot completion mechanism.
 - [FiberRef](../../reference/state-management/fiberref.md) — the replacement for `TaskLocal`, covering fork/join value propagation and the `locally` scoping combinator.
 - [Fiber](../../reference/fiber/fiber.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and structured concurrency patterns.
 - [Schedule](../../reference/schedule.md) — the retry and repetition API, covering built-in schedules, combinators, and the full replacement for Monix's scheduling patterns.

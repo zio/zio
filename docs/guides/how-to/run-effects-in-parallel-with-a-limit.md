@@ -166,7 +166,7 @@ One shared Semaphore(4):        at most 4 calls at once
 Put `withPermit` around the call to the service only, not around the whole batch. A permit held while waiting for other work blocks other fibers for no reason.
 :::
 
-See the [Semaphore reference](../../reference/concurrency/semaphore.md) for `withPermits`, which takes several permits at once, and `withPermitsScoped`.
+See the [Semaphore reference](../../reference/concurrency/primitives/semaphore.md) for `withPermits`, which takes several permits at once, and `withPermitsScoped`.
 
 ## Limiting Items That Arrive as a Stream
 
@@ -229,5 +229,5 @@ The other programs are `FirstFailureExample`, `SharedLimitExample` and `StreamEx
 
 - The [Basic Concurrency](../../overview/basic-concurrency.md) overview shows `withParallelism(8)` in the context of the other parallel operators.
 - The [ZIO reference](../../reference/core/zio/zio.md) lists the parallelism settings and the other `Par` operators.
-- The [Semaphore reference](../../reference/concurrency/semaphore.md) covers permits in detail.
+- The [Semaphore reference](../../reference/concurrency/primitives/semaphore.md) covers permits in detail.
 - [Build a Concurrent Job Processor](../tutorials/build-a-concurrent-job-processor.md) uses `foreachParDiscard(...).withParallelism` in a larger program.
