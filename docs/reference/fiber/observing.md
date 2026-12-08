@@ -10,7 +10,7 @@ keywords:
   - "Fiber.currentFiber"
 ---
 
-A fiber has an identity and a status that we can inspect while it runs. This page covers `FiberId`, `Fiber.Status`, fiber dumps, and how code that is not a ZIO effect finds the fiber that runs it.
+A fiber has an identity and a status that we can inspect while it runs. This page covers `FiberId`, `Fiber.Status`, fiber dumps, how code that is not a ZIO effect finds the fiber that runs it, and two ways to watch fibers across a whole application: runtime metrics and supervisors.
 
 ## FiberId
 
@@ -66,3 +66,11 @@ val dumpOnDemand: ZIO[Any, Nothing, Unit] =
 ## The Current Fiber
 
 Code that is not a ZIO effect, such as a callback from a Java library, sometimes needs to know which fiber is running it. `Fiber.currentFiber()` returns that fiber, or `None`. It needs an implicit `Unsafe`, and it returns `None` unless the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`, because storing the fiber in a `ThreadLocal` on every step has a cost.
+
+## Runtime Metrics
+
+The ZIO runtime can record metrics about the fibers it runs, such as `Metric.runtime.fibersStarted`, `Metric.runtime.fiberFailures` and `Metric.runtime.fiberLifetimes`. It updates them only while the `RuntimeMetrics` runtime flag is on, and it is off by default. [Runtime Metrics](../observability/metrics/index.md#runtime-metrics) lists every metric and shows how to turn the flag on with `Runtime.enableRuntimeMetrics`.
+
+## Supervisors
+
+A [`Supervisor`](supervisor.md) is notified when each fiber under it starts and ends, and produces a value from what it sees, such as the set of fibers that are still running. `ZIO#supervised` reports the fibers that an effect forks to a supervisor, and the `Runtime.addSupervisor` layer adds one for every fiber of the runtime.
