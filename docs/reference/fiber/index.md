@@ -26,6 +26,30 @@ A Fiber can be thought of as a virtual thread. A Fiber is the analog of a Java t
 >
 > Fibers, just like threads, are low-level constructs. It's not generally recommended to deal with them in your code directly. It is very easy to make lots of mistakes or to introduce performance problems by manually using them.
 
+## Where to Read What
+
+This page covers what a fiber is, how to fork and join fibers, how long a child fiber lives, and how fibers use threads. Other parts of the documentation cover the rest of the fiber story:
+
+| Topic                                                           | Page                                                                                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A first tour of fibers, parallel operators, racing and timeouts | [Basic Concurrency](../../overview/basic-concurrency.md)                                                                                                              |
+| How interruption works, and when a fiber is interrupted         | [Interruption Model](../interruption/index.md)                                                                                                                        |
+| Interrupting a fiber, and finding out who interrupted it        | [Interrupting Fibers](../interruption/triggering-interruption.md)                                                                                                     |
+| Uninterruptible regions and `ZIO.uninterruptibleMask`           | [Interruptible Regions](../interruption/interruptible-regions.md)                                                                                                     |
+| Finalizers and resources under interruption                     | [Finalizers and Resource Safety](../interruption/interruption-and-finalizers.md)                                                                                      |
+| Interrupting blocking code                                      | [Blocking Operations](../interruption/blocking-operations.md)                                                                                                         |
+| Interruption behaviour that surprises people                    | [Common Pitfalls](../interruption/common-pitfalls.md)                                                                                                                 |
+| Waiting for or interrupting all the children of an effect       | [Child Fibers Are Scoped to Their Parents](../interruption/index.md#child-fibers-are-scoped-to-their-parents)                                                         |
+| Changing which fiber supervises the fibers an effect forks      | [Supervising Child Fibers](../core/zio/zio.md#supervising-child-fibers)                                                                                               |
+| Forking a fiber into a `Scope`                                  | [Scope](../resource/scope.md)                                                                                                                                         |
+| Values local to a fiber, copied on fork and merged on join      | [FiberRef](../state-management/fiberref.md), [ZState](../state-management/zstate.md) and [ThreadLocalBridge](../state-management/threadlocal-bridge.md)               |
+| Executors, runtime flags and virtual threads                    | [Runtime](../core/runtime.md)                                                                                                                                         |
+| Observing fibers as they start and end                          | [Supervisor](../observability/supervisor.md)                                                                                                                          |
+| Metrics about the fibers an application runs                    | [Runtime Metrics](../observability/metrics/index.md#runtime-metrics)                                                                                                  |
+| Testing effects that fork fibers and sleep                      | [TestClock](../test/services/clock.md)                                                                                                                                |
+| Running a background fiber for the lifetime of an application   | [Run a Background Job](../../guides/how-to/run-a-background-job.md)                                                                                                   |
+| Coming from Cats Effect, Monix or `Future`                      | [From Cats Effect](../../guides/migrate/from-cats-effect.md), [From Monix](../../guides/migrate/from-monix.md) and [From Future](../../guides/migrate/from-future.md) |
+
 ## Why Fibers?
 
 There are some limitations with JVM threads:
