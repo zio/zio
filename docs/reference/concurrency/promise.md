@@ -11,6 +11,8 @@ keywords:
   - "Fiber Suspension"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A `Promise[E, A]` is a variable of `IO[E, A]` type that can be set exactly once.
 
 Promise is a **purely functional synchronization primitive** which represents a single value that may not yet be available. When we create a Promise, it always starts empty, then it can be completed exactly once at some point, and then it will never become empty or modified again.
@@ -84,6 +86,16 @@ We can get a value from a Promise using `await`. The calling fiber will suspend 
 val ioPromise3: UIO[Promise[Exception, String]] = Promise.make[Exception, String]
 val ioGet: IO[Exception, String] = ioPromise3.flatMap(promise => promise.await)
 ```
+
+<ThemedImage
+  alt="A Promise made with Promise.make[Nothing, Int], time going from left to right. Fibers B and C call await and wait while the promise is not completed. Fiber A calls succeed(1): the promise is completed with 1, and B and C both wake and get 1. A second succeed or fail returns false, and the promise keeps its first value. Interrupting a fiber that waits in await does not complete the promise. poll never waits: it gives None until the promise is completed."
+  sources={{
+    light: '/img/promise-await-light.svg',
+    dark: '/img/promise-await-dark.svg',
+  }}
+/>
+
+Fibers B and C wait in `await` until fiber A completes the promise; then both wake at once with its value.
 
 ### Polling
 If we don't want to suspend the fiber, but we only want to query the state of whether or not the Promise has been completed, we can use `poll`:
