@@ -239,6 +239,14 @@ const config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: require.resolve('./sidebars.js'),
+          // Keep the agent instructions out of the site; keep Docusaurus's default exclusions.
+          exclude: [
+            '**/_*.{js,jsx,ts,tsx,md,mdx}',
+            '**/_*/**',
+            '**/*.test.{js,jsx,ts,tsx}',
+            '**/__tests__/**',
+            '**/AGENTS.md',
+          ],
           lastVersion: 'current',
           versions: {
             current: {
@@ -339,6 +347,31 @@ const config = {
             from: '/ecosystem/community/zio-amqp',
             to: '/zio-amqp',
           },
+          {
+            from: '/reference/concurrency/ref',
+            to: '/reference/concurrency/primitives/ref',
+          },
+          {
+            from: '/reference/concurrency/refsynchronized',
+            to: '/reference/concurrency/primitives/refsynchronized',
+          },
+          {
+            from: '/reference/concurrency/promise',
+            to: '/reference/concurrency/primitives/promise',
+          },
+          {
+            from: '/reference/concurrency/queue',
+            to: '/reference/concurrency/primitives/queue',
+          },
+          {
+            from: '/reference/concurrency/hub',
+            to: '/reference/concurrency/primitives/hub',
+          },
+          {
+            from: '/reference/concurrency/semaphore',
+            to: '/reference/concurrency/primitives/semaphore',
+          },
+          // Concurrency primitive pages moved into the primitives folder
           // zio-metrics-connectors: pages moved in the docs restructure (zio-metrics-connectors#301)
           {
             from: '/zio-metrics-connectors/metrics/index',

@@ -459,7 +459,7 @@ sbt test
 
 ## Going Further
 
-The [`ZIOAppDefault`](../reference/core/zioapp.md) reference page covers the full lifecycle — environment, error channel, and graceful shutdown — that applies equally on JVM and JS. The [`Runtime`](../reference/core/runtime.md) reference documents every `unsafe` method, including the `fork` vs `run` distinction that matters most on Scala.js. The [`Ref`](../reference/concurrency/ref.md) reference covers the full `Ref` API — `modify`, `updateAndGet`, `getAndUpdate`, and `Ref.Synchronized` — all of which compile and run on JS unchanged.
+The [`ZIOAppDefault`](../reference/core/zioapp.md) reference page covers the full lifecycle — environment, error channel, and graceful shutdown — that applies equally on JVM and JS. The [`Runtime`](../reference/core/runtime.md) reference documents every `unsafe` method, including the `fork` vs `run` distinction that matters most on Scala.js. The [`Ref`](../reference/concurrency/primitives/ref.md) reference covers the full `Ref` API — `modify`, `updateAndGet`, `getAndUpdate`, and `Ref.Synchronized` — all of which compile and run on JS unchanged.
 
 For interoperability between ZIO and native browser JavaScript, see [Interop with JavaScript](./interop/with-javascript.md), which covers `ZIO.fromPromiseJS`, `toPromiseJS`, and patterns for bridging the `scala.scalajs.js.Promise` type. For parallel cross-compilation targeting native binaries without the JVM, see the [Scala Native guide](./scala-native.md), which uses an identical `crossProject` setup.
 

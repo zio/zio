@@ -23,10 +23,10 @@ You should know basic Scala and have read [Basic Concurrency](../../overview/bas
 
 By the end of this tutorial, you will understand:
 
-- How worker fibers take jobs from a [`Queue`](../../reference/concurrency/queue.md) and run side by side
+- How worker fibers take jobs from a [`Queue`](../../reference/concurrency/primitives/queue.md) and run side by side
 - What a bounded queue does when it is full, and why that is useful
-- How a [`Ref`](../../reference/concurrency/ref.md) counts results safely from many fibers
-- How a [`Promise`](../../reference/concurrency/promise.md) tells the main program that all work is done
+- How a [`Ref`](../../reference/concurrency/primitives/ref.md) counts results safely from many fibers
+- How a [`Promise`](../../reference/concurrency/primitives/promise.md) tells the main program that all work is done
 - What happens to a running job when its worker is interrupted, and how to shut the processor down cleanly
 
 We learn these through:
@@ -468,6 +468,6 @@ In this tutorial, you learned:
 
 ## Where to Go Next
 
-- To go deeper on the data types, read the reference pages for [`Queue`](../../reference/concurrency/queue.md), [`Ref`](../../reference/concurrency/ref.md), [`Promise`](../../reference/concurrency/promise.md) and [`Fiber`](../../reference/fiber/index.md)
+- To go deeper on the data types, read the reference pages for [`Queue`](../../reference/concurrency/primitives/queue.md), [`Ref`](../../reference/concurrency/primitives/ref.md), [`Promise`](../../reference/concurrency/primitives/promise.md) and [`Fiber`](../../reference/fiber/index.md)
 - To learn how interruption really works, read [Interruption](../../reference/interruption/index.md)
 - To make a whole application stop in order, read [Gracefully Shutdown a ZIO Application](./gracefully-shutdown-zio-application.md)

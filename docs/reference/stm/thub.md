@@ -16,7 +16,7 @@ trait THub[A] {
 }
 ```
 
-`THub.bounded`, `THub.dropping`, `THub.sliding` and `THub.unbounded` create hubs with the same back-pressure strategies as [`Hub`](../concurrency/hub.md). `THub#publishAll` publishes several messages in one transaction.
+`THub.bounded`, `THub.dropping`, `THub.sliding` and `THub.unbounded` create hubs with the same back-pressure strategies as [`Hub`](../concurrency/primitives/hub.md). `THub#publishAll` publishes several messages in one transaction.
 
 ## Subscribing in a Scope
 

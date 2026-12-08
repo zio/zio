@@ -17,7 +17,7 @@ An `MVar[A]` is a mutable location that is either empty or contains a value of t
 
 `MVar` can be used in multiple different ways:
 - As a simple on/off latch
-- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
+- As a [binary semaphore](../concurrency/primitives/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
 - As a synchronized mutable variable
 - As a channel, with `take` and `put` as `receive` and `send`
 
@@ -382,7 +382,7 @@ Fiber A is interrupted between its `take` and its `put`, so the `MVar` stays emp
 
 ### Producer/Consumer Channel
 
-We can use an `MVar` to implement a [producer/consumer](../concurrency/queue.md) channel:
+We can use an `MVar` to implement a [producer/consumer](../concurrency/primitives/queue.md) channel:
 
 ```scala mdoc:compile-only
 import zio._
@@ -435,4 +435,4 @@ object MainApp extends ZIOAppDefault {
 
 ## See Also
 
-- [Ref](../concurrency/ref.md) — A related mutable reference primitive for managing shared state atomically; discussed extensively as an alternative solution in the page.
+- [Ref](../concurrency/primitives/ref.md) — A related mutable reference primitive for managing shared state atomically; discussed extensively as an alternative solution in the page.
