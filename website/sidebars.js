@@ -222,6 +222,8 @@ module.exports = {
           label: "Fibers",
           link: { type: "doc", id: "reference/fiber/index" },
           items: [
+            "reference/fiber/forking",
+            "reference/fiber/joining",
             {
               type: "category",
               label: "Interruption",
@@ -244,7 +246,15 @@ module.exports = {
                 "reference/fiber/fiber-local-state/threadlocal-bridge",
               ]
             },
-            "reference/fiber/supervisor",
+            "reference/fiber/fibers-and-threads",
+            {
+              type: "category",
+              label: "Observing Fibers",
+              link: { type: "doc", id: "reference/fiber/observing" },
+              items: [
+                "reference/fiber/supervisor",
+              ]
+            },
           ]
         },
         {
