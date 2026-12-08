@@ -11,6 +11,8 @@ keywords:
   - "ZIO concurrency"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 An `MVar[A]` is a mutable location that is either empty or contains a value of type `A`. So the `MVar` acts like a _single-element buffer_.
 
 `MVar` can be used in multiple different ways:
@@ -43,6 +45,16 @@ val full = MVar.make(42)
 
 ## Operations
 
+<ThemedImage
+  alt="An MVar is either empty, holding no value, or full, holding one value v. put(v) takes it from empty to full; take returns v and leaves it empty. read, update, modify and swap leave a full MVar full. On an empty MVar, take, read, update, modify and swap wait; on a full MVar, put waits. tryPut, tryTake and tryRead never wait: they return false or None instead. Fibers waiting on the same MVar are not guaranteed to be served in the order they started waiting. take then put leaves the MVar empty in between; update and modify are one step."
+  sources={{
+    light: '/img/mvar-states-light.svg',
+    dark: '/img/mvar-states-dark.svg',
+  }}
+/>
+
+An `MVar` is either empty or full; each call either moves it to the other state, keeps it full, or waits until it can.
+
 ### Blocking `put` and `take`
 
 `MVar` has two fundamental operations:
@@ -70,6 +82,16 @@ So we can put something into it, making it full, or take something out, making i
 - If it is empty and the calling fiber tries to take something out of it.
 
 These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
+
+<ThemedImage
+  alt="A producer and a consumer share an MVar created with MVar.empty, time going from left to right. The consumer calls take on the empty MVar and waits. The producer calls put(1): the consumer wakes and gets 1, and the MVar is empty again. The producer calls put(2): the MVar is full with 2. The producer calls put(3) and waits, because the MVar is full. The consumer calls take and gets 2; the producer's put(3) lands, and the MVar is full with 3. put waits while the MVar is full, and take waits while it is empty: one value at a time. So the producer is never more than one value ahead of the consumer. With several consumers, each value goes to exactly one of them."
+  sources={{
+    light: '/img/mvar-handoff-light.svg',
+    dark: '/img/mvar-handoff-dark.svg',
+  }}
+/>
+
+The consumer's `take` waits until the producer's `put(1)` fills the `MVar`; later the producer's `put(3)` waits until the consumer's `take` empties it.
 
 Two more operations also wait while the `MVar` is empty and leave it full: `MVar#read` returns the current value without emptying the `MVar`, and `MVar#swap` replaces the value and returns the previous one in a single step. If a `take` is waiting too, it can empty the `MVar` before a waiting `read` sees it, so `read` does not always receive the next `put`. Fibers waiting on the same `MVar` are not guaranteed to be served in the order they started waiting.
 
@@ -121,6 +143,18 @@ class MVar[A] {
 Like the `put` and `take` operations, the `update` and `modify` operations are blocking, this means if the `MVar` is empty, they will block the calling fiber until the `MVar` becomes full.
 
 ## Use Cases
+
+The use cases below all rest on the same two rules, `put` waits while the `MVar` is full and `take` waits while it is empty; they differ in what `put` and `take` stand for:
+
+<ThemedImage
+  alt="A table of four uses of MVar. Channel: create with MVar.empty[A]; put sends a value, take receives it. On/off latch: create with MVar.empty[Unit]; put signals done, take waits for the signal. Binary semaphore: create with MVar.make(()); put releases, take acquires. Shared variable: create with MVar.make(v); change it with update or modify, in one step. Every use rests on one rule: put waits while the MVar is full, take waits while it is empty. As a semaphore, take then put must be paired: use ZIO.acquireReleaseWith, as BinarySemaphore does. For a buffer of more than one value, use Queue; for a shared value that never waits, use Ref."
+  sources={{
+    light: '/img/mvar-uses-light.svg',
+    dark: '/img/mvar-uses-dark.svg',
+  }}
+/>
+
+One `MVar`, four uses: as a channel, an on/off latch, a binary semaphore, or a shared variable.
 
 ### Simple On/Off Latch
 
@@ -335,6 +369,16 @@ Can we say this is the same as the previous `inc` function? Not quite. While a f
 - If another fiber calls `put` (or `tryPut`) without taking first, it can fill the `MVar` in between, and then this fiber's `put` waits.
 
 The `update` operation changes the value in a single step, with no empty gap, so it has neither problem. This is why we used it instead.
+
+<ThemedImage
+  alt="An MVar created with MVar.make(0), and two fibers that each run take, then put(v + 1), time going from left to right. Fiber A calls take and gets 0: the MVar is empty. Fiber B calls take and waits. A computes v + 1 but is interrupted before its put. The MVar stays empty, A never puts, and B waits forever. Between take and put the MVar is empty, so other takes wait: no update is lost. But if A is interrupted before its put, nothing fills the MVar again, and B waits forever. update and modify change the value in one step, with no empty gap in between."
+  sources={{
+    light: '/img/mvar-take-put-light.svg',
+    dark: '/img/mvar-take-put-dark.svg',
+  }}
+/>
+
+Fiber A is interrupted between its `take` and its `put`, so the `MVar` stays empty and fiber B's `take` waits forever.
 
 ### Producer/Consumer Channel
 
