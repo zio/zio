@@ -71,7 +71,7 @@ A fiber is interrupted because some other fiber explicitly asked for it, because
 
 ### Calling `Fiber#interrupt` Explicitly
 
-A fiber can be interrupted by calling [`Fiber#interrupt`](../index.md#fiber-interruption) on that fiber.
+A fiber can be interrupted by calling [`Fiber#interrupt`](triggering-interruption.md#fiberinterrupt) on that fiber.
 
 Let's try to make a fiber and then interrupt it:
 
@@ -177,7 +177,7 @@ the child task was interrupted
 
 If the parent has *already* been interrupted at the moment it forks, the child is interrupted at birth and its body may never run at all. That is the usual explanation for "my forked fiber printed nothing".
 
-`ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../index.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
+`ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../forking.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
 
 A parent's lifetime is often longer than we want for its helpers. `ZIO#interruptAllChildren` interrupts every fiber that an effect forked before the effect returns, whether it succeeds or fails, and waits for their finalizers. `ZIO#awaitAllChildren` waits for those fibers to finish instead, and `ZIO#ensuringChildren` passes them to a finalizer of our own:
 
