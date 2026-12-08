@@ -74,6 +74,8 @@ val fireAndWait: UIO[Unit] =
   ZIO.foreach(urls)(url => download(url).fork).flatMap(Fiber.awaitAll(_))
 ```
 
+To stop a collection of fibers that we hold ourselves, `Fiber.interruptAll` sends the interrupt to every fiber first and then waits for each of them, so their finalizers run at the same time rather than one after another. `Fiber.interruptAllAs` does the same on behalf of a given `FiberId`.
+
 A fiber can also be continued by another one. `Fiber#mapFiber` takes a function from the result of the fiber to a new fiber, and returns that new fiber once the first one has finished.
 
 ## Parallelism

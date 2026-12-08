@@ -385,6 +385,37 @@ Still running ...
 The outer scope is about to be closed.
 ```
 
+## Managing Child Fibers
+
+Beyond choosing how to fork each fiber, we can act on all the fibers that an effect forks at once, or change which fiber supervises them.
+
+### Waiting for or Interrupting All Children
+
+A parent's lifetime is often longer than we want for its helpers. `ZIO#interruptAllChildren` interrupts every fiber that an effect forked before the effect returns, whether it succeeds or fails, and waits for their finalizers. `ZIO#awaitAllChildren` waits for those fibers to finish instead, and `ZIO#ensuringChildren` passes them to a finalizer of our own:
+
+```scala mdoc:compile-only
+import zio._
+
+val helper: UIO[Nothing] =
+  ZIO.never.onInterrupt(ZIO.debug("helper interrupted"))
+
+// Succeeds with 42 only after both helpers have been interrupted.
+val withHelpers: UIO[Int] =
+  (helper.fork *> helper.fork *> ZIO.succeed(42)).interruptAllChildren
+```
+
+### Supervising Child Fibers
+
+By default, a fiber supervises the fibers it forks: they are interrupted when it ends. These operators change or observe that relationship:
+
+| Operator                   | What it does                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ZIO#daemonChildren`       | The fibers that this effect forks are not supervised by it, as if each were forked with `forkDaemon`       |
+| `ZIO.transplant`           | Forks inside the given effects are supervised by the fiber that runs `ZIO.transplant`, not by their parent |
+| `ZIO.withChildren`         | Passes an effect that returns all the fibers forked so far                                                 |
+| `ZIO#ensuringChild`        | Runs a callback with the forked children, collected into one fiber, when this effect ends                  |
+| `ZIO#forkWithErrorHandler` | Like `ZIO#fork`, and runs a handler in the forked fiber when it fails with a typed error                   |
+
 ## Background Processes and Layers
 
 Sometimes, we want to create a layer that has a background process attached to the global scope. For example, think of a Kafka layer that has a background process that is constantly reading/writing messages from/to Kafka topics. In such situations, we can create a layer from such a background process.
