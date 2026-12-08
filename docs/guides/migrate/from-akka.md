@@ -1274,7 +1274,7 @@ There is also a work-in-progress implementation of the Raft protocol called [ZIO
 [77]: ../../reference/state-management/zstate.md
 [78]: https://doc.akka.io/docs/akka/current/typed/mailboxes.html
 [79]: ../../reference/concurrency/queue.md
-[80]: ../../reference/fiber/fiber.md
+[80]: ../../reference/fiber/index.md
 [81]: ../../reference/sync/index.md
 [82]: ../../reference/concurrency/ref.md
 [83]: ../../reference/concurrency/refsynchronized.md

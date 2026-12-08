@@ -1096,7 +1096,7 @@ sbt "migrate-cats-effect/runMain migratecatseffect.CompleteExample"
 - [Migrate from Monix](from-monix.md) — a parallel migration guide for codebases coming from Monix `Task`.
 - [Ref](../../reference/concurrency/ref.md) — full reference for ZIO's concurrent mutable reference, covering `modify`, continuations, and `Ref.Synchronized`.
 - [Promise](../../reference/concurrency/promise.md) — full reference for `Promise[E, A]`, ZIO's typed replacement for cats-effect's `Deferred`.
-- [Fiber](../../reference/fiber/fiber.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and `FiberRef`.
+- [Fiber](../../reference/fiber/index.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and `FiberRef`.
 - [Scope](../../reference/resource/scope.md) — complete reference for `Scope` and `ZIO.acquireRelease`, the ZIO 2.x resource-management idiom that replaces `Resource`.
 - [FiberRef](../../reference/state-management/fiberref.md) — the replacement for `IOLocal`, covering fork/join value propagation.
 - [Queue](../../reference/concurrency/queue.md) and [Semaphore](../../reference/concurrency/semaphore.md) — full references for the two most common `cats.effect.std` replacements.

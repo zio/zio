@@ -81,7 +81,7 @@ So we can put something into it, making it full, or take something out, making i
 - If it is full and the calling fiber tries to put something in it.
 - If it is empty and the calling fiber tries to take something out of it.
 
-These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
+These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/index.md).
 
 <ThemedImage
   alt="A producer and a consumer share an MVar created with MVar.empty, time going from left to right. The consumer calls take on the empty MVar and waits. The producer calls put(1): the consumer wakes and gets 1, and the MVar is empty again. The producer calls put(2): the MVar is full with 2. The producer calls put(3) and waits, because the MVar is full. The consumer calls take and gets 2; the producer's put(3) lands, and the MVar is full with 3. put waits while the MVar is full, and take waits while it is empty: one value at a time. So the producer is never more than one value ahead of the consumer. With several consumers, each value goes to exactly one of them."
