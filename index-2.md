@@ -32,10 +32,11 @@
 15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
 16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
 17. [How to Handle Errors in a Real Service?](tutorials/handle-errors-in-a-zio-service.md)
-18. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
-19. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
-20. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
-21. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
+18. [How to Coordinate Shared State with STM?](tutorials/coordinate-state-with-stm.md)
+19. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
+20. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
+21. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
+22. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
 
 ## How-to Guides
 

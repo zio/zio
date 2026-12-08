@@ -92,7 +92,7 @@ def run[E, A](effect: IO[E, A]): Either[E, A] =
 
 ### Running a Workflow After the Commit
 
-A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once the transaction has committed, which suits side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered. When the transaction retries, its body runs again from the start, and only the workflows registered by the final run are kept:
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs after the transaction ends, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered:
 
 ```scala
 run(for {
@@ -107,6 +107,26 @@ run(for {
 // )
 ```
 
+Whether the registered workflows run depends on how the transaction ran, not only on whether it committed:
+
+- When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
+- When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
+- A workflow registered in the first transaction of `ZSTM#orElse` still runs when that transaction fails or retries and the second one runs instead, although `ZSTM#orElse` throws away the first transaction's writes
+
+To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
+
+```scala
+run(for {
+  log    <- Ref.make(List.empty[String])
+  ready  <- TRef.make(false).commit
+  waiter <- (ready.get.flatMap(STM.check(_)).commit *> log.update("ready" :: _)).fork
+  _      <- ready.set(true).commit
+  _      <- waiter.join
+  events <- log.get
+} yield events)
+// res1: Either[Nothing, List[String]] = Right(value = List("ready"))
+```
+
 ### Conditional Transactions
 
 `ZSTM#when` and `ZSTM#unless` run a transaction only when a plain `Boolean` is `true` or `false`, and return its result in an `Option`. `ZSTM#whenSTM`, `ZSTM#unlessSTM` and `STM.ifSTM` take the condition as a transaction instead, so it can read a `TRef`:
@@ -119,7 +139,7 @@ run((for {
   _     <- count.update(_ + 10).unlessSTM(open.get)
   value <- count.get
 } yield value).commit)
-// res1: Either[Nothing, Int] = Right(value = 1)
+// res2: Either[Nothing, Int] = Right(value = 1)
 ```
 
 To wait for a condition instead of skipping the work, `ZSTM#retryUntil` and `ZSTM#retryWhile` retry the transaction until its result passes a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
@@ -134,7 +154,7 @@ run((for {
   ids   <- STM.replicateSTM(3)(next.getAndUpdate(_ + 1))
   total <- STM.foldLeft(ids)(0)((sum, id) => STM.succeed(sum + id))
 } yield (ids.toList, total)).commit)
-// res2: Either[Nothing, (List[Int], Int)] = Right(
+// res3: Either[Nothing, (List[Int], Int)] = Right(
 //   value = (List(100, 101, 102), 303)
 // )
 ```
@@ -149,7 +169,7 @@ run(for {
   result   <- (attempts.update(_ + 1) *> STM.fail("rejected")).commitEither.either
   count    <- attempts.get.commit
 } yield (result, count))
-// res3: Either[Nothing, (Either[String, Nothing], Int)] = Right(
+// res4: Either[Nothing, (Either[String, Nothing], Int)] = Right(
 //   value = (Left(value = "rejected"), 1)
 // )
 ```

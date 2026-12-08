@@ -1,10 +1,12 @@
 # Sharing Layers within the Same File
 
-> The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer for once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
+> The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
 > - `provideShared`
 > - `provideSomeShared`
 > - `provideLayerShared`
 > - `provideSomeLayerShared`
+
+`provide` builds the layer for each test; `provideShared` builds it once for the suite and releases it after the last test.
 
 The methods differ in how they build the layer and what environment they leave:
 

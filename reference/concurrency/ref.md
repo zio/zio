@@ -36,12 +36,12 @@ Let's create some `Ref`s from immutable values:
 val makeCounter = Ref.make(0)
 // makeCounter: UIO[Ref[Int]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@3cd7bc92
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@48728ec6
 // )
 val makeString  = Ref.make("initial")
 // makeString: UIO[Ref[String]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@2c899245
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@cae8767
 // )
 
 sealed trait State
@@ -52,7 +52,7 @@ case object Closed  extends State
 val makeState = Ref.make[State](Active)
 // makeState: UIO[Ref[State]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@22430a9a
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@1e7fc92d
 // )
 ```
 
@@ -71,7 +71,7 @@ val init = collection.mutable.Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@46d32eb5
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@6c727f99
 // )
 ```
 
@@ -83,7 +83,7 @@ val init = Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@6c62e2a4
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@216088d1
 // )
 ```
 

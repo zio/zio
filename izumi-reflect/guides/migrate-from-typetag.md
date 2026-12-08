@@ -32,7 +32,7 @@ The code does not compile on Scala 3. It also has subtler problems on Scala 2: `
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 Use `%%%` for Scala.js and Scala Native projects. During a gradual migration on Scala 2 you keep `scala-reflect` as well; remove it at the end.

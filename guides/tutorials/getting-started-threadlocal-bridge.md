@@ -315,9 +315,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@781a4a96
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@77335a1
 // )
 ```
 

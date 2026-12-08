@@ -6,7 +6,7 @@ An `MVar[A]` is a mutable location that is either empty or contains a value of t
 
 `MVar` can be used in multiple different ways:
 - As a simple on/off latch
-- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as [`acquire`](../resource/index.md) and `release`
+- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
 - As a synchronized mutable variable
 - As a channel, with `take` and `put` as `receive` and `send`
 
@@ -34,6 +34,8 @@ val full = MVar.make(42)
 
 ## Operations
 
+An `MVar` is either empty or full; each call either moves it to the other state, keeps it full, or waits until it can.
+
 ### Blocking `put` and `take`
 
 `MVar` has two fundamental operations:
@@ -54,16 +56,25 @@ So we can put something into it, making it full, or take something out, making i
 
 These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
 
+The consumer's `take` waits until the producer's `put(1)` fills the `MVar`; later the producer's `put(3)` waits until the consumer's `take` empties it.
+
+Two more operations also wait while the `MVar` is empty and leave it full: `MVar#read` returns the current value without emptying the `MVar`, and `MVar#swap` replaces the value and returns the previous one in a single step. If a `take` is waiting too, it can empty the `MVar` before a waiting `read` sees it, so `read` does not always receive the next `put`. Fibers waiting on the same `MVar` are not guaranteed to be served in the order they started waiting.
+
 ### Nonblocking `tryPut` and `tryTake`
 
 While `put` and `take` are blocking operations, there are also non-blocking versions of these operations:
 - `MVar#tryPut` which tries to fill an `MVar` and returns `true` if successful or `false` if it is full.
 - `MVar#tryTake` which tries to empty an `MVar` and returns `Some(x)` if it is full of `x` or `None` if it is empty.
+- `MVar#tryRead` which returns `Some(x)` if the `MVar` is full of `x`, leaving it full, or `None` if it is empty.
+
+To check the state, `MVar#isEmpty` returns whether the `MVar` is empty. The result is only a snapshot, because another fiber can fill or empty the `MVar` right after the check, so prefer `tryTake` when we want to act on the content.
 
 ```scala
 class MVar[A] {
   def tryPut(x: A): UIO[Boolean] = ???
   def tryTake: UIO[Option[A]] = ???
+  def tryRead: UIO[Option[A]] = ???
+  def isEmpty: UIO[Boolean] = ???
 }
 ```
 
@@ -81,6 +92,10 @@ class MVar[A] {
 Like the `put` and `take` operations, the `update` and `modify` operations are blocking, this means if the `MVar` is empty, they will block the calling fiber until the `MVar` becomes full.
 
 ## Use Cases
+
+The use cases below all rest on the same two rules, `put` waits while the `MVar` is full and `take` waits while it is empty; they differ in what `put` and `take` stand for:
+
+One `MVar`, four uses: as a channel, an on/off latch, a binary semaphore, or a shared variable.
 
 ### Simple On/Off Latch
 
@@ -115,7 +130,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one will wait for the second one to finish its work. But the second one at some point in its execution will need to synchronize with the first one. It needs to make sure that the first one has finished its work before it continues its own work.
+In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one (`job1`) does its work and then puts the unit value into the `MVar`. The second one (`job2`) starts by waiting in `take` until the first one has done that, so it makes sure that the first one has finished its work before it continues its own work.
 
 ### Binary Semaphore
 
@@ -262,14 +277,20 @@ object MainApp extends ZIOAppDefault {
 
 In this case, we executed the same `inc` workflow 100 times concurrently. All the concurrent fibers access the same shared mutable variable called `state` in a synchronized way. In this case, we used the `update`, a safe operation that will atomically update the value of `MVar`.
 
-A question that may be raised is that can we compose `take` and `update` to implement the same functionality for the `inc` workflow as below?
+A question that may be raised is that can we compose `take` and `put` to implement the same functionality for the `inc` workflow as below?
 
 ```scala
 def inc(state: MVar[Int]) =
   state.take.flatMap(s => state.put(s + 1))
 ```
 
-Can we say this is the same as the previous `inc` function? No, because although the `take` and `put` are atomic by themselves, their composition is not. So in a real-world scenario, in a concurrent environment it is possible that in between the `take` and `put` operations, the `state` is modified by another fiber. So this is why we used the `update` operation instead, which is an atomic operation.
+Can we say this is the same as the previous `inc` function? Not quite. While a fiber is between its `take` and its `put`, the `MVar` is empty, so the `take` calls of the other fibers wait, and no update is lost. But `take` and `put` are two separate steps:
+- If the fiber is interrupted after its `take` and before its `put`, nothing fills the `MVar` again, and every later `take` waits forever.
+- If another fiber calls `put` (or `tryPut`) without taking first, it can fill the `MVar` in between, and then this fiber's `put` waits.
+
+The `update` operation changes the value in a single step, with no empty gap, so it has neither problem. This is why we used it instead.
+
+Fiber A is interrupted between its `take` and its `put`, so the `MVar` stays empty and fiber B's `take` waits forever.
 
 ### Producer/Consumer Channel
 

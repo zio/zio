@@ -55,6 +55,8 @@ For maximum efficiency you should create hubs with capacities that are powers of
 
 Just like a bounded queue, a bounded hub applies back pressure to publishers when it is at capacity, so publishers will semantically block on calls to `publish` if the hub is full.
 
+All subscribers of a hub share one buffer. A slot in that buffer is freed only after every current subscriber has read it, so the slowest subscriber decides when a bounded or dropping hub is full.
+
 The advantage of the back pressure strategy is that it guarantees that all subscribers will receive all messages published to the hub while they are subscribed. However, it does create the risk that a slow subscriber will slow down the rate at which messages are published and received by other subscribers.
 
 If you do not want this you can create a hub with `Hub.dropping`:
@@ -92,6 +94,8 @@ object Hub {
 An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds. Its `capacity` is `Int.MaxValue`.
 
 The advantage of an unbounded hub is that it combines the guarantees that all subscribers will receive all messages published to the hub and that a slow subscriber will not slow down the rate at which messages are published and received by other subscribers. However, it does this at the cost of potentially growing without bound if messages are published to the hub more quickly than they are taken by the slowest subscriber.
+
+Each strategy leaves a different set of values in the shared buffer when a subscriber stops reading.
 
 In general you should prefer bounded, dropping, or sliding hubs for this reason. However, unbounded hubs can be useful in certain situations where you do not know exactly how many values will be published to the hub but are confident that it will not exceed a reasonable size or want to handle that concern at a higher level of your application.
 

@@ -63,6 +63,10 @@ object MainApp extends ZIOAppDefault {
 // The final value of foo is Some(100)
 ```
 
+Each call on a `ConcurrentMap` is safe on its own, but an update split into two calls is not:
+
+With `get` then `put`, fiber B can read the old value before fiber A writes, so one increment is lost; `compute` reads and writes in one step, so `"foo"` ends at 2.
+
 ## Creation
 
 To make an empty `ConcurrentMap` we use `ConcurrentMap.empty`:
@@ -84,7 +88,9 @@ val map2 = ConcurrentMap.fromIterable(List(("foo", 0), ("bar", 1), ("baz", 2)))
 
 ## Update Operations
 
-Basic operations are provided to manipulate the values in the `ConcurrentMap`:
+Basic operations are provided to manipulate the values in the `ConcurrentMap`. To change a key that other fibers also use, pick the one call that does the whole update:
+
+Each of these calls checks and changes its key in one step, so no other fiber can change the key in between.
 
 ### Putting values
 
@@ -96,13 +102,13 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 ### Removing values
 
-| Method                                      | Definition                                                                                                 |
-|---------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it.                        |                        
-| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.                                      |                                      
-| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `clear: UIO[Unit]`                          | Removes all elements.                                                                                      |
+| Method                                      | Definition                                                                          |
+|---------------------------------------------|-------------------------------------------------------------------------------------|
+| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it. |
+| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.               |
+| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which satisfy the given predicate.                             |
+| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                      |
+| `clear: UIO[Unit]`                          | Removes all elements.                                                               |
 
 ### Replacing values
 
@@ -113,11 +119,15 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 ### Remapping Values
 
-| Method                                                         | Definition                                                                                                 |
-|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `compute(key: K, remap: (K, V) => V): UIO[Option[V]]`          | Attempts to compute a mapping for the given key and its current mapped value.                              |
-| `def computeIfAbsent(key: K, map: K => V): UIO[V]`             | Computes a value of a non-existing key.                                                                    |
-| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]` | Attempts to compute a new mapping of an existing key.                                                      |
+| Method                                                                | Definition                                                                                                 |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `compute(key: K, remap: (K, Option[V]) => Option[V]): UIO[Option[V]]` | Attempts to compute a mapping for the given key and its current mapped value (or `None` if there is none). |
+| `def computeIfAbsent(key: K, map: K => V): UIO[V]`                    | Computes a value of a non-existing key.                                                                    |
+| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]`        | Attempts to compute a new mapping of an existing key.                                                      |
+
+`compute` gets `None` for an absent key and can add, change or remove it; `computeIfPresent` and `computeIfAbsent` call their function in only one of the two cases.
+
+When several fibers call `computeIfAbsent` for the same missing key, `load` runs once and every fiber gets its result; the others wait meanwhile, holding their threads.
 
 ## Retrieval Operations
 
@@ -153,7 +163,7 @@ for {
 |----------------------------------------------------------|---------|
 | `mapA.collectFirst { case (3, _) => "Three" }`           | "Three" |
 | `mapA.collectFirst { case (4, _) => "Four" }`            | Empty   |
-| `map100.compute(1, _+_).get(1)`                          | 101     |
+| `map100.compute(1, (_, v) => v.map(_ + 1)).get(1)`       | 101     |
 | `emptyMap.computeIfAbsent("abc", _.length).get("abc")`   | 3       |
 | `map100.computeIfPresent(1, _+_).get(1)`                 | 101     |
 | `mapA.exists((k, _) => k % 2 == 0)`                      | true    |

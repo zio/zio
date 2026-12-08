@@ -37,7 +37,7 @@ The lookup for `List[Int]` returns the list of strings: the second call to `Clas
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 The guide uses `Tag`, described in [Tag and the TagK Family](../reference/tag.md), and its `LightTypeTag`, described in [LightTypeTag](../reference/light-type-tag.md). All examples use these imports:

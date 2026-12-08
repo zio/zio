@@ -2440,6 +2440,8 @@ For maximum efficiency you should create hubs with capacities that are powers of
 
 Just like a bounded queue, a bounded hub applies back pressure to publishers when it is at capacity, so publishers will semantically block on calls to `publish` if the hub is full.
 
+All subscribers of a hub share one buffer. A slot in that buffer is freed only after every current subscriber has read it, so the slowest subscriber decides when a bounded or dropping hub is full.
+
 The advantage of the back pressure strategy is that it guarantees that all subscribers will receive all messages published to the hub while they are subscribed. However, it does create the risk that a slow subscriber will slow down the rate at which messages are published and received by other subscribers.
 
 If you do not want this you can create a hub with `Hub.dropping`:
@@ -2477,6 +2479,8 @@ object Hub {
 An unbounded hub is never at capacity so publishing to an unbounded hub always immediately succeeds. Its `capacity` is `Int.MaxValue`.
 
 The advantage of an unbounded hub is that it combines the guarantees that all subscribers will receive all messages published to the hub and that a slow subscriber will not slow down the rate at which messages are published and received by other subscribers. However, it does this at the cost of potentially growing without bound if messages are published to the hub more quickly than they are taken by the slowest subscriber.
+
+Each strategy leaves a different set of values in the shared buffer when a subscriber stops reading.
 
 In general you should prefer bounded, dropping, or sliding hubs for this reason. However, unbounded hubs can be useful in certain situations where you do not know exactly how many values will be published to the hub but are confident that it will not exceed a reasonable size or want to handle that concern at a higher level of your application.
 
@@ -3197,12 +3201,12 @@ Let's create some `Ref`s from immutable values:
 val makeCounter = Ref.make(0)
 // makeCounter: UIO[Ref[Int]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@3cd7bc92
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@48728ec6
 // )
 val makeString  = Ref.make("initial")
 // makeString: UIO[Ref[String]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@2c899245
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@cae8767
 // )
 
 sealed trait State
@@ -3213,7 +3217,7 @@ case object Closed  extends State
 val makeState = Ref.make[State](Active)
 // makeState: UIO[Ref[State]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@22430a9a
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@1e7fc92d
 // )
 ```
 
@@ -3232,7 +3236,7 @@ val init = collection.mutable.Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@46d32eb5
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@6c727f99
 // )
 ```
 
@@ -3244,7 +3248,7 @@ val init = Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20981/0x000076e42a441800@6c62e2a4
+//   eval = zio.Ref$$$Lambda$20933/0x0000730bab20a720@216088d1
 // )
 ```
 
@@ -18700,25 +18704,25 @@ import zio._
 // 1. Build a minimal logger from a pure function
 val msgLogger: ZLogger[String, Unit] =
   ZLogger.simple[String, Unit](msg => println(s"LOG: $msg"))
-// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@33b3af77
+// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@310a8896
 
 // 2. Adapt it to accept integers as messages
 val intLogger: ZLogger[Int, Unit] =
   msgLogger.contramap[Int](_.toString)
-// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@1fbbf694
+// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@134bb482
 
 // 3. Filter so only Warning and above produce output
 val warnLogger: ZLogger[String, Option[Unit]] =
   msgLogger.filterLogLevel(_ >= LogLevel.Warning)
-// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@479ceb2d
+// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@1cbd986c
 
 // 4. Test the formatted output of ZLogger.default without a running fiber
 val sampleLine: String = ZLogger.default.test("something happened")
-// sampleLine: String = "timestamp=2026-12-07T17:30:10.607182460Z level=INFO thread=#zio-fiber- message=\"something happened\""
+// sampleLine: String = "timestamp=2026-12-08T12:52:10.354593389Z level=INFO thread=#zio-fiber- message=\"something happened\""
 
 // 5. Fan both loggers together; Zippable[String, Unit].Out = String
 val combined: ZLogger[String, String] = ZLogger.default ++ msgLogger
-// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@12334e11
+// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@16ae056e
 ```
 
 ### Construction / Creating Instances
@@ -21206,7 +21210,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$20084/0x000076e42b35c9c0@21d07101
+//     f = zio.ZIO$$$Lambda$20036/0x0000730bab01bc58@79f83ff0
 //   ),
 //   successK = <function1>
 // )
@@ -22169,7 +22173,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@1dff9b0d
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@43f75159
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -22182,12 +22186,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(schedule.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19362/0x000076e42b1b0000@7f65410
+//       eval = zio.ZIO$$$Lambda$19269/0x0000730baae66cb0@72d8c3f2
 //     ),
-//     successK = zio.ZIO$$$Lambda$20074/0x000076e42b34a068@13879267
+//     successK = zio.ZIO$$$Lambda$20026/0x0000730bab016000@5ddb53c5
 //   ),
-//   successK = zio.ZIO$$$Lambda$19365/0x000076e42b1b2278@2c1e1e60,
-//   failureK = zio.ZIO$$Lambda$20910/0x000076e42a4f2760@1ba48073
+//   successK = zio.ZIO$$$Lambda$19272/0x0000730baae6cfd0@2f1a4231,
+//   failureK = zio.ZIO$$Lambda$20862/0x0000730bab1df478@10ff93b8
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -22199,11 +22203,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(schedule.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19362/0x000076e42b1b0000@7f65410
+//       eval = zio.ZIO$$$Lambda$19269/0x0000730baae66cb0@72d8c3f2
 //     ),
-//     successK = zio.ZIO$$$Lambda$20074/0x000076e42b34a068@6dc21539
+//     successK = zio.ZIO$$$Lambda$20026/0x0000730bab016000@6afba2e9
 //   ),
-//   successK = zio.ZIO$$Lambda$21311/0x000076e4299fce18@5bfc1ece
+//   successK = zio.ZIO$$Lambda$21263/0x0000730bab31ad68@4702ee8b
 // )
 ```
 
@@ -27781,7 +27785,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@64ea3fa7
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@4c239c61
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -27809,9 +27813,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@3167c664
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@7c9c2848
 // )
 ```
 
@@ -27860,7 +27864,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@25b8599d
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@7a5b0826
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -27890,9 +27894,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@1673dc54
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@4e78e03c
 // )
 ```
 
@@ -27923,7 +27927,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@19d92b50
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@7353a91f
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -27938,9 +27942,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@79fa6e36
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@5a03e53d
 // )
 ```
 
@@ -27984,7 +27988,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@3cd18a84
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@735ca6cc
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28001,9 +28005,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@6c62c6d7
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@7c466935
 // )
 ```
 
@@ -28035,7 +28039,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@16f70901
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@5cb4c287
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -28052,9 +28056,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@4270de74
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@12bf1755
 // )
 ```
 
@@ -28086,7 +28090,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@3285e383
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@486b20ec
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -28117,9 +28121,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@6959065c
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@5646e4cf
 // )
 ```
 
@@ -28152,7 +28156,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@2ff356cf
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@602c9f8d
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28168,9 +28172,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@7eff31a2
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@511e783d
 // )
 ```
 
@@ -28201,7 +28205,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@603419
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@71f9cb33
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -28228,9 +28232,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@2da15dea
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@766e83de
 // )
 ```
 
@@ -28250,7 +28254,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@9e19bbe
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@7ad76360
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -28273,9 +28277,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@2d5004d6
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@39922370
 // )
 ```
 
@@ -28291,7 +28295,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@54190bb6
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@39427ed2
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -28313,9 +28317,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@4c60a7f6
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@16e4dafb
 // )
 ```
 
@@ -28331,7 +28335,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@40fa2b3b
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@3696513f
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -28351,9 +28355,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@5fc4665b
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@6513127
 // )
 ```
 
@@ -28371,7 +28375,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@52168f40
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@7fb1ac61
 
 val example = {
   val scoped = ZIO.scoped {
@@ -28393,9 +28397,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//       eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //     ),
-//     successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@61a503d1
+//     successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@68b832db
 //   ),
 //   successK = <function1>
 // )
@@ -28835,7 +28839,7 @@ def run[E, A](effect: IO[E, A]): Either[E, A] =
 
 #### Running a Workflow After the Commit
 
-A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once the transaction has committed, which suits side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered. When the transaction retries, its body runs again from the start, and only the workflows registered by the final run are kept:
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs after the transaction ends, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered:
 
 ```scala
 run(for {
@@ -28850,6 +28854,26 @@ run(for {
 // )
 ```
 
+Whether the registered workflows run depends on how the transaction ran, not only on whether it committed:
+
+- When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
+- When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
+- A workflow registered in the first transaction of `ZSTM#orElse` still runs when that transaction fails or retries and the second one runs instead, although `ZSTM#orElse` throws away the first transaction's writes
+
+To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
+
+```scala
+run(for {
+  log    <- Ref.make(List.empty[String])
+  ready  <- TRef.make(false).commit
+  waiter <- (ready.get.flatMap(STM.check(_)).commit *> log.update("ready" :: _)).fork
+  _      <- ready.set(true).commit
+  _      <- waiter.join
+  events <- log.get
+} yield events)
+// res1: Either[Nothing, List[String]] = Right(value = List("ready"))
+```
+
 #### Conditional Transactions
 
 `ZSTM#when` and `ZSTM#unless` run a transaction only when a plain `Boolean` is `true` or `false`, and return its result in an `Option`. `ZSTM#whenSTM`, `ZSTM#unlessSTM` and `STM.ifSTM` take the condition as a transaction instead, so it can read a `TRef`:
@@ -28862,7 +28886,7 @@ run((for {
   _     <- count.update(_ + 10).unlessSTM(open.get)
   value <- count.get
 } yield value).commit)
-// res1: Either[Nothing, Int] = Right(value = 1)
+// res2: Either[Nothing, Int] = Right(value = 1)
 ```
 
 To wait for a condition instead of skipping the work, `ZSTM#retryUntil` and `ZSTM#retryWhile` retry the transaction until its result passes a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
@@ -28877,7 +28901,7 @@ run((for {
   ids   <- STM.replicateSTM(3)(next.getAndUpdate(_ + 1))
   total <- STM.foldLeft(ids)(0)((sum, id) => STM.succeed(sum + id))
 } yield (ids.toList, total)).commit)
-// res2: Either[Nothing, (List[Int], Int)] = Right(
+// res3: Either[Nothing, (List[Int], Int)] = Right(
 //   value = (List(100, 101, 102), 303)
 // )
 ```
@@ -28892,7 +28916,7 @@ run(for {
   result   <- (attempts.update(_ + 1) *> STM.fail("rejected")).commitEither.either
   count    <- attempts.get.commit
 } yield (result, count))
-// res3: Either[Nothing, (Either[String, Nothing], Int)] = Right(
+// res4: Either[Nothing, (Either[String, Nothing], Int)] = Right(
 //   value = (Left(value = "rejected"), 1)
 // )
 ```
@@ -33486,14 +33510,14 @@ We can create a stream from a `Chunk`:
 
 ```scala
 val s1 = ZStream.fromChunk(Chunk(1, 2, 3))
-// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@cb87245
+// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@68fe12e9
 ```
 
 Or from multiple `Chunks`:
 
 ```scala
 val s2 = ZStream.fromChunks(Chunk(1, 2, 3), Chunk(4, 5, 6))
-// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@2b48adaf
+// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@25a209e6
 ```
 
 ### From ZIO
@@ -35642,6 +35666,10 @@ object MainApp extends ZIOAppDefault {
 // The final value of foo is Some(100)
 ```
 
+Each call on a `ConcurrentMap` is safe on its own, but an update split into two calls is not:
+
+With `get` then `put`, fiber B can read the old value before fiber A writes, so one increment is lost; `compute` reads and writes in one step, so `"foo"` ends at 2.
+
 ### Creation
 
 To make an empty `ConcurrentMap` we use `ConcurrentMap.empty`:
@@ -35663,7 +35691,9 @@ val map2 = ConcurrentMap.fromIterable(List(("foo", 0), ("bar", 1), ("baz", 2)))
 
 ### Update Operations
 
-Basic operations are provided to manipulate the values in the `ConcurrentMap`:
+Basic operations are provided to manipulate the values in the `ConcurrentMap`. To change a key that other fibers also use, pick the one call that does the whole update:
+
+Each of these calls checks and changes its key in one step, so no other fiber can change the key in between.
 
 #### Putting values
 
@@ -35675,13 +35705,13 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 #### Removing values
 
-| Method                                      | Definition                                                                                                 |
-|---------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it.                        |                        
-| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.                                      |                                      
-| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                                             |
-| `clear: UIO[Unit]`                          | Removes all elements.                                                                                      |
+| Method                                      | Definition                                                                          |
+|---------------------------------------------|-------------------------------------------------------------------------------------|
+| `remove(key: K): UIO[Option[V]]`            | Removes the entry for the given key, optionally returning value associated with it. |
+| `remove(key: K, value: V): UIO[Boolean]`    | Removes the entry for the given key if it is mapped to a given value.               |
+| `removeIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which satisfy the given predicate.                             |
+| `retainIf(p: (K, V) => Boolean): UIO[Unit]` | Removes all elements which do not satisfy the given predicate.                      |
+| `clear: UIO[Unit]`                          | Removes all elements.                                                               |
 
 #### Replacing values
 
@@ -35692,11 +35722,15 @@ Basic operations are provided to manipulate the values in the `ConcurrentMap`:
 
 #### Remapping Values
 
-| Method                                                         | Definition                                                                                                 |
-|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `compute(key: K, remap: (K, V) => V): UIO[Option[V]]`          | Attempts to compute a mapping for the given key and its current mapped value.                              |
-| `def computeIfAbsent(key: K, map: K => V): UIO[V]`             | Computes a value of a non-existing key.                                                                    |
-| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]` | Attempts to compute a new mapping of an existing key.                                                      |
+| Method                                                                | Definition                                                                                                 |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `compute(key: K, remap: (K, Option[V]) => Option[V]): UIO[Option[V]]` | Attempts to compute a mapping for the given key and its current mapped value (or `None` if there is none). |
+| `def computeIfAbsent(key: K, map: K => V): UIO[V]`                    | Computes a value of a non-existing key.                                                                    |
+| `computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]]`        | Attempts to compute a new mapping of an existing key.                                                      |
+
+`compute` gets `None` for an absent key and can add, change or remove it; `computeIfPresent` and `computeIfAbsent` call their function in only one of the two cases.
+
+When several fibers call `computeIfAbsent` for the same missing key, `load` runs once and every fiber gets its result; the others wait meanwhile, holding their threads.
 
 ### Retrieval Operations
 
@@ -35732,7 +35766,7 @@ for {
 |----------------------------------------------------------|---------|
 | `mapA.collectFirst { case (3, _) => "Three" }`           | "Three" |
 | `mapA.collectFirst { case (4, _) => "Four" }`            | Empty   |
-| `map100.compute(1, _+_).get(1)`                          | 101     |
+| `map100.compute(1, (_, v) => v.map(_ + 1)).get(1)`       | 101     |
 | `emptyMap.computeIfAbsent("abc", _.length).get("abc")`   | 3       |
 | `map100.computeIfPresent(1, _+_).get(1)`                 | 101     |
 | `mapA.exists((k, _) => k % 2 == 0)`                      | true    |
@@ -35768,7 +35802,9 @@ A `ConcurrentSet` is a Set wrapper over `java.util.concurrent.ConcurrentHashMap`
 
 ### Update Operations
 
-Basic operations are provided to manipulate the values in the `ConcurrentSet`:
+Basic operations are provided to manipulate the values in the `ConcurrentSet`. When several fibers use the same set, act on the `Boolean` that an update returns, not on a `contains` call made before it:
+
+`contains` then `add` is two steps, so two fibers can both see `false`; `add` checks and adds in one step, so only one fiber gets `true`.
 
 #### Adding Values
 
@@ -35783,6 +35819,14 @@ Basic operations are provided to manipulate the values in the `ConcurrentSet`:
 |-----------------------------------|-----------------------------------------------------------------------|
 | `transform(f: A => A): UIO[Unit]` | Transform all elements of the ConcurrentSet using the given function. |
 
+`transform` is not a single step, so other fibers can see the set while it is half done:
+
+`transform` copies the elements, removes them, then adds the mapped copies; in between, `size` can return 0, and an element added meanwhile is not mapped.
+
+A set holds each value once, so results of `f` that are equal become one element:
+
+`transform(_ / 2)` maps 2 and 3 to 1, so the set goes from four elements to three.
+
 #### Removing Values
 
 | Method                                     | Definition                                                                              |
@@ -35794,20 +35838,24 @@ Basic operations are provided to manipulate the values in the `ConcurrentSet`:
 | `retainIf(p: A => Boolean): UIO[Boolean]`  | Removes all elements which do not satisfy the given predicate.                          |
 | `clear: UIO[Unit]`                         | Removes all elements.                                                                   |
 
+The `Boolean` that each of these calls returns says whether the call itself changed the set:
+
+An update's `Boolean` comes from the same step that changed the set, so it is safe to act on; `contains` only reports a moment.
+
 ### Retrieval Operations
 
-| Method                                                        | Definition                                                                                                 |
-|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| `collectFirst[B](pf: PartialFunction[(A, B)): UIO[Option[B]]` | Finds the first element of a set for which the partial function is defined and applies the function to it. |
-| `exists(p: A => Boolean): UIO[Boolean]`                       | Tests whether a given predicate holds true for at least one element in the set.                            |
-| `fold[R, E, S](zero: S)(f: (S, A) => S): UIO[S]`              | Folds the elements of a set using the given binary operator.                                               |
-| `forall(p: A => Boolean): UIO[Boolean]`                       | Tests whether a predicate is satisfied by all elements of a set.                                           |
-| `find[B](p: A => Boolean): UIO[Option[A]]`                    | Retrieves the elements in which predicate is satisfied.                                                    |
-| `contains(x: A): UIO[Boolean]`                                | Tests whether if the element is in the set.                                                                |
-| `containsAll(xs: Iterable[A]): UIO[Boolean]`                  | Tests if the elements in the collection are a subset of the set.                                           |
-| `size: UIO[Int]`                                              | Number of elements in the set.                                                                             |
-| `isEmpty: UIO[Boolean]`                                       | True if there are no elements in the set.                                                                  |
-| `toSet: UIO[Set[A]]`                                          | Convert the ConcurrentSet to Set.                                                                          |
+| Method                                                       | Definition                                                                                                 |
+|--------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `collectFirst[B](pf: PartialFunction[A, B]): UIO[Option[B]]` | Finds the first element of a set for which the partial function is defined and applies the function to it. |
+| `exists(p: A => Boolean): UIO[Boolean]`                      | Tests whether a given predicate holds true for at least one element in the set.                            |
+| `fold[R, E, S](zero: S)(f: (S, A) => S): UIO[S]`             | Folds the elements of a set using the given binary operator.                                               |
+| `forall(p: A => Boolean): UIO[Boolean]`                      | Tests whether a predicate is satisfied by all elements of a set.                                           |
+| `find[B](p: A => Boolean): UIO[Option[A]]`                   | Retrieves the elements in which predicate is satisfied.                                                    |
+| `contains(x: A): UIO[Boolean]`                               | Tests whether if the element is in the set.                                                                |
+| `containsAll(xs: Iterable[A]): UIO[Boolean]`                 | Tests if the elements in the collection are a subset of the set.                                           |
+| `size: UIO[Int]`                                             | Number of elements in the set.                                                                             |
+| `isEmpty: UIO[Boolean]`                                      | True if there are no elements in the set.                                                                  |
+| `toSet: UIO[Set[A]]`                                         | Convert the ConcurrentSet to Set.                                                                          |
 
 ### Example Usage
 
@@ -35827,17 +35875,17 @@ for {
 | `emptySet.add(1).toSet`                   | Set(1)                |
 | `setA.addAll(Chunk(5, 6).toSet)`          | Set(1, 2, 3, 4, 5, 6) |
 | `setA.remove(1).toSet`                    | Set(2, 3, 4)          |
-| `setA.removeAll(1, 3).toSet`              | Set(2, 4)             |
+| `setA.removeAll(List(1, 3)).toSet`        | Set(2, 4)             |
 | `setA.retainAll(List(1, 3, 5, 6)).toSet`  | Set(1, 3)             |
 | `setA.clear.isEmpty`                      | true                  |
 | `setA.contains(5)`                        | false                 |
 | `setA.containsAll(Chunk(1, 2, 3))`        | true                  |
 | `setA.exists(_ > 4)`                      | false                 |
-| `setA.forAll(_ < 5)`                      | true                  |
+| `setA.forall(_ < 5)`                      | true                  |
 | `setA.removeIf(_ % 2 == 0)`               | Set(1, 3)             |
 | `setA.retainIf(_ % 2 == 0)`               | Set(2, 4)             |
-| `setA.find(_ > 2)`                        | Set(3, 4)             |
-| `setA.collectFirst { case 3 => "Three" }` | Set(3)                |
+| `setA.find(_ > 2)`                        | Some(3)               |
+| `setA.collectFirst { case 3 => "Three" }` | Some("Three")         |
 | `setA.size`                               | 4                     |
 | `setA.transform(_ + 10)`                  | Set(11, 12, 13, 14)   |
 | `setA.fold(0)(_ + _)`                     | 10                    |
@@ -35848,35 +35896,42 @@ for {
 
 A synchronization aid that allows one or more fibers to wait until a set of operations being performed in other fibers completes.
 
-A `CountDownLatch` is initialized with a given count. The `await` method block until the current count reaches zero due to invocations of the `countDown` method, after which all waiting fibers are released and any subsequent invocations of `await` return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that
+A `CountdownLatch` is initialized with a given count. The `await` method block until the current count reaches zero due to invocations of the `countDown` method, after which all waiting fibers are released and any subsequent invocations of `await` return immediately. This is a one-shot phenomenon -- the count cannot be reset. If you need a version that
 resets the count, consider using a [`CyclicBarrier`](cyclicbarrier.md).
 
-A `CountDownLatch` is a versatile synchronization tool and can be used for a number of purposes. A `CountDownLatch` initialized with a count of one serves as a simple on/off latch, or gate: all fibers invoking `await` wait at the gate until it is opened by a fiber invoking `countDown`. A `CountDownLatch`initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.
+A `CountdownLatch` is a versatile synchronization tool and can be used for a number of purposes. A `CountdownLatch` initialized with a count of one serves as a simple on/off latch, or gate: all fibers invoking `await` wait at the gate until it is opened by a fiber invoking `countDown`. A `CountdownLatch` initialized to N can be used to make one fiber wait until N fibers have completed some action, or some action has been completed N times.
 
-A useful property of a `CountDownLatch` is that it doesn't require that fibers calling `countDown` wait for the count to reach zero before proceeding, it simply prevents any fiber from proceeding past an `await`until all fibers could pass.
+A useful property of a `CountdownLatch` is that it doesn't require that fibers calling `countDown` wait for the count to reach zero before proceeding, it simply prevents any fiber from proceeding past an `await` until all fibers could pass.
+
+A `CountdownLatch` opens once, like a `Promise`, but only after n `countDown` calls; a `CyclicBarrier` closes again after each round.
 
 ### Creation
 
-To create a `CountDownLatch` we can simply use the `make` constructor. It takes an initial number, for the countdown counter:
+To create a `CountdownLatch` we can simply use the `make` constructor. It takes an initial number, for the countdown counter:
 
 ```scala
 object CountdownLatch {
-  def make(n: Int): IO[Option[Nothing], CountdownLatch]
+  def make(n: Int): UIO[CountdownLatch]
 }
 ```
 
+The count must be positive: `CountdownLatch.make` dies with an `IllegalArgumentException` ("n must be positive") when `n` is zero or negative.
+
 ### Operations
 
-There are two important operations defined on `CountdownLatch`:
+There are two important operations defined on `CountdownLatch`, plus an accessor for the current count:
 
 ```scala
 class CountdownLatch {
   val countDown: UIO[Unit]
   val await: UIO[Unit]
+  val count: UIO[Int]
 }
 ```
 
-The **`countDown`** operation decrements the count of the latch, releasing all waiting fibers if the count reaches zero, and the **`await`** operation causes the current fiber to wait until the latch has counted down to zero.
+The **`countDown`** operation decrements the count of the latch, releasing all waiting fibers if the count reaches zero, and the **`await`** operation causes the current fiber to wait until the latch has counted down to zero. The **`count`** accessor returns the current count. Once the count is zero, `countDown` does nothing and `await` returns immediately.
+
+Two fibers wait in `await`; the `countDown` that brings the count to 0 releases both at once, and the fibers calling `countDown` never wait.
 
 ### Examples
 
@@ -35909,7 +35964,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Alternatively, we can have an on/off latch using `CountDownLatch` with an initial count of _one_:
+Alternatively, we can have an on/off latch using `CountdownLatch` with an initial count of _one_:
 
 ```scala
 import zio._
@@ -36029,7 +36084,7 @@ object MainApp extends ZIOAppDefault {
       _ <- ZIO.sleep(Duration.fromMillis(d))
       _ <- ZIO.debug(s"task-$name: finished my job and waiting for other parties to finish their jobs")
       _ <- b.await 
-      _ <- ZIO.debug(s"task-$name: the barrier is now broken, so I'm going to exit immediately!")
+      _ <- ZIO.debug(s"task-$name: the barrier is now released, so I'm going to exit immediately!")
     } yield ()
 
   def run =
@@ -36041,9 +36096,13 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
+The following diagram shows one round of such a barrier, created with `CyclicBarrier.make(3, action)` so that it also runs an action:
+
+Parties 1 and 2 wait in `await`; party 3 arrives last, runs `action` on its own fiber, and then all three are released. Each `await` returns the number of parties that were still to come: 2, 1 and 0.
+
 ### Cyclic Example
 
-ّIf we change the previous example and add more than three tasks, the first three arriving tasks will be blocked and wait for synchronization. After the barrier is broken, the next three tasks will be blocked on the next barrier. **This process will be executed again and again for further tasks. This is why we say that the barrier is cyclic**:
+ّIf we change the previous example and add more than three tasks, the first three arriving tasks will be blocked and wait for synchronization. After the barrier is released, the next three tasks will be blocked on the next barrier. **This process will be executed again and again for further tasks. This is why we say that the barrier is cyclic**:
 
 ```scala
 import zio._
@@ -36059,7 +36118,7 @@ object MainApp extends ZIOAppDefault {
       _ <- ZIO.sleep(Duration.fromMillis(d))
       _ <- ZIO.debug(s"task-$name: finished my job and waiting for other parties to finish their jobs")
       _ <- b.await
-      _ <- ZIO.debug(s"task-$name: the barrier is now broken, so I'm going to exit immediately!")
+      _ <- ZIO.debug(s"task-$name: the barrier is now released, so I'm going to exit immediately!")
     } yield ()
 
   def run =
@@ -36081,9 +36140,11 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-In this example after breakage of the barrier by proceeding with `task 1`, `task 2`, and `task 3`, the `CyclicBarrier` will be reset to the initial state, so other tasks can come in and `await` on the barrier. So here, `task 4` and `task 5`, proceed with their job and finally wait for all parties to come into the barrier point, but in this example, as we didn't provide `task 6`, the remaining tasks will block the execution of the whole program, infinitely; because the number of waiting fibers are not equal to `parties`.
+In this example after the barrier is released by `task 1`, `task 2`, and `task 3`, the `CyclicBarrier` will be reset to the initial state, so other tasks can come in and `await` on the barrier. So here, `task 4` and `task 5`, proceed with their job and finally wait for all parties to come into the barrier point, but in this example, as we didn't provide `task 6`, the remaining tasks will block the execution of the whole program, infinitely; because the number of waiting fibers are not equal to `parties`.
 
 If we add another concurrent task (e.g. `task("6")`) to our list of tasks, finally the next group of jobs that are waiting for each other will trip the barrier.
+
+The same barrier serves round after round without a `reset`: whichever worker arrives last runs `action` and releases the round.
 
 ### Internals
 
@@ -36091,17 +36152,20 @@ Each `CyclicBarrier` has the following internal _private_ properties, knowing th
 
 ```scala
 class CyclicBarrier private (
-  private val _parties: Int,
-  private val _waiting: Ref[Int],
-  private val _lock: Ref[Promise[Unit, Unit]],
-  private val _action: UIO[Any],
-  private val _broken: Ref[Boolean]
-)
+  val parties: Int,
+  _action: UIO[Any]
+) {
+  @volatile private var _broken: Boolean           = false
+  @volatile private var _lock: Promise[Unit, Unit] = ???
+  @volatile private var _waiting: Int              = 0
+
+  private val semaphore: Semaphore = ???
+}
 ```
 
 Let's introduce each one:
 
-1. `_parties`— The fibers that need to synchronize their execution are called _parties_. It is an immutable property and will be assigned when we create a `CyclicBarrier` using one of the `make` constructors of the `CyclicBarrier`.
+1. `parties`— The fibers that need to synchronize their execution are called _parties_. It is an immutable property and will be assigned when we create a `CyclicBarrier` using one of the `make` constructors of the `CyclicBarrier`.
 2. `_waiting`— This is a mutable property that denotes the number of already fibers waiting for the release of the barrier. These fibers are waiting together for synchronization purpose. To access this property, we can use the `waiting` member of a `CyclicBarrier` which returns `UIO[Int]`.
 3. `_lock`— This is a mutable property that contains a `Promise[Unit, Unit]`:
   - When a barrier is _released_, the value of this promise internally will be succeeded with a `Unit` value.
@@ -36112,10 +36176,7 @@ Let's introduce each one:
   - The default value of `_broken` is `false`.
   - When one of the `_waiting` fibers is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
   - We can access this value using `isBroken` method on a `CyclicBarrier`.
-
-### Diagram
-
-The following diagram visualizes how fibers interact with a CyclicBarrier as they progress through synchronization points. It demonstrates the flow of fibers awaiting the barrier, the barrier being released when all parties arrive, and how the barrier resets for subsequent cycles.
+6. `semaphore`— A `Semaphore` with a single permit. Every change to `_waiting`, `_lock` and `_broken` happens while holding its permit, so the state changes one `await` or `reset` at a time.
 
 ### Operations
 
@@ -36126,18 +36187,18 @@ Let's take a look at the operations defined on a `CyclicBarrier`, then we'll dri
 | `parties: Int`           | The number of parties required to trip this barrier.                                        |
 | `waiting: UIO[Int]`      | The number of parties currently waiting at the barrier.                                     |
 | `await: IO[Unit, Int]`   | Waits until all parties have invoked await on this barrier. Fails if the barrier is broken. |
-| `reset: UIO[Unit]`       | Resets the barrier to its initial state. Breaks any waiting party.                          |
+| `reset: UIO[Unit]`       | Resets the barrier to its initial state. Any waiting party fails with `()`.                 |
 | `isBroken: UIO[Boolean]` | Queries if this barrier is in a broken state.                                               |
 
 #### reset
 
-When we reset a barrier, the barrier will be reset to its _initial state_ through the following uninterruptible steps:
-- It breaks any waiting party. So all _waiting_ fibers will be interrupted correspondingly.
+When we reset a barrier, the barrier will be reset to its _initial state_ in a single step that no other `await` or `reset` call can interleave with:
+- Any waiting party fails with `()`. The waiting fibers are not interrupted, and the barrier is not marked as broken.
 - The barrier will be ready to synchronize the next groups of parties. So further `await` calls will be accepted for synchronization. This is why we say that the barrier is cyclic.
 - Number of _waiting_ fibers will be reset to zero, so there is no fiber in a _waiting_ state.
 - If the barrier is broken, it will set its _broken status_ to `false`.
 
-Here is an example shows the mechanism of `reset` method:
+In the following example, two of three parties wait at the barrier when we call `reset`. Both fail with `()`, none of them is interrupted, and the barrier is not broken afterwards:
 
 ```scala
 import zio._
@@ -36145,45 +36206,44 @@ import zio.concurrent.CyclicBarrier
 
 object MainApp extends ZIOAppDefault {
   def task(name: String, b: CyclicBarrier) =
-    for {
+    (for {
       _ <- ZIO.debug(s"task-$name: started my job right now!")
       _ <- b.await
       _ <- ZIO.debug(
              s"task-$name: the barrier is now released, " +
                s"so I'm going to exit immediately!"
            )
-    } yield ()
+    } yield ()).onInterrupt(ZIO.debug(s"task-$name: interrupted!")).either
 
   def run =
     for {
       b  <- CyclicBarrier.make(3)
       f1 <- task("1", b).fork
       f2 <- task("2", b).fork
-      f3 <-
-        (ZIO.sleep(1.second) *> task("3", b))
-          .onInterrupt(
-            ZIO.debug(
-              "task-3: I started my job with some delay! " +
-                "so before getting the chance to await on the barrier, " +
-                "the reset operation interrupted me!"
-            )
-          )
-          .fork
-      _ <- f1.status.repeatWhile(!_.isInstanceOf[Fiber.Status.Suspended])
-      _ <- f2.status.repeatWhile(!_.isInstanceOf[Fiber.Status.Suspended])
-      _ <- b.waiting.debug("waiting fibers before reset")
-      _ <- ZIO.whenZIO(f3.status.map(_.isInstanceOf[Fiber.Status.Running]))(b.reset)
-      _ <- b.waiting.debug("waiting fibers after reset")
-      _ <- f1.join
-      _ <- f2.join
-      _ <- f3.join
+      _  <- b.waiting.repeatUntil(_ == 2)
+      _  <- b.waiting.debug("waiting fibers before reset")
+      _  <- b.reset
+      _  <- b.waiting.debug("waiting fibers after reset")
+      _  <- b.isBroken.debug("barrier is broken after reset")
+      _  <- f1.join.debug("task-1 result")
+      _  <- f2.join.debug("task-2 result")
     } yield ()
 }
+// Output:
+// task-1: started my job right now!
+// task-2: started my job right now!
+// waiting fibers before reset: 2
+// waiting fibers after reset: 0
+// barrier is broken after reset: false
+// task-1 result: Left(())
+// task-2 result: Left(())
 ```
+
+The `Left(())` results show that `reset` made `await` fail with `()` in both tasks. The `interrupted!` message never appears, because the waiting fibers are not interrupted.
 
 #### await
 
-When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Unit, Int]` through the following uninterruptible steps:
+When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Unit, Int]`. Its bookkeeping steps are uninterruptible, but waiting for the other parties and running the _action_ are interruptible:
 - If the barrier is broken, it will fail with the type of `Unit`.
 - Then, it will wait until all parties have invoked `await` on this barrier:
   - If the number of _waiting_ fibers reaches the number of _parties_:
@@ -36194,9 +36254,11 @@ When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Un
 
 #### Barrier Breakage Model
 
-A barrier can be broken in one of the following cases:
-1. The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: If a fiber leaves a barrier point prematurely because of interruption, failure, or timeout, all other fibers waiting at that barrier point will break other parties.
-2. Manual reset of a barrier will break all waiting parties.
+The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: if a waiting fiber is interrupted, the barrier breaks, all other fibers waiting at that barrier point fail with `()`, and every later `await` fails with `()` until we call `reset`. A `timeout` that runs out interrupts the waiting fiber, so it breaks the barrier too.
+
+A manual `reset` is different: it makes the waiting parties fail with `()`, but it does not mark the barrier as broken. It also clears any earlier broken state.
+
+An interrupted waiting party breaks the barrier, and `reset` makes it not broken again; a `reset` while parties wait makes them fail with `()` without breaking the barrier.
 
 An example:
 
@@ -36218,6 +36280,8 @@ for {
   res2      <- f2.await
 } yield assert(!isBroken1 && isBroken2)
 ```
+
+A timeout breaks the barrier: the timed-out party gets `None`, the other waiting party fails with `()`, a later `await` fails at once, and `reset` makes the barrier usable again.
 
 ### See Also
 
@@ -36243,7 +36307,7 @@ libraryDependencies += "dev.zio" %% "zio-concurrent" % "2.x.x"
 ZIO has several synchronization tools:
 
 - **[`ReentrantLock`](reentrantlock.md)**— The `ReentrantLock` is a synchronization tool that is useful for synchronizing blocks of code.
-- **[`CountDownLatch`](countdownlatch.md)**— The `CountDownLatch` is a synchronization tool that allows one or more fibers to wait for the finalization of multiple operations.
+- **[`CountdownLatch`](countdownlatch.md)**— The `CountdownLatch` is a synchronization tool that allows one or more fibers to wait for the finalization of multiple operations.
 - **[`CyclicBarrier`](cyclicbarrier.md)**— The `CyclicBarrier` is a synchronization tool that allows a set of fibers to all wait for each other to reach a common barrier point.
 - **[`MVar`](mvar.md)**— The `MVar` is a mutable location that is either empty or holds one value; fibers block to take from an empty one or put into a full one.
 
@@ -36262,7 +36326,7 @@ An `MVar[A]` is a mutable location that is either empty or contains a value of t
 
 `MVar` can be used in multiple different ways:
 - As a simple on/off latch
-- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as [`acquire`](../resource/index.md) and `release`
+- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
 - As a synchronized mutable variable
 - As a channel, with `take` and `put` as `receive` and `send`
 
@@ -36290,6 +36354,8 @@ val full = MVar.make(42)
 
 ### Operations
 
+An `MVar` is either empty or full; each call either moves it to the other state, keeps it full, or waits until it can.
+
 #### Blocking `put` and `take`
 
 `MVar` has two fundamental operations:
@@ -36310,16 +36376,25 @@ So we can put something into it, making it full, or take something out, making i
 
 These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
 
+The consumer's `take` waits until the producer's `put(1)` fills the `MVar`; later the producer's `put(3)` waits until the consumer's `take` empties it.
+
+Two more operations also wait while the `MVar` is empty and leave it full: `MVar#read` returns the current value without emptying the `MVar`, and `MVar#swap` replaces the value and returns the previous one in a single step. If a `take` is waiting too, it can empty the `MVar` before a waiting `read` sees it, so `read` does not always receive the next `put`. Fibers waiting on the same `MVar` are not guaranteed to be served in the order they started waiting.
+
 #### Nonblocking `tryPut` and `tryTake`
 
 While `put` and `take` are blocking operations, there are also non-blocking versions of these operations:
 - `MVar#tryPut` which tries to fill an `MVar` and returns `true` if successful or `false` if it is full.
 - `MVar#tryTake` which tries to empty an `MVar` and returns `Some(x)` if it is full of `x` or `None` if it is empty.
+- `MVar#tryRead` which returns `Some(x)` if the `MVar` is full of `x`, leaving it full, or `None` if it is empty.
+
+To check the state, `MVar#isEmpty` returns whether the `MVar` is empty. The result is only a snapshot, because another fiber can fill or empty the `MVar` right after the check, so prefer `tryTake` when we want to act on the content.
 
 ```scala
 class MVar[A] {
   def tryPut(x: A): UIO[Boolean] = ???
   def tryTake: UIO[Option[A]] = ???
+  def tryRead: UIO[Option[A]] = ???
+  def isEmpty: UIO[Boolean] = ???
 }
 ```
 
@@ -36337,6 +36412,10 @@ class MVar[A] {
 Like the `put` and `take` operations, the `update` and `modify` operations are blocking, this means if the `MVar` is empty, they will block the calling fiber until the `MVar` becomes full.
 
 ### Use Cases
+
+The use cases below all rest on the same two rules, `put` waits while the `MVar` is full and `take` waits while it is empty; they differ in what `put` and `take` stand for:
+
+One `MVar`, four uses: as a channel, an on/off latch, a binary semaphore, or a shared variable.
 
 #### Simple On/Off Latch
 
@@ -36371,7 +36450,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one will wait for the second one to finish its work. But the second one at some point in its execution will need to synchronize with the first one. It needs to make sure that the first one has finished its work before it continues its own work.
+In the above example, we created an empty `MVar`, and then we created two `ZIO` workflows that will be executed concurrently. The first one (`job1`) does its work and then puts the unit value into the `MVar`. The second one (`job2`) starts by waiting in `take` until the first one has done that, so it makes sure that the first one has finished its work before it continues its own work.
 
 #### Binary Semaphore
 
@@ -36518,14 +36597,20 @@ object MainApp extends ZIOAppDefault {
 
 In this case, we executed the same `inc` workflow 100 times concurrently. All the concurrent fibers access the same shared mutable variable called `state` in a synchronized way. In this case, we used the `update`, a safe operation that will atomically update the value of `MVar`.
 
-A question that may be raised is that can we compose `take` and `update` to implement the same functionality for the `inc` workflow as below?
+A question that may be raised is that can we compose `take` and `put` to implement the same functionality for the `inc` workflow as below?
 
 ```scala
 def inc(state: MVar[Int]) =
   state.take.flatMap(s => state.put(s + 1))
 ```
 
-Can we say this is the same as the previous `inc` function? No, because although the `take` and `put` are atomic by themselves, their composition is not. So in a real-world scenario, in a concurrent environment it is possible that in between the `take` and `put` operations, the `state` is modified by another fiber. So this is why we used the `update` operation instead, which is an atomic operation.
+Can we say this is the same as the previous `inc` function? Not quite. While a fiber is between its `take` and its `put`, the `MVar` is empty, so the `take` calls of the other fibers wait, and no update is lost. But `take` and `put` are two separate steps:
+- If the fiber is interrupted after its `take` and before its `put`, nothing fills the `MVar` again, and every later `take` waits forever.
+- If another fiber calls `put` (or `tryPut`) without taking first, it can fill the `MVar` in between, and then this fiber's `put` waits.
+
+The `update` operation changes the value in a single step, with no empty gap, so it has neither problem. This is why we used it instead.
+
+Fiber A is interrupted between its `take` and its `put`, so the `MVar` stays empty and fiber B's `take` waits forever.
 
 #### Producer/Consumer Channel
 
@@ -36598,7 +36683,7 @@ Therefore, in reentrancy locks are acquired per-fiber instead of per-invocation.
 
 ### Creating ReentrantLocks
 
-Using `ReentrantLocks.make` we can create a reentrant lock in the _unlocked state_:
+Using `ReentrantLock.make` we can create a reentrant lock in the _unlocked state_:
 
 ```scala
 object ReentrantLock {
@@ -36625,11 +36710,13 @@ trait ReentrantLock {
 
    - When the state is _locked_ and the current fiber already holds the lock, then the _hold count_ is incremented by one, and the method returns immediately. 
 
-   - When the state is _locked_ and the lock is held by another fiber, then the current fiber will be put to sleep until the lock has been acquired, at which point the lock hold count will be reset to one.
+   - When the state is _locked_ and the lock is held by another fiber, then the current fiber will be put to sleep until the lock has been acquired, at which point the lock hold count will be reset to one. If that waiting fiber is interrupted (for example by `ZIO#timeout`), it leaves the queue of waiting fibers.
 
 2. **`ReentrantLock#unlock`**— When a fiber attempt to release the lock, one of the following cases will happen:
     - If the current fiber is the holder of this lock then the hold count is decremented. If the hold count is now zero then the lock is released. So if there are any fibers blocked on acquire, one fiber will be picked using (fairness or unfairness policy) and woken up.
     - If the current fiber is not the holder of this lock then nothing happens.
+
+Fiber A locks twice, so it must unlock twice; its last `unlock` hands the lock straight to B, the fiber that has waited longest.
 
 ### Fairness Policy
 
@@ -36637,16 +36724,19 @@ The ReentrantLock constructor offers two fairness policies:
   - unfair policy (the default)
   - fair policy
 
-When a fiber fails to acquire the lock, it is placed in the waiting queue. So when the owning fiber releases the lock, the next waiting fiber chosen by the fairness policy is allowed to try acquiring the lock:
+When a fiber fails to acquire the lock, it is placed in the waiting queue. So when the owning fiber releases the lock, the next waiting fiber chosen by the fairness policy becomes the new owner directly, with a hold count of one. The lock is handed over directly, so no other fiber, including one that calls `ReentrantLock#lock` or `ReentrantLock#tryLock` at that moment, can take it first:
   - In the case of a fairness policy, fibers always acquire a lock in the order in which they requested it. So the reentrant lock will pick the longest waiting fiber from the waiting queue.
   - In case of unfair policy, the reentrant lock will pick a random fiber from the waiting queue.
+
+A fair lock gives a released lock to the fiber that has waited longest; the default lock gives it to a waiting fiber picked at random.
 
 ### Convenience Operations
 
 1. **`ReentrantLock#tryLock`**— Acquires the lock only if it is not held by another fiber at the time of invocation otherwise it will return immediately, so it is a non-blocking operation.
 
 - When the state is _unlocked_ `tryLock` changes the state to _locked_ (with the current fiber as owner and a hold count of 1) and returns `true`.
-- When the state is _locked_ `tryLock` leaves the state _unchanged_ and returns `false`.
+- When the state is _locked_ and the current fiber already holds the lock, `ReentrantLock#tryLock` increments the _hold count_ by one and returns `true`.
+- When the state is _locked_ and another fiber holds the lock, `ReentrantLock#tryLock` leaves the state _unchanged_ and returns `false`.
 
 ```scala
 trait ReentrantLock {
@@ -36818,8 +36908,8 @@ zio-fiber-8 trying to lock the l1 while the Some(zio-fiber-7) is its owner
 ```
 
 When we run two workflows concurrently, it can cause a deadlock when the first workflow obtains `l1` and in the meantime, the second workflow obtains `l2`, now:
-  - When the first workflow tries to obtain `l2` while `l2` is being obtained by `l1`.
-  - When the second workflow tries to obtain the `l1` while the `l2` is being obtained by `l1`.
+  - When the first workflow tries to obtain `l2` while `l2` is held by the second workflow.
+  - When the second workflow tries to obtain `l1` while `l1` is held by the first workflow.
 Eventually, both fibers will enter a waiting state, and there will be a deadlock.
 
 ---
@@ -42948,9 +43038,9 @@ test("Use setSeed to generate stable values") {
 //           trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
 //           first = Stateful(
 //             trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
-//             onState = zio.ZIO$$$Lambda$20621/0x000076e42a4f9d20@ef04bb2
+//             onState = zio.ZIO$$$Lambda$20573/0x0000730bab10fa50@49d1a861
 //           ),
-//           successK = zio.test.package$ZTest$$$Lambda$20629/0x000076e42a47b508@4bf2c408
+//           successK = zio.test.package$ZTest$$$Lambda$20581/0x0000730bab1191c8@cd32f3f
 //         ),
 //         annotations = Map(zio.test.TestAnnotation@b4aaf9ee -> List(SourceLocation(random.md,17)))
 //       )
@@ -43455,11 +43545,13 @@ The bootstrap layer is shared between spec files only on the JVM. On Scala.js an
 
 ## Sharing Layers within the Same File
 
-The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer for once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
+The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
 - `provideShared`
 - `provideSomeShared`
 - `provideLayerShared`
 - `provideSomeLayerShared`
+
+`provide` builds the layer for each test; `provideShared` builds it once for the suite and releases it after the last test.
 
 The methods differ in how they build the layer and what environment they leave:
 
@@ -47995,10 +48087,11 @@ The following guides have been written to help you get started with ZIO with min
 15. [How to Build an Application from Services and Layers?](tutorials/build-an-app-with-services-and-layers.md)
 16. [How to Test a ZIO Application End to End?](tutorials/test-a-zio-application.md)
 17. [How to Handle Errors in a Real Service?](tutorials/handle-errors-in-a-zio-service.md)
-18. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
-19. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
-20. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
-21. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
+18. [How to Coordinate Shared State with STM?](tutorials/coordinate-state-with-stm.md)
+19. [Schedule Step by Step — Retry and Repeat Policies in ZIO](tutorials/retry-and-repeat-policies-with-schedule.md)
+20. [Tutorial: How to Build a GraphQL Web Service](tutorials/build-a-graphql-webservice.md)
+21. [Tutorial: How to Gracefully Shutdown ZIO Applications?](tutorials/gracefully-shutdown-zio-application.md)
+22. [Getting Started with ThreadLocalBridge](tutorials/getting-started-threadlocal-bridge.md)
 
 ### How-to Guides
 
@@ -49010,7 +49103,7 @@ Include ZIO in your Scala.js project by adding the following to your `build.sbt`
 ```
 scalaJSUseMainModuleInitializer := true
 resolvers += Resolver.sonatypeRepo("snapshots")
-libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+239-a4ff7c07-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+252-c7a427df-SNAPSHOT"
 ```
 
 ### Example
@@ -61909,6 +62002,740 @@ In this tutorial, you learned:
 
 ---
 
+## Coordinate Shared State with STM
+
+Welcome! In this tutorial we build a small **seat booking service** for a cinema, one step at a time. Many customers book at the same time, each from their own fiber. Some want one seat, some want two seats next to each other, and some are happy to wait until a seat becomes free. By the end, no seat is ever sold twice, a pair of seats is booked whole or not at all, and a waiting customer gets a seat the moment it is free.
+
+You should know basic Scala and how to write a ZIO program, and have met fibers and `Ref`, for example in [Basic Concurrency](../../overview/basic-concurrency.md) and [Build a Concurrent Job Processor](./build-a-concurrent-job-processor.md). That tutorial counts results with one `Ref`, and one `Ref` is enough when all the state is one value that changes in one step. This tutorial starts where that stops being true. ZIO's [Software Transactional Memory](../../reference/stm/index.md) (STM) reference explains the theory; we link each part of it at the step where it helps.
+
+### Learning Objectives
+
+By the end of this tutorial, you will understand:
+
+- Why reading a `Ref`, checking the value, and then writing it is a race between fibers
+- How a transaction built from a `TRef` and run with `ZSTM#commit` makes the check and the write one step
+- How two transactions combine into one, so that both happen or neither does
+- How `STM.check` makes a fiber wait until a condition holds, without polling
+- How `ZSTM#orElse` tries an alternative, and why side effects belong after `ZSTM#commit`
+
+We learn these through:
+
+1. Check, Then Act, with a `Ref`
+2. One Transaction with `TRef` and `ZSTM#commit`
+3. A `TMap` of Seats and Two Bookings as One Transaction
+4. Waiting for a Free Seat with `STM.check`
+5. Alternatives with `ZSTM#orElse`
+6. Side Effects Belong After the Commit
+7. Putting It Together
+
+We recommend reading from top to bottom. Each section builds on the one before.
+
+### Background
+
+A booking has two parts: it checks that the seat is free, and then it writes the new owner. If two fibers check the same free seat before either of them writes, both believe they got it. Reading the seat, checking it and writing it must happen as one step that no other fiber can interrupt.
+
+A _transaction_ gives us that step. Inside a transaction we read and write _transactional variables_ such as `TRef` and `TMap`. ZIO keeps a private log of these reads and writes, and changes nothing that other fibers can see until the transaction ends. Then it _commits_: it checks that nothing the transaction read was changed by another fiber in the meantime, and writes everything at once. If something was changed, it throws the log away and runs the transaction again. [How Does it Work?](../../reference/stm/index.md#how-does-it-work) shows this life cycle in a diagram.
+
+### Setup
+
+The code needs only ZIO core, which contains STM:
+
+```scala
+// ZIO core, including zio.stm
+libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+```
+
+Our cinema has seats named `A1`, `A2` and so on, and customers named `ada`, `bob`, `cy`, `dee` and `eve`. A booking that finds the seat taken fails with `SeatTaken`, which says who owns the seat. Every snippet below starts from these imports:
+
+```scala
+import zio._
+import zio.stm._
+
+final case class SeatTaken(seat: String, owner: String)
+```
+
+The example project adds two helpers: `Cinema.seatingPlan` prints who owns which seat, and `Log` prints a message with the time since the program started, in tenths of a second, so we can see when things happen.
+
+<details>
+  <summary>The shared helpers: <code>Cinema.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Cinema.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+
+// The error a booking fails with when someone else already has the seat.
+final case class SeatTaken(seat: String, owner: String)
+
+object Cinema {
+  // The customers who try to book a seat at the same time.
+  val customers: List[String] = List("ada", "bob", "cy", "dee", "eve")
+
+  // Prints who owns which seat, sorted by seat, for example "A1: ada, A2: bob".
+  def seatingPlan(seats: Map[String, String]): String =
+    if (seats.isEmpty) "(no bookings)"
+    else seats.toList.sorted.map { case (seat, owner) => s"$seat: $owner" }.mkString(", ")
+}
+
+// Prints messages with the time since the log was made, in tenths of a second.
+final class Log private (start: Long) {
+
+  // Prints right away, outside of ZIO. Only Section 6 calls it directly.
+  def unsafePrint(message: String): Unit = {
+    val tenths = (java.lang.System.nanoTime() - start) / 100000000L
+    println(s"[${tenths / 10}.${tenths % 10}s] $message")
+  }
+
+  // Prints as a ZIO effect.
+  def apply(message: String): UIO[Unit] =
+    ZIO.succeed(unsafePrint(message))
+}
+
+object Log {
+  val make: UIO[Log] = ZIO.succeed(new Log(java.lang.System.nanoTime()))
+}
+```
+
+</details>
+
+### 1. Check, Then Act, with a `Ref`
+
+Let's start the way many programs start: the seats are a `Map` from seat to owner, kept in a [`Ref`](../../reference/concurrency/ref.md). To book a seat, we read the map, check that the seat has no owner, and write the new owner:
+
+```scala
+def book(seats: Ref[Map[String, String]], seat: String, customer: String): IO[SeatTaken, Unit] =
+  for {
+    current <- seats.get
+    _ <- current.get(seat) match {
+           case Some(owner) => ZIO.fail(SeatTaken(seat, owner))
+           case None        => ZIO.unit
+         }
+    _ <- ZIO.yieldNow // let other fibers run between the check and the write
+    _ <- seats.update(_.updated(seat, customer))
+  } yield ()
+```
+
+The code above:
+
+- `Ref#get` reads the whole map, and the `match` fails with `SeatTaken` when the seat already has an owner
+- `ZIO.yieldNow` lets other fibers run at this point. We add it so that the race shows up on every run. In a real service, any work between the check and the write, such as a call to a payment service, opens the same gap
+- `Ref#update` writes the new owner. It is atomic on its own, but it does not know about the check that came before it
+
+`Step1RefRace` starts five fibers with `ZIO.foreachPar`, one for each customer, and each of them books seat `A1`. It prints the result of each booking with `ZIO#either`, which turns a failure into a `Left` and a success into a `Right`, and then the seats. The output is:
+
+```text
+ada: Right(())
+bob: Right(())
+cy: Right(())
+dee: Right(())
+eve: Right(())
+seats: A1: dee
+```
+
+All five customers are told that they booked `A1`, but the seat belongs to only one of them. Each fiber read the map while `A1` was still free, and each write replaced the one before it. Which customer ends up with the seat changes from run to run.
+
+For this one booking, a `Ref` has a fix: `Ref#modify` runs the check and the write as one function on the current value, as one atomic step. That works while everything a booking needs fits in one value and one call. Section 3 shows where it stops working, and Section 4 shows something a `Ref` cannot do at all.
+
+<details>
+  <summary><code>Step1RefRace.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step1RefRace.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+
+// Five customers try to book seat A1 at the same time. The booking reads the
+// seats, checks that A1 is free, and then writes the new owner: two steps.
+object Step1RefRace extends ZIOAppDefault {
+
+  def book(seats: Ref[Map[String, String]], seat: String, customer: String): IO[SeatTaken, Unit] =
+    for {
+      current <- seats.get
+      _ <- current.get(seat) match {
+             case Some(owner) => ZIO.fail(SeatTaken(seat, owner))
+             case None        => ZIO.unit
+           }
+      _ <- ZIO.yieldNow // let other fibers run between the check and the write
+      _ <- seats.update(_.updated(seat, customer))
+    } yield ()
+
+  val run =
+    for {
+      seats <- Ref.make(Map.empty[String, String])
+      results <- ZIO.foreachPar(Cinema.customers) { customer =>
+                   book(seats, "A1", customer).either.map(customer -> _)
+                 }
+      _ <- ZIO.foreachDiscard(results) { case (customer, result) =>
+             Console.printLine(s"$customer: $result")
+           }
+      plan <- seats.get
+      _    <- Console.printLine(s"seats: ${Cinema.seatingPlan(plan)}")
+    } yield ()
+}
+```
+
+</details>
+
+### 2. One Transaction with `TRef` and `ZSTM#commit`
+
+Now we write the same booking as a transaction. A [`TRef`](../../reference/stm/tref.md) is the transactional version of a `Ref`: its methods do not return a `ZIO` effect but an `STM` value, a description of a step inside a transaction. `STM[E, A]` is a transaction that can fail with an `E` or succeed with an `A`. We combine `STM` values with a for-comprehension just like `ZIO` effects:
+
+```scala
+def book(seats: TRef[Map[String, String]], seat: String, customer: String): STM[SeatTaken, Unit] =
+  for {
+    current <- seats.get
+    _ <- current.get(seat) match {
+           case Some(owner) => STM.fail(SeatTaken(seat, owner))
+           case None        => STM.unit
+         }
+    _ <- seats.update(_.updated(seat, customer))
+  } yield ()
+```
+
+The code above:
+
+- `TRef#get` and `TRef#update` read and write the map inside the transaction. The code is the same as in Section 1, with `STM` in place of `ZIO`
+- `STM.fail` fails the transaction with `SeatTaken`, and `STM.unit` lets it go on
+- There is no `ZIO.yieldNow`: a transaction cannot run a `ZIO` effect in the middle
+
+An `STM` value does nothing until we run it. `ZSTM#commit` turns it into a `ZIO` effect that runs the transaction and commits it. `TRef.make` also returns an `STM` value, so we commit it too:
+
+```scala
+def book(seats: TRef[Map[String, String]], seat: String, customer: String): STM[SeatTaken, Unit] = ???
+
+val bookAda: IO[SeatTaken, Unit] =
+  for {
+    seats <- TRef.make(Map.empty[String, String]).commit
+    _     <- book(seats, "A1", "ada").commit
+  } yield ()
+```
+
+`Step2TRef` runs the same five fibers as Section 1, each one with `book(seats, "A1", customer).commit`. The output is:
+
+```text
+ada: Left(SeatTaken(A1,bob))
+bob: Right(())
+cy: Left(SeatTaken(A1,bob))
+dee: Left(SeatTaken(A1,bob))
+eve: Left(SeatTaken(A1,bob))
+seats: A1: bob
+```
+
+Exactly one customer gets the seat, and the other four fail with `SeatTaken`, which tells them who has it. Fibers still run the transaction at the same time. When one of them commits its booking, any other run that read the map before that commit can no longer commit: ZIO throws it away and runs it again, and this time it sees the owner. Again, the winner changes from run to run.
+
+<details>
+  <summary><code>Step2TRef.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step2TRef.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// The same five customers and the same booking, written as one transaction.
+object Step2TRef extends ZIOAppDefault {
+
+  def book(seats: TRef[Map[String, String]], seat: String, customer: String): STM[SeatTaken, Unit] =
+    for {
+      current <- seats.get
+      _ <- current.get(seat) match {
+             case Some(owner) => STM.fail(SeatTaken(seat, owner))
+             case None        => STM.unit
+           }
+      _ <- seats.update(_.updated(seat, customer))
+    } yield ()
+
+  val run =
+    for {
+      seats <- TRef.make(Map.empty[String, String]).commit
+      results <- ZIO.foreachPar(Cinema.customers) { customer =>
+                   book(seats, "A1", customer).commit.either.map(customer -> _)
+                 }
+      _ <- ZIO.foreachDiscard(results) { case (customer, result) =>
+             Console.printLine(s"$customer: $result")
+           }
+      plan <- seats.get.commit
+      _    <- Console.printLine(s"seats: ${Cinema.seatingPlan(plan)}")
+    } yield ()
+}
+```
+
+</details>
+
+### 3. A `TMap` of Seats and Two Bookings as One Transaction
+
+A whole `Map` in one `TRef` works, but each booking has to read the whole map and write a new one. A [`TMap`](../../reference/stm/tmap.md) is a transactional map that reads and writes one entry at a time, like a `Map` whose entries can take part in transactions. From here on, the seats live in a `TMap`, and we rewrite `book` with it:
+
+```scala
+def book(seats: TMap[String, String], seat: String, customer: String): STM[SeatTaken, Unit] =
+  seats.get(seat).flatMap {
+    case Some(owner) => STM.fail(SeatTaken(seat, owner))
+    case None        => seats.put(seat, customer)
+  }
+```
+
+`TMap#get` returns the owner of a seat as an `Option`, and `TMap#put` sets the owner. Now a couple wants two seats next to each other. They want both seats or neither: one seat on its own is no use to them. We already have a transaction that books one seat, so we combine two of them with `ZSTM#*>`, which runs the first and then the second:
+
+```scala
+def bookPair(seats: TMap[String, String], first: String, second: String, customer: String): STM[SeatTaken, Unit] =
+  book(seats, first, customer) *> book(seats, second, customer)
+```
+
+The result is not two transactions but one bigger transaction. When we commit it, both bookings commit together. When the second booking fails, the whole transaction fails, and its first write is thrown away with it. Errors in a transaction abort it, as [Errors](../../reference/stm/stm.md#errors) in the reference says.
+
+Let's compare this with a `Ref`. `Ref#modify` makes one booking atomic, and we combine two such bookings in the same way:
+
+```scala
+def bookWithRef(seats: Ref[Map[String, String]], seat: String, customer: String): IO[SeatTaken, Unit] =
+  seats.modify { current =>
+    current.get(seat) match {
+      case Some(owner) => (Left(SeatTaken(seat, owner)), current)
+      case None        => (Right(()), current.updated(seat, customer))
+    }
+  }.absolve
+
+def bookPairWithRef(seats: Ref[Map[String, String]], first: String, second: String, customer: String): IO[SeatTaken, Unit] =
+  bookWithRef(seats, first, customer) *> bookWithRef(seats, second, customer)
+```
+
+`Ref#modify` returns the `Either` and the new map from one function, and `ZIO#absolve` turns a `Left` into a failure. Each call to `bookWithRef` is atomic, but `bookPairWithRef` is two separate steps. `Step3TMap` lets Ada book `A1` and `A2`, and then lets Bob try `A3` and `A2`, once with each version. The output is:
+
+```text
+With Ref:
+  ada books A1 and A2: Right(())
+  bob books A3 and A2: Left(SeatTaken(A2,ada))
+  seats: A1: ada, A2: ada, A3: bob
+With TMap:
+  ada books A1 and A2: Right(())
+  bob books A3 and A2: Left(SeatTaken(A2,ada))
+  seats: A1: ada, A2: ada
+```
+
+Bob's booking fails both times, but with the `Ref`, he still owns `A3`, a seat that nobody asked for on its own. To avoid that, we would have to write `bookPairWithRef` again as one function inside one `Ref#modify`, and do the same for every other combination. With the `TMap`, `A3` stays free. We wrote `book` once, and every combination of it is atomic too. This is what the reference means by [composable concurrency](../../reference/stm/index.md#composable-concurrency).
+
+<details>
+  <summary><code>Step3TMap.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step3TMap.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// Booking two seats next to each other: first with two Ref updates, then
+// with two transactions combined into one.
+object Step3TMap extends ZIOAppDefault {
+
+  // With a Ref: each booking is one atomic step, but two bookings are two steps.
+  def bookWithRef(seats: Ref[Map[String, String]], seat: String, customer: String): IO[SeatTaken, Unit] =
+    seats.modify { current =>
+      current.get(seat) match {
+        case Some(owner) => (Left(SeatTaken(seat, owner)), current)
+        case None        => (Right(()), current.updated(seat, customer))
+      }
+    }.absolve
+
+  def bookPairWithRef(
+    seats: Ref[Map[String, String]],
+    first: String,
+    second: String,
+    customer: String
+  ): IO[SeatTaken, Unit] =
+    bookWithRef(seats, first, customer) *> bookWithRef(seats, second, customer)
+
+  // With a TMap: each booking is a transaction, and so are two of them.
+  def book(seats: TMap[String, String], seat: String, customer: String): STM[SeatTaken, Unit] =
+    seats.get(seat).flatMap {
+      case Some(owner) => STM.fail(SeatTaken(seat, owner))
+      case None        => seats.put(seat, customer)
+    }
+
+  def bookPair(seats: TMap[String, String], first: String, second: String, customer: String): STM[SeatTaken, Unit] =
+    book(seats, first, customer) *> book(seats, second, customer)
+
+  val run =
+    for {
+      _        <- Console.printLine("With Ref:")
+      refSeats <- Ref.make(Map.empty[String, String])
+      r1       <- bookPairWithRef(refSeats, "A1", "A2", "ada").either
+      _        <- Console.printLine(s"  ada books A1 and A2: $r1")
+      r2       <- bookPairWithRef(refSeats, "A3", "A2", "bob").either
+      _        <- Console.printLine(s"  bob books A3 and A2: $r2")
+      refPlan  <- refSeats.get
+      _        <- Console.printLine(s"  seats: ${Cinema.seatingPlan(refPlan)}")
+
+      _     <- Console.printLine("With TMap:")
+      seats <- TMap.empty[String, String].commit
+      t1    <- bookPair(seats, "A1", "A2", "ada").commit.either
+      _     <- Console.printLine(s"  ada books A1 and A2: $t1")
+      t2    <- bookPair(seats, "A3", "A2", "bob").commit.either
+      _     <- Console.printLine(s"  bob books A3 and A2: $t2")
+      plan  <- seats.toMap.commit
+      _     <- Console.printLine(s"  seats: ${Cinema.seatingPlan(plan)}")
+    } yield ()
+}
+```
+
+</details>
+
+### 4. Waiting for a Free Seat with `STM.check`
+
+The show is sold out, and Cy wants seat `A1`, which belongs to Ada. Cy is happy to wait for it. With a `Ref`, the fiber would have to check again and again, maybe with a sleep in between: that is _polling_, and it either wastes work or reacts late. A transaction can wait instead. `STM.check` takes a condition. When the condition is `true`, the transaction goes on. When it is `false`, the transaction _retries_: ZIO throws away its log and suspends the fiber, without blocking a thread, until another transaction commits a change to a `TRef` that this transaction read. Then it runs the transaction again:
+
+```scala
+def bookWhenFree(seats: TMap[String, String], seat: String, customer: String): USTM[Unit] =
+  for {
+    owner <- seats.get(seat)
+    _     <- STM.check(owner.isEmpty)
+    _     <- seats.put(seat, customer)
+  } yield ()
+
+def cancel(seats: TMap[String, String], seat: String): USTM[Unit] =
+  seats.delete(seat)
+```
+
+The code above:
+
+- `USTM[Unit]` is an `STM` that cannot fail. Instead of failing with `SeatTaken`, `bookWhenFree` waits
+- `STM.check(owner.isEmpty)` retries while the seat has an owner. The transaction read the seat with `TMap#get`, so a change to that seat wakes it
+- `TMap#delete` removes the owner of a seat, which is how a customer cancels a booking
+
+`Step4WaitForSeat` forks a fiber that runs `bookWhenFree(seats, "A1", "cy").commit` and then logs that Cy booked the seat. One second later, the main fiber cancels Ada's booking. The output is:
+
+```text
+[0.0s] cy waits for A1
+[1.0s] ada cancels A1
+[1.0s] cy booked A1
+[1.0s] seats: A1: cy
+```
+
+Cy's fiber waits for a whole second without doing any work, and books the seat as soon as Ada cancels. `STM.check` is built on `STM.retry`, which retries unconditionally, and `ZSTM#retryUntil` retries until the result of a transaction passes a test; [`STM.retry`](../../reference/stm/stm.md#retry) in the reference covers them.
+
+<details>
+  <summary><code>Step4WaitForSeat.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step4WaitForSeat.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// Cy wants seat A1, which Ada has. Cy's fiber waits until A1 is free, without
+// polling, and books it as soon as Ada cancels.
+object Step4WaitForSeat extends ZIOAppDefault {
+
+  def bookWhenFree(seats: TMap[String, String], seat: String, customer: String): USTM[Unit] =
+    for {
+      owner <- seats.get(seat)
+      _     <- STM.check(owner.isEmpty)
+      _     <- seats.put(seat, customer)
+    } yield ()
+
+  def cancel(seats: TMap[String, String], seat: String): USTM[Unit] =
+    seats.delete(seat)
+
+  val run =
+    for {
+      log    <- Log.make
+      seats  <- TMap.make("A1" -> "ada").commit
+      _      <- log("cy waits for A1")
+      waiter <- (bookWhenFree(seats, "A1", "cy").commit *> log("cy booked A1")).fork
+      _      <- ZIO.sleep(1.second)
+      _      <- log("ada cancels A1")
+      _      <- cancel(seats, "A1").commit
+      _      <- waiter.join
+      plan   <- seats.toMap.commit
+      _      <- log(s"seats: ${Cinema.seatingPlan(plan)}")
+    } yield ()
+}
+```
+
+</details>
+
+### 5. Alternatives with `ZSTM#orElse`
+
+Customers often have a second choice: "seat `A1`, or else `B1`". `ZSTM#orElse` runs one transaction, and when it fails or retries, it throws away that transaction's writes and runs a second one instead:
+
+```scala
+def bookA1OrB1(seats: TMap[String, String], customer: String): STM[SeatTaken, Unit] =
+  book(seats, "A1", customer) orElse book(seats, "B1", customer)
+```
+
+Because the alternatives are transactions too, they can be any of the transactions we have built so far. Dee wants a pair, `A3` and `A2`, or else the pair `B2` and `B3`, and Eve waits for `A1`, but takes `B4` if `A1` is not free right now:
+
+```scala
+def bookForDee(seats: TMap[String, String]): STM[SeatTaken, Unit] =
+  bookPair(seats, "A3", "A2", "dee") orElse bookPair(seats, "B2", "B3", "dee")
+
+def bookForEve(seats: TMap[String, String]): STM[SeatTaken, Unit] =
+  bookWhenFree(seats, "A1", "eve") orElse book(seats, "B4", "eve")
+```
+
+`Step5OrElse` starts with `A1` booked by Ada and `A2` by Bob. It runs these three bookings, one after another, and a fourth one for Fay, who wants `A1`, or else `A2`. The output is:
+
+```text
+cy wants A1, else B1: Right(())
+dee wants A3 and A2, else B2 and B3: Right(())
+eve waits for A1, else takes B4: Right(())
+fay wants A1, else A2: Left(SeatTaken(A2,bob))
+seats: A1: ada, A2: bob, B1: cy, B2: dee, B3: dee, B4: eve
+```
+
+Let's read it line by line:
+
+- Cy's first choice fails with `SeatTaken`, so `ZSTM#orElse` books `B1`
+- Dee's first pair writes `A3` and then fails on `A2`. `ZSTM#orElse` throws away the write to `A3`, as the seating plan shows, and books `B2` and `B3`
+- Eve's first choice does not fail, it retries. `ZSTM#orElse` treats a retry like a failure and runs the second choice at once, so Eve gets `B4` instead of waiting
+- Fay's two choices both fail. The result is the error of the second one
+
+<details>
+  <summary><code>Step5OrElse.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step5OrElse.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// Alternatives: when the first transaction fails or retries, orElse throws
+// away its writes and runs the second one instead.
+object Step5OrElse extends ZIOAppDefault {
+
+  import Step3TMap.{book, bookPair}
+  import Step4WaitForSeat.bookWhenFree
+
+  val run =
+    for {
+      seats <- TMap.make("A1" -> "ada", "A2" -> "bob").commit
+
+      r1 <- (book(seats, "A1", "cy") orElse book(seats, "B1", "cy")).commit.either
+      _  <- Console.printLine(s"cy wants A1, else B1: $r1")
+
+      r2 <- (bookPair(seats, "A3", "A2", "dee") orElse bookPair(seats, "B2", "B3", "dee")).commit.either
+      _  <- Console.printLine(s"dee wants A3 and A2, else B2 and B3: $r2")
+
+      r3 <- (bookWhenFree(seats, "A1", "eve") orElse book(seats, "B4", "eve")).commit.either
+      _  <- Console.printLine(s"eve waits for A1, else takes B4: $r3")
+
+      r4 <- (book(seats, "A1", "fay") orElse book(seats, "A2", "fay")).commit.either
+      _  <- Console.printLine(s"fay wants A1, else A2: $r4")
+
+      plan <- seats.toMap.commit
+      _    <- Console.printLine(s"seats: ${Cinema.seatingPlan(plan)}")
+    } yield ()
+}
+```
+
+</details>
+
+### 6. Side Effects Belong After the Commit
+
+A transaction can run more than once before it commits: ZIO runs it again after a conflict with another fiber, and after every wake-up from `STM.check`. Its reads and writes of transactional variables are safe to repeat, because ZIO throws them away on each new run. A side effect, such as printing, sending an email or charging a card, cannot be thrown away. The `STM` type has no way to run a `ZIO` effect, which keeps most side effects out. `STM.succeed` with a function that prints gets around that, so let's do it once to see what happens:
+
+```scala
+def bookWhenFreeNoisy(seats: TMap[String, String], seat: String, customer: String): USTM[Unit] =
+  for {
+    owner <- seats.get(seat)
+    _     <- STM.succeed(println(s"$customer checks $seat")) // a side effect: do not do this
+    _     <- STM.check(owner.isEmpty)
+    _     <- seats.put(seat, customer)
+  } yield ()
+```
+
+The right place for a side effect is after `ZSTM#commit`, in the `ZIO` world. There it runs once, and only when the transaction has committed:
+
+```scala
+def bookAndTell(seats: TMap[String, String]): UIO[Unit] =
+  bookWhenFree(seats, "A1", "cy").commit *> Console.printLine("cy booked A1").orDie
+```
+
+`Step6AfterCommit` does both, with the log in place of `println`: Cy waits for `A1`, and Ada cancels it after one second. The output is:
+
+```text
+[0.0s] cy checks A1
+[1.1s] ada cancels A1
+[1.1s] cy checks A1
+[1.1s] cy booked A1
+```
+
+The check inside the transaction prints twice: once when the transaction first runs and retries, and once when Ada's cancellation wakes it. Under heavy contention it can print many more times. The line after `ZSTM#commit` prints once. Waiting for one second took two runs, not thousands: that is the difference from polling. The reference lists other things to keep out of transactions in [Implication of Using STM](../../reference/stm/index.md#implication-of-using-stm).
+
+<details>
+  <summary><code>Step6AfterCommit.scala</code></summary>
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/Step6AfterCommit.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// A transaction can run more than once before it commits. A side effect
+// inside it runs every time; an effect after `commit` runs once.
+object Step6AfterCommit extends ZIOAppDefault {
+
+  def bookWhenFree(seats: TMap[String, String], seat: String, customer: String, log: Log): USTM[Unit] =
+    for {
+      owner <- seats.get(seat)
+      _     <- STM.succeed(log.unsafePrint(s"$customer checks $seat")) // a side effect: do not do this
+      _     <- STM.check(owner.isEmpty)
+      _     <- seats.put(seat, customer)
+    } yield ()
+
+  val run =
+    for {
+      log    <- Log.make
+      seats  <- TMap.make("A1" -> "ada").commit
+      waiter <- (bookWhenFree(seats, "A1", "cy", log).commit *> log("cy booked A1")).fork
+      _      <- ZIO.sleep(1.second)
+      _      <- log("ada cancels A1")
+      _      <- Step4WaitForSeat.cancel(seats, "A1").commit
+      _      <- waiter.join
+    } yield ()
+}
+```
+
+</details>
+
+### 7. Putting It Together
+
+The complete example combines all the steps into a `BookingService` class. Its transactions are private building blocks: booking one seat, booking a pair, and waiting until a seat is free. Its public methods combine them, commit the result as one transaction, and log after the commit. Unlike the sections, the `TMap` is hidden inside the service, `BookingService#bookPair` takes a second pair as an alternative with `ZSTM#orElse`, and the private pair transaction returns the booked seats with `ZSTM#as` so the log can name them. `BookingService#bookWhenFree` builds the wait from a private `waitUntilFreeTx` followed by `TMap#put`, and `BookingService#cancel` logs that the seat is free again. A failed booking is turned into a log line with `ZIO#catchAll` instead of `ZIO#either`, three customers race for one seat, and Dee waits for another:
+
+```scala title="zio-examples/stm/src/main/scala/stmtutorial/CompleteExample.scala" showLineNumbers
+package stmtutorial
+
+import zio._
+import zio.stm._
+
+// A small booking service. Its transactions are private building blocks.
+// Each public method combines some of them, commits the result as one
+// transaction, and logs after the commit.
+final class BookingService private (seats: TMap[String, String], log: Log) {
+
+  private def bookTx(seat: String, customer: String): STM[SeatTaken, Unit] =
+    seats.get(seat).flatMap {
+      case Some(owner) => STM.fail(SeatTaken(seat, owner))
+      case None        => seats.put(seat, customer)
+    }
+
+  private def bookPairTx(first: String, second: String, customer: String): STM[SeatTaken, (String, String)] =
+    bookTx(first, customer) *> bookTx(second, customer).as((first, second))
+
+  private def waitUntilFreeTx(seat: String): USTM[Unit] =
+    seats.get(seat).flatMap(owner => STM.check(owner.isEmpty))
+
+  // Books one seat, or fails with SeatTaken.
+  def book(seat: String, customer: String): IO[SeatTaken, Unit] =
+    bookTx(seat, customer).commit *> log(s"$customer booked $seat")
+
+  // Books the first pair of seats, or else the second pair. Both seats of a pair, or neither.
+  def bookPair(first: (String, String), second: (String, String), customer: String): IO[SeatTaken, Unit] =
+    (bookPairTx(first._1, first._2, customer) orElse bookPairTx(second._1, second._2, customer)).commit.flatMap {
+      case (a, b) => log(s"$customer booked $a and $b")
+    }
+
+  // Waits until the seat is free, then books it.
+  def bookWhenFree(seat: String, customer: String): UIO[Unit] =
+    (waitUntilFreeTx(seat) *> seats.put(seat, customer)).commit *> log(s"$customer booked $seat")
+
+  def cancel(seat: String): UIO[Unit] =
+    seats.delete(seat).commit *> log(s"$seat is free again")
+
+  def seatingPlan: UIO[String] =
+    seats.toMap.commit.map(Cinema.seatingPlan)
+}
+
+object BookingService {
+  def make(log: Log): UIO[BookingService] =
+    TMap.empty[String, String].commit.map(new BookingService(_, log))
+}
+
+object CompleteExample extends ZIOAppDefault {
+
+  def report(log: Log, customer: String)(error: SeatTaken): UIO[Unit] =
+    log(s"$customer got no seats: ${error.seat} belongs to ${error.owner}")
+
+  val run =
+    for {
+      log     <- Log.make
+      service <- BookingService.make(log)
+
+      // Pairs of seats: both or neither, with an alternative.
+      _ <- service.bookPair(("A1", "A2"), ("B1", "B2"), "ada").catchAll(report(log, "ada"))
+      _ <- service.bookPair(("A2", "A3"), ("B1", "B2"), "bob").catchAll(report(log, "bob"))
+      _ <- service.bookPair(("A2", "A3"), ("B1", "B2"), "cy").catchAll(report(log, "cy"))
+
+      // Dee waits for A1 in the background.
+      _      <- log("dee waits for A1")
+      waiter <- service.bookWhenFree("A1", "dee").fork
+
+      // Three customers race for A4. Exactly one of them gets it.
+      results <- ZIO.foreachPar(List("eve", "fay", "gus"))(customer => service.book("A4", customer).either)
+      _       <- log(s"${results.count(_.isRight)} of 3 customers got A4")
+
+      // Ada gives back A1 a second later, and Dee gets it.
+      _ <- ZIO.sleep(1.second)
+      _ <- service.cancel("A1")
+      _ <- waiter.join
+
+      plan <- service.seatingPlan
+      _    <- log(s"seats: $plan")
+    } yield ()
+}
+```
+
+The output is:
+
+```text
+[0.0s] ada booked A1 and A2
+[0.0s] bob booked B1 and B2
+[0.0s] cy got no seats: B1 belongs to bob
+[0.0s] dee waits for A1
+[0.1s] eve booked A4
+[0.1s] 1 of 3 customers got A4
+[1.2s] A1 is free again
+[1.2s] dee booked A1
+[1.2s] seats: A1: dee, A2: ada, A4: eve, B1: bob, B2: bob
+```
+
+Bob's first pair overlaps with Ada's, so he gets his second choice. Cy asks for the same two pairs and gets neither. Exactly one of the three racing customers gets `A4`, though which one changes from run to run, and Dee gets `A1` as soon as Ada's booking is cancelled.
+
+### Ref, Semaphore or STM?
+
+ZIO has several tools for state that many fibers share. Each fits a different job:
+
+| When we need...                                                                      | We use                                                                         |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| One value that every fiber updates in one step, such as a counter                    | [`Ref`](../../reference/concurrency/ref.md), with `Ref#update` or `Ref#modify` |
+| At most N fibers in one piece of code at a time, such as N open connections          | [`Semaphore`](../../reference/concurrency/semaphore.md)                        |
+| Several values that change together, operations that combine, or waiting for a state | STM, with `TRef`, `TMap` and the other transactional data types                |
+
+STM costs more than a `Ref`: ZIO keeps a log for every transaction, and a transaction that many fibers fight over may run many times. Keep transactions small and quick, and keep slow work outside of them.
+
+### Running the Examples
+
+All runnable code from this tutorial is in [`zio-examples/stm/src/main/scala/stmtutorial/`](https://github.com/zio/zio/tree/series/2.x/zio-examples/stm/src/main/scala/stmtutorial). From the `zio-examples/stm` folder, run any file with `sbt "runMain stmtutorial.<ObjectName>"`, for example `sbt "runMain stmtutorial.Step4WaitForSeat"`. There is one file for each of Sections 1 to 6, named `Step1RefRace` to `Step6AfterCommit`, and `CompleteExample` for Section 7. `Cinema.scala` holds the helpers that every step shares. The times in the output, and the winner of each race, can differ from run to run.
+
+### What You've Learned
+
+In this tutorial, you learned:
+
+- Why reading a `Ref`, checking the value and then writing it lets several fibers act on the same old value
+- How a transaction built from a `TRef` reads and writes as one step when it runs with `ZSTM#commit`, and how ZIO runs it again after a conflict
+- How a `TMap` holds many values, and how `ZSTM#*>` combines two transactions into one, so that both happen or neither does
+- How `STM.check` suspends a fiber until another transaction changes what it read, without polling
+- How `ZSTM#orElse` throws away the writes of a failed or retried transaction and runs an alternative
+- Why side effects inside a transaction can run many times, and how running them after `ZSTM#commit` runs them once
+
+You now have a booking service whose operations stay correct however many customers book at once, built from small transactions that combine freely.
+
+### Where to Go Next
+
+- To learn how a transaction runs and commits, read the [STM introduction](../../reference/stm/index.md), and for more operators, read [`STM`](../../reference/stm/stm.md)
+- To go deeper on the data types, read the reference pages for [`TRef`](../../reference/stm/tref.md) and [`TMap`](../../reference/stm/tmap.md), and see [`TQueue`](../../reference/stm/tqueue.md) and [`TSemaphore`](../../reference/stm/tsemaphore.md) for other transactional data types
+- To see `Ref`, `Queue` and `Promise` at work in a worker pool, read [Build a Concurrent Job Processor](./build-a-concurrent-job-processor.md)
+
+---
+
 ## Tutorial: How to Create a Custom Logger for a ZIO Application?
 
 ### Introduction
@@ -63465,9 +64292,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20611/0x000076e42a4d59d0@18299cf5
+//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
 //   ),
-//   successK = zio.ZIO$$$Lambda$20612/0x000076e42a4d5c88@781a4a96
+//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@77335a1
 // )
 ```
 
@@ -72647,13 +73474,13 @@ This library's own law checks deviate from the stock cats-effect law tests as fo
 Add the library to your `build.sbt`:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 For Scala.js or Scala Native projects, use `%%%` instead of `%%`:
 
 ```scala
-libraryDependencies += "dev.zio" %%% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "izumi-reflect" % "3.0.11"
 ```
 
 `izumi-reflect` has no runtime dependencies besides the Scala standard library. In particular, it does not depend on `scala-reflect`.
@@ -73121,7 +73948,7 @@ The lookup for `List[Int]` returns the list of strings: the second call to `Clas
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 The guide uses `Tag`, described in [Tag and the TagK Family](../reference/tag.md), and its `LightTypeTag`, described in [LightTypeTag](../reference/light-type-tag.md). All examples use these imports:
@@ -73381,7 +74208,7 @@ The code does not compile on Scala 3. It also has subtler problems on Scala 2: `
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 Use `%%%` for Scala.js and Scala Native projects. During a gradual migration on Scala 2 you keep `scala-reflect` as well; remove it at the end.
@@ -73592,7 +74419,7 @@ Both lists get the label of the list cell class, `::`, and the type arguments `I
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 The guide uses `LightTypeTag#serialize` and `LightTypeTag.parse`, described in [LightTypeTag](../reference/light-type-tag.md#serialization). All examples use these imports:
@@ -74470,7 +75297,7 @@ The ZIO environment is a type-indexed map like the one in [Build a Type-Safe Het
 
 ## Introduction to izumi-reflect
 
-[![Production Ready](https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg)](https://github.com/zio/zio/wiki/Project-Stages) ![CI Badge](https://github.com/zio/izumi-reflect/workflows/CI/badge.svg) [![Sonatype Snapshots](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fizumi-reflect_3%2Fmaven-metadata.xml&label=Sonatype%20Snapshot)](https://central.sonatype.com/repository/maven-snapshots/dev/zio/izumi-reflect_3/) [![izumi-reflect](https://img.shields.io/github/stars/zio/izumi-reflect?style=social)](https://github.com/zio/izumi-reflect)
+[![Production Ready](https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg)](https://github.com/zio/zio/wiki/Project-Stages) ![CI Badge](https://github.com/zio/izumi-reflect/workflows/CI/badge.svg) [![Sonatype Releases](https://img.shields.io/maven-central/v/dev.zio/izumi-reflect_3.svg?label=Sonatype%20Release)](https://central.sonatype.com/artifact/dev.zio/izumi-reflect_3) [![Sonatype Snapshots](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fizumi-reflect_3%2Fmaven-metadata.xml&label=Sonatype%20Snapshot)](https://central.sonatype.com/repository/maven-snapshots/dev/zio/izumi-reflect_3/) [![javadoc](https://javadoc.io/badge2/dev.zio/izumi-reflect_3/javadoc.svg)](https://javadoc.io/doc/dev.zio/izumi-reflect_3) [![izumi-reflect](https://img.shields.io/github/stars/zio/izumi-reflect?style=social)](https://github.com/zio/izumi-reflect)
 
 ## izumi-reflect
 

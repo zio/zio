@@ -9,13 +9,13 @@
 Add the library to your `build.sbt`:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 For Scala.js or Scala Native projects, use `%%%` instead of `%%`:
 
 ```scala
-libraryDependencies += "dev.zio" %%% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "izumi-reflect" % "3.0.11"
 ```
 
 `izumi-reflect` has no runtime dependencies besides the Scala standard library. In particular, it does not depend on `scala-reflect`.

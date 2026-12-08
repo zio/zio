@@ -28,7 +28,7 @@ Both lists get the label of the list cell class, `::`, and the type arguments `I
 Add `izumi-reflect` to your build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.12-SNAPSHOT"
+libraryDependencies += "dev.zio" %% "izumi-reflect" % "3.0.11"
 ```
 
 The guide uses `LightTypeTag#serialize` and `LightTypeTag.parse`, described in [LightTypeTag](../reference/light-type-tag.md#serialization). All examples use these imports:
