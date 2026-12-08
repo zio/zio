@@ -278,7 +278,7 @@ module.exports = {
         {
           type: "category",
           label: "Concurrency Primitives",
-          link: { type: "doc", id: "reference/concurrency/index" },
+          link: { type: "doc", id: "reference/concurrency/primitives" },
           items: [
             {
               type: "category",
