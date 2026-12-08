@@ -223,7 +223,7 @@ val job: ZIO[Scope, Nothing, Fiber.Runtime[Nothing, Long]] =
     .forkScoped
 ```
 
-The wait for a long run delays shutdown by that long, so keep each run short. See [Interruption](../../reference/interruption/index.md) for how uninterruptible regions work.
+The wait for a long run delays shutdown by that long, so keep each run short. See [Interruption](../../reference/fiber/interruption/index.md) for how uninterruptible regions work.
 
 ## Running the Examples
 

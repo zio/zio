@@ -62,7 +62,7 @@ So while there are some cases where there might be different alternatives we wan
 
 ### Solution 3 and 4: Environment and FiberRefs
 
-The final two alternatives are modeling these contextual values as part of the ZIO Environment or as [`FiberRef`](reference/state-management/fiberref.md) values.
+The final two alternatives are modeling these contextual values as part of the ZIO Environment or as [`FiberRef`](reference/fiber/fiber-local-state/fiberref.md) values.
 
 If we model both of these requirements as part of the environment our method signature would look like this:
 

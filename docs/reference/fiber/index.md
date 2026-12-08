@@ -33,18 +33,18 @@ This page covers what a fiber is, how to fork and join fibers, how long a child 
 | Topic                                                           | Page                                                                                                                                                                  |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A first tour of fibers, parallel operators, racing and timeouts | [Basic Concurrency](../../overview/basic-concurrency.md)                                                                                                              |
-| How interruption works, and when a fiber is interrupted         | [Interruption Model](../interruption/index.md)                                                                                                                        |
-| Interrupting a fiber, and finding out who interrupted it        | [Interrupting Fibers](../interruption/triggering-interruption.md)                                                                                                     |
-| Uninterruptible regions and `ZIO.uninterruptibleMask`           | [Interruptible Regions](../interruption/interruptible-regions.md)                                                                                                     |
-| Finalizers and resources under interruption                     | [Finalizers and Resource Safety](../interruption/interruption-and-finalizers.md)                                                                                      |
-| Interrupting blocking code                                      | [Blocking Operations](../interruption/blocking-operations.md)                                                                                                         |
-| Interruption behaviour that surprises people                    | [Common Pitfalls](../interruption/common-pitfalls.md)                                                                                                                 |
-| Waiting for or interrupting all the children of an effect       | [Child Fibers Are Scoped to Their Parents](../interruption/index.md#child-fibers-are-scoped-to-their-parents)                                                         |
+| How interruption works, and when a fiber is interrupted         | [Interruption Model](interruption/index.md)                                                                                                                        |
+| Interrupting a fiber, and finding out who interrupted it        | [Interrupting Fibers](interruption/triggering-interruption.md)                                                                                                     |
+| Uninterruptible regions and `ZIO.uninterruptibleMask`           | [Interruptible Regions](interruption/interruptible-regions.md)                                                                                                     |
+| Finalizers and resources under interruption                     | [Finalizers and Resource Safety](interruption/interruption-and-finalizers.md)                                                                                      |
+| Interrupting blocking code                                      | [Blocking Operations](interruption/blocking-operations.md)                                                                                                         |
+| Interruption behaviour that surprises people                    | [Common Pitfalls](interruption/common-pitfalls.md)                                                                                                                 |
+| Waiting for or interrupting all the children of an effect       | [Child Fibers Are Scoped to Their Parents](interruption/index.md#child-fibers-are-scoped-to-their-parents)                                                         |
 | Changing which fiber supervises the fibers an effect forks      | [Supervising Child Fibers](../core/zio/zio.md#supervising-child-fibers)                                                                                               |
 | Forking a fiber into a `Scope`                                  | [Scope](../resource/scope.md)                                                                                                                                         |
-| Values local to a fiber, copied on fork and merged on join      | [FiberRef](../state-management/fiberref.md), [ZState](../state-management/zstate.md) and [ThreadLocalBridge](../state-management/threadlocal-bridge.md)               |
+| Values local to a fiber, copied on fork and merged on join      | [FiberRef](fiber-local-state/fiberref.md), [ZState](fiber-local-state/zstate.md) and [ThreadLocalBridge](fiber-local-state/threadlocal-bridge.md)               |
 | Executors, runtime flags and virtual threads                    | [Runtime](../core/runtime.md)                                                                                                                                         |
-| Observing fibers as they start and end                          | [Supervisor](../observability/supervisor.md)                                                                                                                          |
+| Observing fibers as they start and end                          | [Supervisor](supervisor.md)                                                                                                                          |
 | Metrics about the fibers an application runs                    | [Runtime Metrics](../observability/metrics/index.md#runtime-metrics)                                                                                                  |
 | Testing effects that fork fibers and sleep                      | [TestClock](../test/services/clock.md)                                                                                                                                |
 | Running a background fiber for the lifetime of an application   | [Run a Background Job](../../guides/how-to/run-a-background-job.md)                                                                                                   |
@@ -89,7 +89,7 @@ The fact that fibers are typed allows us to write more type-safe programs. Also,
 
 Threads in Java can be terminated via the stop method, but this is not a safe operation. The stop operation has been [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). So this is not a safe way to force kill a thread. Instead, we should try to request an interruption of the thread, but in this case, **the thread may not respond to our request, and it may just go forever**.
 
-**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](../interruption/index.md) too, but interruption of fibers is much more reliable.
+**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](interruption/index.md) too, but interruption of fibers is much more reliable.
 
 ### Structured Concurrency
 
@@ -705,7 +705,7 @@ Separately from errors of type `E`, a fiber may be terminated for the following 
      1. A partial function is passed to a higher-order function such as `map` or `flatMap`. For example, `io.map(_ => throw e)`, or `io.flatMap(a => throw e)`. The solution to this problem is to not to pass impure functions to purely functional libraries like ZIO, because doing so leads to violations of laws and destruction of equational reasoning.
      2. Error-throwing code was embedded into some value via `ZIO.succeed`, etc. For importing partial effects into `ZIO`, the proper solution is to use a method such as `ZIO.attempt`, which safely translates exceptions into values.
 
-When a fiber ends, its `Exit` value holds the full `Cause` of any failure: `Fiber#await` returns that `Exit`, and `Fiber#join` fails with the same `Cause`. When the failure is anything other than an interruption, the runtime also logs it, at the debug level by default; `Runtime.setUnhandledErrorLogLevel` changes the level. A [`Supervisor`](../observability/supervisor.md) added with `ZIO#supervised` or `Runtime.addSupervisor` receives the same `Exit` through `Supervisor#onEnd`, so it can observe how the fiber ended, for example to record the failure, but it cannot restart the fiber.
+When a fiber ends, its `Exit` value holds the full `Cause` of any failure: `Fiber#await` returns that `Exit`, and `Fiber#join` fails with the same `Cause`. When the failure is anything other than an interruption, the runtime also logs it, at the debug level by default; `Runtime.setUnhandledErrorLogLevel` changes the level. A [`Supervisor`](supervisor.md) added with `ZIO#supervised` or `Runtime.addSupervisor` receives the same `Exit` through `Supervisor#onEnd`, so it can observe how the fiber ended, for example to record the failure, but it cannot restart the fiber.
 
 A fiber cannot stop an interruption that comes from outside, from another fiber. All finalizers are run during termination, even when some finalizers throw non-recoverable errors, and a defect thrown by a finalizer is added to the fiber's `Cause`.
 
@@ -732,7 +732,7 @@ for {
 } yield ()
 ```
 
-Note that there is no way to stop interruption. We can only delay it, by making an effect uninterruptible. An interrupt that arrives while a fiber is inside an uninterruptible region is recorded rather than discarded, and it is delivered at the moment the region ends — which also means that an uninterruptible region around an effect that never completes defers the interrupt forever, as in the example above. See [Interruptible and Uninterruptible Regions](../interruption/interruptible-regions.md) for how to bound such a region with `ZIO.uninterruptibleMask` and `restore`.
+Note that there is no way to stop interruption. We can only delay it, by making an effect uninterruptible. An interrupt that arrives while a fiber is inside an uninterruptible region is recorded rather than discarded, and it is delivered at the moment the region ends — which also means that an uninterruptible region around an effect that never completes defers the interrupt forever, as in the example above. See [Interruptible and Uninterruptible Regions](interruption/interruptible-regions.md) for how to bound such a region with `ZIO.uninterruptibleMask` and `restore`.
 
 ### Fiber Finalization on Interruption
 
@@ -782,7 +782,7 @@ for {
 
 ### Interrupting Blocking Operations
 
-`ZIO.attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO.attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](../interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
+`ZIO.attemptBlocking` is interruptible by default, but its interruption will not translate to JVM thread interruption. Instead, we can use `ZIO.attemptBlockingInterrupt` to translate the ZIO interruption of that effect into JVM thread interruption. For details and examples on interrupting blocking operations see [Interrupting Blocking Operations](interruption/blocking-operations.md); the [ZIO data type](../core/zio/zio.md#blocking-synchronous-side-effects) page documents the blocking constructors themselves.
 
 ### Automatic Interruption
 

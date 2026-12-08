@@ -289,7 +289,7 @@ def price(sku: String): Task[Double] =
 
 The fiber that runs `price` is suspended until `callback` is called, and no thread is blocked while it waits.
 
-If the callback API can be cancelled, use `ZIO.asyncInterrupt`, which lets you return an effect that cancels the request when the fiber is interrupted. See [Interrupting Asynchronous Effects](../../reference/interruption/interruption-and-finalizers.md#interrupting-asynchronous-effects) for a worked example.
+If the callback API can be cancelled, use `ZIO.asyncInterrupt`, which lets you return an effect that cancels the request when the fiber is interrupted. See [Interrupting Asynchronous Effects](../../reference/fiber/interruption/interruption-and-finalizers.md#interrupting-asynchronous-effects) for a worked example.
 
 <details>
 <summary>Run the "before" and "after" programs</summary>
@@ -464,7 +464,7 @@ sbt "runMain migratefromfuture.CompleteExample"
 ## Going Further
 
 - [How to Interop with Future?](../interop/with-future.md) lists the plain conversion functions.
-- [Interruption](../../reference/interruption/index.md) explains what happens to a fiber when it is interrupted.
-- [Blocking Operations](../../reference/interruption/blocking-operations.md) covers `ZIO.attemptBlocking` and interruption.
+- [Interruption](../../reference/fiber/interruption/index.md) explains what happens to a fiber when it is interrupted.
+- [Blocking Operations](../../reference/fiber/interruption/blocking-operations.md) covers `ZIO.attemptBlocking` and interruption.
 - [Promise](../../reference/concurrency/primitives/promise.md) replaces `scala.concurrent.Promise`.
 - [Migrate from Cats Effect to ZIO](./from-cats-effect.md) and [Migrate from Monix to ZIO](./from-monix.md) follow the same approach for other libraries.

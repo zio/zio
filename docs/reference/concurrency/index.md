@@ -128,6 +128,6 @@ The primitives above are one part of ZIO's concurrency toolkit. The other parts 
 - **[Fibers](../fiber/index.md)** — the lightweight threads that all of these primitives coordinate.
 - **[Synchronization](../sync/index.md)** — higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `ConcurrentMap` and `ConcurrentSet`.
 - **[STM](../stm/index.md)** — transactional versions of these primitives (`TRef`, `TPromise`, `TQueue`, `THub`, `TSemaphore`) for changes across several of them in one atomic step.
-- **[FiberRef](../state-management/fiberref.md)** — a reference whose value is local to each fiber.
+- **[FiberRef](../fiber/fiber-local-state/fiberref.md)** — a reference whose value is local to each fiber.
 - **[ScopedRef](../resource/scopedref.md)** — a reference to a resource that is released when the value is replaced.
   

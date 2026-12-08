@@ -1098,7 +1098,7 @@ sbt "migrate-cats-effect/runMain migratecatseffect.CompleteExample"
 - [Promise](../../reference/concurrency/primitives/promise.md) — full reference for `Promise[E, A]`, ZIO's typed replacement for cats-effect's `Deferred`.
 - [Fiber](../../reference/fiber/index.md) — detailed coverage of the fiber lifecycle, supervision, interruption semantics, and `FiberRef`.
 - [Scope](../../reference/resource/scope.md) — complete reference for `Scope` and `ZIO.acquireRelease`, the ZIO 2.x resource-management idiom that replaces `Resource`.
-- [FiberRef](../../reference/state-management/fiberref.md) — the replacement for `IOLocal`, covering fork/join value propagation.
+- [FiberRef](../../reference/fiber/fiber-local-state/fiberref.md) — the replacement for `IOLocal`, covering fork/join value propagation.
 - [Queue](../../reference/concurrency/primitives/queue.md) and [Semaphore](../../reference/concurrency/primitives/semaphore.md) — full references for the two most common `cats.effect.std` replacements.
 - [CountdownLatch](../../reference/sync/countdownlatch.md) and [CyclicBarrier](../../reference/sync/cyclicbarrier.md) — from the `zio-concurrent` module.
 - [Schedule](../../reference/schedule.md) — the full retry/repetition API that replaces cats-retry.
