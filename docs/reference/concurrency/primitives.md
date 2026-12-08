@@ -12,7 +12,7 @@ keywords:
   - "Fiber Coordination"
 ---
 
-When several fibers share data or wait for each other, they need a safe way to do it. ZIO provides a small set of concurrency primitives for this job. Each one solves a specific coordination problem, and all of them can be used from many fibers at once without locks.
+When several fibers share data or wait for each other, they need a safe way to do it. ZIO provides a small set of concurrency primitives for this job. Each one solves a specific coordination problem, and all of them work safely with many fibers at once, without locks.
 
 This page introduces the primitives in the Concurrency Primitives section and helps you choose one. For the general ideas behind them, such as shared state, message passing and the lock-free model, read [Introduction to Concurrent Programming in ZIO](./index.md).
 
