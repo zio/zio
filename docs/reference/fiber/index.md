@@ -87,7 +87,14 @@ The rest of this page explains each way of forking a child fiber, and how the ch
 
 `FiberId` is the identity of a Fiber, described by a globally unique sequence number and the time when it began life:
   * `id` — unique monotonically increasing sequence number `0,1,2,...`, derived from an atomic counter
-  * `startTimeSeconds` — UTC time seconds, derived from `java.lang.System.currentTimeMillis / 1000`
+  * `startTimeMillis` — the time the fiber started, in milliseconds since the epoch, taken from `java.lang.System.currentTimeMillis`
+  * `location` — the location (`Trace`) the fiber was forked from
+
+`FiberId` has three cases:
+
+  * `FiberId.Runtime(id, startTimeMillis, location)` — the identity of one runtime fiber
+  * `FiberId.None` — the identity of no fiber, as used by fibers made from a value
+  * `FiberId.Composite(left, right)` — two identities combined, as made by `<>` and `combine`
 
 ## Fiber.Status
 
