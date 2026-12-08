@@ -326,6 +326,31 @@ const config = {
             from: '/ecosystem/community/zio-amqp',
             to: '/zio-amqp',
           },
+          {
+            from: '/reference/concurrency/ref',
+            to: '/reference/concurrency/primitives/ref',
+          },
+          {
+            from: '/reference/concurrency/refsynchronized',
+            to: '/reference/concurrency/primitives/refsynchronized',
+          },
+          {
+            from: '/reference/concurrency/promise',
+            to: '/reference/concurrency/primitives/promise',
+          },
+          {
+            from: '/reference/concurrency/queue',
+            to: '/reference/concurrency/primitives/queue',
+          },
+          {
+            from: '/reference/concurrency/hub',
+            to: '/reference/concurrency/primitives/hub',
+          },
+          {
+            from: '/reference/concurrency/semaphore',
+            to: '/reference/concurrency/primitives/semaphore',
+          },
+          // Concurrency primitive pages moved into the primitives folder
           // zio-metrics-connectors: pages moved in the docs restructure (zio-metrics-connectors#301)
           {
             from: '/zio-metrics-connectors/metrics/index',
