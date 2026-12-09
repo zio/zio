@@ -140,6 +140,42 @@ The dump names the fiber, says how long it has been running and which fiber it w
 
 ## The Current Fiber
 
+Inside a ZIO effect, `ZIO.descriptor` returns a `Fiber.Descriptor` of the fiber that runs the effect, and `ZIO.descriptorWith` passes it to a function. The descriptor has these fields:
+
+| Field          | What it holds                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | the fiber's `FiberId.Runtime`                                                                                                      |
+| `status`       | its status, always `Fiber.Status.Running`, since the fiber is running when it reads its own descriptor                             |
+| `interrupters` | the fibers that have asked to interrupt it; a fiber usually sees them only in an uninterruptible region, where the interrupt waits |
+| `executor`     | the executor that runs it now                                                                                                      |
+| `isLocked`     | whether it is locked to that executor, for example inside `ZIO#onExecutor`, so that it does not shift back                         |
+
+`Fiber.Descriptor#interruptStatus` reads from the runtime flags whether the fiber is in an interruptible region. The following effect prints the descriptor in three places:
+
+```scala mdoc:compile-only
+import zio._
+
+def describe(label: String): UIO[Unit] =
+  ZIO.descriptorWith { d =>
+    ZIO.debug(s"$label: ${d.interruptStatus}, locked = ${d.isLocked}, interrupters = ${d.interrupters}")
+  }
+
+val program: UIO[Unit] =
+  describe("default") *>
+    describe("uninterruptible").uninterruptible *>
+    describe("on the blocking executor").onExecutor(Runtime.defaultBlockingExecutor)
+```
+
+Running `program` prints:
+
+```
+default: Interruptible, locked = false, interrupters = Set()
+uninterruptible: Uninterruptible, locked = false, interrupters = Set()
+on the blocking executor: Interruptible, locked = true, interrupters = Set()
+```
+
+[Triggering Interruption](interruption/triggering-interruption.md) shows `interrupters` holding an interrupt that has not been delivered yet.
+
 Code that is not a ZIO effect, such as a callback from a Java library, sometimes needs to know which fiber is running it. `Fiber.currentFiber()` returns that fiber, or `None`. It needs an implicit `Unsafe`, and it returns `None` unless the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`, because storing the fiber in a `ThreadLocal` on every step has a cost.
 
 ## Runtime Metrics
