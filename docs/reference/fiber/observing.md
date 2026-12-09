@@ -14,8 +14,8 @@ A fiber has an identity and a status that we can inspect while it runs. This pag
 
 ## FiberId
 
-`FiberId` is the identity of a Fiber, described by a globally unique sequence number and the time when it began life:
-  * `id` — unique monotonically increasing sequence number `0,1,2,...`, derived from an atomic counter
+`FiberId` is the identity of a Fiber, described by a number and the time when it began life:
+  * `id` — a number that the runtime picks at random when the fiber starts, so it says nothing about the order in which fibers started; `startTimeMillis` does
   * `startTimeMillis` — the time the fiber started, in milliseconds since the epoch, taken from `java.lang.System.currentTimeMillis`
   * `location` — the location (`Trace`) the fiber was forked from
 
