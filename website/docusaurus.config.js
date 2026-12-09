@@ -307,6 +307,11 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // Anatomy page folded into the services index
+          {
+            from: '/reference/services/anatomy',
+            to: '/reference/services/',
+          },
           // Fiber reference pages merged into /reference/fiber/
           {
             from: '/reference/fiber/fiber',
