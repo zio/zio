@@ -37,7 +37,7 @@ ZEnvironment(AppConfig -> AppConfig(localhost,8080), Database -> InMemoryDatabas
 ```
 
 :::note
-[Built-in services](../services/index.md) such as `Clock` and `Console` are not part of the environment. ZIO reads them from the fiber's default services, so putting them in a `ZEnvironment` does not change what `Clock.*` or `Console.*` use; see [Replacing a Built-in Service](../services/anatomy.md#replacing-a-built-in-service).
+[Built-in services](../services/index.md) such as `Clock` and `Console` are not part of the environment. ZIO reads them from the fiber's default services, so putting them in a `ZEnvironment` does not change what `Clock.*` or `Console.*` use; see [Replacing a Built-in Service](../services/index.md#replacing-a-built-in-service).
 :::
 
 From a ZIO environment point of view, we can think of `ZIO` as the following function:
