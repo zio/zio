@@ -73,6 +73,16 @@ Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our 
 
 Unlike `ZIO#provideEnvironment`, which takes a `ZEnvironment[R]`, `ZIO#provide` takes the layers the effect needs, in any order, wires them into one layer at compile time, and returns an effect that needs nothing.
 
+<ThemedImage
+  alt="An app needs two services, Foo and Bar, so its effect type is ZIO of Foo and Bar. The provide call, given FooLive.layer and BarLive.layer, removes both services, and the effect type becomes ZIO of Any, which needs nothing. Only the requirement changes; the effect's body does not."
+  sources={{
+    light: '/img/provide-removes-requirements-light.svg',
+    dark: '/img/provide-removes-requirements-dark.svg',
+  }}
+/>
+
+The diagram shows the effect before and after `provide`: the body stays the same, and only the requirement changes.
+
 Assume we have written this piece of program that requires `Foo` and `Bar` services:
 
 ```scala mdoc:silent:nest
