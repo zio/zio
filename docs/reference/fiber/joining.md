@@ -81,7 +81,30 @@ val fireAndWait: UIO[Unit] =
 
 To stop a collection of fibers that we hold ourselves, `Fiber.interruptAll` sends the interrupt to every fiber first and then waits for each of them, so their finalizers run at the same time rather than one after another. `Fiber.interruptAllAs` does the same on behalf of a given `FiberId`.
 
-A fiber can also be continued by another one. `Fiber#mapFiber` takes a function from the result of the fiber to a new fiber, and returns that new fiber once the first one has finished.
+## Composing Fibers
+
+A fiber is a value, so fibers that we already hold can be combined into a new fiber without forking anything. The combined fiber is a synthetic fiber (see [Runtime and Synthetic Fibers](observing.md#runtime-and-synthetic-fibers)), and joining, awaiting or interrupting it acts on the fibers it was made from. The `Fiber` operators that combine fibers are:
+
+- `Fiber#map` transforms the result of a fiber.
+- `Fiber#zip` and `Fiber#zipWith` combine the results of two fibers, and fail if either fiber fails.
+- `Fiber#orElse` takes the result of the first fiber if it succeeds, and otherwise the exit value of the second one, success or failure.
+- `Fiber#orElseEither` works like `Fiber#orElse`, with the result of the first fiber in a `Left` and that of the second in a `Right`.
+- `Fiber#mapFiber` waits for a fiber and passes its result to a function that returns the next fiber.
+
+For example, the following effect forks two effects, zips their fibers, and joins the zipped fiber:
+
+```scala mdoc:compile-only
+import zio._
+
+val both: UIO[(String, Int)] =
+  for {
+    name  <- ZIO.succeed("Ada").fork
+    age   <- ZIO.succeed(36).fork
+    tuple <- name.zip(age).join
+  } yield tuple
+```
+
+Unlike the parallel operators below, a combined fiber always waits for both of its fibers. When the first fiber of a `Fiber#zip` fails at once and the second one takes a second, joining the zipped fiber fails after a second, not at once. When the first fiber of a `Fiber#orElse` succeeds at once, joining still waits for the second fiber, although its result is not used. Interrupting the combined fiber interrupts both fibers. To stop the other fiber as soon as the result is known, use `ZIO#zipPar` or `ZIO#race` on the effects instead of forking them.
 
 ## Parallel Operators and Racing
 
