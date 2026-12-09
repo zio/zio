@@ -10,7 +10,27 @@ keywords:
   - "Fiber.currentFiber"
 ---
 
-A fiber has an identity and a status that we can inspect while it runs. This page covers `FiberId`, `Fiber.Status`, fiber dumps, how code that is not a ZIO effect finds the fiber that runs it, and two ways to watch fibers across a whole application: runtime metrics and supervisors.
+A fiber has an identity and a status that we can inspect while it runs. This page covers the two kinds of fiber, `FiberId`, `Fiber.Status`, fiber dumps, how code that is not a ZIO effect finds the fiber that runs it, and two ways to watch fibers across a whole application: runtime metrics and supervisors.
+
+## Runtime and Synthetic Fibers
+
+A `Fiber[E, A]` is one of two kinds. A `Fiber.Runtime` runs an effect on the ZIO runtime: `ZIO#fork` and its variants return one. Only runtime fibers have what the rest of this page inspects: a `FiberId.Runtime`, a status, a trace and a dump. A `Fiber.Synthetic` has no fiber of its own on the runtime. It is made from a value or an `Exit` (`Fiber.succeed`, `Fiber.fail`, `Fiber.done`), from a `Future` (`Fiber.fromFuture`), or by combining other fibers (`Fiber#zip`, `Fiber#orElse`, `Fiber#map`, `Fiber.collectAll`). We join, await and interrupt a synthetic fiber like any other:
+
+```scala mdoc:compile-only
+import zio._
+
+val joined: UIO[((Int, Int), Int)] =
+  for {
+    a     <- ZIO.succeed(1).fork // Fiber.Runtime[Nothing, Int]
+    b     <- ZIO.succeed(2).fork
+    both   = a.zip(b)             // Fiber.Synthetic[Nothing, (Int, Int)]
+    ready  = Fiber.succeed(42)    // Fiber.Synthetic[Nothing, Int]
+    pair  <- both.join
+    n     <- ready.join
+  } yield (pair, n)
+```
+
+A synthetic fiber made from a value has the id `FiberId.None`, and one made by combining fibers has the ids of the fibers it combines.
 
 ## FiberId
 
@@ -27,13 +47,19 @@ A fiber has an identity and a status that we can inspect while it runs. This pag
 
 ## Fiber.Status
 
-`Fiber.Status` describes the current status of a Fiber.
+`Fiber.Status` describes the current status of a runtime fiber, as `Fiber.Runtime#status` returns it. It has three cases:
 
-Each fiber can be in one of the following status:
+| Case                                                      | The fiber...                                               | Fields                                                                                             |
+| --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Fiber.Status.Running(runtimeFlags, trace)`               | is running on a thread                                     | its runtime flags, such as whether it is interruptible, and the location of the last effect it ran |
+| `Fiber.Status.Suspended(runtimeFlags, trace, blockingOn)` | is waiting, and is not running on any thread               | the same two fields, and `blockingOn`, the identity of what it waits for                           |
+| `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted | none                                                                                               |
 
-- Done
-- Running
-- Suspended
+`blockingOn` is the identity that the operation the fiber waits in records: the awaited fiber for `Fiber#await`, the fiber that created the promise for `Promise#await`, and `FiberId.None` for `ZIO.sleep` and `ZIO.never`. `Fiber.Status#isRunning`, `Fiber.Status#isSuspended` and `Fiber.Status#isDone` test for each case. For example, the `waiter` fiber of the [dump example](#dumping-fibers) below waits in `Fiber#await` for the `worker` fiber, and has this status; its last field is the identity of `worker`:
+
+```
+Suspended(RuntimeFlags(Interruption, CooperativeYielding, FiberRoots), <empty>.MainApp.run(MainApp.scala:7), Runtime(580306965,1796789563520,<empty>.MainApp.run(MainApp.scala:6)))
+```
 
 In the following example, we are going to `await` on a never-ending fiber and determine the id of that fiber, which we are blocking on:
 
@@ -54,13 +80,40 @@ for {
 
 ## Dumping Fibers
 
-To see what all fibers of an application are doing, for example when it hangs, `Fiber.dumpAll` prints a dump of every fiber to the standard error of the console: its id, status, and the trace of where it is suspended. `Fiber.dumpAllWith` passes each `Fiber.Dump` to a function instead, so we can log the dumps. Both start from `Fiber.roots`, the fibers with no parent such as the main fiber and the fibers started with `ZIO#forkDaemon`, which the runtime records while the `FiberRoots` runtime flag is enabled (it is by default):
+To see what all fibers of an application are doing, for example when it hangs, `Fiber.dumpAll` prints a dump of every fiber to the standard error of the console: its id, status, and the trace of where it is suspended. `Fiber.dumpAllWith` passes each `Fiber.Dump` to a function instead, so we can log the dumps. Both start from `Fiber.roots`, then go down through the children of each fiber. The roots are the fibers with no parent such as the main fiber and the fibers started with `ZIO#forkDaemon`, which the runtime records while the `FiberRoots` runtime flag is enabled (it is by default):
 
 ```scala mdoc:compile-only
 import zio._
 
 val dumpOnDemand: ZIO[Any, Nothing, Unit] =
   Fiber.dumpAllWith(dump => dump.prettyPrint.flatMap(text => ZIO.logInfo(text)))
+```
+
+`Fiber.Runtime#dump` makes the dump of one fiber. The following program prints the dump of a fiber that waits for another one:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  def run =
+    for {
+      worker <- ZIO.never.fork
+      waiter <- worker.await.fork
+      _      <- waiter.status.repeatUntil(_.isSuspended)
+      dump   <- waiter.dump
+      text   <- dump.prettyPrint
+      _      <- ZIO.debug(text)
+      _      <- worker.interrupt
+    } yield ()
+}
+```
+
+The dump names the fiber, says how long it has been running and which fiber it waits on, and shows its status and the trace of where it is suspended. The numbers differ on every run:
+
+```
+"zio-fiber-930780033" (10ms) waiting on #580306965
+	Status: Suspended((Interruption, CooperativeYielding, FiberRoots), <empty>.MainApp.run(MainApp.scala:7))
+	at <empty>.MainApp.run(MainApp.scala:7)
 ```
 
 ## The Current Fiber
