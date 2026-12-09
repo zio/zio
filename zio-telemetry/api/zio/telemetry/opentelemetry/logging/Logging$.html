@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Sends ZIO log records to OpenTelemetry as log records.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/logging/Logging.scala#L9" target="_blank">Logging.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/logging/Logging.scala#L12" target="_blank">Logging.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,30 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a layer that sends ZIO log records to the OpenTelemetry logger named <code>instrumentationScopeName</code>. Only records at or above <code>logLevel</code> are sent. Log annotations are sent as attributes of each log record, and the context that is current when the record is logged is attached to it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a layer that sends ZIO log records to the OpenTelemetry logger named <code>instrumentationScopeName</code>. Only records at or above <code>logLevel</code> are sent. Log annotations are sent as attributes of each log record, and the context that is current when the record is logged is attached to it.</p>
+              <p>The logger is added for the scope of the layer, next to the loggers that are already set up. It needs a <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a> and a <code>LoggerProvider</code>.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">instrumentationScopeName</dt>
+              <dd class="body-medium">
+               <p>name uniquely identifying the instrumentation scope of the logger</p>
+              </dd>
+              <dt class="body-small">logLevel</dt>
+              <dd class="body-medium">
+               <p>the lowest severity that is sent</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/logging/Logging.scala#L11" target="_blank">Logging.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/logging/Logging.scala#L27" target="_blank">Logging.scala</a>
               </dd>
              </dl>
             </div>

@@ -2,7 +2,7 @@
 
 > Exit type represents ZIO fiber outcomes as either Success with a value or Failure with a typed error Cause.
 
-An `Exit[E, A]` value describes [how fibers end life](../fiber/fiber.md). It has two possible values:
+An `Exit[E, A]` value describes [how fibers end life](../fiber/joining.md). It has two possible values:
 - `Exit.Success` contains a success value of type `A`. 
 - `Exit.Failure` contains a failure [Cause](cause.md) of type `E`.
 

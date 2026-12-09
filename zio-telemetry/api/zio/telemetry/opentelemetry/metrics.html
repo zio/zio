@@ -63,8 +63,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/Counter">Counter</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="metrics/Counter">Counter</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -73,7 +78,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Counter.scala#L43" target="_blank">Counter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Counter.scala#L46" target="_blank">Counter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -141,7 +146,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Counter.scala#L16" target="_blank">Counter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Counter.scala#L16" target="_blank">Counter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -172,6 +177,129 @@
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
+            <span class="signature-short"><span class="modifiers"></span><span class="kind"><span t="k">trait </span></span><a href="metrics/Gauge" t="n" class="documentableName ">Gauge</a>[<span t="k">-</span><span data-unresolved-link="" t="t">A</span>]<span t="k"> extends </span><a href="metrics/internal/Instrument" t="t">Instrument</a>[<span t="t">A</span>]</span><span class="signature-long"></span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A Gauge instrument that records the current value of type <code>A</code>.</p>
+            </div>
+            <div class="cover">
+             <div class="doc">
+              <p>A Gauge instrument that records the current value of type <code>A</code>.</p>
+             </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>the type of the recorded value, either <a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html">scala.Long</a> or <a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html">scala.Double</a></p>
+              </dd>
+             </dl>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Companion</dt>
+              <dd class="body-medium">
+               <a href="metrics/Gauge$">object</a>
+              </dd>
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Gauge.scala#L16" target="_blank">Gauge.scala</a>
+              </dd>
+              <dt class="body-small">Supertypes</dt>
+              <dd class="body-medium">
+               <div class="mono-small-block supertypes">
+                <div>
+                 trait <a href="metrics/internal/Instrument" t="n">Instrument</a>[<span t="t">A</span>]
+                </div>
+                <div>
+                 class <span data-unresolved-link="" t="n">Object</span>
+                </div>
+                <div>
+                 trait <span data-unresolved-link="" t="n">Matchable</span>
+                </div>
+                <div>
+                 class <span data-unresolved-link="" t="n">Any</span>
+                </div>
+                <span></span>
+               </div>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">object </span></span><a href="metrics/Gauge$" t="n" class="documentableName ">Gauge</a>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/Gauge">Gauge</a>.</p>
+            </div>
+            <div class="cover">
+             <div class="doc">
+              <p>Constructors for <a href="metrics/Gauge">Gauge</a>.</p>
+             </div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Companion</dt>
+              <dd class="body-medium">
+               <a href="metrics/Gauge">trait</a>
+              </dd>
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Gauge.scala#L36" target="_blank">Gauge.scala</a>
+              </dd>
+              <dt class="body-small">Supertypes</dt>
+              <dd class="body-medium">
+               <div class="mono-small-block supertypes">
+                <div>
+                 class <span data-unresolved-link="" t="n">Object</span>
+                </div>
+                <div>
+                 trait <span data-unresolved-link="" t="n">Matchable</span>
+                </div>
+                <div>
+                 class <span data-unresolved-link="" t="n">Any</span>
+                </div>
+                <span></span>
+               </div>
+              </dd>
+              <dt class="body-small">Self type</dt>
+              <dd class="body-medium">
+               <div class="mono-small-block supertypes">
+                <span></span>
+                <div>
+                 <a href="metrics/Gauge$" t="n">Gauge</a>.<span t="k">type</span>
+                </div>
+               </div>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
             <span class="modifiers"></span><span class="kind"><span t="k">object </span></span><a href="metrics/Histogram$" t="n" class="documentableName ">Histogram</a>
            </div>
           </div>
@@ -181,8 +309,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/Histogram">Histogram</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="metrics/Histogram">Histogram</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -191,7 +324,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Histogram.scala#L33" target="_blank">Histogram.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Histogram.scala#L36" target="_blank">Histogram.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -259,7 +392,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Histogram.scala#L16" target="_blank">Histogram.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Histogram.scala#L16" target="_blank">Histogram.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -299,8 +432,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/Meter">Meter</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="metrics/Meter">Meter</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -309,7 +447,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Meter.scala#L135" target="_blank">Meter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Meter.scala#L431" target="_blank">Meter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -361,6 +499,7 @@
             <div class="cover">
              <div class="doc">
               <p>Provides instruments used to record measurements which are aggregated to metrics.</p>
+              <p>Use <a href="OpenTelemetry$#metrics-fffffbc6">zio.telemetry.opentelemetry.OpenTelemetry.metrics</a> to create an instance.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -378,7 +517,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Meter.scala#L14" target="_blank">Meter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/Meter.scala#L16" target="_blank">Meter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -415,8 +554,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/ObservableMeasurement">ObservableMeasurement</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="metrics/ObservableMeasurement">ObservableMeasurement</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -425,7 +569,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/ObservableMeasurement.scala#L30" target="_blank">ObservableMeasurement.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/ObservableMeasurement.scala#L41" target="_blank">ObservableMeasurement.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -493,7 +637,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/ObservableMeasurement.scala#L13" target="_blank">ObservableMeasurement.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/ObservableMeasurement.scala#L13" target="_blank">ObservableMeasurement.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -552,7 +696,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/UpDownCounter.scala#L16" target="_blank">UpDownCounter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/UpDownCounter.scala#L16" target="_blank">UpDownCounter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -592,8 +736,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="metrics/UpDownCounter">UpDownCounter</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="metrics/UpDownCounter">UpDownCounter</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -602,7 +751,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/UpDownCounter.scala#L55" target="_blank">UpDownCounter.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/UpDownCounter.scala#L58" target="_blank">UpDownCounter.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

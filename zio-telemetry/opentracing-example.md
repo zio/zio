@@ -1,6 +1,10 @@
 # OpenTracing Example
 
-> You can find the source code [here](https://github.com/zio/zio-telemetry/tree/series/2.x/opentracing-example).
+> :::caution
+> OpenTracing is deprecated upstream. See [OpenTracing](opentracing.md) for the module reference. New projects should use the OpenTelemetry module instead.
+> :::
+
+You can find the source code [here](https://github.com/zio/zio-telemetry/tree/series/2.x/opentracing-example).
 
 Firstly, start [Jaeger](https://www.jaegertracing.io) by running the following command:
 ```bash
@@ -14,14 +18,14 @@ docker run --rm -it \
   -p 14268:14268 \
   -p 9411:9411 \
   jaegertracing/all-in-one:1.36
-``` 
+```
 
-To check if it's running properly visit [Jaeger UI](http://localhost:16686/).
-More info can be found [here](https://www.jaegertracing.io/docs/1.6/getting-started/#all-in-one-docker-image).
+To check that it is running properly, visit [Jaeger UI](http://localhost:16686/). More information can be found in the [Jaeger getting started guide](https://www.jaegertracing.io/docs/latest/getting-started/).
 
-Our application contains two services:
- 1. [Proxy](https://github.com/zio/zio-telemetry/blob/series/2.x/opentracing-example/src/main/scala/zio/telemetry/opentracing/example/ProxyApp.scala) service
- 2. [Backend](https://github.com/zio/zio-telemetry/blob/series/2.x/opentracing-example/src/main/scala/zio/telemetry/opentracing/example/BackendApp.scala) service
+The application contains two services:
+
+1. [Proxy](https://github.com/zio/zio-telemetry/blob/series/2.x/opentracing-example/src/main/scala/zio/telemetry/opentracing/example/ProxyApp.scala) service
+2. [Backend](https://github.com/zio/zio-telemetry/blob/series/2.x/opentracing-example/src/main/scala/zio/telemetry/opentracing/example/BackendApp.scala) service
 
 ### Proxy Service
 
@@ -31,50 +35,47 @@ The service consists of `ProxyHttpServer` and `ProxyHttpApp`.
 
 #### ProxyApp
 
-In order to start the service run:
+To start the service, run:
 ```bash
 sbt "opentracingExample/runMain zio.telemetry.opentracing.example.ProxyApp"
 ```
 
-The console should output
+If the server has started properly, the console outputs:
 ```bash
 running zio.telemetry.opentracing.example.ProxyApp
 ```
-if the server has been started properly.
 
 #### ProxyHttpApp
 
-Provides the implementation of the service, which returns the status of the backend service and the proxy service itself. 
-`Client` is used to retrieve the status of the backend service.
+Provides the implementation of the service, which returns the status of the backend service and the proxy service itself. `BackendClient` is used to retrieve the status of the backend service.
 
-This is also where the tracing of the application is done, by collecting the timings and logging things such as the span
-type and the HTTP method. The context is injected into a carrier, and passed along to the backend through `Client`, 
-where a child span is created, and logging of the backend service is done.
+This is also where the tracing of the application is done, by collecting the timings and logging things such as the span type and the HTTP method. The context is injected into a carrier, and passed along to the backend through `BackendClient`, where a child span is created, and logging of the backend service is done.
 
 ### Backend Service
 
 Represents the "internal" service of the system. It exposes the `/status` endpoint which returns the status of the backend service.
 
-The service consists of `BackendServer` and `BackendApp`.
+The service consists of `BackendHttpServer` and `BackendHttpApp`.
 
 #### BackendApp
 
-In order to start the service run:
+To start the service, run:
 ```bash
 sbt "opentracingExample/runMain zio.telemetry.opentracing.example.BackendApp"
 ```
 
-The console should output
+If the server has started properly, the console outputs:
 ```bash
 running zio.telemetry.opentracing.example.BackendApp
 ```
-if the server has been started properly.
 
 #### BackendHttpApp
 
 Provides the implementation of the service, which is to simply return the status of the backend service.
 
 ### Status
+
+The `Status` case class has the following definition:
 
 ```scala
 final case class Status(name: String, status: String)
@@ -84,8 +85,10 @@ Represents the status of a service.
 
 ### Statuses
 
+The `Statuses` case class wraps a list of `Status` values:
+
 ```scala
-final case class Statuses(data: List[Status]) extends AnyVal
+final case class Statuses(data: List[Status])
 ```
 
 Represents the statuses of a number of services.
@@ -96,7 +99,7 @@ Configuration is given in [application.conf](https://github.com/zio/zio-telemetr
 
 ### Running
 
-After both services are properly started, running the following command
+After both services are properly started, running the following command:
 ```bash
 curl -X GET http://localhost:8080/statuses
 ```
@@ -105,4 +108,4 @@ should return the following response:
 {"data":[{"name":"backend","status":"up"},{"name":"proxy","status":"up"}]}
 ```
 
-Simultaneously, it will create trace that will be stored in Jaeger backend.
+Simultaneously, it will create a trace that is stored in the Jaeger backend.

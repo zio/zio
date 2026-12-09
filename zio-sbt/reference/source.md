@@ -7,7 +7,7 @@
 Add the following line to your `libraryDependencies` in the `build.sbt` of the docs project:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.14"
+libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.15"
 ```
 
 ## ExprEval

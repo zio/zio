@@ -19,7 +19,7 @@
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L9" target="_blank">ContextStorage.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L9" target="_blank">ContextStorage.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -94,13 +94,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the current OpenTelemetry <code>Context</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the current OpenTelemetry <code>Context</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L11" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L14" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>
@@ -122,13 +127,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <code>context</code> the current <code>Context</code> and returns the <code>Context</code> that was current before.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <code>context</code> the current <code>Context</code> and returns the <code>Context</code> that was current before.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L15" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L25" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>
@@ -150,13 +160,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Runs <code>zio</code> with <code>context</code> as the current <code>Context</code>. The previous <code>Context</code> is restored when <code>zio</code> finishes, whether it succeeds or fails.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Runs <code>zio</code> with <code>context</code> as the current <code>Context</code>. The previous <code>Context</code> is restored when <code>zio</code> finishes, whether it succeeds or fails.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L19" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L36" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>
@@ -178,13 +193,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <code>context</code> the current <code>Context</code> until the <code>Scope</code> closes. The previous <code>Context</code> is restored when the scope is closed.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <code>context</code> the current <code>Context</code> until the <code>Scope</code> closes. The previous <code>Context</code> is restored when the scope is closed.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L21" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L42" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>
@@ -206,13 +226,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <code>context</code> the current <code>Context</code>. With <a href="../OpenTelemetry$#contextZIO-0">OpenTelemetry.contextZIO</a> the change is visible to the current fiber; with <a href="../OpenTelemetry$#contextJVM-0">OpenTelemetry.contextJVM</a> it changes the thread-local <code>Context</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <code>context</code> the current <code>Context</code>. With <a href="../OpenTelemetry$#contextZIO-0">OpenTelemetry.contextZIO</a> the change is visible to the current fiber; with <a href="../OpenTelemetry$#contextJVM-0">OpenTelemetry.contextJVM</a> it changes the thread-local <code>Context</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L13" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L20" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,13 +259,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Replaces the current <code>Context</code> with the result of <code>f</code> applied to it, and returns the new <code>Context</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Replaces the current <code>Context</code> with the result of <code>f</code> applied to it, and returns the new <code>Context</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L17" target="_blank">ContextStorage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/context/ContextStorage.scala#L30" target="_blank">ContextStorage.scala</a>
               </dd>
              </dl>
             </div>

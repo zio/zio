@@ -129,7 +129,7 @@ trait ZIO[-R, +E, +A] {
 
 Among the fold operators, these are the most powerful combinators. They can recover from failures, defects, and an interruption the effect raises itself, for example with `ZIO.interrupt`.
 
-They do not recover when the fiber is interrupted from outside, for example by `Fiber#interrupt` or by losing a race, while it is interruptible. In that case the `failure` handler does not run, and the fiber ends with the interruption. The same holds for `ZIO#catchAllCause`, `ZIO#sandbox`, and `ZIO#absorb`, which use the same mechanism. To run code when a fiber is interrupted from outside, use a finalizer such as `ZIO#onInterrupt` or `ZIO#ensuring` (see [Interruption, Finalizers, and Resource Safety](../../interruption/interruption-and-finalizers.md)).
+They do not recover when the fiber is interrupted from outside, for example by `Fiber#interrupt` or by losing a race, while it is interruptible. In that case the `failure` handler does not run, and the fiber ends with the interruption. The same holds for `ZIO#catchAllCause`, `ZIO#sandbox`, and `ZIO#absorb`, which use the same mechanism. To run code when a fiber is interrupted from outside, use a finalizer such as `ZIO#onInterrupt` or `ZIO#ensuring` (see [Interruption, Finalizers, and Resource Safety](../../fiber/interruption/interruption-and-finalizers.md)).
 
 In the following example, we are printing the proper message according to what cause occurred due to failure:
 

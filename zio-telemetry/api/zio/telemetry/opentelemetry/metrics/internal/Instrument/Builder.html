@@ -17,7 +17,7 @@
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L23" target="_blank">Instrument.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L23" target="_blank">Instrument.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -78,12 +78,12 @@ node3 -> node2;
          <button class="icon-button show-content expand"></button>
          <h4 class="groupHeader h200">Abstract methods</h4>
         </div>
-        <div class="documentableElement" id="counter-fffff670">
+        <div class="documentableElement" id="counterDouble-fffff670">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#counter-fffff670" t="n" class="documentableName ">counter</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../Counter" t="t">Counter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#counterDouble-fffff670" t="n" class="documentableName ">counterDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../Counter" t="t">Counter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]
            </div>
           </div>
          </div>
@@ -98,7 +98,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L25" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L27" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>
@@ -106,12 +106,12 @@ node3 -> node2;
           </div>
          </div>
         </div>
-        <div class="documentableElement" id="histogram-fffff43b">
+        <div class="documentableElement" id="counterLong-fffff670">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#histogram-fffff43b" t="n" class="documentableName ">histogram</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">boundaries</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="/api/zio/Chunk" t="t">Chunk</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]] = ...): <a href="../../Histogram" t="t">Histogram</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#counterLong-fffff670" t="n" class="documentableName ">counterLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../Counter" t="t">Counter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
            </div>
           </div>
          </div>
@@ -126,7 +126,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L33" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L25" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>
@@ -134,12 +134,12 @@ node3 -> node2;
           </div>
          </div>
         </div>
-        <div class="documentableElement" id="observableCounter-e49">
+        <div class="documentableElement" id="gaugeDouble-e6d">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableCounter-e49" t="n" class="documentableName ">observableCounter</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableLongCounter</span>
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#gaugeDouble-e6d" t="n" class="documentableName ">gaugeDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../Gauge" t="t">Gauge</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]
            </div>
           </div>
          </div>
@@ -154,7 +154,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L40" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L61" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>
@@ -162,12 +162,12 @@ node3 -> node2;
           </div>
          </div>
         </div>
-        <div class="documentableElement" id="observableGauge-fffffa11">
+        <div class="documentableElement" id="gaugeLong-e6d">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableGauge-fffffa11" t="n" class="documentableName ">observableGauge</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableDoubleGauge</span>
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#gaugeLong-e6d" t="n" class="documentableName ">gaugeLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../Gauge" t="t">Gauge</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
            </div>
           </div>
          </div>
@@ -182,7 +182,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L52" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L55" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>
@@ -190,12 +190,12 @@ node3 -> node2;
           </div>
          </div>
         </div>
-        <div class="documentableElement" id="observableUpDownCounter-3ec">
+        <div class="documentableElement" id="histogramDouble-fffff43b">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableUpDownCounter-3ec" t="n" class="documentableName ">observableUpDownCounter</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableLongUpDownCounter</span>
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#histogramDouble-fffff43b" t="n" class="documentableName ">histogramDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">boundaries</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="/api/zio/Chunk" t="t">Chunk</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]] = ...): <a href="../../Histogram" t="t">Histogram</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]
            </div>
           </div>
          </div>
@@ -210,7 +210,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L46" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L48" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>
@@ -218,12 +218,12 @@ node3 -> node2;
           </div>
          </div>
         </div>
-        <div class="documentableElement" id="upDownCounter-fffff2d3">
+        <div class="documentableElement" id="histogramLong-fffff43b">
          <div class="documentableElement-expander">
           <button class="icon-button ar show-content"></button>
           <div class="header monospace mono-medium">
            <div class="signature">
-            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#upDownCounter-fffff2d3" t="n" class="documentableName ">upDownCounter</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../UpDownCounter" t="t">UpDownCounter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#histogramLong-fffff43b" t="n" class="documentableName ">histogramLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">boundaries</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="/api/zio/Chunk" t="t">Chunk</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]] = ...): <a href="../../Histogram" t="t">Histogram</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
            </div>
           </div>
          </div>
@@ -238,7 +238,231 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L27" target="_blank">Instrument.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L41" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableCounterDouble-914">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableCounterDouble-914" t="n" class="documentableName ">observableCounterDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableDoubleCounter</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L73" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableCounterLong-e49">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableCounterLong-e49" t="n" class="documentableName ">observableCounterLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableLongCounter</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L67" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableGaugeDouble-fffffa11">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableGaugeDouble-fffffa11" t="n" class="documentableName ">observableGaugeDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableDoubleGauge</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L97" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableGaugeLong-fffff886">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableGaugeLong-fffff886" t="n" class="documentableName ">observableGaugeLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableLongGauge</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L91" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableUpDownCounterDouble-fffffa77">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableUpDownCounterDouble-fffffa77" t="n" class="documentableName ">observableUpDownCounterDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableDoubleUpDownCounter</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L85" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="observableUpDownCounterLong-3ec">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#observableUpDownCounterLong-3ec" t="n" class="documentableName ">observableUpDownCounterLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...)(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">callback</span>: <a href="../../ObservableMeasurement" t="t">ObservableMeasurement</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>] <span t="k">=&gt;</span> <a href="https://www.scala-lang.org/api/3.9.0/scala/Unit.html" t="t">Unit</a>): <span data-unresolved-link="" t="t">ObservableLongUpDownCounter</span>
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L79" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="upDownCounterDouble-fffff2d3">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#upDownCounterDouble-fffff2d3" t="n" class="documentableName ">upDownCounterDouble</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../UpDownCounter" t="t">UpDownCounter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Double.html" t="t">Double</a>]
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L35" target="_blank">Instrument.scala</a>
+              </dd>
+             </dl>
+            </div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="documentableElement" id="upDownCounterLong-fffff2d3">
+         <div class="documentableElement-expander">
+          <button class="icon-button ar show-content"></button>
+          <div class="header monospace mono-medium">
+           <div class="signature">
+            <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="Builder#upDownCounterLong-fffff2d3" t="n" class="documentableName ">upDownCounterLong</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">name</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>, <span t="k"></span><span data-unresolved-link="" t="n">unit</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ..., <span t="k"></span><span data-unresolved-link="" t="n">description</span>: <a href="https://www.scala-lang.org/api/3.9.0/scala/Option.html" t="t">Option</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Predef$.html#String-0" t="t">String</a>] = ...): <a href="../../UpDownCounter" t="t">UpDownCounter</a>[<a href="https://www.scala-lang.org/api/3.9.0/scala/Long.html" t="t">Long</a>]
+           </div>
+          </div>
+         </div>
+         <div class="docs">
+          <span class="modifiers"></span>
+          <div>
+           <div class="originInfo"></div>
+           <div class="memberDocumentation">
+            <div class="cover">
+             <div class="doc"></div>
+             <h2 class="h200">Attributes</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Source</dt>
+              <dd class="body-medium">
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/metrics/internal/Instrument.scala#L29" target="_blank">Instrument.scala</a>
               </dd>
              </dl>
             </div>

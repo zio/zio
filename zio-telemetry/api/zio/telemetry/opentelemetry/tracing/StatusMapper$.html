@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="StatusMapper">StatusMapper</a>. Most factories take a function from the ZIO failure or success to a status code. <a href="StatusMapper$#both-5ec">both</a> combines a failure and a success mapping, and <a href="StatusMapper$#default-0">default</a> maps nothing.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L44" target="_blank">StatusMapper.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L51" target="_blank">StatusMapper.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="StatusMapper">StatusMapper</a> for failures only. Build it with <a href="StatusMapper#failure-0">StatusMapper.failure</a>, <a href="StatusMapper$#failureNoException-fffff99f">StatusMapper.failureNoException</a> or <a href="StatusMapper$#failureThrowable-fffff26e">StatusMapper.failureThrowable</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="StatusMapper">StatusMapper</a> for failures only. Build it with <a href="StatusMapper#failure-0">StatusMapper.failure</a>, <a href="StatusMapper$#failureNoException-fffff99f">StatusMapper.failureNoException</a> or <a href="StatusMapper$#failureThrowable-fffff26e">StatusMapper.failureThrowable</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L46" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L57" target="_blank">StatusMapper.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -163,13 +170,29 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The span status to set, with an optional value. For a failure, <code>error</code> is recorded on the span as an exception. For a success, <code>error</code> is the status description, and it is used only when <code>statusCode</code> is <code>StatusCode.ERROR</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The span status to set, with an optional value. For a failure, <code>error</code> is recorded on the span as an exception. For a success, <code>error</code> is the status description, and it is used only when <code>statusCode</code> is <code>StatusCode.ERROR</code>.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">error</dt>
+              <dd class="body-medium">
+               <p>for a failure, the throwable recorded on the span as an exception. For a success, the status description, used only when <code>statusCode</code> is <code>StatusCode.ERROR</code></p>
+              </dd>
+              <dt class="body-small">statusCode</dt>
+              <dd class="body-medium">
+               <p>status to set on the span</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L51" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L77" target="_blank">StatusMapper.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -215,13 +238,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="StatusMapper">StatusMapper</a> for successes only. Build it with <a href="StatusMapper#success-0">StatusMapper.success</a> or <a href="StatusMapper$#successNoDescription-fffff818">StatusMapper.successNoDescription</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="StatusMapper">StatusMapper</a> for successes only. Build it with <a href="StatusMapper#success-0">StatusMapper.success</a> or <a href="StatusMapper$#successNoDescription-fffff818">StatusMapper.successNoDescription</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L48" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L64" target="_blank">StatusMapper.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -285,13 +313,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Combines a failure mapping and a success mapping into one <a href="StatusMapper">StatusMapper</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Combines a failure mapping and a success mapping into one <a href="StatusMapper">StatusMapper</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L59" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L88" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -313,13 +346,29 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>. When <code>toError(e)</code> is <code>Some</code>, that throwable is recorded on the span as an exception. When the status is <code>StatusCode.ERROR</code>, the status description is the pretty-printed cause.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>. When <code>toError(e)</code> is <code>Some</code>, that throwable is recorded on the span as an exception. When the status is <code>StatusCode.ERROR</code>, the status description is the pretty-printed cause.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">toError</dt>
+              <dd class="body-medium">
+               <p>optional throwable to record on the span</p>
+              </dd>
+              <dt class="body-small">toStatusCode</dt>
+              <dd class="body-medium">
+               <p>status to set for the failure</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L65" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L109" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -341,13 +390,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>, and records no exception.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>, and records no exception.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L68" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L115" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -369,13 +423,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>, and records <code>e</code> on the span as an exception.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps each failure <code>e</code> to the span status <code>toStatusCode(e)</code>, and records <code>e</code> on the span as an exception.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L71" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L121" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -397,13 +456,29 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps each success <code>a</code> to the span status <code>toStatusCode(a)</code>. When that status is <code>StatusCode.ERROR</code> and <code>toError(a)</code> is <code>Some</code>, the string is set as the status description.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps each success <code>a</code> to the span status <code>toStatusCode(a)</code>. When that status is <code>StatusCode.ERROR</code> and <code>toError(a)</code> is <code>Some</code>, the string is set as the status description.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">toError</dt>
+              <dd class="body-medium">
+               <p>optional status description, used only when the status is <code>StatusCode.ERROR</code></p>
+              </dd>
+              <dt class="body-small">toStatusCode</dt>
+              <dd class="body-medium">
+               <p>status to set for the success</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L74" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L133" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -425,13 +500,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Maps each success <code>a</code> to the span status <code>toStatusCode(a)</code>, without a status description.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Maps each success <code>a</code> to the span status <code>toStatusCode(a)</code>, without a status description.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L77" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L139" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -461,13 +541,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="StatusMapper">StatusMapper</a> that maps nothing. A failed effect sets the span status to <code>StatusCode.ERROR</code> with the pretty-printed cause as the description, and records no exception. A successful effect leaves the span status unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="StatusMapper">StatusMapper</a> that maps nothing. A failed effect sets the span status to <code>StatusCode.ERROR</code> with the pretty-printed cause as the description, and records no exception. A successful effect leaves the span status unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L62" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L96" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>

@@ -56,27 +56,27 @@
 
 ## State Management
 
-- **[ZState](state-management/zstate.md)**— It models a state that can be read from and written to during the execution of an effect.
+- **[ZState](fiber/fiber-local-state/zstate.md)**— It models a state that can be read from and written to during the execution of an effect.
 - **[Ref](state-management/global-shared-state.md)**— `Ref[A]` models a mutable reference to a value of type `A`.
-- **[FiberRef](state-management/fiberref.md)**— `FiberRef[A]` models a mutable reference to a value of type `A`. As opposed to `Ref[A]`, a value is bound to an executing `Fiber` only.  You can think of it as Java's `ThreadLocal` on steroids.
-- **[ThreadLocalBridge](state-management/threadlocal-bridge.md)**— A service that synchronizes `FiberRef` values with Java `ThreadLocal` variables for seamless interoperability with legacy code and libraries that rely on thread-local storage.
+- **[FiberRef](fiber/fiber-local-state/fiberref.md)**— `FiberRef[A]` models a mutable reference to a value of type `A`. As opposed to `Ref[A]`, a value is bound to an executing `Fiber` only.  You can think of it as Java's `ThreadLocal` on steroids.
+- **[ThreadLocalBridge](fiber/fiber-local-state/threadlocal-bridge.md)**— A service that synchronizes `FiberRef` values with Java `ThreadLocal` variables for seamless interoperability with legacy code and libraries that rely on thread-local storage.
 
 ## Concurrency
 
 ### Fiber Primitives
 
-- **[Fiber](fiber/fiber.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
-- **[Fiber.Status](fiber/fiberstatus.md)** — `Fiber.Status` describe the current status of a Fiber.
-- **[FiberId](fiber/fiberid.md)** — `FiberId` describe the unique identity of a Fiber.
+- **[Fiber](fiber/index.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
+- **[Fiber.Status](fiber/observing.md#fiberstatus)** — `Fiber.Status` describe the current status of a Fiber.
+- **[FiberId](fiber/observing.md#fiberid)** — `FiberId` describe the unique identity of a Fiber.
 
 ### Concurrency Primitives
 
-- **[Hub](concurrency/hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
-- **[Promise](concurrency/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers.
-- **[Queue](concurrency/queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
-- **[Semaphore](concurrency/semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption.
-- **[Ref](concurrency/ref.md)** — `Ref[A]` models a mutable reference to a value of type `A`. The two basic operations are `set`, which fills the `Ref` with a new value, and `get`, which retrieves its current content. All operations on a `Ref` are atomic and thread-safe, providing a reliable foundation for synchronizing concurrent programs.
-- **[Ref.Synchronized](concurrency/refsynchronized.md)** — `Ref.Synchronized[A]` models a **mutable reference** to a value of type `A` in which we can store **immutable** data, and update it atomically **and** effectfully.
+- **[Hub](./concurrency/primitives/hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
+- **[Promise](./concurrency/primitives/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers.
+- **[Queue](./concurrency/primitives/queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
+- **[Semaphore](./concurrency/primitives/semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption.
+- **[Ref](./concurrency/primitives/ref.md)** — `Ref[A]` models a mutable reference to a value of type `A`. The two basic operations are `set`, which fills the `Ref` with a new value, and `get`, which retrieves its current content. All operations on a `Ref` are atomic and thread-safe, providing a reliable foundation for synchronizing concurrent programs.
+- **[Ref.Synchronized](./concurrency/primitives/refsynchronized.md)** — `Ref.Synchronized[A]` models a **mutable reference** to a value of type `A` in which we can store **immutable** data, and update it atomically **and** effectfully.
 
 ### Synchronization Aids
 
@@ -146,7 +146,7 @@ Two more pages complete the metrics reference:
 
 ### Supervision
 
-- **[Supervisor](observability/supervisor.md)** — `Supervisor[A]` is allowed to supervise the launching and termination of fibers, producing some visible value of type `A` from the supervision.
+- **[Supervisor](fiber/supervisor.md)** — `Supervisor[A]` is allowed to supervise the launching and termination of fibers, producing some visible value of type `A` from the supervision.
 
 ## Testing
 

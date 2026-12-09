@@ -36,7 +36,7 @@ Fibers are scheduled onto operating system threads by the ZIO runtime. Because f
 
 ### The Fiber Data Type
 
-The [`Fiber`](../reference/fiber/fiber.md) data type in ZIO represents a "handle" on the execution of an effect. The `Fiber` data type is most similar to Scala's `Future` data type, which represents a "handle" on a running asynchronous operation.
+The [`Fiber`](../reference/fiber/index.md) data type in ZIO represents a "handle" on the execution of an effect. The `Fiber` data type is most similar to Scala's `Future` data type, which represents a "handle" on a running asynchronous operation.
 
 The `Fiber[E, A]` data type in ZIO has two type parameters:
 
@@ -73,15 +73,16 @@ val shortLived: UIO[Unit] =
   ZIO.debug("tick").delay(1.second).forever.fork.unit
 ```
 
-When a fiber must keep running after its parent ends, there are two other ways to fork it:
+When a fiber must keep running after its parent ends, there are three other ways to fork it:
 
-| Operator         | The fiber is interrupted when...                                                |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `ZIO#fork`       | the parent fiber ends                                                           |
-| `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes          |
-| `ZIO#forkDaemon` | never by ZIO itself; it runs until it ends on its own or is interrupted by code |
+| Operator         | The fiber is interrupted when...                                                        |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `ZIO#fork`       | the parent fiber ends                                                                   |
+| `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes                  |
+| `ZIO#forkIn`     | the `Scope` passed to it closes                                                         |
+| `ZIO#forkDaemon` | the application ends: a `ZIOApp` interrupts daemon fibers still running when `run` ends |
 
-Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application.
+Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application. [Forking and Fiber Lifetimes](../reference/fiber/forking.md) shows each of these operators with examples.
 
 ### Joining Fibers
 

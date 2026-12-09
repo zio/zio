@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="Tracing">Tracing</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L517" target="_blank">Tracing.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L560" target="_blank">Tracing.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,25 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a <a href="Tracing">Tracing</a> layer that uses the <span data-unresolved-link="">io.opentelemetry.api.trace.Tracer</span> and the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a> from the environment. See <a href="Tracing$#scoped-fffffd90">scoped</a> for what happens when the layer's scope closes.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a <a href="Tracing">Tracing</a> layer that uses the <span data-unresolved-link="">io.opentelemetry.api.trace.Tracer</span> and the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a> from the environment. See <a href="Tracing$#scoped-fffffd90">scoped</a> for what happens when the layer's scope closes.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">logAnnotated</dt>
+              <dd class="body-medium">
+               <p>add ZIO log annotations as attributes of each span that is created when <code>true</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L519" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L570" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -136,13 +150,33 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a <a href="Tracing">Tracing</a> that uses <code>tracer</code> and <code>ctxStorage</code>. When the scope closes, it ends the span that is current at that time.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a <a href="Tracing">Tracing</a> that uses <code>tracer</code> and <code>ctxStorage</code>. When the scope closes, it ends the span that is current at that time.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">ctxStorage</dt>
+              <dd class="body-medium">
+               <p>storage of the current <code>Context</code></p>
+              </dd>
+              <dt class="body-small">logAnnotated</dt>
+              <dd class="body-medium">
+               <p>add ZIO log annotations as attributes of each span that is created when <code>true</code></p>
+              </dd>
+              <dt class="body-small">tracer</dt>
+              <dd class="body-medium">
+               <p>tracer that creates the spans</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L528" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L590" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>

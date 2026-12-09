@@ -488,7 +488,7 @@ object MainAppScoped extends ZIOAppDefault {
 ```
 
 :::note
-The console provider is stored inside a [`FiberRef`](../state-management/fiberref.md), so we can override it in a scoped manner. This is useful for changing the config provider for a specific part of the application.
+The console provider is stored inside a [`FiberRef`](../fiber/fiber-local-state/fiberref.md), so we can override it in a scoped manner. This is useful for changing the config provider for a specific part of the application.
 :::
 
 ## Testing Services

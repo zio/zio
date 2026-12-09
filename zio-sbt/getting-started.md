@@ -11,11 +11,11 @@ We need an sbt build with a `project/build.properties` file that names a current
 To add the plugins, put these lines in `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.14")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.15")
 
-addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.14")
+addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.15")
 
-addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.14")
+addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.15")
 
 resolvers ++= Resolver.sonatypeOssRepos("public")
 ```

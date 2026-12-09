@@ -160,9 +160,9 @@ ZIO has three ways to start a fiber that are easy to confuse here. They differ i
 
 | Method          | The fiber ends when                                    | In a layer                                                  |
 | --------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
-| `fork`          | The fiber that started it ends                         | Tied to the fiber that built the layer, not to the layer    |
-| `forkDaemon`    | The process exits                                      | Nothing stops it when the layer is released                 |
-| `forkScoped`    | The enclosing `Scope` closes, or the process exits     | Stops when the layer is released                            |
+| `fork`          | The parent fiber ends                                  | Tied to the fiber that built the layer, not to the layer    |
+| `forkDaemon`    | The application ends                                   | Nothing stops it when the layer is released                 |
+| `forkScoped`    | The enclosing `Scope` closes                           | Stops when the layer is released                            |
 
 The next program builds the same layer three times, once for each method. It closes the layer's scope, waits, and checks whether the job kept counting:
 
@@ -223,7 +223,7 @@ forkScoped   stopped when the scope closed
 
 Only `forkScoped` stops the job at the right moment. With `fork`, the job belongs to the fiber that built the layer. In this program that fiber is still alive, so the job runs on after its layer is gone. In a real application the job would use resources that the layer has already released.
 
-See [Fiber](../../reference/fiber/fiber.md#lifetime-of-child-fibers) for the full lifetime rules, and [Scope](../../reference/resource/scope.md) for how scopes close.
+See [Fiber](../../reference/fiber/forking.md#lifetime-of-child-fibers) for the full lifetime rules, and [Scope](../../reference/resource/scope.md) for how scopes close.
 
 ## What Happens When a Run Fails
 
@@ -355,7 +355,7 @@ val job: ZIO[Scope, Nothing, Fiber.Runtime[Nothing, Long]] =
     .forkScoped
 ```
 
-The wait for a long run delays shutdown by that long, so keep each run short. See [Interruption](../../reference/interruption/index.md) for how uninterruptible regions work.
+The wait for a long run delays shutdown by that long, so keep each run short. See [Interruption](../../reference/fiber/interruption/index.md) for how uninterruptible regions work.
 
 ## Running the Examples
 
@@ -371,7 +371,7 @@ The other programs are `ForkKindsExample` and `FailureExample`. All of them live
 
 ## Going Further
 
-- [Fiber](../../reference/fiber/fiber.md) explains the fork variants, including `forkIn` for a scope you manage yourself.
+- [Forking and Fiber Lifetimes](../../reference/fiber/forking.md) explains the fork variants, including `forkIn` for a scope you manage yourself.
 - [Scope](../../reference/resource/scope.md) covers how scopes are created and closed.
 - [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md) shows the other schedules, including `fixed`, `exponential` and how to combine them.
 - [Build a Concurrent Job Processor](../tutorials/build-a-concurrent-job-processor.md) stops background workers at shutdown with `ZIO.addFinalizer` and `forkScoped` in a larger program.

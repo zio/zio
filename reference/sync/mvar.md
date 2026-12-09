@@ -6,7 +6,7 @@ An `MVar[A]` is a mutable location that is either empty or contains a value of t
 
 `MVar` can be used in multiple different ways:
 - As a simple on/off latch
-- As a [binary semaphore](../concurrency/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
+- As a [binary semaphore](../concurrency/primitives/semaphore.md) `MVar[Unit]`, with `take` and `put` as `acquire` and `release`
 - As a synchronized mutable variable
 - As a channel, with `take` and `put` as `receive` and `send`
 
@@ -54,7 +54,7 @@ So we can put something into it, making it full, or take something out, making i
 - If it is full and the calling fiber tries to put something in it.
 - If it is empty and the calling fiber tries to take something out of it.
 
-These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/fiber.md).
+These two features of `MVar` make it possible to synchronize multiple [fibers](../fiber/index.md).
 
 The consumer's `take` waits until the producer's `put(1)` fills the `MVar`; later the producer's `put(3)` waits until the consumer's `take` empties it.
 
@@ -294,7 +294,7 @@ Fiber A is interrupted between its `take` and its `put`, so the `MVar` stays emp
 
 ### Producer/Consumer Channel
 
-We can use an `MVar` to implement a [producer/consumer](../concurrency/queue.md) channel:
+We can use an `MVar` to implement a [producer/consumer](../concurrency/primitives/queue.md) channel:
 
 ```scala
 import zio._
@@ -347,4 +347,4 @@ object MainApp extends ZIOAppDefault {
 
 ## See Also
 
-- [Ref](../concurrency/ref.md) — A related mutable reference primitive for managing shared state atomically; discussed extensively as an alternative solution in the page.
+- [Ref](../concurrency/primitives/ref.md) — A related mutable reference primitive for managing shared state atomically; discussed extensively as an alternative solution in the page.

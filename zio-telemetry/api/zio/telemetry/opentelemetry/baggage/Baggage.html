@@ -14,7 +14,10 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Reads and writes baggage entries. A baggage entry has a name, a value and optional metadata. The entries are stored in the <code>Context</code> held by the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a>.</p>
+  <p>Use <a href="Baggage$#live-705">Baggage.live</a> or <a href="../OpenTelemetry$#baggage-705">zio.telemetry.opentelemetry.OpenTelemetry.baggage</a> to create an instance.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +27,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L11" target="_blank">Baggage.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L17" target="_blank">Baggage.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,11 +112,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Extracts the baggage data from carrier <code>C</code> into the current context.</p>
+             <p>Extracts the baggage from <code>carrier</code> with <code>propagator</code> and stores it in the current <code>Context</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Extracts the baggage data from carrier <code>C</code> into the current context.</p>
+              <p>Extracts the baggage from <code>carrier</code> with <code>propagator</code> and stores it in the current <code>Context</code>.</p>
              </div>
              <h2 class="h200">Type parameters</h2>
              <dl class="attributes attributes-small">
@@ -126,7 +129,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">carrier</dt>
               <dd class="body-medium">
-               <p>mutable data from which the parent span is extracted</p>
+               <p>mutable data from which the baggage is extracted</p>
               </dd>
               <dt class="body-small">propagator</dt>
               <dd class="body-medium">
@@ -137,7 +140,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L25" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L29" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -160,21 +163,24 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets the value by a given name.</p>
+             <p>Gets the value of the baggage entry <code>name</code>, or <code>None</code> when there is no such entry.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets the value by a given name.</p>
+              <p>Gets the value of the baggage entry <code>name</code>, or <code>None</code> when there is no such entry.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the entry</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Returns</dt>
-              <dd class="body-medium">
-               <p>value</p>
-              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L38" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L40" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -197,21 +203,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets all values.</p>
+             <p>Gets the value of every baggage entry, keyed by name.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets all values.</p>
+              <p>Gets the value of every baggage entry, keyed by name.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Returns</dt>
-              <dd class="body-medium">
-               <p>all values</p>
-              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L47" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L45" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -234,17 +236,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets all values accompanied by metadata.</p>
+             <p>Gets every baggage entry as a pair of its value and the value of its metadata, keyed by name.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets all values accompanied by metadata.</p>
+              <p>Gets every baggage entry as a pair of its value and the value of its metadata, keyed by name.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L55" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L50" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -267,17 +269,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets the baggage from current context.</p>
+             <p>Gets the OpenTelemetry <code>Baggage</code> of the current <code>Context</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets the baggage from current context.</p>
+              <p>Gets the OpenTelemetry <code>Baggage</code> of the current <code>Context</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L63" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L55" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -300,11 +302,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Injects the baggage data from the current context into carrier <code>C</code>.</p>
+             <p>Writes the baggage of the current <code>Context</code> into <code>carrier</code> with <code>propagator</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Injects the baggage data from the current context into carrier <code>C</code>.</p>
+              <p>Writes the baggage of the current <code>Context</code> into <code>carrier</code> with <code>propagator</code>.</p>
              </div>
              <h2 class="h200">Type parameters</h2>
              <dl class="attributes attributes-small">
@@ -317,7 +319,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">carrier</dt>
               <dd class="body-medium">
-               <p>mutable data from which the parent span is extracted</p>
+               <p>mutable data into which the baggage is injected</p>
               </dd>
               <dt class="body-small">propagator</dt>
               <dd class="body-medium">
@@ -328,7 +330,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L77" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L67" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -351,17 +353,24 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Removes the name/value by a given name.</p>
+             <p>Removes the baggage entry <code>name</code> from the current <code>Context</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Removes the name/value by a given name.</p>
+              <p>Removes the baggage entry <code>name</code> from the current <code>Context</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the entry</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L89" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L78" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -384,17 +393,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the new value for a given name.</p>
+             <p>Sets the value of the baggage entry <code>name</code>, replacing any previous value. The entry is stored without metadata.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the new value for a given name.</p>
+              <p>Sets the value of the baggage entry <code>name</code>, replacing any previous value. The entry is stored without metadata.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the entry</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the entry</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L99" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L88" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>
@@ -417,24 +437,32 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the new value and metadata for a given name.</p>
+             <p>Sets the value and the metadata of the baggage entry <code>name</code>, replacing any previous entry.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the new value and metadata for a given name.</p>
+              <p>Sets the value and the metadata of the baggage entry <code>name</code>, replacing any previous entry.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">metadata</dt>
               <dd class="body-medium">
-               <p>opaque string</p>
+               <p>opaque string stored with the entry</p>
+              </dd>
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the entry</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the entry</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L111" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L100" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>

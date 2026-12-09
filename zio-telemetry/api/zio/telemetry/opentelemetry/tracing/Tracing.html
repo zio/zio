@@ -14,17 +14,28 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates spans and records their attributes and events. A span is created as a child of the current span, as a root span, as a child of a span extracted from a carrier, or as a child of a span passed in. The current span is held in the <code>Context</code> of the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a>.</p>
+  <p>Use <a href="Tracing$#live-705">Tracing.live</a> or <a href="../OpenTelemetry$#tracing-fffffbc6">zio.telemetry.opentelemetry.OpenTelemetry.tracing</a> to create an instance.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-telemetry/opentelemetry/">ZIO Telemetry OpenTelemetry documentation</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Tracing$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L15" target="_blank">Tracing.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L25" target="_blank">Tracing.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +119,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p><a href="/api/zio/ZIOAspect">ZIOAspect</a> versions of the span-creating methods of <a href="Tracing">Tracing</a>, for use with <code>@@</code>. Each aspect wraps the effect it is applied to in a span.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p><a href="/api/zio/ZIOAspect">ZIOAspect</a> versions of the span-creating methods of <a href="Tracing">Tracing</a>, for use with <code>@@</code>. Each aspect wraps the effect it is applied to in a span.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L460" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L488" target="_blank">Tracing.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -186,7 +202,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L24" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L34" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -226,7 +242,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L35" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L45" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -249,29 +265,45 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Extracts the span from carrier <code>C</code> and set its child span with name 'spanName' as the current span.</p>
+             <p>Extracts the span from carrier <code>C</code> and sets its child span with name <code>spanName</code> as the current span.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Extracts the span from carrier <code>C</code> and set its child span with name 'spanName' as the current span.</p>
+              <p>Extracts the span from carrier <code>C</code> and sets its child span with name <code>spanName</code> as the current span.</p>
               <p>Ends the span when the effect finishes.</p>
              </div>
              <h2 class="h200">Type parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>success type that <code>statusMapper</code> maps</p>
+              </dd>
               <dt class="body-small">C</dt>
               <dd class="body-medium">
                <p>carrier</p>
               </dd>
+              <dt class="body-small">E</dt>
+              <dd class="body-medium">
+               <p>failure type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">R</dt>
+              <dd class="body-medium">
+               <p>environment of the effect</p>
+              </dd>
              </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
               <dt class="body-small">carrier</dt>
               <dd class="body-medium">
                <p>mutable data from which the parent span is extracted</p>
               </dd>
               <dt class="body-small">links</dt>
               <dd class="body-medium">
-               <p>spanContexts of the linked Spans</p>
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">propagator</dt>
               <dd class="body-medium">
@@ -298,7 +330,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L67" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L80" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -321,11 +353,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Extracts the span from carrier <code>C</code> and unsafely set its child span with name 'spanName' as the current span.</p>
+             <p>Extracts the span from carrier <code>C</code> and unsafely sets its child span with name <code>spanName</code> as the current span.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Extracts the span from carrier <code>C</code> and unsafely set its child span with name 'spanName' as the current span.</p>
+              <p>Extracts the span from carrier <code>C</code> and unsafely sets its child span with name <code>spanName</code> as the current span.</p>
               <p>You need to make sure to call the finalize effect to end the span.</p>
               <p>Primarily useful for interop.</p>
              </div>
@@ -338,9 +370,17 @@ node3 -> node2;
              </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
               <dt class="body-small">carrier</dt>
               <dd class="body-medium">
                <p>mutable data from which the parent span is extracted</p>
+              </dd>
+              <dt class="body-small">links</dt>
+              <dd class="body-medium">
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">propagator</dt>
               <dd class="body-medium">
@@ -357,9 +397,13 @@ node3 -> node2;
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">Returns</dt>
+              <dd class="body-medium">
+               <p>the child span, and an effect that ends the current span and restores the previous <code>Context</code> when run</p>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L97" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L114" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -382,17 +426,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets the current Context</p>
+             <p>Gets the current <code>Context</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets the current Context</p>
+              <p>Gets the current <code>Context</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L112" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L126" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -415,17 +459,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets the current SpanContext.</p>
+             <p>Gets the <code>SpanContext</code> of the current span.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets the current SpanContext.</p>
+              <p>Gets the <code>SpanContext</code> of the current span.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L120" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L131" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -448,17 +492,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Gets the current Span.</p>
+             <p>Gets the current span.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Gets the current Span.</p>
+              <p>Gets the current span.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L128" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L136" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -481,30 +525,50 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Mark this effect as the child of an externally provided span. Ends the span when the effect finishes. zio-opentelemetry will mark the span as being the child of the external one.</p>
+             <p>Marks this effect as the child of an externally provided span. Ends the child span when the effect finishes. The external <code>span</code> is not ended by this method.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Mark this effect as the child of an externally provided span. Ends the span when the effect finishes. zio-opentelemetry will mark the span as being the child of the external one.</p>
+              <p>Marks this effect as the child of an externally provided span. Ends the child span when the effect finishes. The external <code>span</code> is not ended by this method.</p>
+              <p>zio-opentelemetry marks the child span as being the child of the external span.</p>
               <p>This is designed for use-cases where you are incrementally introducing zio &amp; zio-telemetry in a project that already makes use of instrumentation, and you need to interoperate with futures-based code.</p>
-              <p>The caller is solely responsible for managing the external span, including calling Span.end</p>
+              <p>The caller is solely responsible for managing the external span, including calling <code>Span.end</code>.</p>
               <p>It also could be useful in combination with <code>extractSpanUnsafe</code> or <code>spanUnsafe</code>:</p>
               <div class="snippet mono-small-block">
-               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span><span class="hideable"> </span>for {
-</span><span line-number="2" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  (span, finalize) &amp;lt;- tracing.spanUnsafe("unsafe-span")
-</span><span line-number="3" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  // run some logic that would be wrapped in the span
-</span><span line-number="4" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  // modify the span
-</span><span line-number="5" class=""><span class="tooltip-container"></span><span class="hideable"> </span>  _                &amp;lt;- zio @@ tracing.inSpan(span, "child-of-unsafe-span")
-</span><span line-number="6" class=""><span class="tooltip-container"></span><span class="hideable"> </span>} yield ()
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>def unsafeChild(tracing: Tracing): UIO[Unit] =
+</span><span line-number="4" class=""><span class="tooltip-container"></span> tracing.spanUnsafe("unsafe-span").flatMap { case (span, end) =&gt;
+</span><span line-number="5" class=""><span class="tooltip-container"></span>   tracing.inSpan(span, "child-of-unsafe-span")(ZIO.unit).unit *&gt; end.unit
+</span><span line-number="6" class=""><span class="tooltip-container"></span> }
 </span></code></pre>
                <div class="buttons"></div>
               </div>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>success type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">E</dt>
+              <dd class="body-medium">
+               <p>failure type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">R</dt>
+              <dd class="body-medium">
+               <p>environment of the effect</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
               <dt class="body-small">links</dt>
               <dd class="body-medium">
-               <p>spanContexts of the linked Spans.</p>
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">span</dt>
               <dd class="body-medium">
@@ -531,7 +595,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L184" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L197" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -582,7 +646,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L142" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L150" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -605,22 +669,41 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the current span to be the new root span with name 'spanName'.</p>
+             <p>Sets the current span to be the new root span with name <code>spanName</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the current span to be the new root span with name 'spanName'.</p>
+              <p>Sets the current span to be the new root span with name <code>spanName</code>.</p>
               <p>Ends the span when the effect finishes.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>success type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">E</dt>
+              <dd class="body-medium">
+               <p>failure type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">R</dt>
+              <dd class="body-medium">
+               <p>environment of the effect</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the new root span</p>
+              </dd>
               <dt class="body-small">links</dt>
               <dd class="body-medium">
-               <p>spanContexts of the linked Spans.</p>
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">spanKind</dt>
               <dd class="body-medium">
-               <p>name of the new root span</p>
+               <p>kind of the new root span</p>
               </dd>
               <dt class="body-small">spanName</dt>
               <dd class="body-medium">
@@ -639,7 +722,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L214" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L230" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -669,6 +752,13 @@ node3 -> node2;
               <p>Introduces a thread-local scope during the execution allowing for non-zio context propagation.</p>
               <p>Closes the scope when the effect finishes.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>result type of the effect</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">effect</dt>
@@ -680,7 +770,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L233" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L248" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -703,26 +793,33 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Introduces a thread-local scope from the currently active zio span allowing for non-zio context propagation. This scope will only be active during Future creation, so another mechanism must be used to ensure that the scope is passed into the Future callbacks.</p>
+             <p>Introduces a thread-local scope from the currently active zio span allowing for non-zio context propagation. This scope is only active while <code>make</code> runs, so another mechanism must be used to pass the scope into the Future callbacks.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Introduces a thread-local scope from the currently active zio span allowing for non-zio context propagation. This scope will only be active during Future creation, so another mechanism must be used to ensure that the scope is passed into the Future callbacks.</p>
+              <p>Introduces a thread-local scope from the currently active zio span allowing for non-zio context propagation. This scope is only active while <code>make</code> runs, so another mechanism must be used to pass the scope into the Future callbacks.</p>
               <p>The java auto instrumentation package provides such a mechanism out of the box, so one is not provided as a part of this method.</p>
-              <p>CLoses the scope when the effect finishes.</p>
+              <p>Closes the scope when <code>make</code> returns.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>result type of the Future</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">make</dt>
               <dd class="body-medium">
-               <p>function for providing a <a href="https://www.scala-lang.org/api/3.9.0/scala/concurrent/Future.html">scala.concurrent.Future</a> by a given <a href="https://www.scala-lang.org/api/3.9.0/scala/concurrent/ExecutionContext.html">scala.concurrent.ExecutionContext</a> to execute in the current context</p>
+               <p>function that provides a <a href="https://www.scala-lang.org/api/3.9.0/scala/concurrent/Future.html">scala.concurrent.Future</a> for a given <a href="https://www.scala-lang.org/api/3.9.0/scala/concurrent/ExecutionContext.html">scala.concurrent.ExecutionContext</a>, and runs in the current context</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L252" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L266" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -745,13 +842,20 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Introduces a thread-local scope during the execution allowing for non-zio context propagation.</p>
+             <p>Introduces a thread-local scope during the execution allowing for non-zio context propagation. Unlike <a href="Tracing#scopedEffect-fffff320">scopedEffect</a>, an exception thrown by <code>effect</code> is reported as a defect, not as a failure.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Introduces a thread-local scope during the execution allowing for non-zio context propagation.</p>
+              <p>Introduces a thread-local scope during the execution allowing for non-zio context propagation. Unlike <a href="Tracing#scopedEffect-fffff320">scopedEffect</a>, an exception thrown by <code>effect</code> is reported as a defect, not as a failure.</p>
               <p>Closes the scope when the effect finishes.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>result type of the effect</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">effect</dt>
@@ -763,7 +867,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L265" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L279" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -786,17 +890,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the Boolean attribute <code>name</code> of the current span to <code>value</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the Boolean attribute <code>name</code> of the current span to <code>value</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L275" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L289" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -819,17 +934,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the <code>Double</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the <code>Double</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L285" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L299" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -852,17 +978,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the <code>Long</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the <code>Long</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L295" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L309" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -885,17 +1022,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the <code>String</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the <code>String</code> attribute <code>name</code> of the current span to <code>value</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L305" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L319" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -918,17 +1066,35 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute of the current span with the given key to <code>value</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute of the current span with the given key to <code>value</code>.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">T</dt>
+              <dd class="body-medium">
+               <p>type of the attribute value</p>
+              </dd>
+             </dl>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">key</dt>
+              <dd class="body-medium">
+               <p>key of the attribute</p>
+              </dd>
+              <dt class="body-small">value</dt>
+              <dd class="body-medium">
+               <p>value of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L316" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L331" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -951,11 +1117,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute of the current span from a <a href="../common/Attribute">zio.telemetry.opentelemetry.common.Attribute</a>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute of the current span from a <a href="../common/Attribute">zio.telemetry.opentelemetry.common.Attribute</a>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -968,7 +1134,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L325" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L339" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -991,17 +1157,28 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute <code>name</code> of the current span to the list of <code>String</code> values <code>values</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute <code>name</code> of the current span to the list of <code>String</code> values <code>values</code>.</p>
              </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">values</dt>
+              <dd class="body-medium">
+               <p>values of the attribute</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L335" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L349" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1024,11 +1201,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute <code>name</code> of the current span to the list of <code>Boolean</code> values <code>values</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute <code>name</code> of the current span to the list of <code>Boolean</code> values <code>values</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1036,12 +1213,20 @@ node3 -> node2;
               <dd class="body-medium">
                <p>dummy implicit value to disambiguate the method calls</p>
               </dd>
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">values</dt>
+              <dd class="body-medium">
+               <p>values of the attribute</p>
+              </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L347" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L361" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1064,11 +1249,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute <code>name</code> of the current span to the list of <code>Long</code> values <code>values</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute <code>name</code> of the current span to the list of <code>Long</code> values <code>values</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1080,12 +1265,20 @@ node3 -> node2;
               <dd class="body-medium">
                <p>dummy implicit value to disambiguate the method calls</p>
               </dd>
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">values</dt>
+              <dd class="body-medium">
+               <p>values of the attribute</p>
+              </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L361" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L375" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1108,11 +1301,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets an attribute of the current span.</p>
+             <p>Sets the attribute <code>name</code> of the current span to the list of <code>Double</code> values <code>values</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets an attribute of the current span.</p>
+              <p>Sets the attribute <code>name</code> of the current span to the list of <code>Double</code> values <code>values</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1128,12 +1321,20 @@ node3 -> node2;
               <dd class="body-medium">
                <p>dummy implicit value to disambiguate the method calls</p>
               </dd>
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>name of the attribute</p>
+              </dd>
+              <dt class="body-small">values</dt>
+              <dd class="body-medium">
+               <p>values of the attribute</p>
+              </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L381" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L395" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1156,18 +1357,37 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the current span to be the child of the current span with name 'spanName'.</p>
+             <p>Sets the current span to be the child of the current span with name <code>spanName</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the current span to be the child of the current span with name 'spanName'.</p>
+              <p>Sets the current span to be the child of the current span with name <code>spanName</code>.</p>
               <p>Ends the span when the effect finishes.</p>
              </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">A</dt>
+              <dd class="body-medium">
+               <p>success type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">E</dt>
+              <dd class="body-medium">
+               <p>failure type that <code>statusMapper</code> maps</p>
+              </dd>
+              <dt class="body-small">R</dt>
+              <dd class="body-medium">
+               <p>environment of the effect</p>
+              </dd>
+             </dl>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
               <dt class="body-small">links</dt>
               <dd class="body-medium">
-               <p>spanContexts of the linked Spans.</p>
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">spanKind</dt>
               <dd class="body-medium">
@@ -1190,7 +1410,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L409" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L426" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1213,18 +1433,22 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Sets the current span to be the child of the current span with name 'spanName'.</p>
+             <p>Sets the current span to be the child of the current span with name <code>spanName</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Sets the current span to be the child of the current span with name 'spanName'.</p>
-              <p>Ends the span when the scope closes.</p>
+              <p>Sets the current span to be the child of the current span with name <code>spanName</code>.</p>
+              <p>Ends the span when the scope closes. When the scope closes with a failure, the span status is set using <code>statusMapper</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
               <dt class="body-small">links</dt>
               <dd class="body-medium">
-               <p>spanContexts of the linked Spans.</p>
+               <p>spanContexts of the linked spans</p>
               </dd>
               <dt class="body-small">spanKind</dt>
               <dd class="body-medium">
@@ -1243,7 +1467,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L431" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L451" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>
@@ -1266,16 +1490,24 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Unsafely sets the current span to be the child of the current span with name 'spanName'.</p>
+             <p>Unsafely sets the current span to be the child of the current span with name <code>spanName</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Unsafely sets the current span to be the child of the current span with name 'spanName'.</p>
+              <p>Unsafely sets the current span to be the child of the current span with name <code>spanName</code>.</p>
               <p>You need to manually call the finalizer to end the span.</p>
               <p>Primarily useful for interop.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">attributes</dt>
+              <dd class="body-medium">
+               <p>attributes of the child span</p>
+              </dd>
+              <dt class="body-small">links</dt>
+              <dd class="body-medium">
+               <p>spanContexts of the linked spans</p>
+              </dd>
               <dt class="body-small">spanKind</dt>
               <dd class="body-medium">
                <p>kind of the child span</p>
@@ -1287,9 +1519,13 @@ node3 -> node2;
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">Returns</dt>
+              <dd class="body-medium">
+               <p>the child span, and an effect that ends the current span and restores the previous <code>Context</code> when run</p>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L453" target="_blank">Tracing.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/Tracing.scala#L477" target="_blank">Tracing.scala</a>
               </dd>
              </dl>
             </div>

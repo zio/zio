@@ -19,26 +19,38 @@
   <p>For more details, see: <a href="https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/api.md#set-status">Set status</a></p>
   <p>Usage examples:</p>
   <div class="snippet mono-small-block">
-   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span> StatusMapper.failure[MyError](_ =&gt; StatusCode.ERROR)(e =&gt; Some(new RuntimeException(e.message)))
-</span><span line-number="2" class=""><span class="tooltip-container"></span> StatusMapper.failureNoException(_ =&gt; StatusCode.ERROR)
-</span><span line-number="3" class=""><span class="tooltip-container"></span> StatusMapper.failureThrowable(StatusCode.ERROR)
-</span><span line-number="4" class=""><span class="tooltip-container"></span>
-</span><span line-number="5" class=""><span class="tooltip-container"></span> StatusMapper.success[Response] {
-</span><span line-number="6" class=""><span class="tooltip-container"></span>   resp =&gt; if(resp.code == 500) StatusCode.ERROR else StatusCode.OK
-</span><span line-number="7" class=""><span class="tooltip-container"></span> } { resp =&gt;
-</span><span line-number="8" class=""><span class="tooltip-container"></span>   if(resp.code == 500) Some(resp.errorMessage) else None
-</span><span line-number="9" class=""><span class="tooltip-container"></span> }
-</span><span line-number="10" class=""><span class="tooltip-container"></span> StatusMapper.successNoDescription[Response](_ =&gt; StatusCode.OK)
-</span><span line-number="11" class=""><span class="tooltip-container"></span>
-</span><span line-number="12" class=""><span class="tooltip-container"></span> StatusMapper.both(
-</span><span line-number="13" class=""><span class="tooltip-container"></span>   StatusMapper.failureThrowable(StatusCode.ERROR),
-</span><span line-number="14" class=""><span class="tooltip-container"></span>   StatusMapper.successNoDescription[Any](_ =&gt; StatusCode.OK)
-</span><span line-number="15" class=""><span class="tooltip-container"></span> )
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import io.opentelemetry.api.trace.StatusCode
+</span><span line-number="2" class=""><span class="tooltip-container"></span>
+</span><span line-number="3" class=""><span class="tooltip-container"></span>final case class MyError(message: String)
+</span><span line-number="4" class=""><span class="tooltip-container"></span>final case class Response(code: Int, errorMessage: String)
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val failureWithEx    = StatusMapper.failure[MyError](_ =&gt; StatusCode.ERROR)(e =&gt; Some(new RuntimeException(e.message)))
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val failureNoEx      = StatusMapper.failureNoException[MyError](_ =&gt; StatusCode.ERROR)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val failureThrowable = StatusMapper.failureThrowable(_ =&gt; StatusCode.ERROR)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val successWithDescription =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> StatusMapper.success[Response](resp =&gt; if (resp.code == 500) StatusCode.ERROR else StatusCode.OK)(resp =&gt;
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   if (resp.code == 500) Some(resp.errorMessage) else None
+</span><span line-number="13" class=""><span class="tooltip-container"></span> )
+</span><span line-number="14" class=""><span class="tooltip-container"></span>val successNoDescription = StatusMapper.successNoDescription[Response](_ =&gt; StatusCode.OK)
+</span><span line-number="15" class=""><span class="tooltip-container"></span>
+</span><span line-number="16" class=""><span class="tooltip-container"></span>val both = StatusMapper.both(failureThrowable, StatusMapper.successNoDescription[Any](_ =&gt; StatusCode.OK))
 </span></code></pre>
    <div class="buttons"></div>
   </div>
  </div>
  <section id="attributes">
+  <h2 class="h500">Type parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">A</dt>
+   <dd class="body-medium">
+    <p>type of the ZIO success</p>
+   </dd>
+   <dt class="body-small">E</dt>
+   <dd class="body-medium">
+    <p>type of the ZIO failure</p>
+   </dd>
+  </dl>
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">failure</dt>
@@ -58,7 +70,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L39" target="_blank">StatusMapper.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L42" target="_blank">StatusMapper.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -155,7 +167,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L40" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L43" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -183,7 +195,7 @@ node5 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L41" target="_blank">StatusMapper.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/tracing/StatusMapper.scala#L44" target="_blank">StatusMapper.scala</a>
               </dd>
              </dl>
             </div>
@@ -198,4 +210,4 @@ node5 -> node0;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Value parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Type parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-fields">Concrete fields</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

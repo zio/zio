@@ -10,6 +10,34 @@ A Fiber can be thought of as a virtual thread. A Fiber is the analog of a Java t
 >
 > Fibers, just like threads, are low-level constructs. It's not generally recommended to deal with them in your code directly. It is very easy to make lots of mistakes or to introduce performance problems by manually using them.
 
+## Where to Read What
+
+This page introduces fibers and why ZIO uses them. The other pages of the Fibers section, and a few pages elsewhere, cover the rest of the fiber story:
+
+| Topic                                                                               | Page                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forking an effect, and how long a child fiber lives                                 | [Forking and Fiber Lifetimes](forking.md)                                                                                                                                                          |
+| Waiting for or interrupting all the children of an effect                           | [Managing Child Fibers](forking.md#managing-child-fibers)                                                                                                                                          |
+| Changing which fiber supervises the fibers an effect forks                          | [Supervising Child Fibers](forking.md#supervising-child-fibers)                                                                                                                                    |
+| Joining and awaiting fibers, and what a failed fiber's result holds                 | [Joining, Awaiting and Results](joining.md)                                                                                                                                                        |
+| How interruption works, and when a fiber is interrupted                             | [Interruption Model](interruption/index.md)                                                                                                                                                        |
+| Interrupting a fiber, and finding out who interrupted it                            | [Interrupting Fibers](interruption/triggering-interruption.md)                                                                                                                                     |
+| Uninterruptible regions and `ZIO.uninterruptibleMask`                               | [Interruptible Regions](interruption/interruptible-regions.md)                                                                                                                                     |
+| Finalizers and resources under interruption                                         | [Finalizers and Resource Safety](interruption/interruption-and-finalizers.md)                                                                                                                      |
+| Interrupting blocking code                                                          | [Blocking Operations](interruption/blocking-operations.md)                                                                                                                                         |
+| Interruption behaviour that surprises people                                        | [Common Pitfalls](interruption/common-pitfalls.md)                                                                                                                                                 |
+| Values local to a fiber, copied on fork and merged on join                          | [Fiber-local State](fiber-local-state/index.md): [FiberRef](fiber-local-state/fiberref.md), [ZState](fiber-local-state/zstate.md) and [ThreadLocalBridge](fiber-local-state/threadlocal-bridge.md) |
+| How fibers use threads, `ZIO.yieldNow`, and where to run blocking or CPU-heavy work | [Fibers and Threads](fibers-and-threads.md)                                                                                                                                                        |
+| Runtime and synthetic fibers, fiber ids, status and dumps                           | [Observing Fibers](observing.md)                                                                                                                                                                   |
+| Observing fibers as they start and end                                              | [Supervisor](supervisor.md)                                                                                                                                                                        |
+| A first tour of fibers, parallel operators, racing and timeouts                     | [Basic Concurrency](../../overview/basic-concurrency.md)                                                                                                                                           |
+| Forking a fiber into a `Scope`                                                      | [Scope](../resource/scope.md)                                                                                                                                                                      |
+| Executors, runtime flags and virtual threads                                        | [Runtime](../core/runtime.md)                                                                                                                                                                      |
+| Metrics about the fibers an application runs                                        | [Runtime Metrics](../observability/metrics/index.md#runtime-metrics)                                                                                                                               |
+| Testing effects that fork fibers and sleep                                          | [TestClock](../test/services/clock.md)                                                                                                                                                             |
+| Running a background fiber for the lifetime of an application                       | [Run a Background Job](../../guides/how-to/run-a-background-job.md)                                                                                                                                |
+| Coming from Cats Effect, Monix or `Future`                                          | [From Cats Effect](../../guides/migrate/from-cats-effect.md), [From Monix](../../guides/migrate/from-monix.md) and [From Future](../../guides/migrate/from-future.md)                              |
+
 ## Why Fibers?
 
 There are some limitations with JVM threads:
@@ -49,7 +77,7 @@ The fact that fibers are typed allows us to write more type-safe programs. Also,
 
 Threads in Java can be terminated via the stop method, but this is not a safe operation. The stop operation has been [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). So this is not a safe way to force kill a thread. Instead, we should try to request an interruption of the thread, but in this case, **the thread may not respond to our request, and it may just go forever**.
 
-**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](../interruption/index.md) too, but interruption of fibers is much more reliable. An interrupt is never lost: it takes effect as soon as the fiber leaves any uninterruptible region, and `Fiber#interrupt` returns once the fiber's finalizers have run.
+**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](interruption/index.md) too, but interruption of fibers is much more reliable.
 
 ### Structured Concurrency
 
@@ -65,18 +93,9 @@ ZIO provides structured concurrency. The way ZIO's structured concurrency works 
 
 The structured concurrency gives us a way to reason about fiber lifespans. We can statically reason about the lifetimes of children fibers just by looking at our code. We don't need to insert complicated logic to keep track of all the child fibers and manually shut them down.
 
-#### Global Lifetime
+[Forking and Fiber Lifetimes](forking.md#lifetime-of-child-fibers) explains each way of forking a child fiber, and how the child's lifetime follows from it.
 
-Sometimes we want a child fiber to outlive the scope of the parent. What can we do in that case? Well, ZIO offers an operator called `forkDaemon` which forks the fiber as a daemon fiber. Daemon fibers can outlive their parents. They can live forever. They run in the background doing their work until they end with failure or success. This gives us a way to spawn background jobs that should just keep on going regardless of what happens to the parent.
+## See Also
 
-#### Fine-grained Scope
-
-If we need a very flexible fine-grained control over the lifetime of a fiber there is another operator called `forkin`. We can fork a fiber inside a specific scope, and when that scope is closed then the fiber will be terminated.
-
-## Fiber Data Types
-
-ZIO fiber contains a few data types that can help us to solve complex problems:
-
-- **[Fiber](fiber.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
-- **[Fiber.Status](fiberstatus.md)** — `Fiber.Status` describes the current status of a Fiber.
-- **[FiberId](fiberid.md)** — `FiberId` describes the unique identity of a Fiber.
+- **[The Differ Data Type](../../guides/compositional-fiberref-updates-with-differ.md)** — Learn how `Differ[Value, Patch]` enables ZIO's runtime to merge concurrent fiber updates on `FiberRef` in a compositional way; understanding how `combine` is called at fiber join time deepens intuition about the fiber lifecycle.
+- [Migrate from Cats Effect to ZIO](../../guides/migrate/from-cats-effect.md) — contrasts cats-effect `fiber.cancel` with ZIO `fiber.interrupt` and explains why every ZIO fiber is interruptible by default.

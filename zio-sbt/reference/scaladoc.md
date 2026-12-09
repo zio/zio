@@ -7,7 +7,7 @@
 Add the following line to your `project/plugins.sbt` file:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.14")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.15")
 ```
 
 The plugin turns itself on in every module of the build; nothing else is needed. To run the check in CI, also set `ciCheckScaladocExamples` from ZIO SBT CI (see [Check Scaladoc Examples in CI](../how-to-guides/check-scaladoc-examples-in-ci.md)).

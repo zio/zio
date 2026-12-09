@@ -82,19 +82,19 @@ The diagram starts from what the fibers need to do and names the primitive that 
 
 `Ref` and `Promise` are the two simple concurrency primitives which provide an orthogonal basis for building concurrency structures. They are assembly language of other concurrent data structures:
 
-- **[Ref](ref.md)** — `Ref` and all its variant like [`Ref.Synchronized`](refsynchronized.md) are building blocks for writing concurrent stateful applications. Anytime we need to share information between multiple fibers, and those fibers have to update the same information, they need to communicate through something that provides the guarantee of atomicity. So all of these `Ref` primitives are atomic and thread-safe. They provide us a reliable foundation for synchronizing concurrent programs.
+- **[Ref](./primitives/ref.md)** — `Ref` and all its variant like [`Ref.Synchronized`](./primitives/refsynchronized.md) are building blocks for writing concurrent stateful applications. Anytime we need to share information between multiple fibers, and those fibers have to update the same information, they need to communicate through something that provides the guarantee of atomicity. So all of these `Ref` primitives are atomic and thread-safe. They provide us a reliable foundation for synchronizing concurrent programs.
 
-- **[Promise](promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
+- **[Promise](./primitives/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
 
 `Semaphore` and `Ref.Synchronized` are built from these two primitives. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
 
 ### Others
 
-- **[Semaphore](semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption. `Semaphore` is a generalization of a mutex. It has a certain number of permits, which can be held and released concurrently by different parties. Attempts to acquire more permits than available result in the acquiring fiber being suspended until the specified number of permits become available.
+- **[Semaphore](./primitives/semaphore.md)** — A `Semaphore` is an asynchronous (non-blocking) semaphore that plays well with ZIO's interruption. `Semaphore` is a generalization of a mutex. It has a certain number of permits, which can be held and released concurrently by different parties. Attempts to acquire more permits than available result in the acquiring fiber being suspended until the specified number of permits become available.
 
-- **[Queue](queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
+- **[Queue](./primitives/queue.md)** — A `Queue` is an asynchronous queue, safe for multiple concurrent producers and consumers, that never blocks a thread: a fiber that has to wait in `offer` or `take` is suspended.
 
-- **[Hub](hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
+- **[Hub](./primitives/hub.md)** — A `Hub` is an asynchronous message hub that allows publishers to efficiently broadcast values to many subscribers.
 
 ### Other Concurrency Tools
 
@@ -103,5 +103,5 @@ The primitives above are one part of ZIO's concurrency toolkit. The other parts 
 - **[Fibers](../fiber/index.md)** — the lightweight threads that all of these primitives coordinate.
 - **[Synchronization](../sync/index.md)** — higher-level tools such as `ReentrantLock`, `CountdownLatch`, `CyclicBarrier`, `ConcurrentMap` and `ConcurrentSet`.
 - **[STM](../stm/index.md)** — transactional versions of these primitives (`TRef`, `TPromise`, `TQueue`, `THub`, `TSemaphore`) for changes across several of them in one atomic step.
-- **[FiberRef](../state-management/fiberref.md)** — a reference whose value is local to each fiber.
+- **[FiberRef](../fiber/fiber-local-state/fiberref.md)** — a reference whose value is local to each fiber.
 - **[ScopedRef](../resource/scopedref.md)** — a reference to a resource that is released when the value is replaced.

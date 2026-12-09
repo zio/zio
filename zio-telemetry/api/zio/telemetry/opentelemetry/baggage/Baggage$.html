@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="Baggage">Baggage</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L115" target="_blank">Baggage.scala</a>
+    <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L107" target="_blank">Baggage.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,26 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates a <a href="Baggage">Baggage</a> that stores its entries in the <code>Context</code> held by the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates a <a href="Baggage">Baggage</a> that stores its entries in the <code>Context</code> held by the <a href="../context/ContextStorage">zio.telemetry.opentelemetry.context.ContextStorage</a>.</p>
+              <p>When <code>logAnnotated</code> is <code>true</code>, each operation first copies the ZIO log annotations into the baggage, with the metadata <code>zio log annotation</code>. Baggage entries that already exist take precedence over log annotations with the same name.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">logAnnotated</dt>
+              <dd class="body-medium">
+               <p>propagate ZIO log annotations as baggage entries when <code>true</code></p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-telemetry/blob/v3.1.21/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L117" target="_blank">Baggage.scala</a>
+               <a href="https://github.com/zio/zio-telemetry/blob/v3.2.0/opentelemetry/src/main/scala/zio/telemetry/opentelemetry/baggage/Baggage.scala#L120" target="_blank">Baggage.scala</a>
               </dd>
              </dl>
             </div>

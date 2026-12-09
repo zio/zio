@@ -2,7 +2,7 @@
 
 > ScopedRef provides a resourceful mutable reference that automatically manages acquisition and release of scoped resources when values change.
 
-`ScopedRef` is a resourceful version of [`Ref`](../concurrency/ref.md) data type. So it is a `Ref` for resourceful effects.
+`ScopedRef` is a resourceful version of [`Ref`](../concurrency/primitives/ref.md) data type. So it is a `Ref` for resourceful effects.
 
 ## Operations
 

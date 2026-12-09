@@ -98,7 +98,7 @@ object Log {
 
 ## 1. Check, Then Act, with a `Ref`
 
-Let's start the way many programs start: the seats are a `Map` from seat to owner, kept in a [`Ref`](../../reference/concurrency/ref.md). To book a seat, we read the map, check that the seat has no owner, and write the new owner:
+Let's start the way many programs start: the seats are a `Map` from seat to owner, kept in a [`Ref`](../../reference/concurrency/primitives/ref.md). To book a seat, we read the map, check that the seat has no owner, and write the new owner:
 
 ```scala
 def book(seats: Ref[Map[String, String]], seat: String, customer: String): IO[SeatTaken, Unit] =
@@ -703,8 +703,8 @@ ZIO has several tools for state that many fibers share. Each fits a different jo
 
 | When we need...                                                                      | We use                                                                         |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| One value that every fiber updates in one step, such as a counter                    | [`Ref`](../../reference/concurrency/ref.md), with `Ref#update` or `Ref#modify` |
-| At most N fibers in one piece of code at a time, such as N open connections          | [`Semaphore`](../../reference/concurrency/semaphore.md)                        |
+| One value that every fiber updates in one step, such as a counter                    | [`Ref`](../../reference/concurrency/primitives/ref.md), with `Ref#update` or `Ref#modify` |
+| At most N fibers in one piece of code at a time, such as N open connections          | [`Semaphore`](../../reference/concurrency/primitives/semaphore.md)                        |
 | Several values that change together, operations that combine, or waiting for a state | STM, with `TRef`, `TMap` and the other transactional data types                |
 
 STM costs more than a `Ref`: ZIO keeps a log for every transaction, and a transaction that many fibers fight over may run many times. Keep transactions small and quick, and keep slow work outside of them.

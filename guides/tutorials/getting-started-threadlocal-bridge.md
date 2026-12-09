@@ -315,9 +315,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20563/0x0000730bab1076f8@70d18411
+//     eval = zio.Scope$$$Lambda$20621/0x00007acb65ab23b0@4c5af3af
 //   ),
-//   successK = zio.ZIO$$$Lambda$20564/0x0000730bab1079b0@77335a1
+//   successK = zio.ZIO$$$Lambda$20622/0x00007acb65ab2668@3f3f9346
 // )
 ```
 
@@ -468,8 +468,8 @@ You now have a solid foundation in `ThreadLocalBridge` and can integrate it into
 
 Now that you understand the basics of `ThreadLocalBridge`, here's what you can explore next:
 
-- **Ready to dive deeper into the API?** Read the comprehensive [ThreadLocalBridge reference documentation](../../reference/state-management/threadlocal-bridge.md) for complete method signatures, advanced patterns, and in-depth explanations of supervisor integration.
-- **Want to understand fiber-local state better?** Check out the [FiberRef reference documentation](../../reference/state-management/fiberref.md) to learn more about fiber-local storage — `ThreadLocalBridge` builds on these concepts.
+- **Ready to dive deeper into the API?** Read the comprehensive [ThreadLocalBridge reference documentation](../../reference/fiber/fiber-local-state/threadlocal-bridge.md) for complete method signatures, advanced patterns, and in-depth explanations of supervisor integration.
+- **Want to understand fiber-local state better?** Check out the [FiberRef reference documentation](../../reference/fiber/fiber-local-state/fiberref.md) to learn more about fiber-local storage — `ThreadLocalBridge` builds on these concepts.
 - **Interested in resource management?** Explore the [Scope documentation](../../reference/resource/scope.md) to understand how scopes work and why they're essential for cleanup.
 - **Need to integrate with other Java libraries?** Look at the [Java Interoperability guide](../interop/with-java.md) for more patterns on working with Java code in ZIO applications.
 

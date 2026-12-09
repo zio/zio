@@ -4,7 +4,7 @@
 
 Both workflows trigger on `pull_request` and also support `workflow_dispatch`, which backfills the approval/auto-merge on every currently open PR from the configured bots—handy for recovering PRs that were opened before the workflow existed, or after a workflow bug is fixed.
 
-On `pull_request`, GitHub grants the requested write permissions only to PRs from branches of the repository itself, so the bots must push their branches there rather than to a fork. Dependabot PRs always get a read-only token.
+On `pull_request`, GitHub grants the requested write permissions only to PRs from branches of the repository itself, so the bots must push their branches there rather than to a fork. GitHub treats Dependabot PRs like PRs from a fork: their token is read-only unless the workflow's `permissions:` block raises it, which both workflows do, and they can read only Dependabot secrets, not Actions secrets.
 
 The set of trusted bots is controlled by the `ciDependencyUpdateBots` setting, which takes a `Seq[DependencyBot]`:
 
@@ -32,4 +32,4 @@ The default value mirrors the bots used by the `zio/zio` repository, plus the `z
 
 > **Note:**
 >
-> `GITHUB_TOKEN` can never be granted the "workflows" scope needed to auto-merge a bot PR that touches `.github/workflows/**`, so `auto-merge.yml` mints a GitHub App token for that case instead, falling back to `GITHUB_TOKEN` when no app is configured (which still auto-merges ordinary, non-workflow-touching PRs fine). This needs the same `APP_ID`/`APP_PRIVATE_KEY` secrets as `update-readme`, and the [ZIO Assistant](https://github.com/apps/zio-assistant) app installation must additionally have the **Workflows** repository permission granted and accepted — without it, workflow-touching PRs still fail to auto-merge and need a manual merge.
+> `GITHUB_TOKEN` can never be granted the "workflows" scope needed to auto-merge a bot PR that touches `.github/workflows/**`, so `auto-merge.yml` mints a GitHub App token for that case instead, falling back to `GITHUB_TOKEN` when no app is configured (which still auto-merges ordinary, non-workflow-touching PRs fine). This needs the same `APP_ID`/`APP_PRIVATE_KEY` secrets as `update-readme`, and the [ZIO Assistant](https://github.com/apps/zio-assistant) app installation must additionally have the **Workflows** repository permission granted and accepted — without it, workflow-touching PRs still fail to auto-merge and need a manual merge. Runs triggered by Dependabot can read only Dependabot secrets, so also add `APP_ID` and `APP_PRIVATE_KEY` under **Settings → Secrets and variables → Dependabot**. Without them, `auto-merge.yml` falls back to `GITHUB_TOKEN` for Dependabot PRs, and a merge made with `GITHUB_TOKEN` does not start the workflows that run on pushes to the base branch.

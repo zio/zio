@@ -722,7 +722,7 @@ We deprecated the `Fiber.ID` and moved it to the `zio` package and called it the
 
 | ZIO 1.0        | ZIO 2.x       |
 |----------------|---------------|
-| `zio.Fiber.ID` | `zio.FiberID` |
+| `zio.Fiber.ID` | `zio.FiberId` |
 
 ## Runtime, Platform and Executor
 
@@ -2568,7 +2568,7 @@ for {
 } yield ()
 ```
 
-Visit the [Hub](../../reference/concurrency/hub.md) page to learn more about it.
+Visit the [Hub](../../reference/concurrency/primitives/hub.md) page to learn more about it.
 
 ### ZIO Aspects
 

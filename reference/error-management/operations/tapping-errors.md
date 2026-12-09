@@ -92,7 +92,7 @@ Like `ZIO#tapError`, both operators see typed failures only; they do not run whe
 
 ## Running Cleanup on Failure
 
-A tap is an error handler: it runs inside the effect, its own failure replaces the original one, and, like `ZIO#catchAllCause`, it does not run when another fiber interrupts the effect. To run cleanup whenever the effect ends badly, interruption included, ZIO has finalizers: their cleanup cannot fail with a typed error, and the effect keeps its outcome. They are built on `ZIO#onExit`, so they run uninterruptibly, as [Interruption, Finalizers, and Resource Safety](../../interruption/interruption-and-finalizers.md#finalizers-always-run-and-run-uninterruptibly) describes:
+A tap is an error handler: it runs inside the effect, its own failure replaces the original one, and, like `ZIO#catchAllCause`, it does not run when another fiber interrupts the effect. To run cleanup whenever the effect ends badly, interruption included, ZIO has finalizers: their cleanup cannot fail with a typed error, and the effect keeps its outcome. They are built on `ZIO#onExit`, so they run uninterruptibly, as [Interruption, Finalizers, and Resource Safety](../../fiber/interruption/interruption-and-finalizers.md#finalizers-always-run-and-run-uninterruptibly) describes:
 
 | Operator            | Cleanup Runs When                                                      | Cleanup Receives                        |
 | ------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
@@ -101,7 +101,7 @@ A tap is an error handler: it runs inside the effect, its own failure replaces t
 | `ZIO#onExit`        | The effect ends in any way.                                            | The `Exit[E, A]`.                       |
 | `ZIO#onInterrupt`   | The effect is interrupted, and nothing else.                           | Nothing, or the interrupting fiber ids. |
 
-When the cleanup itself dies after a failure, the returned effect ends with the original cause followed by that defect. The interruption pages describe [`ZIO#onInterrupt`](../../interruption/interruption-and-finalizers.md#oninterrupt) in detail.
+When the cleanup itself dies after a failure, the returned effect ends with the original cause followed by that defect. The interruption pages describe [`ZIO#onInterrupt`](../../fiber/interruption/interruption-and-finalizers.md#oninterrupt) in detail.
 
 In the following example, `ZIO#onError` removes a partial file when the upload fails for any reason, while the upload keeps its `String` error:
 
