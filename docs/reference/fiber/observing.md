@@ -49,11 +49,13 @@ A synthetic fiber made from a value has the id `FiberId.None`, and one made by c
 
 `Fiber.Status` describes the current status of a runtime fiber, as `Fiber.Runtime#status` returns it. It has three cases:
 
-| Case                                                      | The fiber...                                               | Fields                                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Fiber.Status.Running(runtimeFlags, trace)`               | is running on a thread                                     | its runtime flags, such as whether it is interruptible, and the location of the last effect it ran |
-| `Fiber.Status.Suspended(runtimeFlags, trace, blockingOn)` | is waiting, and is not running on any thread               | the same two fields, and `blockingOn`, the identity of what it waits for                           |
-| `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted | none                                                                                               |
+| Case                                                      | The fiber...                                                  | Fields                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Fiber.Status.Running(runtimeFlags, trace)`               | is running on a thread, or is queued to get one               | its runtime flags, such as whether it is interruptible, and the location of the last effect it ran |
+| `Fiber.Status.Suspended(runtimeFlags, trace, blockingOn)` | is waiting for an event, such as a timer, and holds no thread | the same two fields, and `blockingOn`, the identity of what it waits for                           |
+| `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted    | none                                                                                               |
+
+A fiber that is ready to run but waits for a free thread, for example after `ZIO.yieldNow` or when all threads of its executor are busy, is `Running`, not `Suspended`. A fiber becomes `Suspended` only when it waits for an event, such as a timer or another fiber, and becomes `Running` again when that event happens or when it is interrupted. It always reaches `Done` from `Running`: an interrupted fiber that was `Suspended` is first woken up to run its finalizers.
 
 `blockingOn` is the identity that the operation the fiber waits in records: the awaited fiber for `Fiber#await`, the fiber that created the promise for `Promise#await`, and `FiberId.None` for `ZIO.sleep` and `ZIO.never`. `Fiber.Status#isRunning`, `Fiber.Status#isSuspended` and `Fiber.Status#isDone` test for each case. For example, the `waiter` fiber of the [dump example](#dumping-fibers) below waits in `Fiber#await` for the `worker` fiber, and has this status; its last field is the identity of `worker`:
 
