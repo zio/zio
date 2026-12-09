@@ -407,7 +407,7 @@ object TRandom extends Serializable {
           STM.succeedNow(r & m)
         else {
           def loop(u: Long): USTM[Long] =
-            if (u + m - u % m < 0L) nextLong.flatMap(r => loop(r >>> 1))
+            if (u + m - u % n < 0L) nextLong.flatMap(r => loop(r >>> 1))
             else STM.succeedNow(u % n)
           loop(r >>> 1)
         }
