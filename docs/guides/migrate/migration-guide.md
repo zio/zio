@@ -746,7 +746,7 @@ We deprecated the `Fiber.ID` and moved it to the `zio` package and called it the
 
 | ZIO 1.0        | ZIO 2.x       |
 |----------------|---------------|
-| `zio.Fiber.ID` | `zio.FiberID` |
+| `zio.Fiber.ID` | `zio.FiberId` |
 
 ## Runtime, Platform and Executor
 

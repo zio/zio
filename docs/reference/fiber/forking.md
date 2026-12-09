@@ -243,7 +243,7 @@ Bar: still running!
 Bar: still running!
 ```
 
-Even if we interrupt the `foo` fiber, the daemon fiber (`foo`) will not be interrupted:
+Even if we interrupt the `foo` fiber, the daemon fiber (`bar`) will not be interrupted:
 
 ```scala mdoc:compile-only
 import zio._
@@ -447,7 +447,7 @@ Output:
 
 ```
 Still running ...
-int layer provided
+Int layer provided
 Still running ...
 Still running ...
 Still running ...
