@@ -413,7 +413,6 @@ module.exports = {
           ]
         },
         "reference/observability/tracing",
-        { type: "link", label: "Supervisor", href: "/reference/fiber/supervisor" },
       ]
     },
     {
