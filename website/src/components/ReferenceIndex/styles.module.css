@@ -1,5 +1,20 @@
 /* The Reference landing page (index.jsx). Cards and icon tiles reuse the homepage's .card-modern and .card-icon-tile
    (src/css/custom.css); everything else takes its colours from Infima, so the dark theme needs no rules of its own. */
+
+/* This page lists the whole reference sidebar, so the sidebar itself is hidden here and the page takes its width. The
+   rules are scoped to the 2.x reference index (the 1.0.18 one has the same doc id), since this stylesheet stays loaded
+   after a client-side navigation away from the page. The phone menu still has the sidebar. */
+:global(html.docs-version-current.docs-doc-id-reference\/index) {
+  --doc-sidebar-width: 0px;
+}
+
+:global(
+  html.docs-version-current.docs-doc-id-reference\/index
+    .theme-doc-sidebar-container
+) {
+  display: none;
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -82,7 +97,8 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  /* Eight cards and eight tasks: two rows of four, four rows of two on a tablet, one column on a phone. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem;
 }
 
@@ -299,7 +315,17 @@ a.row:hover,
   color: inherit;
 }
 
+@media (max-width: 996px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 600px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
   /* The two tabs wrap to two lines on a phone. */
   .tabs {
     border-radius: 1.25rem;

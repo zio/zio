@@ -212,7 +212,7 @@ export default function ReferenceIndex() {
         </h1>
         <p className={styles.lead}>
           Start with the types most programs use, or with what you need to do.
-          Every area of the sidebar is listed below.
+          Every area of the reference is listed below.
         </p>
       </header>
 
