@@ -155,7 +155,7 @@ There is a shorthand for background interruption, which is the method `Fiber#int
 
 ZIO lets you compose fibers with `Fiber#zip` or `Fiber#zipWith`. 
 
-These methods combine two fibers into a single fiber that produces the results of both. If either fiber fails, then the composed fiber will fail.
+These methods combine two fibers into a single fiber that produces the results of both. If either fiber fails, then the composed fiber will fail. The composed fiber waits for both fibers, even when one of them has already failed; [Composing Fibers](../reference/fiber/joining.md#composing-fibers) lists the other operators that combine fibers.
 
 ```scala mdoc:silent
 for {

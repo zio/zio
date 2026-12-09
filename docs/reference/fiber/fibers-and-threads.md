@@ -11,7 +11,7 @@ keywords:
   - "Virtual Threads"
 ---
 
-Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, how to make a fiber yield its thread, and how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O.
+Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, how to make a fiber yield its thread, how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O, and how fibers compare with Java virtual threads.
 
 ## Thread Shifting - JVM
 A fiber is not tied to one thread. The runtime runs fibers on an executor, by default a thread pool that all fibers share, and a fiber may continue on a different thread each time it resumes.
@@ -93,3 +93,33 @@ Asynchronous code waits without parking its thread: it registers a callback and 
 Callbacks are efficient, but they are hard to work with: they do not compose with `try`/`finally`, and each callback has to pass its errors on by hand. Data types like `Future` and `ZIO` hide the callbacks: they wrap a callback-based API in a value that composes with `flatMap` and for-comprehensions. ZIO code rarely sees a callback. When it has to call a callback-based API, [`ZIO.async`](../core/zio/zio.md#asynchronous) turns that API into an effect.
 
 ZIO's own waiting operations are asynchronous too. `ZIO.sleep`, `Queue#take`, `Queue#offer` on a full bounded queue, `Semaphore#withPermit` and `Promise#await` suspend the fiber without blocking a thread: they block the fiber, not the thread. `Thread.sleep` and the locks of `java.util.concurrent.locks` block the thread instead. Because asynchronous work holds no thread while it waits, it runs on the default executor.
+
+## Fibers and Virtual Threads
+
+Java 21 added virtual threads: threads that the JVM schedules itself, on a small pool of platform threads called carrier threads. Like fibers, virtual threads are cheap to create, and an application can run millions of them. When a virtual thread calls blocking code, such as `Thread.sleep` or a read from a socket, the JVM usually unmounts it from its carrier thread, so the carrier thread can run another virtual thread while it waits.
+
+Fibers and virtual threads solve the same scaling problem, but fibers add more on top:
+
+| Aspect                      | ZIO fiber                                                 | Virtual thread                                                |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| Scheduled by                | the ZIO runtime, on its executor                          | the JVM, on carrier threads                                   |
+| Result                      | an `Exit[E, A]`: a typed value or a typed error           | none: a `Runnable` returns nothing, and errors are exceptions |
+| Stopping it                 | safe interruption, which runs the fiber's finalizers      | `Thread#interrupt`, which the code may ignore                 |
+| Lifetime                    | a child fiber is scoped to its parent                     | not tied to the thread that started it                        |
+| When it calls blocking code | its thread is blocked, unless it runs on a virtual thread | its carrier thread is usually freed                           |
+
+ZIO's own waiting operations, such as `ZIO.sleep` and `Queue#take`, never needed a thread: they suspend the fiber on any executor. Only code that blocks a thread gains from virtual threads, and the two work together: ZIO can run fibers on virtual threads. `Runtime.enableLoomBasedExecutor` replaces the default executor with one that runs each task on a new virtual thread, and `Runtime.enableLoomBasedBlockingExecutor` does the same for the blocking executor. Both layers fail with `LoomSupport.LoomNotAvailableException` on Java versions before 21. The following application runs its fibers on virtual threads:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  override val bootstrap = Runtime.enableLoomBasedExecutor
+
+  def run =
+    ZIO.foreachParDiscard(1 to 200)(_ => ZIO.succeed(Thread.sleep(1000)))
+}
+```
+
+Each of the 200 fibers blocks its thread for a second with `Thread.sleep`. On a 16-core machine with Java 21, this program ends after about one second, because each blocked virtual thread frees its carrier thread. Without the `bootstrap` layer, the 200 fibers share the 16 worker threads of the default executor, and the program takes about 13 seconds. On virtual threads, code that blocks no longer needs `ZIO.attemptBlocking` to keep the default executor free, but the fibers keep their typed errors, interruption and structured concurrency. [Enabling Virtual Threads](../core/runtime.md#enabling-virtual-threads) has more on both layers.
+
