@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="260" viewBox="0 0 920 260" role="img" aria-labelledby="title desc">
+<title id="title">The status of one fiber over time</title>
+<desc id="desc">A timeline of one fiber that runs ZIO.sleep(1.second) and then some work. It is Running from fork until ZIO.sleep starts, Suspended while the timer runs, Running again from when the timer fires, first queued for a thread and then on one, and Done when its effect ends. Below each part is what Fiber.Runtime#status returns at that time.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
+<rect x="40" y="92" width="160" height="40" fill="#818cf8" fill-opacity="0.35" stroke="#818cf8" stroke-opacity="0.55" stroke-width="1.5"/>
+<text x="120" y="117" font-size="13" fill="#a5b4fc" text-anchor="middle" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Running</text>
+<rect x="200" y="92" width="280" height="40" fill="#60a5fa" fill-opacity="0.14" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1.5"/>
+<text x="340" y="117" font-size="13" fill="#93c5fd" text-anchor="middle" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Suspended</text>
+<rect x="480" y="92" width="100" height="40" fill="#818cf8" fill-opacity="0.16" stroke="#818cf8" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="530" y="117" font-size="13" fill="#a5b4fc" text-anchor="middle" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Running</text>
+<rect x="580" y="92" width="200" height="40" fill="#818cf8" fill-opacity="0.35" stroke="#818cf8" stroke-opacity="0.55" stroke-width="1.5"/>
+<text x="680" y="117" font-size="13" fill="#a5b4fc" text-anchor="middle" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Running</text>
+<rect x="780" y="92" width="100" height="40" fill="#1f2937" stroke="#6b7280" stroke-width="1.5"/>
+<text x="830" y="117" font-size="13" fill="#f3f4f6" text-anchor="middle" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Done</text>
+<text x="120" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">on a thread</text>
+<text x="340" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">ZIO.sleep(1.second): no thread</text>
+<text x="530" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">queued</text>
+<text x="680" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">on a thread</text>
+<line x1="40" y1="132" x2="40" y2="146" stroke="#6b7280" stroke-width="1.5"/>
+<text x="40" y="162" font-size="12" fill="#f3f4f6" text-anchor="middle">fork</text>
+<line x1="200" y1="132" x2="200" y2="146" stroke="#6b7280" stroke-width="1.5"/>
+<text x="200" y="162" font-size="12" fill="#f3f4f6" text-anchor="middle">sleep starts</text>
+<line x1="480" y1="132" x2="480" y2="146" stroke="#6b7280" stroke-width="1.5"/>
+<text x="480" y="162" font-size="12" fill="#f3f4f6" text-anchor="middle">timer fires</text>
+<line x1="580" y1="132" x2="580" y2="146" stroke="#6b7280" stroke-width="1.5"/>
+<text x="580" y="162" font-size="12" fill="#f3f4f6" text-anchor="middle">gets a thread</text>
+<line x1="780" y1="132" x2="780" y2="146" stroke="#6b7280" stroke-width="1.5"/>
+<text x="780" y="162" font-size="12" fill="#f3f4f6" text-anchor="middle">effect ends</text>
+<line x1="40" y1="228" x2="880" y2="228" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M890 228 L880 223 L880 233 Z" fill="#6b7280"/>
+<text x="40" y="250" font-size="12" fill="#9ca3af" text-anchor="start">time</text>
+<text x="120" y="200" font-size="12" fill="#9ca3af" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Running(…)</text>
+<text x="340" y="200" font-size="12" fill="#9ca3af" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Suspended(…, None)</text>
+<text x="630" y="200" font-size="12" fill="#9ca3af" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Running(…)</text>
+<text x="830" y="200" font-size="12" fill="#9ca3af" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">Done</text>
+</g>
+</svg>
