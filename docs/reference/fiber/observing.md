@@ -10,6 +10,8 @@ keywords:
   - "Fiber.currentFiber"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 A fiber has an identity and a status that we can inspect while it runs. This page covers the two kinds of fiber, `FiberId`, `Fiber.Status`, fiber dumps, how code that is not a ZIO effect finds the fiber that runs it, and two ways to watch fibers across a whole application: runtime metrics and supervisors.
 
 ## Runtime and Synthetic Fibers
@@ -56,6 +58,24 @@ A synthetic fiber made from a value has the id `FiberId.None`, and one made by c
 | `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted    | none                                                                                               |
 
 A fiber that is ready to run but waits for a free thread, for example after `ZIO.yieldNow` or when all threads of its executor are busy, is `Running`, not `Suspended`. A fiber becomes `Suspended` only when it waits for an event, such as a timer or another fiber, and becomes `Running` again when that event happens or when it is interrupted. It always reaches `Done` from `Running`: an interrupted fiber that was `Suspended` is first woken up to run its finalizers.
+
+<ThemedImage
+  alt="A forked fiber starts as Running. Running covers two situations: the fiber runs on a thread, or it is queued for one, for example after ZIO.yieldNow; the status does not tell them apart. When the fiber waits for an event, such as ZIO.sleep or Fiber#await, it becomes Suspended and holds no thread. When the event happens, or when it is interrupted, it becomes Running again. When its effect ends, by success, failure or interruption, it becomes Done, always from Running."
+  sources={{
+    light: '/img/fiber-status-light.svg',
+    dark: '/img/fiber-status-dark.svg',
+  }}
+/>
+
+Over time, a fiber that sleeps for a second and then does some work goes through these statuses, and `Fiber.Runtime#status` returns the value shown under each part:
+
+<ThemedImage
+  alt="A timeline of one fiber. It is Running on a thread from fork until ZIO.sleep starts, Suspended with blockingOn None while the timer runs, Running again when the timer fires, first queued for a thread and then on one, and Done when its effect ends."
+  sources={{
+    light: '/img/fiber-status-timeline-light.svg',
+    dark: '/img/fiber-status-timeline-dark.svg',
+  }}
+/>
 
 `blockingOn` is the identity that the operation the fiber waits in records: the awaited fiber for `Fiber#await`, the fiber that created the promise for `Promise#await`, and `FiberId.None` for `ZIO.sleep` and `ZIO.never`. `Fiber.Status#isRunning`, `Fiber.Status#isSuspended` and `Fiber.Status#isDone` test for each case. For example, the `waiter` fiber of the [dump example](#dumping-fibers) below waits in `Fiber#await` for the `worker` fiber, and has this status; its last field is the identity of `worker`:
 
