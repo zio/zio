@@ -1,7 +1,7 @@
 ---
 id: "index"
 title: "Introduction to ZIO Fibers"
-description: "Virtual threads enabling lightweight concurrent execution on the JVM with typed error and success values."
+description: "ZIO fibers: lightweight threads of execution managed by the ZIO runtime, with typed errors and results, safe interruption and structured concurrency."
 keywords:
   - "Fibers"
   - "Virtual Threads"
