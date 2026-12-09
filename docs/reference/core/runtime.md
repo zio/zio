@@ -9,6 +9,8 @@ keywords:
   - "Fiber"
   - "ZIO Effect Execution"
 ---
+import ThemedImage from '@theme/ThemedImage';
+
 ```scala mdoc:invisible
 import zio.{FiberRefs, Runtime, RuntimeFlags, Task, UIO, Unsafe, URIO, ZEnvironment, ZIO}
 ```
@@ -28,7 +30,15 @@ So how can ZIO run these workflows? This is where the ZIO Runtime System comes i
 To simplify everything, we can think of a Runtime System like a black box that takes both the ZIO effect (`ZIO[R, E, A]`) and its environment (`R`). It will run this effect and return its result as an [`Exit[E, A]`](exit.md) value.
 
 
-![ZIO Runtime System](/img/zio-runtime-system.svg)
+<ThemedImage
+  alt="A box labelled ZIO Runtime System. The input on the left is an effect with its environment, (R, ZIO[R, E, A]), and the output on the right is an Exit[E, A]."
+  sources={{
+    light: '/img/runtime-system-light.svg',
+    dark: '/img/runtime-system-dark.svg',
+  }}
+/>
+
+A Runtime System takes an effect with its environment `R`, runs it, and returns an `Exit`.
 
 ## Responsibilities of the Runtime System
 
