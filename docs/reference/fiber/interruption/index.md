@@ -71,7 +71,7 @@ A fiber is interrupted because some other fiber explicitly asked for it, because
 
 ### Calling `Fiber#interrupt` Explicitly
 
-A fiber can be interrupted by calling [`Fiber#interrupt`](../index.md#fiber-interruption) on that fiber.
+A fiber can be interrupted by calling [`Fiber#interrupt`](triggering-interruption.md#fiberinterrupt) on that fiber.
 
 Let's try to make a fiber and then interrupt it:
 
@@ -143,56 +143,9 @@ The same rule applies to `ZIO.foreachPar`, `ZIO.collectAllPar`, `ZIO#race` and `
 
 ### Child Fibers Are Scoped to Their Parents
 
-A fiber forked with `ZIO#fork` belongs to the scope of the fiber that forked it. If the parent finishes — normally or by being interrupted — its children are interrupted:
+A fiber forked with `ZIO#fork` belongs to the scope of the fiber that forked it. If the parent finishes — normally or by being interrupted — its children are interrupted. If the parent has *already* been interrupted at the moment it forks, the child is interrupted at birth and its body may never run at all. That is the usual explanation for "my forked fiber printed nothing".
 
-```scala mdoc:compile-only
-import zio._
-
-object MainApp extends ZIOAppDefault {
-  def run =
-    for {
-      fn <- ZIO.fiberId.map(_.threadName)
-      _  <- ZIO.debug(s"$fn starts working.")
-      child =
-        for {
-          cfn <- ZIO.fiberId.map(_.threadName)
-          _   <- ZIO.debug(s"$cfn starts working by forking from its parent ($fn)")
-          _   <- ZIO.never
-        } yield ()
-      _  <- child.onInterrupt(ZIO.debug("the child task was interrupted")).fork
-      _  <- ZIO.sleep(1.second)
-      _  <- ZIO.debug(s"$fn finishes its job and is going to exit.")
-    } yield ()
-}
-```
-
-Here is the result of one of the executions of this sample code:
-
-```
-zio-fiber-2 starts working.
-zio-fiber-7 starts working by forking from its parent (zio-fiber-2)
-zio-fiber-2 finishes its job and is going to exit.
-the child task was interrupted
-```
-
-If the parent has *already* been interrupted at the moment it forks, the child is interrupted at birth and its body may never run at all. That is the usual explanation for "my forked fiber printed nothing".
-
-`ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` attach the child to a different scope and therefore change this lifetime. The [Lifetime of Child Fibers](../index.md#lifetime-of-child-fibers) section documents each of them in depth. Note that changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
-
-A parent's lifetime is often longer than we want for its helpers. `ZIO#interruptAllChildren` interrupts every fiber that an effect forked before the effect returns, whether it succeeds or fails, and waits for their finalizers. `ZIO#awaitAllChildren` waits for those fibers to finish instead, and `ZIO#ensuringChildren` passes them to a finalizer of our own:
-
-```scala mdoc:compile-only
-import zio._
-
-val helper: UIO[Nothing] =
-  ZIO.never.onInterrupt(ZIO.debug("helper interrupted"))
-
-// Succeeds with 42 only after both helpers have been interrupted.
-val withHelpers: UIO[Int] =
-  (helper.fork *> helper.fork *> ZIO.succeed(42)).interruptAllChildren
-```
-
-To stop a collection of fibers that we hold ourselves, `Fiber.interruptAll` sends the interrupt to every fiber first and then waits for each of them, so their finalizers run at the same time rather than one after another. `Fiber.interruptAllAs` does the same on behalf of a given `FiberId`.
+[Forking and Fiber Lifetimes](../forking.md#lifetime-of-child-fibers) shows this with examples, documents `ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn`, which give a child a different lifetime, and covers the operators that [wait for or interrupt all the children](../forking.md#waiting-for-or-interrupting-all-children) of an effect. Changing a child's *scope* does not change its *interruptibility*: a fiber forked inside `ZIO.uninterruptible` is born uninterruptible even when it is a daemon.
 
 ### Timeouts and Races
 

@@ -1167,15 +1167,7 @@ Parallel operators such as `ZIO.foreachPar` run at most as many fibers as the cu
 
 ### Supervising Child Fibers
 
-By default, a fiber supervises the fibers it forks: they are interrupted when it ends. These operators change or observe that relationship:
-
-| Operator                   | What it does                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ZIO#daemonChildren`       | The fibers that this effect forks are not supervised by it, as if each were forked with `forkDaemon`       |
-| `ZIO.transplant`           | Forks inside the given effects are supervised by the fiber that runs `ZIO.transplant`, not by their parent |
-| `ZIO.withChildren`         | Passes an effect that returns all the fibers forked so far                                                 |
-| `ZIO#ensuringChild`        | Runs a callback with the forked children, collected into one fiber, when this effect ends                  |
-| `ZIO#forkWithErrorHandler` | Like `ZIO#fork`, and runs a handler in the forked fiber when it fails with a typed error                   |
+By default, a fiber supervises the fibers it forks: they are interrupted when it ends. [Supervising Child Fibers](../../fiber/forking.md#supervising-child-fibers) lists the operators that change or observe that relationship, such as `ZIO#daemonChildren` and `ZIO.transplant`.
 
 ### Working With All FiberRefs at Once
 

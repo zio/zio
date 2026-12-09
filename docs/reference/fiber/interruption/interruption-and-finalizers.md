@@ -204,6 +204,28 @@ A handler does receive an interruption cause in three cases. When the effect rai
 
 The practical rule follows from this: use finalizers such as `ZIO#onExit` and `ZIO#onInterrupt` to *act* on or *log* an interruption from inside the fiber, and read `Cause#isInterrupted` off the fiber's `Exit` — from `Fiber#await` or `Fiber#interrupt` — when a caller needs to distinguish "cancelled" from "failed". The [Typed Errors Guarantees](../../error-management/typed-errors-guarantees.md) page covers the same boundary from the error-management side.
 
+## Joining an Interrupted Fiber
+
+Joining an interrupted fiber fails our fiber with the same interruption cause. Unlike an interruption that comes from outside, this is an ordinary failure, so `ZIO#catchAllCause` can recover from it. If we do not recover, our fiber fails and its finalizers run. So, **ZIO's concurrency model respects brackets even when we _join_ an interrupted fiber**:
+
+```scala mdoc:compile-only
+import zio._
+import zio.Console._
+
+val myApp =
+  (
+    for {
+      fiber <- printLine("Running a job").delay(1.seconds).forever.fork
+      _     <- fiber.interrupt.delay(3.seconds)
+      _     <- fiber.join // Joining an interrupted fiber
+    } yield ()
+  ).ensuring(
+    printLine(
+      "This finalizer will be executed without occurring any deadlock"
+    ).orDie
+  )
+```
+
 ## Interrupting Asynchronous Effects
 
 A fiber that is parked on a callback-based API is suspended, which makes it a natural place to deliver an interrupt. What the runtime can do about the *underlying* operation depends on the constructor we choose. `ZIO.async`, `ZIO.asyncMaybe`, `ZIO.asyncZIO` and `ZIO.asyncInterrupt` all appear with their signatures on the [ZIO data type](../../core/zio/zio.md#asynchronous) page; the difference that matters for interruption is whether the registration function can hand the runtime a canceler.

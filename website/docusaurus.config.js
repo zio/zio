@@ -314,11 +314,11 @@ const config = {
           },
           {
             from: '/reference/fiber/fiberid',
-            to: '/reference/fiber/#fiberid',
+            to: '/reference/fiber/observing#fiberid',
           },
           {
             from: '/reference/fiber/fiberstatus',
-            to: '/reference/fiber/#fiberstatus',
+            to: '/reference/fiber/observing#fiberstatus',
           },
           {
             to: '/contributor-guidelines',

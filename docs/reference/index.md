@@ -69,8 +69,8 @@ ZIO contains a few data types that can help you solve complex problems in asynch
 ### Fiber Primitives
 
 - **[Fiber](fiber/index.md)** — A fiber value models an `IO` value that has started running, and is the moral equivalent of a green thread.
-- **[Fiber.Status](fiber/index.md#fiberstatus)** — `Fiber.Status` describe the current status of a Fiber.
-- **[FiberId](fiber/index.md#fiberid)** — `FiberId` describe the unique identity of a Fiber.
+- **[Fiber.Status](fiber/observing.md#fiberstatus)** — `Fiber.Status` describe the current status of a Fiber.
+- **[FiberId](fiber/observing.md#fiberid)** — `FiberId` describe the unique identity of a Fiber.
 
 ### Concurrency Primitives
 
