@@ -204,7 +204,7 @@ This pattern can be applied to any nested level of fibers.
 
 ### Fork in Global Scope (Daemon)
 
-Using `ZIO#forkDaemon` we can create a daemon fiber from a `ZIO` effect. Its lifetime is tied to the global scope. So if the parent fiber terminates, the daemon fiber will not be terminated. It will only will be terminated when the global scope is closed, or its life end naturaly.
+Using `ZIO#forkDaemon` we can create a daemon fiber from a `ZIO` effect. The daemon fiber is attached to the global scope instead of to its parent, so it keeps running when the parent fiber ends. It ends when its effect ends, when another fiber interrupts it, or when the application ends: a `ZIOApp` interrupts the daemon fibers that are still running when its `run` effect ends.
 
 ```scala mdoc:compile-only
 import zio._
@@ -231,7 +231,7 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-If we run the above program, we will see the following output which shows that while the lifetime of the `foo` fiber ends after 3 seconds, the daemon fiber (`bar`) is still running until the global scope is closed:
+If we run the above program, we will see the following output which shows that while the lifetime of the `foo` fiber ends after 3 seconds, the daemon fiber (`bar`) keeps running until the application ends:
 
 ```
 Foo: started!
@@ -420,7 +420,7 @@ By default, a fiber supervises the fibers it forks: they are interrupted when it
 
 Sometimes, we want to create a layer that has a background process attached to the global scope. For example, think of a Kafka layer that has a background process that is constantly reading/writing messages from/to Kafka topics. In such situations, we can create a layer from such a background process.
 
-In the following example, even though we have provided the `layer` locally to one part of our application, the background process inside the layer is still running in the global scope:
+In the following example, even though we have provided the `layer` locally to one part of our application, the background process inside the layer keeps running after that part ends, until the application ends:
 
 ```scala mdoc:compile-only
 import zio._
@@ -454,3 +454,5 @@ Still running ...
 Still running ...
 Still running ...
 ```
+
+A daemon fiber like this one is not stopped when its layer is released, so it may keep using resources that the application has already released. To tie the background process to the lifetime of the layer, fork it with `ZIO#forkScoped` inside `ZLayer.scoped`, as [Run a Background Job](../../guides/how-to/run-a-background-job.md) shows.
