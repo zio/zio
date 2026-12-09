@@ -61,7 +61,7 @@ A synthetic fiber made from a value has the id `FiberId.None`, and one made by c
 Suspended(RuntimeFlags(Interruption, CooperativeYielding, FiberRoots), <empty>.MainApp.run(MainApp.scala:7), Runtime(580306965,1796789563520,<empty>.MainApp.run(MainApp.scala:6)))
 ```
 
-In the following example, we are going to `await` on a never-ending fiber and determine the id of that fiber, which we are blocking on:
+In the following example, a fiber waits with `Fiber#await` for a fiber that never ends, and we read the id of the fiber it waits for from its status:
 
 ```scala mdoc:silent
 import zio._
