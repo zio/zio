@@ -112,9 +112,9 @@ ZIO has three ways to start a fiber that are easy to confuse here. They differ i
 
 | Method          | The fiber ends when                                    | In a layer                                                  |
 | --------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
-| `fork`          | The fiber that started it ends                         | Tied to the fiber that built the layer, not to the layer    |
-| `forkDaemon`    | The process exits                                      | Nothing stops it when the layer is released                 |
-| `forkScoped`    | The enclosing `Scope` closes, or the process exits     | Stops when the layer is released                            |
+| `fork`          | The parent fiber ends                                  | Tied to the fiber that built the layer, not to the layer    |
+| `forkDaemon`    | The application ends                                   | Nothing stops it when the layer is released                 |
+| `forkScoped`    | The enclosing `Scope` closes                           | Stops when the layer is released                            |
 
 The next program builds the same layer three times, once for each method. It closes the layer's scope, waits, and checks whether the job kept counting:
 
