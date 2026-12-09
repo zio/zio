@@ -11,14 +11,29 @@ keywords:
   - "Virtual Threads"
 ---
 
-Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, and how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O.
+Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, how to make a fiber yield its thread, and how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O.
 
 ## Thread Shifting - JVM
 A fiber is not tied to one thread. The runtime runs fibers on an executor, by default a thread pool that all fibers share, and a fiber may continue on a different thread each time it resumes.
 
-A running fiber keeps its thread until it suspends, for example in `ZIO.sleep`, `Promise#await` or an asynchronous effect that waits for a callback, or until it has run a fixed number of steps. At that point the runtime makes it yield, so that other fibers get a turn on the thread; `ZIO.yieldNow` yields at a point of our choosing. When a suspended fiber resumes, for example because the callback of an asynchronous effect was invoked, the runtime submits it to its executor again: the fiber does not continue on the thread that invoked the callback.
+A running fiber keeps its thread until it suspends, for example in `ZIO.sleep`, `Promise#await` or an asynchronous effect that waits for a callback, or until it has run a fixed number of steps. At that point the runtime makes it yield, so that other fibers get a turn on the thread; [`ZIO.yieldNow`](#yielding-with-zioyieldnow) yields at a point of our choosing. When a suspended fiber resumes, for example because the callback of an asynchronous effect was invoked, the runtime submits it to its executor again: the fiber does not continue on the thread that invoked the callback.
 
 `ZIO#onExecutor` and `ZIO.blocking` run part of an effect on another executor. When that part ends, the fiber shifts back to the enclosing executor at its next yield, or at once when the `EagerShiftBack` runtime flag is enabled. The [Runtime](../core/runtime.md#executors) page covers executors, the [runtime flags](../core/runtime.md#runtime-flags) that control yielding, and how to [run fibers on virtual threads](../core/runtime.md#enabling-virtual-threads).
+
+## Yielding With `ZIO.yieldNow`
+
+While the `CooperativeYielding` runtime flag is on, which it is by default, the runtime makes a running fiber yield after it has run a fixed number of steps. `ZIO.yieldNow` yields at once: the runtime submits the fiber to its executor again, so fibers that are waiting for a thread run before it continues; if none are waiting, it continues at once. A loop whose steps each do a lot of work holds its thread for a long time before it reaches that number of steps, so it can yield after each step:
+
+```scala mdoc:compile-only
+import zio._
+
+def checksum(chunks: List[Array[Byte]]): UIO[Long] =
+  ZIO.foldLeft(chunks)(0L) { (sum, chunk) =>
+    ZIO.succeed(sum + chunk.foldLeft(0L)(_ + _)) <* ZIO.yieldNow
+  }
+```
+
+Each yield has a cost, so it pays off only around work that holds the thread for a long time. Work that does not use ZIO operators at all cannot yield in the middle; the [CPU Work](#cpu-work) section below covers where to run it.
 
 ## Types of Workloads
 Let's discuss the types of workloads that a fiber can handle. There are three types of them:
