@@ -110,7 +110,7 @@ for {
 } yield message
 ```
 
-When a parent fiber joins a child fiber, it will succeed or fail in the same way as the child fiber, and the local states of the fibers will be merged.
+When a parent fiber joins a child fiber, it will succeed or fail in the same way as the child fiber, and the [local states](../reference/fiber/fiber-local-state/fiberref.md#propagation) of the fibers will be merged.
 
 ### Awaiting Fibers
 

@@ -50,6 +50,8 @@ for {
 
 `await` is similar to `join`, but they react differently to errors and interruption: `await` always succeeds with `Exit` information, even if the fiber fails or is interrupted. In contrast to that, `join` on a fiber that fails will itself fail with the same error as the fiber, and `join` on a fiber that is interrupted will itself become interrupted.
 
+The two also differ in fiber-local state. When the child succeeds, `Fiber#join` merges the child's `FiberRef` values into the joining fiber; `Fiber#await` never merges them. [FiberRef Propagation](fiber-local-state/fiberref.md#propagation) explains how the values are copied on fork and merged on join.
+
 ## Interrupting a Fiber
 Whenever we want to get rid of our fiber, we can simply call `interrupt` on that. The interrupt operation does not resume until the fiber has completed or has been interrupted and all its finalizers have been run. These precise semantics allow construction of programs that do not leak resources.
 
