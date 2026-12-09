@@ -603,50 +603,11 @@ val zipRight2 =
 
 ## Parallelism
 
-ZIO provides many operations for performing effects in parallel. These methods are all named with a `Par` suffix that helps us identify opportunities to parallelize our code.
+ZIO has a parallel version of many operators, named with a `Par` suffix: `ZIO#zipPar`, `ZIO#zipWithPar`, `ZIO.collectAllPar`, `ZIO.foreachPar`, `ZIO.reduceAllPar` and `ZIO.mergeAllPar`. If one of the parallel effects fails, the others are interrupted. `ZIO#race` returns the first effect to succeed and `ZIO#raceFirst` the first to finish, and `ZIO#timeout` interrupts an effect that runs too long. [Basic Concurrency](../../../overview/basic-concurrency.md#parallelism) introduces these operators with examples, and [Parallelism Settings](#parallelism-settings) covers how many fibers the parallel operators run at once.
 
-For example, the ordinary `ZIO#zip` method zips two effects together, sequentially. But there is also a `ZIO#zipPar` method, which zips two effects together in parallel.
-
-The following table summarizes some of the sequential operations and their corresponding parallel versions:
-
-|              **Description** |  **Sequential**  |    **Parallel**     |
-| ---------------------------: | :--------------: | :-----------------: |
-|     Zip two effects into one |    `ZIO#zip`     |    `ZIO#zipPar`     |
-|     Zip two effects into one |  `ZIO#zipWith`   |  `ZIO#zipWithPar`   |
-|    Collect from many effects | `ZIO.collectAll` | `ZIO.collectAllPar` |
-| Effectfully loop over values |  `ZIO.foreach`   |  `ZIO.foreachPar`   |
-|           Reduce many values | `ZIO.reduceAll`  | `ZIO.reduceAllPar`  |
-|            Merge many values |  `ZIO.mergeAll`  |  `ZIO.mergeAllPar`  |
-
-For all the parallel operations, if one effect fails, then others will be interrupted, to minimize unnecessary computation.
-
-If the fail-fast behavior is not desired, potentially failing effects can be first converted into infallible effects using the `ZIO#either` or `ZIO#option` methods.
-
-### Racing
-
-ZIO lets us race multiple effects in parallel, returning the first successful result:
-
-```scala mdoc:compile-only
+```scala mdoc:invisible
 import zio._
-
-for {
-  winner <- ZIO.succeed("Hello").race(ZIO.succeed("Goodbye"))
-} yield winner
 ```
-
-If we want the first success or failure, rather than the first success, then we can use `left.either race right.either`, for any effects `left` and `right`.
-
-## Timeout
-
-ZIO lets us timeout any effect using the `ZIO#timeout` method, which returns a new effect that succeeds with an `Option`. A value of `None` indicates the timeout elapsed before the effect completed.
-
-```scala mdoc:silent
-import zio._
-
-ZIO.succeed("Hello").timeout(10.seconds)
-```
-
-If an effect times out, then instead of continuing to execute in the background, it will be interrupted so no resources will be wasted.
 
 ## Error Management
 

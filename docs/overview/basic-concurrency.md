@@ -88,15 +88,16 @@ val shortLived: UIO[Unit] =
   ZIO.debug("tick").delay(1.second).forever.fork.unit
 ```
 
-When a fiber must keep running after its parent ends, there are two other ways to fork it:
+When a fiber must keep running after its parent ends, there are three other ways to fork it:
 
 | Operator         | The fiber is interrupted when...                                                        |
 | ---------------- | --------------------------------------------------------------------------------------- |
 | `ZIO#fork`       | the parent fiber ends                                                                   |
 | `ZIO#forkScoped` | the enclosing [`Scope`](handling-resources.md#scoped-resources) closes                  |
+| `ZIO#forkIn`     | the `Scope` passed to it closes                                                         |
 | `ZIO#forkDaemon` | the application ends: a `ZIOApp` interrupts daemon fibers still running when `run` ends |
 
-Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application.
+Prefer `ZIO#fork`, or a higher-level operator from the sections below, and reach for `ZIO#forkDaemon` only for fibers that must live as long as the application. [Forking and Fiber Lifetimes](../reference/fiber/forking.md) shows each of these operators with examples.
 
 ### Joining Fibers
 

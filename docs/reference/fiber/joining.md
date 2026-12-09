@@ -78,53 +78,9 @@ To stop a collection of fibers that we hold ourselves, `Fiber.interruptAll` send
 
 A fiber can also be continued by another one. `Fiber#mapFiber` takes a function from the result of the fiber to a new fiber, and returns that new fiber once the first one has finished.
 
-## Parallelism
-To execute actions in parallel, the `zipPar` method can be used:
+## Parallel Operators and Racing
 
-```scala mdoc:invisible
-case class Matrix()
-def computeInverse(m: Matrix): UIO[Matrix] = ZIO.succeed(m)
-def applyMatrices(m1: Matrix, m2: Matrix, m3: Matrix): UIO[Matrix] = ZIO.succeed(m1)
-```
-
-```scala mdoc:silent
-def bigCompute(m1: Matrix, m2: Matrix, v: Matrix): UIO[Matrix] =
-  for {
-    t <- computeInverse(m1).zipPar(computeInverse(m2))
-    (i1, i2) = t
-    r <- applyMatrices(i1, i2, v)
-  } yield r
-```
-
-The `zipPar` combinator has resource-safe semantics. If one computation fails, the other computation will be interrupted, to prevent wasting resources.
-
-## Racing
-
-Two actions can be *raced*, which means they will be executed in parallel, and the value of the first action that completes successfully will be returned.
-
-```scala
-fib(100) race fib(200)
-```
-
-The `race` combinator is resource-safe, which means that if one of the two actions returns a value, the other one will be interrupted, to prevent wasting resources.
-
-The `race` combinator is a specialization of a much-more powerful combinator called `raceWith`, which allows executing user-defined logic when the first of two actions completes.
-
-On the JVM, fibers will use threads, but will not consume *unlimited* threads. Instead, fibers yield cooperatively during periods of high-contention.
-
-```scala mdoc:silent
-def fib(n: Int): UIO[Int] =
-  if (n <= 1) {
-    ZIO.succeed(1)
-  } else {
-    for {
-      fiber1 <- fib(n - 2).fork
-      fiber2 <- fib(n - 1).fork
-      v2     <- fiber2.join
-      v1     <- fiber1.join
-    } yield v1 + v2
-  }
-```
+Most code does not fork and join fibers by hand. Operators such as `ZIO#zipPar`, `ZIO.foreachPar`, `ZIO#race` and `ZIO#timeout` fork the fibers they need, join them, and interrupt the ones whose results are no longer needed. [Basic Concurrency](../../overview/basic-concurrency.md#parallelism) introduces them, and [Timeouts and Races](interruption/index.md#timeouts-and-races) explains which of them wait for the interrupted fibers to finish.
 
 ## Error Model
 The `ZIO` error model is simple, consistent, permits both typed errors and termination, and does not violate any laws in the `Functor` hierarchy.
