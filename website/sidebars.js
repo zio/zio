@@ -318,9 +318,6 @@ module.exports = {
         [
           "reference/state-management/recursion",
           "reference/state-management/global-shared-state",
-          { type: "link", label: "FiberRef", href: "/reference/fiber/fiber-local-state/fiberref" },
-          { type: "link", label: "ZState", href: "/reference/fiber/fiber-local-state/zstate" },
-          { type: "link", label: "ThreadLocalBridge", href: "/reference/fiber/fiber-local-state/threadlocal-bridge" },
         ]
     },
     {
@@ -416,7 +413,6 @@ module.exports = {
           ]
         },
         "reference/observability/tracing",
-        { type: "link", label: "Supervisor", href: "/reference/fiber/supervisor" },
       ]
     },
     {
