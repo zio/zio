@@ -41,6 +41,7 @@ module.exports = {
         },
         "reference/core/zioapp",
         "reference/core/runtime",
+        "reference/core/runtime-tuning",
         "reference/core/exit",
         "reference/core/cause",
         "reference/core/duration"
