@@ -11,6 +11,10 @@ keywords:
 ---
 
 import ThemedImage from '@theme/ThemedImage';
+import AnchorRedirects from '@site/src/components/AnchorRedirects';
+import movedSections from '@site/src/components/AnchorRedirects/schedule.json';
+
+<AnchorRedirects map={movedSections} />
 
 `Schedule[-Env, -In, +Out]` is a composable, time-aware state machine that describes when and how often a ZIO effect should execute. It observes an input `In` at each step — the effect's success value when repeating, or its error value when retrying — produces an output `Out`, and may require an environment `Env` for effects embedded in the schedule itself.
 
