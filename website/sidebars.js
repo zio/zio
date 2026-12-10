@@ -308,7 +308,20 @@ module.exports = {
           }
         ]
     },
-    "reference/schedule",
+    {
+      type: "category",
+      label: "Schedule",
+      link: { type: "doc", id: "reference/schedule/index" },
+      items: [
+        "reference/schedule/creating-schedules",
+        "reference/schedule/combining-schedules",
+        "reference/schedule/transforming-schedules",
+        "reference/schedule/timing-and-delays",
+        "reference/schedule/inspecting-and-controlling",
+        "reference/schedule/nested-types",
+        "reference/schedule/repeating-and-retrying",
+      ]
+    },
     {
       type: "category",
       label: "State Management",
