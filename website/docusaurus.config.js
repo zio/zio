@@ -325,6 +325,28 @@ const config = {
             from: '/reference/fiber/fiberstatus',
             to: '/reference/fiber/observing#fiberstatus',
           },
+          // Schedule pages from before the single-page rewrite (#11177), now a sub-section again.
+          // Old #anchors of /reference/schedule/ are redirected by AnchorRedirects on that page.
+          {
+            from: '/reference/schedule/repetition',
+            to: '/reference/schedule/repeating-and-retrying#repeating-effects--ziorepeat',
+          },
+          {
+            from: '/reference/schedule/retrying',
+            to: '/reference/schedule/repeating-and-retrying#retrying-effects--zioretry',
+          },
+          {
+            from: '/reference/schedule/built-in-schedules',
+            to: '/reference/schedule/creating-schedules',
+          },
+          {
+            from: '/reference/schedule/combinators',
+            to: '/reference/schedule/combining-schedules',
+          },
+          {
+            from: '/reference/schedule/examples',
+            to: '/reference/schedule/',
+          },
           {
             to: '/contributor-guidelines',
             from: '/about/about_contributing',

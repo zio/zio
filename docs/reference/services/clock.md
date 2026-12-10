@@ -84,7 +84,7 @@ def printTimeForever: ZIO[Any, IOException, Nothing] =
     ZIO.sleep(1.seconds) *> printTimeForever
 ```
 
-The same loop written with a [Schedule](../schedule.md), which handles the repetition and the delay:
+The same loop written with a [Schedule](../schedule/index.md), which handles the repetition and the delay:
 
 ```scala mdoc:compile-only
 import zio._
@@ -126,6 +126,6 @@ Prefer the ordinary `Clock.currentTime` accessor everywhere else.
 
 `TestClock` lets tests advance time deterministically instead of waiting on real sleeps. See [Testing Clock](../test/services/clock.md#controlling-the-clock) for its `adjust`, `setTime`, and `sleeps` API. To use the real clock inside a test, apply `TestAspect.withLiveClock` (see [Live](../test/services/live.md#live-aspects)).
 
-For scheduling purposes like retry and repeats, ZIO has a great data type called [Schedule](../schedule.md).
+For scheduling purposes like retry and repeats, ZIO has a great data type called [Schedule](../schedule/index.md).
 
 Scala 2 and Scala 3 expose an identical `Clock` API; the `currentTime(ChronoUnit)` overload's `DummyImplicit` disambiguation trick works the same way in both versions.

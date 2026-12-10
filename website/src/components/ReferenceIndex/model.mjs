@@ -43,7 +43,7 @@ export const AREAS = {
     icon: 'layers',
     text: 'ZEnvironment, ZLayer and its type aliases, and layers derived from constructors.',
   },
-  'reference/schedule': {
+  Schedule: {
     icon: 'clock',
     text: 'Repeat and retry effects with delays, limits and jitter.',
   },
@@ -94,7 +94,7 @@ export const MOST_USED = [
   {
     icon: 'clock',
     name: 'Schedule',
-    target: { doc: 'reference/schedule' },
+    target: { category: 'Schedule' },
     text: 'Repeats and retries effects with delays, limits and jitter.',
   },
   {
@@ -147,7 +147,7 @@ export const TASKS = [
   {
     title: 'Repeat or Retry',
     links: [
-      { label: 'Schedule', doc: 'reference/schedule' },
+      { label: 'Schedule', category: 'Schedule' },
       {
         label: 'Retrying',
         doc: 'reference/error-management/recovering/retrying',
