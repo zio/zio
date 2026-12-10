@@ -123,96 +123,6 @@ module.exports = {
     },
     {
       type: "category",
-      label: "Built-in Services",
-      link: { type: "doc", id: "reference/services/index" },
-      items: [
-        "reference/services/console",
-        "reference/services/clock",
-        "reference/services/random",
-        "reference/services/system"
-      ]
-    },
-    {
-      type: "category",
-      label: "Application Architecture",
-      link: { type: "doc", id: "reference/architecture/index" },
-      items: [
-        "reference/architecture/programming-paradigms-in-zio",
-        "reference/architecture/non-functional-requirements",
-        "reference/architecture/architectural-patterns",
-        "reference/architecture/functional-design-patterns",
-      ]
-    },
-    {
-      type: "category",
-      label: "Writing ZIO Services",
-      link: { type: "doc", id: "reference/service-pattern/introduction" },
-      items: [
-        "reference/service-pattern/service-pattern",
-        "reference/service-pattern/defining-polymorphic-services-in-zio",
-        "reference/service-pattern/the-three-laws-of-zio-environment",
-        "reference/service-pattern/reloadable-services",
-        "reference/service-pattern/accessor-methods"
-      ]
-    },
-    {
-      type: "category",
-      label: "Dependency Injection",
-      link: { type: "doc", id: "reference/di/index" },
-      items: [
-        "reference/di/motivation",
-        "reference/di/zlayer-constructor-as-a-value",
-        "reference/di/dependency-injection-in-zio",
-        ,
-        {
-          type: "category",
-          label: "Building Dependency Graph",
-          link: { type: "doc", id: "reference/di/building-dependency-graph" },
-          items: [
-            "reference/di/manual-layer-construction",
-            "reference/di/automatic-layer-construction",
-          ]
-        },
-        "reference/di/dependency-propagation",
-        "reference/di/providing-different-implementation-of-a-service",
-        "reference/di/dependency-memoization",
-        "reference/di/overriding-dependency-graph",
-        "reference/di/examples",
-      ]
-    },
-    {
-      type: "category",
-      label: "Contextual Types",
-      link: { type: "doc", id: "reference/contextual/index" },
-      items:
-        [
-          "reference/contextual/zenvironment",
-          "reference/contextual/zio-environment-use-cases",
-          {
-            type: "category",
-            label: "ZIO Layers",
-            items: [
-              "reference/contextual/zlayer",
-              "reference/contextual/automatic-zlayer-derivation",
-              {
-                type: "category",
-                collapsed: true,
-                label: "Type Aliases",
-                items: [
-                  "reference/contextual/rlayer",
-                  "reference/contextual/ulayer",
-                  "reference/contextual/layer",
-                  "reference/contextual/urlayer",
-                  "reference/contextual/tasklayer"
-                ]
-              }
-            ]
-          }
-        ]
-    },
-    "reference/schedule",
-    {
-      type: "category",
       label: "Concurrency",
       link: { type: "doc", id: "reference/concurrency/index" },
       items: [
@@ -309,6 +219,96 @@ module.exports = {
         },
       ]
     },
+    {
+      type: "category",
+      label: "Built-in Services",
+      link: { type: "doc", id: "reference/services/index" },
+      items: [
+        "reference/services/console",
+        "reference/services/clock",
+        "reference/services/random",
+        "reference/services/system"
+      ]
+    },
+    {
+      type: "category",
+      label: "Application Architecture",
+      link: { type: "doc", id: "reference/architecture/index" },
+      items: [
+        "reference/architecture/programming-paradigms-in-zio",
+        "reference/architecture/non-functional-requirements",
+        "reference/architecture/architectural-patterns",
+        "reference/architecture/functional-design-patterns",
+      ]
+    },
+    {
+      type: "category",
+      label: "Writing ZIO Services",
+      link: { type: "doc", id: "reference/service-pattern/introduction" },
+      items: [
+        "reference/service-pattern/service-pattern",
+        "reference/service-pattern/defining-polymorphic-services-in-zio",
+        "reference/service-pattern/the-three-laws-of-zio-environment",
+        "reference/service-pattern/reloadable-services",
+        "reference/service-pattern/accessor-methods"
+      ]
+    },
+    {
+      type: "category",
+      label: "Dependency Injection",
+      link: { type: "doc", id: "reference/di/index" },
+      items: [
+        "reference/di/motivation",
+        "reference/di/zlayer-constructor-as-a-value",
+        "reference/di/dependency-injection-in-zio",
+        ,
+        {
+          type: "category",
+          label: "Building Dependency Graph",
+          link: { type: "doc", id: "reference/di/building-dependency-graph" },
+          items: [
+            "reference/di/manual-layer-construction",
+            "reference/di/automatic-layer-construction",
+          ]
+        },
+        "reference/di/dependency-propagation",
+        "reference/di/providing-different-implementation-of-a-service",
+        "reference/di/dependency-memoization",
+        "reference/di/overriding-dependency-graph",
+        "reference/di/examples",
+      ]
+    },
+    {
+      type: "category",
+      label: "Contextual Types",
+      link: { type: "doc", id: "reference/contextual/index" },
+      items:
+        [
+          "reference/contextual/zenvironment",
+          "reference/contextual/zio-environment-use-cases",
+          {
+            type: "category",
+            label: "ZIO Layers",
+            items: [
+              "reference/contextual/zlayer",
+              "reference/contextual/automatic-zlayer-derivation",
+              {
+                type: "category",
+                collapsed: true,
+                label: "Type Aliases",
+                items: [
+                  "reference/contextual/rlayer",
+                  "reference/contextual/ulayer",
+                  "reference/contextual/layer",
+                  "reference/contextual/urlayer",
+                  "reference/contextual/tasklayer"
+                ]
+              }
+            ]
+          }
+        ]
+    },
+    "reference/schedule",
     {
       type: "category",
       label: "State Management",
