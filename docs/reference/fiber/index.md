@@ -1,7 +1,7 @@
 ---
 id: "index"
 title: "Introduction to ZIO Fibers"
-description: "Virtual threads enabling lightweight concurrent execution on the JVM with typed error and success values."
+description: "ZIO fibers: lightweight threads of execution managed by the ZIO runtime, with typed errors and results, safe interruption and structured concurrency."
 keywords:
   - "Fibers"
   - "Virtual Threads"
@@ -32,6 +32,7 @@ This page introduces fibers and why ZIO uses them. The other pages of the Fibers
 | Waiting for or interrupting all the children of an effect                           | [Managing Child Fibers](forking.md#managing-child-fibers)                                                                                                                                          |
 | Changing which fiber supervises the fibers an effect forks                          | [Supervising Child Fibers](forking.md#supervising-child-fibers)                                                                                                                                    |
 | Joining and awaiting fibers, and what a failed fiber's result holds                 | [Joining, Awaiting and Results](joining.md)                                                                                                                                                        |
+| Combining fibers with `Fiber#zip` and `Fiber#orElse`                                | [Composing Fibers](joining.md#composing-fibers)                                                                                                                                                    |
 | How interruption works, and when a fiber is interrupted                             | [Interruption Model](interruption/index.md)                                                                                                                                                        |
 | Interrupting a fiber, and finding out who interrupted it                            | [Interrupting Fibers](interruption/triggering-interruption.md)                                                                                                                                     |
 | Uninterruptible regions and `ZIO.uninterruptibleMask`                               | [Interruptible Regions](interruption/interruptible-regions.md)                                                                                                                                     |
@@ -40,7 +41,8 @@ This page introduces fibers and why ZIO uses them. The other pages of the Fibers
 | Interruption behaviour that surprises people                                        | [Common Pitfalls](interruption/common-pitfalls.md)                                                                                                                                                 |
 | Values local to a fiber, copied on fork and merged on join                          | [Fiber-local State](fiber-local-state/index.md): [FiberRef](fiber-local-state/fiberref.md), [ZState](fiber-local-state/zstate.md) and [ThreadLocalBridge](fiber-local-state/threadlocal-bridge.md) |
 | How fibers use threads, `ZIO.yieldNow`, and where to run blocking or CPU-heavy work | [Fibers and Threads](fibers-and-threads.md)                                                                                                                                                        |
-| Runtime and synthetic fibers, fiber ids, status and dumps                           | [Observing Fibers](observing.md)                                                                                                                                                                   |
+| How fibers compare with Java virtual threads, and running fibers on them            | [Fibers and Virtual Threads](fibers-and-threads.md#fibers-and-virtual-threads)                                                                                                                     |
+| Runtime and synthetic fibers, fiber ids, status, descriptors and dumps              | [Observing Fibers](observing.md)                                                                                                                                                                   |
 | Observing fibers as they start and end                                              | [Supervisor](supervisor.md)                                                                                                                                                                        |
 | A first tour of fibers, parallel operators, racing and timeouts                     | [Basic Concurrency](../../overview/basic-concurrency.md)                                                                                                                                           |
 | Forking a fiber into a `Scope`                                                      | [Scope](../resource/scope.md)                                                                                                                                                                      |
