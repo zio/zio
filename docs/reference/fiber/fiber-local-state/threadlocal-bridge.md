@@ -88,14 +88,14 @@ This section covers the main ways to create and configure synchronized `FiberRef
 
 ### Creating a Synchronized FiberRef
 
-The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with a `ThreadLocal` and a link function. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
+The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with an initial value and a link function that copies each value into a `ThreadLocal`. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
 
 `ThreadLocalBridge#makeFiberRef` creates a new `FiberRef` that synchronizes its value with a `ThreadLocal` via a user-supplied callback function. Its signature is:
 
 ```scala mdoc:compile-only
 import zio._
 
-trait ThreadLocalBridge {
+sealed trait ThreadLocalBridge {
   def makeFiberRef[A](initialValue: A)(link: A => Unit): ZIO[Scope, Nothing, FiberRef[A]]
 }
 ```
@@ -105,16 +105,17 @@ The method takes two parameter lists:
 1. **Initial value** — the starting value for the `FiberRef`
 2. **Link function** — a callback that is invoked whenever the `FiberRef` value changes
 
-The method returns a `ZIO` that requires a `Scope` (for resource cleanup) and the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
+The method returns a `ZIO` that requires a `Scope` (for resource cleanup); the `ThreadLocalBridge.makeFiberRef` accessor in the companion object also requires the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
 
 These situations trigger the link function:
 
 - **On creation** — `ThreadLocalBridge#makeFiberRef` immediately invokes the link function with the initial value
-- **On value modification** — when you invoke `FiberRef#set` or `FiberRef#modify`, the link function receives the new state value (note: `FiberRef#set` delegates to `FiberRef#modify` internally, as explained in the Implementation Note below)
+- **On value modification and reads** — when you invoke `FiberRef#get`, `FiberRef#set`, `FiberRef#update` or `FiberRef#modify`, the link function receives the current value (all four go through `FiberRef#modify`, as explained in the Implementation Note below)
 - **On locally scope entry** — when entering a `FiberRef#locally(newValue) { ... }` block, the link function is invoked with the scoped value
 - **On locally scope exit** — when exiting the scoped block, the link function is invoked again with the restored value
 - **On fiber suspend** — when the fiber suspends and yields control to the scheduler, the supervisor invokes the link function with the **initial value** to reset the `ThreadLocal`, preventing state pollution on the thread being vacated
 - **On fiber resume** — when the fiber resumes (possibly on a different thread), the supervisor re-invokes the link function with the **current fiber-local value** to synchronize the `ThreadLocal` to the correct value for this fiber
+- **On scope close** — when the `Scope` closes, the finalizer invokes the link function with the **initial value** and stops tracking the `FiberRef`
 
 Below is a complete example showing how to wrap a Java `ThreadLocal` and use it with a logging framework:
 
@@ -295,13 +296,13 @@ val example = ZIO.scoped {
 import zio._
 
 trait FiberRef[A] {
-  def locally[R, E, B](newValue: A)(body: ZIO[R, E, B]): ZIO[R, E, B]
+  def locally[R, E, B](newValue: A)(zio: ZIO[R, E, B]): ZIO[R, E, B]
 }
 ```
 
 The method:
 
-- Temporarily replaces the fiber-local value for the duration of `body`
+- Temporarily replaces the fiber-local value for the duration of `zio`
 - Calls the link function with the new value on entry
 - Automatically restores the previous value on exit (even if `body` fails or is interrupted)
 - Calls the link function with the restored value on exit
@@ -360,11 +361,11 @@ trait FiberRef[A] {
 The method:
 
 - Returns the current fiber-local value
-- Does not invoke the link function
+- Calls the link function with the current value, because `FiberRef#get` is implemented with `FiberRef#modify`
 - Returns immediately (non-blocking)
 - Does not fail (returns `UIO`)
 
-Reading the current value does not trigger synchronization since the `ThreadLocal` is already at the correct value:
+Reading the value also calls the link function with the current value, so the `ThreadLocal` is set again to the value it already holds:
 
 ```scala mdoc:reset
 import zio._
@@ -571,8 +572,8 @@ The finalizer runs even if an exception is thrown within the scope or if the eff
 
 ## Performance Considerations
 
-- **Supervisor overhead:** The supervisor is only invoked when a fiber suspends or resumes, not on every operation. For most workloads, this overhead is negligible.
-- **Link function cost:** The link function executes synchronously on every fiber-local value change. Keep it as fast as possible to avoid performance degradation.
+- **Supervisor overhead:** The supervisor runs each time a fiber's run loop starts or stops (fiber start, yield, async suspension, completion), not on every operation. Each run calls the link function once for every tracked `FiberRef`, so the cost grows with the number of tracked `FiberRef`s.
+- **Link function cost:** The link function executes synchronously on every `get`, `set`, `update` and `modify` of the `FiberRef`, when a `locally` block starts and ends, and, for every tracked `FiberRef`, whenever a fiber suspends or resumes. Keep it as fast as possible to avoid performance degradation.
 - **Memory overhead:** Each tracked `FiberRef` requires a small amount of memory for tracking metadata (typically a few bytes per `FiberRef`).
 - **ThreadLocal access:** Direct `ThreadLocal.set()` and `ThreadLocal.get()` are O(1) operations with minimal overhead.
 
