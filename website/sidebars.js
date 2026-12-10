@@ -41,7 +41,6 @@ module.exports = {
         },
         "reference/core/zioapp",
         "reference/core/runtime",
-        "reference/core/runtime-tuning",
         "reference/core/exit",
         "reference/core/cause",
         "reference/core/duration"
@@ -549,6 +548,7 @@ module.exports = {
         "guides/how-to/rate-limit-calls",
         "guides/how-to/batch-and-debounce-stream-events",
         "guides/how-to/pool-connections-with-zpool",
+        "guides/how-to/diagnose-a-slow-application",
       ]
     },
     {

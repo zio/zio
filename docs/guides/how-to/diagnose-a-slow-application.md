@@ -1,7 +1,7 @@
 ---
-id: runtime-tuning
-title: "Runtime Tuning and Diagnosing Slow Applications"
-sidebar_label: "Runtime Tuning"
+id: diagnose-a-slow-application
+title: "Diagnose a Slow or Stalled ZIO Application"
+sidebar_label: "Diagnose a Slow Application"
 description: "Why fibers wait for a thread, how to tell blocking calls and long CPU work from a healthy load, and how to fix a ZIO application that stalls or answers slowly."
 keywords:
   - "Starvation"
@@ -14,7 +14,7 @@ keywords:
 
 A ZIO application can be slow or can stall without any error: requests wait, timers fire late, and the CPU looks idle or busy for no clear reason. In ZIO this nearly always means that fibers are waiting for a thread. This page explains why that happens, how to recognize each cause, and which change fixes it. It covers the JVM and Scala Native; Scala.js has a single thread, so these causes do not apply there.
 
-For how fibers move between threads, read [Fibers and Threads](../fiber/fibers-and-threads.md) first. For the runtime settings that this page changes, see [Runtime](runtime.md).
+For how fibers move between threads, read [Fibers and Threads](../../reference/fiber/fibers-and-threads.md) first. For the runtime settings that this page changes, see [Runtime](../../reference/core/runtime.md).
 
 ## How the Default Executor Works
 
@@ -93,19 +93,19 @@ object DoNotStarve extends ZIOAppDefault {
 }
 ```
 
-All 100 calls now run at the same time, each on its own `zio-default-blocking-N` thread. Interrupting the fiber of a `ZIO.attemptBlocking` effect does not guarantee that the blocking call stops; [Blocking Operations](../fiber/interruption/blocking-operations.md) covers `ZIO.attemptBlockingInterrupt` and how interruption interacts with blocking calls.
+All 100 calls now run at the same time, each on its own `zio-default-blocking-N` thread. Interrupting the fiber of a `ZIO.attemptBlocking` effect does not guarantee that the blocking call stops; [Blocking Operations](../../reference/fiber/interruption/blocking-operations.md) covers `ZIO.attemptBlockingInterrupt` and how interruption interacts with blocking calls.
 
 ### Limit the Number of Concurrent Blocking Calls
 
-To keep the blocking executor from creating thousands of threads, we limit how many calls run at the same time. `ZIO.foreachPar` combined with `ZIO#withParallelism` limits the fibers of one operation, and a shared [`Semaphore`](../concurrency/primitives/semaphore.md) limits the calls across the whole application. [Run Many Effects in Parallel with a Concurrency Limit](../../guides/how-to/run-effects-in-parallel-with-a-limit.md) shows both.
+To keep the blocking executor from creating thousands of threads, we limit how many calls run at the same time. `ZIO.foreachPar` combined with `ZIO#withParallelism` limits the fibers of one operation, and a shared [`Semaphore`](../../reference/concurrency/primitives/semaphore.md) limits the calls across the whole application. [Run Many Effects in Parallel with a Concurrency Limit](run-effects-in-parallel-with-a-limit.md) shows both.
 
 ### Split Long Computations
 
-To make a computation yield, we split it into steps with ZIO operations and put [`ZIO.yieldNow`](../fiber/fibers-and-threads.md#yielding-with-zioyieldnow) between the expensive steps. For a computation that cannot be split, such as a call into a library, we run it on a separate executor with `ZIO#onExecutor`, as in [Running Effects on an Executor](runtime.md#running-effects-on-an-executor). This keeps the default executor free for other fibers.
+To make a computation yield, we split it into steps with ZIO operations and put [`ZIO.yieldNow`](../../reference/fiber/fibers-and-threads.md#yielding-with-zioyieldnow) between the expensive steps. For a computation that cannot be split, such as a call into a library, we run it on a separate executor with `ZIO#onExecutor`, as in [Running Effects on an Executor](../../reference/core/runtime.md#running-effects-on-an-executor). This keeps the default executor free for other fibers.
 
 ### Use Virtual Threads
 
-On Java 21 and later, `Runtime.enableLoomBasedBlockingExecutor` runs blocking effects on virtual threads, which are much cheaper than the platform threads of the default blocking executor. [Enabling Virtual Threads](runtime.md#enabling-virtual-threads) shows how.
+On Java 21 and later, `Runtime.enableLoomBasedBlockingExecutor` runs blocking effects on virtual threads, which are much cheaper than the platform threads of the default blocking executor. [Enabling Virtual Threads](../../reference/core/runtime.md#enabling-virtual-threads) shows how.
 
 ## Measuring Before Changing
 
@@ -113,7 +113,7 @@ Three tools tell the causes apart.
 
 A thread dump from the JVM (for example with `jstack`) shows what each thread is doing. Threads named `ZScheduler-Worker-N` (the default executor's workers) that all stand in a blocking call confirm blocking on the default executor. Workers that all stand in the same computation confirm a long computation.
 
-A fiber dump shows what each fiber is waiting for, which a thread dump cannot, because suspended fibers have no thread. [Dumping Fibers](../fiber/observing.md#dumping-fibers) shows how to print one. It is also the tool for the "everything stopped and the CPU is idle" symptom, which is usually a deadlock between fibers.
+A fiber dump shows what each fiber is waiting for, which a thread dump cannot, because suspended fibers have no thread. [Dumping Fibers](../../reference/fiber/observing.md#dumping-fibers) shows how to print one. It is also the tool for the "everything stopped and the CPU is idle" symptom, which is usually a deadlock between fibers.
 
 The metrics of the default executor show how much work is waiting. `Executor#metrics` returns a sample, and `size` is the number of queued tasks that no worker has started yet. A value that stays high while the application is slow means that the workers are all busy:
 
@@ -134,7 +134,7 @@ val queuedTasks: UIO[Option[Int]] =
 
 The default executor has one worker per processor that the JVM reports. The scheduler reads the count once, when it starts, and the default executor has no setting to change it. An application that the JVM sees as one processor therefore has one worker, and a single blocking call on it stalls every fiber.
 
-To use a different thread count for ordinary effects, we build an executor with `Executor.fromJavaExecutor` or `Executor.fromThreadPoolExecutor` and install it with `Runtime.setExecutor`, as [Running Effects on an Executor](runtime.md#running-effects-on-an-executor) describes. A bigger pool does not fix blocking calls: it only delays the point at which they starve it, and more threads than processors add context switches.
+To use a different thread count for ordinary effects, we build an executor with `Executor.fromJavaExecutor` or `Executor.fromThreadPoolExecutor` and install it with `Runtime.setExecutor`, as [Running Effects on an Executor](../../reference/core/runtime.md#running-effects-on-an-executor) describes. A bigger pool does not fix blocking calls: it only delays the point at which they starve it, and more threads than processors add context switches.
 
 ## Summary
 
