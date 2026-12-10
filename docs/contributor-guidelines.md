@@ -199,7 +199,7 @@ git push
 
 Next, [open a new pull request](https://github.com/zio/zio/compare) on GitHub, and select _Compare Across Forks_. On the right hand side, choose your own fork of the ZIO repository, in which you've been making your contribution.
 
-Provide a description for the pull request, which details the issue it is fixing, and has other information that may be helpful to developers reviewing the pull request. If an AI tool helped, add one line saying which tool and what it did; see [Using AI Tools](#using-ai-tools).
+Provide a description for the pull request, which details the issue it is fixing, and has other information that may be helpful to developers reviewing the pull request. If an AI tool helped, say so in the description; see [Using AI Tools](#using-ai-tools).
 
 On your first pull request, a bot asks you to sign the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). It covers everything you submit, including code written with an AI tool, so make sure you have the right to contribute it.
 
@@ -233,7 +233,7 @@ Sit back, relax, and enjoy being a ZIO contributor!
 
 AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
 
-**Say when AI helped.** Add one line to the pull request description, or answer the "AI use" question in the issue form, naming the tool and what it did. A signature such as `🤖 LLM-written` counts. Saying so is not a mark against you.
+**Say when AI helped.** Say in the pull request description that you used AI, or answer the "AI use" question in the issue form. A signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
 
 **Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, you answer review questions yourself, and you fix what the review finds.
 
