@@ -6,6 +6,7 @@ module.exports = {
     [
       "overview/getting-started",
       "overview/summary",
+      "overview/concepts",
       "overview/creating-effects",
       "overview/basic-operations",
       "overview/handling-errors",
