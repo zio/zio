@@ -1,6 +1,13 @@
 ---
 id: tarray
 title: "TArray"
+description: "Array of mutable references for STM transactions: create, read, update, transform, fold and search elements atomically."
+keywords:
+  - "STM Collections"
+  - "Transactional Array"
+  - "Array Element Update"
+  - "Array Transformation"
+  - "Array Search"
 ---
 
 `TArray` is an array of mutable references that can participate in transactions in STM.

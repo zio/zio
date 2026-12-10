@@ -1,6 +1,13 @@
 ---
 id: tsemaphore
 title: "TSemaphore"
+description: "A transactional semaphore that controls access to a shared resource by acquiring and releasing permits inside STM transactions."
+keywords:
+  - "Resource Access Control"
+  - "Transactional Semaphore"
+  - "Acquire and Release Permits"
+  - "Variable Permit Count"
+  - "TSemaphore"
 ---
 
 `TSemaphore` is a semaphore with transactional semantics that can be used to control access to a common resource. It 

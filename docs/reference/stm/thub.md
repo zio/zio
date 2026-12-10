@@ -1,6 +1,12 @@
 ---
 id: thub
 title: "THub"
+description: "Transactional message hub for STM: publish to subscribers with Hub back-pressure strategies and scoped subscriptions."
+keywords:
+  - "Publish Subscribe"
+  - "Transactional Message Hub"
+  - "Back-Pressure Strategies"
+  - "Scoped Subscription"
 ---
 
 A `THub` is a transactional message hub. Publishers can publish messages to the hub and subscribers can subscribe to take messages from the hub.

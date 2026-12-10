@@ -1,6 +1,13 @@
 ---
 id: treentrantlock
 title: "TReentrantLock"
+description: "A reentrant read/write lock built on STM that lets many fibers read shared state while only one fiber at a time modifies it."
+keywords:
+  - "Read Write Lock"
+  - "Reentrant Lock"
+  - "Lock Upgrade and Downgrade"
+  - "Scoped Locking"
+  - "TReentrantLock"
 ---
 
 A `TReentrantLock` allows safe concurrent access to some mutable state efficiently, allowing multiple fibers to read the 

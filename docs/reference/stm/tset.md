@@ -1,6 +1,14 @@
 ---
 id: tset
 title: "TSet"
+description: "A mutable set for STM transactions, with in-place union, intersection, difference, filtering, transforms, folds and bulk removal."
+keywords:
+  - "Transactional Set"
+  - "STM Collections"
+  - "Set Operations"
+  - "In-Place Set Transform"
+  - "Bulk Element Removal"
+  - "TSet"
 ---
 
 A `TSet[A]` is a mutable set that can participate in transactions in STM.

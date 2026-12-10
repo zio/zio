@@ -1,6 +1,12 @@
 ---
 id: trandom
 title: "TRandom"
+description: "Generate random numbers inside STM transactions with the same operations as the Random service, then provide TRandom.live to run them."
+keywords:
+  - "Random Number Generation"
+  - "STM Transactions"
+  - "Random Service"
+  - "TRandom"
 ---
 
 `TRandom` is a random service like [Random](../services/random.md) that provides utilities to generate random numbers, but they can participate in STM transactions.

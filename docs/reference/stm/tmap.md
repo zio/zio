@@ -1,6 +1,13 @@
 ---
 id: tmap
 title: "TMap"
+description: "Mutable key-value map for STM transactions: put, merge, delete, look up, transform, search and take bindings atomically."
+keywords:
+  - "STM Collections"
+  - "Transactional Map"
+  - "Key-Value Operations"
+  - "Map Transformation"
+  - "Transactional Work Pool"
 ---
 
 A `TMap[K, V]` is a mutable map that can participate in transactions in STM.
