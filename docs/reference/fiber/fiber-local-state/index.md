@@ -3,6 +3,6 @@ id: index
 title: "Fiber-local State"
 ---
 
-Both the `FiberRef` and `ZState` data types are state management tools that are scoped to a certain fiber. Their values are only accessible within the fiber that runs them.
+`FiberRef` and `ZState` are state management tools scoped to a fiber: each fiber has its own copy, a forked child starts with its parent's current value, and its changes are merged back into the parent on join. `ThreadLocalBridge` keeps a `FiberRef` in sync with a Java `ThreadLocal`, for code that reads thread-local values.
 
-We have a separate page for the [`FiberRef`](fiberref.md) and [`ZState`](zstate.md) data types which explain how to use them.
+Each has its own page: [`FiberRef`](fiberref.md), [`ZState`](zstate.md) and [`ThreadLocalBridge`](threadlocal-bridge.md).
