@@ -1153,7 +1153,8 @@ object ZSTM {
    * with `None` when `f` returns `None` for each element it is applied to.
    */
   def collectFirst[R, E, A, B](as: Iterable[A])(f: A => ZSTM[R, E, Option[B]]): ZSTM[R, E, Option[B]] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Option[B]] =
         if (iterator.hasNext) f(iterator.next()).flatMap(_.fold(loop)(some(_)))
         else none
@@ -1216,7 +1217,8 @@ object ZSTM {
    * `f` returns `false` for each element it is applied to.
    */
   def exists[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) succeedNow(b) else loop)
         else succeedNow(false)
@@ -1325,7 +1327,8 @@ object ZSTM {
    * `true` when `f` returns `true` for each element it is applied to.
    */
   def forall[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) loop else succeedNow(b))
         else succeedNow(true)
@@ -1371,7 +1374,8 @@ object ZSTM {
    * cost of building the collection of results.
    */
   def foreachDiscard[R, E, A](in: Iterable[A])(f: A => ZSTM[R, E, Any]): ZSTM[R, E, Unit] =
-    ZSTM.succeedNow(in.iterator).flatMap[R, E, Unit] { it =>
+    ZSTM.suspend {
+      val it = in.iterator
       def loop: ZSTM[R, E, Unit] =
         if (it.hasNext) f(it.next()) *> loop
         else ZSTM.unit
