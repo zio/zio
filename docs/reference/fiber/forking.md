@@ -38,8 +38,8 @@ With them, the forks and joins read like this:
 ```scala mdoc:silent
 val analyzed =
   for {
-    fiber1   <- analyzeData(data).fork  // IO[E, Analysis]
-    fiber2   <- validateData(data).fork // IO[E, Boolean]
+    fiber1   <- analyzeData(data).fork  // Fiber.Runtime[Nothing, Analysis]
+    fiber2   <- validateData(data).fork // Fiber.Runtime[Nothing, Boolean]
     // Do other stuff
     valid    <- fiber2.join
     _        <- if (!valid) fiber1.interrupt
@@ -155,12 +155,12 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Besides making sure that the `onInterrupt` callback runs, this version adds fiber ids to the debug messages. Its output is:
+Besides making sure that the `onInterrupt` callback runs, this version adds fiber ids to the debug messages. Its output looks like this; the fiber ids differ on every run:
 
 ```
-fiber-6 Application started!
-fiber-6 Application finished!
-fiber-7 The child fiber interrupted!
+fiber-1106331237 Application started!
+fiber-1106331237 Application finished!
+fiber-2113701683 The child fiber interrupted!
 ```
 :::
 
@@ -242,6 +242,7 @@ Bar: still running!
 Bar: still running!
 Bar: still running!
 Foo: finished!
+Bar: still running!
 Bar: still running!
 Bar: still running!
 ```
@@ -384,8 +385,8 @@ Still running ...
 Still running ...
 Still running ...
 Still running ...
-Still running ...
 The outer scope is about to be closed.
+Still running ...
 ```
 
 ## Managing Child Fibers
@@ -449,8 +450,8 @@ object MainApp extends ZIOAppDefault {
 The output is:
 
 ```
-Still running ...
 Int layer provided
+Still running ...
 Still running ...
 Still running ...
 Still running ...

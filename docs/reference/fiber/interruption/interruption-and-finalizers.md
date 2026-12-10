@@ -167,8 +167,8 @@ val request: IO[String, Int] = ZIO.fail("boom")
 val recovered: UIO[Int] =
   request.catchAll(message => ZIO.debug(s"recovered from $message").as(0))
 
-// `ZIO#catchAllCause` sees the full `Cause`, including an interruption
-// that the effect raises itself.
+// `ZIO#catchAllCause` sees the full `Cause`, so it can inspect it (here
+// `isInterrupted` is false, because the effect failed with a typed error).
 val inspected: UIO[Int] =
   request.catchAllCause(cause => ZIO.debug(s"interrupted: ${cause.isInterrupted}").as(0))
 ```
