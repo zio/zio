@@ -24,7 +24,7 @@ val maxQueue: STM[Nothing, TPriorityQueue[Int]] =
   TPriorityQueue.empty(Ordering[Int].reverse)
 ```
 
-You can also create a `TPriorityQueue` initialized with specified elements using the `fromIterable` or `make` constructors". The `fromIterable` constructor takes a `Iterable` while the `make` constructor takes a variable arguments sequence of elements.
+You can also create a `TPriorityQueue` initialized with specified elements using the `fromIterable` or `make` constructors. The `fromIterable` constructor takes a `Iterable` while the `make` constructor takes a variable arguments sequence of elements.
 
 ## Offering elements to a TPriorityQueue
 

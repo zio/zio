@@ -125,7 +125,7 @@ lock and immediately tries to acquire a write lock. However, `f2` will have to s
 seconds to obtain a write lock because `f1` will release its hold on the lock and only then can `f2` acquire a hold for
 the write lock. 
 
-## Safer methods  (`readLock` and `writeLock`)
+## Safer methods (`readLock` and `writeLock`)
 
 Using `acquireRead`, `acquireWrite`, `releaseRead` and `releaseWrite` should be avoided for simple use cases relying on
 methods like `readLock` and `writeLock` instead. `readLock` and `writeLock` automatically acquire and release the lock

@@ -58,7 +58,7 @@ for {
 
 The above program runs 10 concurrent fibers to increase the counter value. However, we cannot expect this program to always return 10 as a result. 
 
-To fix this issue, we need to perform the `get` and `set` operations atomically. The `Ref` data type some other API like `update`, `updateAndGet`, and `modify` which perform the reading and writing atomically:
+To fix this issue, we need to perform the `get` and `set` operations atomically. The `Ref` data type has some other API like `update`, `updateAndGet`, and `modify` which perform the reading and writing atomically:
 
 ```scala mdoc:nest
 def inc(counter: Ref[Int], amount: Int) = counter.updateAndGet(_ + amount)
@@ -70,7 +70,7 @@ The `modify` function takes these three steps:
 
 1. It assumes that other fibers don't change the shared state and don't interfere in most cases. So it read the shared state without using any locking primitives.
 2. It should prepare itself for the worst-case scenarios. If another fiber is accessing the data at the same time, what would happen? Therefore, when we write a new value, it should check everything. It must ensure that it sees a consistent state of the universe, and if it does, then it can change that value.
-4. If it encounters an inconsistent value, it shouldn't continue. So it aborts updating the shared state with an invalidated assumption. It should retry the `modify` operation with an updated state.
+3. If it encounters an inconsistent value, it shouldn't continue. So it aborts updating the shared state with an invalidated assumption. It should retry the `modify` operation with an updated state.
 
 Let's see how the `modify` function of `Ref` is implemented without any locking mechanism:
 
@@ -97,7 +97,7 @@ import zio.{UIO, ZIO}
 
 As we see, the `modify` operation is implemented in terms of the `compare-and-swap` operation which helps us to perform read and update atomically.
 
-Let's rename the `inc` function to the `deposit` as follows to try the classic problem of transferring money from one account to another:
+Let's write a `deposit` function, like `inc` but adding an amount, as follows to try the classic problem of transferring money from one account to another:
 
 ```scala mdoc:invisible:reset
 import zio.{Ref, ZIO, IO}
@@ -119,14 +119,14 @@ It seems pretty good, but we also need to check that there is sufficient balance
 ```scala mdoc:silent:nest
 def withdraw(accountBalance: Ref[Int], amount: Int) = for {
   balance <- accountBalance.get
-  _ <- if (balance < amount) ZIO.fail("Insufficient funds in you account") else
+  _ <- if (balance < amount) ZIO.fail("Insufficient funds in your account") else
     accountBalance.update(_ - amount)
 } yield ()
 ```
 
 What if in between checking and updating the balance, another fiber comes and withdraws all money in the account? This solution has a bug. It has the potential to reach a negative balance. 
 
-Suppose we finally reached a solution to do withdraw atomically, the problem remains. We need a way to compose `withdraw` with `deposit` atomically to create a `transfer function:
+Suppose we finally reached a solution to do withdraw atomically, the problem remains. We need a way to compose `withdraw` with `deposit` atomically to create a `transfer` function:
 
 ```scala mdoc:silent
 def transfer(from: Ref[Int], to: Ref[Int], amount: Int) = for {
@@ -150,7 +150,7 @@ def withdraw(accountBalance: TRef[Int], amount: Int): STM[String, Unit] =
   for {
     balance <- accountBalance.get
     _ <- if (balance < amount)
-      STM.fail("Insufficient funds in you account")
+      STM.fail("Insufficient funds in your account")
     else
       accountBalance.update(_ - amount)
   } yield ()
