@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The conversions between <a href="ArchiveEntry">ArchiveEntry</a> and the Zip4J types: <code>ZipParameters</code> for writing and <code>LocalFileHeader</code> for reading. Import <code>zio.compress.Zip4J._</code> to call <code>entry.underlying[ZipParameters]</code> or <code>entry.underlying[LocalFileHeader]</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L182" target="_blank">Zip4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L211" target="_blank">Zip4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from Zip4J <code>ZipParameters</code>, keeping them as the underlying entry. The name is the file name in the ZIP, the entry is a directory when that name ends with <code>/</code>, the size is <code>None</code> when the parameters give -1, and <code>lastModified</code> is the parameters' last-modified time (the epoch, <code>1970-01-01T00:00:00Z</code>, when it was never set).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from Zip4J <code>ZipParameters</code>, keeping them as the underlying entry. The name is the file name in the ZIP, the entry is a directory when that name ends with <code>/</code>, the size is <code>None</code> when the parameters give -1, and <code>lastModified</code> is the parameters' last-modified time (the epoch, <code>1970-01-01T00:00:00Z</code>, when it was never set).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L219" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L261" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -130,17 +137,18 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Implicit underlying extractor for archiving.</p>
+             <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into Zip4J <code>ZipParameters</code>, for <code>Zip4JArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Implicit underlying extractor for archiving.</p>
+              <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into Zip4J <code>ZipParameters</code>, for <code>Zip4JArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
+              <p>It copies the underlying <code>ZipParameters</code>, or starts from new ones when there is none, and then sets the file name (with a trailing <code>/</code> for a directory, without one for a file), the entry size when set, and the last-modified time when set. Throws an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value is neither <code>ZipParameters</code> nor absent.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L185" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L219" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -162,13 +170,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a Zip4J <code>LocalFileHeader</code>, for <code>Zip4JUnarchiver</code>, keeping the header as the underlying entry. It takes the file name and the directory flag, sets the size to <code>None</code> when the header gives -1, and reads the header's packed ZIP date-time field as milliseconds since the epoch for <code>lastModified</code>, which gives a time in early 1970.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a Zip4J <code>LocalFileHeader</code>, for <code>Zip4JUnarchiver</code>, keeping the header as the underlying entry. It takes the file name and the directory flag, sets the size to <code>None</code> when the header gives -1, and reads the header's packed ZIP date-time field as milliseconds since the epoch for <code>lastModified</code>, which gives a time in early 1970.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L232" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L279" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -191,17 +204,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Implicit underlying extractor for unarchiving.</p>
+             <p>Returns the underlying <code>LocalFileHeader</code> of an <a href="ArchiveEntry">ArchiveEntry</a> itself, not a copy, or an empty <code>LocalFileHeader</code> when the entry has none. Used by <code>ArchiveEntry#underlying</code> on the entries of <code>Zip4JUnarchiver</code>. Throws an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value is neither a <code>LocalFileHeader</code> nor absent.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Implicit underlying extractor for unarchiving.</p>
+              <p>Returns the underlying <code>LocalFileHeader</code> of an <a href="ArchiveEntry">ArchiveEntry</a> itself, not a copy, or an empty <code>LocalFileHeader</code> when the entry has none. Used by <code>ArchiveEntry#underlying</code> on the entries of <code>Zip4JUnarchiver</code>. Throws an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value is neither a <code>LocalFileHeader</code> nor absent.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L208" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L245" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>

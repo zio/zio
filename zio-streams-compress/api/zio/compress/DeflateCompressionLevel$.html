@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The ten deflate compression levels, and <code>apply</code> to look one up by number.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L12" target="_blank">DeflateCompressionLevel.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L13" target="_blank">DeflateCompressionLevel.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,11 +111,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Deflate compression level, used for ZIP and GZIP.</p>
+             <p>Returns the deflate compression level <code>level</code>, or <code>None</code> when <code>level</code> is outside 0 to 9.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Deflate compression level, used for ZIP and GZIP.</p>
+              <p>Returns the deflate compression level <code>level</code>, or <code>None</code> when <code>level</code> is outside 0 to 9.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -124,13 +126,9 @@ node3 -> node2;
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Returns</dt>
-              <dd class="body-medium">
-               <p>a <a href="DeflateCompressionLevel">DeflateCompressionLevel</a> or <code>None</code> if the level is not valid</p>
-              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L21" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L20" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -160,13 +158,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Level 9, the highest level.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Level 9, the highest level.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L38" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L65" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -188,13 +191,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 0, which stores the data without compressing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 0, which stores the data without compressing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L24" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L24" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -216,13 +224,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 1.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 1.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L25" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L27" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -244,13 +257,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 2.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 2.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L26" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L30" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,13 +290,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 3.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 3.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L27" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L33" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -300,13 +323,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 4.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 4.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L28" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L36" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -328,13 +356,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 5.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 5.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L29" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L39" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -356,13 +389,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 6.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 6.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L30" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L42" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -384,13 +422,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 7.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 7.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L31" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L45" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -412,13 +455,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 8.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 8.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L32" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L48" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -440,13 +488,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Deflate compression level 9, the highest level.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Deflate compression level 9, the highest level.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L33" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L51" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -468,13 +521,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Level 5. Leaving the level unset (<code>None</code>) in <code>ZipArchiver</code> or <code>GzipCompressor</code> is not the same: it uses zlib's default level, which is 6.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Level 5. Leaving the level unset (<code>None</code>) in <code>ZipArchiver</code> or <code>GzipCompressor</code> is not the same: it uses zlib's default level, which is 6.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L37" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L62" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -496,13 +554,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Level 1, the fastest level that compresses.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Level 1, the fastest level that compresses.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L36" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L57" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -524,13 +587,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Level 0, which stores the data without compressing it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Level 0, which stores the data without compressing it.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L35" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L54" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>
@@ -552,13 +620,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>All ten levels, from <code>CompressionLevel0</code> to <code>CompressionLevel9</code>, in that order.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>All ten levels, from <code>CompressionLevel0</code> to <code>CompressionLevel9</code>, in that order.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L40" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L68" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
              </dl>
             </div>

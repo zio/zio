@@ -14,7 +14,14 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <a href="Unarchiver">Unarchiver</a> that reads ZIP archives with the Zip4J library, including entries encrypted with the ZIP standard encryption or AES when it has the password.</p>
+  <p>It reads the archive as a stream, front to back, and emits each entry with its content stream; the content of an entry must be read to its end before the next entry is emitted. A wrong password fails the stream with a <code>net.lingala.zip4j.exception.ZipException</code>, with the message <code>Wrong password!</code> for ZIP standard encryption and <code>Wrong Password</code> for AES. The underlying entry is Zip4J's <code>LocalFileHeader</code>. The entries carry what the local header records:</p>
+  <ul>
+   <li>The uncompressed size is <code>Some(0)</code> for entries whose local header leaves the size to a data descriptor, such as the deflated file entries that <code>ZipArchiver</code> writes. Use <code>list</code> to get counted sizes.</li>
+   <li>The <code>lastModified</code> time is the header's packed ZIP date-time field read as milliseconds since the epoch, so it falls in early 1970 instead of the time the archive records.</li>
+  </ul>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +31,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L147" target="_blank">Zip4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L172" target="_blank">Zip4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -112,12 +119,12 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
+             <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
-              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. See the project's README for the consequences, tips and workarounds.</p>
+              <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
+              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. Until then the pipeline waits: when a content stream is not read, or read only in part, it waits forever. Read the content inside the step that handles the entry, for example in <code>mapZIO</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -129,7 +136,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L150" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L175" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -160,11 +167,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries with accurate uncompressed size.</p>
+             <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of its archive entries without their content. It reads the content of each entry to count its bytes, and sets that count as the entry's uncompressed size, also for entries whose header gives no size.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries with accurate uncompressed size.</p>
+              <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of its archive entries without their content. It reads the content of each entry to count its bytes, and sets that count as the entry's uncompressed size, also for entries whose header gives no size.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -174,7 +181,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Unarchiver.scala#L19" target="_blank">Unarchiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Unarchiver.scala#L24" target="_blank">Unarchiver.scala</a>
               </dd>
              </dl>
             </div>

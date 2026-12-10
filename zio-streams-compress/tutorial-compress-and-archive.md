@@ -9,10 +9,11 @@ You need Scala and sbt, and a project with ZIO Streams. The steps use the `gzip`
 Add the two modules to your `build.sbt` file:
 
 ```sbt
-libraryDependencies ++= Seq(
-  "dev.zio" %% "zio-streams-compress-gzip" % "3.0.1",
-  "dev.zio" %% "zio-streams-compress-zip" % "3.0.1",
-)
+// zio-streams-compress-gzip: Gzip compression and decompression
+libraryDependencies += "dev.zio" %% "zio-streams-compress-gzip" % "3.0.2"
+
+// zio-streams-compress-zip: Zip archiving and unarchiving
+libraryDependencies += "dev.zio" %% "zio-streams-compress-zip" % "3.0.2"
 ```
 
 The `gzip` module provides `GzipCompressor` and `GzipDecompressor`. The `zip` module provides `ZipArchiver` and `ZipUnarchiver`. Both modules depend on `core`, which is pulled in automatically.

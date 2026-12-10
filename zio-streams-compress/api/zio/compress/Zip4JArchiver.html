@@ -14,7 +14,10 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <a href="Archiver">Archiver</a> that writes ZIP archives with the Zip4J library, optionally password-protected.</p>
+  <p>It takes <code>ArchiveEntry[Some, _]</code>: every entry needs its uncompressed size, and when the content has a different number of bytes the archive stream dies with a <code>java.lang.IllegalStateException</code>. It writes the name, the size and the <code>lastModified</code> time of each entry, not <code>lastAccess</code> or <code>creation</code>. Directory entries are written stored and unencrypted. <code>ZipUnarchiver</code> cannot read the stored file entries it writes (it fails with <code>java.util.zip.ZipException: only DEFLATED entries can have EXT descriptor</code>), while <code>Zip4JUnarchiver</code> can. Make one with <code>Zip4JArchiver.apply</code> or <code>Zip4JArchiver.encrypted</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +27,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L58" target="_blank">Zip4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L68" target="_blank">Zip4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +131,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L82" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L92" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>

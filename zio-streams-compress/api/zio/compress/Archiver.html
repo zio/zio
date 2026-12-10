@@ -16,6 +16,23 @@
 <div class="cover">
  <div class="doc">
   <p>An archiver makes pipelines that accept a stream of archive entries, and produce a byte stream of an archive.</p>
+  <p>Each element of the input is a pair of an <a href="ArchiveEntry">ArchiveEntry</a> and the content stream of that entry. The zip module provides <code>ZipArchiver</code>, the zip4j module <code>Zip4JArchiver</code> and the tar module <code>TarArchiver</code>; each one reads the content stream of an entry to its end before it takes the next entry. Because <code>Size</code> is contravariant, an <code>Archiver[Option]</code> is also an <code>Archiver[Some]</code>: code that takes an <code>Archiver[Some]</code> and gives every entry a known size works with all three.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def archiveTexts(archiver: Archiver[Some], files: Map[String, String]): ZStream[Any, Throwable, Byte] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   .fromIterable(files.toList)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   .map { case (name, text) =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     val content = text.getBytes("UTF-8")
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     val entry   = ArchiveEntry[Option, Any](name).withKnownUncompressedSize(content.length.toLong)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     (entry, ZStream.fromIterable(content))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(archiver.archive)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
  </div>
  <section id="attributes">
   <h2 class="h500">Type parameters</h2>
@@ -27,13 +44,21 @@
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Archiver$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L12" target="_blank">Archiver.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L35" target="_blank">Archiver.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -146,7 +171,7 @@ node7 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L15" target="_blank">Archiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L38" target="_blank">Archiver.scala</a>
               </dd>
              </dl>
             </div>

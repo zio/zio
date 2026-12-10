@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates <a href="GzipDecompressor">GzipDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L43" target="_blank">Gzip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L78" target="_blank">Gzip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,14 +121,14 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">bufferSize</dt>
               <dd class="body-medium">
-               <p>the used buffer size. Defaults to 64KiB.</p>
+               <p>the size of the buffer that the inflater writes its output into. Outgoing chunks can be larger than this size. Defaults to 64KiB.</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L50" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L86" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>
@@ -149,17 +151,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>See <a href="GzipDecompressor$#apply-97">apply</a> and <a href="Decompressor#decompress-b4f">Decompressor.decompress</a>.</p>
+             <p>Returns the decompression pipeline of a <a href="GzipDecompressor">GzipDecompressor</a> with the default buffer size, the same as <code>GzipDecompressor().decompress</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>See <a href="GzipDecompressor$#apply-97">apply</a> and <a href="Decompressor#decompress-b4f">Decompressor.decompress</a>.</p>
+              <p>Returns the decompression pipeline of a <a href="GzipDecompressor">GzipDecompressor</a> with the default buffer size, the same as <code>GzipDecompressor().decompress</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L54" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L92" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>

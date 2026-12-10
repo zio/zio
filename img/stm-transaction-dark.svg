@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="768" height="520" viewBox="0 0 768 520" role="img" aria-labelledby="title desc">
 <title id="title">The life of one STM transaction: it runs again on a conflict, and waits after STM.retry</title>
-<desc id="desc">stm.commit runs the transaction on a fresh journal, which logs its reads and writes and leaves the TRefs untouched. When the run ends, the journal is checked. If a TRef it used changed, or one of their locks is busy, it runs again. If the journal is still valid, there are three outcomes: it succeeds and all writes land at once; it fails or dies and the writes are thrown away; or it calls STM.retry and the fiber waits on its TRefs until it is woken, then runs again. The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed. The check needs the lock of every TRef it used; after 11 re-runs, it takes the locks first. After STM.retry, any transaction that finishes using one of its TRefs wakes it, changed or not.</desc>
+<desc id="desc">stm.commit runs the transaction on a fresh journal, which logs its reads and writes and leaves the TRefs untouched. When the run ends, the journal is checked. If a TRef it used changed, or one of their locks is busy, it runs again. If the journal is still valid, there are three outcomes: it succeeds and all writes land at once; it fails or dies and the writes are thrown away; or it calls STM.retry and the fiber waits on its TRefs until it is woken, then runs again. The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed. The check needs the lock of every TRef it used; after 10 re-runs, it takes the locks first. After STM.retry, any transaction that finishes using one of its TRefs wakes it, changed or not.</desc>
 <g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
 <path d="M384 64 V93" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M384 95 L379.5 86 L388.5 86 Z" fill="#6b7280"/>
@@ -40,7 +40,7 @@
 <text x="640" y="180" text-anchor="end" font-size="13" fill="#93c5fd">woken: run again</text>
 <g font-size="13" fill="#9ca3af">
 <text x="24" y="456">The journal is checked for every outcome: a run that saw a conflict runs again, even if it failed.</text>
-<text x="24" y="478">The check needs the lock of every <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan> it used; after 11 re-runs, it takes the locks first.</text>
+<text x="24" y="478">The check needs the lock of every <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan> it used; after 10 re-runs, it takes the locks first.</text>
 <text x="24" y="500">After <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">STM.retry</tspan>, any transaction that finishes using one of its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan>s wakes it, changed or not.</text>
 </g>
 </g>

@@ -1,7 +1,9 @@
 # TSemaphore
 
-> `TSemaphore` is a semaphore with transactional semantics that can be used to control access to a common resource. It 
-> holds a certain number of permits, and permits may be acquired or released.
+> A transactional semaphore that controls access to a shared resource by acquiring and releasing permits inside STM transactions.
+
+`TSemaphore` is a semaphore with transactional semantics that can be used to control access to a common resource. It 
+holds a certain number of permits, and permits may be acquired or released.
 
 ## Create a TSemaphore
 Creating a `TSemaphore` with 10 permits:
@@ -61,9 +63,8 @@ tSemaphoreAvailable.commit
 The above code creates a TSemaphore with two permits and acquires one permit without releasing it. Here, `available`
 will report that there is a single permit left.
 
-## Execute an arbitrary STM action with automatic acquire and release
-You can choose to execute any arbitrary STM action that requires acquiring and releasing permit on TSemaphore as part
-of the same transaction. Rather than doing:
+## Execute an arbitrary effect with automatic acquire and release
+You can run any effect while holding a permit, acquired immediately before the effect begins and released immediately after it completes, with `withPermit`. Rather than doing the acquire and release by hand in one STM transaction:
 ```scala
 import zio._
 import zio.stm._

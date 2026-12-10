@@ -14,17 +14,43 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <a href="Archiver">Archiver</a> that writes ZIP archives with the JVM standard library (<code>java.util.zip.ZipOutputStream</code>).</p>
+  <p>Use it to write a ZIP archive whose entries have no known size: it takes <code>ArchiveEntry[Option, _]</code>, so the content can be streamed. It writes no encryption; use <code>Zip4JArchiver</code> for password-protected archives. It does not compare the declared <code>uncompressedSize</code> with the content. For a directory entry it reads the content stream to its end, ignores the bytes, and writes a stored entry of size 0. It writes the <code>lastModified</code>, <code>lastAccess</code> and <code>creation</code> times of an entry when they are set. Make one with <code>ZipArchiver.apply</code>, or use <code>ZipArchiver.archive</code> for the default options.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val opening = "Emma Woodhouse, handsome, clever, and rich".getBytes("UTF-8")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val entries = ZStream(
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ArchiveEntry[Option, Any]("books", isDirectory = true) -&gt; ZStream.empty,
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ArchiveEntry[Option, Any]("books/emma.txt")             -&gt; ZStream.fromIterable(opening),
+</span><span line-number="9" class=""><span class="tooltip-container"></span>)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val zipBytes: ZStream[Any, Throwable, Byte] = entries.via(ZipArchiver().archive)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-zip/">ZIO Streams Compress: zip reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZipArchiver$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L41" target="_blank">Zip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L68" target="_blank">Zip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +154,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L46" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L73" target="_blank">Zip.scala</a>
               </dd>
              </dl>
             </div>

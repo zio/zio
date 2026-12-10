@@ -1,6 +1,8 @@
 # TArray
 
-> `TArray` is an array of mutable references that can participate in transactions in STM.
+> Array of mutable references for STM transactions: create, read, update, transform, fold and search elements atomically.
+
+`TArray` is an array of mutable references that can participate in transactions in STM.
 
 ## Create a TArray
 
@@ -101,7 +103,7 @@ val transformSTMTArray: UIO[TArray[Int]] = (for {
 } yield tArray).commit
 ```
 
-Folds the elements of a `TArray` using the specified associative binary operator:
+Folds the elements of a `TArray` from first to last into one value, starting from the specified zero and combining with the specified function:
 
 ```scala
 import zio._

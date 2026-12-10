@@ -14,17 +14,46 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to read Zstandard data, such as the content of a <code>.zst</code> file or the output of <a href="ZstdCompressor">ZstdCompressor</a>. Create one with <code>ZstdDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>ZstdDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+  <p>Input that does not start with a Zstandard frame fails the stream with <code>com.github.luben.zstd.ZstdIOException: Unknown frame descriptor</code>, and input that is cut short fails with <code>ZstdIOException: Truncated source</code>. Empty input gives empty output.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val title: String = "Programming in Scala, 5th edition"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// roundTrip succeeds with "Programming in Scala, 5th edition"
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val roundTrip: Task[String] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromIterable(title.getBytes("UTF-8"))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(ZstdCompressor.compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(ZstdDecompressor(chunkSize = 16 * 1024).decompress)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-zstd/">Zstd</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZstdDecompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L64" target="_blank">Zstd.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L125" target="_blank">Zstd.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +157,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L66" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L127" target="_blank">Zstd.scala</a>
               </dd>
              </dl>
             </div>

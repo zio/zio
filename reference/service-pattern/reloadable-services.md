@@ -215,7 +215,7 @@ Released counter bc66ba00-0b50-4e6e-9f60-c38b6e140a82
 
 Observing the behavior, we notice that the service undergoes reloading, causing the counter to reset and begin incrementing from zero once more.
 
-2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule.
+2. **`Reloadable.auto`** - By utilizing this constructor, we can provide a [Schedule](../schedule/index.md) alongside a layer of type `ZLayer[In, E, Out]`, resulting in a layer of reloadable service that will be automatically reloaded based on the specified schedule.
 
 Let's change the previous example to reload the `Counter` service automatically every 5 seconds. First, we create an auto-reloadable layer with `Reloadable.auto`:
 

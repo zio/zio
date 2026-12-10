@@ -1,6 +1,8 @@
 # TPromise
 
-> `TPromise` is a mutable reference that can be set exactly once and can participate in transactions in STM.
+> A mutable reference set exactly once inside STM transactions: complete it with succeed, fail or done, then poll or await its result.
+
+`TPromise` is a mutable reference that can be set exactly once and can participate in transactions in STM.
 
 ## Create a TPromise
 

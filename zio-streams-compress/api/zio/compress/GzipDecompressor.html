@@ -14,17 +14,51 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads the Gzip format, using <code>ZPipeline.gunzip</code> from ZIO Streams, which runs <code>java.util.zip.Inflater</code>. Use it to read Gzip data, such as the content of a <code>.gz</code> file or the output of <a href="GzipCompressor">GzipCompressor</a>. Create one with <code>GzipDecompressor(bufferSize)</code> to set the buffer size, or use <code>GzipDecompressor.decompress</code> for the default of 64 KiB. Input made of several Gzip members one after the other gives their contents in order.</p>
+  <p>Input that does not start with a Gzip header fails the stream with <code>zio.stream.compression.CompressionException: Invalid GZIP header</code>, and input that is cut short fails with <code>CompressionException: Stream closed before completion.</code> Empty input gives empty output.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// restored succeeds with "Effective Scala"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val restored: Task[String] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .fromIterable("Effective Scala".getBytes("UTF-8"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .via(GzipCompressor.compress)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .via(GzipDecompressor(bufferSize = 8192).decompress)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// notGzip fails with CompressionException: Invalid GZIP header
+</span><span line-number="15" class=""><span class="tooltip-container"></span>val notGzip: Task[Chunk[Byte]] =
+</span><span line-number="16" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="17" class=""><span class="tooltip-container"></span>   .fromIterable("Effective Scala".getBytes("UTF-8"))
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   .via(GzipDecompressor.decompress)
+</span><span line-number="19" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-gzip/">Gzip</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GzipDecompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L57" target="_blank">Gzip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L130" target="_blank">Gzip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +162,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L59" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L132" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Companion of <a href="ArchiveEntry">ArchiveEntry</a>, with the type classes that convert between an <code>ArchiveEntry</code> and the entry objects of archive libraries.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L35" target="_blank">ArchiveEntry.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L112" target="_blank">ArchiveEntry.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -120,13 +122,29 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from an entry object of an archive library. The unarchivers use it for every entry they emit. The zip, tar and zip4j modules provide instances in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; implement it only to support another archive library.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from an entry object of an archive library. The unarchivers use it for every entry they emit. The zip, tar and zip4j modules provide instances in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; implement it only to support another archive library.</p>
+             </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Size</dt>
+              <dd class="body-medium">
+               <p>whether the built entries have a known uncompressed size</p>
+              </dd>
+              <dt class="body-small">Underlying</dt>
+              <dd class="body-medium">
+               <p>the entry type of the archive library</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L45" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L148" target="_blank">ArchiveEntry.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -166,13 +184,25 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into an entry object of an archive library. <code>ArchiveEntry#underlying</code> and the archivers use it. The zip, tar and zip4j modules provide instances in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; implement it only to support another archive library.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into an entry object of an archive library. <code>ArchiveEntry#underlying</code> and the archivers use it. The zip, tar and zip4j modules provide instances in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; implement it only to support another archive library.</p>
+             </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Underlying</dt>
+              <dd class="body-medium">
+               <p>the entry type of the archive library</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L41" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L130" target="_blank">ArchiveEntry.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -235,7 +265,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -272,7 +302,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -309,13 +339,18 @@ node5 -> node1;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <code>ArchiveEntry</code> from an entry object of an archive library, with the implicit <code>ArchiveEntryFromUnderlying[Size, U]</code>, and keeps that object as the underlying entry. The result is typed <code>ArchiveEntry[Option, U]</code>, whatever <code>Size</code> the conversion has.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <code>ArchiveEntry</code> from an entry object of an archive library, with the implicit <code>ArchiveEntryFromUnderlying[Size, U]</code>, and keeps that object as the underlying entry. The result is typed <code>ArchiveEntry[Option, U]</code>, whatever <code>Size</code> the conversion has.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L36" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L118" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>

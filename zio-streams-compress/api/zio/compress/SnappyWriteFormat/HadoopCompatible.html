@@ -13,21 +13,22 @@
 <div class="cover">
  <div class="doc">
   <p>Write snappy in the format used by Hadoop and Spark.</p>
-  <p>Compression for use with Hadoop libraries: it does not emit a file header but write out the current block size as a preamble to each block.</p>
+  <p>Compression for use with Hadoop libraries: it does not emit a file header but writes out the current block size as a preamble to each block. <code>SnappyDecompressor</code> has no read format for it.</p>
+  <p>Throws a <code>java.lang.IllegalArgumentException</code> when <code>blockSize</code> is out of range, with the same message as <code>Basic</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">blockSize</dt>
    <dd class="body-medium">
-    <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
+    <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L59" target="_blank">SnappyWriteFormat.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L71" target="_blank">SnappyWriteFormat.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">

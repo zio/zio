@@ -14,17 +14,86 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Describes one entry of an archive: its name, whether it is a directory, its uncompressed size when known, its timestamps, and optionally the entry object of the archive library underneath (the underlying entry).</p>
+  <p>An <a href="Archiver">Archiver</a> takes pairs of an <code>ArchiveEntry</code> and the content stream of that entry, and an <a href="Unarchiver">Unarchiver</a> emits such pairs. The <code>Size</code> type parameter tells whether the uncompressed size is known. Archivers that need the size before the content, <code>TarArchiver</code> and <code>Zip4JArchiver</code>, accept only <code>ArchiveEntry[Some, _]</code>; build one with <code>withKnownUncompressedSize</code>. The <code>with*</code> methods return a copy with one field changed; set <code>lastAccess</code> and <code>creation</code> with <code>copy</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import java.time.Instant
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val report: ArchiveEntry[Option, Any] = ArchiveEntry[Option, Any]("reports/2024-q1.csv")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val sized: ArchiveEntry[Some, Any] = report.withKnownUncompressedSize(2048L)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// sized.uncompressedSize == Some(2048L)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val folder: ArchiveEntry[Option, Any] = ArchiveEntry[Option, Any]("reports").withIsDirectory(true)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val stamped: ArchiveEntry[Option, Any] =
+</span><span line-number="12" class=""><span class="tooltip-container"></span> report.withLastModified(Some(Instant.parse("2024-04-01T08:30:00Z")))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Type parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">Size</dt>
+   <dd class="body-medium">
+    <p><code>Some</code> when the uncompressed size is always present, <code>Option</code> when it may be missing, <code>None</code> when it is never present</p>
+   </dd>
+   <dt class="body-small">Underlying</dt>
+   <dd class="body-medium">
+    <p>the type of the underlying entry; <code>Any</code> for an entry built without one</p>
+   </dd>
+  </dl>
+  <h2 class="h500">Value parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">creation</dt>
+   <dd class="body-medium">
+    <p>the time the entry was created, when known</p>
+   </dd>
+   <dt class="body-small">isDirectory</dt>
+   <dd class="body-medium">
+    <p><code>true</code> for a directory entry</p>
+   </dd>
+   <dt class="body-small">lastAccess</dt>
+   <dd class="body-medium">
+    <p>the time the entry was last accessed, when known</p>
+   </dd>
+   <dt class="body-small">lastModified</dt>
+   <dd class="body-medium">
+    <p>the time the entry was last modified, when known</p>
+   </dd>
+   <dt class="body-small">name</dt>
+   <dd class="body-medium">
+    <p>the path of the entry inside the archive. The archivers of the zip, zip4j and tar modules add a trailing <code>/</code> to the name of a directory entry and remove it from the name of a file entry.</p>
+   </dd>
+   <dt class="body-small">uncompressedSize</dt>
+   <dd class="body-medium">
+    <p>the number of bytes of the entry's content, when known</p>
+   </dd>
+   <dt class="body-small">underlying</dt>
+   <dd class="body-medium">
+    <p>the entry object of the archive library, see <code>withUnderlying</code>; <code>()</code> when there is none</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ArchiveEntry$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L7" target="_blank">ArchiveEntry.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L54" target="_blank">ArchiveEntry.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -117,13 +186,19 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the underlying entry as a <code>U</code>, converted by the implicit <code>ArchiveEntryToUnderlying[U]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the underlying entry as a <code>U</code>, converted by the implicit <code>ArchiveEntryToUnderlying[U]</code>.</p>
+              <p>The zip, tar and zip4j modules provide these conversions in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; import the one for your format. When this entry has no underlying value, the conversions to <code>ZipEntry</code>, <code>TarArchiveEntry</code> and <code>ZipParameters</code> build one from the fields of this entry, and the conversion to <code>LocalFileHeader</code> returns an empty header. These conversions throw an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value has a type they do not support.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L31" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L105" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -145,13 +220,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry marked as a directory (<code>true</code>) or as a file (<code>false</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry marked as a directory (<code>true</code>) or as a file (<code>false</code>).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L24" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L80" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -173,13 +253,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry with the given uncompressed size, typed <code>ArchiveEntry[Some, Underlying]</code> as the archivers that need the size require.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry with the given uncompressed size, typed <code>ArchiveEntry[Some, Underlying]</code> as the archivers that need the size require.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L21" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L76" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -201,13 +286,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry with the given last-modified time.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry with the given last-modified time.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L26" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L83" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -229,13 +319,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry with the given name.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry with the given name.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L16" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L65" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -257,13 +352,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry with the given uncompressed size, typed with the size's type <code>S</code>. Pass <code>Option.empty[Long]</code> to turn an <code>ArchiveEntry[Some, _]</code> back into an <code>ArchiveEntry[Option, _]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry with the given uncompressed size, typed with the size's type <code>S</code>. Pass <code>Option.empty[Long]</code> to turn an <code>ArchiveEntry[Some, _]</code> back into an <code>ArchiveEntry[Option, _]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L18" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L70" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -285,13 +385,18 @@ node6 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a copy of this entry that carries <code>underlying</code> as its underlying entry: an entry object of the archive library, such as a <code>java.util.zip.ZipEntry</code> for <code>ZipArchiver</code> or a commons-compress <code>TarArchiveEntry</code> for <code>TarArchiver</code>. The archiver starts from a copy of that object, so it keeps the format-specific fields the object holds, except the compression method (and, for <code>Zip4JArchiver</code>, the encryption settings), which the archiver sets itself; it then applies the name, the size and those timestamps of this entry that the format records. <code>ZipArchiver</code> uses the object only when its name and directory flag match this entry, and <code>TarArchiver</code> only when its directory flag matches; otherwise they start from a fresh object. An underlying value of a type the archiver does not support makes the archive stream die with an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a copy of this entry that carries <code>underlying</code> as its underlying entry: an entry object of the archive library, such as a <code>java.util.zip.ZipEntry</code> for <code>ZipArchiver</code> or a commons-compress <code>TarArchiveEntry</code> for <code>TarArchiver</code>. The archiver starts from a copy of that object, so it keeps the format-specific fields the object holds, except the compression method (and, for <code>Zip4JArchiver</code>, the encryption settings), which the archiver sets itself; it then applies the name, the size and those timestamps of this entry that the format records. <code>ZipArchiver</code> uses the object only when its name and directory flag match this entry, and <code>TarArchiver</code> only when its directory flag matches; otherwise they start from a fresh object. An underlying value of a type the archiver does not support makes the archive stream die with an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L29" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L95" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -370,4 +475,4 @@ node6 -> node2;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Type parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Concrete-methods">Concrete methods</a></li><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

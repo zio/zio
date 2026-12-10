@@ -8,6 +8,8 @@ ZIO has some facilities for doing this. `ZIO#provideEnvironment` is the core ope
 
 Notice that the act of `provide`ing an effect with its environment, eliminates the environment dependency in the resulting effect type, represented by type `Any` of the resulting environment.
 
+Pick the method by what you already have: layers for every service, some layers, one layer, or a ready environment.
+
 ## Using `ZIO#provideEnvironment` Method
 
 The `ZIO#provideEnvironment` takes an instance of `ZEnvironment[R]` and provides it to the `ZIO` effect which eliminates its dependency on `R`:
@@ -53,6 +55,8 @@ Most of the time, we don't use `ZIO#provideEnvironment` directly to provide our 
 ## Using `ZIO#provide` Method
 
 Unlike `ZIO#provideEnvironment`, which takes a `ZEnvironment[R]`, `ZIO#provide` takes the layers the effect needs, in any order, wires them into one layer at compile time, and returns an effect that needs nothing.
+
+The diagram shows the effect before and after `provide`: the body stays the same, and only the requirement changes.
 
 Assume we have written this piece of program that requires `Foo` and `Bar` services:
 

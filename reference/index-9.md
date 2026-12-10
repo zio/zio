@@ -1,14 +1,12 @@
 # Introduction to ZIO Fibers
 
-> Virtual threads enabling lightweight concurrent execution on the JVM with typed error and success values.
+> ZIO fibers: lightweight threads of execution managed by the ZIO runtime, with typed errors and results, safe interruption and structured concurrency.
 
-A Fiber can be thought of as a virtual thread. A Fiber is the analog of a Java thread (`java.lang.Thread`), but it performs much better. Fibers are implemented in such a fashion that a single JVM thread will execute many fibers. We can think of fibers as unbounded JVM threads.
+A fiber is a lightweight thread of execution that the ZIO runtime manages. It plays the role of a Java thread (`java.lang.Thread`), but costs far less: one JVM thread runs many fibers, so we can think of fibers as threads with no practical limit on their number.
 
-> **Warning** if you are not an experienced ZIO programmer:
->
-> You should avoid using fibers manually. ZIO gives you [many concurrent primitives](../../overview/basic-concurrency.md) like `raceWith`, `zipPar`, `foreachPar`, and so forth, which utilize fibers under the hood without any manual effort required.
->
-> Fibers, just like threads, are low-level constructs. It's not generally recommended to deal with them in your code directly. It is very easy to make lots of mistakes or to introduce performance problems by manually using them.
+:::caution
+If you are not an experienced ZIO programmer, avoid using fibers directly. ZIO gives you [many concurrent operators](../../overview/basic-concurrency.md), such as `ZIO#zipPar`, `ZIO.foreachPar` and `ZIO#raceWith`, that use fibers under the hood without any manual effort. Fibers, like threads, are low-level constructs, and it is easy to make mistakes or cause performance problems with them.
+:::
 
 ## Where to Read What
 
@@ -20,6 +18,7 @@ This page introduces fibers and why ZIO uses them. The other pages of the Fibers
 | Waiting for or interrupting all the children of an effect                           | [Managing Child Fibers](forking.md#managing-child-fibers)                                                                                                                                          |
 | Changing which fiber supervises the fibers an effect forks                          | [Supervising Child Fibers](forking.md#supervising-child-fibers)                                                                                                                                    |
 | Joining and awaiting fibers, and what a failed fiber's result holds                 | [Joining, Awaiting and Results](joining.md)                                                                                                                                                        |
+| Combining fibers with `Fiber#zip` and `Fiber#orElse`                                | [Composing Fibers](joining.md#composing-fibers)                                                                                                                                                    |
 | How interruption works, and when a fiber is interrupted                             | [Interruption Model](interruption/index.md)                                                                                                                                                        |
 | Interrupting a fiber, and finding out who interrupted it                            | [Interrupting Fibers](interruption/triggering-interruption.md)                                                                                                                                     |
 | Uninterruptible regions and `ZIO.uninterruptibleMask`                               | [Interruptible Regions](interruption/interruptible-regions.md)                                                                                                                                     |
@@ -28,7 +27,8 @@ This page introduces fibers and why ZIO uses them. The other pages of the Fibers
 | Interruption behaviour that surprises people                                        | [Common Pitfalls](interruption/common-pitfalls.md)                                                                                                                                                 |
 | Values local to a fiber, copied on fork and merged on join                          | [Fiber-local State](fiber-local-state/index.md): [FiberRef](fiber-local-state/fiberref.md), [ZState](fiber-local-state/zstate.md) and [ThreadLocalBridge](fiber-local-state/threadlocal-bridge.md) |
 | How fibers use threads, `ZIO.yieldNow`, and where to run blocking or CPU-heavy work | [Fibers and Threads](fibers-and-threads.md)                                                                                                                                                        |
-| Runtime and synthetic fibers, fiber ids, status and dumps                           | [Observing Fibers](observing.md)                                                                                                                                                                   |
+| How fibers compare with Java virtual threads, and running fibers on them            | [Fibers and Virtual Threads](fibers-and-threads.md#fibers-and-virtual-threads)                                                                                                                     |
+| Runtime and synthetic fibers, fiber ids, status, descriptors and dumps              | [Observing Fibers](observing.md)                                                                                                                                                                   |
 | Observing fibers as they start and end                                              | [Supervisor](supervisor.md)                                                                                                                                                                        |
 | A first tour of fibers, parallel operators, racing and timeouts                     | [Basic Concurrency](../../overview/basic-concurrency.md)                                                                                                                                           |
 | Forking a fiber into a `Scope`                                                      | [Scope](../resource/scope.md)                                                                                                                                                                      |
@@ -40,58 +40,53 @@ This page introduces fibers and why ZIO uses them. The other pages of the Fibers
 
 ## Why Fibers?
 
-There are some limitations with JVM threads:
+Platform threads, the threads the JVM has always had, have limits:
 
-1. **Threads are scarce** — Threads on the JVM map to the operating system level threads which imposes an upper bound on the number of threads that we can have inside our application.
-2. **Expensive on creation** — The creation of threads is expensive in terms of time and memory complexity.
-3. **Much Overhead on Context Switching** — Switching between the execution of one thread to another thread is not cheap, it takes a lot of time.
-4. **Lack of Composability** — Threads are not typed. They don't have a meaningful return type. In Java, when we create a thread, we have to provide a `run` function that returns void. So threads cannot finish with any specific value. Due to this limitation, we cannot compose threads. Also, a thread has no type parameter for error. It is expected to throw any exception of type `Throwable` to signal errors.
+1. **Threads are scarce.** Each platform thread is an operating system thread, which caps how many threads an application can have.
+2. **Threads are expensive to create.** Creating a thread takes time and memory.
+3. **Switching between threads is slow.** Moving a CPU core from one thread to another has a significant cost.
+4. **Threads do not compose.** A `java.lang.Thread` runs a `Runnable`, whose `run` method returns `void` and declares no error type: a thread cannot end with a typed value or a typed error, so threads cannot be combined like values.
 
-In the following sections, we are going to discuss the key features of fibers, and how fibers overcome the drawbacks of Java threads.
+The following sections describe the features of fibers and how they overcome these limits.
 
 ### Unbounded Size
 
-So whereas the mapping from JVM threads to operating system threads is one-to-one, **the mapping of fibers to threads is many-to-one**. Each JVM thread will end up executing anywhere from hundreds to thousands or even tens of thousands of fibers concurrently, by hopping back and forth between them as necessary. This gives us virtual threads that have the benefits of threads, but the scalability way beyond threads. In other words, fibers offer us massive concurrent **lightweight green threading** on the JVM.
+Platform threads map one-to-one to operating system threads, while **fibers map many-to-one to threads**. Each thread runs hundreds, thousands or even tens of thousands of fibers, switching between them as they wait. This gives us the benefits of threads at a far larger scale.
 
-As a rough rule of thumb, we can have an application with a thousand real threads. No problem, modern servers can support applications with a thousand threads. However, we cannot have an application with a hundred thousand threads, that application will die. That just won't make any progress. The JVM nor our operating system can physically support a hundred thousand threads. However, it is no problem to have a Scala application with a hundred thousand fibers. Such an application can still perform in a very high-performance fashion, and the miracle that enables that to happen is fiber.
+As a rule of thumb, an application can run a thousand platform threads, but not a hundred thousand: neither the JVM nor the operating system can support that many. A Scala application with a hundred thousand fibers, on the other hand, still performs well.
 
 ### Lightweight
 
-**JVM threads are expensive to create in terms of time and memory complexity.** Also it takes a lot of time to switch between one thread of execution to another. In contrast to that, fibers are virtual, and as they use **green threading**, they are considered to be **lightweight cooperative threads**. This means that fibers always _yield_ their executions to each other without the overhead of preemptive scheduling.
+Platform threads are expensive to create and to switch between. Fibers live inside the JVM: creating one allocates a small object, and the runtime switches between fibers without involving the operating system. Fibers are **cooperative**: instead of being preempted by the operating system, a fiber yields its thread at points the runtime chooses, as [Fibers and Threads](fibers-and-threads.md) explains.
 
 ### Asynchronous
 
-Fibers are asynchronous, while threads are always synchronous. That is why fibers scale better than threads.
+A fiber that waits, for example in `ZIO.sleep` or `Queue#take`, is suspended and holds no thread, while a platform thread that waits in a blocking call stays parked and can do nothing else. That is why fibers scale better than threads; [Types of Workloads](fibers-and-threads.md#types-of-workloads) covers what happens when a fiber does call blocking code.
 
 ### Typed and Composable
 
-**Fibers have typed error and success values**. A fiber has two type parameters, `E` and `A`:
+**Fibers have typed error and success values**. A `Fiber[E, A]` has two type parameters:
 
-- The `E` corresponds to the error channel. It indicates the error type with which the fiber can fail.
+- The `E` is the error type with which the fiber can fail.
+- The `A` is the type of the value with which the fiber can succeed.
 
-- The `A` corresponds to the success value of the computation. That is the type with which the fiber can succeed.
-
-The fact that fibers are typed allows us to write more type-safe programs. Also, it increases the compositional properties of our programs because we can wait on a fiber to finish and then expect to receive a value of type `A`.
+Because fibers are typed, we can wait for a fiber to finish and receive a value of type `A`, and we can combine fibers into new ones, which makes programs both more type-safe and more compositional.
 
 ### Interrupt Safe
 
-Threads in Java can be terminated via the stop method, but this is not a safe operation. The stop operation has been [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). So this is not a safe way to force kill a thread. Instead, we should try to request an interruption of the thread, but in this case, **the thread may not respond to our request, and it may just go forever**.
+Java once let one thread kill another with `Thread#stop`, but that was unsafe, and the method was [deprecated](https://docs.oracle.com/javase/1.5.0/docs/guide/misc/threadPrimitiveDeprecation.html). Today we can only ask a thread to stop with `Thread#interrupt`, and **the thread may ignore the request and run forever**.
 
-**Fiber has a safe version of this functionality that works very well**. Just like we can interrupt a thread, we can [interrupt a fiber](interruption/index.md) too, but interruption of fibers is much more reliable.
+**Fibers can be interrupted safely and reliably.** An [interrupted fiber](interruption/index.md) stops as soon as it leaves any region marked uninterruptible, and it runs its finalizers on the way out.
 
 ### Structured Concurrency
 
-With fibers, we can have hundreds of thousands and even millions of fibers that are started and working together. So we can reach a very massive concurrency with fibers. Now how can we manage all these fibers? Some of them are top-level fibers and some others are forked and become children of their parents. How can we manage their scopes, how to keep track of all fibers, and prevent them to leak? What happens to the execution of a child fiber if its parent execution is interrupted? The child fibers should be scoped to their parent fibers. We need a way to manage these scopes automatically. This is where structured concurrency shines.
+An application can run hundreds of thousands or even millions of fibers. Some are top-level fibers, and others are forked from them and become their children. To keep track of them all, and to keep them from leaking, the lifetime of a child fiber should follow the lifetime of its parent. This is what structured concurrency provides.
 
-> _**Important**:_
->
-> It's worth mentioning that in the ZIO model, all code runs on fibers. There is no such thing as code that is executed outside of fibers. When we create a main function in ZIO that returns an effect, then even if we don't explicitly fork a fiber, the effect will be executed on what is called the main fiber. It's a top-level fiber.
->
->It's just like if we have a main function in Java then that main function will execute on the main thread. There is no code in Java that does not execute on a thread. All code executes on a thread even if you didn't create a thread.
+:::note
+In ZIO, all code runs on fibers. When the `run` method of a ZIO application returns an effect, that effect runs on the main fiber, a top-level fiber, even if we never fork a fiber ourselves. In the same way, the `main` method of a Java program runs on the main thread.
+:::
 
-ZIO provides structured concurrency. The way ZIO's structured concurrency works is that **the child fibers are scoped to their parent fibers** which means that **when the parent effect finishes execution, then all childs' effects will be automatically interrupted**. So when we fork, and we get back a fiber, the fiber's lifetime is bound to the parent fiber that forked it. It is almost impossible to leak fibers because child fibers are guaranteed to complete before their parents.
-
-The structured concurrency gives us a way to reason about fiber lifespans. We can statically reason about the lifetimes of children fibers just by looking at our code. We don't need to insert complicated logic to keep track of all the child fibers and manually shut them down.
+In ZIO, **a child fiber is scoped to its parent**: when the parent finishes, whether it succeeds, fails or is interrupted, it interrupts every child forked with `ZIO#fork` that is still running, and it waits for them to finish before it ends. Such a child cannot leak, and we can tell how long it lives just by reading the code that forks it, without code of our own to track and stop child fibers.
 
 [Forking and Fiber Lifetimes](forking.md#lifetime-of-child-fibers) explains each way of forking a child fiber, and how the child's lifetime follows from it.
 

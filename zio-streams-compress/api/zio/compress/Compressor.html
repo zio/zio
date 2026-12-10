@@ -14,17 +14,39 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Compresses a byte stream. The pipeline from <code>compress</code> takes raw bytes and emits compressed bytes.</p>
+  <p>The gzip, zstd, bzip2, brotli4j, lz4 and snappy modules each provide a <code>Compressor</code>, and an <a href="ArchiveSingleFileCompressor">ArchiveSingleFileCompressor</a> turns an <a href="Archiver">Archiver</a> into one. Write code against <code>Compressor</code> to accept any of them, and pass <code>Compressor.empty</code> when the caller wants no compression.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def compressText(compressor: Compressor, text: String): ZStream[Any, Throwable, Byte] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZStream.fromIterable(text.getBytes("UTF-8")).via(compressor.compress)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val uncompressed: ZStream[Any, Throwable, Byte] = compressText(Compressor.empty, "Moby-Dick; or, The Whale")
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Compressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Compressor.scala#L6" target="_blank">Compressor.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Compressor.scala#L25" target="_blank">Compressor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -157,7 +179,7 @@ node11 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Compressor.scala#L9" target="_blank">Compressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Compressor.scala#L28" target="_blank">Compressor.scala</a>
               </dd>
              </dl>
             </div>

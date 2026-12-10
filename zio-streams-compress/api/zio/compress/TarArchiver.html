@@ -14,17 +14,43 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <a href="Archiver">Archiver</a> that writes Tar archives with Apache Commons Compress (<code>TarArchiveOutputStream</code>).</p>
+  <p>A Tar archive bundles files without compressing them; pipe the archive through a <a href="Compressor">Compressor</a>, such as <code>GzipCompressor</code>, for a compressed tarball. Every entry needs its uncompressed size, so the input is <code>ArchiveEntry[Some, _]</code>. When the content is longer than the declared size, the stream fails with a <code>java.io.IOException</code> from Commons Compress; when it is shorter, the stream dies with a <code>java.lang.IllegalStateException</code>. Give a directory entry size 0 and an empty content stream; its name gets a trailing <code>/</code>. Of the timestamps, only <code>lastModified</code> comes back when <code>TarUnarchiver</code> reads the archive; <code>lastAccess</code> and <code>creation</code> come back as <code>None</code>. To write Tar-specific fields, such as the Unix permissions, attach a commons-compress <code>TarArchiveEntry</code> with <code>ArchiveEntry#withUnderlying</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val chapter = "It is a truth universally acknowledged".getBytes("UTF-8")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val tarBytes: ZStream[Any, Throwable, Byte] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream(
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   ArchiveEntry[Option, Any]("novels", isDirectory = true).withKnownUncompressedSize(0L) -&gt; ZStream.empty,
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   ArchiveEntry[Option, Any]("novels/pride.txt").withKnownUncompressedSize(chapter.length.toLong) -&gt;
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     ZStream.fromIterable(chapter),
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ).via(TarArchiver().archive)
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-tar/">ZIO Streams Compress: tar reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TarArchiver$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L29" target="_blank">Tar.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L58" target="_blank">Tar.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +154,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L31" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L60" target="_blank">Tar.scala</a>
               </dd>
              </dl>
             </div>

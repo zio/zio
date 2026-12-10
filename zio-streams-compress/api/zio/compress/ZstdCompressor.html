@@ -14,17 +14,43 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Compressor">Compressor</a> that writes the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to produce Zstandard data, such as the content of a <code>.zst</code> file. Create one with <code>ZstdCompressor(...)</code> to choose the compression level, the number of worker threads or a dictionary, or use <code>ZstdCompressor.compress</code> for the defaults. Read the result back with <a href="ZstdDecompressor">ZstdDecompressor</a>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val chapters: Chunk[Byte] = Chunk.fromArray(("Chapter 1: Pattern matching in Scala\n" * 200).getBytes("UTF-8"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// compressedSize succeeds with 55 (bytes, from 7400 input bytes)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val compressedSize: Task[Long] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromChunk(chapters)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(ZstdCompressor(level = ZstdCompressionLevel(19), workers = Some(2)).compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .runCount
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-zstd/">Zstd</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="ZstdCompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L34" target="_blank">Zstd.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L61" target="_blank">Zstd.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +154,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L40" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L67" target="_blank">Zstd.scala</a>
               </dd>
              </dl>
             </div>

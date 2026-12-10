@@ -14,17 +14,41 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Compressor">Compressor</a> that writes the Bzip2 format, using Apache Commons Compress (<code>org.apache.commons:commons-compress</code>). Use it to produce Bzip2 data, such as the content of a <code>.bz2</code> file. Create one with <code>Bzip2Compressor(blockSize)</code> to choose the block size, or use <code>Bzip2Compressor.compress</code> for the default of 900KB. Read the result back with <a href="Bzip2Decompressor">Bzip2Decompressor</a>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// compressed succeeds with 94 bytes that start with "BZh1": the Bzip2 magic bytes and block size 1 (100KB)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val compressed: Task[Chunk[Byte]] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .fromIterable(("Scala Cookbook, recipe 4.2\n" * 30).getBytes("UTF-8"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .via(Bzip2Compressor(blockSize = Some(Bzip2BlockSize.BlockSize100KB)).compress)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-bzip2/">Bzip2</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Bzip2Compressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L26" target="_blank">Bzip2.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L51" target="_blank">Bzip2.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +152,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L28" target="_blank">Bzip2.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L53" target="_blank">Bzip2.scala</a>
               </dd>
              </dl>
             </div>

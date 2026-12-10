@@ -66,7 +66,7 @@ There are many other variants of the `STM.retry` combinator like `STM.check` so 
 
 STM transactions compose sequentially so that both STM effects are executed. However, STM transactions can also compose transactions as alternatives so that only one STM effect is executed by making use of `orTry` on STM effects. 
 
-Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sA` is abandoned with no effect and then `sB` runs. Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
+Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sB` runs; a failure of `sA` is not caught, and any writes `sA` made before it retried are not discarded (use `orElse` to discard them first). Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
 
 Using `orTry` is an elegant technique that can be used to determine whether or not an STM transaction needs to block. For example, we can take `transferMoneyNoMatterWhat` and turn it into an STM transaction that will fail immediately if the sender does not have enough of money instead of retrying by doing:
 
@@ -142,7 +142,7 @@ run((for {
 // res2: Either[Nothing, Int] = Right(value = 1)
 ```
 
-To wait for a condition instead of skipping the work, `ZSTM#retryUntil` and `ZSTM#retryWhile` retry the transaction until its result passes a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
+To wait for a condition instead of skipping the work, `ZSTM#retryUntil` retries the transaction until its result satisfies a predicate, `ZSTM#retryWhile` retries it while its result satisfies a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
 
 ### Repeating and Folding
 

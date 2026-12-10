@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads the Brotli format, using the official Brotli decoder for Java (<code>org.brotli:dec</code>), which is written in Java and loads no native library. It only decompresses: to compress Brotli, use <code>Brotli4JCompressor</code> from the <code>zio-streams-compress-brotli4j</code> module. Input that is not Brotli, input that is cut short, and empty input fail the stream with <code>java.io.IOException: Brotli stream decoding failed</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L29" target="_blank">Brotli.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L39" target="_blank">Brotli.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +130,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L31" target="_blank">Brotli.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L41" target="_blank">Brotli.scala</a>
               </dd>
              </dl>
             </div>

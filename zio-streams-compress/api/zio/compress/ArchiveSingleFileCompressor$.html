@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="ArchiveSingleFileCompressor">ArchiveSingleFileCompressor</a>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L17" target="_blank">ArchiveSingleFile.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L24" target="_blank">ArchiveSingleFile.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,13 +110,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes a compressor that writes its input as the content of <code>entry</code>, with <code>archiver</code>. Use it to set more than the name and size, for example the last-modified time.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes a compressor that writes its input as the content of <code>entry</code>, with <code>archiver</code>. Use it to set more than the name and size, for example the last-modified time.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L18" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L29" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
              </dl>
             </div>
@@ -136,13 +143,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes a compressor that writes its input as a file named <code>name</code>, for an archiver that does not need the uncompressed size, such as <code>ZipArchiver</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes a compressor that writes its input as a file named <code>name</code>, for an archiver that does not need the uncompressed size, such as <code>ZipArchiver</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L24" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L38" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
              </dl>
             </div>
@@ -164,13 +176,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes a compressor that writes its input as a file named <code>name</code> of <code>size</code> bytes, for an archiver that needs the uncompressed size, such as <code>TarArchiver</code> or <code>Zip4JArchiver</code>. <code>size</code> must be the exact number of bytes of the input.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes a compressor that writes its input as a file named <code>name</code> of <code>size</code> bytes, for an archiver that needs the uncompressed size, such as <code>TarArchiver</code> or <code>Zip4JArchiver</code>. <code>size</code> must be the exact number of bytes of the input.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L27" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L45" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
              </dl>
             </div>

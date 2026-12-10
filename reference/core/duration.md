@@ -2,7 +2,7 @@
 
 > Duration is ZIO's name for java.time.Duration, with syntax on numbers, saturating arithmetic, rendering, and conversions to and from Scala and Java durations.
 
-Every ZIO operator that waits, delays or times out takes a `Duration`: `ZIO.sleep`, `ZIO#timeout`, `ZIO#delay`, the [`Schedule`](../schedule.md) constructors and the [`Clock`](../services/clock.md) service. `Duration` is a type alias for `java.time.Duration`, so every Java duration is a ZIO duration and no conversion is needed between the two. ZIO adds syntax to build durations from numbers, arithmetic that cannot overflow, comparison operators, and a short text rendering.
+Every ZIO operator that waits, delays or times out takes a `Duration`: `ZIO.sleep`, `ZIO#timeout`, `ZIO#delay`, the [`Schedule`](../schedule/index.md) constructors and the [`Clock`](../services/clock.md) service. `Duration` is a type alias for `java.time.Duration`, so every Java duration is a ZIO duration and no conversion is needed between the two. ZIO adds syntax to build durations from numbers, arithmetic that cannot overflow, comparison operators, and a short text rendering.
 
 ## Creating Durations
 
@@ -122,4 +122,4 @@ Duration.fromScala(ScalaDuration.Inf)
 ## See Also
 
 - [Clock](../services/clock.md) — The service that sleeps for a `Duration` and reads the current time.
-- [Schedule](../schedule.md) — Recurrence policies whose delays are durations.
+- [Schedule](../schedule/index.md) — Recurrence policies whose delays are durations.

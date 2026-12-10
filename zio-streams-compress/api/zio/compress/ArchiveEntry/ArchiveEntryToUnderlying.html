@@ -11,13 +11,22 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Converts an <a href="../ArchiveEntry">ArchiveEntry</a> into an entry object of an archive library. <code>ArchiveEntry#underlying</code> and the archivers use it. The zip, tar and zip4j modules provide instances in the objects <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code>; implement it only to support another archive library.</p>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Type parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">Underlying</dt>
+   <dd class="body-medium">
+    <p>the entry type of the archive library</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L41" target="_blank">ArchiveEntry.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L130" target="_blank">ArchiveEntry.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -98,13 +107,18 @@ node4 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns the <code>Underlying</code> object for <code>entry</code>. <code>underlying</code> is the value that <code>entry</code> carries, <code>()</code> when it carries none. The instances in <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code> throw an <a href="../IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when <code>underlying</code> has a type they do not support.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns the <code>Underlying</code> object for <code>entry</code>. <code>underlying</code> is the value that <code>entry</code> carries, <code>()</code> when it carries none. The instances in <code>Zip</code>, <code>Tar</code> and <code>Zip4J</code> throw an <a href="../IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when <code>underlying</code> has a type they do not support.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L42" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L136" target="_blank">ArchiveEntry.scala</a>
               </dd>
              </dl>
             </div>
@@ -119,4 +133,4 @@ node4 -> node2;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Abstract-methods">Abstract methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Type parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Abstract-methods">Abstract methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

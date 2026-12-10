@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads Snappy with the snappy-java library, in the <a href="SnappyReadFormat">SnappyReadFormat</a> it was made with: framed (the default) or basic. Read data with the format it was written with; data in the other format makes the stream die with a <code>java.io.IOException</code>, for example <code>invalid stream header</code> for basic data read as framed. There is no read format for the Hadoop-compatible write format. Make one with <code>SnappyDecompressor.apply</code>, or use <code>SnappyDecompressor.decompress</code> for the framed format.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L69" target="_blank">Snappy.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L81" target="_blank">Snappy.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +130,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L71" target="_blank">Snappy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L83" target="_blank">Snappy.scala</a>
               </dd>
              </dl>
             </div>

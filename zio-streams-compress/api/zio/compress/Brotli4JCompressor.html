@@ -14,17 +14,46 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Compressor">Compressor</a> that writes the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to produce Brotli data, for example <code>.br</code> files or HTTP content with <code>Content-Encoding: br</code>. Create one with <code>Brotli4JCompressor(...)</code> to choose the quality, the window size and the mode, or use <code>Brotli4JCompressor.compress</code> for the library defaults (quality 11, window 22, generic mode). Read the result back with <a href="Brotli4JDecompressor">Brotli4JDecompressor</a>.</p>
+  <p>The native library must load on the platform that runs the pipeline. When it cannot be loaded, the stream neither fails nor ends.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val page: String = "" + ("
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>Scala books on sale" * 40) + ""
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// compressedSize succeeds with 58 (bytes, from 1066 input bytes)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val compressedSize: Task[Long] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .fromIterable(page.getBytes("UTF-8"))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .via(Brotli4JCompressor(quality = Some(BrotliQuality.Quality5), lgwin = BrotliLogWindow(18), mode = Some(BrotliMode.Text)).compress)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .runCount
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-brotli4j/">Brotli4J</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Brotli4JCompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L33" target="_blank">Brotli4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L65" target="_blank">Brotli4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +157,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L39" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L71" target="_blank">Brotli4J.scala</a>
               </dd>
              </dl>
             </div>

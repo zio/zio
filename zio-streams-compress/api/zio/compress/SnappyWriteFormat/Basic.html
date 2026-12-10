@@ -12,21 +12,22 @@
 </div>
 <div class="cover">
  <div class="doc">
-  <p>Write snappy in the basic (unframed) format.</p>
+  <p>Write snappy in the basic (unframed) format: the stream format of snappy-java's <code>SnappyOutputStream</code>, which starts with a snappy-java header and is not the Snappy framing format. Read it with <code>SnappyReadFormat.Basic</code>.</p>
+  <p>Throws a <code>java.lang.IllegalArgumentException</code> when <code>blockSize</code> is out of range, for example <code>requirement failed: blockSize must be in [1024 and 536870912], got 100</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">blockSize</dt>
    <dd class="body-medium">
-    <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
+    <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L43" target="_blank">SnappyWriteFormat.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L53" target="_blank">SnappyWriteFormat.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">

@@ -14,17 +14,46 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to read Brotli data, such as <code>.br</code> files or the output of <a href="Brotli4JCompressor">Brotli4JCompressor</a>. Create one with <code>Brotli4JDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>Brotli4JDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+  <p>Input that is not Brotli fails the stream with <code>java.io.IOException: corrupted input</code>, and input that is cut short or empty fails with <code>java.io.IOException: unexpected end of input</code>. When the native library cannot be loaded, the stream dies with a <code>java.lang.UnsatisfiedLinkError</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val isbn: String = "ISBN 978-0-9815316-1-8"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// roundTrip succeeds with "ISBN 978-0-9815316-1-8"
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val roundTrip: Task[String] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromIterable(isbn.getBytes("UTF-8"))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(Brotli4JCompressor.compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(Brotli4JDecompressor(chunkSize = 8192).decompress)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-brotli4j/">Brotli4J</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Brotli4JDecompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L71" target="_blank">Brotli4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L137" target="_blank">Brotli4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +157,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L73" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L139" target="_blank">Brotli4J.scala</a>
               </dd>
              </dl>
             </div>

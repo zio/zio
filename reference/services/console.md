@@ -2,7 +2,7 @@
 
 > Service providing simple I/O operations for reading/writing strings from/to standard input, output, and error console.
 
-The Console service contains simple I/O operations for reading/writing strings from/to the standard input, output, and error console. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `Console` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `Console` for part of a program, for example to capture its output, install it with `ZIO.withConsole`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows.
+The Console service contains simple I/O operations for reading/writing strings from/to the standard input, output, and error console. It follows the shared [service pattern](./index.md) common to all of ZIO's built-in services: a `Console` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `Console` for part of a program, for example to capture its output, install it with `ZIO.withConsole`, as [Replacing a Built-in Service](index.md#replacing-a-built-in-service) shows.
 
 | Function         | Input Type          | Output Type                     |
 |------------------|----------------------|---------------------------------|
@@ -65,7 +65,7 @@ val nextLineOrDefault: ZIO[Any, java.io.IOException, String] =
 
 ## Synchronous Access (`unsafe`)
 
-`Console` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `ConsoleLive`'s `unsafe` implementation calls `scala.io.StdIn.readLine()` directly for input (throwing `EOFException` on a `null` result) and writes through `scala.Console`, without running an effect:
+`Console` also exposes a synchronous `UnsafeAPI`, following the pattern described in [shared design](./index.md#synchronous-access-the-unsafeapi). `ConsoleLive`'s `unsafe` implementation calls `scala.io.StdIn.readLine()` directly for input (throwing `EOFException` on a `null` result) and writes through `scala.Console`, without running an effect:
 
 ```scala
 import zio._

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates <a href="ZstdCompressor">ZstdCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L10" target="_blank">Zstd.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L12" target="_blank">Zstd.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,22 +121,22 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">customDictionary</dt>
               <dd class="body-medium">
-               <p>a custom dictionary, or <code>None</code> for no custom dictionary</p>
+               <p>a custom dictionary, or <code>None</code> for no custom dictionary. <a href="ZstdDecompressor">ZstdDecompressor</a> has no dictionary option.</p>
               </dd>
               <dt class="body-small">level</dt>
               <dd class="body-medium">
-               <p>The compression level to use. Defaults to level 3.</p>
+               <p>The compression level to use, or <code>None</code> for the zstd-jni default, which is level 3. Defaults to <code>None</code>.</p>
               </dd>
               <dt class="body-small">workers</dt>
               <dd class="body-medium">
-               <p>The number of worker threads to use for parallel compression. Set to 0 to detect the number of CPU cores and use that number of worker threads. The actual number of worker threads is capped. Valid values: 0 and higher. Defaults to 1.</p>
+               <p>The number of worker threads that compress in parallel, or <code>None</code> for no worker threads. <code>Some(0)</code> also starts no worker threads, and a negative value gives the same output as <code>Some(0)</code>. The native library caps the number of worker threads. Defaults to <code>None</code>.</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L23" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L25" target="_blank">Zstd.scala</a>
               </dd>
              </dl>
             </div>
@@ -157,17 +159,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>See <a href="ZstdCompressor$#apply-fffff1d5">apply</a> and <a href="Compressor#compress-b4f">Compressor.compress</a>.</p>
+             <p>Returns the compression pipeline of a <a href="ZstdCompressor">ZstdCompressor</a> with the default options, the same as <code>ZstdCompressor().compress</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>See <a href="ZstdCompressor$#apply-fffff1d5">apply</a> and <a href="Compressor#compress-b4f">Compressor.compress</a>.</p>
+              <p>Returns the compression pipeline of a <a href="ZstdCompressor">ZstdCompressor</a> with the default options, the same as <code>ZstdCompressor().compress</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L31" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L35" target="_blank">Zstd.scala</a>
               </dd>
              </dl>
             </div>

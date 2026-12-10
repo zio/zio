@@ -112,7 +112,7 @@ val retryOrElseOpenFile: ZIO[Any, IOException, Array[Byte]] =
       .retryOrElse(Schedule.recurs(5), (_: IOException, _: Long) => ZIO.succeed(DefaultData))
 ```
 
-For more information on how to build schedules, see the documentation on [Schedule](../reference/schedule.md).
+For more information on how to build schedules, see the documentation on [Schedule](../reference/schedule/index.md).
 
 ## Failures and Defects
 

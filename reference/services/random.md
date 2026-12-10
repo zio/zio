@@ -2,7 +2,7 @@
 
 > Provides utilities to generate pseudo-random numbers with various generators including nextInt, nextBoolean, nextDouble, and Gaussian sampling.
 
-Random service provides utilities to generate random numbers. It's a functional wrapper of `scala.util.Random`. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `Random` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. Every method returns `UIO[A]`, so there is no typed error. Invalid arguments end the fiber with a defect instead: a `*Between` method whose minimum is not below its maximum, a `nextIntBounded` or `nextLongBounded` bound that is zero or negative, or a negative `nextBytes` length.
+Random service provides utilities to generate random numbers. It's a functional wrapper of `scala.util.Random`. It follows the shared [service pattern](./index.md) common to all of ZIO's built-in services: a `Random` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. Every method returns `UIO[A]`, so there is no typed error. Invalid arguments end the fiber with a defect instead: a `*Between` method whose minimum is not below its maximum, a `nextIntBounded` or `nextLongBounded` bound that is zero or negative, or a negative `nextBytes` length.
 
 | Function            | Input Type                                     | Output Type            |
 |---------------------|-------------------------------------------------|-------------------------|
@@ -75,7 +75,7 @@ import zio._
 val customRandom: Random = Random.RandomScala(new scala.util.Random(42L))
 ```
 
-Creating a `RandomScala` does not change `Random.nextInt` and the other accessors; install it with `ZIO.withRandom`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows. To draw 32 bytes from a `SecureRandom` for one effect:
+Creating a `RandomScala` does not change `Random.nextInt` and the other accessors; install it with `ZIO.withRandom`, as [Replacing a Built-in Service](index.md#replacing-a-built-in-service) shows. To draw 32 bytes from a `SecureRandom` for one effect:
 
 ```scala
 import zio._
@@ -89,7 +89,7 @@ val token: UIO[Chunk[Byte]] =
 
 ## Synchronous Access (`unsafe`)
 
-`Random` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `RandomLive`'s `unsafe` implementation delegates the basic draws directly to the corresponding method on `scala.util.Random` (`nextBoolean()`, `nextInt()`, `nextGaussian()`, and so on), without running an effect; ZIO computes `nextLongBounded`, the `*Between` methods, `nextUUID`, and `shuffle` from those draws:
+`Random` also exposes a synchronous `UnsafeAPI`, following the pattern described in [shared design](./index.md#synchronous-access-the-unsafeapi). `RandomLive`'s `unsafe` implementation delegates the basic draws directly to the corresponding method on `scala.util.Random` (`nextBoolean()`, `nextInt()`, `nextGaussian()`, and so on), without running an effect; ZIO computes `nextLongBounded`, the `*Between` methods, `nextUUID`, and `shuffle` from those draws:
 
 ```scala
 import zio._

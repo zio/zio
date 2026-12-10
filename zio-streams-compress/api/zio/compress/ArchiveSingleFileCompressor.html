@@ -14,7 +14,10 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Compressor">Compressor</a> that writes its input as the only entry of an archive, with the archiver and the entry it was made with. Make one with <code>ArchiveSingleFileCompressor.forName</code> or <code>ArchiveSingleFileCompressor.apply</code>.</p>
+  <p>With an archiver that needs the uncompressed size, the input must have exactly the declared number of bytes; otherwise the stream ends with an error.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +27,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L6" target="_blank">ArchiveSingleFile.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L12" target="_blank">ArchiveSingleFile.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +131,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L11" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L17" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
              </dl>
             </div>

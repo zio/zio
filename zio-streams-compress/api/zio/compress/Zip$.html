@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The conversions between <a href="ArchiveEntry">ArchiveEntry</a> and <code>java.util.zip.ZipEntry</code>. Import <code>zio.compress.Zip._</code> to call <code>entry.underlying[ZipEntry]</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L153" target="_blank">Zip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L208" target="_blank">Zip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a <code>java.util.zip.ZipEntry</code>, for <code>ZipUnarchiver</code>. It takes the name, the directory flag and the three timestamps, sets the uncompressed size to <code>None</code> when the <code>ZipEntry</code> gives -1 (size unknown), and keeps the <code>ZipEntry</code> as the underlying entry.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a <code>java.util.zip.ZipEntry</code>, for <code>ZipUnarchiver</code>. It takes the name, the directory flag and the three timestamps, sets the uncompressed size to <code>None</code> when the <code>ZipEntry</code> gives -1 (size unknown), and keeps the <code>ZipEntry</code> as the underlying entry.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L189" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L257" target="_blank">Zip.scala</a>
               </dd>
              </dl>
             </div>
@@ -129,13 +136,19 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into a new <code>java.util.zip.ZipEntry</code>, for <code>ZipArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into a new <code>java.util.zip.ZipEntry</code>, for <code>ZipArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
+              <p>It copies the underlying <code>ZipEntry</code> when its name and directory flag match the <code>ArchiveEntry</code>; otherwise, or when there is none, it starts from a new <code>ZipEntry</code>, adding a trailing <code>/</code> to a directory name and removing it from a file name. A directory gets method stored, size 0 and CRC 0; a file gets the <code>uncompressedSize</code>, when set. The <code>lastModified</code>, <code>lastAccess</code> and <code>creation</code> times are set when present. Throws an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value is neither a <code>ZipEntry</code> nor absent.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L154" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L218" target="_blank">Zip.scala</a>
               </dd>
              </dl>
             </div>

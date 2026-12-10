@@ -72,17 +72,89 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Describes one entry of an archive: its name, whether it is a directory, its uncompressed size when known, its timestamps, and optionally the entry object of the archive library underneath (the underlying entry).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Describes one entry of an archive: its name, whether it is a directory, its uncompressed size when known, its timestamps, and optionally the entry object of the archive library underneath (the underlying entry).</p>
+              <p>An <a href="compress/Archiver">Archiver</a> takes pairs of an <code>ArchiveEntry</code> and the content stream of that entry, and an <a href="compress/Unarchiver">Unarchiver</a> emits such pairs. The <code>Size</code> type parameter tells whether the uncompressed size is known. Archivers that need the size before the content, <code>TarArchiver</code> and <code>Zip4JArchiver</code>, accept only <code>ArchiveEntry[Some, _]</code>; build one with <code>withKnownUncompressedSize</code>. The <code>with*</code> methods return a copy with one field changed; set <code>lastAccess</code> and <code>creation</code> with <code>copy</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import java.time.Instant
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val report: ArchiveEntry[Option, Any] = ArchiveEntry[Option, Any]("reports/2024-q1.csv")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val sized: ArchiveEntry[Some, Any] = report.withKnownUncompressedSize(2048L)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// sized.uncompressedSize == Some(2048L)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>val folder: ArchiveEntry[Option, Any] = ArchiveEntry[Option, Any]("reports").withIsDirectory(true)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val stamped: ArchiveEntry[Option, Any] =
+</span><span line-number="12" class=""><span class="tooltip-container"></span> report.withLastModified(Some(Instant.parse("2024-04-01T08:30:00Z")))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
+             <h2 class="h200">Type parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">Size</dt>
+              <dd class="body-medium">
+               <p><code>Some</code> when the uncompressed size is always present, <code>Option</code> when it may be missing, <code>None</code> when it is never present</p>
+              </dd>
+              <dt class="body-small">Underlying</dt>
+              <dd class="body-medium">
+               <p>the type of the underlying entry; <code>Any</code> for an entry built without one</p>
+              </dd>
+             </dl>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">creation</dt>
+              <dd class="body-medium">
+               <p>the time the entry was created, when known</p>
+              </dd>
+              <dt class="body-small">isDirectory</dt>
+              <dd class="body-medium">
+               <p><code>true</code> for a directory entry</p>
+              </dd>
+              <dt class="body-small">lastAccess</dt>
+              <dd class="body-medium">
+               <p>the time the entry was last accessed, when known</p>
+              </dd>
+              <dt class="body-small">lastModified</dt>
+              <dd class="body-medium">
+               <p>the time the entry was last modified, when known</p>
+              </dd>
+              <dt class="body-small">name</dt>
+              <dd class="body-medium">
+               <p>the path of the entry inside the archive. The archivers of the zip, zip4j and tar modules add a trailing <code>/</code> to the name of a directory entry and remove it from the name of a file entry.</p>
+              </dd>
+              <dt class="body-small">uncompressedSize</dt>
+              <dd class="body-medium">
+               <p>the number of bytes of the entry's content, when known</p>
+              </dd>
+              <dt class="body-small">underlying</dt>
+              <dd class="body-medium">
+               <p>the entry object of the archive library, see <code>withUnderlying</code>; <code>()</code> when there is none</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/ArchiveEntry$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L7" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L54" target="_blank">ArchiveEntry.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -128,8 +200,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Companion of <a href="compress/ArchiveEntry">ArchiveEntry</a>, with the type classes that convert between an <code>ArchiveEntry</code> and the entry objects of archive libraries.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Companion of <a href="compress/ArchiveEntry">ArchiveEntry</a>, with the type classes that convert between an <code>ArchiveEntry</code> and the entry objects of archive libraries.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -138,7 +215,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveEntry.scala#L35" target="_blank">ArchiveEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveEntry.scala#L112" target="_blank">ArchiveEntry.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -190,8 +267,14 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes its input as the only entry of an archive, with the archiver and the entry it was made with. Make one with <code>ArchiveSingleFileCompressor.forName</code> or <code>ArchiveSingleFileCompressor.apply</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes its input as the only entry of an archive, with the archiver and the entry it was made with. Make one with <code>ArchiveSingleFileCompressor.forName</code> or <code>ArchiveSingleFileCompressor.apply</code>.</p>
+              <p>With an archiver that needs the uncompressed size, the input must have exactly the declared number of bytes; otherwise the stream ends with an error.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -200,7 +283,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L6" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L12" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -243,8 +326,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/ArchiveSingleFileCompressor">ArchiveSingleFileCompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/ArchiveSingleFileCompressor">ArchiveSingleFileCompressor</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -253,7 +341,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L17" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L24" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -299,8 +387,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/ArchiveSingleFileDecompressor">ArchiveSingleFileDecompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/ArchiveSingleFileDecompressor">ArchiveSingleFileDecompressor</a>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -309,7 +402,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L48" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L72" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -355,8 +448,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads an archive with the unarchiver it was made with, and emits the content of the first entry that is not a directory. It reads through the directory entries before that entry, ignores every entry after it, and drops the entry's name and metadata. An archive without a file entry, such as an empty ZIP archive, gives an empty stream.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads an archive with the unarchiver it was made with, and emits the content of the first entry that is not a directory. It reads through the directory entries before that entry, ignores every entry after it, and drops the entry's name and metadata. An archive without a file entry, such as an empty ZIP archive, gives an empty stream.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -365,7 +463,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L31" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L54" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -408,8 +506,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Companion of <a href="compress/Archiver">Archiver</a>, with a helper for archiver implementations.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Companion of <a href="compress/Archiver">Archiver</a>, with a helper for archiver implementations.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -418,7 +521,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L20" target="_blank">Archiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L44" target="_blank">Archiver.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -470,6 +573,23 @@
             <div class="cover">
              <div class="doc">
               <p>An archiver makes pipelines that accept a stream of archive entries, and produce a byte stream of an archive.</p>
+              <p>Each element of the input is a pair of an <a href="compress/ArchiveEntry">ArchiveEntry</a> and the content stream of that entry. The zip module provides <code>ZipArchiver</code>, the zip4j module <code>Zip4JArchiver</code> and the tar module <code>TarArchiver</code>; each one reads the content stream of an entry to its end before it takes the next entry. Because <code>Size</code> is contravariant, an <code>Archiver[Option]</code> is also an <code>Archiver[Some]</code>: code that takes an <code>Archiver[Some]</code> and gives every entry a known size works with all three.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def archiveTexts(archiver: Archiver[Some], files: Map[String, String]): ZStream[Any, Throwable, Byte] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   .fromIterable(files.toList)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   .map { case (name, text) =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     val content = text.getBytes("UTF-8")
+</span><span line-number="9" class=""><span class="tooltip-container"></span>     val entry   = ArchiveEntry[Option, Any](name).withKnownUncompressedSize(content.length.toLong)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     (entry, ZStream.fromIterable(content))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   }
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(archiver.archive)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
              </div>
              <h2 class="h200">Type parameters</h2>
              <dl class="attributes attributes-small">
@@ -480,13 +600,21 @@
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Archiver$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L12" target="_blank">Archiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L35" target="_blank">Archiver.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -541,8 +669,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -551,7 +684,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L11" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L14" target="_blank">Brotli4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -597,17 +730,49 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to produce Brotli data, for example <code>.br</code> files or HTTP content with <code>Content-Encoding: br</code>. Create one with <code>Brotli4JCompressor(...)</code> to choose the quality, the window size and the mode, or use <code>Brotli4JCompressor.compress</code> for the library defaults (quality 11, window 22, generic mode). Read the result back with <a href="compress/Brotli4JDecompressor">Brotli4JDecompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to produce Brotli data, for example <code>.br</code> files or HTTP content with <code>Content-Encoding: br</code>. Create one with <code>Brotli4JCompressor(...)</code> to choose the quality, the window size and the mode, or use <code>Brotli4JCompressor.compress</code> for the library defaults (quality 11, window 22, generic mode). Read the result back with <a href="compress/Brotli4JDecompressor">Brotli4JDecompressor</a>.</p>
+              <p>The native library must load on the platform that runs the pipeline. When it cannot be loaded, the stream neither fails nor ends.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val page: String = "" + ("
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>Scala books on sale" * 40) + ""
+</span><span line-number="8" class=""><span class="tooltip-container"></span>
+</span><span line-number="9" class=""><span class="tooltip-container"></span>// compressedSize succeeds with 58 (bytes, from 1066 input bytes)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val compressedSize: Task[Long] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .fromIterable(page.getBytes("UTF-8"))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .via(Brotli4JCompressor(quality = Some(BrotliQuality.Quality5), lgwin = BrotliLogWindow(18), mode = Some(BrotliMode.Text)).compress)
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .runCount
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-brotli4j/">Brotli4J</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Brotli4JCompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L33" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L65" target="_blank">Brotli4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -650,17 +815,49 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to read Brotli data, such as <code>.br</code> files or the output of <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Create one with <code>Brotli4JDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>Brotli4JDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Brotli format, through the native Brotli library that Brotli4J (<code>com.aayushatharva.brotli4j:brotli4j</code>) loads. Use it to read Brotli data, such as <code>.br</code> files or the output of <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Create one with <code>Brotli4JDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>Brotli4JDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+              <p>Input that is not Brotli fails the stream with <code>java.io.IOException: corrupted input</code>, and input that is cut short or empty fails with <code>java.io.IOException: unexpected end of input</code>. When the native library cannot be loaded, the stream dies with a <code>java.lang.UnsatisfiedLinkError</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val isbn: String = "ISBN 978-0-9815316-1-8"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// roundTrip succeeds with "ISBN 978-0-9815316-1-8"
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val roundTrip: Task[String] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromIterable(isbn.getBytes("UTF-8"))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(Brotli4JCompressor.compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(Brotli4JDecompressor(chunkSize = 8192).decompress)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-brotli4j/">Brotli4J</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Brotli4JDecompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L71" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L137" target="_blank">Brotli4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -703,8 +900,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/Brotli4JDecompressor">Brotli4JDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/Brotli4JDecompressor">Brotli4JDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -713,7 +915,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L55" target="_blank">Brotli4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/Brotli4J.scala#L90" target="_blank">Brotli4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -759,8 +961,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/BrotliDecompressor">BrotliDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/BrotliDecompressor">BrotliDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -769,7 +976,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L9" target="_blank">Brotli.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L12" target="_blank">Brotli.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -815,8 +1022,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Brotli format, using the official Brotli decoder for Java (<code>org.brotli:dec</code>), which is written in Java and loads no native library. It only decompresses: to compress Brotli, use <code>Brotli4JCompressor</code> from the <code>zio-streams-compress-brotli4j</code> module. Input that is not Brotli, input that is cut short, and empty input fail the stream with <code>java.io.IOException: Brotli stream decoding failed</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Brotli format, using the official Brotli decoder for Java (<code>org.brotli:dec</code>), which is written in Java and loads no native library. It only decompresses: to compress Brotli, use <code>Brotli4JCompressor</code> from the <code>zio-streams-compress-brotli4j</code> module. Input that is not Brotli, input that is cut short, and empty input fail the stream with <code>java.io.IOException: Brotli stream decoding failed</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -825,7 +1037,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L29" target="_blank">Brotli.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L39" target="_blank">Brotli.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -868,8 +1080,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <a href="compress/BrotliLogWindow">BrotliLogWindow</a> values.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <a href="compress/BrotliLogWindow">BrotliLogWindow</a> values.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -878,7 +1095,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliLogWindow.scala#L10" target="_blank">BrotliLogWindow.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliLogWindow.scala#L12" target="_blank">BrotliLogWindow.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -925,17 +1142,17 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Brotli log Window size.</p>
+             <p>The base-2 logarithm of the Brotli LZ window size, used by <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Make one with <code>BrotliLogWindow(lgwin)</code>, which returns <code>None</code> for a value out of range.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Brotli log Window size.</p>
+              <p>The base-2 logarithm of the Brotli LZ window size, used by <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Make one with <code>BrotliLogWindow(lgwin)</code>, which returns <code>None</code> for a value out of range.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">lgwin</dt>
               <dd class="body-medium">
-               <p>lgwin log2(LZ window size), valid values: 10 to 24</p>
+               <p>log2(LZ window size), valid values: 10 to 24</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
@@ -946,7 +1163,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliLogWindow.scala#L8" target="_blank">BrotliLogWindow.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliLogWindow.scala#L9" target="_blank">BrotliLogWindow.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -992,8 +1209,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The Brotli modes: <code>Generic</code>, <code>Text</code> and <code>Font</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The Brotli modes: <code>Generic</code>, <code>Text</code> and <code>Font</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1002,7 +1224,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliMode.scala#L5" target="_blank">BrotliMode.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliMode.scala#L8" target="_blank">BrotliMode.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1054,8 +1276,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A hint to the Brotli encoder of <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a> about the kind of input: generic data, UTF-8 text, or a font.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A hint to the Brotli encoder of <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a> about the kind of input: generic data, UTF-8 text, or a font.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1064,7 +1291,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliMode.scala#L3" target="_blank">BrotliMode.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliMode.scala#L5" target="_blank">BrotliMode.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1125,8 +1352,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <a href="compress/BrotliQuality">BrotliQuality</a> values and names each quality from 0 to 11.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <a href="compress/BrotliQuality">BrotliQuality</a> values and names each quality from 0 to 11.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1135,7 +1367,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliQuality.scala#L10" target="_blank">BrotliQuality.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliQuality.scala#L12" target="_blank">BrotliQuality.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1182,11 +1414,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Brotli compression level.</p>
+             <p>A Brotli compression quality, used by <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Make one with <code>BrotliQuality(level)</code>, which returns <code>None</code> for a level out of range, or use one of the named constants. Higher qualities usually give smaller output.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Brotli compression level.</p>
+              <p>A Brotli compression quality, used by <a href="compress/Brotli4JCompressor">Brotli4JCompressor</a>. Make one with <code>BrotliQuality(level)</code>, which returns <code>None</code> for a level out of range, or use one of the named constants. Higher qualities usually give smaller output.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1203,7 +1435,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli4j/src/main/scala/zio/compress/BrotliQuality.scala#L8" target="_blank">BrotliQuality.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli4j/src/main/scala/zio/compress/BrotliQuality.scala#L9" target="_blank">BrotliQuality.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1249,8 +1481,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <a href="compress/Bzip2BlockSize">Bzip2BlockSize</a> values and names each block size from 100KB to 900KB.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <a href="compress/Bzip2BlockSize">Bzip2BlockSize</a> values and names each block size from 100KB to 900KB.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1259,7 +1496,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2BlockSize.scala#L10" target="_blank">Bzip2BlockSize.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2BlockSize.scala#L13" target="_blank">Bzip2BlockSize.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1306,11 +1543,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Bzip2 block size.</p>
+             <p>A Bzip2 block size, in steps of 100KB (100,000 bytes), used by <a href="compress/Bzip2Compressor">Bzip2Compressor</a>. Make one with <code>Bzip2BlockSize(hundredKbIncrements)</code>, which returns <code>None</code> for a value out of range, or use one of the named constants.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Bzip2 block size.</p>
+              <p>A Bzip2 block size, in steps of 100KB (100,000 bytes), used by <a href="compress/Bzip2Compressor">Bzip2Compressor</a>. Make one with <code>Bzip2BlockSize(hundredKbIncrements)</code>, which returns <code>None</code> for a value out of range, or use one of the named constants.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -1327,7 +1564,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2BlockSize.scala#L8" target="_blank">Bzip2BlockSize.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2BlockSize.scala#L10" target="_blank">Bzip2BlockSize.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1373,8 +1610,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/Bzip2Compressor">Bzip2Compressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/Bzip2Compressor">Bzip2Compressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1383,7 +1625,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L8" target="_blank">Bzip2.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L10" target="_blank">Bzip2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1429,17 +1671,44 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes the Bzip2 format, using Apache Commons Compress (<code>org.apache.commons:commons-compress</code>). Use it to produce Bzip2 data, such as the content of a <code>.bz2</code> file. Create one with <code>Bzip2Compressor(blockSize)</code> to choose the block size, or use <code>Bzip2Compressor.compress</code> for the default of 900KB. Read the result back with <a href="compress/Bzip2Decompressor">Bzip2Decompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes the Bzip2 format, using Apache Commons Compress (<code>org.apache.commons:commons-compress</code>). Use it to produce Bzip2 data, such as the content of a <code>.bz2</code> file. Create one with <code>Bzip2Compressor(blockSize)</code> to choose the block size, or use <code>Bzip2Compressor.compress</code> for the default of 900KB. Read the result back with <a href="compress/Bzip2Decompressor">Bzip2Decompressor</a>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// compressed succeeds with 94 bytes that start with "BZh1": the Bzip2 magic bytes and block size 1 (100KB)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val compressed: Task[Chunk[Byte]] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .fromIterable(("Scala Cookbook, recipe 4.2\n" * 30).getBytes("UTF-8"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .via(Bzip2Compressor(blockSize = Some(Bzip2BlockSize.BlockSize100KB)).compress)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-bzip2/">Bzip2</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Bzip2Compressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L26" target="_blank">Bzip2.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L51" target="_blank">Bzip2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1482,8 +1751,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/Bzip2Decompressor">Bzip2Decompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/Bzip2Decompressor">Bzip2Decompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1492,7 +1766,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L37" target="_blank">Bzip2.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L65" target="_blank">Bzip2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1538,17 +1812,49 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Bzip2 format, using Apache Commons Compress (<code>org.apache.commons:commons-compress</code>). Use it to read Bzip2 data, such as the content of a <code>.bz2</code> file or the output of <a href="compress/Bzip2Compressor">Bzip2Compressor</a>. Create one with <code>Bzip2Decompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>Bzip2Decompressor.decompress</code> for the default of 4 KiB.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Bzip2 format, using Apache Commons Compress (<code>org.apache.commons:commons-compress</code>). Use it to read Bzip2 data, such as the content of a <code>.bz2</code> file or the output of <a href="compress/Bzip2Compressor">Bzip2Compressor</a>. Create one with <code>Bzip2Decompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>Bzip2Decompressor.decompress</code> for the default of 4 KiB.</p>
+              <p>Input that isn't in the Bzip2 format raises a <code>java.io.IOException</code> with the message <code>Stream is not in the BZip2 format</code> when the stream is read, and the error does not reach the error channel. A single-block input that is cut short raises a <code>java.io.IOException</code> with the message <code>Unexpected end of stream</code>, which does not reach the error channel either.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val authors: String = "Martin Odersky, Lex Spoon, Bill Venners"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// roundTrip succeeds with "Martin Odersky, Lex Spoon, Bill Venners"
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val roundTrip: Task[String] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromIterable(authors.getBytes("UTF-8"))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(Bzip2Compressor.compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(Bzip2Decompressor(chunkSize = 1024).decompress)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-bzip2/">Bzip2</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Bzip2Decompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/bzip2/src/main/scala/zio/compress/Bzip2.scala#L51" target="_blank">Bzip2.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/bzip2/src/main/scala/zio/compress/Bzip2.scala#L111" target="_blank">Bzip2.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1591,8 +1897,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Holds <code>Compressor.empty</code>, the compressor that leaves bytes unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Holds <code>Compressor.empty</code>, the compressor that leaves bytes unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1601,7 +1912,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Compressor.scala#L12" target="_blank">Compressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Compressor.scala#L32" target="_blank">Compressor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1650,17 +1961,42 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Compresses a byte stream. The pipeline from <code>compress</code> takes raw bytes and emits compressed bytes.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Compresses a byte stream. The pipeline from <code>compress</code> takes raw bytes and emits compressed bytes.</p>
+              <p>The gzip, zstd, bzip2, brotli4j, lz4 and snappy modules each provide a <code>Compressor</code>, and an <a href="compress/ArchiveSingleFileCompressor">ArchiveSingleFileCompressor</a> turns an <a href="compress/Archiver">Archiver</a> into one. Write code against <code>Compressor</code> to accept any of them, and pass <code>Compressor.empty</code> when the caller wants no compression.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def compressText(compressor: Compressor, text: String): ZStream[Any, Throwable, Byte] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> ZStream.fromIterable(text.getBytes("UTF-8")).via(compressor.compress)
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>val uncompressed: ZStream[Any, Throwable, Byte] = compressText(Compressor.empty, "Moby-Dick; or, The Whale")
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Compressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Compressor.scala#L6" target="_blank">Compressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Compressor.scala#L25" target="_blank">Compressor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1727,17 +2063,46 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Decompresses a byte stream. The pipeline from <code>decompress</code> takes compressed bytes and emits the original bytes.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Decompresses a byte stream. The pipeline from <code>decompress</code> takes compressed bytes and emits the original bytes.</p>
+              <p>The gzip, zstd, bzip2, brotli, brotli4j, lz4 and snappy modules each provide a <code>Decompressor</code>, and an <a href="compress/ArchiveSingleFileDecompressor">ArchiveSingleFileDecompressor</a> turns an <a href="compress/Unarchiver">Unarchiver</a> into one. Write code against <code>Decompressor</code> to accept any of them, and pass <code>Decompressor.empty</code> for input that is not compressed.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def readText(
+</span><span line-number="5" class=""><span class="tooltip-container"></span> decompressor: Decompressor,
+</span><span line-number="6" class=""><span class="tooltip-container"></span> compressed: ZStream[Any, Throwable, Byte],
+</span><span line-number="7" class=""><span class="tooltip-container"></span>): ZStream[Any, Throwable, String] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> compressed.via(decompressor.decompress).via(ZPipeline.utf8Decode)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val text: ZStream[Any, Throwable, String] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> readText(Decompressor.empty, ZStream.fromIterable("Call me Ishmael.".getBytes("UTF-8")))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/Decompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Decompressor.scala#L6" target="_blank">Decompressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Decompressor.scala#L29" target="_blank">Decompressor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1807,8 +2172,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Holds <code>Decompressor.empty</code>, the decompressor that leaves bytes unchanged.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Holds <code>Decompressor.empty</code>, the decompressor that leaves bytes unchanged.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1817,7 +2187,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Decompressor.scala#L12" target="_blank">Decompressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Decompressor.scala#L36" target="_blank">Decompressor.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1863,13 +2233,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Default values shared by the modules.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Default values shared by the modules.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Defaults.scala#L3" target="_blank">Defaults.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Defaults.scala#L4" target="_blank">Defaults.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1937,7 +2312,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L10" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L10" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -1983,8 +2358,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The ten deflate compression levels, and <code>apply</code> to look one up by number.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The ten deflate compression levels, and <code>apply</code> to look one up by number.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -1993,7 +2373,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L12" target="_blank">DeflateCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/DeflateCompressionLevel.scala#L13" target="_blank">DeflateCompressionLevel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2039,8 +2419,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A deflate compression strategy for <a href="compress/GzipCompressor">GzipCompressor</a>. Without one, the compressor uses the default strategy of <code>java.util.zip.Deflater</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A deflate compression strategy for <a href="compress/GzipCompressor">GzipCompressor</a>. Without one, the compressor uses the default strategy of <code>java.util.zip.Deflater</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2049,7 +2434,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/DeflateStrategy.scala#L3" target="_blank">DeflateStrategy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/DeflateStrategy.scala#L6" target="_blank">DeflateStrategy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2107,8 +2492,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The deflate strategies: <code>Filtered</code> and <code>HuffmanOnly</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The deflate strategies: <code>Filtered</code> and <code>HuffmanOnly</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2117,7 +2507,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/DeflateStrategy.scala#L5" target="_blank">DeflateStrategy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/DeflateStrategy.scala#L9" target="_blank">DeflateStrategy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2169,17 +2559,47 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes the Gzip format, using <code>ZPipeline.gzip</code> from ZIO Streams, which runs <code>java.util.zip.Deflater</code>. Use it to produce Gzip data, such as the content of a <code>.gz</code> file. Create one with <code>GzipCompressor(...)</code> to choose the deflate level, the strategy and the buffer size, or use <code>GzipCompressor.compress</code> for the defaults. Read the result back with <a href="compress/GzipDecompressor">GzipDecompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes the Gzip format, using <code>ZPipeline.gzip</code> from ZIO Streams, which runs <code>java.util.zip.Deflater</code>. Use it to produce Gzip data, such as the content of a <code>.gz</code> file. Create one with <code>GzipCompressor(...)</code> to choose the deflate level, the strategy and the buffer size, or use <code>GzipCompressor.compress</code> for the defaults. Read the result back with <a href="compress/GzipDecompressor">GzipDecompressor</a>.</p>
+              <p>Its pipeline has the error type <code>Nothing</code>: it fails only when its upstream fails.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val review: Chunk[Byte] = Chunk.fromArray(("Scala for the Impatient: 5 stars\n" * 100).getBytes("UTF-8"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// gzipped succeeds with 82 bytes (from 3300 input bytes) that start with 31, -117 (0x1f, 0x8b), the Gzip magic bytes
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val gzipped: UIO[Chunk[Byte]] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromChunk(review)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(GzipCompressor(deflateLevel = DeflateCompressionLevel(9), deflateStrategy = Some(DeflateStrategy.Filtered)).compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-gzip/">Gzip</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/GzipCompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L29" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L61" target="_blank">Gzip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2222,8 +2642,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/GzipCompressor">GzipCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/GzipCompressor">GzipCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2232,7 +2657,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L7" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L9" target="_blank">Gzip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2278,8 +2703,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/GzipDecompressor">GzipDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/GzipDecompressor">GzipDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2288,7 +2718,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L43" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L78" target="_blank">Gzip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2334,17 +2764,54 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Gzip format, using <code>ZPipeline.gunzip</code> from ZIO Streams, which runs <code>java.util.zip.Inflater</code>. Use it to read Gzip data, such as the content of a <code>.gz</code> file or the output of <a href="compress/GzipCompressor">GzipCompressor</a>. Create one with <code>GzipDecompressor(bufferSize)</code> to set the buffer size, or use <code>GzipDecompressor.decompress</code> for the default of 64 KiB. Input made of several Gzip members one after the other gives their contents in order.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Gzip format, using <code>ZPipeline.gunzip</code> from ZIO Streams, which runs <code>java.util.zip.Inflater</code>. Use it to read Gzip data, such as the content of a <code>.gz</code> file or the output of <a href="compress/GzipCompressor">GzipCompressor</a>. Create one with <code>GzipDecompressor(bufferSize)</code> to set the buffer size, or use <code>GzipDecompressor.decompress</code> for the default of 64 KiB. Input made of several Gzip members one after the other gives their contents in order.</p>
+              <p>Input that does not start with a Gzip header fails the stream with <code>zio.stream.compression.CompressionException: Invalid GZIP header</code>, and input that is cut short fails with <code>CompressionException: Stream closed before completion.</code> Empty input gives empty output.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>// restored succeeds with "Effective Scala"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val restored: Task[String] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .fromIterable("Effective Scala".getBytes("UTF-8"))
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .via(GzipCompressor.compress)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .via(GzipDecompressor(bufferSize = 8192).decompress)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span><span line-number="13" class=""><span class="tooltip-container"></span>
+</span><span line-number="14" class=""><span class="tooltip-container"></span>// notGzip fails with CompressionException: Invalid GZIP header
+</span><span line-number="15" class=""><span class="tooltip-container"></span>val notGzip: Task[Chunk[Byte]] =
+</span><span line-number="16" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="17" class=""><span class="tooltip-container"></span>   .fromIterable("Effective Scala".getBytes("UTF-8"))
+</span><span line-number="18" class=""><span class="tooltip-container"></span>   .via(GzipDecompressor.decompress)
+</span><span line-number="19" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-gzip/">Gzip</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/GzipDecompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L57" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L130" target="_blank">Gzip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2387,13 +2854,25 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Thrown when an <a href="compress/ArchiveEntry">ArchiveEntry</a> carries an underlying entry of a type that the format does not support, for example a <code>java.util.zip.ZipEntry</code> given to <code>TarArchiver</code>. The message names the class of the value, for example <code>Unsupported underlying entry of type java.util.zip.ZipEntry</code>, or ends in <code>null</code> for a <code>null</code> value. The archivers do not catch it, so the archive stream dies with it.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Thrown when an <a href="compress/ArchiveEntry">ArchiveEntry</a> carries an underlying entry of a type that the format does not support, for example a <code>java.util.zip.ZipEntry</code> given to <code>TarArchiver</code>. The message names the class of the value, for example <code>Unsupported underlying entry of type java.util.zip.ZipEntry</code>, or ends in <code>null</code> for a <code>null</code> value. The archivers do not catch it, so the archive stream dies with it.</p>
+             </div>
+             <h2 class="h200">Value parameters</h2>
+             <dl class="attributes attributes-small">
+              <dt class="body-small">underlying</dt>
+              <dd class="body-medium">
+               <p>the unsupported underlying value</p>
+              </dd>
+             </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/IllegalUnderlyingEntry.scala#L3" target="_blank">IllegalUnderlyingEntry.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/IllegalUnderlyingEntry.scala#L11" target="_blank">IllegalUnderlyingEntry.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2451,8 +2930,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/Lz4Compressor">Lz4Compressor</a>, and <code>compress</code> for the default block size.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/Lz4Compressor">Lz4Compressor</a>, and <code>compress</code> for the default block size.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2461,7 +2945,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L11" target="_blank">Lz4.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L12" target="_blank">Lz4.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2507,8 +2991,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes the LZ4 frame format with the lz4-java library (<code>LZ4FrameOutputStream</code>). The frame format has no field for a file name. Make one with <code>Lz4Compressor.apply</code>, or use <code>Lz4Compressor.compress</code> for the default block size of 256 KiB.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes the LZ4 frame format with the lz4-java library (<code>LZ4FrameOutputStream</code>). The frame format has no field for a file name. Make one with <code>Lz4Compressor.apply</code>, or use <code>Lz4Compressor.compress</code> for the default block size of 256 KiB.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2517,7 +3006,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L27" target="_blank">Lz4.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L32" target="_blank">Lz4.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2560,8 +3049,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The four LZ4 block sizes, and <code>fromLz4BlockSizeIndicator</code> to look one up by its number in the LZ4 format.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The four LZ4 block sizes, and <code>fromLz4BlockSizeIndicator</code> to look one up by its number in the LZ4 format.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2570,7 +3064,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4CompressorBlockSize.scala#L5" target="_blank">Lz4CompressorBlockSize.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4CompressorBlockSize.scala#L7" target="_blank">Lz4CompressorBlockSize.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2622,8 +3116,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The maximum size of the blocks that <code>Lz4Compressor</code> compresses one at a time: 64 KiB, 256 KiB, 1 MiB or 4 MiB.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The maximum size of the blocks that <code>Lz4Compressor</code> compresses one at a time: 64 KiB, 256 KiB, 1 MiB or 4 MiB.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2632,7 +3131,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4CompressorBlockSize.scala#L3" target="_blank">Lz4CompressorBlockSize.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4CompressorBlockSize.scala#L4" target="_blank">Lz4CompressorBlockSize.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2696,8 +3195,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/Lz4Decompressor">Lz4Decompressor</a>, and <code>decompress</code> for the default chunk size.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/Lz4Decompressor">Lz4Decompressor</a>, and <code>decompress</code> for the default chunk size.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2706,7 +3210,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L40" target="_blank">Lz4.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L46" target="_blank">Lz4.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2752,8 +3256,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the LZ4 frame format with the lz4-java library (<code>LZ4FrameInputStream</code>). Input that is not an LZ4 frame, or is empty, fails the stream with a <code>java.io.IOException</code>. Make one with <code>Lz4Decompressor.apply</code>, or use <code>Lz4Decompressor.decompress</code> for the default chunk size.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the LZ4 frame format with the lz4-java library (<code>LZ4FrameInputStream</code>). Input that is not an LZ4 frame, or is empty, fails the stream with a <code>java.io.IOException</code>. Make one with <code>Lz4Decompressor.apply</code>, or use <code>Lz4Decompressor.decompress</code> for the default chunk size.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2762,7 +3271,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L54" target="_blank">Lz4.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L64" target="_blank">Lz4.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2805,8 +3314,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes Snappy with the snappy-java library, in the <a href="compress/SnappyWriteFormat">SnappyWriteFormat</a> it was made with: framed (the default), basic, or Hadoop-compatible. Make one with <code>SnappyCompressor.apply</code>, or use <code>SnappyCompressor.compress</code> for the framed format.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes Snappy with the snappy-java library, in the <a href="compress/SnappyWriteFormat">SnappyWriteFormat</a> it was made with: framed (the default), basic, or Hadoop-compatible. Make one with <code>SnappyCompressor.apply</code>, or use <code>SnappyCompressor.compress</code> for the framed format.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2815,7 +3329,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L34" target="_blank">Snappy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L39" target="_blank">Snappy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2858,8 +3372,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/SnappyCompressor">SnappyCompressor</a>, and <code>compress</code> for the framed format.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/SnappyCompressor">SnappyCompressor</a>, and <code>compress</code> for the framed format.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2868,7 +3387,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L16" target="_blank">Snappy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L17" target="_blank">Snappy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2914,8 +3433,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads Snappy with the snappy-java library, in the <a href="compress/SnappyReadFormat">SnappyReadFormat</a> it was made with: framed (the default) or basic. Read data with the format it was written with; data in the other format makes the stream die with a <code>java.io.IOException</code>, for example <code>invalid stream header</code> for basic data read as framed. There is no read format for the Hadoop-compatible write format. Make one with <code>SnappyDecompressor.apply</code>, or use <code>SnappyDecompressor.decompress</code> for the framed format.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads Snappy with the snappy-java library, in the <a href="compress/SnappyReadFormat">SnappyReadFormat</a> it was made with: framed (the default) or basic. Read data with the format it was written with; data in the other format makes the stream die with a <code>java.io.IOException</code>, for example <code>invalid stream header</code> for basic data read as framed. There is no read format for the Hadoop-compatible write format. Make one with <code>SnappyDecompressor.apply</code>, or use <code>SnappyDecompressor.decompress</code> for the framed format.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2924,7 +3448,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L69" target="_blank">Snappy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L81" target="_blank">Snappy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -2967,8 +3491,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/SnappyDecompressor">SnappyDecompressor</a>, and <code>decompress</code> for the framed format.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/SnappyDecompressor">SnappyDecompressor</a>, and <code>decompress</code> for the framed format.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -2977,7 +3506,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/Snappy.scala#L46" target="_blank">Snappy.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/Snappy.scala#L52" target="_blank">Snappy.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3023,8 +3552,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The Snappy format that <code>SnappyDecompressor</code> expects: <code>Framed</code> or <code>Basic</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The Snappy format that <code>SnappyDecompressor</code> expects: <code>Framed</code> or <code>Basic</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3033,7 +3567,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyReadFormat.scala#L5" target="_blank">SnappyReadFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyReadFormat.scala#L6" target="_blank">SnappyReadFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3091,8 +3625,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The two Snappy read formats of <code>SnappyDecompressor</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The two Snappy read formats of <code>SnappyDecompressor</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3101,7 +3640,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyReadFormat.scala#L7" target="_blank">SnappyReadFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyReadFormat.scala#L9" target="_blank">SnappyReadFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3153,8 +3692,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The three Snappy write formats of <code>SnappyCompressor</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The three Snappy write formats of <code>SnappyCompressor</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3163,7 +3707,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L7" target="_blank">SnappyWriteFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L9" target="_blank">SnappyWriteFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3215,8 +3759,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The Snappy format that <code>SnappyCompressor</code> writes: <code>Framed</code>, <code>Basic</code> or <code>HadoopCompatible</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The Snappy format that <code>SnappyCompressor</code> writes: <code>Framed</code>, <code>Basic</code> or <code>HadoopCompatible</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3225,7 +3774,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L5" target="_blank">SnappyWriteFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L6" target="_blank">SnappyWriteFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3286,13 +3835,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and the commons-compress <code>TarArchiveEntry</code>. Import <code>zio.compress.Tar._</code> to call <code>entry.underlying[TarArchiveEntry]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and the commons-compress <code>TarArchiveEntry</code>. Import <code>zio.compress.Tar._</code> to call <code>entry.underlying[TarArchiveEntry]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L108" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L167" target="_blank">Tar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3338,8 +3892,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructor for <a href="compress/TarArchiver">TarArchiver</a>, and <code>archive</code> as a shortcut.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructor for <a href="compress/TarArchiver">TarArchiver</a>, and <code>archive</code> as a shortcut.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3348,7 +3907,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L15" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L16" target="_blank">Tar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3394,17 +3953,46 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Archiver">Archiver</a> that writes Tar archives with Apache Commons Compress (<code>TarArchiveOutputStream</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Archiver">Archiver</a> that writes Tar archives with Apache Commons Compress (<code>TarArchiveOutputStream</code>).</p>
+              <p>A Tar archive bundles files without compressing them; pipe the archive through a <a href="compress/Compressor">Compressor</a>, such as <code>GzipCompressor</code>, for a compressed tarball. Every entry needs its uncompressed size, so the input is <code>ArchiveEntry[Some, _]</code>. When the content is longer than the declared size, the stream fails with a <code>java.io.IOException</code> from Commons Compress; when it is shorter, the stream dies with a <code>java.lang.IllegalStateException</code>. Give a directory entry size 0 and an empty content stream; its name gets a trailing <code>/</code>. Of the timestamps, only <code>lastModified</code> comes back when <code>TarUnarchiver</code> reads the archive; <code>lastAccess</code> and <code>creation</code> come back as <code>None</code>. To write Tar-specific fields, such as the Unix permissions, attach a commons-compress <code>TarArchiveEntry</code> with <code>ArchiveEntry#withUnderlying</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val chapter = "It is a truth universally acknowledged".getBytes("UTF-8")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val tarBytes: ZStream[Any, Throwable, Byte] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ZStream(
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   ArchiveEntry[Option, Any]("novels", isDirectory = true).withKnownUncompressedSize(0L) -&gt; ZStream.empty,
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   ArchiveEntry[Option, Any]("novels/pride.txt").withKnownUncompressedSize(chapter.length.toLong) -&gt;
+</span><span line-number="10" class=""><span class="tooltip-container"></span>     ZStream.fromIterable(chapter),
+</span><span line-number="11" class=""><span class="tooltip-container"></span> ).via(TarArchiver().archive)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-tar/">ZIO Streams Compress: tar reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/TarArchiver$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L29" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L58" target="_blank">Tar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3447,8 +4035,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/TarUnarchiver">TarUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/TarUnarchiver">TarUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3457,7 +4050,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L49" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L79" target="_blank">Tar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3503,17 +4096,44 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads Tar archives with Apache Commons Compress (<code>TarArchiveInputStream</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads Tar archives with Apache Commons Compress (<code>TarArchiveInputStream</code>).</p>
+              <p>It reads the archive as a stream, front to back, and emits each entry with its content stream; the content of an entry must be read to its end before the next entry is emitted. For a compressed tarball, decompress first, for example with <code>GzipDecompressor</code>. Each entry has the name, the directory flag, the size and the timestamps the archive records (for archives written by <code>TarArchiver</code>, only <code>lastModified</code>). The underlying entry is a commons-compress <code>TarArchiveEntry</code>, which also holds the Unix permissions, the owner and the group; read it with <code>entry.underlying[TarArchiveEntry]</code> after <code>import zio.compress.Tar._</code>. Input that is not a Tar archive can give an empty stream, as ZIP bytes do, or fail with a <code>java.io.IOException</code> (<code>Corrupted TAR archive.</code>), as plain text does. The content streams fail with <code>java.io.IOException</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress.Tar._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>def permissions(tarBytes: ZStream[Any, Throwable, Byte]): ZStream[Any, Throwable, (String, String)] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> tarBytes
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .via(TarUnarchiver().list)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .map(entry =&gt; entry.name -&gt; Integer.toOctalString(entry.underlying[TarArchiveEntry].getMode))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-tar/">ZIO Streams Compress: tar reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/TarUnarchiver$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L76" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L132" target="_blank">Tar.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3562,6 +4182,7 @@
             <div class="cover">
              <div class="doc">
               <p>An unarchiver makes pipelines that accept the byte stream of an archive, and produce a stream of archive entries.</p>
+              <p>The zip module provides <code>ZipUnarchiver</code>, the zip4j module <code>Zip4JUnarchiver</code> and the tar module <code>TarUnarchiver</code>.</p>
              </div>
              <h2 class="h200">Type parameters</h2>
              <dl class="attributes attributes-small">
@@ -3576,9 +4197,17 @@
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Unarchiver.scala#L14" target="_blank">Unarchiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Unarchiver.scala#L18" target="_blank">Unarchiver.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3633,13 +4262,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and <code>java.util.zip.ZipEntry</code>. Import <code>zio.compress.Zip._</code> to call <code>entry.underlying[ZipEntry]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and <code>java.util.zip.ZipEntry</code>. Import <code>zio.compress.Zip._</code> to call <code>entry.underlying[ZipEntry]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L153" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L208" target="_blank">Zip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3685,13 +4319,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and the Zip4J types: <code>ZipParameters</code> for writing and <code>LocalFileHeader</code> for reading. Import <code>zio.compress.Zip4J._</code> to call <code>entry.underlying[ZipParameters]</code> or <code>entry.underlying[LocalFileHeader]</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>The conversions between <a href="compress/ArchiveEntry">ArchiveEntry</a> and the Zip4J types: <code>ZipParameters</code> for writing and <code>LocalFileHeader</code> for reading. Import <code>zio.compress.Zip4J._</code> to call <code>entry.underlying[ZipParameters]</code> or <code>entry.underlying[LocalFileHeader]</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L182" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L211" target="_blank">Zip4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3737,8 +4376,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/Zip4JArchiver">Zip4JArchiver</a>, and <code>archive</code> for the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/Zip4JArchiver">Zip4JArchiver</a>, and <code>archive</code> for the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3747,7 +4391,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L18" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L19" target="_blank">Zip4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3793,8 +4437,14 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Archiver">Archiver</a> that writes ZIP archives with the Zip4J library, optionally password-protected.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Archiver">Archiver</a> that writes ZIP archives with the Zip4J library, optionally password-protected.</p>
+              <p>It takes <code>ArchiveEntry[Some, _]</code>: every entry needs its uncompressed size, and when the content has a different number of bytes the archive stream dies with a <code>java.lang.IllegalStateException</code>. It writes the name, the size and the <code>lastModified</code> time of each entry, not <code>lastAccess</code> or <code>creation</code>. Directory entries are written stored and unencrypted. <code>ZipUnarchiver</code> cannot read the stored file entries it writes (it fails with <code>java.util.zip.ZipException: only DEFLATED entries can have EXT descriptor</code>), while <code>Zip4JUnarchiver</code> can. Make one with <code>Zip4JArchiver.apply</code> or <code>Zip4JArchiver.encrypted</code>.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3803,7 +4453,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L58" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L68" target="_blank">Zip4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3846,8 +4496,18 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads ZIP archives with the Zip4J library, including entries encrypted with the ZIP standard encryption or AES when it has the password.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads ZIP archives with the Zip4J library, including entries encrypted with the ZIP standard encryption or AES when it has the password.</p>
+              <p>It reads the archive as a stream, front to back, and emits each entry with its content stream; the content of an entry must be read to its end before the next entry is emitted. A wrong password fails the stream with a <code>net.lingala.zip4j.exception.ZipException</code>, with the message <code>Wrong password!</code> for ZIP standard encryption and <code>Wrong Password</code> for AES. The underlying entry is Zip4J's <code>LocalFileHeader</code>. The entries carry what the local header records:</p>
+              <ul>
+               <li>The uncompressed size is <code>Some(0)</code> for entries whose local header leaves the size to a data descriptor, such as the deflated file entries that <code>ZipArchiver</code> writes. Use <code>list</code> to get counted sizes.</li>
+               <li>The <code>lastModified</code> time is the header's packed ZIP date-time field read as milliseconds since the epoch, so it falls in early 1970 instead of the time the archive records.</li>
+              </ul>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3856,7 +4516,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L147" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L172" target="_blank">Zip4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3899,8 +4559,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/Zip4JUnarchiver">Zip4JUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options (no password).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/Zip4JUnarchiver">Zip4JUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options (no password).</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3909,7 +4574,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L115" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L126" target="_blank">Zip4J.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -3955,8 +4620,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/ZipArchiver">ZipArchiver</a>, and <code>archive</code> for the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/ZipArchiver">ZipArchiver</a>, and <code>archive</code> for the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -3965,7 +4635,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L14" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L15" target="_blank">Zip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4011,17 +4681,46 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Archiver">Archiver</a> that writes ZIP archives with the JVM standard library (<code>java.util.zip.ZipOutputStream</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Archiver">Archiver</a> that writes ZIP archives with the JVM standard library (<code>java.util.zip.ZipOutputStream</code>).</p>
+              <p>Use it to write a ZIP archive whose entries have no known size: it takes <code>ArchiveEntry[Option, _]</code>, so the content can be streamed. It writes no encryption; use <code>Zip4JArchiver</code> for password-protected archives. It does not compare the declared <code>uncompressedSize</code> with the content. For a directory entry it reads the content stream to its end, ignores the bytes, and writes a stored entry of size 0. It writes the <code>lastModified</code>, <code>lastAccess</code> and <code>creation</code> times of an entry when they are set. Make one with <code>ZipArchiver.apply</code>, or use <code>ZipArchiver.archive</code> for the default options.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>val opening = "Emma Woodhouse, handsome, clever, and rich".getBytes("UTF-8")
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>val entries = ZStream(
+</span><span line-number="7" class=""><span class="tooltip-container"></span> ArchiveEntry[Option, Any]("books", isDirectory = true) -&gt; ZStream.empty,
+</span><span line-number="8" class=""><span class="tooltip-container"></span> ArchiveEntry[Option, Any]("books/emma.txt")             -&gt; ZStream.fromIterable(opening),
+</span><span line-number="9" class=""><span class="tooltip-container"></span>)
+</span><span line-number="10" class=""><span class="tooltip-container"></span>
+</span><span line-number="11" class=""><span class="tooltip-container"></span>val zipBytes: ZStream[Any, Throwable, Byte] = entries.via(ZipArchiver().archive)
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-zip/">ZIO Streams Compress: zip reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/ZipArchiver$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L41" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L68" target="_blank">Zip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4064,8 +4763,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Constructors for <a href="compress/ZipUnarchiver">ZipUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Constructors for <a href="compress/ZipUnarchiver">ZipUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -4074,7 +4778,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L95" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L123" target="_blank">Zip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4120,17 +4824,44 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads ZIP archives with the JVM standard library (<code>java.util.zip.ZipInputStream</code>).</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>An <a href="compress/Unarchiver">Unarchiver</a> that reads ZIP archives with the JVM standard library (<code>java.util.zip.ZipInputStream</code>).</p>
+              <p>It reads the archive as a stream, front to back, and emits each entry with its content stream; the content of an entry must be read to its end before the next entry is emitted. The underlying entry is a <code>java.util.zip.ZipEntry</code> (read it with <code>entry.underlying[ZipEntry]</code> after <code>import zio.compress.Zip._</code>). The uncompressed size is <code>None</code> for entries whose local header does not record it, which is the case for the deflated file entries that <code>ZipArchiver</code> writes; use <code>list</code> to get counted sizes. Input that is not a ZIP archive gives an empty stream, not an error. The content streams fail with <code>java.io.IOException</code>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def lineCounts(zipBytes: ZStream[Any, Throwable, Byte]): ZStream[Any, Throwable, (String, Long)] =
+</span><span line-number="5" class=""><span class="tooltip-container"></span> zipBytes
+</span><span line-number="6" class=""><span class="tooltip-container"></span>   .via(ZipUnarchiver().unarchive)
+</span><span line-number="7" class=""><span class="tooltip-container"></span>   .mapZIO { case (entry, content) =&gt;
+</span><span line-number="8" class=""><span class="tooltip-container"></span>     content.via(ZPipeline.utf8Decode &gt;&gt;&gt; ZPipeline.splitLines).runCount.map(lines =&gt; entry.name -&gt; lines)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   }
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-zip/">ZIO Streams Compress: zip reference</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/ZipUnarchiver$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip/src/main/scala/zio/compress/Zip.scala#L121" target="_blank">Zip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip/src/main/scala/zio/compress/Zip.scala#L173" target="_blank">Zip.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4174,11 +4905,11 @@
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Zstd compression level.</p>
+             <p>A Zstd compression level, used by <a href="compress/ZstdCompressor">ZstdCompressor</a>. Make one with <code>ZstdCompressionLevel(level)</code>, which returns <code>None</code> for a level out of range, or use one of the named constants. Higher levels usually give smaller output. Level 0 is special: zstd treats it as its default level, 3.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Zstd compression level.</p>
+              <p>A Zstd compression level, used by <a href="compress/ZstdCompressor">ZstdCompressor</a>. Make one with <code>ZstdCompressionLevel(level)</code>, which returns <code>None</code> for a level out of range, or use one of the named constants. Higher levels usually give smaller output. Level 0 is special: zstd treats it as its default level, 3.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -4195,7 +4926,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/ZstdCompressionLevel.scala#L8" target="_blank">ZstdCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/ZstdCompressionLevel.scala#L10" target="_blank">ZstdCompressionLevel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4241,8 +4972,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Makes <a href="compress/ZstdCompressionLevel">ZstdCompressionLevel</a> values and names the levels from -7 to 22.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Makes <a href="compress/ZstdCompressionLevel">ZstdCompressionLevel</a> values and names the levels from -7 to 22.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -4251,7 +4987,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/ZstdCompressionLevel.scala#L10" target="_blank">ZstdCompressionLevel.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/ZstdCompressionLevel.scala#L13" target="_blank">ZstdCompressionLevel.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4297,17 +5033,46 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Compressor">Compressor</a> that writes the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to produce Zstandard data, such as the content of a <code>.zst</code> file. Create one with <code>ZstdCompressor(...)</code> to choose the compression level, the number of worker threads or a dictionary, or use <code>ZstdCompressor.compress</code> for the defaults. Read the result back with <a href="compress/ZstdDecompressor">ZstdDecompressor</a>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Compressor">Compressor</a> that writes the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to produce Zstandard data, such as the content of a <code>.zst</code> file. Create one with <code>ZstdCompressor(...)</code> to choose the compression level, the number of worker threads or a dictionary, or use <code>ZstdCompressor.compress</code> for the defaults. Read the result back with <a href="compress/ZstdDecompressor">ZstdDecompressor</a>.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val chapters: Chunk[Byte] = Chunk.fromArray(("Chapter 1: Pattern matching in Scala\n" * 200).getBytes("UTF-8"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// compressedSize succeeds with 55 (bytes, from 7400 input bytes)
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val compressedSize: Task[Long] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromChunk(chapters)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(ZstdCompressor(level = ZstdCompressionLevel(19), workers = Some(2)).compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .runCount
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-zstd/">Zstd</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/ZstdCompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L34" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L61" target="_blank">Zstd.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4350,8 +5115,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/ZstdCompressor">ZstdCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/ZstdCompressor">ZstdCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -4360,7 +5130,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L10" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L12" target="_blank">Zstd.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4406,8 +5176,13 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Creates <a href="compress/ZstdDecompressor">ZstdDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Creates <a href="compress/ZstdDecompressor">ZstdDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Companion</dt>
@@ -4416,7 +5191,7 @@
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L50" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L80" target="_blank">Zstd.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -4462,17 +5237,49 @@
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to read Zstandard data, such as the content of a <code>.zst</code> file or the output of <a href="compress/ZstdCompressor">ZstdCompressor</a>. Create one with <code>ZstdDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>ZstdDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>A <a href="compress/Decompressor">Decompressor</a> that reads the Zstandard (zstd) format, through the native library of <code>com.github.luben:zstd-jni</code>. Use it to read Zstandard data, such as the content of a <code>.zst</code> file or the output of <a href="compress/ZstdCompressor">ZstdCompressor</a>. Create one with <code>ZstdDecompressor(chunkSize)</code> to set the largest chunk it emits, or use <code>ZstdDecompressor.decompress</code> for the default of 4 KiB. It has no dictionary option.</p>
+              <p>Input that does not start with a Zstandard frame fails the stream with <code>com.github.luben.zstd.ZstdIOException: Unknown frame descriptor</code>, and input that is cut short fails with <code>ZstdIOException: Truncated source</code>. Empty input gives empty output.</p>
+              <div class="snippet mono-small-block">
+               <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val title: String = "Programming in Scala, 5th edition"
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// roundTrip succeeds with "Programming in Scala, 5th edition"
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val roundTrip: Task[String] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromIterable(title.getBytes("UTF-8"))
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(ZstdCompressor.compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .via(ZstdDecompressor(chunkSize = 16 * 1024).decompress)
+</span><span line-number="13" class=""><span class="tooltip-container"></span>   .runCollect
+</span><span line-number="14" class=""><span class="tooltip-container"></span>   .map(bytes =&gt; new String(bytes.toArray, "UTF-8"))
+</span></code></pre>
+               <div class="buttons"></div>
+              </div>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
+              <dt class="body-small">See also</dt>
+              <dd class="body-medium">
+               <div>
+                <div>
+                 <p><a href="https://zio.dev/zio-streams-compress/reference-zstd/">Zstd</a></p>
+                </div>
+               </div>
+              </dd>
               <dt class="body-small">Companion</dt>
               <dd class="body-medium">
                <a href="compress/ZstdDecompressor$">object</a>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zstd/src/main/scala/zio/compress/Zstd.scala#L64" target="_blank">Zstd.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zstd/src/main/scala/zio/compress/Zstd.scala#L125" target="_blank">Zstd.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">

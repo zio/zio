@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Companion of <a href="Archiver">Archiver</a>, with a helper for archiver implementations.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L20" target="_blank">Archiver.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L44" target="_blank">Archiver.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -108,17 +110,19 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Returns a pipeline that passes each entry through unchanged, except that it checks the length of the entry's content stream against the entry's <code>uncompressedSize</code>. When the number of bytes differs, the content stream dies, after its last byte, with a <code>java.lang.IllegalStateException</code>. Its message gives the counted bytes first and the declared size second, for example: <code>Entry size of 5 bytes does not match size of 3 bytes specified in entry</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Returns a pipeline that passes each entry through unchanged, except that it checks the length of the entry's content stream against the entry's <code>uncompressedSize</code>. When the number of bytes differs, the content stream dies, after its last byte, with a <code>java.lang.IllegalStateException</code>. Its message gives the counted bytes first and the declared size second, for example: <code>Entry size of 5 bytes does not match size of 3 bytes specified in entry</code>.</p>
+              <p>Entries without a size pass unchecked. <code>TarArchiver</code> and <code>Zip4JArchiver</code> apply this check to their input.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
-              <dt class="body-small">Returns</dt>
-              <dd class="body-medium">
-               <p>a pipeline that checks if the uncompressed size of the entries match the size specified in the entry header</p>
-              </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Archiver.scala#L25" target="_blank">Archiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Archiver.scala#L53" target="_blank">Archiver.scala</a>
               </dd>
              </dl>
             </div>

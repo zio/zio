@@ -88,6 +88,8 @@ object Metrics extends ZIOAppDefault {
 object MainApp extends ZIOApp.Proxy(UserApp <> DocumentApp <> Metrics)
 ```
 
+`MainApp` combines the three apps with `<>`, so they run in parallel in one process, and the Metrics app serves `/metrics` on its own port for Prometheus to scrape.
+
 ### Bootstrap Layer
 
 If we had only one application, we could use the `bootstrap` layer to implement this pattern:

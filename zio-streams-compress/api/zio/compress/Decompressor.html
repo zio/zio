@@ -14,17 +14,43 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Decompresses a byte stream. The pipeline from <code>decompress</code> takes compressed bytes and emits the original bytes.</p>
+  <p>The gzip, zstd, bzip2, brotli, brotli4j, lz4 and snappy modules each provide a <code>Decompressor</code>, and an <a href="ArchiveSingleFileDecompressor">ArchiveSingleFileDecompressor</a> turns an <a href="Unarchiver">Unarchiver</a> into one. Write code against <code>Decompressor</code> to accept any of them, and pass <code>Decompressor.empty</code> for input that is not compressed.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>
+</span><span line-number="4" class=""><span class="tooltip-container"></span>def readText(
+</span><span line-number="5" class=""><span class="tooltip-container"></span> decompressor: Decompressor,
+</span><span line-number="6" class=""><span class="tooltip-container"></span> compressed: ZStream[Any, Throwable, Byte],
+</span><span line-number="7" class=""><span class="tooltip-container"></span>): ZStream[Any, Throwable, String] =
+</span><span line-number="8" class=""><span class="tooltip-container"></span> compressed.via(decompressor.decompress).via(ZPipeline.utf8Decode)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>
+</span><span line-number="10" class=""><span class="tooltip-container"></span>val text: ZStream[Any, Throwable, String] =
+</span><span line-number="11" class=""><span class="tooltip-container"></span> readText(Decompressor.empty, ZStream.fromIterable("Call me Ishmael.".getBytes("UTF-8")))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-core/">ZIO Streams Compress: core reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="Decompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Decompressor.scala#L6" target="_blank">Decompressor.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Decompressor.scala#L29" target="_blank">Decompressor.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -162,7 +188,7 @@ node12 -> node0;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Decompressor.scala#L9" target="_blank">Decompressor.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Decompressor.scala#L32" target="_blank">Decompressor.scala</a>
               </dd>
              </dl>
             </div>

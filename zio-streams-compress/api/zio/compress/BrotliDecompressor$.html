@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates <a href="BrotliDecompressor">BrotliDecompressor</a>s: <code>apply</code> takes the options, and <code>decompress</code> gives the pipeline with the default options.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L9" target="_blank">Brotli.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L12" target="_blank">Brotli.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -109,11 +111,11 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>A <a href="Decompressor">Decompressor</a> for Brotli, based on the official Brotli library.</p>
+             <p>A <a href="Decompressor">Decompressor</a> for Brotli, based on the official Brotli Java decoder (<code>org.brotli:dec</code>).</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>A <a href="Decompressor">Decompressor</a> for Brotli, based on the official Brotli library.</p>
+              <p>A <a href="Decompressor">Decompressor</a> for Brotli, based on the official Brotli Java decoder (<code>org.brotli:dec</code>).</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
@@ -130,7 +132,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L18" target="_blank">Brotli.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L21" target="_blank">Brotli.scala</a>
               </dd>
              </dl>
             </div>
@@ -153,17 +155,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>See <a href="BrotliDecompressor$#apply-92c">apply</a> and <a href="Decompressor#decompress-b4f">Decompressor.decompress</a>.</p>
+             <p>Returns the decompression pipeline of a <a href="BrotliDecompressor">BrotliDecompressor</a> with the default options, the same as <code>BrotliDecompressor().decompress</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>See <a href="BrotliDecompressor$#apply-92c">apply</a> and <a href="Decompressor#decompress-b4f">Decompressor.decompress</a>.</p>
+              <p>Returns the decompression pipeline of a <a href="BrotliDecompressor">BrotliDecompressor</a> with the default options, the same as <code>BrotliDecompressor().decompress</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/brotli/src/main/scala/zio/compress/Brotli.scala#L25" target="_blank">Brotli.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/brotli/src/main/scala/zio/compress/Brotli.scala#L30" target="_blank">Brotli.scala</a>
               </dd>
              </dl>
             </div>

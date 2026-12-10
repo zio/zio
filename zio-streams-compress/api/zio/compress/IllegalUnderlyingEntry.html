@@ -11,13 +11,22 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Thrown when an <a href="ArchiveEntry">ArchiveEntry</a> carries an underlying entry of a type that the format does not support, for example a <code>java.util.zip.ZipEntry</code> given to <code>TarArchiver</code>. The message names the class of the value, for example <code>Unsupported underlying entry of type java.util.zip.ZipEntry</code>, or ends in <code>null</code> for a <code>null</code> value. The archivers do not catch it, so the archive stream dies with it.</p>
+ </div>
  <section id="attributes">
+  <h2 class="h500">Value parameters</h2>
+  <dl class="attributes">
+   <dt class="body-small">underlying</dt>
+   <dd class="body-medium">
+    <p>the unsupported underlying value</p>
+   </dd>
+  </dl>
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/IllegalUnderlyingEntry.scala#L3" target="_blank">IllegalUnderlyingEntry.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/IllegalUnderlyingEntry.scala#L11" target="_blank">IllegalUnderlyingEntry.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -556,4 +565,4 @@ node11 -> node6;
    </div>
   </div>
  </div>
-</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Attributes</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>
+</section></div><div id="toc" class="body-small"><div id="toc-container"><span class="toc-title h200">In this article</span><nav class="toc-nav"><ul class="toc-list"><li><a href="#attributes">Value parameters</a></li><li><a href="#members-list">Members list</a><ul><li><a href="#Value-members">Value members</a><ul><li><a href="#Inherited-methods">Inherited methods</a></li></ul></li></ul></li></ul></nav></div></div></div></div></div></body></html>

@@ -335,6 +335,6 @@ Developer experience and productivity are very important for choosing a technolo
 [16]: ../concurrency/queue.md
 [17]: ../stream/zstream/operations.md#buffering
 [18]: ../stream/index.md
-[19]: ../schedule.md
+[19]: ../schedule/index.md
 [20]: architectural-patterns.md
 [21]: ../concurrency/semaphore.md

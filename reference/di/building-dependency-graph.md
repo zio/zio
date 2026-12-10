@@ -9,14 +9,7 @@ We have two options to build a dependency graph:
 
 Assume we have the following dependency graph with two top-level dependencies:
 
-```
-           DocRepo                ++          UserRepo
-      ____/   |   \____                       /     \
-     /        |        \                     /       \
- Logging  Database  BlobStorage          Logging   Database
-                         |                  
-                      Logging            
-```
+The picture shows the two top-level dependencies, and which services they share.
 
 Now, assume that we have written an application that finally needs two services: `DocRepo` and `UserRepo`:
 

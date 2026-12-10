@@ -2,7 +2,7 @@
 
 > Provides time-related operations for retrieving current time in various units, accessing date-time information, and non-blocking sleep functionality.
 
-Clock service contains some functionality related to time and scheduling. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `Clock` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop.
+Clock service contains some functionality related to time and scheduling. It follows the shared [service pattern](./index.md) common to all of ZIO's built-in services: a `Clock` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop.
 
 | Function          | Input Type            | Output Type                     |
 |-------------------|------------------------|----------------------------------|
@@ -76,7 +76,7 @@ def printTimeForever: ZIO[Any, IOException, Nothing] =
     ZIO.sleep(1.seconds) *> printTimeForever
 ```
 
-The same loop written with a [Schedule](../schedule.md), which handles the repetition and the delay:
+The same loop written with a [Schedule](../schedule/index.md), which handles the repetition and the delay:
 
 ```scala
 import zio._
@@ -88,7 +88,7 @@ val printTimeEverySecond: ZIO[Any, IOException, Long] =
 
 ## `ClockJava`
 
-Besides `ClockLive`, `Clock.ClockJava` implements `Clock` on top of a caller-supplied `java.time.Clock`. Its `currentTime`, `currentDateTime`, `instant`, `localDateTime`, and `javaClock` read that Java clock, which helps when code needs a fixed or shifted time outside ZIO Test. Its `sleep` and `scheduler` still use real time, and its `nanoTime` counts nanoseconds since the epoch. Creating a `ClockJava` does not change `Clock.instant` and the other accessors; install it with `ZIO.withClock`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows. To run an effect one hour ahead of the system clock:
+Besides `ClockLive`, `Clock.ClockJava` implements `Clock` on top of a caller-supplied `java.time.Clock`. Its `currentTime`, `currentDateTime`, `instant`, `localDateTime`, and `javaClock` read that Java clock, which helps when code needs a fixed or shifted time outside ZIO Test. Its `sleep` and `scheduler` still use real time, and its `nanoTime` counts nanoseconds since the epoch. Creating a `ClockJava` does not change `Clock.instant` and the other accessors; install it with `ZIO.withClock`, as [Replacing a Built-in Service](index.md#replacing-a-built-in-service) shows. To run an effect one hour ahead of the system clock:
 
 ```scala
 import zio._
@@ -102,7 +102,7 @@ val later: UIO[java.time.Instant] =
 
 ## Synchronous Access (`unsafe`)
 
-`Clock` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `ClockLive`'s `unsafe` implementation calls straight through to `System.nanoTime`, `Instant.now()`, `LocalDateTime.now()`, and `OffsetDateTime.now()` instead of running an effect, which is useful when interoperating with non-ZIO code that cannot await a `ZIO` value:
+`Clock` also exposes a synchronous `UnsafeAPI`, following the pattern described in [shared design](./index.md#synchronous-access-the-unsafeapi). `ClockLive`'s `unsafe` implementation calls straight through to `System.nanoTime`, `Instant.now()`, `LocalDateTime.now()`, and `OffsetDateTime.now()` instead of running an effect, which is useful when interoperating with non-ZIO code that cannot await a `ZIO` value:
 
 ```scala
 import zio._
@@ -118,6 +118,6 @@ Prefer the ordinary `Clock.currentTime` accessor everywhere else.
 
 `TestClock` lets tests advance time deterministically instead of waiting on real sleeps. See [Testing Clock](../test/services/clock.md#controlling-the-clock) for its `adjust`, `setTime`, and `sleeps` API. To use the real clock inside a test, apply `TestAspect.withLiveClock` (see [Live](../test/services/live.md#live-aspects)).
 
-For scheduling purposes like retry and repeats, ZIO has a great data type called [Schedule](../schedule.md).
+For scheduling purposes like retry and repeats, ZIO has a great data type called [Schedule](../schedule/index.md).
 
 Scala 2 and Scala 3 expose an identical `Clock` API; the `currentTime(ChronoUnit)` overload's `DummyImplicit` disambiguation trick works the same way in both versions.

@@ -14,17 +14,41 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>An <a href="Unarchiver">Unarchiver</a> that reads Tar archives with Apache Commons Compress (<code>TarArchiveInputStream</code>).</p>
+  <p>It reads the archive as a stream, front to back, and emits each entry with its content stream; the content of an entry must be read to its end before the next entry is emitted. For a compressed tarball, decompress first, for example with <code>GzipDecompressor</code>. Each entry has the name, the directory flag, the size and the timestamps the archive records (for archives written by <code>TarArchiver</code>, only <code>lastModified</code>). The underlying entry is a commons-compress <code>TarArchiveEntry</code>, which also holds the Unix permissions, the owner and the group; read it with <code>entry.underlying[TarArchiveEntry]</code> after <code>import zio.compress.Tar._</code>. Input that is not a Tar archive can give an empty stream, as ZIP bytes do, or fail with a <code>java.io.IOException</code> (<code>Corrupted TAR archive.</code>), as plain text does. The content streams fail with <code>java.io.IOException</code>.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress.Tar._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+</span><span line-number="5" class=""><span class="tooltip-container"></span>
+</span><span line-number="6" class=""><span class="tooltip-container"></span>def permissions(tarBytes: ZStream[Any, Throwable, Byte]): ZStream[Any, Throwable, (String, String)] =
+</span><span line-number="7" class=""><span class="tooltip-container"></span> tarBytes
+</span><span line-number="8" class=""><span class="tooltip-container"></span>   .via(TarUnarchiver().list)
+</span><span line-number="9" class=""><span class="tooltip-container"></span>   .map(entry =&gt; entry.name -&gt; Integer.toOctalString(entry.underlying[TarArchiveEntry].getMode))
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-tar/">ZIO Streams Compress: tar reference</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="TarUnarchiver$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L76" target="_blank">Tar.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L132" target="_blank">Tar.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -112,12 +136,12 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
+             <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
-              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. See the project's README for the consequences, tips and workarounds.</p>
+              <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries and their content.</p>
+              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. Until then the pipeline waits: when a content stream is not read, or read only in part, it waits forever. Read the content inside the step that handles the entry, for example in <code>mapZIO</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -129,7 +153,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L78" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L134" target="_blank">Tar.scala</a>
               </dd>
              </dl>
             </div>
@@ -160,11 +184,11 @@ node5 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries with accurate uncompressed size.</p>
+             <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of its archive entries without their content. It reads the content of each entry to count its bytes, and sets that count as the entry's uncompressed size, also for entries whose header gives no size.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Make a pipeline that accepts the byte stream of an archive, and produces a stream of archive entries with accurate uncompressed size.</p>
+              <p>Makes a pipeline that accepts the byte stream of an archive, and produces a stream of its archive entries without their content. It reads the content of each entry to count its bytes, and sets that count as the entry's uncompressed size, also for entries whose header gives no size.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
@@ -174,7 +198,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/Unarchiver.scala#L19" target="_blank">Unarchiver.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/Unarchiver.scala#L24" target="_blank">Unarchiver.scala</a>
               </dd>
              </dl>
             </div>

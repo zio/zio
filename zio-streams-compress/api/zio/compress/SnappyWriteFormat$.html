@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The three Snappy write formats of <code>SnappyCompressor</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L7" target="_blank">SnappyWriteFormat.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L9" target="_blank">SnappyWriteFormat.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -121,24 +123,25 @@ node5 -> node1;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>Write snappy in the basic (unframed) format.</p>
+             <p>Write snappy in the basic (unframed) format: the stream format of snappy-java's <code>SnappyOutputStream</code>, which starts with a snappy-java header and is not the Snappy framing format. Read it with <code>SnappyReadFormat.Basic</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>Write snappy in the basic (unframed) format.</p>
+              <p>Write snappy in the basic (unframed) format: the stream format of snappy-java's <code>SnappyOutputStream</code>, which starts with a snappy-java header and is not the Snappy framing format. Read it with <code>SnappyReadFormat.Basic</code>.</p>
+              <p>Throws a <code>java.lang.IllegalArgumentException</code> when <code>blockSize</code> is out of range, for example <code>requirement failed: blockSize must be in [1024 and 536870912], got 100</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">blockSize</dt>
               <dd class="body-medium">
-               <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
+               <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L43" target="_blank">SnappyWriteFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L53" target="_blank">SnappyWriteFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -193,16 +196,17 @@ node5 -> node1;
             <div class="cover">
              <div class="doc">
               <p>Write snappy in the framed format.</p>
+              <p>Throws a <code>java.lang.IllegalArgumentException</code> when an option is out of range, for example <code>requirement failed: blockSize must be in [1, 65536], got 70000</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">blockSize</dt>
               <dd class="body-medium">
-               <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 64 KiB. Must be in [1, 64 KiB].</p>
+               <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 64 KiB. Must be in [1, 64 KiB].</p>
               </dd>
               <dt class="body-small">minCompressionRatio</dt>
               <dd class="body-medium">
-               <p>Defines the minimum compression ratio (<code>compressedLength / rawLength</code>) that must be achieved to write the compressed data. Defaults to 0.85. Must be in (0.0, 1.0].</p>
+               <p>the highest ratio of compressed length to raw length (<code>compressedLength / rawLength</code>) at which a block is written compressed; a block that compresses less well is written uncompressed. Defaults to 0.85. Must be in (0.0, 1.0].</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
@@ -211,13 +215,13 @@ node5 -> node1;
               <dd class="body-medium">
                <div>
                 <div>
-                 <p><a href="https://github.com/google/snappy/blob/master/framing_format.txt">https://github.com/google/snappy/blob/master/framing_format.txt</a></p>
+                 <p><a href="https://github.com/google/snappy/blob/main/framing_format.txt">Snappy framing format</a></p>
                 </div>
                </div>
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L23" target="_blank">SnappyWriteFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L29" target="_blank">SnappyWriteFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -272,20 +276,21 @@ node5 -> node1;
             <div class="cover">
              <div class="doc">
               <p>Write snappy in the format used by Hadoop and Spark.</p>
-              <p>Compression for use with Hadoop libraries: it does not emit a file header but write out the current block size as a preamble to each block.</p>
+              <p>Compression for use with Hadoop libraries: it does not emit a file header but writes out the current block size as a preamble to each block. <code>SnappyDecompressor</code> has no read format for it.</p>
+              <p>Throws a <code>java.lang.IllegalArgumentException</code> when <code>blockSize</code> is out of range, with the same message as <code>Basic</code>.</p>
              </div>
              <h2 class="h200">Value parameters</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">blockSize</dt>
               <dd class="body-medium">
-               <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
+               <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 32 KiB. Must be in [1 KiB, 512 MiB].</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L59" target="_blank">SnappyWriteFormat.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L71" target="_blank">SnappyWriteFormat.scala</a>
               </dd>
               <dt class="body-small">Supertypes</dt>
               <dd class="body-medium">
@@ -357,7 +362,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/library/src/scala/deriving/Mirror.scala#L14" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>
@@ -394,7 +399,7 @@ node5 -> node1;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/library/src/scala/deriving/Mirror.scala#L11" target="_blank">Mirror.scala</a>
               </dd>
              </dl>
             </div>

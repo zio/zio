@@ -14,17 +14,44 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Compressor">Compressor</a> that writes the Gzip format, using <code>ZPipeline.gzip</code> from ZIO Streams, which runs <code>java.util.zip.Deflater</code>. Use it to produce Gzip data, such as the content of a <code>.gz</code> file. Create one with <code>GzipCompressor(...)</code> to choose the deflate level, the strategy and the buffer size, or use <code>GzipCompressor.compress</code> for the defaults. Read the result back with <a href="GzipDecompressor">GzipDecompressor</a>.</p>
+  <p>Its pipeline has the error type <code>Nothing</code>: it fails only when its upstream fails.</p>
+  <div class="snippet mono-small-block">
+   <pre><code class="language-"><span line-number="1" class=""><span class="tooltip-container"></span>import zio._
+</span><span line-number="2" class=""><span class="tooltip-container"></span>import zio.compress._
+</span><span line-number="3" class=""><span class="tooltip-container"></span>import zio.stream._
+</span><span line-number="4" class=""><span class="tooltip-container"></span>
+</span><span line-number="5" class=""><span class="tooltip-container"></span>val review: Chunk[Byte] = Chunk.fromArray(("Scala for the Impatient: 5 stars\n" * 100).getBytes("UTF-8"))
+</span><span line-number="6" class=""><span class="tooltip-container"></span>
+</span><span line-number="7" class=""><span class="tooltip-container"></span>// gzipped succeeds with 82 bytes (from 3300 input bytes) that start with 31, -117 (0x1f, 0x8b), the Gzip magic bytes
+</span><span line-number="8" class=""><span class="tooltip-container"></span>val gzipped: UIO[Chunk[Byte]] =
+</span><span line-number="9" class=""><span class="tooltip-container"></span> ZStream
+</span><span line-number="10" class=""><span class="tooltip-container"></span>   .fromChunk(review)
+</span><span line-number="11" class=""><span class="tooltip-container"></span>   .via(GzipCompressor(deflateLevel = DeflateCompressionLevel(9), deflateStrategy = Some(DeflateStrategy.Filtered)).compress)
+</span><span line-number="12" class=""><span class="tooltip-container"></span>   .runCollect
+</span></code></pre>
+   <div class="buttons"></div>
+  </div>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
+   <dt class="body-small">See also</dt>
+   <dd class="body-medium">
+    <div>
+     <div>
+      <p><a href="https://zio.dev/zio-streams-compress/reference-gzip/">Gzip</a></p>
+     </div>
+    </div>
+   </dd>
    <dt class="body-small">Companion</dt>
    <dd class="body-medium">
     <a href="GzipCompressor$">object</a>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L29" target="_blank">Gzip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L61" target="_blank">Gzip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +155,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L35" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L67" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>

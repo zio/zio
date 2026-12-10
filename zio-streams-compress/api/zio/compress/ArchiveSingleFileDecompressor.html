@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads an archive with the unarchiver it was made with, and emits the content of the first entry that is not a directory. It reads through the directory entries before that entry, ignores every entry after it, and drops the entry's name and metadata. An archive without a file entry, such as an empty ZIP archive, gives an empty stream.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L31" target="_blank">ArchiveSingleFile.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L54" target="_blank">ArchiveSingleFile.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +130,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L35" target="_blank">ArchiveSingleFile.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/core/src/main/scala/zio/compress/ArchiveSingleFile.scala#L58" target="_blank">ArchiveSingleFile.scala</a>
               </dd>
              </dl>
             </div>

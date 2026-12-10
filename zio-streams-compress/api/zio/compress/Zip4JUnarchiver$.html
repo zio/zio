@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Constructors for <a href="Zip4JUnarchiver">Zip4JUnarchiver</a>, and <code>list</code> and <code>unarchive</code> for the default options (no password).</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L115" target="_blank">Zip4J.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L126" target="_blank">Zip4J.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -131,7 +133,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L126" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L137" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -164,7 +166,7 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L133" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L144" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>
@@ -192,13 +194,13 @@ node3 -> node2;
             <div class="cover">
              <div class="doc">
               <p>See <a href="Zip4JUnarchiver$#apply-fffff54c">apply</a> and <a href="Unarchiver#unarchive-b4f">Unarchiver.unarchive</a>.</p>
-              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. See the project's README for the consequences, tips and workarounds.</p>
+              <p>⚠️Note: the entry's content must be fully read before the next archive entry is emitted. Until then the pipeline waits: when a content stream is not read, or read only in part, it waits forever.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/zip4j/src/main/scala/zio/compress/Zip4J.scala#L141" target="_blank">Zip4J.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/zip4j/src/main/scala/zio/compress/Zip4J.scala#L152" target="_blank">Zip4J.scala</a>
               </dd>
              </dl>
             </div>

@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>A <a href="Decompressor">Decompressor</a> that reads the LZ4 frame format with the lz4-java library (<code>LZ4FrameInputStream</code>). Input that is not an LZ4 frame, or is empty, fails the stream with a <code>java.io.IOException</code>. Make one with <code>Lz4Decompressor.apply</code>, or use <code>Lz4Decompressor.decompress</code> for the default chunk size.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L54" target="_blank">Lz4.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L64" target="_blank">Lz4.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -128,7 +130,7 @@ node5 -> node2;
               </dd>
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/lz4/src/main/scala/zio/compress/Lz4.scala#L56" target="_blank">Lz4.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/lz4/src/main/scala/zio/compress/Lz4.scala#L66" target="_blank">Lz4.scala</a>
               </dd>
              </dl>
             </div>

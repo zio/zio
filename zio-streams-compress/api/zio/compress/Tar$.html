@@ -11,13 +11,15 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>The conversions between <a href="ArchiveEntry">ArchiveEntry</a> and the commons-compress <code>TarArchiveEntry</code>. Import <code>zio.compress.Tar._</code> to call <code>entry.underlying[TarArchiveEntry]</code>.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L108" target="_blank">Tar.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L167" target="_blank">Tar.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -101,13 +103,18 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a commons-compress <code>TarArchiveEntry</code>, for <code>TarUnarchiver</code>, keeping it as the underlying entry. It takes the name, the directory flag, the size (<code>None</code> when the entry gives -1, the commons-compress <code>SIZE_UNKNOWN</code>) and the three timestamps that are present.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Builds an <a href="ArchiveEntry">ArchiveEntry</a> from a commons-compress <code>TarArchiveEntry</code>, for <code>TarUnarchiver</code>, keeping it as the underlying entry. It takes the name, the directory flag, the size (<code>None</code> when the entry gives -1, the commons-compress <code>SIZE_UNKNOWN</code>) and the three timestamps that are present.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L143" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L216" target="_blank">Tar.scala</a>
               </dd>
              </dl>
             </div>
@@ -129,13 +136,19 @@ node3 -> node2;
           <div>
            <div class="originInfo"></div>
            <div class="memberDocumentation">
+            <div class="documentableBrief doc">
+             <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into a new commons-compress <code>TarArchiveEntry</code>, for <code>TarArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
+            </div>
             <div class="cover">
-             <div class="doc"></div>
+             <div class="doc">
+              <p>Converts an <a href="ArchiveEntry">ArchiveEntry</a> into a new commons-compress <code>TarArchiveEntry</code>, for <code>TarArchiver</code> and <code>ArchiveEntry#underlying</code>.</p>
+              <p>The name gets a trailing <code>/</code> for a directory and loses it for a file. When the underlying <code>TarArchiveEntry</code> has the same directory flag as the <code>ArchiveEntry</code>, it copies that entry's header, so fields such as the permissions and the owner are kept, and sets the name; otherwise, or when there is none, it starts from a new <code>TarArchiveEntry</code>. It then sets the size and the <code>lastModified</code>, <code>lastAccess</code> and <code>creation</code> times that are present. Throws an <a href="IllegalUnderlyingEntry">IllegalUnderlyingEntry</a> when the underlying value is neither a <code>TarArchiveEntry</code> nor absent.</p>
+             </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/tar/src/main/scala/zio/compress/Tar.scala#L109" target="_blank">Tar.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/tar/src/main/scala/zio/compress/Tar.scala#L178" target="_blank">Tar.scala</a>
               </dd>
              </dl>
             </div>

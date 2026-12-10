@@ -14,7 +14,9 @@
  </div>
 </div>
 <div class="cover">
- <div class="doc"></div>
+ <div class="doc">
+  <p>Creates <a href="GzipCompressor">GzipCompressor</a>s: <code>apply</code> takes the options, and <code>compress</code> gives the pipeline with the default options.</p>
+ </div>
  <section id="attributes">
   <h2 class="h500">Attributes</h2>
   <dl class="attributes">
@@ -24,7 +26,7 @@
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L7" target="_blank">Gzip.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L9" target="_blank">Gzip.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">
@@ -119,22 +121,22 @@ node3 -> node2;
              <dl class="attributes attributes-small">
               <dt class="body-small">bufferSize</dt>
               <dd class="body-medium">
-               <p>the maximum chunk size of the outgoing ZStream. Defaults to 64KiB.</p>
+               <p>the size of the buffer that the deflater writes its output into. Outgoing chunks can be larger than this size. Defaults to 64KiB.</p>
               </dd>
               <dt class="body-small">deflateLevel</dt>
               <dd class="body-medium">
-               <p>the deflate compression level</p>
+               <p>the deflate compression level, or <code>None</code> for the JVM default level, which gives the same output as level 6. Defaults to <code>None</code>.</p>
               </dd>
               <dt class="body-small">deflateStrategy</dt>
               <dd class="body-medium">
-               <p>a deflate compression strategy</p>
+               <p>a deflate compression strategy, or <code>None</code> for the default strategy of <code>java.util.zip.Deflater</code>. Defaults to <code>None</code>.</p>
               </dd>
              </dl>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L18" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L23" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>
@@ -157,17 +159,17 @@ node3 -> node2;
            <div class="originInfo"></div>
            <div class="memberDocumentation">
             <div class="documentableBrief doc">
-             <p>See <a href="GzipCompressor$#apply-590">apply</a> and <a href="Compressor#compress-b4f">Compressor.compress</a>.</p>
+             <p>Returns the compression pipeline of a <a href="GzipCompressor">GzipCompressor</a> with the default options, the same as <code>GzipCompressor().compress</code>. Its error type is <code>Nothing</code>.</p>
             </div>
             <div class="cover">
              <div class="doc">
-              <p>See <a href="GzipCompressor$#apply-590">apply</a> and <a href="Compressor#compress-b4f">Compressor.compress</a>.</p>
+              <p>Returns the compression pipeline of a <a href="GzipCompressor">GzipCompressor</a> with the default options, the same as <code>GzipCompressor().compress</code>. Its error type is <code>Nothing</code>.</p>
              </div>
              <h2 class="h200">Attributes</h2>
              <dl class="attributes attributes-small">
               <dt class="body-small">Source</dt>
               <dd class="body-medium">
-               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/gzip/src/main/scala/zio/compress/Gzip.scala#L26" target="_blank">Gzip.scala</a>
+               <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/gzip/src/main/scala/zio/compress/Gzip.scala#L33" target="_blank">Gzip.scala</a>
               </dd>
              </dl>
             </div>

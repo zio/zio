@@ -13,17 +13,18 @@
 <div class="cover">
  <div class="doc">
   <p>Write snappy in the framed format.</p>
+  <p>Throws a <code>java.lang.IllegalArgumentException</code> when an option is out of range, for example <code>requirement failed: blockSize must be in [1, 65536], got 70000</code>.</p>
  </div>
  <section id="attributes">
   <h2 class="h500">Value parameters</h2>
   <dl class="attributes">
    <dt class="body-small">blockSize</dt>
    <dd class="body-medium">
-    <p>the number of bytes from the input that are compressed together. Higher block sizes lead to higher compression ratios. Defaults to 64 KiB. Must be in [1, 64 KiB].</p>
+    <p>the number of bytes from the input that are compressed together. Larger blocks usually give smaller output. Defaults to 64 KiB. Must be in [1, 64 KiB].</p>
    </dd>
    <dt class="body-small">minCompressionRatio</dt>
    <dd class="body-medium">
-    <p>Defines the minimum compression ratio (<code>compressedLength / rawLength</code>) that must be achieved to write the compressed data. Defaults to 0.85. Must be in (0.0, 1.0].</p>
+    <p>the highest ratio of compressed length to raw length (<code>compressedLength / rawLength</code>) at which a block is written compressed; a block that compresses less well is written uncompressed. Defaults to 0.85. Must be in (0.0, 1.0].</p>
    </dd>
   </dl>
   <h2 class="h500">Attributes</h2>
@@ -32,13 +33,13 @@
    <dd class="body-medium">
     <div>
      <div>
-      <p><a href="https://github.com/google/snappy/blob/master/framing_format.txt">https://github.com/google/snappy/blob/master/framing_format.txt</a></p>
+      <p><a href="https://github.com/google/snappy/blob/main/framing_format.txt">Snappy framing format</a></p>
      </div>
     </div>
    </dd>
    <dt class="body-small">Source</dt>
    <dd class="body-medium">
-    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.1/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L23" target="_blank">SnappyWriteFormat.scala</a>
+    <a href="https://github.com/zio/zio-streams-compress/blob/v3.0.2/snappy/src/main/scala/zio/compress/SnappyWriteFormat.scala#L29" target="_blank">SnappyWriteFormat.scala</a>
    </dd>
    <dt class="body-small">Graph</dt>
    <dd class="body-medium">

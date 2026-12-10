@@ -41,11 +41,15 @@ A synthetic fiber made from a value has the id `FiberId.None`, and one made by c
 
 `Fiber.Status` describes the current status of a runtime fiber, as `Fiber.Runtime#status` returns it. It has three cases:
 
-| Case                                                      | The fiber...                                               | Fields                                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Fiber.Status.Running(runtimeFlags, trace)`               | is running on a thread                                     | its runtime flags, such as whether it is interruptible, and the location of the last effect it ran |
-| `Fiber.Status.Suspended(runtimeFlags, trace, blockingOn)` | is waiting, and is not running on any thread               | the same two fields, and `blockingOn`, the identity of what it waits for                           |
-| `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted | none                                                                                               |
+| Case                                                      | The fiber...                                                  | Fields                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Fiber.Status.Running(runtimeFlags, trace)`               | is running on a thread, or is queued to get one               | its runtime flags, such as whether it is interruptible, and the location of the last effect it ran |
+| `Fiber.Status.Suspended(runtimeFlags, trace, blockingOn)` | is waiting for an event, such as a timer, and holds no thread | the same two fields, and `blockingOn`, the identity of what it waits for                           |
+| `Fiber.Status.Done`                                       | has ended, whether it succeeded, failed or was interrupted    | none                                                                                               |
+
+A fiber that is ready to run but waits for a free thread, for example after `ZIO.yieldNow` or when all threads of its executor are busy, is `Running`, not `Suspended`. A fiber becomes `Suspended` only when it waits for an event, such as a timer or another fiber, and becomes `Running` again when that event happens or when it is interrupted. It always reaches `Done` from `Running`: an interrupted fiber that was `Suspended` is first woken up to run its finalizers.
+
+Over time, a fiber that sleeps for a second and then does some work goes through these statuses, and `Fiber.Runtime#status` returns the value shown under each part:
 
 `blockingOn` is the identity that the operation the fiber waits in records: the awaited fiber for `Fiber#await`, the fiber that created the promise for `Promise#await`, and `FiberId.None` for `ZIO.sleep` and `ZIO.never`. `Fiber.Status#isRunning`, `Fiber.Status#isSuspended` and `Fiber.Status#isDone` test for each case. For example, the `waiter` fiber of the [dump example](#dumping-fibers) below waits in `Fiber#await` for the `worker` fiber, and has this status; its last field is the identity of `worker`:
 
@@ -53,7 +57,7 @@ A synthetic fiber made from a value has the id `FiberId.None`, and one made by c
 Suspended(RuntimeFlags(Interruption, CooperativeYielding, FiberRoots), <empty>.MainApp.run(MainApp.scala:7), Runtime(580306965,1796789563520,<empty>.MainApp.run(MainApp.scala:6)))
 ```
 
-In the following example, we are going to `await` on a never-ending fiber and determine the id of that fiber, which we are blocking on:
+In the following example, a fiber waits with `Fiber#await` for a fiber that never ends, and we read the id of the fiber it waits for from its status:
 
 ```scala
 import zio._
@@ -108,6 +112,42 @@ The dump names the fiber, says how long it has been running and which fiber it w
 ```
 
 ## The Current Fiber
+
+Inside a ZIO effect, `ZIO.descriptor` returns a `Fiber.Descriptor` of the fiber that runs the effect, and `ZIO.descriptorWith` passes it to a function. The descriptor has these fields:
+
+| Field          | What it holds                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | the fiber's `FiberId.Runtime`                                                                                                      |
+| `status`       | its status, always `Fiber.Status.Running`, since the fiber is running when it reads its own descriptor                             |
+| `interrupters` | the fibers that have asked to interrupt it; a fiber usually sees them only in an uninterruptible region, where the interrupt waits |
+| `executor`     | the executor that runs it now                                                                                                      |
+| `isLocked`     | whether it is locked to that executor, for example inside `ZIO#onExecutor`, so that it does not shift back                         |
+
+`Fiber.Descriptor#interruptStatus` reads from the runtime flags whether the fiber is in an interruptible region. The following effect prints the descriptor in three places:
+
+```scala
+import zio._
+
+def describe(label: String): UIO[Unit] =
+  ZIO.descriptorWith { d =>
+    ZIO.debug(s"$label: ${d.interruptStatus}, locked = ${d.isLocked}, interrupters = ${d.interrupters}")
+  }
+
+val program: UIO[Unit] =
+  describe("default") *>
+    describe("uninterruptible").uninterruptible *>
+    describe("on the blocking executor").onExecutor(Runtime.defaultBlockingExecutor)
+```
+
+Running `program` prints:
+
+```
+default: Interruptible, locked = false, interrupters = Set()
+uninterruptible: Uninterruptible, locked = false, interrupters = Set()
+on the blocking executor: Interruptible, locked = true, interrupters = Set()
+```
+
+[Triggering Interruption](interruption/triggering-interruption.md) shows `interrupters` holding an interrupt that has not been delivered yet.
 
 Code that is not a ZIO effect, such as a callback from a Java library, sometimes needs to know which fiber is running it. `Fiber.currentFiber()` returns that fiber, or `None`. It needs an implicit `Unsafe`, and it returns `None` unless the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`, because storing the fiber in a `ThreadLocal` on every step has a cost.
 
