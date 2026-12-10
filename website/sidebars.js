@@ -563,6 +563,7 @@ module.exports = {
         "guides/how-to/batch-and-debounce-stream-events",
         "guides/how-to/pool-connections-with-zpool",
         "guides/how-to/diagnose-a-slow-application",
+        "guides/how-to/read-a-zio-stack-trace",
       ]
     },
     {
