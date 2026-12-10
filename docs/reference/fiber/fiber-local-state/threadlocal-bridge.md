@@ -1,6 +1,13 @@
 ---
 id: threadlocal-bridge
 title: "ThreadLocalBridge"
+description: "ThreadLocalBridge keeps a FiberRef in sync with a Java ThreadLocal, so Java libraries that read thread-local values see the current fiber's value."
+keywords:
+  - "ThreadLocalBridge"
+  - "ThreadLocal"
+  - "FiberRef"
+  - "Java Interop"
+  - "Supervisor"
 ---
 
 `ThreadLocalBridge` is a **service for synchronizing ZIO fiber-local state with Java `ThreadLocal` storage**. It enables seamless interoperability with legacy Java code and external libraries that rely on thread-local variables, while maintaining full compatibility with ZIO's fiber-based concurrency model.

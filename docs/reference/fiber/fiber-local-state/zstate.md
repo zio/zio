@@ -1,6 +1,12 @@
 ---
 id: zstate
 title: "ZState"
+description: "ZState models fiber-local state of type S in the ZIO environment: ZIO.stateful, getState, setState and updateState, built on FiberRef."
+keywords:
+  - "ZState"
+  - "Fiber-local State"
+  - "ZIO.stateful"
+  - "State Monad"
 ---
 
 `ZState[S]` models a value of type `S` that can be read from and written to during the execution of an effect. This is a higher-level construct built on top of [`FiberRef`](fiberref.md) and the environment type to support using ZIO where we might have traditionally used state monad transformers.
