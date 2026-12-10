@@ -11,7 +11,7 @@ keywords:
   - "Virtual Threads"
 ---
 
-Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, how to make a fiber yield its thread, and how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O.
+Fibers run on threads that the ZIO runtime manages. This page explains how a fiber moves between threads, how to make a fiber yield its thread, how ZIO runs each type of workload: CPU work, blocking I/O and asynchronous I/O, and how fibers compare with Java virtual threads.
 
 ## Thread Shifting - JVM
 A fiber is not tied to one thread. The runtime runs fibers on an executor, by default a thread pool that all fibers share, and a fiber may continue on a different thread each time it resumes.
@@ -36,85 +36,90 @@ def checksum(chunks: List[Array[Byte]]): UIO[Long] =
 Each yield has a cost, so it pays off only around work that holds the thread for a long time. Work that does not use ZIO operators at all cannot yield in the middle; the [CPU Work](#cpu-work) section below covers where to run it.
 
 ## Types of Workloads
-Let's discuss the types of workloads that a fiber can handle. There are three types of them:
-1. **CPU Work/Pure CPU Bound** is a workload that exploits the processing power of a CPU for pure computations of a huge chunk of work, e.g. complex numerical computations.
-2. **Blocking I/O** is a workload that goes beyond pure computation by doing communication in a blocking fashion. For example, waiting for a certain amount of time to elapse or waiting for an external event to happen are blocking I/O operations.
-3. **Asynchronous I/O** is a workload that goes beyond pure computation by doing communication asynchronously, e.g. registering a callback for a specific event.
+
+A fiber can do three kinds of work, and each kind runs best in a different place:
+
+1. **CPU work** is pure computation with no I/O, such as a complex numerical calculation.
+2. **Blocking I/O** is work that waits by parking its thread, such as a read from a `java.io.InputStream`, a JDBC call or `Thread.sleep`.
+3. **Asynchronous I/O** is work that waits by registering a callback and returning at once, so no thread waits with it.
 
 ### CPU Work
-What we refer to as CPU Work is pure computational firepower without involving any interaction and communication with the outside world. It doesn't involve any I/O operation. It's a pure computation. By I/O, we mean anything that involves reading from and writing to an external resource such as a file or a socket or web API, or anything that would be characterized as I/O. 
 
-Fibers are designed to be **cooperative** which means that **they will yield to each other as required to preserve some level of fairness**. If we have a fiber that is doing CPU Work which passes through one or more ZIO operations such as `flatMap` or `map`, as long as there exists a touchpoint where the ZIO runtime system can sort of keep a tab on that ongoing CPU Work then that fiber will yield to other fibers. These touchpoints allow many fibers who are doing CPU Work to end up sharing the same thread.
+CPU work does not read from or write to anything outside the program: no file, socket or web API.
 
-What if though, we have a CPU Work operation that takes a really long time to run? Let's say 30 seconds it does pure CPU Work very computationally intensive? What happens if we take that single gigantic function and put that into a `ZIO#attempt`? In that case there is no way for the ZIO Runtime to force that fiber to yield to other fibers. In this situation, the ZIO Runtime cannot preserve some level of fairness, and that single big CPU operation monopolizes the underlying thread. It is not a good practice to monopolize the underlying thread.
+Fibers are cooperative: they yield to each other so that every fiber gets a turn on the threads. When a fiber's CPU work is made of many ZIO operations, such as `ZIO#flatMap` and `ZIO#map`, the runtime can make the fiber yield between them, so many fibers doing CPU work can share one thread.
 
-ZIO has a special thread pool that can be used to do these computations. That's the **blocking thread pool**. The `ZIO#blocking` operator and its variants (see [here](../core/zio/zio.md#blocking-synchronous-side-effects)) can be used to run a big CPU Work on a dedicated thread. So, it doesn't interfere with all the other work that is going on simultaneously in the ZIO Runtime system.
+A single long computation inside one effect, for example 30 seconds of work inside one `ZIO.attempt`, gives the runtime no such chance. The fiber keeps its thread until the computation ends, and the fibers that would use that thread wait. Whether CPU work can yield depends on how it is written:
 
-If a CPU Work doesn't yield quickly, then that is going to monopolize a thread. So how can we determine that our CPU Work can yield quickly or not? 
-- If that overall CPU Work composes many ZIO operations, then due to the composition of ZIO operations, it has a chance to yield quickly to other fibers and doesn't monopolize a thread.
-- If that CPU work doesn't compose any ZIO operations, or we lift that from a legacy library, then the ZIO Runtime doesn't have any chance of yielding quickly to other fibers. So this fiber is going to monopolize the underlying thread.
+- If the work is made of many ZIO operations, the runtime can make it yield between them, and it does not monopolize a thread.
+- If the work makes no ZIO calls, for example a function from a library that does not use ZIO, the runtime cannot make it yield, and it holds its thread until it ends.
 
-The best practice is to run those huge CPU Work on a dedicated thread pool, by lifting them with `ZIO#blocking`.
+Long CPU work that cannot yield belongs on the blocking executor, a separate thread pool, so that it does not hold up the fibers on the default executor. `ZIO.attemptBlocking` runs a computation there (see [Blocking Synchronous Side-Effects](../core/zio/zio.md#blocking-synchronous-side-effects) for the other blocking constructors):
 
-:::note
+```scala mdoc:compile-only
+import zio._
 
-So as a rule of thumb, when we have a huge CPU Work that is not chunked with built-in ZIO operations, and thus going to monopolize the underlying thread, we should run that on a dedicated thread pool that is designed to perform CPU-driven tasks.
-:::
+def sumTo(n: Long): Long = (1L to n).foldLeft(0L)(_ + _)
+
+val total: Task[Long] = ZIO.attemptBlocking(sumTo(1000000000L))
+```
 
 ### Blocking I/O
-Inside Java, there are many methods that will put our thread to sleep. For example, if we call `read` on a socket and there is nothing to read right now because not enough bytes have been read from the other side over the TCP/IP protocol, then that will put our thread to sleep. 
 
-Most of the I/O operations and certainly all the classic I/O operations like `InputStream` and `OutputStream` are utilizing a locking mechanism that will `park` a thread. When we `write` to `OutputStream`, this method will `park` the thread and `wait` until the data has actually been written to file. It is the same way for `read` and similar blocking operations. Anytime we use a `lock`, anything in `java.util.concurrent.locks`, all those locks use this mechanism. All these operations are called blocking because they `park` the thread that is doing the work, and the thread that's doing the work goes to sleep.
+Many Java APIs park their thread while they wait. A `read` on a socket that has no bytes yet parks the thread until data arrives, and `InputStream`, `OutputStream`, `Reader`, `Writer`, JDBC and the locks in `java.util.concurrent.locks` work the same way. They are called blocking because they park the thread that runs them.
 
 :::note
-What we refer to as blocking I/O is not necessarily just an I/O operation. Remember every time we use a `lock` we are also `park`ing a thread. It goes to `sleep`, and it has to be woken up again. We refer to this entire class of operations as **blocking I/O**.
+Blocking is not only about I/O. Code that waits for a lock from `java.util.concurrent.locks` parks its thread too, so these pages count it as blocking I/O as well.
 :::
 
-There are multiple types of overhead associated with parking a thread:
+A parked thread still has costs:
 
-1. When we `park` a thread then that thread is still consuming resources, it's still obviously consuming stack resources, the heap, and all metadata associated with the underlying thread in the JVM.
+1. It keeps its stack, the objects it refers to and the JVM's data about the thread.
+2. Each platform thread is an operating system thread with memory reserved for its stack, even while it does no work.
+3. Parking a thread and waking it up again takes time.
 
-2. Since every JVM thread corresponds to an operating system level thread, there's a large amount of overhead even inside the operating system. Every thread has a pre-allocated stack size so that memory is reserved even if that thread is not doing any work. That memory is sort of reserved for the thread, and we cannot touch it. 
+This is why scalable applications prefer asynchronous I/O: they cannot afford thousands of parked threads. Many Java libraries offer only blocking APIs, though, JDBC among them, so a ZIO application often has to call blocking code.
 
-3. Besides, the actual process of putting a thread to sleep and then later waking it up again is computationally intensive. It slows down our computations.
+When a fiber runs blocking code, its thread is parked, and ZIO cannot prevent that: the API is designed to park the thread. While it is parked, the thread runs no other fiber.
 
-This is why it has become a sort of best practice and part of the architectural pattern of reactive applications to design what is called **non-blocking application**. Non-blocking is synonymous with asynchronous. Non-blocking and asynchronous and to some degree even reactive, they're all trying to get at something which is what we want: scalable applications.
+ZIO's default executor runs as many worker threads as `java.lang.Runtime#availableProcessors` reports, usually the number of CPU cores. More threads would not make CPU work faster: the operating system would switch the cores between the threads, and each switch costs time. However many fibers we create, even a hundred thousand, they share these few threads. If blocking code parks all of them, for example eight fibers that each wait for a socket read on an eight-core machine, every other fiber waits until one of those reads returns.
 
-Scalable applications cannot afford to have thousands of threads just sitting around doing nothing and just consuming work and taking a long time to wake up again. We cannot do blocking I/O in scalable applications. It is considered an anti-pattern because it is not efficient. That is not a way to build scalable applications, but nonetheless, we have to support that use case.
-
-Today, we have lots of common Java libraries that use blocking constructs, like `InputStream` and `OutputStream`, and `Reader` and `Writer`. Also, the JDBC is entirely blocking. The only way of doing database I/O in Java is blocking. So obviously, we have to do blocking I/O. We can do blocking I/O from a fiber. So is it best practice? No, it should be avoided whenever possible, but the reality is we have to do blocking I/O. 
-
-Whenever we lift a blocking I/O operation into ZIO, the ZIO Runtime is executing a fiber that is doing blocking I/O. The underlying thread will be parked, and it has to be woken up later. It doesn't have any ability to avoid this. It can't stop an underlying thread from being parked. That's just the way these APIs are designed. So, we have to block. There's no way around that. That fiber will be monopolizing the underneath thread and therefore that thread is not available for performing all the work of the other fibers in the system. So that can be a bottleneck point in our application. 
-
-And again, the solution to this problem is the same as the solution to the first class of problems, the CPU Work. The solution is to run this action **using the blocking thread pool** in ZIO which will ensure that this blocking code executes on its dedicated thread pool. **So it doesn't interfere or compete with the threads that are used for doing the bulk of work in your application**. So basically ZIO's philosophy is that if we _have_ to do CPU Work or blocking synchronous work that's ok we can do that. Just we need to do it in the right place. So it doesn't interfere with our primary thread pool.
-
-ZIO has one primary built-in fixed thread pool. This sort of workhorse thread pool is designed to be used for the majority of our application requirements. It has a certain number of threads in it and that stays constant over the lifetime of our application.
-
-Why is that the case? Well because for the majority of workloads in our applications, it does not actually help things to create more threads than the number of CPU cores. If we have eight cores, it does not accelerate any sort of processing to create more than eight threads. Because at the end of the day our hardware is only capable of running eight things at the same time. 
-
-If we create a thousand threads on a system that can only run eight of them in parallel at a time, then what does the operating system do? As we have not enough CPU cores, the operating system starts giving a little slice of the eight cores to all these threads by switching between them over and over again.
-
-The overhead for context switching between threads is significant. The CPU has to load in new registers, refill all its caches, it has to go through all these crazy complex processes that interfere with its main job to get stuff done. There's significant overhead associated with that. As a result, it's not going to be very efficient. We are going to waste a lot of our time and resources just switching back and forth between all these threads, that would kill our application.
-
-So for that reason, ZIO's default thread pool is fixed with a number of threads equal to the number of CPU cores. That is the best practice. That means that no matter how much work we create if we create a hundred thousand fibers, they will still run on a fixed number of threads.
-
-Let's say we do blocking I/O on the main ZIO thread pool, so we have got eight threads all sitting and parked on a socket read. What happens to all the other 100000 fibers in our system? They line up in a queue waiting for their chance to run. That's not ideal. That's why we should take these effects that either do blocking I/O, or they do big CPU Work that's not chunked and run them using ZIO's blocking thread pool which will give us a dedicated thread. 
-
-That dedicated thread is not efficient, but again, sometimes we have to interact with legacy code and legacy code is full of blocking code. We just need to be able to handle that gracefully and ZIO does that using the blocking thread pool.
+The fix is the same as for long CPU work: run blocking code on the blocking executor, with `ZIO.attemptBlocking` or `ZIO.blocking`. The blocking executor starts a new thread whenever all its threads are busy, and stops a thread that has been idle for 60 seconds, so blocking code never takes a thread away from the default executor. [Blocking Operations](interruption/blocking-operations.md) shows how to make blocking code interruptible. On Java 21 and later, the runtime can also run fibers on virtual threads, as [Enabling Virtual Threads](../core/runtime.md#enabling-virtual-threads) describes.
 
 ### Asynchronous I/O
-The third category is asynchronous I/O, and we refer to it as Async Work. Async Work is code that whenever it runs into something that it needs to wait on, instead of blocking and parking the thread, it registers a callback, and returns immediately.
 
-It allows us to register a callback and when that result is available then our callback will be invoked. Callbacks are the fundamental way in which code on the JVM waits without blocking a thread. Since Java 21, the JVM also has virtual threads, lightweight threads that the JVM schedules itself; on Java 21 and later, ZIO can run fibers on them, as described in [Enabling Virtual Threads](../core/runtime.md#enabling-virtual-threads).
+Asynchronous code waits without parking its thread: it registers a callback and returns at once. When the result is ready, for example when bytes arrive on a socket, a lock is acquired or a timer fires, the callback runs. Callbacks are the basic way in which code on the JVM waits without blocking a thread. Since Java 21, the JVM also has virtual threads, lightweight threads that the JVM schedules itself; on Java 21 and later, ZIO can run fibers on them, as described in [Enabling Virtual Threads](../core/runtime.md#enabling-virtual-threads).
 
-Callbacks have the pro that they don't wait for CPU. Instead of waiting to read the next chunk from a socket or instead of waiting to acquire a lock, all we have to do is call it and give it a callback. It doesn't need to do anything else. It can return control to the thread pool and then later on when that data has been read from the socket or when that lock has been acquired or when that amount of time has elapsed if we're sleeping for a certain amount of time, then our callback can be invoked. 
+Callbacks are efficient, but they are hard to work with: they do not compose with `try`/`finally`, and each callback has to pass its errors on by hand. Data types like `Future` and `ZIO` hide the callbacks: they wrap a callback-based API in a value that composes with `flatMap` and for-comprehensions. ZIO code rarely sees a callback. When it has to call a callback-based API, [`ZIO.async`](../core/zio/zio.md#asynchronous) turns that API into an effect.
 
-It has the potential to be extraordinarily efficient. The drawback of callbacks is they are not so pretty and fun to work with. They don't compose well with `try` / `finally` constructs. Error handling is really terrible, we have to do error propagation on our own. So that is what gave rise to data types like `Future` which eliminates the need for callbacks. By using `Future`s we can wrap callback-based APIs and get the benefits of async but without the callbacks. Also, it supports for-comprehension, so we can structure our code as a nice linear sequence. 
+ZIO's own waiting operations are asynchronous too. `ZIO.sleep`, `Queue#take`, `Queue#offer` on a full bounded queue, `Semaphore#withPermit` and `Promise#await` suspend the fiber without blocking a thread: they block the fiber, not the thread. `Thread.sleep` and the locks of `java.util.concurrent.locks` block the thread instead. Because asynchronous work holds no thread while it waits, it runs on the default executor.
 
-Similarly, in ZIO we never see a callback with ZIO, but fundamentally everything boils down to asynchronous operations on the JVM in a callback fashion. Callback base code is obscenely efficient, but it is extraordinarily painful to deal with directly. Data types like `Future` and `ZIO` allow us to avoid even seeing a callback in our code. 
+## Fibers and Virtual Threads
 
-With ZIO, we do not have to think about callbacks, unless sometimes, when we need to integrate with legacy code. ZIO has an appropriate constructor to turn that ugly callback-based API into a ZIO effect. It is the `async` constructor.
+Java 21 added virtual threads: threads that the JVM schedules itself, on a small pool of platform threads called carrier threads. Like fibers, virtual threads are cheap to create, and an application can run millions of them. When a virtual thread calls blocking code, such as `Thread.sleep` or a read from a socket, the JVM usually unmounts it from its carrier thread, so the carrier thread can run another virtual thread while it waits.
 
-Most of the ZIO operations that one would expect to be blocking do actually not block the underlying thread, but they offer blocking semantics managed by ZIO. For example, every time we see something like `ZIO.sleep` or when we take something from a queue (`queue.take`) or offer something to a queue (`queue.offer`) or if we acquire a permit from a semaphore (`semaphore.withPermit`) and so forth, we are just blocking semantically without actually blocking an underlying thread. If we use the corresponding methods in Java, like `Thread.sleep` or any of its `lock` machinery, then those methods are going to block a thread. So this is why we say that ZIO is 100% non-blocking, while Java threads are not.
+Fibers and virtual threads solve the same scaling problem, but fibers add more on top:
 
-All of the pieces of machinery that ZIO gives us are 100% asynchronous and non-blocking. As they don't block and monopolize the thread, all of the async work is executed on the primary thread pool in ZIO.
+| Aspect                      | ZIO fiber                                                 | Virtual thread                                                |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| Scheduled by                | the ZIO runtime, on its executor                          | the JVM, on carrier threads                                   |
+| Result                      | an `Exit[E, A]`: a typed value or a typed error           | none: a `Runnable` returns nothing, and errors are exceptions |
+| Stopping it                 | safe interruption, which runs the fiber's finalizers      | `Thread#interrupt`, which the code may ignore                 |
+| Lifetime                    | a child fiber is scoped to its parent                     | not tied to the thread that started it                        |
+| When it calls blocking code | its thread is blocked, unless it runs on a virtual thread | its carrier thread is usually freed                           |
+
+ZIO's own waiting operations, such as `ZIO.sleep` and `Queue#take`, never needed a thread: they suspend the fiber on any executor. Only code that blocks a thread gains from virtual threads, and the two work together: ZIO can run fibers on virtual threads. `Runtime.enableLoomBasedExecutor` replaces the default executor with one that runs each task on a new virtual thread, and `Runtime.enableLoomBasedBlockingExecutor` does the same for the blocking executor. Both layers fail with `LoomSupport.LoomNotAvailableException` on Java versions before 21. The following application runs its fibers on virtual threads:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  override val bootstrap = Runtime.enableLoomBasedExecutor
+
+  def run =
+    ZIO.foreachParDiscard(1 to 200)(_ => ZIO.succeed(Thread.sleep(1000)))
+}
+```
+
+Each of the 200 fibers blocks its thread for a second with `Thread.sleep`. On a 16-core machine with Java 21, this program ends after about one second, because each blocked virtual thread frees its carrier thread. Without the `bootstrap` layer, the 200 fibers share the 16 worker threads of the default executor, and the program takes about 13 seconds. On virtual threads, code that blocks no longer needs `ZIO.attemptBlocking` to keep the default executor free, but the fibers keep their typed errors, interruption and structured concurrency. [Enabling Virtual Threads](../core/runtime.md#enabling-virtual-threads) has more on both layers.
+
