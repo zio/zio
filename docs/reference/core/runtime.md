@@ -296,6 +296,8 @@ object MainApp extends ZIOAppDefault {
 
 ## Executors
 
+To find out why fibers wait for a thread and what to change, see [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md).
+
 An `Executor` runs the steps of fibers: the runtime hands it `Runnable`s and it runs them on its threads. Each fiber runs on one of two executors. The default executor runs ordinary effects, and the blocking executor runs `ZIO.attemptBlocking`, `ZIO.succeedBlocking` and the other blocking effects.
 
 ### Building an Executor
