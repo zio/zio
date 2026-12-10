@@ -10,8 +10,6 @@ keywords:
   - "Backoff"
 ---
 
-This page covers the [`Schedule`](./index.md) methods that change how long a schedule waits between recurrences.
-
 These methods control how long the schedule sleeps between steps.
 
 ## Adding Delays

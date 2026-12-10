@@ -10,8 +10,6 @@ keywords:
   - "Schedule Composition"
 ---
 
-This page covers the operators that build one [`Schedule`](./index.md) from two.
-
 These operators merge two schedules into one, combining their timing and their outputs. We can intersect (both must agree to continue), union (either is enough to continue), sequence (run one then the other), pipe (output of one feeds the input of the other), or route separate inputs to separate schedules.
 
 ## Intersection (AND)

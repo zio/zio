@@ -11,8 +11,6 @@ keywords:
   - "Schedule.recurWhile"
 ---
 
-This page lists the constructors of [`Schedule`](./index.md), grouped by how they decide to recur.
-
 The companion object provides a large set of pre-built schedules. Every factory returns a `WithState[S, Env, In, Out]`, making the concrete state type `S` visible to the type system.
 
 ## Predefined Schedules
