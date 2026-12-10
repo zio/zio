@@ -97,11 +97,12 @@ val upgradeDowngradeProgram: UIO[(Boolean, Boolean, Boolean, Boolean)] = for {
 
 ## Acquiring a write lock in a contentious scenario
 
-A write lock can be acquired immediately only if one of the following conditions are satisfied:
+A write lock can be acquired immediately only if one of the following conditions is satisfied:
 1. There are no other holders of the lock
 2. The current fiber is already holding a read lock and there are no other parties holding a read lock
+3. The current fiber already holds the write lock (reentrancy)
 
-If either of the above scenarios are untrue then attempting to acquire a write lock will semantically block the fiber.
+If none of the above scenarios is true then attempting to acquire a write lock will semantically block the fiber.
 Here is an example which demonstrates that a write lock can only be obtained by the fiber once all other readers (except 
 the fiber attempting to acquire the write lock) have released their hold on the (read or write) lock.
 

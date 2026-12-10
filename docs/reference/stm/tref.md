@@ -120,7 +120,7 @@ val updateMultiple: UIO[Int] = for {
 
 ## Modify the value of the TRef
 
-The modify function `A => (B, A): B` works similar to `update`, but allows extracting some information (the `B`) out of the update operation. 
+The modify function `A => (B, A)` works similar to `update`, but allows extracting some information (the `B`) out of the update operation. The second element of the tuple becomes the new value of the `TRef`, and the first element is the result of the transaction. 
 
 Modify the value in a single transaction:
 
@@ -179,7 +179,7 @@ val transferredMoney: UIO[String] = for {
 
 In this example, we create and commit two transactional references for the sender and receiver to be able to extract their value. 
 On the following step, we create an atomic transactional that updates both accounts only when there is sufficient balance available in the sender account. In the end, we fork to run asynchronously.
-On the running fiber, we suspend until the sender balance suffers changes, in this case, to reach `zero`. Finally, we extract the new values out of the accounts and combine them in one result.
+On the running fiber, we suspend until the sender balance becomes zero; the transaction runs again each time the balance changes and completes once it is zero. Finally, we extract the new values out of the accounts and combine them in one result.
 
 ## See Also
 

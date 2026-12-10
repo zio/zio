@@ -100,7 +100,7 @@ val retainedEvenValues: UIO[TMap[String, Int]] = (for {
 } yield tMap).commit
 ```
 
-Note that `retainIf` and `removeIf` serve the same purpose as `filter` and `filterNot`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
+Note that `retainIf` and `removeIf` play the role that `filter` and `filterNot` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
 
 ## Retrieve the value from a TMap
 
@@ -190,7 +190,7 @@ val transformValuesMTMap: UIO[TMap[String, Int]] = (for {
 } yield tMap).commit
 ```
 
-Note that both `transform` and `transformValues` serve the same purpose as `map` and `mapValues`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `transform` and `transformValues` are destructive - calling them can modify the collection.
+Note that both `transform` and `transformValues` play the role that `map` and `mapValues` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `transform` and `transformValues` are destructive - calling them can modify the collection.
 
 Folds the bindings of a `TMap` into one value, starting from the specified zero and combining with the specified function:
 

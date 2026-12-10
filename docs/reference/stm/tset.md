@@ -90,7 +90,7 @@ val retainedEvenElems: UIO[TSet[Int]] = (for {
 } yield tSet).commit
 ```
 
-Note that `retainIf` and `removeIf` serve the same purpose as `filter` and `filterNot`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
+Note that `retainIf` and `removeIf` play the role that `filter` and `filterNot` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
 
 ## Union of a TSet
 
@@ -170,7 +170,7 @@ val shrinkTSet: UIO[TSet[Int]] = (for {
 ```
 Resulting set in example above has only one element.
 
-Note that `transform` serves the same purpose as `map`. The reason for naming it differently was to emphasize a distinction in its nature. Namely, `transform` is destructive - calling it can modify the collection.
+Note that `transform` plays the role that `map` plays on an immutable collection. The reason for naming it differently was to emphasize a distinction in its nature. Namely, `transform` is destructive - calling it can modify the collection.
 
 The elements can be mapped effectfully via `transformSTM`:
 

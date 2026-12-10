@@ -10,7 +10,7 @@ A `THub` is an asynchronous message hub like `Hub` but it can participate in STM
 The fundamental operators on a `THub` are `publish` and `subscribe`:
 
 ```scala
-trait THub[A] {
+sealed abstract class THub[A] extends TEnqueue[A] {
   def publish(a: A): USTM[Boolean]
   def subscribe: USTM[TDequeue[A]]
 }
