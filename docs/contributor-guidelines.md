@@ -231,11 +231,9 @@ Sit back, relax, and enjoy being a ZIO contributor!
 
 # Using AI Tools
 
-AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask four things.
+AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
 
 **Say when AI helped.** Fill in the "AI use" line of the pull request template or the issue form. One line naming the tool and what it did is enough, and a signature such as `🤖 LLM-written` counts. Saying so is not a mark against you.
-
-**Review it before we do.** Read every line the tool produced, make sure it compiles and `sbt test` passes, and check that the APIs and links it mentions exist.
 
 **Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, you answer review questions yourself, and you fix what the review finds.
 
