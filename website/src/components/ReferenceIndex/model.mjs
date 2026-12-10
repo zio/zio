@@ -131,21 +131,21 @@ export const MOST_USED = [
 
 export const TASKS = [
   {
-    title: 'Describe and run a program',
+    title: 'Describe and Run a Program',
     links: [
       { label: 'ZIO', doc: 'reference/core/zio/zio' },
       { label: 'ZIOApp', doc: 'reference/core/zioapp' },
     ],
   },
   {
-    title: 'Handle failures',
+    title: 'Handle Failures',
     links: [
       { label: 'Error Management', category: 'Error Management' },
       { label: 'Cause', doc: 'reference/core/cause' },
     ],
   },
   {
-    title: 'Repeat or retry',
+    title: 'Repeat or Retry',
     links: [
       { label: 'Schedule', doc: 'reference/schedule' },
       {
@@ -155,21 +155,21 @@ export const TASKS = [
     ],
   },
   {
-    title: 'Provide dependencies',
+    title: 'Provide Dependencies',
     links: [
       { label: 'ZLayer', doc: 'reference/contextual/zlayer' },
       { label: 'Dependency Injection', category: 'Dependency Injection' },
     ],
   },
   {
-    title: 'Run work concurrently',
+    title: 'Run Work Concurrently',
     links: [
       { label: 'Fibers', category: 'Fibers' },
       { label: 'Interruption', category: 'Interruption' },
     ],
   },
   {
-    title: 'Share state between fibers',
+    title: 'Share State Between Fibers',
     links: [
       { label: 'Ref', doc: 'reference/concurrency/primitives/ref' },
       {
@@ -179,7 +179,7 @@ export const TASKS = [
     ],
   },
   {
-    title: 'Make fibers wait for each other',
+    title: 'Make Fibers Wait for Each Other',
     links: [
       { label: 'Promise', doc: 'reference/concurrency/primitives/promise' },
       { label: 'Semaphore', doc: 'reference/concurrency/primitives/semaphore' },
@@ -187,7 +187,7 @@ export const TASKS = [
     ],
   },
   {
-    title: 'Process many values',
+    title: 'Process Many Values',
     links: [
       { label: 'ZStream', category: 'ZStream' },
       { label: 'ZSink', category: 'ZSink' },

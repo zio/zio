@@ -208,7 +208,7 @@ export default function ReferenceIndex() {
       <header className={styles.hero}>
         <span className="eyebrow">Reference</span>
         <h1 className={styles.title}>
-          Every ZIO type, <span className="gradient-text">in one place</span>
+          Every ZIO Type, <span className="gradient-text">in One Place</span>
         </h1>
         <p className={styles.lead}>
           Start with the types most programs use, or with what you need to do.
@@ -220,7 +220,7 @@ export default function ReferenceIndex() {
 
       <section className={styles.section} aria-labelledby="all-areas">
         <h2 id="all-areas" className={styles.h2}>
-          All areas
+          All Areas
         </h2>
         <ul className={styles.areas}>
           {areas.map((area) => (
