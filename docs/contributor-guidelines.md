@@ -10,6 +10,8 @@ We welcome contributions from all people! You will learn about functional progra
 
 _You too can contribute to ZIO, we believe in you!_
 
+AI tools are welcome in ZIO. Please read [Using AI Tools](#using-ai-tools) below before you open an issue or a pull request with their help.
+
 # Contributing
 
 ## Getting Started
@@ -90,6 +92,10 @@ Issues are tagged with various labels, such as `good first issue`, which help yo
 If some issue is confusing or you think you might need help, then just post a comment on the issue asking for help. Typically, the author of the issue will provide as much help as you need, and if the issue is critical, leading ZIO contributors will probably step in to mentor you and give you a hand, making sure you understand the issue thoroughly.
 
 Once you've decided on an issue and understand what is necessary to complete the issue, then it's a good idea to post a comment on the issue saying that you intend to work on it. Otherwise, someone else might work on it too!
+
+Before you start, check the issue's timeline for pull requests that are already open. If one exists, consider reviewing or helping with it instead of opening a second one. A pull request that repeats an earlier open one and adds nothing new may be closed.
+
+Some old issues, especially the ones labelled `performance`, need design decisions as well as code. For changes like these, describe your plan in the issue and wait for a maintainer's reply before you write the code.
 
 ### Fix an Issue
 
@@ -193,7 +199,9 @@ git push
 
 Next, [open a new pull request](https://github.com/zio/zio/compare) on GitHub, and select _Compare Across Forks_. On the right hand side, choose your own fork of the ZIO repository, in which you've been making your contribution.
 
-Provide a description for the pull request, which details the issue it is fixing, and has other information that may be helpful to developers reviewing the pull request.
+Provide a description for the pull request, which details the issue it is fixing, and has other information that may be helpful to developers reviewing the pull request. The pull request template asks for this, for how you tested the change, and for a one-line note on whether an AI tool helped.
+
+On your first pull request, a bot asks you to sign the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). It covers everything you submit, including code written with an AI tool, so make sure you have the right to contribute it.
 
 Finally, click _Create Pull Request_!
 
@@ -220,6 +228,18 @@ After you make changes, you may need to remind reviewers to check out the code a
 If you don't get a merge in a day after your review is successful, then please gently remind folks that your code is ready to be merged.
 
 Sit back, relax, and enjoy being a ZIO contributor!
+
+# Using AI Tools
+
+AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
+
+**Say when AI helped.** Fill in the "AI use" line of the pull request template or the issue form. One line naming the tool and what it did is enough, and a signature such as `🤖 LLM-written` counts. Saying so is not a mark against you.
+
+**Review it before we do, and own it.** Read every line the tool produced, make sure it compiles and `sbt test` passes, and check that the APIs and links it mentions exist. You are the author: you can explain each change, and you answer review questions yourself.
+
+**Respect the CLA.** The [ZIO Contributor License Agreement](#zio-contributor-license-agreement) covers AI-assisted work too, so make sure you have the right to contribute the output under Apache 2.0.
+
+Maintainers may close a pull request, with a short note on how to continue, if it repeats an earlier open one, shows no sign of human review, or its author cannot explain it. Writing style alone is never the reason; if we are unsure, we ask.
 
 # ZIO Contributor License Agreement
 
