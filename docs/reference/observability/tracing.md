@@ -18,7 +18,7 @@ In a distributed system, a request can span multiple services and each service c
 
 ZIO Telemetry supports tracing through the OpenTelemetry API. To learn more about tracing, please refer to the [ZIO Telemetry documentation](https://zio.dev/zio-telemetry/opentelemetry).
 
-ZIO's implicit `Trace` parameter is a different thing. ZIO creates a `Trace` at each call site of a ZIO operator, recording its source location. The default logger uses it for the `location`, `file` and `line` fields of each log entry (see [ZLogger](logging/zlogger.md)), and a [`Cause`](../core/cause.md) uses it for the ZIO stack trace of each failure. It does not follow a request across services: distributed tracing needs ZIO Telemetry.
+ZIO's implicit `Trace` parameter is a different thing. ZIO creates a `Trace` at each call site of a ZIO operator, recording its source location. The default logger uses it for the `location`, `file` and `line` fields of each log entry (see [ZLogger](logging/zlogger.md)), and a [`Cause`](../core/cause.md) uses it for the ZIO stack trace of each failure. It does not follow a request across services: distributed tracing needs ZIO Telemetry. [Read a ZIO Stack Trace](../../guides/how-to/read-a-zio-stack-trace.md) shows how to read the trace that ZIO prints for a failure.
 
 ## Passing Traces Through Library Code
 

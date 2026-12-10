@@ -116,7 +116,7 @@ myApp.cause.debug
 
 ### Die
 
-The `Die` cause indicates a defect, an _unexpected failure_ of type `Throwable`. It contains the stack trace of the defect that occurred. We can use `Cause.die` to create one:
+The `Die` cause indicates a defect, an _unexpected failure_ of type `Throwable`. It contains the stack trace of the defect that occurred; [Read a ZIO Stack Trace](../../guides/how-to/read-a-zio-stack-trace.md) explains how to read it. We can use `Cause.die` to create one:
 
 ```scala mdoc:compile-only
 import zio._
