@@ -235,7 +235,7 @@ AI tools are welcome in ZIO, for code, tests, documentation, issues and pull req
 
 **Say when AI helped.** Say in the pull request description that you used AI, or answer the "AI use" question in the issue form. A signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
 
-**Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, you answer review questions yourself, and you fix what the review finds.
+**Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, and you follow up on the review, answering questions and fixing what it finds, with or without AI.
 
 **Respect the CLA.** The [ZIO Contributor License Agreement](#zio-contributor-license-agreement) covers AI-assisted work too, so make sure you have the right to contribute the output under Apache 2.0.
 
