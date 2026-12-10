@@ -239,8 +239,6 @@ AI tools are welcome in ZIO, for code, tests, documentation, issues and pull req
 
 **Respect the CLA.** The [ZIO Contributor License Agreement](#zio-contributor-license-agreement) covers AI-assisted work too, so make sure you have the right to contribute the output under Apache 2.0.
 
-Maintainers may close a pull request, with a short note on how to continue, if it repeats an earlier open one, shows no sign of human review, or its author cannot explain it. Writing style alone is never the reason; if we are unsure, we ask.
-
 # ZIO Contributor License Agreement
 
 Thank you for your interest in contributing to the ZIO open source project.
