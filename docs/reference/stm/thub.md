@@ -39,4 +39,4 @@ val firstMessage: UIO[String] =
   } yield message
 ```
 
-A subscription has the type `TDequeue`, the consumer side of a transactional queue, which can only take, peek and shut down. A `THub` itself is a `TEnqueue`, the producer side, which can only offer. See [Producer and Consumer Views](tqueue.md#producer-and-consumer-views) on the `TQueue` page.
+A subscription has the type `TDequeue`, the consumer side of a transactional queue, which takes and peeks at messages and can also report its size and capacity and be shut down. A `THub` itself is a `TEnqueue`, the producer side, which offers messages and can also report its size and capacity and be shut down; `publish` and `publishAll` are the hub's names for `offer` and `offerAll`. See [Producer and Consumer Views](tqueue.md#producer-and-consumer-views) on the `TQueue` page.

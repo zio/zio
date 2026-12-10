@@ -16,8 +16,7 @@ causing a deadlock.
 
 ## Semantics 
 
-This lock allows both readers and writers to reacquire read or write locks with reentrancy guarantees. Readers are not 
-allowed until all write locks held by the writing fiber have been released. Writers are not allowed unless there are no 
+This lock allows both readers and writers to reacquire read or write locks with reentrancy guarantees. Other fibers cannot acquire a read lock until the fiber holding the write lock has released all its write locks; the writing fiber itself may still acquire read locks. Writers are not allowed unless there are no 
 other locks or the fiber wanting to hold a write lock already has a read lock and there are no other fibers holding a 
 read lock. 
 
@@ -70,9 +69,9 @@ import zio.stm._
 val multipleReadLocksProgram: UIO[(Int, Int)] = for {
   lock          <- TReentrantLock.make.commit
   fiber0        <- lock.acquireRead.commit.fork // fiber0 acquires a read-lock
-  currentState1 <- fiber0.join                  // 1 read lock held
+  currentState1 <- fiber0.join                  // fiber0 holds 1 read lock
   fiber1        <- lock.acquireRead.commit.fork // fiber1 acquires a read-lock
-  currentState2 <- fiber1.join                  // 2 read locks held 
+  currentState2 <- fiber1.join                  // fiber1 holds 1 read lock; the lock has 2 in total (see readLocks)
 } yield (currentState1, currentState2)
 ```
 

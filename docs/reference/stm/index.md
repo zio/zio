@@ -204,7 +204,7 @@ A transaction has two ways to run again: after a conflict it runs again at once,
 
 ## STM Data Types
 
-Like the `ZIO` data type, the `ZSTM` has some type aliases as follows:
+The [`ZSTM`](stm.md) data type describes a transaction; like the `ZIO` data type, it has some type aliases as follows:
 
 ```scala
 type RSTM[-R, +A]  = ZSTM[R, Throwable, A]
@@ -219,7 +219,7 @@ There are a variety of transactional data structures that can take part in an ST
 - **[TArray](tarray.md)** - A `TArray[A]` is an array of mutable references that can participate in transactions.
 - **[TRandom](trandom.md)** — `TRandom` is a random service that provides utilities to generate random numbers, which can participate in STM transactions.
 - **[TSet](tset.md)** - A `TSet` is a mutable set that can participate in transactions.
-- **[TMap](tmap.md)** - A `TMap[A]` is a mutable map that can participate in transactions.
+- **[TMap](tmap.md)** - A `TMap[K, V]` is a mutable map that can participate in transactions.
 - **[TRef](tref.md)** - A `TRef` is a mutable reference to an immutable value that can participate in transactions.
 - **[TPriorityQueue](tpriorityqueue.md)** - A `TPriorityQueue[A]` is a mutable priority queue that can participate in transactions.
 - **[TPromise](tpromise.md)** - A `TPromise` is a mutable reference that can be set exactly once and can participate in transactions.
@@ -235,11 +235,11 @@ Since STM places a great emphasis on compositionality, we can build upon these d
 1. **Composable Transaction** — Combining atomic operations using locking-oriented programming is almost impossible. ZIO provides the `STM` data type, which has lots of combinators to compose transactions.
 2. **Declarative** — ZIO STM is completely declarative. It doesn't require us to think about low-level primitives. It doesn't force us to think about the ordering of locks. Reasoning concurrent programs in a declarative fashion is very simple. We can just focus on the logic of our program and run it in a concurrent environment deterministically. The user code is much simpler of course because it doesn't have to deal with the concurrency at all. 
 3. **Optimistic Concurrency** — In most cases, we are allowed to be optimistic unless there is tremendous contention. So if we haven't tremendous contention it really pays to be optimistic. It allows a higher volume of concurrent transactions.
-4. **Lock-Free** — All operations are non-blocking using lock-free algorithms.
+4. **No Manual Locking** — We never write locks ourselves. The runtime holds a short per-`TRef` lock only while it validates and commits a transaction, and a transaction that finds a lock busy runs again instead of waiting.
 5. **Fine-Grained Locking**— Coarse-grained locking is very simple to implement, but it has a negative impact on performance, while fine-grained locking significantly has better performance, but it is very cumbersome, sophisticated, and error-prone even for experienced programmers. We would like to have the ease of use of coarse-grain locking, but at the same time, we would like to have the efficiency of fine-grain locking. ZIO provides several data types which are a very coarse way of using concurrency, but they are implemented as if every single word were lockable. So the granularity of concurrency is fine-grained. It increases the performance and concurrency. For example, if we have two fibers accessing the same `TArray`, one of them reads and writes on the first index of our array, and another one reads and writes to the second index of that array, they will not conflict. It is just like as if we were locking the indices, not the whole array. 
 
 ## Implication of Using STM
 
 1. **Running I/O Inside STM**— There is a strict boundary between the `STM` world and the `ZIO` world. This boundary propagates even deeper because we are not allowed to execute arbitrary effects in the `STM` universe. Performing side effects and I/O operations inside a transaction is problematic. In the `STM` the only effect that exists is the `STM` itself. We cannot print something or launch a missile inside a transaction as it will nondeterministically get printed on every reties that transaction does that.
 2. **Large Allocations** — We should be very careful in choosing the best data structure for using STM operations. For example, if we use a single data structure with `TRef` and that data structure occupies a big chunk of memory. Every time we are updating this data structure during the transaction, the runtime system needs a fresh copy of this chunk of memory.
-3. **Running Expensive Operations**— The beautiful feature of the `retry` combinator is when we decide to retry the transaction, the `retry` avoids the busy loop. It waits until any of the underlying transactional variables have changed. However, we should be careful about running expensive operations multiple times.
+3. **Running Expensive Operations**— The beautiful feature of the `retry` combinator is when we decide to retry the transaction, the `retry` avoids the busy loop. It waits until another transaction finishes using any of the underlying transactional variables. However, we should be careful about running expensive operations multiple times.

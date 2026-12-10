@@ -184,7 +184,7 @@ val transformSTMTSet: UIO[TSet[Int]] = (for {
 } yield tSet).commit
 ```
 
-Folds the elements of a `TSet` using the specified associative binary operator:
+Folds the elements of a `TSet` into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._

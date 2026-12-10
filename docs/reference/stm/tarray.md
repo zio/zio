@@ -104,7 +104,7 @@ val transformSTMTArray: UIO[TArray[Int]] = (for {
 } yield tArray).commit
 ```
 
-Folds the elements of a `TArray` using the specified associative binary operator:
+Folds the elements of a `TArray` from first to last into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._

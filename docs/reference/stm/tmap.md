@@ -3,7 +3,7 @@ id: tmap
 title: "TMap"
 ---
 
-A `TMap[A]` is a mutable map that can participate in transactions in STM.
+A `TMap[K, V]` is a mutable map that can participate in transactions in STM.
 
 ## Create a TMap
 
@@ -192,7 +192,7 @@ val transformValuesMTMap: UIO[TMap[String, Int]] = (for {
 
 Note that both `transform` and `transformValues` serve the same purpose as `map` and `mapValues`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `transform` and `transformValues` are destructive - calling them can modify the collection.
 
-Folds the elements of a `TMap` using the specified associative binary operator:
+Folds the bindings of a `TMap` into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._
@@ -233,7 +233,7 @@ val foreachTMap = (for {
 
 ## Check TMap membership
 
-Checking whether key-value pair is present in a `TMap`:
+Checking whether a key is present in a `TMap`:
 
 ```scala mdoc:silent
 import zio._
@@ -324,7 +324,7 @@ runSTM(for {
 
 ### Updating Many Bindings
 
-`TMap#deleteAll` removes the bindings of several keys at once. `TMap#removeIfDiscard` and `TMap#retainIfDiscard` work like `TMap#removeIf` and `TMap#retainIf` but do not return the removed bindings. `TMap#putIfAbsent` adds a binding only when the key is missing, and `TMap#updateWith` computes the new value of one key from its current value, both as `Option`s, so returning `None` removes the binding:
+`TMap#deleteAll` removes the bindings of several keys at once. `TMap#removeIfDiscard` and `TMap#retainIfDiscard` work like `TMap#removeIf` and `TMap#retainIf` but do not return the removed bindings. `TMap#putIfAbsent` adds a binding only when the key is missing, and `TMap#updateWith` computes the new value of one key from its current value as an `Option` (the function takes `Option[V]` and returns `Option[V]`), so returning `None` removes the binding:
 
 ```scala mdoc
 runSTM(for {
