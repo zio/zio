@@ -100,10 +100,10 @@ object ZStateExample extends ZIOAppDefault {
 }
 ```
 
-The output of running this snippet code would be as below:
+The output of running this snippet code would be as below (the first two lines can come in either order, because the forked fiber runs at the same time as its parent):
 
 ```
-Current state before merging the fiber: MyState(6)
 Current state inside the forked fiber: MyState(2)
+Current state before merging the fiber: MyState(6)
 The final state: MyState(2)
 ```
