@@ -13,7 +13,7 @@ keywords:
 
 import ThemedImage from '@theme/ThemedImage';
 
-`FiberRef` is a data structure for managing and accessing thread-local values within a ZIO fiber. Thread-local storage (TLS) is a mechanism that provides each fiber its own separate storage space. A `FiberRef[A]` is a specialized type of mutable reference (`Ref[A]`) that allows us to store and retrieve values of type `A` that are local to a specific fiber.  
+`FiberRef` is a data structure for managing and accessing thread-local values within a ZIO fiber. Thread-local storage (TLS) is a mechanism that provides each fiber its own separate storage space. A `FiberRef[A]` is similar to a mutable reference (`Ref[A]`): it lets us store and retrieve values of type `A`, but each value is local to a specific fiber.  
 
 The `FiberRef` data structure allows us to perform operations such as reading the current value, updating the value, or modifying the value atomically within a fiber. It ensures thread-safety and isolation between different fibers, allowing them to have their own independent values for the `FiberRef`. Each fiber maintains its own copy of the fiber-specific variable, and modifications to the variable made by one fiber do not affect the values seen by other fibers.
 
@@ -218,7 +218,7 @@ Hello World!
 [name=Jane] [fiber_id=5] Processing request
 [name=John] [fiber_id=6] Processing request
 [name=John] Finished processing request
-  [name=Jane] Finished processing request
+[name=Jane] Finished processing request
 All requests processed
 ```
 
@@ -296,7 +296,7 @@ object Logging {
 }
 ```
 
-Now, changing the default logger is made easy with the Logging.withLogger function. Let's disable the default logger for a specific section of our example by utilizing Logging.silentLogger:
+Now, changing the default logger is made easy with the `Logging.locallyWithLogger` function. Let's disable the default logger for a specific section of our example by utilizing `Logging.silentLogger`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -741,7 +741,7 @@ val withoutJoin =
 
 In the previous section, we learned the following:
 
-1. Whenever a child fiber merges back into its parent, the value of the child fiber is, by default, replaced with the parent's value.
+1. Whenever a child fiber is joined back into its parent, the parent's value is, by default, replaced with the child fiber's value.
 2. When we have multiple child fibers, and all of them join their parent, the value of the last child to join will prevail, replacing the parent's value.
 
 Let's examine these two rules with a simple example:
@@ -837,20 +837,21 @@ object Main extends ZIOAppDefault {
 
   def run =
     for {
-      - <- withRetry(5) <&> withIntervals(3)
+      _ <- withRetry(5) <&> withIntervals(3)
       _ <- retryConfig.get.debug("retryConfig")
     } yield ()
 
 }
 ```
 
-Unfortunately, with this change, the output does not align with our intended outcome:
+Unfortunately, with this change, one of the two updates is always lost. Depending on which child fiber finishes last, the output is either of these:
 
 ```scala
 retryConfig: Map(retries -> 3, intervals -> 3)
+retryConfig: Map(retries -> 5, intervals -> 2)
 ```
 
-The intervals have been successfully updated, but the retries remain unchanged. Why is this the case? It's because both fibers are overwriting the same state, resulting in the corruption of the final value. In the previous scenario, the updates are as follows:
+In the first output, the intervals have been successfully updated, but the retries remain unchanged. Why is this the case? It's because both fibers are overwriting the same state, resulting in the corruption of the final value. When the right fiber finishes last, the updates are as follows:
 
 ```scala
 Parent fiber: Map(retries -> 3, intervals -> 2)
@@ -885,17 +886,17 @@ By having an instance of `Differ[Value, Patch]`, we have the ability to do the f
   3. Using the **patch** function we can apply a `Patch` to a value to produce a new value.
   4. The **empty** function gives us a `Patch` that represents no changes.
 
-To implement a `Differ` for a data type, we need to implement these 4 functions. We have four laws associated with any `Differ` value of type `Differ[Value, Patch]`:
+To implement a `Differ` for a data type, we need to implement these 4 functions. We have five laws associated with any `Differ` value of type `Differ[Value, Patch]`:
 
   1. The `combine` function is associative, which means that combining two patches and then combining the result with a third patch is the same as combining the first patch with the combination of the second and third patches.
   2. Combining a patch with an empty patch is the same as the patch itself.
   3. Diffing a value with itself produces an empty patch.
-  4. Diffing two values and then patching the first value with the resulting patch results in the second value.
+  4. Diffing two values and then patching the first value with the resulting patch results in the second value (for a differ built with `Differ#transform`, this holds only when its two functions are inverses of each other).
   5. Patching a value with an empty patch results in the original value.
 
 ZIO includes some utilities which helps us to create `Differ` instances for more complex data types:
 
-- Instances of `Differ` for common data types, such as `Map`, `Set`, and `Chunk`.
+- Constructors of `Differ` for common data types: `Differ.map`, `Differ.set`, and `Differ.chunk`.
 - `Differ.update[A]`, which constructs a differ that diffs two values by returning a function that sets the value to the new value.
 - `Differ.map`, which constructs a map differ from a differ which knows how to diff the values of the map.
 - `Differ#zip`, is used to combine two differs into a single differ that works on a tuple of values.
@@ -971,7 +972,7 @@ retryConfig: Map(retries -> 5, intervals -> 3)
 ```
 
 :::note
-Please note that as the `combine` operation of `Differ` is associative, the order of the updates does not change the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
+Please note that each child fiber's change is captured as a patch, and the patches are combined with `Differ#combine`. Updates to different keys (or different fields) therefore all survive the join, whichever child is joined first. If two fibers update the same key or field, the patch applied last wins, so the order of the joins decides the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
 :::
 
 ### Second Solution: Compositional Updates For The `RetryConfig` Case Class 
