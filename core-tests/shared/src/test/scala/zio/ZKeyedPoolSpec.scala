@@ -70,6 +70,24 @@ object ZKeyedPoolSpec extends ZIOBaseSpec {
             .flatMap(_ => ZIO.scope.map(_.asInstanceOf[Scope.Closeable].size))
             .map(v => assertTrue(v == 1)) // Pool's finalizer
         )
+      },
+      test("interruption during first get does not fail subsequent gets") {
+        for {
+          started     <- Promise.make[Nothing, Unit]
+          allocations <- Ref.make(0)
+          pool <- ZKeyedPool.make(
+                    (_: String) =>
+                      allocations.updateAndGet(_ + 1).flatMap {
+                        case 1 => started.succeed(()) *> ZIO.never
+                        case n => ZIO.succeed(s"item-$n")
+                      },
+                    size = 4
+                  )
+          first   <- ZIO.scoped(pool.get("key")).fork
+          _       <- started.await
+          _       <- first.interrupt
+          results <- ZIO.foreach(1 to 4)(_ => ZIO.scoped(pool.get("key")).exit)
+        } yield assertTrue(results.forall(_.isSuccess))
       }
     ) @@ exceptJS
 
