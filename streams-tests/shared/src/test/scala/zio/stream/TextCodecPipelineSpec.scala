@@ -518,6 +518,22 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             .runCollect
             .map(out => assertTrue(out == Chunk(BOM.Utf8, Chunk.empty)))
         },
+        test("utf8Encode emits all the bytes of an input chunk with that chunk") {
+          val text = "\u4e2d" * 2000
+          ZStream(text)
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(stringToByteChunkOf(StandardCharsets.UTF_8, text), Chunk.empty)))
+        },
+        test("utf32BEDecode emits all the characters of an input chunk with that chunk") {
+          val text = "\ud83d\ude00" * 1024
+          ZStream
+            .fromChunk(stringToByteChunkOf(CharsetUtf32BE, text))
+            .via(ZPipeline.utf32BEDecode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk(text, "")))
+        } @@ runOnlyIfSupporting("UTF-32BE"),
         test("encodeCharsWith emits one chunk per input chunk and one at the end") {
           ZStream
             .fromChunks(Chunk('a', '\u00e9'), Chunk('b'))
