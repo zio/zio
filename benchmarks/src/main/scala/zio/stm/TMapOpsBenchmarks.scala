@@ -37,6 +37,10 @@ class TMapOpsBenchmarks {
     unsafeRun(ZIO.foreachDiscard(calls)(_ => map.get(idx).commit))
 
   @Benchmark
+  def contains(): Unit =
+    unsafeRun(ZIO.foreachDiscard(calls)(_ => map.contains(idx).commit))
+
+  @Benchmark
   def update(): Unit =
     unsafeRun(ZIO.foreachDiscard(calls)(_ => map.put(idx, idx).commit))
 

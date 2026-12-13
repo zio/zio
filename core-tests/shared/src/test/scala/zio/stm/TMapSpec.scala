@@ -3,7 +3,7 @@ package zio.stm
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
-import zio.{Chunk, ZIO, ZIOBaseSpec}
+import zio.{Chunk, UIO, ZIO, ZIOBaseSpec}
 
 object TMapSpec extends ZIOBaseSpec {
 
@@ -401,6 +401,91 @@ object TMapSpec extends ZIOBaseSpec {
         assertZIO(tx.commit)(equalTo(0))
       }
     ),
+    suite("colliding keys")(
+      test("get, contains and getOrElse find each key of a bucket") {
+        for {
+          tmap     <- collidingMap
+          gets     <- STM.foreach(List("a", "b", "c", "d"))(k => tmap.get(CollidingKey(k))).commit
+          contains <- STM.foreach(List("a", "b", "c", "d"))(k => tmap.contains(CollidingKey(k))).commit
+          orElse   <- STM.foreach(List("a", "b", "c", "d"))(k => tmap.getOrElse(CollidingKey(k), 0)).commit
+        } yield assertTrue(
+          gets == List(Some(1), Some(2), Some(3), None),
+          contains == List(true, true, true, false),
+          orElse == List(1, 2, 3, 0)
+        )
+      },
+      test("get, contains and getOrElse find Int keys sharing a bucket") {
+        for {
+          tmap     <- TMap.empty[Int, String].commit
+          _        <- (tmap.put(0, "zero") *> tmap.put(16, "sixteen")).commit
+          gets     <- STM.foreach(List(0, 16, 32))(tmap.get).commit
+          contains <- STM.foreach(List(0, 16, 32))(tmap.contains).commit
+          orElse   <- STM.foreach(List(0, 16, 32))(tmap.getOrElse(_, "none")).commit
+          _        <- tmap.delete(0).commit
+          after    <- STM.foreach(List(0, 16, 32))(tmap.get).commit
+          size     <- tmap.size.commit
+        } yield assertTrue(
+          gets == List(Some("zero"), Some("sixteen"), None),
+          contains == List(true, true, false),
+          orElse == List("zero", "sixteen", "none"),
+          after == List(None, Some("sixteen"), None),
+          size == 1
+        )
+      },
+      test("getOrElse evaluates the default only when the key is absent") {
+        val boom = new RuntimeException("boom")
+        for {
+          tmap    <- collidingMap
+          present <- tmap.getOrElse(CollidingKey("b"), throw boom).commit
+          absent  <- tmap.getOrElse(CollidingKey("d"), throw boom).commit.exit
+        } yield assertTrue(present == 2) && assert(absent)(dies(equalTo(boom)))
+      },
+      test("delete keeps the other keys of the bucket in order") {
+        for {
+          tmap      <- collidingMap
+          _         <- tmap.delete(CollidingKey("b")).commit
+          remaining <- tmap.toList.commit
+          size      <- tmap.size.commit
+          a         <- tmap.get(CollidingKey("a")).commit
+          c         <- tmap.get(CollidingKey("c")).commit
+        } yield assertTrue(
+          remaining == List(CollidingKey("a") -> 1, CollidingKey("c") -> 3),
+          size == 2,
+          a == Some(1),
+          c == Some(3)
+        )
+      },
+      test("delete of an absent key leaves the map unchanged") {
+        for {
+          tmap      <- collidingMap
+          _         <- tmap.delete(CollidingKey("d")).commit
+          remaining <- tmap.toList.commit
+          size      <- tmap.size.commit
+        } yield assertTrue(
+          remaining == List(CollidingKey("a") -> 1, CollidingKey("b") -> 2, CollidingKey("c") -> 3),
+          size == 3
+        )
+      },
+      test("deleteAll removes each present key once and ignores the absent ones") {
+        for {
+          tmap      <- collidingMap
+          _         <- tmap.deleteAll(List("b", "d", "b", "a").map(CollidingKey(_))).commit
+          remaining <- tmap.toList.commit
+          size      <- tmap.size.commit
+        } yield assertTrue(remaining == List(CollidingKey("c") -> 3), size == 1)
+      },
+      test("deleteAll of absent keys leaves the map unchanged") {
+        for {
+          tmap      <- collidingMap
+          _         <- tmap.deleteAll(List("d", "e").map(CollidingKey(_))).commit
+          remaining <- tmap.toList.commit
+          size      <- tmap.size.commit
+        } yield assertTrue(
+          remaining == List(CollidingKey("a") -> 1, CollidingKey("b") -> 2, CollidingKey("c") -> 3),
+          size == 3
+        )
+      }
+    ),
     suite("bug #4648")(
       test("avoid NullPointerException caused by race condition") {
         for {
@@ -493,4 +578,16 @@ object TMapSpec extends ZIOBaseSpec {
   private final case class CollidingKey(name: String) {
     override def hashCode(): Int = 0
   }
+
+  /**
+   * A map whose three keys share a bucket, holding `c`, `b` and `a` in this
+   * order, so `b` is in the middle of it.
+   */
+  private val collidingMap: UIO[TMap[CollidingKey, Int]] =
+    (for {
+      tmap <- TMap.empty[CollidingKey, Int]
+      _    <- tmap.put(CollidingKey("a"), 1)
+      _    <- tmap.put(CollidingKey("b"), 2)
+      _    <- tmap.put(CollidingKey("c"), 3)
+    } yield tmap).commit
 }
