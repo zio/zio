@@ -9,7 +9,7 @@ object BenchUtils {
     case RingBufferArbType           => RingBufferArb(capacity)
     case OneElementQueueType         => new OneElementConcurrentQueue()
     case OneElementQueueNoMetricType => new OneElementConcQueueNoMetric()
-    case LinkedQueueType             => new LinkedQueue
+    case LinkedQueueType             => LinkedQueue[A](addMetrics = false)
     case JucBlockingType             => new JucBlockingQueue
     case JCToolsType                 => new JCToolsQueue(capacity)
     case NotThreadSafeType           => new NotThreadSafeQueue(capacity)

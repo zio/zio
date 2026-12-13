@@ -36,7 +36,7 @@ private[this] class RingBufferMethodDispatchBenchmark {
   def createQ(): Unit = {
     q1 = RingBufferPow2[QueueElement](qCapacity)
     q2 = RingBufferArb[QueueElement](qCapacity)
-    q3 = new LinkedQueue[QueueElement]
+    q3 = LinkedQueue[QueueElement](addMetrics = false)
   }
 
   @Benchmark
