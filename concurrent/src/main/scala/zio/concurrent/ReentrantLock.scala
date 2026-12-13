@@ -81,13 +81,14 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    * Interrupting a waiting fiber removes it from the queue of waiting fibers.
    */
   lazy val lock: UIO[Unit] =
-    (ZIO.fiberId <*> Promise.make[Nothing, Unit]).flatMap { case (fiberId, p) =>
+    ZIO.fiberIdWith { fiberId =>
       state.modify {
         case State(ep, None, _, _) =>
-          ZIO.unit -> State(ep + 1, Some(fiberId), 1, Map.empty)
+          Exit.unit -> State(ep + 1, Some(fiberId), 1, Map.empty)
         case State(ep, Some(`fiberId`), cnt, waiters) =>
-          ZIO.unit -> State(ep + 1, Some(fiberId), cnt + 1, waiters)
+          Exit.unit -> State(ep + 1, Some(fiberId), cnt + 1, waiters)
         case State(ep, holder, cnt, waiters) =>
+          val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
           p.await.onInterrupt(_ => cleanupWaiter(fiberId)).unit -> State(
             ep + 1,
             holder,
@@ -149,9 +150,9 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
         case State(ep, Some(`fiberId`), 1, holders) =>
           relock(ep, holders)
         case State(ep, Some(`fiberId`), cnt, holders) =>
-          ZIO.unit -> State(ep, Some(fiberId), cnt - 1, holders)
+          Exit.unit -> State(ep, Some(fiberId), cnt - 1, holders)
         case otherwise =>
-          ZIO.unit -> otherwise
+          Exit.unit -> otherwise
       }.flatten
     }
 
@@ -164,7 +165,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
 
   private def relock(epoch: Long, holders: Map[FiberId, (Long, Promise[Nothing, Unit])]): (UIO[Unit], State) =
     if (holders.isEmpty)
-      ZIO.unit -> State(epoch + 1, None, 0, Map.empty)
+      Exit.unit -> State(epoch + 1, None, 0, Map.empty)
     else {
       val (fiberId, (_, promise)) = if (fairness) holders.minBy(_._2._1) else pickRandom(holders)
       promise.succeedUnit.unit -> State(epoch + 1, Some(fiberId), 1, holders - fiberId)
