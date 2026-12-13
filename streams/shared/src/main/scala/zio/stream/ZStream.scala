@@ -2419,43 +2419,43 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           pullLeft.unsome
             .zipPar(pullRight.unsome)
             .foldZIO(
-              e => ZIO.succeed(Exit.fail(Some(e))),
+              e => Exit.succeed(Exit.fail(Some(e))),
               {
                 case (Some(leftChunk), Some(rightChunk)) =>
                   if (leftChunk.isEmpty && rightChunk.isEmpty) pull(PullBoth, pullLeft, pullRight)
                   else if (leftChunk.isEmpty) pull(PullLeft(rightChunk), pullLeft, pullRight)
                   else if (rightChunk.isEmpty) pull(PullRight(leftChunk), pullLeft, pullRight)
-                  else ZIO.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
+                  else Exit.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
                 case (Some(leftChunk), None) =>
                   if (leftChunk.isEmpty) pull(DrainLeft, pullLeft, pullRight)
-                  else ZIO.succeed(Exit.succeed(leftChunk -> DrainLeft))
+                  else Exit.succeed(Exit.succeed(leftChunk -> DrainLeft))
                 case (None, Some(rightChunk)) =>
                   if (rightChunk.isEmpty) pull(DrainRight, pullLeft, pullRight)
                   else
-                    ZIO.succeed(Exit.succeed(rightChunk -> DrainRight))
-                case (None, None) => ZIO.succeed(Exit.fail(None))
+                    Exit.succeed(Exit.succeed(rightChunk -> DrainRight))
+                case (None, None) => Exit.succeed(Exit.failNone)
               }
             )
         case PullLeft(rightChunk) =>
           pullLeft.foldZIO(
             {
-              case Some(e) => ZIO.succeed(Exit.fail(Some(e)))
+              case Some(e) => Exit.succeed(Exit.fail(Some(e)))
               case None =>
-                ZIO.succeed(Exit.succeed(rightChunk -> DrainRight))
+                Exit.succeed(Exit.succeed(rightChunk -> DrainRight))
             },
             leftChunk =>
               if (leftChunk.isEmpty) pull(PullLeft(rightChunk), pullLeft, pullRight)
-              else ZIO.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
+              else Exit.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
           )
         case PullRight(leftChunk) =>
           pullRight.foldZIO(
             {
-              case Some(e) => ZIO.succeed(Exit.fail(Some(e)))
-              case None    => ZIO.succeed(Exit.succeed(leftChunk -> DrainLeft))
+              case Some(e) => Exit.succeed(Exit.fail(Some(e)))
+              case None    => Exit.succeed(Exit.succeed(leftChunk -> DrainLeft))
             },
             rightChunk =>
               if (rightChunk.isEmpty) pull(PullRight(leftChunk), pullLeft, pullRight)
-              else ZIO.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
+              else Exit.succeed(Exit.succeed(mergeSortedChunk(leftChunk, rightChunk)))
           )
       }
 
@@ -2674,7 +2674,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def partition(p: A => Boolean, buffer: => Int = 16)(implicit
     trace: Trace
   ): ZIO[R with Scope, Nothing, (ZStream[Any, E, A], ZStream[Any, E, A])] =
-    self.partitionEither(a => if (p(a)) ZIO.succeed(Left(a)) else ZIO.succeed(Right(a)), buffer)
+    self.partitionEither(a => if (p(a)) Exit.succeed(Left(a)) else Exit.succeed(Right(a)), buffer)
 
   /**
    * Splits a stream with an effectful function: the `Left` results go to the
@@ -3050,7 +3050,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def rightOrFail[A1, A2, E1 >: E](
     e: => E1
   )(implicit ev: A <:< Either[A1, A2], trace: Trace): ZStream[R, E1, A2] =
-    self.mapZIO(ev(_).fold(_ => ZIO.fail(e), ZIO.succeed(_)))
+    self.mapZIO(ev(_).fold[IO[E1, A2]](_ => ZIO.fail(e), ZIO.successFn))
 
   /**
    * Runs the sink on the stream to produce either the sink's result or an
@@ -3557,7 +3557,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *   This combinator destroys the chunking structure.
    */
   def someOrFail[A2, E1 >: E](e: => E1)(implicit ev: A <:< Option[A2], trace: Trace): ZStream[R, E1, A2] =
-    self.mapZIO(ev(_).fold[IO[E1, A2]](ZIO.fail(e))(ZIO.succeed(_)))
+    self.mapZIO(ev(_).fold[IO[E1, A2]](ZIO.fail(e))(ZIO.successFn))
 
   /**
    * Emits sliding windows of `chunkSize0` elements, each window starting
@@ -4330,19 +4330,19 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       state match {
         case DrainLeft =>
           pullLeft.foldZIO(
-            err => ZIO.succeed(Exit.fail(err)),
-            leftChunk => ZIO.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
+            err => Exit.succeed(Exit.fail(err)),
+            leftChunk => Exit.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
           )
         case DrainRight =>
           pullRight.foldZIO(
-            err => ZIO.succeed(Exit.fail(err)),
-            rightChunk => ZIO.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
+            err => Exit.succeed(Exit.fail(err)),
+            rightChunk => Exit.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
           )
         case PullBoth =>
           pullLeft.unsome
             .zipPar(pullRight.unsome)
             .foldZIO(
-              err => ZIO.succeed(Exit.fail(Some(err))),
+              err => Exit.succeed(Exit.fail(Some(err))),
               {
                 case (Some(leftChunk), Some(rightChunk)) =>
                   if (leftChunk.isEmpty && rightChunk.isEmpty)
@@ -4352,20 +4352,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                   else if (rightChunk.isEmpty)
                     pull(PullRight(leftChunk), pullLeft, pullRight)
                   else
-                    ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
+                    Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
                 case (Some(leftChunk), None) =>
-                  ZIO.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
+                  Exit.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
                 case (None, Some(rightChunk)) =>
-                  ZIO.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
+                  Exit.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
                 case (None, None) =>
-                  ZIO.succeed(Exit.fail(None))
+                  Exit.succeed(Exit.failNone)
               }
             )
         case PullLeft(rightChunk) =>
           pullLeft.foldZIO(
             {
-              case Some(err) => ZIO.succeed(Exit.fail(Some(err)))
-              case None      => ZIO.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
+              case Some(err) => Exit.succeed(Exit.fail(Some(err)))
+              case None      => Exit.succeed(Exit.succeed(rightChunk.map(right) -> DrainRight))
             },
             leftChunk =>
               if (leftChunk.isEmpty)
@@ -4373,13 +4373,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
               else if (rightChunk.isEmpty)
                 pull(PullRight(leftChunk), pullLeft, pullRight)
               else
-                ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
+                Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
           )
         case PullRight(leftChunk) =>
           pullRight.foldZIO(
             {
-              case Some(err) => ZIO.succeed(Exit.fail(Some(err)))
-              case None      => ZIO.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
+              case Some(err) => Exit.succeed(Exit.fail(Some(err)))
+              case None      => Exit.succeed(Exit.succeed(leftChunk.map(left) -> DrainLeft))
             },
             rightChunk =>
               if (rightChunk.isEmpty)
@@ -4387,7 +4387,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
               else if (leftChunk.isEmpty)
                 pull(PullLeft(rightChunk), pullLeft, pullRight)
               else
-                ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
+                Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk, both)))
           )
       }
 
@@ -4451,7 +4451,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     that: => ZStream[R1, E1, A2]
   )(f: (A, A2) => A3)(implicit trace: Trace): ZStream[R1, E1, A3] = {
     def pullNonEmpty[R, E, O](pull: ZIO[R, Option[E], Chunk[O]]): ZIO[R, Option[E], Chunk[O]] =
-      pull.flatMap(chunk => if (chunk.isEmpty) pullNonEmpty(pull) else ZIO.succeed(chunk))
+      pull.flatMap(chunk => if (chunk.isEmpty) pullNonEmpty(pull) else Exit.succeed(chunk))
 
     ZStream.fromPull[R1, E1, A3] {
       for {
@@ -4572,7 +4572,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           pullLeft.unsome
             .zipPar(pullRight.unsome)
             .foldZIO(
-              err => ZIO.succeed(Exit.fail(Some(err))),
+              err => Exit.succeed(Exit.fail(Some(err))),
               {
                 case (Some(leftChunk), Some(rightChunk)) =>
                   if (leftChunk.isEmpty && rightChunk.isEmpty)
@@ -4582,31 +4582,31 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                   else if (rightChunk.isEmpty)
                     pull(PullRight(leftChunk), pullLeft, pullRight)
                   else
-                    ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
-                case _ => ZIO.succeed(Exit.fail(None))
+                    Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
+                case _ => Exit.succeed(Exit.failNone)
               }
             )
         case PullLeft(rightChunk) =>
           pullLeft.foldZIO(
-            err => ZIO.succeed(Exit.fail(err)),
+            err => Exit.succeed(Exit.fail(err)),
             leftChunk =>
               if (leftChunk.isEmpty)
                 pull(PullLeft(rightChunk), pullLeft, pullRight)
               else if (rightChunk.isEmpty)
                 pull(PullRight(leftChunk), pullLeft, pullRight)
               else
-                ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
+                Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
           )
         case PullRight(leftChunk) =>
           pullRight.foldZIO(
-            err => ZIO.succeed(Exit.fail(err)),
+            err => Exit.succeed(Exit.fail(err)),
             rightChunk =>
               if (rightChunk.isEmpty)
                 pull(PullRight(leftChunk), pullLeft, pullRight)
               else if (leftChunk.isEmpty)
                 pull(PullLeft(rightChunk), pullLeft, pullRight)
               else
-                ZIO.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
+                Exit.succeed(Exit.succeed(zipWithChunks(leftChunk, rightChunk)))
           )
       }
 
@@ -7154,43 +7154,43 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             pullLeft.unsome
               .zipPar(pullRight.unsome)
               .foldZIO(
-                e => ZIO.succeed(Exit.fail(Some(e))),
+                e => Exit.succeed(Exit.fail(Some(e))),
                 {
                   case (Some(leftChunk), Some(rightChunk)) =>
                     if (leftChunk.isEmpty && rightChunk.isEmpty) pull(PullBoth, pullLeft, pullRight)
                     else if (leftChunk.isEmpty) pull(PullLeft(rightChunk), pullLeft, pullRight)
                     else if (rightChunk.isEmpty) pull(PullRight(leftChunk), pullLeft, pullRight)
-                    else ZIO.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
+                    else Exit.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
                   case (Some(leftChunk), None) =>
                     if (leftChunk.isEmpty) pull(DrainLeft, pullLeft, pullRight)
-                    else ZIO.succeed(Exit.succeed(leftChunk.map { case (k, a) => (k, left(a)) } -> DrainLeft))
+                    else Exit.succeed(Exit.succeed(leftChunk.map { case (k, a) => (k, left(a)) } -> DrainLeft))
                   case (None, Some(rightChunk)) =>
                     if (rightChunk.isEmpty) pull(DrainRight, pullLeft, pullRight)
                     else
-                      ZIO.succeed(Exit.succeed(rightChunk.map { case (k, b) => (k, right(b)) } -> DrainRight))
-                  case (None, None) => ZIO.succeed(Exit.fail(None))
+                      Exit.succeed(Exit.succeed(rightChunk.map { case (k, b) => (k, right(b)) } -> DrainRight))
+                  case (None, None) => Exit.succeed(Exit.failNone)
                 }
               )
           case PullLeft(rightChunk) =>
             pullLeft.foldZIO(
               {
-                case Some(e) => ZIO.succeed(Exit.fail(Some(e)))
+                case Some(e) => Exit.succeed(Exit.fail(Some(e)))
                 case None =>
-                  ZIO.succeed(Exit.succeed(rightChunk.map { case (k, b) => (k, right(b)) } -> DrainRight))
+                  Exit.succeed(Exit.succeed(rightChunk.map { case (k, b) => (k, right(b)) } -> DrainRight))
               },
               leftChunk =>
                 if (leftChunk.isEmpty) pull(PullLeft(rightChunk), pullLeft, pullRight)
-                else ZIO.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
+                else Exit.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
             )
           case PullRight(leftChunk) =>
             pullRight.foldZIO(
               {
-                case Some(e) => ZIO.succeed(Exit.fail(Some(e)))
-                case None    => ZIO.succeed(Exit.succeed(leftChunk.map { case (k, a) => (k, left(a)) } -> DrainLeft))
+                case Some(e) => Exit.succeed(Exit.fail(Some(e)))
+                case None    => Exit.succeed(Exit.succeed(leftChunk.map { case (k, a) => (k, left(a)) } -> DrainLeft))
               },
               rightChunk =>
                 if (rightChunk.isEmpty) pull(PullRight(leftChunk), pullLeft, pullRight)
-                else ZIO.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
+                else Exit.succeed(Exit.succeed(mergeSortedByKeyChunk(leftChunk, rightChunk)))
             )
         }
 
