@@ -53,11 +53,8 @@ sealed case class Summary(
       self.success + that.success,
       self.fail + that.fail,
       self.ignore + that.ignore,
-      self.failureDetails +
-        (if (that.failureDetails.trim.isEmpty)
-           ""
-         else
-           "\n" + that.failureDetails),
+      if (that.failureDetails.trim.isEmpty) self.failureDetails
+      else self.failureDetails + "\n" + that.failureDetails,
       self.interval <> that.interval
     )
 

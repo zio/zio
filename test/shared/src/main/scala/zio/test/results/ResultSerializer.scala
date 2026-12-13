@@ -30,16 +30,15 @@ object ResultSerializer {
     def render[E](executionEvent: ExecutionEvent.Test[E]): String =
       executionEvent match {
         case ExecutionEvent.Test(labelsReversed, test, annotations, _, duration, _, fullyQualifiedName) =>
+          val labels = labelsReversed.reverse.map(_.replace("/", "\\/"))
           s"""
              |    {
-             |       "name" : "$fullyQualifiedName/${labelsReversed.reverse
-              .map(s => s.replace("/", "\\/"))
-              .mkString("/")}",
+             |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",
              |       "status" : "${render(test)}",
              |       "durationMillis" : "$duration",
              |       "annotations" : "${render(annotations)}",
              |       "fullyQualifiedClassName" : "$fullyQualifiedName",
-             |       "labels" : ["${labelsReversed.reverse.map(s => s.replace("/", "\\/")).mkString("\", \"")}"]
+             |       "labels" : ["${labels.mkString("\", \"")}"]
              |    },""".stripMargin
       }
 
