@@ -542,6 +542,33 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- intVar.set(42)
           v      <- intVar.get
         } yield assert(v)(equalTo(42))).commit
+      },
+      test("modifySome when the function is or is not defined at the value") {
+        (for {
+          intVar  <- TRef.make(1)
+          defined <- intVar.modifySome("default") { case 1 => ("one", 2) }
+          after   <- intVar.get
+          missed  <- intVar.modifySome("default") { case 1 => ("one", 3) }
+          last    <- intVar.get
+        } yield assertTrue(defined == "one", after == 2, missed == "default", last == 2)).commit
+      },
+      test("updateSome, getAndUpdateSome and updateSomeAndGet when the function is or is not defined") {
+        (for {
+          intVar   <- TRef.make(1)
+          _        <- intVar.updateSome { case 1 => 2 }
+          _        <- intVar.updateSome { case 1 => 3 }
+          updated  <- intVar.get
+          old      <- intVar.getAndUpdateSome { case 2 => 4 }
+          oldMiss  <- intVar.getAndUpdateSome { case 2 => 5 }
+          newValue <- intVar.updateSomeAndGet { case 4 => 6 }
+          newMiss  <- intVar.updateSomeAndGet { case 4 => 7 }
+        } yield assertTrue(
+          updated == 2,
+          old == 2,
+          oldMiss == 4,
+          newValue == 6,
+          newMiss == 6
+        )).commit
       }
     ),
     suite("Using `STM.atomically` perform concurrent computations")(
