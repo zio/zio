@@ -7453,7 +7453,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     ZIO.suspendSucceed {
       val array = Array.ofDim[AnyRef](size)
       val zioFunction: ((A, Int)) => ZIO[R, E, Any] = { case (a, i) =>
-        f(a).flatMap(b => ZIO.succeed(array(i) = b.asInstanceOf[AnyRef]))
+        f(a).flatMap { b => array(i) = b.asInstanceOf[AnyRef]; Exit.unit }
       }
       foreachParUnboundedDiscard(as.zipWithIndex, size)(zioFunction) *>
         ZIO.succeed(bf.fromSpecific(as)(array.asInstanceOf[Array[B]]))
