@@ -1781,7 +1781,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
         val toProcess = spare ++ in
         if (toProcess.isEmpty) {
-          ZChannel.unit
+          decodeChannel(spare)
         } else {
           val l = toProcess.size
           val (cs, newSpare) = if (l % 2 == 0) {
