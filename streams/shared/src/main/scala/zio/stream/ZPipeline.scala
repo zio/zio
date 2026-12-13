@@ -1950,10 +1950,35 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           (in: Chunk[In]) =>
             ZChannel.unwrap(
               ZIO.suspendSucceed {
-                val outputChunk            = ChunkBuilder.make[Out](in.size)
-                val emit: Out => UIO[Unit] = (o: Out) => ZIO.succeed(outputChunk += o).unit
-                ZIO
-                  .foldLeft[Env, Err, State, In](in)(s)((s1, a) => f(s1, a).flatMap(sa => emit(sa._2) as sa._1))
+                val outputChunk = ChunkBuilder.make[Out](in.size)
+                val it          = in.chunkIterator
+
+                // Results that are already available are consumed in place, which keeps the loop
+                // stack safe.
+                def loop(s0: State, start: Int): ZIO[Env, Err, State] = {
+                  var s1                         = s0
+                  var idx                        = start
+                  var next: ZIO[Env, Err, State] = null
+                  while (next eq null) {
+                    if (it.hasNextAt(idx)) {
+                      val i = idx
+                      f(s1, it.nextAt(i)) match {
+                        case Exit.Success(sa) =>
+                          outputChunk += sa._2
+                          s1 = sa._1
+                          idx = i + 1
+                        case effect =>
+                          next = effect.flatMap { sa =>
+                            outputChunk += sa._2
+                            loop(sa._1, i + 1)
+                          }
+                      }
+                    } else next = Exit.succeed(s1)
+                  }
+                  next
+                }
+
+                loop(s, 0)
                   .fold(
                     failure => {
                       val partialResult = outputChunk.result()

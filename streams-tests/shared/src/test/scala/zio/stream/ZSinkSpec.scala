@@ -579,6 +579,71 @@ object ZSinkSpec extends ZIOBaseSpec {
                               .exit
             } yield assert(foldResult.isSuccess)(isTrue) implies assert(foldResult)(succeeds(equalTo(sinkResult)))
           }
+        },
+        test("writes the rest of the chunk as leftover when it stops, even when empty") {
+          val sink = ZSink.foldZIO(0)(_ < 3)((s, a: Int) => ZIO.succeed(s + a))
+          for {
+            r1 <- (ZStream(1, 2, 3, 4).channel >>> sink.channel.collectElements).runCollect.map(_._2)
+            r2 <- (ZStream(1, 2).channel >>> sink.channel.collectElements).runCollect.map(_._2)
+          } yield assert(r1)(equalTo((Chunk(Chunk(3, 4)), 3))) && assert(r2)(equalTo((Chunk(Chunk.empty[Int]), 3)))
+        },
+        test("calls the continuation predicate once per state") {
+          val count = new java.util.concurrent.atomic.AtomicInteger(0)
+          for {
+            s <- ZStream
+                   .fromChunks(Chunk(1, 2), Chunk(3), Chunk(4, 5))
+                   .run(ZSink.foldZIO(0) { (s: Int) => count.incrementAndGet(); s < 6 } { (s, a: Int) =>
+                     ZIO.succeed(s + a)
+                   })
+          } yield assert(s)(equalTo(6)) && assert(count.get)(equalTo(5))
+        },
+        test("fails with the error of the effect") {
+          assertZIO(
+            ZStream(1, 2, 3)
+              .run(ZSink.foldZIO(0)(_ => true)((s, a: Int) => if (a == 2) ZIO.fail("boom") else ZIO.succeed(s + a)))
+              .exit
+          )(fails(equalTo("boom")))
+        },
+        test("is stack safe on a large chunk when the effect returns exits") {
+          val stream = ZStream.fromChunk(Chunk.fromIterable(0 until 100000))
+          for {
+            r1 <- stream.run(ZSink.foldZIO(0L)(_ < Long.MaxValue)((s, a: Int) => Exit.succeed(s + a)))
+            r2 <- stream.run(ZSink.foldLeftZIO(0L)((s, a: Int) => Exit.succeed(s + a)))
+            r3 <- stream.runFoldZIO(0L)((s, a) => Exit.succeed(s + a))
+          } yield assert(r1)(equalTo(4999950000L)) && assert(r2)(equalTo(4999950000L)) &&
+            assert(r3)(equalTo(4999950000L))
+        }
+      ),
+      suite("foldLeft")(
+        test("evaluates the initial state once per run") {
+          val count  = new java.util.concurrent.atomic.AtomicInteger(0)
+          val stream = ZStream.fromChunks(Chunk(1, 2), Chunk(3))
+          for {
+            r1 <- stream.run(ZSink.foldLeft { count.incrementAndGet(); 0 }((s, a: Int) => s + a))
+            r2 <- stream.run(ZSink.foldLeftZIO { count.incrementAndGet(); 0 }((s, a: Int) => ZIO.succeed(s + a)))
+            r3 <- stream.run(
+                    ZSink.foldLeftChunksZIO { count.incrementAndGet(); 0 }((s, c: Chunk[Int]) => ZIO.succeed(s + c.sum))
+                  )
+            r4 <- stream.runFold { count.incrementAndGet(); 0 }(_ + _)
+            r5 <- stream.runFoldZIO { count.incrementAndGet(); 0 }((s, a) => ZIO.succeed(s + a))
+            r6 <- ZIO.scoped(stream.runFoldScoped { count.incrementAndGet(); 0 }(_ + _))
+            r7 <- ZIO.scoped(stream.runFoldScopedZIO { count.incrementAndGet(); 0 }((s, a) => ZIO.succeed(s + a)))
+          } yield assert(List(r1, r2, r3, r4, r5, r6, r7))(forall(equalTo(6))) && assert(count.get)(equalTo(7))
+        },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            exit1 <- ZStream(1, 2).run(ZSink.foldLeft(0)((_, _: Int) => throw boom)).exit
+            exit2 <- ZStream(1, 2).runFold(0)((_, _) => throw boom).exit
+          } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+        },
+        test("foldLeftZIO and foldLeftChunksZIO fail with the error of the effect") {
+          for {
+            exit1 <- ZStream(1, 2).run(ZSink.foldLeftZIO(0)((_, _: Int) => ZIO.fail("boom"))).exit
+            exit2 <- ZStream(1, 2).run(ZSink.foldLeftChunksZIO(0)((_, _: Chunk[Int]) => ZIO.fail("boom"))).exit
+            exit3 <- ZStream(1, 2).runFoldZIO(0)((_, _) => ZIO.fail("boom")).exit
+          } yield assert(exit1)(fails(equalTo("boom"))) && assert(exit2)(fails(equalTo("boom"))) &&
+            assert(exit3)(fails(equalTo("boom")))
         }
       ),
       suite("fold")(
@@ -637,6 +702,14 @@ object ZSinkSpec extends ZIOBaseSpec {
             .runCollect
         )(equalTo(Chunk(3L, 3L, 0L)))
       ),
+      test("foldUntilZIO evaluates max once per run") {
+        val count = new java.util.concurrent.atomic.AtomicInteger(0)
+        for {
+          s <- ZStream
+                 .fromChunks(Chunk(1L, 1L), Chunk(1L, 1L, 1L))
+                 .run(ZSink.foldUntilZIO(0L, { count.incrementAndGet(); 4L })((s, a: Long) => ZIO.succeed(s + a)))
+        } yield assert(s)(equalTo(4L)) && assert(count.get)(equalTo(1))
+      },
       test("foldWeighted")(
         assertZIO(
           ZStream[Long](1, 5, 2, 3)
@@ -803,6 +876,43 @@ object ZSinkSpec extends ZIOBaseSpec {
             .run(ZSink.foreachWhile((n: Int) => ZIO.succeed(n <= 3)).collectLeftover)
             .map(_._2)
           assertZIO(leftover)(equalTo(Chunk(4, 5)))
+        },
+        test("writes the rest of the current chunk once when the effect fails") {
+          val sink = ZSink.foreachWhile((n: Int) => if (n == 4) ZIO.fail("boom") else ZIO.succeed(true))
+          for {
+            leftover <- ZStream
+                          .fromChunks(Chunk(1, 2), Chunk(3, 4, 5))
+                          .run(sink.orElse(ZSink.succeed(())).collectLeftover)
+                          .map(_._2)
+            exit <- ZStream.fromChunks(Chunk(1, 2), Chunk(3, 4, 5)).run(sink).exit
+          } yield assert(leftover)(equalTo(Chunk(4, 5))) && assert(exit)(fails(equalTo("boom")))
+        },
+        test("dies when the effect dies") {
+          val boom = new RuntimeException("boom")
+          for {
+            exit1 <- ZStream
+                       .fromChunks(Chunk(1, 2), Chunk(3, 4))
+                       .run(ZSink.foreachWhile((n: Int) => if (n == 3) ZIO.die(boom) else ZIO.succeed(true)))
+                       .exit
+            exit2 <- ZStream
+                       .fromChunks(Chunk(1, 2), Chunk(3, 4))
+                       .run(ZSink.foreachWhile((n: Int) => if (n == 3) Exit.die(boom) else Exit.succeed(true)))
+                       .exit
+          } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+        },
+        test("runs the effect for every element of a long stream of single element chunks") {
+          for {
+            ref <- Ref.make(0)
+            _   <- ZStream.range(0, 100000, 1).runForeachWhile(_ => ref.update(_ + 1).as(true))
+            n   <- ref.get
+          } yield assert(n)(equalTo(100000))
+        },
+        test("is stack safe on a large chunk when the effect returns exits") {
+          val leftover = ZStream
+            .fromChunk(Chunk.fromIterable(0 until 100000))
+            .run(ZSink.foreachWhile((n: Int) => Exit.succeed(n < 99998)).collectLeftover)
+            .map(_._2)
+          assertZIO(leftover)(equalTo(Chunk(99998, 99999)))
         }
       ),
       suite("fromZIO")(
