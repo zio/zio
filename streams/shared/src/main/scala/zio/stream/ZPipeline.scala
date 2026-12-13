@@ -873,22 +873,29 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emitted.
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(hasLast: Boolean, last: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
-          val (newLast, newChunk) =
-            chunk.foldLeft[(Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) if (f(o, o1)) => (Some(o1), os)
-              case ((_, os), o1)                     => (Some(o1), os :+ o1)
-            }
+          val iterator = chunk.chunkIterator
+          val builder  = ChunkBuilder.make[In]()
+          var hasPrev  = hasLast
+          var prev     = last
+          var index    = 0
+          while (iterator.hasNextAt(index)) {
+            val in = iterator.nextAt(index)
+            if (!hasPrev || !f(prev, in)) builder += in
+            hasPrev = true
+            prev = in
+            index += 1
+          }
 
-          ZChannel.write(newChunk) *> writer(newLast)
+          ZChannel.write(builder.result()) *> writer(hasPrev, prev)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(false, null.asInstanceOf[In]))
   }
 
   /**
@@ -900,24 +907,38 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(hasLast: Boolean, last: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
-          ZChannel.fromZIO {
-            chunk.foldZIO[Env, Err, (Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) =>
-                f(o, o1).map(b => if (b) (Some(o1), os) else (Some(o1), os :+ o1))
-              case ((_, os), o1) =>
-                ZIO.succeed((Some(o1), os :+ o1))
-            }
-          }.flatMap { case (newLast, newChunk) =>
-            ZChannel.write(newChunk) *> writer(newLast)
+          ZChannel.unwrap {
+            val iterator = chunk.chunkIterator
+            val builder  = ChunkBuilder.make[In]()
+
+            def loop(
+              index: Int,
+              hasPrev: Boolean,
+              prev: In
+            ): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] =
+              if (iterator.hasNextAt(index)) {
+                val in = iterator.nextAt(index)
+                if (hasPrev)
+                  f(prev, in).flatMap { equal =>
+                    if (!equal) builder += in
+                    loop(index + 1, true, in)
+                  }
+                else {
+                  builder += in
+                  loop(index + 1, true, in)
+                }
+              } else Exit.succeed(ZChannel.write(builder.result()) *> writer(hasPrev, prev))
+
+            loop(0, hasLast, last)
           },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(false, null.asInstanceOf[In]))
   }
 
   /**
