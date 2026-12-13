@@ -1255,6 +1255,62 @@ object ZSTMSpec extends ZIOBaseSpec {
           _ <- ZIO.foreachParDiscard(List(enq, deq, deq))(t => t)
         } yield assertCompletes
       } @@ exceptJS(nonFlaky(10000))
+    ),
+    suite("STM issue 11702")(
+      test("foreachDiscard runs its loop each time the transaction runs") {
+        for {
+          ref <- TRef.makeCommit(0)
+          tx   = STM.foreachDiscard(List(1, 2, 3))(a => ref.update(_ + a))
+          _   <- tx.commit
+          _   <- tx.commit
+          v   <- ref.get.commit
+        } yield assertTrue(v == 12)
+      },
+      test("collectAllDiscard runs its loop each time the transaction runs") {
+        for {
+          ref <- TRef.makeCommit(0)
+          tx   = STM.collectAllDiscard(List(1, 2, 3).map(a => ref.update(_ + a)))
+          _   <- tx.commit
+          _   <- tx.commit
+          v   <- ref.get.commit
+        } yield assertTrue(v == 12)
+      },
+      test("collectFirst runs its loop each time the transaction runs") {
+        for {
+          ref <- TRef.makeCommit(0)
+          tx   = STM.collectFirst(List(1, 2, 3))(a => ref.update(_ + a).as(if (a == 3) Some(a) else None))
+          r1  <- tx.commit
+          r2  <- tx.commit
+          v   <- ref.get.commit
+        } yield assertTrue(r1 == Some(3), r2 == Some(3), v == 12)
+      },
+      test("exists runs its loop each time the transaction runs") {
+        for {
+          ref <- TRef.makeCommit(0)
+          tx   = STM.exists(List(1, 2, 3))(a => ref.update(_ + a).as(a == 3))
+          r1  <- tx.commit
+          r2  <- tx.commit
+          v   <- ref.get.commit
+        } yield assertTrue(r1, r2, v == 12)
+      },
+      test("forall runs its loop each time the transaction runs") {
+        for {
+          ref <- TRef.makeCommit(0)
+          tx   = STM.forall(List(1, 2, 3))(a => ref.update(_ + a).as(a != 3))
+          r1  <- tx.commit
+          r2  <- tx.commit
+          v   <- ref.get.commit
+        } yield assertTrue(!r1, !r2, v == 12)
+      },
+      test("foreachDiscard keeps its writes when a conflict makes the transaction run again") {
+        for {
+          ref <- TRef.makeCommit(0)
+          _ <- ZIO.foreachParDiscard(1 to 4)(_ =>
+                 ZIO.foreachDiscard(1 to 1000)(_ => STM.foreachDiscard(List(1))(_ => ref.update(_ + 1)).commit)
+               )
+          v <- ref.get.commit
+        } yield assertTrue(v == 4000)
+      }
     )
   )
 
