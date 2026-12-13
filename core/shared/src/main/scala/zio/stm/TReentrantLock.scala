@@ -18,7 +18,7 @@ package zio.stm
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm.TReentrantLock._
-import zio.{FiberId, Scope, Trace, Unsafe, ZIO}
+import zio.{FiberId, Scope, Trace, UIO, Unsafe, ZIO}
 
 /**
  * A `TReentrantLock` is a reentrant read/write lock. Multiple readers may all
@@ -28,6 +28,15 @@ import zio.{FiberId, Scope, Trace, Unsafe, ZIO}
  * when two readers both try to upgrade, they wait for each other and neither
  * upgrade completes. A fiber that has a write lock may acquire other write
  * locks or read locks.
+ *
+ * Writers that wait in `writeLock`, `withWriteLock`, `lock` or `withLock` have
+ * priority over new readers: while one waits, a fiber that holds no read lock
+ * cannot acquire one, so readers that keep overlapping cannot starve the
+ * writer. A fiber that already holds a read lock can still acquire more, so
+ * reentrant readers don't deadlock. A fiber forked while its parent holds a
+ * read lock does not share it, though: if the parent waits for such a child to
+ * acquire a read lock while a writer is waiting, neither can make progress.
+ * Committing `acquireWrite` directly doesn't register the writer as waiting.
  *
  * Locks belong to the fiber that commits the acquiring transaction, so release
  * them on that same fiber. A fiber forked while its parent holds a lock does
@@ -66,9 +75,19 @@ import zio.{FiberId, Scope, Trace, Unsafe, ZIO}
 final class TReentrantLock private (data: TRef[LockState]) {
 
   /**
+   * The number of fibers waiting for a write lock in `writeLock` or
+   * `withWriteLock`. While it is positive, fibers that hold no read lock can't
+   * acquire one. A retried transaction discards its writes, so a writer
+   * registers here in a transaction of its own before it waits.
+   */
+  private val waitingWriters: TRef[Int] = TRef.unsafeMake(0)
+
+  /**
    * Acquires a read lock. The transaction will suspend until no other fiber is
-   * holding a write lock. Succeeds with the number of read locks held by the
-   * fiber that commits it.
+   * holding a write lock and, unless the fiber that commits it already holds a
+   * read lock, until no fiber is waiting for a write lock in `writeLock` or
+   * `withWriteLock`. Succeeds with the number of read locks held by the fiber
+   * that commits it.
    */
   lazy val acquireRead: USTM[Int] = adjustRead(1)
 
@@ -76,22 +95,73 @@ final class TReentrantLock private (data: TRef[LockState]) {
    * Acquires a write lock. The transaction will suspend until no other fibers
    * are holding read or write locks. Succeeds with the number of write locks
    * held by the fiber that commits it.
+   *
+   * Committed on its own, this transaction doesn't hold back new readers while
+   * it waits, so readers that keep overlapping can starve it; `writeLock` and
+   * `withWriteLock` do hold them back.
    */
   lazy val acquireWrite: USTM[Int] =
-    ZSTM.Effect((journal, fiberId, _) =>
-      data.unsafeGet(journal) match {
+    ZSTM.Effect { (journal, fiberId, _) =>
+      val n = tryAcquireWrite(journal, fiberId)
+      if (n == 0) throw ZSTM.RetryException
+      n
+    }
 
-        case readLock: ReadLock if readLock.noOtherHolder(fiberId) =>
-          data.unsafeSet(journal, WriteLock(1, readLock.readLocks(fiberId), fiberId))
-          1
+  /**
+   * Acquires a write lock if it is free, and otherwise registers the fiber as a
+   * waiting writer. Succeeds with the number of write locks the fiber holds, or
+   * 0 when it registered.
+   */
+  private lazy val acquireWriteOrRegister: USTM[Int] =
+    ZSTM.Effect { (journal, fiberId, _) =>
+      val n = tryAcquireWrite(journal, fiberId)
+      if (n == 0) waitingWriters.unsafeSet(journal, waitingWriters.unsafeGet(journal) + 1)
+      n
+    }
 
-        case WriteLock(n, m, `fiberId`) =>
-          data.unsafeSet(journal, WriteLock(n + 1, m, fiberId))
-          n + 1
+  /**
+   * Acquires a write lock for a fiber registered by `acquireWriteOrRegister`,
+   * and deregisters it in the same transaction.
+   */
+  private lazy val acquireWriteRegistered: USTM[Int] =
+    ZSTM.Effect { (journal, fiberId, _) =>
+      val n = tryAcquireWrite(journal, fiberId)
+      if (n == 0) throw ZSTM.RetryException
+      waitingWriters.unsafeSet(journal, waitingWriters.unsafeGet(journal) - 1)
+      n
+    }
 
-        case _ => throw ZSTM.RetryException
-      }
-    )
+  private lazy val deregisterWriter: USTM[Unit] =
+    waitingWriters.update(_ - 1)
+
+  /**
+   * Acquires a write lock, registered as a waiting writer while it waits, so
+   * that new readers don't starve it. Must run uninterruptibly: `restore` makes
+   * only the wait interruptible, and an interrupted writer deregisters.
+   */
+  private def acquireWriteWaiting(restore: ZIO.InterruptibilityRestorer)(implicit trace: Trace): UIO[Int] =
+    acquireWriteOrRegister.commit.flatMap { n =>
+      if (n > 0) ZIO.succeed(n)
+      else restore(acquireWriteRegistered.commit).onInterrupt(deregisterWriter.commit)
+    }
+
+  /**
+   * Acquires a write lock for the fiber if no other fiber holds a lock, and
+   * succeeds with the number of write locks it then holds; otherwise changes
+   * nothing and returns 0.
+   */
+  private def tryAcquireWrite(journal: ZSTM.internal.Journal, fiberId: FiberId): Int =
+    data.unsafeGet(journal) match {
+      case readLock: ReadLock if readLock.noOtherHolder(fiberId) =>
+        data.unsafeSet(journal, WriteLock(1, readLock.readLocks(fiberId), fiberId))
+        1
+
+      case WriteLock(n, m, `fiberId`) =>
+        data.unsafeSet(journal, WriteLock(n + 1, m, fiberId))
+        n + 1
+
+      case _ => 0
+    }
 
   /**
    * Acquires a write lock in a scoped context, for applications that only need
@@ -108,8 +178,9 @@ final class TReentrantLock private (data: TRef[LockState]) {
 
   /**
    * Obtains a read lock in a scoped context, waiting while another fiber holds
-   * a write lock, and releases it when the scope is closed. Succeeds with the
-   * number of read locks the fiber holds.
+   * a write lock or, unless this fiber already holds a read lock, waits for
+   * one, and releases it when the scope is closed. Succeeds with the number of
+   * read locks the fiber holds.
    */
   def readLock(implicit trace: Trace): ZIO[Scope, Nothing, Int] =
     ZIO.acquireRelease(acquireRead.commit)(_ => releaseRead.commit)
@@ -171,27 +242,30 @@ final class TReentrantLock private (data: TRef[LockState]) {
 
   /**
    * Runs the specified workflow with a read lock, waiting while another fiber
-   * holds a write lock. The lock is released when the workflow completes,
-   * whether by success, failure, or interruption.
+   * holds a write lock or, unless this fiber already holds a read lock, waits
+   * for one. The lock is released when the workflow completes, whether by
+   * success, failure, or interruption.
    */
   def withReadLock[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
     ZIO.uninterruptibleMask(restore => restore(acquireRead.commit) *> restore(zio).ensuring(releaseRead.commit))
 
   /**
    * Runs the specified workflow with a write lock, waiting while another fiber
-   * holds a read or write lock. The lock is released when the workflow
-   * completes, whether by success, failure, or interruption.
+   * holds a read or write lock. While it waits, fibers that hold no read lock
+   * can't acquire one. The lock is released when the workflow completes,
+   * whether by success, failure, or interruption.
    */
   def withWriteLock[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-    ZIO.uninterruptibleMask(restore => restore(acquireWrite.commit) *> restore(zio).ensuring(releaseWrite.commit))
+    ZIO.uninterruptibleMask(restore => acquireWriteWaiting(restore) *> restore(zio).ensuring(releaseWrite.commit))
 
   /**
    * Obtains a write lock in a scoped context, waiting while another fiber holds
-   * a read or write lock, and releases it when the scope is closed. Succeeds
-   * with the number of write locks the fiber holds.
+   * a read or write lock, and releases it when the scope is closed. While it
+   * waits, fibers that hold no read lock can't acquire one. Succeeds with the
+   * number of write locks the fiber holds.
    */
   def writeLock(implicit trace: Trace): ZIO[Scope, Nothing, Int] =
-    ZIO.acquireRelease(acquireWrite.commit)(_ => releaseWrite.commit)
+    ZIO.acquireRelease(ZIO.uninterruptibleMask(acquireWriteWaiting(_)))(_ => releaseWrite.commit)
 
   /**
    * Determines if a write lock is held by some fiber.
@@ -209,6 +283,9 @@ final class TReentrantLock private (data: TRef[LockState]) {
     ZSTM.Effect((journal, fiberId, _) =>
       data.unsafeGet(journal) match {
         case readLock: ReadLock =>
+          // Readers that hold no read lock wait behind waiting writers.
+          if (delta > 0 && readLock.readLocks(fiberId) == 0 && waitingWriters.unsafeGet(journal) > 0)
+            throw ZSTM.RetryException
           val res = readLock.adjust(fiberId, delta)
           data.unsafeSet(journal, res)
           res.readLocks(fiberId)

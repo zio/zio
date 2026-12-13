@@ -30,6 +30,10 @@ read lock.
 This lock also allows upgrading from a read lock to a write lock (automatically) and downgrading 
 from a write lock to a read lock (automatically provided that you upgraded from a read lock to a write lock).
 
+A writer waiting in `writeLock`, `withWriteLock`, `lock` or `withLock` has priority over new readers: while it waits, a fiber that holds no read lock cannot acquire one. Readers that keep overlapping therefore cannot keep the lock from a writer forever; the flip side is that new readers wait for as long as writers keep queuing up. A fiber that already holds a read lock can still acquire more, so reentrant reads don't deadlock behind a waiting writer. That doesn't extend to forked fibers, which don't share their parent's locks: a fiber that holds a read lock and waits for a child to acquire one can deadlock with a waiting writer.
+
+`acquireWrite` is a transaction, and a transaction that retries discards its writes, so it can't register itself as a waiting writer. Committed on its own, it doesn't hold back new readers, and readers that keep overlapping can starve it. Use `writeLock` or `withWriteLock` when readers are busy.
+
 ## Creating a reentrant lock
 
 ```scala mdoc:silent
