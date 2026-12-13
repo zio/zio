@@ -2134,8 +2134,25 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    */
   def mapConcatChunkZIO[R1 <: R, E1 >: E, A2](f: A => ZIO[R1, E1, Chunk[A2]])(implicit
     trace: Trace
-  ): ZStream[R1, E1, A2] =
-    mapZIO(f).mapConcatChunk(identity)
+  ): ZStream[R1, E1, A2] = {
+
+    def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A2], Any] =
+      if (chunkIterator.hasNextAt(index))
+        ZChannel.unwrap {
+          val a = chunkIterator.nextAt(index)
+          f(a).map { as =>
+            ZChannel.write(as) *> loop(chunkIterator, index + 1)
+          }
+        }
+      else
+        ZChannel.readWithCause(
+          elem => loop(elem.chunkIterator, 0),
+          err => ZChannel.refailCause(err),
+          done => ZChannel.succeed(done)
+        )
+
+    new ZStream(self.channel >>> loop(Chunk.ChunkIterator.empty, 0))
+  }
 
   /**
    * Effectfully maps each element to an iterable, and flattens the iterables
@@ -2147,7 +2164,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def mapConcatZIO[R1 <: R, E1 >: E, A2](f: A => ZIO[R1, E1, Iterable[A2]])(implicit
     trace: Trace
   ): ZStream[R1, E1, A2] =
-    mapZIO(a => f(a).map(Chunk.fromIterable(_))).mapConcatChunk(identity)
+    mapConcatChunkZIO(a => f(a).map(Chunk.fromIterable(_)))
 
   /**
    * Transforms the errors emitted by this stream using `f`.
