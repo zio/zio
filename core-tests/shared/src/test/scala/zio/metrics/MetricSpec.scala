@@ -13,6 +13,12 @@ object MetricSpec extends ZIOBaseSpec {
 
   private val labels1 = Set(MetricLabel("x", "a"), MetricLabel("y", "b"))
 
+  private def snapshotOf(name: String): UIO[Set[MetricPair.Untyped]] =
+    ZIO.succeed(Unsafe.unsafe(implicit unsafe => metricRegistry.snapshot().filter(_.metricKey.name == name)))
+
+  private def keysOf(pairs: Set[MetricPair.Untyped]): Set[MetricKey.Untyped] =
+    pairs.map(pair => pair.metricKey: MetricKey.Untyped)
+
   def spec = suite("Metric")(
     suite("Counter")(
       test("custom increment as aspect") {
@@ -661,6 +667,134 @@ object MetricSpec extends ZIOBaseSpec {
           untagged <- counter.value
           tagged   <- ZIO.tagged("key", "value")(counter.value)
         } yield assertTrue(untagged.count == 3.0, tagged.count == 5.0)
+      }
+    ),
+    suite("tagged metric keys")(
+      test("a timer updates the key tagged with its time unit") {
+        val name  = "tagged-keys-timer"
+        val timer = Metric.timer(name, ChronoUnit.MILLIS)
+        val key = MetricKey
+          .histogram(name, Histogram.Boundaries.fromChunk(Chunk.iterate(1.0, 64)(_ * 2.0)))
+          .tagged("time_unit", "millis")
+        for {
+          _     <- ZIO.foreachDiscard(1 to 5)(i => timer.update(i.millis))
+          _     <- ZIO.tagged("key", "value")(ZIO.foreachDiscard(1 to 3)(i => timer.update(i.millis)))
+          pairs <- snapshotOf(name)
+        } yield assertTrue(
+          keysOf(pairs) == Set[MetricKey.Untyped](key, key.tagged("key", "value")),
+          pairs.forall(_.metricKey.description.isEmpty),
+          pairs.collect { case MetricPair(k, s: MetricState.Histogram) if k == key => s.count } == Set(5L),
+          pairs.collect { case MetricPair(k, s: MetricState.Histogram) if k != key => s.count } == Set(3L),
+          pairs.collect { case MetricPair(k, s: MetricState.Histogram) if k == key => s.sum } == Set(15.0)
+        )
+      },
+      test("a tagged counter updates the key with all of its tags") {
+        val name    = "tagged-keys-counter"
+        val counter = Metric.counter(name, "description").tagged("a", "1").tagged(MetricLabel("b", "2"))
+        val key     = MetricKey.counter(name, "description").tagged(MetricLabel("a", "1"), MetricLabel("b", "2"))
+        for {
+          _     <- ZIO.foreachDiscard(1 to 4)(_ => counter.increment)
+          _     <- ZIO.tagged("c", "3")(ZIO.foreachDiscard(1 to 2)(_ => counter.increment))
+          _     <- ZIO.tagged("a", "1")(counter.increment)
+          value <- counter.value
+          inTag <- ZIO.tagged("c", "3")(counter.value)
+          pairs <- snapshotOf(name)
+        } yield assertTrue(
+          keysOf(pairs) == Set[MetricKey.Untyped](key, key.tagged("c", "3")),
+          pairs.forall(_.metricKey.description.contains("description")),
+          pairs.collect { case MetricPair(k, s: MetricState.Counter) if k == key => s.count } == Set(5.0),
+          pairs.collect { case MetricPair(k, s: MetricState.Counter) if k != key => s.count } == Set(2.0),
+          value.count == 5.0,
+          inTag.count == 2.0
+        )
+      },
+      test("contramap, fromConst and tagged commute") {
+        val name = "tagged-keys-contramap"
+        val base = Metric.counterDouble(name)
+        val m1   = base.contramap[String](_.length.toDouble).tagged("a", "1")
+        val m2   = base.tagged("a", "1").contramap[String](_.length.toDouble)
+        val m3   = base.fromConst(10.0).tagged("a", "1").tagged("b", "2")
+        val key  = MetricKey.counter(name).tagged("a", "1")
+        for {
+          _     <- m1.update("abc")
+          _     <- m2.update("de")
+          _     <- m3.update(())
+          v1    <- m1.value
+          v3    <- m3.value
+          pairs <- snapshotOf(name)
+        } yield assertTrue(
+          keysOf(pairs) == Set[MetricKey.Untyped](key, key.tagged("b", "2")),
+          v1.count == 5.0,
+          v3.count == 10.0,
+          m1.keyType == MetricKeyType.Counter,
+          m3.keyType == MetricKeyType.Counter
+        )
+      },
+      test("other metrics keep their tags") {
+        val name    = "tagged-keys-others"
+        val mapped  = Metric.gauge(name).map(_.value).tagged("a", "1")
+        val dynamic = Metric.gauge(name).taggedWith[Double](d => Set(MetricLabel("d", d.toString))).tagged("a", "1")
+        for {
+          _     <- mapped.update(1.0)
+          _     <- dynamic.update(2.0)
+          value <- mapped.value
+          pairs <- snapshotOf(name)
+        } yield assertTrue(
+          keysOf(pairs) == Set[MetricKey.Untyped](
+            MetricKey.gauge(name).tagged("a", "1"),
+            MetricKey.gauge(name).tagged(MetricLabel("a", "1"), MetricLabel("d", "2.0"))
+          ),
+          value == 1.0
+        )
+      },
+      test("a tagged metric looks its key up in the registry on each update") {
+        val name    = "tagged-keys-removed"
+        val counter = Metric.counter(name).tagged("a", "1")
+        val key     = MetricKey.counter(name).tagged("a", "1")
+        for {
+          _       <- counter.incrementBy(3L)
+          before  <- counter.value
+          removed <- ZIO.succeed(Unsafe.unsafe(implicit unsafe => metricRegistry.remove(key)))
+          _       <- counter.increment
+          after   <- counter.value
+        } yield assertTrue(before.count == 3.0, removed, after.count == 1.0)
+      },
+      test("listeners see the full key of each update") {
+        val name    = "tagged-keys-listener"
+        val counter = Metric.counter(name).tagged("a", "1")
+        val timer   = Metric.timer(name, ChronoUnit.SECONDS, Chunk(1.0))
+        val key     = MetricKey.counter(name).tagged("a", "1")
+        val timeKey =
+          MetricKey.histogram(name, Histogram.Boundaries.fromChunk(Chunk(1.0))).tagged("time_unit", "seconds")
+        val events = new java.util.concurrent.atomic.AtomicReference(List.empty[(MetricKey.Untyped, Double)])
+        val listener = new MetricListener {
+          def modifyGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit = ()
+          def updateHistogram(key: MetricKey[MetricKeyType.Histogram], value: Double)(implicit unsafe: Unsafe): Unit =
+            if (key.name == name) events.set((key, value) :: events.get)
+          def updateGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit = ()
+          def updateFrequency(key: MetricKey[MetricKeyType.Frequency], value: String)(implicit unsafe: Unsafe): Unit =
+            ()
+          def updateSummary(key: MetricKey[MetricKeyType.Summary], value: Double, instant: java.time.Instant)(implicit
+            unsafe: Unsafe
+          ): Unit = ()
+          def updateCounter(key: MetricKey[MetricKeyType.Counter], value: Double)(implicit unsafe: Unsafe): Unit =
+            if (key.name == name) events.set((key, value) :: events.get)
+        }
+        ZIO.acquireReleaseWith(ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.addListener(listener))))(_ =>
+          ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.removeListener(listener)))
+        ) { _ =>
+          for {
+            _ <- counter.incrementBy(2L)
+            _ <- ZIO.tagged("b", "2")(counter.increment)
+            _ <- timer.update(2.seconds)
+          } yield assertTrue(
+            events.get.reverse == List[(MetricKey.Untyped, Double)](
+              (key, 2.0),
+              (key.tagged("b", "2"), 1.0),
+              (timeKey, 2.0)
+            )
+          )
+        }
       }
     ),
     test("trackDurationWith propagates regional tags") {
