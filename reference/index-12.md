@@ -172,7 +172,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@4b224850
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@71841c1c
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -185,12 +185,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(index.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19223/0x0000781212f306b0@41a5d980
+//       eval = zio.ZIO$$$Lambda$19693/0x000077e8c3046270@70a13a6c
 //     ),
-//     successK = zio.ZIO$$$Lambda$20057/0x00007812130f62c0@14be8b7b
+//     successK = zio.ZIO$$Lambda$21191/0x000077e8c334c2c0@183b564
 //   ),
-//   successK = zio.ZIO$$$Lambda$19237/0x0000781212f32928@3e1cb6c7,
-//   failureK = zio.ZIO$$Lambda$20893/0x0000781211ec5eb0@7191b10d
+//   successK = zio.ZIO$$$Lambda$19696/0x000077e8c30478e0@5289d12c,
+//   failureK = zio.ZIO$$Lambda$21186/0x000077e8c3346f58@52b0960
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -202,11 +202,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(index.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19223/0x0000781212f306b0@41a5d980
+//       eval = zio.ZIO$$$Lambda$19693/0x000077e8c3046270@70a13a6c
 //     ),
-//     successK = zio.ZIO$$$Lambda$20057/0x00007812130f62c0@68e38619
+//     successK = zio.ZIO$$Lambda$21625/0x000077e8c34873f0@630335f1
 //   ),
-//   successK = zio.ZIO$$Lambda$21289/0x0000781211e36d68@58263fc5
+//   successK = zio.ZIO$$Lambda$21626/0x000077e8c34877c0@2941f966
 // )
 ```
 
@@ -216,7 +216,7 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ## Core Operations

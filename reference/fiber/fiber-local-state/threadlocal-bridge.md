@@ -1,6 +1,8 @@
 # ThreadLocalBridge
 
-> `ThreadLocalBridge` is a **service for synchronizing ZIO fiber-local state with Java `ThreadLocal` storage**. It enables seamless interoperability with legacy Java code and external libraries that rely on thread-local variables, while maintaining full compatibility with ZIO's fiber-based concurrency model.
+> ThreadLocalBridge keeps a FiberRef in sync with a Java ThreadLocal, so Java libraries that read thread-local values see the current fiber's value.
+
+`ThreadLocalBridge` is a **service for synchronizing ZIO fiber-local state with Java `ThreadLocal` storage**. It enables seamless interoperability with legacy Java code and external libraries that rely on thread-local variables, while maintaining full compatibility with ZIO's fiber-based concurrency model.
 
 `ThreadLocalBridge`:
 - Automatically synchronizes a `FiberRef` value with a `ThreadLocal` whenever the fiber-local state changes or when fibers suspend/resume on different threads
@@ -52,7 +54,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@345a3606
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@23294af7
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -80,9 +82,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@317a2366
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@2a912cef
 // )
 ```
 
@@ -94,14 +96,14 @@ This section covers the main ways to create and configure synchronized `FiberRef
 
 ### Creating a Synchronized FiberRef
 
-The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with a `ThreadLocal` and a link function. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
+The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with an initial value and a link function that copies each value into a `ThreadLocal`. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
 
 `ThreadLocalBridge#makeFiberRef` creates a new `FiberRef` that synchronizes its value with a `ThreadLocal` via a user-supplied callback function. Its signature is:
 
 ```scala
 import zio._
 
-trait ThreadLocalBridge {
+sealed trait ThreadLocalBridge {
   def makeFiberRef[A](initialValue: A)(link: A => Unit): ZIO[Scope, Nothing, FiberRef[A]]
 }
 ```
@@ -111,16 +113,17 @@ The method takes two parameter lists:
 1. **Initial value** — the starting value for the `FiberRef`
 2. **Link function** — a callback that is invoked whenever the `FiberRef` value changes
 
-The method returns a `ZIO` that requires a `Scope` (for resource cleanup) and the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
+The method returns a `ZIO` that requires a `Scope` (for resource cleanup); the `ThreadLocalBridge.makeFiberRef` accessor in the companion object also requires the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
 
 These situations trigger the link function:
 
 - **On creation** — `ThreadLocalBridge#makeFiberRef` immediately invokes the link function with the initial value
-- **On value modification** — when you invoke `FiberRef#set` or `FiberRef#modify`, the link function receives the new state value (note: `FiberRef#set` delegates to `FiberRef#modify` internally, as explained in the Implementation Note below)
+- **On value modification and reads** — when you invoke `FiberRef#get`, `FiberRef#set`, `FiberRef#update` or `FiberRef#modify`, the link function receives the current value (all four go through `FiberRef#modify`, as explained in the Implementation Note below)
 - **On locally scope entry** — when entering a `FiberRef#locally(newValue) { ... }` block, the link function is invoked with the scoped value
 - **On locally scope exit** — when exiting the scoped block, the link function is invoked again with the restored value
 - **On fiber suspend** — when the fiber suspends and yields control to the scheduler, the supervisor invokes the link function with the **initial value** to reset the `ThreadLocal`, preventing state pollution on the thread being vacated
 - **On fiber resume** — when the fiber resumes (possibly on a different thread), the supervisor re-invokes the link function with the **current fiber-local value** to synchronize the `ThreadLocal` to the correct value for this fiber
+- **On scope close** — when the `Scope` closes, the finalizer invokes the link function with the **initial value** and stops tracking the `FiberRef`
 
 Below is a complete example showing how to wrap a Java `ThreadLocal` and use it with a logging framework:
 
@@ -131,7 +134,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@4affa130
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@1240f213
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -161,9 +164,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@1fd0f3b4
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@1fb50e8f
 // )
 ```
 
@@ -194,7 +197,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@7fdf26c5
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@12f21ebc
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -209,9 +212,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@2a3d78cb
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@70478d3e
 // )
 ```
 
@@ -255,7 +258,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@5a6db506
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@42eda6ab
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -272,9 +275,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@3f043b35
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@6b3f158a
 // )
 ```
 
@@ -306,7 +309,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@75bf150b
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@230c31c7
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -323,9 +326,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@1b202872
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@5c88ecd0
 // )
 ```
 
@@ -337,13 +340,13 @@ val example = ZIO.scoped {
 import zio._
 
 trait FiberRef[A] {
-  def locally[R, E, B](newValue: A)(body: ZIO[R, E, B]): ZIO[R, E, B]
+  def locally[R, E, B](newValue: A)(zio: ZIO[R, E, B]): ZIO[R, E, B]
 }
 ```
 
 The method:
 
-- Temporarily replaces the fiber-local value for the duration of `body`
+- Temporarily replaces the fiber-local value for the duration of `zio`
 - Calls the link function with the new value on entry
 - Automatically restores the previous value on exit (even if `body` fails or is interrupted)
 - Calls the link function with the restored value on exit
@@ -357,7 +360,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@57fb1d63
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@5d1919dd
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -388,9 +391,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@2a221033
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@1082d400
 // )
 ```
 
@@ -411,11 +414,11 @@ trait FiberRef[A] {
 The method:
 
 - Returns the current fiber-local value
-- Does not invoke the link function
+- Calls the link function with the current value, because `FiberRef#get` is implemented with `FiberRef#modify`
 - Returns immediately (non-blocking)
 - Does not fail (returns `UIO`)
 
-Reading the current value does not trigger synchronization since the `ThreadLocal` is already at the correct value:
+Reading the value also calls the link function with the current value, so the `ThreadLocal` is set again to the value it already holds:
 
 ```scala
 import zio._
@@ -423,7 +426,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@4ae7eeb7
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@51e79723
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -439,9 +442,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@7706da03
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@36bdded3
 // )
 ```
 
@@ -472,7 +475,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@4a85374c
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@430bf61d
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -499,9 +502,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@5bdae300
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@5e207670
 // )
 ```
 
@@ -521,7 +524,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@69bf8b3b
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@2dcc7eb7
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -544,9 +547,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@b491998
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@75fcce29
 // )
 ```
 
@@ -562,7 +565,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@5eb90aaa
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@32daef26
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -584,9 +587,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@4596cf02
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@707e8230
 // )
 ```
 
@@ -602,7 +605,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@71d15a55
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@44c17f73
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -622,9 +625,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@68d84c15
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@6749de89
 // )
 ```
 
@@ -642,7 +645,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@17491636
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@19d1bf84
 
 val example = {
   val scoped = ZIO.scoped {
@@ -664,9 +667,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//       eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //     ),
-//     successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@3ac30d4
+//     successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@55395bdc
 //   ),
 //   successK = <function1>
 // )
@@ -680,8 +683,8 @@ The finalizer runs even if an exception is thrown within the scope or if the eff
 
 ## Performance Considerations
 
-- **Supervisor overhead:** The supervisor is only invoked when a fiber suspends or resumes, not on every operation. For most workloads, this overhead is negligible.
-- **Link function cost:** The link function executes synchronously on every fiber-local value change. Keep it as fast as possible to avoid performance degradation.
+- **Supervisor overhead:** The supervisor runs each time a fiber's run loop starts or stops (fiber start, yield, async suspension, completion), not on every operation. Each run calls the link function once for every tracked `FiberRef`, so the cost grows with the number of tracked `FiberRef`s.
+- **Link function cost:** The link function executes synchronously on every `get`, `set`, `update` and `modify` of the `FiberRef`, when a `locally` block starts and ends, and, for every tracked `FiberRef`, whenever a fiber suspends or resumes. Keep it as fast as possible to avoid performance degradation.
 - **Memory overhead:** Each tracked `FiberRef` requires a small amount of memory for tracking metadata (typically a few bytes per `FiberRef`).
 - **ThreadLocal access:** Direct `ThreadLocal.set()` and `ThreadLocal.get()` are O(1) operations with minimal overhead.
 

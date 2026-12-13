@@ -626,7 +626,7 @@ On Scala 3, the module has no instances for `BigInt`, `java.math.BigInteger` and
 The `zio-test-refined` module, for the JVM and Scala.js, has generators for the types of the [refined](https://github.com/fthomas/refined) library. We add it next to `zio-test-magnolia`, which it builds on:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-test-refined" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-refined" % "2.1.28" % Test
 ```
 
 Its instances come in two families, each split into objects that we import from:

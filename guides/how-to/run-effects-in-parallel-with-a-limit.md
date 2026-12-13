@@ -34,9 +34,9 @@ Add ZIO to your build. The stream section also needs `zio-streams`:
 
 ```scala
 // ZIO core: foreachPar, withParallelism and Semaphore
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: mapZIOPar and mapZIOParUnordered
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you know the basics of parallel operators. If not, read the [Basic Concurrency](../../overview/basic-concurrency.md) overview first.

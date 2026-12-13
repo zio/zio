@@ -29,7 +29,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core: ZLayer.scoped, forkScoped, repeat and Schedule
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 We assume you know what a fiber and a `ZLayer` are. If you want a refresher on schedules, read [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md). Every program below uses short intervals so that a run takes under a second.

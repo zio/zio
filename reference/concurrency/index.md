@@ -12,11 +12,7 @@ A concurrency primitive is a building block that a fiber uses to share a value o
 
 ## Choosing a Primitive
 
-To choose a primitive, start from the question your fibers need answered. The table maps each common question to the primitive that fits it:
-
-The picture shows the same choice as the table, starting from what the fibers need to do.
-
-The picture starts from the question each fiber faces and names the primitive that fits it.
+To choose a primitive, start from the question your fibers need answered. The picture and the table below map each common question to the primitive that fits it; the picture also names `FiberRef`, which keeps a value private to each fiber.
 
 | Question                                                       | Primitive                                    |
 | -------------------------------------------------------------- | -------------------------------------------- |

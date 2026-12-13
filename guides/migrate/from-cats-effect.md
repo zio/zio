@@ -95,7 +95,7 @@ Add the ZIO core library to `build.sbt`:
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 All types this guide uses — `ZIO`, `Task`, `UIO`, `Ref`, `Promise`, `Fiber`, `Scope`, `ZIOAppDefault` — come from a single import:

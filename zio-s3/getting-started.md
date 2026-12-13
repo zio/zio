@@ -10,7 +10,7 @@ ZIO runs on Java 11 or later and supports Scala 2.12, 2.13 and 3.x. To use it, a
 
 ```scala
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ZIO publishes more artifacts for streaming, testing and other needs. [Modules](modules.md) lists them all.
@@ -23,7 +23,7 @@ An sbt project needs a `build.sbt` file at its root and the Scala sources under 
 scalaVersion := "2.13.18"
 
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Next, we write the program in `src/main/scala/MyApp.scala`. It asks for the user's name and greets them:

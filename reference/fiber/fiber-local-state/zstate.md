@@ -1,6 +1,8 @@
 # ZState
 
-> `ZState[S]` models a value of type `S` that can be read from and written to during the execution of an effect. This is a higher-level construct built on top of [`FiberRef`](fiberref.md) and the environment type to support using ZIO where we might have traditionally used state monad transformers.
+> ZState models fiber-local state of type S in the ZIO environment: ZIO.stateful, getState, setState and updateState, built on FiberRef.
+
+`ZState[S]` models a value of type `S` that can be read from and written to during the execution of an effect. This is a higher-level construct built on top of [`FiberRef`](fiberref.md) and the environment type to support using ZIO where we might have traditionally used state monad transformers.
 
 Let's try a simple example of using `ZState`:
 
@@ -97,10 +99,10 @@ object ZStateExample extends ZIOAppDefault {
 }
 ```
 
-The output of running this snippet code would be as below:
+The output of running this snippet code would be as below (the first two lines can come in either order, because the forked fiber runs at the same time as its parent):
 
 ```
-Current state before merging the fiber: MyState(6)
 Current state inside the forked fiber: MyState(2)
+Current state before merging the fiber: MyState(6)
 The final state: MyState(2)
 ```

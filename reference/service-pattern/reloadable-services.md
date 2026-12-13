@@ -288,7 +288,7 @@ To address this issue, the `ServiceReloader` has been developed as a solution. I
 
 ```scala
 // zio-macros contains ServiceReloader and ZLayer#reloadable
-libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.28"
 ```
 
 The `ServiceReloader` serves as a registry for services, enabling dynamic reloading of services. By applying the `reloadable` operator on `ZLayer`, we can create a reloadable version of our service. Then we call `ServiceReloader.reload` to reload the service. Here is the `ServiceReloader` trait:

@@ -9,7 +9,7 @@ A streaming library helps us to concentrate on the business logic and separates 
 ZIO Streams ships as its own module. In order to use it, we need to add the following line to our `build.sbt` file:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 ## Use Cases

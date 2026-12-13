@@ -10,10 +10,10 @@ In order to use ZIO Test, we need to add the following lines to our `build.sbt` 
 
 ```scala
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 For more details, including support for older sbt versions, the `zio-test-magnolia` module, and testing with live services, see the [Installation](installation.md) page.

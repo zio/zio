@@ -45,13 +45,13 @@ The example needs ZIO and ZIO Test:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 The complete project is in [`zio-examples/test-a-zio-application`](https://github.com/zio/zio/tree/series/2.x/zio-examples/test-a-zio-application). Application code is in `src/main/scala/testapp` and the specs are in `src/test/scala/testapp`.

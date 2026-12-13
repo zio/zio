@@ -39,7 +39,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core: ZPool, Scope and ZLayer
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 We assume you know how `ZIO.acquireRelease` ties a resource to a `Scope`. The [Scope](../../reference/resource/scope.md) reference covers it.

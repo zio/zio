@@ -65,7 +65,7 @@ these problems.
 The accessor macros live in the `zio-macros` module. They are macro annotations, which exist on Scala 2 only: on Scala 2.13 they need the `-Ymacro-annotations` compiler option, and on Scala 2.12 the macro paradise compiler plugin. Without them, compilation fails with "enable macro paradise to expand macro annotations". For Scala 2.13, the `build.sbt` settings are:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.28"
 scalacOptions += "-Ymacro-annotations"
 ```
 

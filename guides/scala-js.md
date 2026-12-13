@@ -19,7 +19,7 @@ lazy val mylib = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
     // Publishes mylib_2.13.jar — no _sjs1 classifier, no Scala.js artifact
   )
 
@@ -30,7 +30,7 @@ lazy val webapp = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28",
     // This line causes a hard resolution failure at `sbt update`:
     // [error] not found: com.example:mylib_sjs1_2.13:0.1.0
     libraryDependencies += "com.example" %%% "mylib" % "0.1.0"
@@ -86,7 +86,7 @@ lazy val root = (project in file("."))
     name := "my-app",
     scalaJSUseMainModuleInitializer := true,
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28"
   )
 ```
 
@@ -141,7 +141,7 @@ lazy val mylib = crossProject(JSPlatform, JVMPlatform)
   .settings(
     scalaVersion := "2.13.18",
     // Use %%% (not %%) for all ZIO deps inside a crossProject
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28"
   )
   .jsSettings(
     // JS tests cannot run in a forked JVM process
@@ -226,7 +226,7 @@ lazy val root = (project in file("."))
     Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "app",
     Compile / fullLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "app",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio"      %%% "zio"          % "2.1.27",
+    libraryDependencies += "dev.zio"      %%% "zio"          % "2.1.28",
 
     // ZIO JSON: JSON encoders, decoders and codecs
     libraryDependencies += "dev.zio"      %%% "zio-json"     % "0.7.38",
@@ -235,10 +235,10 @@ lazy val root = (project in file("."))
     libraryDependencies += "org.scala-js" %%% "scalajs-dom"  % "2.8.1",
 
     // ZIO Test: the test library (test scope)
-    libraryDependencies += "dev.zio"      %%% "zio-test"     % "2.1.27" % Test,
+    libraryDependencies += "dev.zio"      %%% "zio-test"     % "2.1.28" % Test,
 
     // ZIO Test sbt integration (test scope)
-    libraryDependencies += "dev.zio"      %%% "zio-test-sbt" % "2.1.27" % Test,
+    libraryDependencies += "dev.zio"      %%% "zio-test-sbt" % "2.1.28" % Test,
     testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
   )
 ```

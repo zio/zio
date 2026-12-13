@@ -17,9 +17,9 @@ lazy val myApp = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %% "zio"        % "2.1.27",
+    libraryDependencies += "dev.zio" %% "zio"        % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+    libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
   )
 ```
 
@@ -50,9 +50,9 @@ The ZIO dependencies use sbt-crossproject's `%%%` operator rather than `%%`. Thi
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %%% "zio"        % "2.1.27"
+libraryDependencies += "dev.zio" %%% "zio"        % "2.1.28"
 // ZIO Streams
-libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.28"
 ```
 
 The base imports shared across all code examples in this guide are:
@@ -120,9 +120,9 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
     name         := "my-app",
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio"        % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio"        % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.28"
   )
   .nativeSettings(
     nativeConfig ~= { _.withMode(Mode.releaseFast) },
@@ -246,13 +246,13 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
     name         := "my-app",
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio"         % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio"         % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %%% "zio-streams"  % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio-streams"  % "2.1.28",
     // ZIO Test: the test library (test scope)
-    libraryDependencies += "dev.zio" %%% "zio-test"     % "2.1.27" % Test,
+    libraryDependencies += "dev.zio" %%% "zio-test"     % "2.1.28" % Test,
     // ZIO Test sbt integration (test scope)
-    libraryDependencies += "dev.zio" %%% "zio-test-sbt" % "2.1.27" % Test,
+    libraryDependencies += "dev.zio" %%% "zio-test-sbt" % "2.1.28" % Test,
     testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
   )
   .nativeSettings(

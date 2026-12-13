@@ -2,7 +2,7 @@
 
 > `ZioSbtCiPlugin` generates the GitHub Actions workflows of a project from its `build.sbt`, so continuous integration (CI) is configured in one place. The default workflow builds, tests, lints and publishes the project, and every part of it can be changed with sbt settings or replaced by custom jobs. The model of workflows, jobs and steps lives in [ZIO SBT GitHub Actions](./githubactions.md).
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.15")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.16")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
 
 The plugin declares `trigger = allRequirements`, so having it on the classpath is enough, and `enablePlugins(ZioSbtCiPlugin)` is not strictly required. Its settings are defined at `ThisBuild` level, so set them as `ThisBuild / ciSomething := ...`, or inside `inThisBuild(...)`.
 
@@ -106,7 +106,7 @@ All settings are `ThisBuild`-scoped.
 | `ciBuildJobs` | `Seq[Job]` | one `build` job | Replaces or extends the build jobs |
 | `ciLintJobs` | `Seq[Job]` | one `lint` job | |
 | `ciTestJobs` | `Seq[Job]` | one `test` job | |
-| `ciUpdateReadmeJobs` | `Seq[Job]` | one `update-readme` job | Set to `Seq.empty` if the README is maintained by hand |
+| `ciUpdateReadmeJobs` | `Seq[Job]` | one `update-readme` job | Set to `Seq.empty` if the README is maintained by hand. That also drops the "Check README generation" step from `ciCheckWebsiteBuildProcess` |
 | `ciReportSuccessfulJobs` | `Seq[Job]` | the aggregate `ci` job | Set to `Seq.empty` for a workflow made up entirely of custom jobs that does not want one |
 | `ciReleaseJobs` | `Seq[Job]` | one `release` job | |
 | `ciPostReleaseJobs` | `Seq[Job]` | `release-docs`, `notify-docs-release` | |
@@ -114,7 +114,7 @@ All settings are `ThisBuild`-scoped.
 | `ciReleaseApprovalJobs` | `Seq[String]` | `Seq("ci")` | Job ids the release waits on |
 | `ciCheckArtifactsCompilationSteps` | `Seq[Step]` | `sbt +Test/compile` | |
 | `ciCheckArtifactsBuildSteps` | `Seq[Step]` | `sbt +publishLocal` | |
-| `ciCheckWebsiteBuildProcess` | `Seq[Step]` | `sbt docs/clean; sbt docs/buildWebsite`, then `sbt docs/checkDocsOnFreshWebsite` | Set to `Seq.empty` in a build with no `docs` project |
+| `ciCheckWebsiteBuildProcess` | `Seq[Step]` | `sbt docs/clean; sbt docs/buildWebsite`, then `sbt docs/checkDocsOnFreshWebsite`, then `sbt docs/generateReadme` when `ciUpdateReadmeJobs` is not empty | Set to `Seq.empty` in a build with no `docs` project. The README step runs the `update-readme` job's command on every pull request, so a change that breaks it fails there rather than at release time |
 | `ciCheckGithubWorkflowSteps` | `Seq[Step]` | `sbt ciCheckGithubWorkflow` | |
 
 ### Release and Docs

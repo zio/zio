@@ -8,7 +8,7 @@
 
 ```
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 | Artifact | Description |
@@ -19,7 +19,7 @@ libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
 
 ```
 // ZIO Streams: ZStream, ZSink and ZPipeline
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 | Artifact | Description |
@@ -30,10 +30,10 @@ libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
 
 ```
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 With sbt versions older than 1.8.0, also add `testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")`. [Writing Tests](writing-tests.md) shows how to write and run a first test.

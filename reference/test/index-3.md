@@ -113,7 +113,7 @@ object AdditionSpec extends ZIOSpecDefault {
 The `zio-test-scalacheck` module lets a project that already has [ScalaCheck](https://scalacheck.org/) generators and properties reuse them in ZIO Test instead of rewriting them. We add it to the build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "2.1.28" % Test
 ```
 
 Importing `zio.test.scalacheck._` adds `toGenZIO` to a ScalaCheck `Gen`, which converts it to a ZIO Test `Gen`. The samples come from a seed of ZIO's `Random` service, so a failing test repeats with the same `TestRandom` seed. The converted generator does not shrink, and when the ScalaCheck generator yields no value, for example because a `suchThat` filter rejects every candidate, the test dies with `org.scalacheck.Gen.RetrievalError`:

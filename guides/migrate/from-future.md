@@ -70,7 +70,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 `Future` is part of the Scala standard library, so you do not need any extra module for the interop. All the snippets below use these imports:

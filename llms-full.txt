@@ -356,6 +356,150 @@ If you are comfortable with the basic operations on ZIO effects, the next step i
 
 ---
 
+## Concepts
+
+ZIO programs use a handful of words again and again: effect, fiber, asynchronous, concurrent, parallel, interruption. This page defines each one in plain words, shows the smallest example that makes the idea concrete, and links to the page that covers it in full. The words are easy to mix up, and the rest of the documentation assumes the meanings given here.
+
+### Effects Are Descriptions
+
+An effect is a description of a computation. Building a `ZIO` value does nothing; the computation happens only when the runtime runs the value, and it happens again every time the runtime runs it. [Summary](summary.md) introduces the `ZIO` type, and [Running Effects](running-effects.md) shows how to run one.
+
+Scala's `Future` works the other way: it starts running when we create it, and its result is stored, so the work happens once. To see the difference, we create one value of each type:
+
+```scala
+import zio._
+import scala.concurrent.Future
+import scala.concurrent.ExecutionContext.Implicits.global
+
+// Prints right away, once, even if nobody uses `eager`.
+val eager: Future[Unit] = Future(println("Future: runs when it is created"))
+
+// Prints nothing yet. Each time the runtime runs `lazyEffect`, it prints again.
+val lazyEffect: UIO[Unit] = ZIO.debug("ZIO: runs each time it is run")
+
+object Main extends ZIOAppDefault {
+  def run = lazyEffect *> lazyEffect
+}
+```
+
+The program prints the `ZIO` message twice, because `Main` runs the same description twice. Since a description is just a value, we can pass it around, combine it with other descriptions, retry it, or run it in parallel before anything happens. The following table summarizes the differences:
+
+| Question                     | `Future`                                      | `ZIO`                                 |
+| ---------------------------- | --------------------------------------------- | ------------------------------------- |
+| When does the work start?    | As soon as the value exists                   | When the runtime runs the value       |
+| How often does the work run? | Once; the result is cached                    | Once per run                          |
+| Can we cancel it?            | The standard `Future` has no cancel operation | Yes, by [interruption](#interruption) |
+
+[From Future](../guides/migrate/from-future.md), [From Akka](../guides/migrate/from-akka.md), [From Cats Effect](../guides/migrate/from-cats-effect.md) and [From Monix](../guides/migrate/from-monix.md) compare ZIO with the other libraries in more detail.
+
+### Fibers
+
+Every effect runs on a fiber. A fiber is a lightweight, runtime-managed unit of execution, similar to a thread but much cheaper to create, so an application can run hundreds of thousands of fibers at once. Even a program without any concurrency has one fiber: the main fiber that runs the program.
+
+A fiber is not a thread. The runtime schedules fibers onto a small pool of threads, and a fiber can continue on a different thread after it suspends. [Basic Concurrency](basic-concurrency.md) introduces fibers, and [Fibers and Threads](../reference/fiber/fibers-and-threads.md) explains how the runtime schedules them.
+
+### Asynchronous, Concurrent, and Parallel
+
+These three words describe different things, and a program can have any combination of them. Asynchronous describes how a single effect waits for its result. Concurrent describes how several effects relate in control flow. Parallel describes whether they actually run at the same moment.
+
+#### Asynchronous
+
+A synchronous effect produces its result by returning from a call: the thread that runs it stays busy until the call returns. An asynchronous effect starts some work and hands the runtime a callback, which the work calls when it finishes. While the effect waits, its fiber is suspended and the thread is free to run other fibers. To wrap a callback-based API, we use `ZIO.async`:
+
+```scala
+import zio._
+import java.util.concurrent.{Executors, TimeUnit}
+
+val scheduler = Executors.newScheduledThreadPool(1)
+
+val wakeUpLater: UIO[Unit] =
+  ZIO.async[Any, Nothing, Unit] { callback =>
+    scheduler.schedule(
+      new Runnable { def run(): Unit = callback(ZIO.unit) },
+      1,
+      TimeUnit.SECONDS
+    )
+  }
+```
+
+`ZIO.sleep` is asynchronous in this sense. A thousand fibers that each call `ZIO.sleep(1.second)` finish after about a second even when the runtime has a single thread, because a sleeping fiber does not hold a thread. Calling `Thread.sleep` inside `ZIO.attempt` does hold the thread for the whole time, which is why blocking code needs `ZIO.attemptBlocking`. [Diagnose a Slow or Stalled ZIO Application](../guides/how-to/diagnose-a-slow-application.md) explains what happens when it does not get it.
+
+Asynchrony says nothing about concurrency or parallelism. It describes one effect, and it is mostly an implementation detail: the code that runs an effect looks the same whether the effect is synchronous or asynchronous.
+
+#### Concurrent
+
+Two effects are concurrent when they are independent in control flow: neither one has to wait for the other to finish before it can start. We state this by running them on separate fibers, for example with `ZIO#zipPar`, `ZIO#fork` or `ZIO.foreachPar`. Concurrency is a statement about the program's structure, not about timing. The runtime may interleave the two effects on a single thread.
+
+In the following program, two workers record the name of their thread and then yield to the other fiber three times:
+
+```scala
+import zio._
+
+val program: UIO[Chunk[String]] =
+  for {
+    log   <- Ref.make(Chunk.empty[String])
+    worker = (name: String) =>
+               ZIO.foreachDiscard(1 to 3) { i =>
+                 log.update(_ :+ s"$name$i on ${Thread.currentThread.getName}") *> ZIO.yieldNow
+               }
+    _     <- worker("A").zipPar(worker("B"))
+    steps <- log.get
+  } yield steps
+```
+
+When the runtime has a single thread, the steps come out as `A1`, `B1`, `A2`, `B2`, `A3`, `B3`, all on the same thread. The two workers are concurrent, since each one makes progress while the other is unfinished, but they are not parallel. [Basic Concurrency](basic-concurrency.md) lists the operators that create concurrent effects.
+
+#### Parallel
+
+Two effects run in parallel when they run at the same moment on different processor cores. Parallelism is a property of the execution, and the runtime decides it, not the program. The program only says that the effects are concurrent; the default executor runs them in parallel when it has more than one worker thread and the machine has cores to spare. With eight effects that each sleep for one second, `ZIO.foreach` finishes after about eight seconds and `ZIO.foreachPar` after about one.
+
+The `Par` suffix in operator names such as `ZIO.foreachPar` and `ZIO#zipPar` marks operators that run their effects concurrently, which allows parallel execution. [Basic Concurrency](basic-concurrency.md#parallelism) lists them, and [The Number of Workers](../guides/how-to/diagnose-a-slow-application.md#the-number-of-workers) explains how many fibers can run at once.
+
+### Structured Concurrency
+
+When a fiber forks another fiber, the new fiber becomes its child, and the lifetime of a child is tied to the lifetime of its parent: when the parent ends, the runtime interrupts the children that are still running. No fiber outlives the code that started it, so a forgotten background task cannot leak. In the following program, the parent forks a child that never ends, waits a little, and finishes:
+
+```scala
+import zio._
+
+val program: UIO[Chunk[String]] =
+  for {
+    events <- Ref.make(Chunk.empty[String])
+    child   = ZIO.never.onInterrupt(events.update(_ :+ "child interrupted"))
+    parent  = child.fork *> ZIO.sleep(100.millis) *> events.update(_ :+ "parent done")
+    _      <- parent.fork.flatMap(_.join)
+    _      <- ZIO.sleep(100.millis)
+    log    <- events.get
+  } yield log
+```
+
+The log reads `parent done` and then `child interrupted`: the child ends because its parent ended, and nobody had to stop it by hand. Operators such as `ZIO.foreachPar` and `ZIO#zipPar` follow the same rule: they return only after every fiber they started has ended, and if one of them fails, they interrupt the others. When a child needs a different lifetime, `ZIO#forkDaemon`, `ZIO#forkScoped` and `ZIO#forkIn` give it one. [Forking and Fiber Lifetimes](../reference/fiber/forking.md#lifetime-of-child-fibers) covers all of them.
+
+### Interruption
+
+Interruption is how one fiber asks another to stop. It is cooperative: the target fiber stops at its next interruptible point, runs its finalizers, and only then ends. `Fiber#interrupt` waits for all of this before it returns, so after the call the target is gone and its cleanup is complete. A fiber can also be interrupted by the runtime, as in the structured concurrency example above, or by an operator such as `ZIO#timeout` or `ZIO#race`.
+
+In the following program, the cleanup of the forked fiber takes half a second:
+
+```scala
+import zio._
+
+val program: UIO[Unit] =
+  for {
+    fiber <- ZIO.never.onInterrupt(ZIO.sleep(500.millis)).fork
+    _     <- ZIO.sleep(100.millis)
+    _     <- fiber.interrupt
+  } yield ()
+```
+
+The call to `Fiber#interrupt` returns after about half a second, not at once, because it waits for the finalizer. [Interruption](../reference/fiber/interruption/index.md) explains the rules, including how to protect a critical section from interruption, and [Common Pitfalls](../reference/fiber/interruption/common-pitfalls.md) lists the traps.
+
+### Next Steps
+
+With these terms in hand, the next step is to learn how to [create effects](creating-effects.md).
+
+---
+
 ## Creating Effects
 
 This section explores some of the common ways to create ZIO effects from values, from computations, and from common Scala data types.
@@ -854,7 +998,7 @@ ZIO runs on Java 11 or later and supports Scala 2.12, 2.13 and 3.x. To use it, a
 
 ```scala
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ZIO publishes more artifacts for streaming, testing and other needs. [Modules](modules.md) lists them all.
@@ -867,7 +1011,7 @@ An sbt project needs a `build.sbt` file at its root and the Scala sources under 
 scalaVersion := "2.13.18"
 
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Next, we write the program in `src/main/scala/MyApp.scala`. It asks for the user's name and greets them:
@@ -949,7 +1093,7 @@ Now that you've got ZIO installed and running, the next step is to learn about t
 
 ```
 // ZIO core: effects, fibers, layers, and concurrency primitives
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 | Artifact | Description |
@@ -960,7 +1104,7 @@ libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
 
 ```
 // ZIO Streams: ZStream, ZSink and ZPipeline
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 | Artifact | Description |
@@ -971,10 +1115,10 @@ libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
 
 ```
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 With sbt versions older than 1.8.0, also add `testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")`. [Writing Tests](writing-tests.md) shows how to write and run a first test.
@@ -1376,6 +1520,8 @@ Finally, if you are an experienced functional programmer, then direct use of the
 
 ### Next Steps
 
+The [Concepts](concepts.md) page defines the words that the rest of the documentation uses, such as fiber, concurrent and interruption.
+
 If you are comfortable with the `ZIO` data type, and its family of type aliases, the next step is learning how to [create effects](creating-effects.md).
 
 ---
@@ -1390,10 +1536,10 @@ To use ZIO Test, add the `zio-test` and `zio-test-sbt` artifacts to `build.sbt`,
 
 ```scala
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 sbt 1.8.0 and later find ZIO Test on their own. With an older sbt version, also add this line:
@@ -2474,7 +2620,7 @@ The diagram starts from what the fibers need to do and names the primitive that 
 
 - **[Promise](./primitives/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
 
-`Semaphore` and `Ref.Synchronized` are built from these two primitives. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
+`Semaphore` is built from `Ref` and `Promise`, and `Ref.Synchronized` is built from a `Ref` and a `Semaphore`. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
 
 #### Others
 
@@ -2850,11 +2996,7 @@ A concurrency primitive is a building block that a fiber uses to share a value o
 
 ### Choosing a Primitive
 
-To choose a primitive, start from the question your fibers need answered. The table maps each common question to the primitive that fits it:
-
-The picture shows the same choice as the table, starting from what the fibers need to do.
-
-The picture starts from the question each fiber faces and names the primitive that fits it.
+To choose a primitive, start from the question your fibers need answered. The picture and the table below map each common question to the primitive that fits it; the picture also names `FiberRef`, which keeps a value private to each fiber.
 
 | Question                                                       | Primitive                                    |
 | -------------------------------------------------------------- | -------------------------------------------- |
@@ -3280,12 +3422,12 @@ Let's create some `Ref`s from immutable values:
 val makeCounter = Ref.make(0)
 // makeCounter: UIO[Ref[Int]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeCounter(ref.md:14)",
-//   eval = zio.Ref$$$Lambda$20964/0x0000781211eb6000@663acea7
+//   eval = zio.Ref$$$Lambda$21253/0x000077e8c33776e0@327963f7
 // )
 val makeString  = Ref.make("initial")
 // makeString: UIO[Ref[String]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeString(ref.md:17)",
-//   eval = zio.Ref$$$Lambda$20964/0x0000781211eb6000@7f0e5c1f
+//   eval = zio.Ref$$$Lambda$21253/0x000077e8c33776e0@2812a3d2
 // )
 
 sealed trait State
@@ -3296,7 +3438,7 @@ case object Closed  extends State
 val makeState = Ref.make[State](Active)
 // makeState: UIO[Ref[State]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.makeState(ref.md:32)",
-//   eval = zio.Ref$$$Lambda$20964/0x0000781211eb6000@22ffd666
+//   eval = zio.Ref$$$Lambda$21253/0x000077e8c33776e0@19034860
 // )
 ```
 
@@ -3315,7 +3457,7 @@ val init = collection.mutable.Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[collection.mutable.Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:42)",
-//   eval = zio.Ref$$$Lambda$20964/0x0000781211eb6000@1db54f68
+//   eval = zio.Ref$$$Lambda$21253/0x000077e8c33776e0@340c47fc
 // )
 ```
 
@@ -3327,7 +3469,7 @@ val init = Seq(1,3,5)
 val makeRef = Ref.make(init)
 // makeRef: UIO[Ref[Seq[Int]]] = Sync(
 //   trace = "repl.MdocSession.MdocApp.<local MdocApp>.makeRef(ref.md:52)",
-//   eval = zio.Ref$$$Lambda$20964/0x0000781211eb6000@5d2a0e32
+//   eval = zio.Ref$$$Lambda$21253/0x000077e8c33776e0@391c1d6e
 // )
 ```
 
@@ -6745,7 +6887,7 @@ myApp.cause.debug
 
 #### Die
 
-The `Die` cause indicates a defect, an _unexpected failure_ of type `Throwable`. It contains the stack trace of the defect that occurred. We can use `Cause.die` to create one:
+The `Die` cause indicates a defect, an _unexpected failure_ of type `Throwable`. It contains the stack trace of the defect that occurred; [Read a ZIO Stack Trace](../../guides/how-to/read-a-zio-stack-trace.md) explains how to read it. We can use `Cause.die` to create one:
 
 ```scala
 import zio._
@@ -16156,7 +16298,7 @@ We should consider three types of errors when writing ZIO applications:
 
 ## FiberRef: Introduction to Fiber-local Storage
 
-`FiberRef` is a data structure for managing and accessing thread-local values within a ZIO fiber. Thread-local storage (TLS) is a mechanism that provides each fiber its own separate storage space. A `FiberRef[A]` is a specialized type of mutable reference (`Ref[A]`) that allows us to store and retrieve values of type `A` that are local to a specific fiber.  
+`FiberRef` is a data structure for managing and accessing thread-local values within a ZIO fiber. Thread-local storage (TLS) is a mechanism that provides each fiber its own separate storage space. A `FiberRef[A]` is similar to a mutable reference (`Ref[A]`): it lets us store and retrieve values of type `A`, but each value is local to a specific fiber.  
 
 The `FiberRef` data structure allows us to perform operations such as reading the current value, updating the value, or modifying the value atomically within a fiber. It ensures thread-safety and isolation between different fibers, allowing them to have their own independent values for the `FiberRef`. Each fiber maintains its own copy of the fiber-specific variable, and modifications to the variable made by one fiber do not affect the values seen by other fibers.
 
@@ -16348,7 +16490,7 @@ Hello World!
 [name=Jane] [fiber_id=5] Processing request
 [name=John] [fiber_id=6] Processing request
 [name=John] Finished processing request
-  [name=Jane] Finished processing request
+[name=Jane] Finished processing request
 All requests processed
 ```
 
@@ -16426,7 +16568,7 @@ object Logging {
 }
 ```
 
-Now, changing the default logger is made easy with the Logging.withLogger function. Let's disable the default logger for a specific section of our example by utilizing Logging.silentLogger:
+Now, changing the default logger is made easy with the `Logging.locallyWithLogger` function. Let's disable the default logger for a specific section of our example by utilizing `Logging.silentLogger`:
 
 ```scala
 import zio._
@@ -16863,7 +17005,7 @@ val withoutJoin =
 
 In the previous section, we learned the following:
 
-1. Whenever a child fiber merges back into its parent, the value of the child fiber is, by default, replaced with the parent's value.
+1. Whenever a child fiber is joined back into its parent, the parent's value is, by default, replaced with the child fiber's value.
 2. When we have multiple child fibers, and all of them join their parent, the value of the last child to join will prevail, replacing the parent's value.
 
 Let's examine these two rules with a simple example:
@@ -16959,20 +17101,21 @@ object Main extends ZIOAppDefault {
 
   def run =
     for {
-      - <- withRetry(5) <&> withIntervals(3)
+      _ <- withRetry(5) <&> withIntervals(3)
       _ <- retryConfig.get.debug("retryConfig")
     } yield ()
 
 }
 ```
 
-Unfortunately, with this change, the output does not align with our intended outcome:
+Unfortunately, with this change, one of the two updates is always lost. Depending on which child fiber finishes last, the output is either of these:
 
 ```scala
 retryConfig: Map(retries -> 3, intervals -> 3)
+retryConfig: Map(retries -> 5, intervals -> 2)
 ```
 
-The intervals have been successfully updated, but the retries remain unchanged. Why is this the case? It's because both fibers are overwriting the same state, resulting in the corruption of the final value. In the previous scenario, the updates are as follows:
+In the first output, the intervals have been successfully updated, but the retries remain unchanged. Why is this the case? It's because both fibers are overwriting the same state, resulting in the corruption of the final value. When the right fiber finishes last, the updates are as follows:
 
 ```scala
 Parent fiber: Map(retries -> 3, intervals -> 2)
@@ -17007,17 +17150,17 @@ By having an instance of `Differ[Value, Patch]`, we have the ability to do the f
   3. Using the **patch** function we can apply a `Patch` to a value to produce a new value.
   4. The **empty** function gives us a `Patch` that represents no changes.
 
-To implement a `Differ` for a data type, we need to implement these 4 functions. We have four laws associated with any `Differ` value of type `Differ[Value, Patch]`:
+To implement a `Differ` for a data type, we need to implement these 4 functions. We have five laws associated with any `Differ` value of type `Differ[Value, Patch]`:
 
   1. The `combine` function is associative, which means that combining two patches and then combining the result with a third patch is the same as combining the first patch with the combination of the second and third patches.
   2. Combining a patch with an empty patch is the same as the patch itself.
   3. Diffing a value with itself produces an empty patch.
-  4. Diffing two values and then patching the first value with the resulting patch results in the second value.
+  4. Diffing two values and then patching the first value with the resulting patch results in the second value (for a differ built with `Differ#transform`, this holds only when its two functions are inverses of each other).
   5. Patching a value with an empty patch results in the original value.
 
 ZIO includes some utilities which helps us to create `Differ` instances for more complex data types:
 
-- Instances of `Differ` for common data types, such as `Map`, `Set`, and `Chunk`.
+- Constructors of `Differ` for common data types: `Differ.map`, `Differ.set`, and `Differ.chunk`.
 - `Differ.update[A]`, which constructs a differ that diffs two values by returning a function that sets the value to the new value.
 - `Differ.map`, which constructs a map differ from a differ which knows how to diff the values of the map.
 - `Differ#zip`, is used to combine two differs into a single differ that works on a tuple of values.
@@ -17093,7 +17236,7 @@ retryConfig: Map(retries -> 5, intervals -> 3)
 ```
 
 :::note
-Please note that as the `combine` operation of `Differ` is associative, the order of the updates does not change the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
+Please note that each child fiber's change is captured as a patch, and the patches are combined with `Differ#combine`. Updates to different keys (or different fields) therefore all survive the join, whichever child is joined first. If two fibers update the same key or field, the patch applied last wins, so the order of the joins decides the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
 :::
 
 #### Second Solution: Compositional Updates For The `RetryConfig` Case Class 
@@ -17165,9 +17308,9 @@ object Main extends ZIOAppDefault {
 
 ## Fiber-local State
 
-Both the `FiberRef` and `ZState` data types are state management tools that are scoped to a certain fiber. Their values are only accessible within the fiber that runs them.
+`FiberRef` and `ZState` are state management tools scoped to a fiber: each fiber has its own copy, a forked child starts with its parent's current value, and its changes are merged back into the parent on join. `ThreadLocalBridge` keeps a `FiberRef` in sync with a Java `ThreadLocal`, for code that reads thread-local values.
 
-We have a separate page for the [`FiberRef`](fiberref.md) and [`ZState`](zstate.md) data types which explain how to use them.
+Each has its own page: [`FiberRef`](fiberref.md), [`ZState`](zstate.md) and [`ThreadLocalBridge`](threadlocal-bridge.md).
 
 ---
 
@@ -17225,7 +17368,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@345a3606
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp1$$anon$1@23294af7
 
 def logMessage(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -17253,9 +17396,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp1.example(threadlocal-bridge.md:65)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@317a2366
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@2a912cef
 // )
 ```
 
@@ -17267,14 +17410,14 @@ This section covers the main ways to create and configure synchronized `FiberRef
 
 #### Creating a Synchronized FiberRef
 
-The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with a `ThreadLocal` and a link function. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
+The primary way to create a synchronized `FiberRef` is using `ThreadLocalBridge#makeFiberRef` with an initial value and a link function that copies each value into a `ThreadLocal`. This method must be called within a `ZIO.scoped` context since it requires resource cleanup.
 
 `ThreadLocalBridge#makeFiberRef` creates a new `FiberRef` that synchronizes its value with a `ThreadLocal` via a user-supplied callback function. Its signature is:
 
 ```scala
 import zio._
 
-trait ThreadLocalBridge {
+sealed trait ThreadLocalBridge {
   def makeFiberRef[A](initialValue: A)(link: A => Unit): ZIO[Scope, Nothing, FiberRef[A]]
 }
 ```
@@ -17284,16 +17427,17 @@ The method takes two parameter lists:
 1. **Initial value** — the starting value for the `FiberRef`
 2. **Link function** — a callback that is invoked whenever the `FiberRef` value changes
 
-The method returns a `ZIO` that requires a `Scope` (for resource cleanup) and the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
+The method returns a `ZIO` that requires a `Scope` (for resource cleanup); the `ThreadLocalBridge.makeFiberRef` accessor in the companion object also requires the `ThreadLocalBridge` service. It cannot fail (error type is `Nothing`).
 
 These situations trigger the link function:
 
 - **On creation** — `ThreadLocalBridge#makeFiberRef` immediately invokes the link function with the initial value
-- **On value modification** — when you invoke `FiberRef#set` or `FiberRef#modify`, the link function receives the new state value (note: `FiberRef#set` delegates to `FiberRef#modify` internally, as explained in the Implementation Note below)
+- **On value modification and reads** — when you invoke `FiberRef#get`, `FiberRef#set`, `FiberRef#update` or `FiberRef#modify`, the link function receives the current value (all four go through `FiberRef#modify`, as explained in the Implementation Note below)
 - **On locally scope entry** — when entering a `FiberRef#locally(newValue) { ... }` block, the link function is invoked with the scoped value
 - **On locally scope exit** — when exiting the scoped block, the link function is invoked again with the restored value
 - **On fiber suspend** — when the fiber suspends and yields control to the scheduler, the supervisor invokes the link function with the **initial value** to reset the `ThreadLocal`, preventing state pollution on the thread being vacated
 - **On fiber resume** — when the fiber resumes (possibly on a different thread), the supervisor re-invokes the link function with the **current fiber-local value** to synchronize the `ThreadLocal` to the correct value for this fiber
+- **On scope close** — when the `Scope` closes, the finalizer invokes the link function with the **initial value** and stops tracking the `FiberRef`
 
 Below is a complete example showing how to wrap a Java `ThreadLocal` and use it with a logging framework:
 
@@ -17304,7 +17448,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@4affa130
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp3$$anon$2@1240f213
 
 // Step 2: Define a logging function that reads from the ThreadLocal
 def logWithRequestId(message: String): ZIO[Any, Nothing, Unit] =
@@ -17334,9 +17478,9 @@ val program = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp3.program(threadlocal-bridge.md:121)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@1fd0f3b4
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@1fb50e8f
 // )
 ```
 
@@ -17367,7 +17511,7 @@ import zio._
 val requestIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@7fdf26c5
+// requestIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp5$$anon$3@12f21ebc
 
 def example: ZIO[Scope with ThreadLocalBridge, Nothing, Unit] =
   ThreadLocalBridge.makeFiberRef[String]("initial")(id =>
@@ -17382,9 +17526,9 @@ val withBridge = ZIO.scoped(example).provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp5.withBridge(threadlocal-bridge.md:163)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@2a3d78cb
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@70478d3e
 // )
 ```
 
@@ -17428,7 +17572,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@5a6db506
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp7$$anon$4@42eda6ab
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -17445,9 +17589,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp7.example(threadlocal-bridge.md:207)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@3f043b35
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@6b3f158a
 // )
 ```
 
@@ -17479,7 +17623,7 @@ import zio._
 val counterThreadLocal = new ThreadLocal[Option[Int]] {
   override def initialValue() = None
 }
-// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@75bf150b
+// counterThreadLocal: ThreadLocal[Option[Int]]{def initialValue(): None.type} = repl.MdocSession$MdocApp9$$anon$5@230c31c7
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[Int](0)(count =>
@@ -17496,9 +17640,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp9.example(threadlocal-bridge.md:251)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@1b202872
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@5c88ecd0
 // )
 ```
 
@@ -17510,13 +17654,13 @@ val example = ZIO.scoped {
 import zio._
 
 trait FiberRef[A] {
-  def locally[R, E, B](newValue: A)(body: ZIO[R, E, B]): ZIO[R, E, B]
+  def locally[R, E, B](newValue: A)(zio: ZIO[R, E, B]): ZIO[R, E, B]
 }
 ```
 
 The method:
 
-- Temporarily replaces the fiber-local value for the duration of `body`
+- Temporarily replaces the fiber-local value for the duration of `zio`
 - Calls the link function with the new value on entry
 - Automatically restores the previous value on exit (even if `body` fails or is interrupted)
 - Calls the link function with the restored value on exit
@@ -17530,7 +17674,7 @@ import zio._
 val userIdThreadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@57fb1d63
+// userIdThreadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp11$$anon$6@5d1919dd
 
 def logWithUserId(message: String): ZIO[Any, Nothing, Unit] =
   ZIO.succeed {
@@ -17561,9 +17705,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp11.example(threadlocal-bridge.md:310)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@2a221033
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@1082d400
 // )
 ```
 
@@ -17584,11 +17728,11 @@ trait FiberRef[A] {
 The method:
 
 - Returns the current fiber-local value
-- Does not invoke the link function
+- Calls the link function with the current value, because `FiberRef#get` is implemented with `FiberRef#modify`
 - Returns immediately (non-blocking)
 - Does not fail (returns `UIO`)
 
-Reading the current value does not trigger synchronization since the `ThreadLocal` is already at the correct value:
+Reading the value also calls the link function with the current value, so the `ThreadLocal` is set again to the value it already holds:
 
 ```scala
 import zio._
@@ -17596,7 +17740,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@4ae7eeb7
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp13$$anon$7@51e79723
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -17612,9 +17756,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp13.example(threadlocal-bridge.md:353)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@7706da03
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@36bdded3
 // )
 ```
 
@@ -17645,7 +17789,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@4a85374c
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp14$$anon$8@430bf61d
 
 // Helper to read current ThreadLocal value
 def checkThreadLocal(message: String): ZIO[Any, Nothing, Unit] = {
@@ -17672,9 +17816,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp14.example(threadlocal-bridge.md:390)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@5bdae300
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@5e207670
 // )
 ```
 
@@ -17694,7 +17838,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@69bf8b3b
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp15$$anon$9@2dcc7eb7
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("initial")(value =>
@@ -17717,9 +17861,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp15.example(threadlocal-bridge.md:423)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@b491998
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@75fcce29
 // )
 ```
 
@@ -17735,7 +17879,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@5eb90aaa
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp16$$anon$10@32daef26
 
 val example = ZIO.scoped {
   ThreadLocalBridge.makeFiberRef[String]("task")(taskId =>
@@ -17757,9 +17901,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp16.example(threadlocal-bridge.md:455)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@4596cf02
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@707e8230
 // )
 ```
 
@@ -17775,7 +17919,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = None
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@71d15a55
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): None.type} = repl.MdocSession$MdocApp17$$anon$11@44c17f73
 
 val example = ZIO.scoped {
   // Defensive approach: validate input and avoid potential failures
@@ -17795,9 +17939,9 @@ val example = ZIO.scoped {
 //   trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp17.example(threadlocal-bridge.md:485)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@68d84c15
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@6749de89
 // )
 ```
 
@@ -17815,7 +17959,7 @@ import zio._
 val threadLocal = new ThreadLocal[Option[String]] {
   override def initialValue() = Some("initial")
 }
-// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@17491636
+// threadLocal: ThreadLocal[Option[String]]{def initialValue(): Some[String]} = repl.MdocSession$MdocApp18$$anon$12@19d1bf84
 
 val example = {
   val scoped = ZIO.scoped {
@@ -17837,9 +17981,9 @@ val example = {
 //     trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
 //     first = Sync(
 //       trace = "repl.MdocSession.MdocApp18.example(threadlocal-bridge.md:512)",
-//       eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//       eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //     ),
-//     successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@3ac30d4
+//     successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@55395bdc
 //   ),
 //   successK = <function1>
 // )
@@ -17853,8 +17997,8 @@ The finalizer runs even if an exception is thrown within the scope or if the eff
 
 ### Performance Considerations
 
-- **Supervisor overhead:** The supervisor is only invoked when a fiber suspends or resumes, not on every operation. For most workloads, this overhead is negligible.
-- **Link function cost:** The link function executes synchronously on every fiber-local value change. Keep it as fast as possible to avoid performance degradation.
+- **Supervisor overhead:** The supervisor runs each time a fiber's run loop starts or stops (fiber start, yield, async suspension, completion), not on every operation. Each run calls the link function once for every tracked `FiberRef`, so the cost grows with the number of tracked `FiberRef`s.
+- **Link function cost:** The link function executes synchronously on every `get`, `set`, `update` and `modify` of the `FiberRef`, when a `locally` block starts and ends, and, for every tracked `FiberRef`, whenever a fiber suspends or resumes. Keep it as fast as possible to avoid performance degradation.
 - **Memory overhead:** Each tracked `FiberRef` requires a small amount of memory for tracking metadata (typically a few bytes per `FiberRef`).
 - **ThreadLocal access:** Direct `ThreadLocal.set()` and `ThreadLocal.get()` are O(1) operations with minimal overhead.
 
@@ -17967,11 +18111,11 @@ object ZStateExample extends ZIOAppDefault {
 }
 ```
 
-The output of running this snippet code would be as below:
+The output of running this snippet code would be as below (the first two lines can come in either order, because the forked fiber runs at the same time as its parent):
 
 ```
-Current state before merging the fiber: MyState(6)
 Current state inside the forked fiber: MyState(2)
+Current state before merging the fiber: MyState(6)
 The final state: MyState(2)
 ```
 
@@ -17986,7 +18130,7 @@ A fiber is not tied to one thread. The runtime runs fibers on an executor, by de
 
 A running fiber keeps its thread until it suspends, for example in `ZIO.sleep`, `Promise#await` or an asynchronous effect that waits for a callback, or until it has run a fixed number of steps. At that point the runtime makes it yield, so that other fibers get a turn on the thread; [`ZIO.yieldNow`](#yielding-with-zioyieldnow) yields at a point of our choosing. When a suspended fiber resumes, for example because the callback of an asynchronous effect was invoked, the runtime submits it to its executor again: the fiber does not continue on the thread that invoked the callback.
 
-`ZIO#onExecutor` and `ZIO.blocking` run part of an effect on another executor. When that part ends, the fiber shifts back to the enclosing executor at its next yield, or at once when the `EagerShiftBack` runtime flag is enabled. The [Runtime](../core/runtime.md#executors) page covers executors, the [runtime flags](../core/runtime.md#runtime-flags) that control yielding, and how to [run fibers on virtual threads](../core/runtime.md#enabling-virtual-threads). When fibers wait too long for a thread, [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md) explains how to find the cause and fix it.
+`ZIO#onExecutor` and `ZIO.blocking` run part of an effect on another executor. When that part ends, the fiber shifts back to the enclosing executor at its next yield, or at once when the `EagerShiftBack` runtime flag is enabled or the part runs inside an enclosing `onExecutor`. The [Runtime](../core/runtime.md#executors) page covers executors, the [runtime flags](../core/runtime.md#runtime-flags) that control yielding, and how to [run fibers on virtual threads](../core/runtime.md#enabling-virtual-threads). When fibers wait too long for a thread, [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md) explains how to find the cause and fix it.
 
 ### Yielding With `ZIO.yieldNow`
 
@@ -18120,8 +18264,8 @@ With them, the forks and joins read like this:
 ```scala
 val analyzed =
   for {
-    fiber1   <- analyzeData(data).fork  // IO[E, Analysis]
-    fiber2   <- validateData(data).fork // IO[E, Boolean]
+    fiber1   <- analyzeData(data).fork  // Fiber.Runtime[Nothing, Analysis]
+    fiber2   <- validateData(data).fork // Fiber.Runtime[Nothing, Boolean]
     // Do other stuff
     valid    <- fiber2.join
     _        <- if (!valid) fiber1.interrupt
@@ -18229,12 +18373,12 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-Besides making sure that the `onInterrupt` callback runs, this version adds fiber ids to the debug messages. Its output is:
+Besides making sure that the `onInterrupt` callback runs, this version adds fiber ids to the debug messages. Its output looks like this; the fiber ids differ on every run:
 
 ```
-fiber-6 Application started!
-fiber-6 Application finished!
-fiber-7 The child fiber interrupted!
+fiber-1106331237 Application started!
+fiber-1106331237 Application finished!
+fiber-2113701683 The child fiber interrupted!
 ```
 :::
 
@@ -18316,6 +18460,7 @@ Bar: still running!
 Bar: still running!
 Bar: still running!
 Foo: finished!
+Bar: still running!
 Bar: still running!
 Bar: still running!
 ```
@@ -18458,8 +18603,8 @@ Still running ...
 Still running ...
 Still running ...
 Still running ...
-Still running ...
 The outer scope is about to be closed.
+Still running ...
 ```
 
 ### Managing Child Fibers
@@ -18523,8 +18668,8 @@ object MainApp extends ZIOAppDefault {
 The output is:
 
 ```
-Still running ...
 Int layer provided
+Still running ...
 Still running ...
 Still running ...
 Still running ...
@@ -19022,7 +19167,7 @@ val promptlyBounded: ZIO[Any, Nothing, Option[Nothing]] =
     .timeout(1.second)
 ```
 
-An effect that is *uninterruptible* cannot be timed out at all, and `ZIO#disconnect` does not change that. This follows from the region rules; see [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
+An effect that is *uninterruptible* is not stopped by a timeout: `ZIO#timeout` waits for it to finish and only then returns `None`. `ZIO#disconnect` moves that wait to a separate fiber, so `effect.disconnect.timeout(d)` returns after `d` while the effect keeps running in the background. Inside an enclosing uninterruptible region the timeout still cannot fire early, and `ZIO#disconnect` does not change that; see [Common Pitfalls](common-pitfalls.md#timeouts-and-races-do-not-work-inside-uninterruptible-regions).
 
 `ZIO#timeout` has three variants that differ only in what they produce when the time runs out: `ZIO#timeoutFail` fails with a given error, `ZIO#timeoutFailCause` fails with a given `Cause`, and `ZIO#timeoutTo` returns a fallback value and maps a result that arrives in time. Like `ZIO#timeout`, all three wait for the timed-out effect's finalizers. The race operators differ in which result wins and in whether they wait for the losers:
 
@@ -19111,7 +19256,7 @@ The operators below are the core interruption operators of `ZIO` and `Fiber`. Fo
 | `Cause#interruptOption`         | `Option[FiberId]`                                                    | The `FiberId` of the first interruption in the cause, if any.                           | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
 | `Exit#isInterrupted`            | `Boolean`                                                            | Whether the exit is a failure whose cause contains interruption.                        | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
 | `Exit#isInterruptedOnly`        | `Boolean`                                                            | Whether the exit is a failure whose cause is only interruption.                         | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
-| `ZIO.descriptor`                | `UIO[Fiber.Descriptor]`                                              | The current fiber's descriptor; `interrupters` lists interrupts not delivered yet.      | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
+| `ZIO.descriptor`                | `UIO[Fiber.Descriptor]`                                              | The current fiber's descriptor; `interrupters` lists the fibers that have tried to interrupt it. | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
 | `FiberId#toSet`                 | `Set[FiberId.Runtime]`                                               | The fiber ids inside a composite `FiberId`.                                             | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
 | `Exit.interrupt`                | `FiberId => Exit[Nothing, Nothing]`                                  | An `Exit` interrupted by the given fiber.                                               | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
 | `Fiber.interruptAs`             | `FiberId => Fiber[Nothing, Nothing]`                                 | A fiber that has already ended, interrupted by the given fiber.                         | [Who Interrupted This Fiber?](triggering-interruption.md#who-interrupted-this-fiber) |
@@ -19431,8 +19576,8 @@ val request: IO[String, Int] = ZIO.fail("boom")
 val recovered: UIO[Int] =
   request.catchAll(message => ZIO.debug(s"recovered from $message").as(0))
 
-// `ZIO#catchAllCause` sees the full `Cause`, including an interruption
-// that the effect raises itself.
+// `ZIO#catchAllCause` sees the full `Cause`, so it can inspect it (here
+// `isInterrupted` is false, because the effect failed with a typed error).
 val inspected: UIO[Int] =
   request.catchAllCause(cause => ZIO.debug(s"interrupted: ${cause.isInterrupted}").as(0))
 ```
@@ -19808,11 +19953,11 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The timeout is honoured after one second, while the finalizer keeps running on its own fiber:
+The timeout is honoured after one second, while the finalizer keeps running on its own fiber (the first two lines appear at about the same moment, in either order):
 
 ```
-timed out promptly: true
 closing...
+timed out promptly: true
 closed
 ```
 
@@ -19861,7 +20006,7 @@ for {
 } yield ()
 ```
 
-`Fiber#await` is similar to `Fiber#join`, but the two react differently to errors and interruption. `Fiber#await` always succeeds with the `Exit`, even when the fiber fails or is interrupted. `Fiber#join` on a fiber that fails fails with the same error, and `Fiber#join` on a fiber that is interrupted is interrupted too.
+`Fiber#await` is similar to `Fiber#join`, but the two react differently to errors and interruption. `Fiber#await` always succeeds with the `Exit`, even when the fiber fails or is interrupted. Joining a fiber that fails with `Fiber#join` fails with the same error, and joining a fiber that is interrupted is interrupted too.
 
 The two also differ in fiber-local state. When the child succeeds, `Fiber#join` merges the child's `FiberRef` values into the joining fiber; `Fiber#await` never merges them. [FiberRef Propagation](fiber-local-state/fiberref.md#propagation) explains how the values are copied on fork and merged on join.
 
@@ -20629,25 +20774,25 @@ import zio._
 // 1. Build a minimal logger from a pure function
 val msgLogger: ZLogger[String, Unit] =
   ZLogger.simple[String, Unit](msg => println(s"LOG: $msg"))
-// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@2836be64
+// msgLogger: ZLogger[String, Unit] = zio.ZLogger$$anon$6@a247c39
 
 // 2. Adapt it to accept integers as messages
 val intLogger: ZLogger[Int, Unit] =
   msgLogger.contramap[Int](_.toString)
-// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@58f85af6
+// intLogger: ZLogger[Int, Unit] = zio.ZLogger$$anon$2@525c1f11
 
 // 3. Filter so only Warning and above produce output
 val warnLogger: ZLogger[String, Option[Unit]] =
   msgLogger.filterLogLevel(_ >= LogLevel.Warning)
-// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@4d4c460
+// warnLogger: ZLogger[String, Option[Unit]] = zio.ZLogger$$anon$3@19ac60a
 
 // 4. Test the formatted output of ZLogger.default without a running fiber
 val sampleLine: String = ZLogger.default.test("something happened")
-// sampleLine: String = "timestamp=2026-12-10T16:03:30.770444087Z level=INFO thread=#zio-fiber- message=\"something happened\""
+// sampleLine: String = "timestamp=2026-12-13T11:04:20.637864519Z level=INFO thread=#zio-fiber- message=\"something happened\""
 
 // 5. Fan both loggers together; Zippable[String, Unit].Out = String
 val combined: ZLogger[String, String] = ZLogger.default ++ msgLogger
-// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@2a6621fe
+// combined: ZLogger[String, String] = zio.ZLogger$$anon$1@6f96c2dd
 ```
 
 ### Construction / Creating Instances
@@ -22115,7 +22260,7 @@ In a distributed system, a request can span multiple services and each service c
 
 ZIO Telemetry supports tracing through the OpenTelemetry API. To learn more about tracing, please refer to the [ZIO Telemetry documentation](https://zio.dev/zio-telemetry/opentelemetry).
 
-ZIO's implicit `Trace` parameter is a different thing. ZIO creates a `Trace` at each call site of a ZIO operator, recording its source location. The default logger uses it for the `location`, `file` and `line` fields of each log entry (see [ZLogger](logging/zlogger.md)), and a [`Cause`](../core/cause.md) uses it for the ZIO stack trace of each failure. It does not follow a request across services: distributed tracing needs ZIO Telemetry.
+ZIO's implicit `Trace` parameter is a different thing. ZIO creates a `Trace` at each call site of a ZIO operator, recording its source location. The default logger uses it for the `location`, `file` and `line` fields of each log entry (see [ZLogger](logging/zlogger.md)), and a [`Cause`](../core/cause.md) uses it for the ZIO stack trace of each failure. It does not follow a request across services: distributed tracing needs ZIO Telemetry. [Read a ZIO Stack Trace](../../guides/how-to/read-a-zio-stack-trace.md) shows how to read the trace that ZIO prints for a failure.
 
 ### Passing Traces Through Library Code
 
@@ -22946,7 +23091,7 @@ source("cool.txt").flatMap { source =>
 //   first = DynamicNoBox(
 //     trace = "repl.MdocSession.MdocApp.source(scope.md:54)",
 //     update = 1L,
-//     f = zio.ZIO$$$Lambda$20067/0x00007812130f8a10@28b3b894
+//     f = zio.ZIO$$$Lambda$21602/0x000077e8c346f188@7dcd1cbb
 //   ),
 //   successK = <function1>
 // )
@@ -24719,7 +24864,7 @@ import zio._
 // Retry with exponential backoff, at most 5 additional attempts, with random jitter
 val policy: Schedule[Any, Any, Long] =
   Schedule.recurs(5) <* Schedule.exponential(100.millis).jittered
-// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@4b224850
+// policy: Schedule[Any, Any, Long] = zio.Schedule$$anon$13@71841c1c
 
 // Retry an HTTP call up to 5 times, waiting about 100ms, 200ms, 400ms … between attempts (each delay jittered by ±20%)
 val result: ZIO[Any, Nothing, String] =
@@ -24732,12 +24877,12 @@ val result: ZIO[Any, Nothing, String] =
 //     trace = "repl.MdocSession.MdocApp0.result(index.md:20)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19223/0x0000781212f306b0@41a5d980
+//       eval = zio.ZIO$$$Lambda$19693/0x000077e8c3046270@70a13a6c
 //     ),
-//     successK = zio.ZIO$$$Lambda$20057/0x00007812130f62c0@14be8b7b
+//     successK = zio.ZIO$$Lambda$21191/0x000077e8c334c2c0@183b564
 //   ),
-//   successK = zio.ZIO$$$Lambda$19237/0x0000781212f32928@3e1cb6c7,
-//   failureK = zio.ZIO$$Lambda$20893/0x0000781211ec5eb0@7191b10d
+//   successK = zio.ZIO$$$Lambda$19696/0x000077e8c30478e0@5289d12c,
+//   failureK = zio.ZIO$$Lambda$21186/0x000077e8c3346f58@52b0960
 // )
 
 // The same schedule type drives repeat for polling or heartbeat loops:
@@ -24749,11 +24894,11 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 //     trace = "repl.MdocSession.MdocApp0.heartbeat(index.md:25)",
 //     first = Sync(
 //       trace = "",
-//       eval = zio.ZIO$$$Lambda$19223/0x0000781212f306b0@41a5d980
+//       eval = zio.ZIO$$$Lambda$19693/0x000077e8c3046270@70a13a6c
 //     ),
-//     successK = zio.ZIO$$$Lambda$20057/0x00007812130f62c0@68e38619
+//     successK = zio.ZIO$$Lambda$21625/0x000077e8c34873f0@630335f1
 //   ),
-//   successK = zio.ZIO$$Lambda$21289/0x0000781211e36d68@58263fc5
+//   successK = zio.ZIO$$Lambda$21626/0x000077e8c34877c0@2941f966
 // )
 ```
 
@@ -24763,7 +24908,7 @@ val heartbeat: ZIO[Any, Nothing, Long] =
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ### Core Operations
@@ -26089,7 +26234,7 @@ these problems.
 The accessor macros live in the `zio-macros` module. They are macro annotations, which exist on Scala 2 only: on Scala 2.13 they need the `-Ymacro-annotations` compiler option, and on Scala 2.12 the macro paradise compiler plugin. Without them, compilation fails with "enable macro paradise to expand macro annotations". For Scala 2.13, the `build.sbt` settings are:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.28"
 scalacOptions += "-Ymacro-annotations"
 ```
 
@@ -26892,7 +27037,7 @@ To address this issue, the `ServiceReloader` has been developed as a solution. I
 
 ```scala
 // zio-macros contains ServiceReloader and ZLayer#reloadable
-libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-macros" % "2.1.28"
 ```
 
 The `ServiceReloader` serves as a registry for services, enabling dynamic reloading of services. By applying the `reloadable` operator on `ZLayer`, we can create a reloadable version of our service. Then we call `ServiceReloader.reload` to reload the service. Here is the `ServiceReloader` trait:
@@ -30801,7 +30946,7 @@ A streaming library helps us to concentrate on the business logic and separates 
 ZIO Streams ships as its own module. In order to use it, we need to add the following line to our `build.sbt` file:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 ### Use Cases
@@ -33469,14 +33614,14 @@ We can create a stream from a `Chunk`:
 
 ```scala
 val s1 = ZStream.fromChunk(Chunk(1, 2, 3))
-// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@42353097
+// s1: ZStream[Any, Nothing, Int] = zio.stream.ZStream@64f9138f
 ```
 
 Or from multiple `Chunks`:
 
 ```scala
 val s2 = ZStream.fromChunks(Chunk(1, 2, 3), Chunk(4, 5, 6))
-// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@6fa30eee
+// s2: ZStream[Any, Nothing, Int] = zio.stream.ZStream@1f81bfa5
 ```
 
 ### From ZIO
@@ -40175,10 +40320,10 @@ In order to use ZIO Test, we need to add the following lines to our `build.sbt` 
 
 ```scala
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 For more details, including support for older sbt versions, the `zio-test-magnolia` module, and testing with live services, see the [Installation](installation.md) page.
@@ -40245,13 +40390,13 @@ In order to use ZIO Test, we need to add the required configuration in our SBT s
 
 ```scala
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 
 // ZIO Test derivation of test generators (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-magnolia" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-magnolia" % "2.1.28" % Test
 ```
 
 In a cross-project for Scala.js or Scala Native, use `%%%` instead of `%%` so that sbt picks the artifact of the platform.
@@ -40280,7 +40425,7 @@ By adding the necessary dependency definition to the build tool, developers can 
 
 ```scala
 // JUnit integration for ZIO Test (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-junit" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-junit" % "2.1.28" % Test
 ```
 
 To make our spec appear as a JUnit test to build tools and IDEs, we can simply extend `zio.test.junit.JUnitRunnableSpec`. JUnit 4 creates the spec through a public no-argument constructor, so the spec must be a `class`; a Scala `object` cannot be run this way:
@@ -40360,7 +40505,7 @@ JUnit 4 is not the only way to run ZIO Test with JUnit. The `zio-test-junit-engi
 
 ```scala
 // JUnit Platform engine for ZIO Test (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-junit-engine" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-junit-engine" % "2.1.28" % Test
 ```
 
 With the engine, specs need no annotation and no special base class. The engine discovers the classes that are ZIO Test specs, including a spec that is an `object`:
@@ -41007,7 +41152,7 @@ On Scala 3, the module has no instances for `BigInt`, `java.math.BigInteger` and
 The `zio-test-refined` module, for the JVM and Scala.js, has generators for the types of the [refined](https://github.com/fthomas/refined) library. We add it next to `zio-test-magnolia`, which it builds on:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-test-refined" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-refined" % "2.1.28" % Test
 ```
 
 Its instances come in two families, each split into objects that we import from:
@@ -41569,7 +41714,7 @@ object AdditionSpec extends ZIOSpecDefault {
 The `zio-test-scalacheck` module lets a project that already has [ScalaCheck](https://scalacheck.org/) generators and properties reuse them in ZIO Test instead of rewriting them. We add it to the build:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "2.1.28" % Test
 ```
 
 Importing `zio.test.scalacheck._` adds `toGenZIO` to a ScalaCheck `Gen`, which converts it to a ZIO Test `Gen`. The samples come from a seed of ZIO's `Random` service, so a failing test repeats with the same `TestRandom` seed. The converted generator does not shrink, and when the ScalaCheck generator yields no value, for example because a `suchThat` filter rejects every candidate, the test dies with `org.scalacheck.Gen.RetrievalError`:
@@ -42997,9 +43142,9 @@ test("Use setSeed to generate stable values") {
 //           trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
 //           first = Stateful(
 //             trace = "repl.MdocSession.MdocApp.res0(random.md:17)",
-//             onState = zio.ZIO$$$Lambda$20604/0x0000781212138b28@2d661596
+//             onState = zio.Promise$$$Lambda$20873/0x000077e8c3272888@22c7271a
 //           ),
-//           successK = zio.test.package$ZTest$$$Lambda$20612/0x00007812120ee230@68649e5e
+//           successK = zio.test.package$ZTest$$$Lambda$20874/0x000077e8c3273048@67c5ad26
 //         ),
 //         annotations = Map(zio.test.TestAnnotation@b4aaf9ee -> List(SourceLocation(random.md,17)))
 //       )
@@ -45413,9 +45558,9 @@ Add ZIO and ZIO Streams to your build:
 
 ```scala
 // ZIO core: Clock, Schedule and the effects that run in each batch
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: grouped, groupedWithin and debounce
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you can build and run a simple `ZStream`. The [ZStream reference](../../reference/stream/zstream/index.md) covers that, and [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) explains the chunks that matter in the debounce section.
@@ -46239,7 +46384,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core: ZPool, Scope and ZLayer
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 We assume you know how `ZIO.acquireRelease` ties a resource to a `Scope`. The [Scope](../../reference/resource/scope.md) reference covers it.
@@ -46849,9 +46994,9 @@ Add ZIO to your build. The stream sections also need `zio-streams`:
 
 ```scala
 // ZIO core: Queue, Schedule, Semaphore and ZLayer for the shared limiter
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: throttleShape and throttleEnforce
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you know how to fork fibers and how to build a simple `ZStream`. The [Basic Concurrency](../../overview/basic-concurrency.md) overview and the [ZStream reference](../../reference/stream/zstream/index.md) cover both.
@@ -47415,6 +47560,210 @@ The other programs are `RateVsConcurrencyExample`, `BurstExample`, `ChunkCostExa
 
 ---
 
+## Read a ZIO Stack Trace
+
+When a ZIO effect fails and nobody handles the failure, ZIO prints the error and a list of `at` lines. The list looks like a Java stack trace, but ZIO builds it differently, and it answers a different question: not "which methods are on the thread's call stack" but "which effects in my code led to this failure". This page shows how to read it, what changes for forked fibers and defects, and how to keep a library from cluttering the trace of its users. It is not about distributed tracing across services, which [Tracing](../../reference/observability/tracing.md) covers.
+
+### What a ZIO Stack Trace Contains
+
+Every call to a ZIO operator, such as `ZIO.fail`, `ZIO#flatMap` or `ZIO.attempt`, takes an implicit `Trace` parameter. The compiler fills it in at compile time with the location of the call: the enclosing package, object and method, the file name and the line number. The location is fixed at compile time.
+
+When a fiber fails, the runtime assembles the trace of the failure from three kinds of locations, most recent first:
+
+1. The effect that was running when the failure happened.
+2. The effects that were waiting for its result, which are the remaining steps of the enclosing `for` comprehensions and `ZIO#flatMap` chains.
+3. The place where the fiber was forked.
+
+Because the locations come from the fiber and not from the thread, the trace follows the logical flow of the program, including steps after an asynchronous wait such as `ZIO.sleep`.
+
+### Reading a Failure Trace
+
+In the following program, `StartServer.readConfig` waits for a short time and then fails, and `StartServer.startServer` calls it from a `for` comprehension:
+
+```scala
+import zio._
+
+object StartServer extends ZIOAppDefault {
+  def readConfig: ZIO[Any, String, Int] =
+    ZIO.sleep(10.millis) *> ZIO.fail("config missing")
+
+  def startServer: ZIO[Any, String, Unit] =
+    for {
+      _ <- ZIO.debug("starting")
+      _ <- readConfig
+    } yield ()
+
+  def run = startServer
+}
+```
+
+`ZIOAppDefault` logs the failure that the program does not handle. The output is:
+
+```text
+starting
+timestamp=2026-12-10T19:00:14.091764043Z level=ERROR thread=#zio-fiber-1571225737 message="" cause="java.lang.String: config missing
+	at <empty>.StartServer.readConfig(StartServer.scala:5)
+	at <empty>.StartServer.startServer(StartServer.scala:10)
+"
+```
+
+The first line of the cause names the type of the error and its message. Because we failed with a `String`, the type is `java.lang.String`. The first `at` line is the location of the effect that failed: `ZIO.fail` on line 5 of `StartServer.readConfig`. The second line is the effect that is waiting for it: the call to `StartServer.readConfig` on line 10 of `StartServer.startServer`. The `ZIO.sleep` before the failure does not break the chain. `<empty>` is the name Scala gives the default package; code in a package shows the package name in its place.
+
+### Follow a Forked Fiber
+
+A forked fiber has its own trace, and the last line of that trace is the place where the fiber is forked. In the following program, the main fiber forks a worker that fails, waits, and then joins it:
+
+```scala
+import zio._
+
+object ForkedWorker extends ZIOAppDefault {
+  def worker: ZIO[Any, String, Int] =
+    ZIO.sleep(10.millis) *> ZIO.fail("worker failed")
+
+  def run =
+    for {
+      fiber <- worker.fork
+      _     <- ZIO.sleep(50.millis)
+      _     <- fiber.join
+    } yield ()
+}
+```
+
+The program prints the following cause:
+
+```text
+timestamp=2026-12-10T19:00:16.218195088Z level=ERROR thread=#zio-fiber-1795576352 message="" cause="java.lang.String: worker failed
+	at <empty>.ForkedWorker.worker(ForkedWorker.scala:5)
+	at <empty>.ForkedWorker.run(ForkedWorker.scala:9)
+"
+```
+
+The first line points to the failure inside `ForkedWorker.worker`. The second line is line 9 of `ForkedWorker.run`, the call to `ZIO#fork`, not the line of `Fiber#join`. To find which part of the program started the failing fiber, we look at the last line of the trace.
+
+### Read a Defect
+
+A defect is an exception that a ZIO effect did not expect, such as the `NumberFormatException` that `String#toInt` throws below:
+
+```scala
+import zio._
+
+object ParseNumber extends ZIOAppDefault {
+  def parse(s: String): Task[Int] = ZIO.attempt(s.toInt)
+
+  def run = parse("abc")
+}
+```
+
+The cause of a defect shows the stack trace of the exception first, followed by the ZIO trace:
+
+```text
+timestamp=2026-12-10T19:00:18.048784268Z level=ERROR thread=#zio-fiber-757734291 message="" cause="java.lang.NumberFormatException: For input string: "abc"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at java.base/java.lang.Integer.parseInt(Integer.java:778)
+	at scala.collection.StringOps$.toInt$extension(StringOps.scala:907)
+	at ParseNumber$.$anonfun$parse$1(ParseNumber.scala:4)
+	at scala.runtime.java8.JFunction0$mcI$sp.apply(JFunction0$mcI$sp.scala:17)
+	at zio.ZIOCompanionVersionSpecific.$anonfun$attempt$1(ZIOCompanionVersionSpecific.scala:98)
+	at zio.ZIO$.$anonfun$suspendSucceed$1(ZIO.scala:4936)
+	at <empty>.ParseNumber.parse(ParseNumber.scala:4)
+"
+```
+
+The lines down to the `zio.ZIO$` frame are the frames of the exception itself: the JVM code that throws it, and the Scala and ZIO code that calls it. The last line has the same shape as the lines in the failure traces above: it is the location of the `ZIO.attempt` call that is running. The runtime cuts the exception's own frames where they reach the fiber runtime, so the runtime's internals do not appear.
+
+### Keep Library Code Out of the Trace
+
+A library that wraps ZIO operators adds its own locations to the trace of every failure that passes through it. In the following program, `Retry.twice` runs an effect twice and has no `Trace` parameter of its own:
+
+```scala
+import zio._
+
+object Retry {
+  def twice[R, E, A](zio: ZIO[R, E, A]): ZIO[R, E, A] =
+    zio.flatMap(_ => zio)
+}
+
+object NoTraceApp extends ZIOAppDefault {
+  def run = Retry.twice(ZIO.fail("boom"))
+}
+```
+
+The trace of the failure has a line inside the library, which says nothing about the code that is wrong:
+
+```text
+timestamp=2026-12-10T19:00:19.857688253Z level=ERROR thread=#zio-fiber-1486672283 message="" cause="java.lang.String: boom
+	at <empty>.NoTraceApp.run(NoTrace.scala:9)
+	at <empty>.Retry.twice(NoTrace.scala:5)
+"
+```
+
+When the method takes an implicit `Trace` and the calls inside it use that value, the library lines disappear:
+
+```scala
+import zio._
+
+object Retry {
+  def twice[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+    zio.flatMap(_ => zio)
+}
+
+object WithTraceApp extends ZIOAppDefault {
+  def run = Retry.twice(ZIO.fail("boom"))
+}
+```
+
+The trace now contains only the location of the caller:
+
+```text
+timestamp=2026-12-10T19:00:21.615219832Z level=ERROR thread=#zio-fiber-2040701953 message="" cause="java.lang.String: boom
+	at <empty>.WithTraceApp.run(WithTrace.scala:9)
+"
+```
+
+To make the compiler enforce this rule inside a library, import `zio.stacktracer.TracingImplicits.disableAutoTrace`. [Passing Traces Through Library Code](../../reference/observability/tracing.md#passing-traces-through-library-code) explains how.
+
+### Print a Trace Yourself
+
+To print the trace of the point where we are, call `ZIO.stackTrace` and render the `StackTrace` with `StackTrace#prettyPrint`:
+
+```scala
+import zio._
+
+object CurrentTrace extends ZIOAppDefault {
+  def run =
+    ZIO.stackTrace.flatMap(trace => Console.printLine(trace.prettyPrint("Current trace:")))
+}
+```
+
+The program prints the location of the effect that asked for the trace:
+
+```text
+Current trace:
+	at <empty>.CurrentTrace.run(Current.scala:5)
+```
+
+To print the trace of a failure that we recover from, we use `ZIO#catchAllCause` and render the `Cause` with `Cause#prettyPrint`, which stops after about a thousand lines:
+
+```scala
+import zio._
+
+val recovered: UIO[Unit] =
+  ZIO.fail("config missing").catchAllCause(cause => ZIO.debug(cause.prettyPrint))
+```
+
+[Cause](../../reference/core/cause.md) describes every kind of failure that a cause can hold, and [Logging Errors](../../reference/error-management/best-practices/logging-errors.md) shows how to log one.
+
+### Turning Traces Off
+
+ZIO 2 has no switch that turns tracing off. The runtime flags do not include one, and the [migration guide](../migrate/migration-guide.md) explains why: tracing information is captured at compile time, and most of it is allocated once at startup, so it costs far less than in ZIO 1.
+
+### Next Steps
+
+To record where a request spends its time across services, see [Tracing](../../reference/observability/tracing.md). To handle failures instead of reading them, see [Error Management](../../reference/error-management/index.md).
+
+---
+
 ## Run a Background Job for the Lifetime of the Application
 
 Many services need work that runs on its own while the application serves requests: refreshing a cache, sending a heartbeat, flushing a buffer. In this guide we start a periodic job when the application starts and have it stop cleanly when the application shuts down. The recipe has three parts: repeat the job with a `Schedule`, start it with `ZIO#forkScoped`, and do both inside a `ZLayer.scoped`, so that the job lives exactly as long as the layer.
@@ -47444,7 +47793,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core: ZLayer.scoped, forkScoped, repeat and Schedule
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 We assume you know what a fiber and a `ZLayer` are. If you want a refresher on schedules, read [Schedule Step by Step](../tutorials/retry-and-repeat-policies-with-schedule.md). Every program below uses short intervals so that a run takes under a second.
@@ -47827,9 +48176,9 @@ Add ZIO to your build. The stream section also needs `zio-streams`:
 
 ```scala
 // ZIO core: foreachPar, withParallelism and Semaphore
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: mapZIOPar and mapZIOParUnordered
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you know the basics of parallel operators. If not, read the [Basic Concurrency](../../overview/basic-concurrency.md) overview first.
@@ -48192,6 +48541,7 @@ The following guides have been written to help you get started with ZIO with min
 4. [Batch and Debounce Stream Events](how-to/batch-and-debounce-stream-events.md)
 5. [Pool Connections with ZPool](how-to/pool-connections-with-zpool.md)
 6. [Diagnose a Slow or Stalled ZIO Application](how-to/diagnose-a-slow-application.md)
+7. [Read a ZIO Stack Trace](how-to/read-a-zio-stack-trace.md)
 
 ### Integration Guides
 
@@ -49194,8 +49544,7 @@ Include ZIO in your Scala.js project by adding the following to your `build.sbt`
 
 ```
 scalaJSUseMainModuleInitializer := true
-resolvers += Resolver.sonatypeRepo("snapshots")
-libraryDependencies += "dev.zio" %%% "zio" % "2.1.27+278-ece9dcba-SNAPSHOT"
+libraryDependencies += "dev.zio" %%% "zio" % "2.1.28"
 ```
 
 ### Example
@@ -50614,7 +50963,7 @@ Add the ZIO core library to `build.sbt`:
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 All types this guide uses — `ZIO`, `Task`, `UIO`, `Ref`, `Promise`, `Fiber`, `Scope`, `ZIOAppDefault` — come from a single import:
@@ -52523,7 +52872,7 @@ Add ZIO to your build:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 `Future` is part of the Scala standard library, so you do not need any extra module for the interop. All the snippets below use these imports:
@@ -53483,9 +53832,9 @@ Add ZIO core and the streams module to `build.sbt`:
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio"        % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"        % "2.1.28"
 // ZIO Streams
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 Then add the two base imports — `import zio._` covers all core types (`ZIO`, `Task`, `UIO`, `Ref`, `FiberRef`, `Fiber`, `Scope`, `ZIOAppDefault`, `Exit`, `Unsafe`, `Runtime`); `import zio.stream._` covers the streaming types (`ZStream`, `ZSink`, `ZPipeline`) used in the [streaming section](#streaming-observable-to-zstream):
@@ -58666,7 +59015,7 @@ lazy val mylib = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
     // Publishes mylib_2.13.jar — no _sjs1 classifier, no Scala.js artifact
   )
 
@@ -58677,7 +59026,7 @@ lazy val webapp = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28",
     // This line causes a hard resolution failure at `sbt update`:
     // [error] not found: com.example:mylib_sjs1_2.13:0.1.0
     libraryDependencies += "com.example" %%% "mylib" % "0.1.0"
@@ -58733,7 +59082,7 @@ lazy val root = (project in file("."))
     name := "my-app",
     scalaJSUseMainModuleInitializer := true,
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28"
   )
 ```
 
@@ -58788,7 +59137,7 @@ lazy val mylib = crossProject(JSPlatform, JVMPlatform)
   .settings(
     scalaVersion := "2.13.18",
     // Use %%% (not %%) for all ZIO deps inside a crossProject
-    libraryDependencies += "dev.zio" %%% "zio" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio" % "2.1.28"
   )
   .jsSettings(
     // JS tests cannot run in a forked JVM process
@@ -58873,7 +59222,7 @@ lazy val root = (project in file("."))
     Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "app",
     Compile / fullLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "app",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio"      %%% "zio"          % "2.1.27",
+    libraryDependencies += "dev.zio"      %%% "zio"          % "2.1.28",
 
     // ZIO JSON: JSON encoders, decoders and codecs
     libraryDependencies += "dev.zio"      %%% "zio-json"     % "0.7.38",
@@ -58882,10 +59231,10 @@ lazy val root = (project in file("."))
     libraryDependencies += "org.scala-js" %%% "scalajs-dom"  % "2.8.1",
 
     // ZIO Test: the test library (test scope)
-    libraryDependencies += "dev.zio"      %%% "zio-test"     % "2.1.27" % Test,
+    libraryDependencies += "dev.zio"      %%% "zio-test"     % "2.1.28" % Test,
 
     // ZIO Test sbt integration (test scope)
-    libraryDependencies += "dev.zio"      %%% "zio-test-sbt" % "2.1.27" % Test,
+    libraryDependencies += "dev.zio"      %%% "zio-test-sbt" % "2.1.28" % Test,
     testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
   )
 ```
@@ -59456,9 +59805,9 @@ lazy val myApp = project
   .settings(
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %% "zio"        % "2.1.27",
+    libraryDependencies += "dev.zio" %% "zio"        % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+    libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
   )
 ```
 
@@ -59489,9 +59838,9 @@ The ZIO dependencies use sbt-crossproject's `%%%` operator rather than `%%`. Thi
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %%% "zio"        % "2.1.27"
+libraryDependencies += "dev.zio" %%% "zio"        % "2.1.28"
 // ZIO Streams
-libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.28"
 ```
 
 The base imports shared across all code examples in this guide are:
@@ -59559,9 +59908,9 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
     name         := "my-app",
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio"        % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio"        % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.27"
+    libraryDependencies += "dev.zio" %%% "zio-streams" % "2.1.28"
   )
   .nativeSettings(
     nativeConfig ~= { _.withMode(Mode.releaseFast) },
@@ -59685,13 +60034,13 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
     name         := "my-app",
     scalaVersion := "2.13.18",
     // ZIO core (JVM, Scala.js, Scala Native)
-    libraryDependencies += "dev.zio" %%% "zio"         % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio"         % "2.1.28",
     // ZIO Streams
-    libraryDependencies += "dev.zio" %%% "zio-streams"  % "2.1.27",
+    libraryDependencies += "dev.zio" %%% "zio-streams"  % "2.1.28",
     // ZIO Test: the test library (test scope)
-    libraryDependencies += "dev.zio" %%% "zio-test"     % "2.1.27" % Test,
+    libraryDependencies += "dev.zio" %%% "zio-test"     % "2.1.28" % Test,
     // ZIO Test sbt integration (test scope)
-    libraryDependencies += "dev.zio" %%% "zio-test-sbt" % "2.1.27" % Test,
+    libraryDependencies += "dev.zio" %%% "zio-test-sbt" % "2.1.28" % Test,
     testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
   )
   .nativeSettings(
@@ -59966,7 +60315,7 @@ The code needs only ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Every snippet below assumes `import zio._`. Our jobs are small case classes, and a job takes 100 milliseconds so that we can watch the workers at work:
@@ -60984,7 +61333,7 @@ The code needs only ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Every snippet below assumes `import zio._`:
@@ -62134,7 +62483,7 @@ The code needs only ZIO core, which contains STM:
 
 ```scala
 // ZIO core, including zio.stm
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Our cinema has seats named `A1`, `A2` and so on, and customers named `ada`, `bob`, `cy`, `dee` and `eve`. A booking that finds the seat taken fails with `SeatTaken`, which says who owns the seat. Every snippet below starts from these imports:
@@ -64384,9 +64733,9 @@ SimpleRequestTracker.trackRequest().provide(ThreadLocalBridge.live)
 //   trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
 //   first = Sync(
 //     trace = "repl.MdocSession.MdocApp2.res3(getting-started-threadlocal-bridge.md:169)",
-//     eval = zio.Scope$$$Lambda$20594/0x0000781212144690@6859a224
+//     eval = zio.Scope$$$Lambda$20849/0x000077e8c3260000@48920c32
 //   ),
-//   successK = zio.ZIO$$$Lambda$20595/0x0000781212144948@5a427d1
+//   successK = zio.ZIO$$Lambda$20850/0x000077e8c32602b8@547f17b3
 // )
 ```
 
@@ -65166,7 +65515,7 @@ The code needs only ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 The order service works with three dependencies. We do not write them: they stand for a database driver, a client library from another team, and a payment SDK. Each one reports errors in its own way:
@@ -66866,9 +67215,9 @@ The tutorial uses ZIO Streams, which is a separate artifact from ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: ZStream, ZPipeline and ZSink
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 Every code block below builds on the ones before it. The full program is in [Putting It Together](#putting-it-together).
@@ -67723,7 +68072,7 @@ sbt "runMain reloadableservices.ReloadableFullExample"
 The only dependency you need is the core ZIO library:
 
 ```
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ---
@@ -68322,7 +68671,7 @@ sbt "runMain schedule.CompleteExample"
 
 ```sbt
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ---
@@ -68576,13 +68925,13 @@ The example needs ZIO and ZIO Test:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 
 // ZIO Test: the test library (test scope)
-libraryDependencies += "dev.zio" %% "zio-test" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test" % "2.1.28" % Test
 
 // ZIO Test sbt integration (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-sbt" % "2.1.28" % Test
 ```
 
 The complete project is in [`zio-examples/test-a-zio-application`](https://github.com/zio/zio/tree/series/2.x/zio-examples/test-a-zio-application). Application code is in `src/main/scala/testapp` and the specs are in `src/test/scala/testapp`.
@@ -71940,6 +72289,124 @@ This convention is true across all ZIO ecosystem. For example, in ZIO Prelude, t
 The two libraries target different languages and evolved independently, so there is no shared code or release process between them. In February 2023, `fp-ts` — a popular functional programming library for TypeScript — officially merged into the Effect organization, with its author joining the Effect team; Effect is now considered its spiritual successor.
 
 In short, ZIO and Effect are sister projects: the same core ideas (typed effects, fibers, layers, structured concurrency) implemented independently in Scala and TypeScript.
+
+### Troubleshooting
+
+The questions below are surprises that people often hit when they start with ZIO. Each answer gives the cause and a short fix, and links to the page that explains the topic in full.
+
+#### Why Did My Effect Run on a Different Thread?
+
+A fiber is not tied to a thread. The runtime runs it on one of the worker threads of the default executor, and when the fiber suspends or yields, it can continue on another worker. `ZIO.attemptBlocking` and `ZIO.blocking` run their code on the blocking executor, and the fiber returns to the default executor at its next yield. State that must follow a fiber belongs in a `FiberRef`, not in a `ThreadLocal`. To print the thread of each step:
+
+```scala
+import zio._
+
+val threadName: UIO[String] = ZIO.succeed(Thread.currentThread().getName)
+
+val program: ZIO[Any, Throwable, Unit] =
+  for {
+    first  <- threadName
+    _      <- ZIO.sleep(10.millis)
+    second <- threadName
+    inside <- ZIO.attemptBlocking(Thread.currentThread().getName)
+    after  <- threadName
+    _      <- Console.printLine(List(first, second, inside, after).mkString("\n"))
+  } yield ()
+```
+
+A typical run prints a `ZScheduler-Worker-N` name for each of the first two steps (the numbers can differ), `zio-default-blocking-1` for the step inside `ZIO.attemptBlocking`, and `zio-default-blocking-1` again for the last step, because the fiber has not yielded yet. [Fibers and Threads](reference/fiber/fibers-and-threads.md) explains the model. When fibers wait too long for a thread, [Diagnose a Slow or Stalled ZIO Application](guides/how-to/diagnose-a-slow-application.md) shows how to find the cause.
+
+#### Why Did `ZIO#timeout` Take Much Longer Than Expected?
+
+`ZIO#timeout` interrupts the effect when the time is up and then waits until the effect has stopped. `ZIO.attempt(Thread.sleep(3000))` cannot stop before `Thread.sleep` returns, so the timeout fires after one second but `ZIO#timeout` returns only after three. To make a blocking call stop on interruption, use `ZIO.attemptBlockingInterrupt`, which interrupts the thread that runs the call:
+
+```scala
+import zio._
+
+val waitsForTheSleep: Task[Option[Unit]] =
+  ZIO.attempt(Thread.sleep(3000)).timeout(1.second)
+
+val stopsAtTheTimeout: Task[Option[Unit]] =
+  ZIO.attemptBlockingInterrupt(Thread.sleep(3000)).timeout(1.second)
+```
+
+The following table shows how long each variant needs to return, with a three-second sleep and a one-second timeout:
+
+| Constructor                         | Time to return |
+| ----------------------------------- | -------------- |
+| `ZIO.attempt`                       | 3016 ms        |
+| `ZIO.attemptBlocking`               | 3001 ms        |
+| `ZIO.attemptBlockingInterrupt`      | 1007 ms        |
+
+Some blocking code ignores `Thread#interrupt`, and `ZIO#timeout` inside an uninterruptible region never fires at all. [Blocking Operations](reference/fiber/interruption/blocking-operations.md) covers the first case and [Common Pitfalls](reference/fiber/interruption/common-pitfalls.md) the second.
+
+#### How Do I Run a Collection of Effects in Parallel?
+
+`ZIO.foreach` runs the effects one after another. `ZIO.foreachPar` runs them in parallel, and it returns the results in the order of the input. To cap the number of fibers that run at the same time, call `ZIO#withParallelism`:
+
+```scala
+import zio._
+
+def job(i: Int): UIO[Int] = ZIO.sleep(1.second).as(i * 2)
+
+val sequential: UIO[Chunk[Int]]  = ZIO.foreach(Chunk.fromIterable(1 to 8))(job)
+val parallel: UIO[Chunk[Int]]    = ZIO.foreachPar(Chunk.fromIterable(1 to 8))(job)
+val limitedToFour: UIO[Chunk[Int]] = ZIO.foreachPar(Chunk.fromIterable(1 to 8))(job).withParallelism(4)
+```
+
+With eight jobs that sleep for one second each, the three effects finish after about 8, 1 and 2 seconds. [Run Effects in Parallel with a Limit](guides/how-to/run-effects-in-parallel-with-a-limit.md) goes through the limit in detail.
+
+#### Why Does My Program Hang?
+
+A hang almost always means that a fiber waits for something that never happens, such as a `Promise` that nobody completes, a `Queue` that nobody fills, or an uninterruptible region that never ends. To see where every fiber is suspended, call `Fiber.dumpAll`. In the following program, the main fiber awaits a promise that no fiber completes, and a second fiber prints the dump after one second:
+
+```scala
+import zio._
+
+object HangingApp extends ZIOAppDefault {
+  val run =
+    for {
+      promise <- Promise.make[Nothing, Int]
+      _       <- (ZIO.sleep(1.second) *> Fiber.dumpAll).fork
+      _       <- promise.await
+    } yield ()
+}
+```
+
+The dump goes to the standard error. Its first entry is the main fiber, suspended at the line that calls `Promise#await`; the status line of the second entry is `Running`, because that is the fiber that prints the dump:
+
+```text
+"zio-fiber-323943962" (1s 188ms) waiting on #323943962
+	Status: Suspended((Interruption, CooperativeYielding, FiberRoots), <empty>.HangingApp.run(HangingApp.scala:9))
+	at <empty>.HangingApp.run(HangingApp.scala:9)
+
+"zio-fiber-1459130656" (1s 206ms)
+	Status: Running((Interruption, CooperativeYielding, FiberRoots), <empty>.HangingApp.run(HangingApp.scala:8))
+	at <empty>.HangingApp.run(HangingApp.scala:8)
+```
+
+Look for the fibers whose trace points into your own code. [Observing Fibers](reference/fiber/observing.md#dumping-fibers) describes every field of the dump.
+
+#### Why Did an Effect in My Code Never Run?
+
+A ZIO value is a description of a workflow, and it runs only when it is part of the program that the runtime executes. A statement in the middle of a block that is not combined with the rest has no effect: the block evaluates it to a description and then discards the description, so its effects never happen. In the following program, the first message never prints:
+
+```scala
+import zio._
+
+object DroppedEffect extends ZIOAppDefault {
+  def run = {
+    ZIO.debug("this line never prints")
+    ZIO.debug("this line prints")
+  }
+}
+```
+
+To run both effects, combine them with `ZIO#*>` or write them in a `for` comprehension. To make the compiler catch the mistake, enable the `-Wnonunit-statement` option in `scalacOptions`. It works in Scala 2.13 and in Scala 3, and it reports `unused value of type zio.UIO[Unit]` for the first line of the program above:
+
+```scala
+scalacOptions += "-Wnonunit-statement"
+```
 
 ### See Also
 
@@ -104170,7 +104637,7 @@ The error path follows the `jq` query style, so you can paste a path into a JSON
 
 ---
 
-## Concepts
+## Concepts(Zio-json)
 
 These pages explain how ZIO JSON works and why it behaves the way it does. Read them to understand a behaviour or a trade-off. For exact signatures and options, see the [Reference](../reference/index.md); for step-by-step tasks, see the [How-to Guides](../how-to/index.md).
 
@@ -166558,11 +167025,11 @@ We need an sbt build with a `project/build.properties` file that names a current
 To add the plugins, put these lines in `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.16")
 
-addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.16")
 
-addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.16")
 
 resolvers ++= Resolver.sonatypeOssRepos("public")
 ```
@@ -166737,7 +167204,7 @@ Code examples in Scaladoc comments are not compiled with the code, so they break
 Add the plugin to `project/plugins.sbt`:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.16")
 ```
 
 It turns itself on in every module of the build.
@@ -167201,13 +167668,13 @@ Add the following lines to your `project/plugins.sbt` file:
 
 ```scala
 // Standard settings, compiler options and the fmt, lint and prepare commands
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.16")
 
 // Generates the GitHub Actions workflows from build.sbt
-addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ci"        % "0.8.16")
 
 // Builds, previews and publishes the documentation website
-addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-website"   % "0.8.16")
 ```
 
 Then you can enable them by using the following code in your `build.sbt` file:
@@ -167227,13 +167694,13 @@ Always try to keep the SBT version specified in the `project/build.properties` f
 To compile the code examples in Scaladoc comments (`sbt +scaladocCheck`), also add `zio-sbt-scaladoc` to `project/plugins.sbt`. It turns itself on in every module:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc"  % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc"  % "0.8.16")
 ```
 
 To embed source files into the documentation, also add `zio-sbt-source`, which is a regular library dependency and belongs in the `build.sbt` of the docs project:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.15"
+libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.16"
 ```
 
 ### Where to Go Next
@@ -167246,7 +167713,7 @@ Read [Getting Started](https://zio.dev/zio-sbt/getting-started) to set up a proj
 
 `ZioSbtCiPlugin` generates the GitHub Actions workflows of a project from its `build.sbt`, so continuous integration (CI) is configured in one place. The default workflow builds, tests, lints and publishes the project, and every part of it can be changed with sbt settings or replaced by custom jobs. The model of workflows, jobs and steps lives in [ZIO SBT GitHub Actions](./githubactions.md).
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.15")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.16")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation). Using SNAPSHOT versions of the plugin also needs `resolvers ++= Resolver.sonatypeOssRepos("public")`.
 
 The plugin declares `trigger = allRequirements`, so having it on the classpath is enough, and `enablePlugins(ZioSbtCiPlugin)` is not strictly required. Its settings are defined at `ThisBuild` level, so set them as `ThisBuild / ciSomething := ...`, or inside `inThisBuild(...)`.
 
@@ -167350,7 +167817,7 @@ All settings are `ThisBuild`-scoped.
 | `ciBuildJobs` | `Seq[Job]` | one `build` job | Replaces or extends the build jobs |
 | `ciLintJobs` | `Seq[Job]` | one `lint` job | |
 | `ciTestJobs` | `Seq[Job]` | one `test` job | |
-| `ciUpdateReadmeJobs` | `Seq[Job]` | one `update-readme` job | Set to `Seq.empty` if the README is maintained by hand |
+| `ciUpdateReadmeJobs` | `Seq[Job]` | one `update-readme` job | Set to `Seq.empty` if the README is maintained by hand. That also drops the "Check README generation" step from `ciCheckWebsiteBuildProcess` |
 | `ciReportSuccessfulJobs` | `Seq[Job]` | the aggregate `ci` job | Set to `Seq.empty` for a workflow made up entirely of custom jobs that does not want one |
 | `ciReleaseJobs` | `Seq[Job]` | one `release` job | |
 | `ciPostReleaseJobs` | `Seq[Job]` | `release-docs`, `notify-docs-release` | |
@@ -167358,7 +167825,7 @@ All settings are `ThisBuild`-scoped.
 | `ciReleaseApprovalJobs` | `Seq[String]` | `Seq("ci")` | Job ids the release waits on |
 | `ciCheckArtifactsCompilationSteps` | `Seq[Step]` | `sbt +Test/compile` | |
 | `ciCheckArtifactsBuildSteps` | `Seq[Step]` | `sbt +publishLocal` | |
-| `ciCheckWebsiteBuildProcess` | `Seq[Step]` | `sbt docs/clean; sbt docs/buildWebsite`, then `sbt docs/checkDocsOnFreshWebsite` | Set to `Seq.empty` in a build with no `docs` project |
+| `ciCheckWebsiteBuildProcess` | `Seq[Step]` | `sbt docs/clean; sbt docs/buildWebsite`, then `sbt docs/checkDocsOnFreshWebsite`, then `sbt docs/generateReadme` when `ciUpdateReadmeJobs` is not empty | Set to `Seq.empty` in a build with no `docs` project. The README step runs the `update-readme` job's command on every pull request, so a change that breaks it fails there rather than at release time |
 | `ciCheckGithubWorkflowSteps` | `Seq[Step]` | `sbt ciCheckGithubWorkflow` | |
 
 #### Release and Docs
@@ -167393,7 +167860,7 @@ The types that the settings above take, such as `Job`, `Step`, `Concurrency`, `D
 
 `ZioSbtEcosystemPlugin` provides the settings, tasks and commands that are common to every ZIO project. It is an auto plugin with `trigger = allRequirements`, so having it on the classpath enables it. It requires the sbt-header, sbt-scalafix, sbt-scalafmt and sbt-buildinfo plugins, which come with it.
 
-To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.15")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
+To install it, add `addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.16")` to `project/plugins.sbt`, as described in [Installation](../index.md#installation).
 
 ### Settings
 
@@ -167605,7 +168072,7 @@ ZIO SBT Scaladoc is an sbt plugin that compiles the code examples in Scaladoc co
 Add the following line to your `project/plugins.sbt` file:
 
 ```scala
-addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-scaladoc" % "0.8.16")
 ```
 
 The plugin turns itself on in every module of the build; nothing else is needed. To run the check in CI, also set `ciCheckScaladocExamples` from ZIO SBT CI (see [Check Scaladoc Examples in CI](../how-to-guides/check-scaladoc-examples-in-ci.md)).
@@ -167717,7 +168184,7 @@ ZIO SBT Source is a Scala 2.13 and Scala 3 cross-compiled library, not an sbt pl
 Add the following line to your `libraryDependencies` in the `build.sbt` of the docs project:
 
 ```scala
-libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.15"
+libraryDependencies += "dev.zio" %% "zio-sbt-source" % "0.8.16"
 ```
 
 ### ExprEval
@@ -167821,7 +168288,7 @@ Both forms emit `showLineNumbers` in the code fence header.
 
 `WebsitePlugin` compiles the documentation in the `docs` directory with mdoc, scaffolds, builds and previews a Docusaurus website, publishes the docs to npm and generates the `README.md` of the project. `UnifiedScaladocPlugin` is a small companion that publishes one Scaladoc for several modules.
 
-To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.15")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
+To install the plugin, add `addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.16")` to `project/plugins.sbt` and enable it on the docs project with `enablePlugins(WebsitePlugin)`, as described in [Installation](../index.md#installation).
 
 ### Tasks
 
@@ -167878,9 +168345,9 @@ The plugin adds these variables to `mdocVariables`, so a documentation page can 
 
 | Variable           | Value                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------- |
-| `0.8.15`        | The latest release version, or the project version when there is no release                  |
-| `0.8.15` | The latest release version, or `NOT RELEASED YET`                                            |
-| `0.8.15` | The current project version                                                                 |
+| `0.8.16`        | The latest release version, or the project version when there is no release                  |
+| `0.8.16` | The latest release version, or `NOT RELEASED YET`                                            |
+| `0.8.16` | The current project version                                                                 |
 | `[![Production Ready](https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg)](https://github.com/zio/zio/wiki/Project-Stages) ![CI Badge](https://github.com/zio/zio-sbt/workflows/CI/badge.svg) [![Sonatype Releases](https://img.shields.io/maven-central/v/dev.zio/zio-sbt-website_2.12_1.0.svg?label=Sonatype%20Release)](https://central.sonatype.com/artifact/dev.zio/zio-sbt-website_2.12_1.0) [![Sonatype Snapshots](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fzio-sbt-website_2.12_1.0%2Fmaven-metadata.xml&label=Sonatype%20Snapshot)](https://central.sonatype.com/repository/maven-snapshots/dev/zio/zio-sbt-website_2.12_1.0/) [![javadoc](https://javadoc.io/badge2/dev.zio/zio-sbt-website_2.12_1.0/javadoc.svg)](https://javadoc.io/doc/dev.zio/zio-sbt-website_2.12_1.0) [![ZIO SBT](https://img.shields.io/github/stars/zio/zio-sbt?style=social)](https://github.com/zio/zio-sbt)` | The stage, CI, snapshot and GitHub star badges, plus the release and javadoc badges once a release exists |
 
 The plugin also passes `--markdown-extensions` for `md`, `html` and `mdx` to mdoc, so `docs/index.mdx` is processed like `docs/index.md`.
@@ -167932,7 +168399,7 @@ Let's start with the files sbt needs. In an empty directory, create `project/bui
 
 ```scala
 // Standard settings, compiler options and the fmt, lint and prepare commands
-addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ecosystem" % "0.8.16")
 ```
 
 Next, create `build.sbt`. We set the ZIO version explicitly, so that upgrading the plugin never changes it:
@@ -167972,7 +168439,7 @@ Now we add the website plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Builds, previews and publishes the documentation website
-addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-website" % "0.8.16")
 ```
 
 In `build.sbt`, add a `docs` project that depends on the library:
@@ -168037,7 +168504,7 @@ Finally, we add the CI plugin. Append it to `project/plugins.sbt`:
 
 ```scala
 // Generates the GitHub Actions workflows from build.sbt
-addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.15")
+addSbtPlugin("dev.zio" % "zio-sbt-ci" % "0.8.16")
 ```
 
 Tell the workflow which Scala versions to test:

@@ -40,9 +40,9 @@ The tutorial uses ZIO Streams, which is a separate artifact from ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: ZStream, ZPipeline and ZSink
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 Every code block below builds on the ones before it. The full program is in [Putting It Together](#putting-it-together).

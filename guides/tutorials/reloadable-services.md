@@ -488,7 +488,7 @@ sbt "runMain reloadableservices.ReloadableFullExample"
 The only dependency you need is the core ZIO library:
 
 ```
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ---

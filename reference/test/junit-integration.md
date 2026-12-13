@@ -12,7 +12,7 @@ By adding the necessary dependency definition to the build tool, developers can 
 
 ```scala
 // JUnit integration for ZIO Test (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-junit" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-junit" % "2.1.28" % Test
 ```
 
 To make our spec appear as a JUnit test to build tools and IDEs, we can simply extend `zio.test.junit.JUnitRunnableSpec`. JUnit 4 creates the spec through a public no-argument constructor, so the spec must be a `class`; a Scala `object` cannot be run this way:
@@ -92,7 +92,7 @@ JUnit 4 is not the only way to run ZIO Test with JUnit. The `zio-test-junit-engi
 
 ```scala
 // JUnit Platform engine for ZIO Test (test scope)
-libraryDependencies += "dev.zio" %% "zio-test-junit-engine" % "2.1.27" % Test
+libraryDependencies += "dev.zio" %% "zio-test-junit-engine" % "2.1.28" % Test
 ```
 
 With the engine, specs need no annotation and no special base class. The engine discovers the classes that are ZIO Test specs, including a spec that is an `object`:

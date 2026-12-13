@@ -35,9 +35,9 @@ Add ZIO to your build. The stream sections also need `zio-streams`:
 
 ```scala
 // ZIO core: Queue, Schedule, Semaphore and ZLayer for the shared limiter
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: throttleShape and throttleEnforce
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you know how to fork fibers and how to build a simple `ZStream`. The [Basic Concurrency](../../overview/basic-concurrency.md) overview and the [ZStream reference](../../reference/stream/zstream/index.md) cover both.

@@ -38,9 +38,9 @@ Add ZIO and ZIO Streams to your build:
 
 ```scala
 // ZIO core: Clock, Schedule and the effects that run in each batch
-libraryDependencies += "dev.zio" %% "zio"         % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"         % "2.1.28"
 // ZIO Streams: grouped, groupedWithin and debounce
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 We assume you can build and run a simple `ZStream`. The [ZStream reference](../../reference/stream/zstream/index.md) covers that, and [Streams Are Chunked by Default](../../reference/stream/zstream/streams-are-chunked-by-default.md) explains the chunks that matter in the debounce section.

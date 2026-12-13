@@ -40,7 +40,7 @@ The code needs only ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Every snippet below assumes `import zio._`. Our jobs are small case classes, and a job takes 100 milliseconds so that we can watch the workers at work:

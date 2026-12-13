@@ -40,7 +40,7 @@ The code needs only ZIO core, which contains STM:
 
 ```scala
 // ZIO core, including zio.stm
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 Our cinema has seats named `A1`, `A2` and so on, and customers named `ada`, `bob`, `cy`, `dee` and `eve`. A booking that finds the seat taken fails with `SeatTaken`, which says who owns the seat. Every snippet below starts from these imports:

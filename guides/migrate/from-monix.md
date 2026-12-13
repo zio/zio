@@ -86,9 +86,9 @@ Add ZIO core and the streams module to `build.sbt`:
 
 ```scala
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio"        % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio"        % "2.1.28"
 // ZIO Streams
-libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio-streams" % "2.1.28"
 ```
 
 Then add the two base imports — `import zio._` covers all core types (`ZIO`, `Task`, `UIO`, `Ref`, `FiberRef`, `Fiber`, `Scope`, `ZIOAppDefault`, `Exit`, `Unsafe`, `Runtime`); `import zio.stream._` covers the streaming types (`ZStream`, `ZSink`, `ZPipeline`) used in the [streaming section](#streaming-observable-to-zstream):

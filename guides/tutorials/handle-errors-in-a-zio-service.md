@@ -41,7 +41,7 @@ The code needs only ZIO core:
 
 ```scala
 // ZIO core
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 The order service works with three dependencies. We do not write them: they stand for a database driver, a client library from another team, and a payment SDK. Each one reports errors in its own way:

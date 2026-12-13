@@ -573,7 +573,7 @@ sbt "runMain schedule.CompleteExample"
 
 ```sbt
 // ZIO core (JVM, Scala.js, Scala Native)
-libraryDependencies += "dev.zio" %% "zio" % "2.1.27"
+libraryDependencies += "dev.zio" %% "zio" % "2.1.28"
 ```
 
 ---
