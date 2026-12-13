@@ -2566,7 +2566,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Adds an effect to consumption of every element of the pipeline.
    */
   def tap[Env, Err, In](f: In => ZIO[Env, Err, Any])(implicit trace: Trace): ZPipeline[Env, Err, In, In] =
-    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(_.mapZIO(in => f(in).as(in))))
+    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(chunk => chunk.mapZIODiscard(f).as(chunk)))
 
   /**
    * Throttles the chunks of this pipeline according to the given bandwidth
