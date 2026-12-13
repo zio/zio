@@ -391,18 +391,19 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       val reader0    = reader
       val chunkSize0 = chunkSize
       ZStream.repeatZIOChunkOption {
-        for {
-          bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize0))
-          bytesRead <- ZIO.attemptBlockingIO(reader0.read(bufArray)).asSomeError
-          chars <- if (bytesRead < 0)
-                     Exit.failNone
-                   else if (bytesRead == 0)
-                     Exit.emptyChunk
-                   else if (bytesRead < chunkSize0)
-                     ZIO.succeed(Chunk.fromArray(bufArray).take(bytesRead))
-                   else
-                     ZIO.succeed(Chunk.fromArray(bufArray))
-        } yield chars
+        // Each pull reads into a new buffer: the chunks it emits wrap it without
+        // copying. `null` marks the end of the reader.
+        ZIO.attemptBlockingIO {
+          val bufArray  = Array.ofDim[Char](chunkSize0)
+          val bytesRead = reader0.read(bufArray)
+          if (bytesRead < 0) null
+          else if (bytesRead == 0) Chunk.empty[Char]
+          else if (bytesRead < chunkSize0) Chunk.fromArray(bufArray).take(bytesRead)
+          else Chunk.fromArray(bufArray)
+        }.foldZIO(
+          e => Exit.fail(Some(e)),
+          chars => if (chars eq null) Exit.failNone else Exit.succeed(chars)
+        )
       }
     }
 
