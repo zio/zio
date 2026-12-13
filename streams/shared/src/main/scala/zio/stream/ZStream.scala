@@ -5540,8 +5540,14 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * f(f(f(a))), ... `ZStream.iterate(1)(_ * 2).take(5)` emits `1`, `2`, `4`,
    * `8` and `16`.
    */
-  def iterate[A](a: => A)(f: A => A)(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    unfold(a)(a => Some((a, f(a))))
+  def iterate[A](a: => A)(f: A => A)(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(a: A): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
+      val next = f(a)
+      ZChannel.write(Chunk.single(a)) *> loop(next)
+    }
+
+    new ZStream(ZChannel.suspend(loop(a)))
+  }
 
   /**
    * Logs the specified message at the current log level.
@@ -5704,11 +5710,15 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * `ZStream.paginate(0)(s => (s, if (s < 3) Some(s + 1) else None))` emits
    * `0`, `1`, `2` and `3`.
    */
-  def paginate[R, E, A, S](s: => S)(f: S => (A, Option[S]))(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    paginateChunk(s) { s =>
-      val page = f(s)
-      Chunk.single(page._1) -> page._2
-    }
+  def paginate[R, E, A, S](s: => S)(f: S => (A, Option[S]))(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(s: S): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] =
+      f(s) match {
+        case (a, Some(s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+        case (a, _)       => ZChannel.write(Chunk.single(a))
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Like [[unfoldChunk]], but allows the emission of values to end one step
@@ -5767,8 +5777,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def paginateZIO[R, E, A, S](s: => S)(f: S => ZIO[R, E, (A, Option[S])])(implicit
     trace: Trace
-  ): ZStream[R, E, A] =
-    paginateChunkZIO(s)(f(_).map { case (a, s) => Chunk.single(a) -> s })
+  ): ZStream[R, E, A] = {
+    def loop(s: S): ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+      ZChannel.unwrap {
+        f(s).map {
+          case (a, Some(s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+          case (a, _)       => ZChannel.write(Chunk.single(a))
+        }
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Constructs a stream from a range of integers (lower bound included, upper
@@ -5983,8 +6002,15 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * `ZStream.unfold(3)(n => if (n == 0) None else Some((n, n - 1)))` emits `3`,
    * `2` and `1`.
    */
-  def unfold[S, A](s: => S)(f: S => Option[(A, S)])(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    unfoldChunk(s)(f(_).map { case (a, s) => Chunk.single(a) -> s })
+  def unfold[S, A](s: => S)(f: S => Option[(A, S)])(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(s: S): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] =
+      f(s) match {
+        case Some((a, s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+        case None         => ZChannel.unit
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Creates a stream by peeling off the "layers" of a value of type `S`.
@@ -6033,8 +6059,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def unfoldZIO[R, E, A, S](s: => S)(f: S => ZIO[R, E, Option[(A, S)]])(implicit
     trace: Trace
-  ): ZStream[R, E, A] =
-    unfoldChunkZIO(s)(f(_).map(_.map { case (a, s) => Chunk.single(a) -> s }))
+  ): ZStream[R, E, A] = {
+    def loop(s: S): ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+      ZChannel.unwrap {
+        f(s).map {
+          case Some((a, s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+          case None         => ZChannel.unit
+        }
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Creates a stream produced from an effect
