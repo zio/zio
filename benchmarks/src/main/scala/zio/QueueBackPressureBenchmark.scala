@@ -54,7 +54,7 @@ class QueueBackPressureBenchmark {
   def zioQueueSPMC(): Int = {
 
     val io = for {
-      offers <- zioQ.offer(0).replicateZIO(totalSize).fork
+      offers <- zioQ.offer(0).replicateZIODiscard(totalSize).fork
       takes  <- ZIO.forkAll(List.fill(parallelism)(repeat(totalSize / parallelism)(zioQ.take.unit)))
       _      <- offers.join
       _      <- takes.join
@@ -68,7 +68,7 @@ class QueueBackPressureBenchmark {
 
     val io = for {
       offers <- ZIO.forkAll(List.fill(parallelism)(repeat(totalSize / parallelism)(zioQ.offer(0).unit)))
-      takes  <- zioQ.take.replicateZIO(totalSize).fork
+      takes  <- zioQ.take.replicateZIODiscard(totalSize).fork
       _      <- offers.join
       _      <- takes.join
     } yield 0
