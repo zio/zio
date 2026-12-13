@@ -5802,6 +5802,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     new ZStream(
       ZChannel.suspend {
         val fa0 = fa
+        // `ZChannel.unwrap` takes its effect by name and evaluates it every time `loop` runs, so `pull` is a val to
+        // build that effect once per run instead of once per pull. Both are lazy because each refers to the other.
+        // The other `repeatZIO` variants below follow the same pattern.
         lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
           fa0.foldZIO(ZIO.failFn, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
         lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
