@@ -29,8 +29,8 @@ object ResultSerializer {
      */
     def render[E](executionEvent: ExecutionEvent.Test[E]): String =
       executionEvent match {
-        case ExecutionEvent.Test(labelsReversed, test, annotations, _, duration, _, fullyQualifiedName) =>
-          val labels = labelsReversed.reverse.map(_.replace("/", "\\/"))
+        case ExecutionEvent.Test(_, test, annotations, _, duration, _, fullyQualifiedName) =>
+          val labels = executionEvent.labels.map(_.replace("/", "\\/"))
           s"""
              |    {
              |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",

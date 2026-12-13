@@ -26,6 +26,9 @@ import zio.test.render.ConsoleRenderer
  */
 object SummaryBuilder {
 
+  private val OneSuccess: Summary = Summary(1, 0, 0, "")
+  private val OneIgnored: Summary = Summary(0, 0, 1, "")
+
   /**
    * Returns `oldSummary` updated with `reporterEvent`. A `Test` event adds one
    * to the success, fail or ignore count; a failed `Test` event and a
@@ -34,8 +37,8 @@ object SummaryBuilder {
    */
   def buildSummary(reporterEvent: ExecutionEvent, oldSummary: Summary)(implicit trace: Trace): Summary =
     reporterEvent match {
-      case Test(_, Right(TestSuccess.Succeeded(_)), _, _, _, _, _) => oldSummary.add(Summary(1, 0, 0, ""))
-      case Test(_, Right(TestSuccess.Ignored(_)), _, _, _, _, _)   => oldSummary.add(Summary(0, 0, 1, ""))
+      case Test(_, Right(TestSuccess.Succeeded(_)), _, _, _, _, _) => oldSummary.add(OneSuccess)
+      case Test(_, Right(TestSuccess.Ignored(_)), _, _, _, _, _)   => oldSummary.add(OneIgnored)
       case Test(_, Left(_), _, _, _, _, _)                         => oldSummary.add(Summary(0, 1, 0, render(reporterEvent)))
       case RuntimeFailure(_, _, _, _)                              => oldSummary.add(Summary(0, 0, 0, render(reporterEvent)))
       // Other events change neither the counts nor the failure details.
