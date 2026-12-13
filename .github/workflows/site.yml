@@ -104,3 +104,6 @@ jobs:
         with:
           branch: gh-pages
           folder: ./website-build
+          # Replace gh-pages with a single commit of the new build instead of adding one on top. Each deploy used to
+          # commit the whole built site, and that history made up about 4 GB of the 4.2 GB a full clone downloads.
+          single-commit: true
