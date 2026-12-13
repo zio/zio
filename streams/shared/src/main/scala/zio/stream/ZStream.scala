@@ -5172,54 +5172,48 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def fromIterator[A](iterator: => Iterator[A], maxChunkSize: => Int = DefaultChunkSize)(implicit
     trace: Trace
-  ): ZStream[Any, Throwable, A] =
-    ZStream.suspend {
-      val maxChunkSize0 = maxChunkSize
-      // Like `ZIO.attempt`: a non-fatal exception thrown while making the
-      // iterator fails the stream.
+  ): ZStream[Any, Throwable, A] = {
+    // Each `try` catches what `ZIO.attempt` would: a non-fatal exception thrown
+    // by the iterator fails the stream.
+    def writeOneByOne(it: Iterator[A]): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
       try {
-        val it = iterator
-        if (maxChunkSize0 == 1) fromIteratorSingle(it)
-        else {
-          object StreamEnd extends Throwable
-
-          val builder = ChunkBuilder.make[A](maxChunkSize0)
-          ZStream.repeatZIOChunkOption {
-            ZIO.attempt {
-              builder.clear()
-              var count = 0
-              while (count < maxChunkSize0 && it.hasNext) {
-                builder += it.next()
-                count += 1
-              }
-              if (count > 0) {
-                builder.result()
-              } else {
-                throw StreamEnd
-              }
-            }.mapError {
-              case StreamEnd => None
-              case e         => Some(e)
-            }
-          }
-        }
+        if (it.hasNext) ZChannel.write(Chunk.single(it.next())) *> writeOneByOne(it)
+        else ZChannel.unit
       } catch {
-        case t if nonFatal(t) => ZStream.fail(t)
+        case t if nonFatal(t) => ZChannel.fail(t)
       }
+
+    def writeChunks(it: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] = {
+      val builder = ChunkBuilder.make[A](maxChunkSize0)
+
+      def loop(): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
+        try {
+          builder.clear()
+          var count = 0
+          while (count < maxChunkSize0 && it.hasNext) {
+            builder += it.next()
+            count += 1
+          }
+          if (count > 0) ZChannel.write(builder.result()) *> loop()
+          else ZChannel.unit
+        } catch {
+          case t if nonFatal(t) => ZChannel.fail(t)
+        }
+
+      loop()
     }
 
-  private def fromIteratorSingle[A](it: Iterator[A])(implicit trace: Trace): ZStream[Any, Throwable, A] = {
-    object StreamEnd extends Throwable
-
-    ZStream.repeatZIOOption {
-      ZIO.attempt {
-        if (it.hasNext) it.next()
-        else throw StreamEnd
-      }.mapError {
-        case StreamEnd => None
-        case e         => Some(e)
+    new ZStream(
+      ZChannel.suspend {
+        val maxChunkSize0 = maxChunkSize
+        try {
+          val it = iterator
+          if (maxChunkSize0 == 1) writeOneByOne(it) else writeChunks(it, maxChunkSize0)
+        } catch {
+          case t if nonFatal(t) => ZChannel.fail(t)
+        }
       }
-    }
+    )
   }
 
   /**
