@@ -5790,7 +5790,16 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * three random numbers.
    */
   def repeatZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOOption(fa.mapError(Some(_)))
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(ZIO.failFn, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
 
   /**
    * Creates a stream from an effect producing chunks of `A` values which
@@ -5798,7 +5807,16 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * fails with the first error of `fa`.
    */
   def repeatZIOChunk[R, E, A](fa: => ZIO[R, E, Chunk[A]])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.mapError(Some(_)))
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(ZIO.failFn, chunk => Exit.succeed(ZChannel.write(chunk) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
 
   /**
    * Creates a stream from an effect producing chunks of `A` values until it
@@ -5807,14 +5825,21 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def repeatZIOChunkOption[R, E, A](
     fa: => ZIO[R, Option[E], Chunk[A]]
   )(implicit trace: Trace): ZStream[R, E, A] =
-    unfoldChunkZIO(fa)(fa =>
-      fa.foldZIO(
-        failure = {
-          case None    => Exit.none
-          case Some(e) => Exit.fail(e)
-        },
-        success = chunk => Exit.succeed(Some((chunk, fa)))
-      )
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(
+            {
+              case None    => Exit.succeed(ZChannel.unit)
+              case Some(e) => Exit.fail(e)
+            },
+            chunk => Exit.succeed(ZChannel.write(chunk) *> loop)
+          )
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
     )
 
   /**
@@ -5822,7 +5847,22 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * with None.
    */
   def repeatZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.map(Chunk.single))
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(
+            {
+              case None    => Exit.succeed(ZChannel.unit)
+              case Some(e) => Exit.fail(e)
+            },
+            a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop)
+          )
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
 
   /**
    * Creates a stream from an effect producing a value of type `A`, which is
