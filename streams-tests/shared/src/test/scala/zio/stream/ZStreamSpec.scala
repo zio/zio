@@ -5230,6 +5230,12 @@ object ZStreamSpec extends ZIOBaseSpec {
                 out <- left.zipLatestWith(right)(_ + _).runCollect
               } yield assert(out)(isSorted)
             }
+          },
+          test("ends without elements when one side ends before emitting") {
+            assertZIO(ZStream.empty.zipLatest(ZStream(1, 2)).runCollect)(isEmpty)
+          },
+          test("fails when one side fails before emitting") {
+            assertZIO(ZStream.fail("boom").zipLatest(ZStream(1, 2)).runCollect.exit)(fails(equalTo("boom")))
           }
         ),
         suite("zipWithNext")(
