@@ -108,7 +108,6 @@ class DeepAsyncBenchmark {
 
   @Benchmark
   def zioDeepAsyncOne(): Int = {
-    import zio.BenchmarkUtil._
 
     def recurse(n: Int): UIO[Int] =
       if (n > 0) recurse(n - 1).flatMap(i => ZIO.succeed(i + 1))
@@ -119,7 +118,6 @@ class DeepAsyncBenchmark {
 
   @Benchmark
   def zioDeepAsyncMany(): Int = {
-    import zio.BenchmarkUtil._
 
     def recurse(n: Int): UIO[Int] =
       if (n > 0) recurse(n - 1).flatMap(i => ZIO.async[Any, Nothing, Int](k => k(Exit.succeed(i + 1))))
@@ -130,7 +128,6 @@ class DeepAsyncBenchmark {
 
   @Benchmark
   def zioDeepAsyncInterruptOne(): Int = {
-    import zio.BenchmarkUtil._
 
     def recurse(n: Int): UIO[Int] =
       if (n > 0) recurse(n - 1).flatMap(i => ZIO.succeed(i + 1))
@@ -145,7 +142,6 @@ class DeepAsyncBenchmark {
 
   @Benchmark
   def zioDeepAsyncInterruptMany(): Int = {
-    import zio.BenchmarkUtil._
 
     def recurse(n: Int): UIO[Int] =
       if (n > 0)

@@ -6,7 +6,7 @@ run with [sbt-jmh plugin](https://github.com/ktoso/sbt-jmh).
 To execute set of benchmarks from one class type following in `sbt` terminal:
 
 ```
-benchmarks/jmh:run .*YourClassWithBenchmarks
+benchmarks/Jmh/run .*YourClassWithBenchmarks
 ```
 
 Alternatively, to minimize noise, a measurement should be performed by

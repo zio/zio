@@ -430,5 +430,5 @@ object CSV {
     s.grouped(n).toArray.map(_.toArray)
 
   def genChoppedCsv(rows: Int, cols: Int, chunkSize: Int): Array[Array[Char]] =
-    chop(chunkSize, genCsv(rows, cols))
+    chop(chunkSize, genCsv(cols, rows))
 }

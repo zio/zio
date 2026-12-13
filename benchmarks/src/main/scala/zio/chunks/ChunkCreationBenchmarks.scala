@@ -151,7 +151,7 @@ class ChunkCreationBenchmarks {
   @Benchmark
   def vectorCreate32(): Vector[Int] =
     Vector(
-      1,
+      a01,
       a02,
       a03,
       a04,
