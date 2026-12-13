@@ -166,7 +166,8 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
    */
   final def modify(in: => In)(implicit trace: Trace): UIO[Unit] =
     FiberRef.currentTags.getWith { tags =>
-      ZIO.succeed(unsafe.modify(in, tags)(Unsafe.unsafe))
+      unsafe.modify(in, tags)(Unsafe.unsafe)
+      Exit.unit
     }
 
   /**
@@ -248,7 +249,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
       def apply[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
         zio.foldCauseZIO(
           cause => update(in) *> Exit.failCause(cause),
-          a => update(in) *> ZIO.succeed(a)
+          a => update(in) *> Exit.succeed(a)
         )
     }
 
@@ -357,7 +358,8 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
    */
   final def update(in: => In)(implicit trace: Trace): UIO[Unit] =
     FiberRef.currentTags.getWith { tags =>
-      ZIO.succeed(unsafe.update(in, tags)(Unsafe.unsafe))
+      unsafe.update(in, tags)(Unsafe.unsafe)
+      Exit.unit
     }
 
   /**
@@ -366,9 +368,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
    * fiber.
    */
   final def value(implicit trace: Trace): UIO[Out] =
-    FiberRef.currentTags.getWith { tags =>
-      ZIO.succeed(unsafe.value(tags)(Unsafe.unsafe))
-    }
+    FiberRef.currentTags.getWith(tags => Exit.succeed(unsafe.value(tags)(Unsafe.unsafe)))
 
   /**
    * Returns a new metric that accepts updates of type `In2` and passes them to

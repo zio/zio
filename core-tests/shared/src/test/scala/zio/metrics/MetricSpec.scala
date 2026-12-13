@@ -605,6 +605,64 @@ object MetricSpec extends ZIOBaseSpec {
         pair3.metricKey.description.contains("description2")
       )
     },
+    suite("update, modify and value")(
+      test("die with the exception thrown by the update value") {
+        val error   = new RuntimeException("boom")
+        val counter = Metric.counter("update-throws")
+        val gauge   = Metric.gauge("modify-throws")
+        for {
+          updateExit <- counter.update(throw error).exit
+          modifyExit <- gauge.modify(throw error).exit
+          recovered  <- counter.update(throw error).as(Option.empty[Throwable]).catchAllDefect(t => ZIO.some(t))
+          counted    <- counter.value
+          gauged     <- gauge.value
+        } yield assertTrue(
+          updateExit.causeOption.flatMap(_.dieOption).contains(error),
+          modifyExit.causeOption.flatMap(_.dieOption).contains(error),
+          recovered.contains(error),
+          counted.count == 0.0,
+          gauged.value == 0.0
+        )
+      },
+      test("update each time the effect runs, not when it is built") {
+        val counter   = Metric.counter("update-runs")
+        val gauge     = Metric.gauge("modify-runs")
+        var evaluated = 0
+        val update    = counter.update { evaluated += 1; 1L }
+        val modify    = gauge.modify(2.0)
+        for {
+          before   <- counter.value
+          gauged0  <- gauge.value
+          built     = evaluated
+          _        <- update
+          _        <- update
+          _        <- modify *> modify
+          after    <- counter.value
+          gauged   <- gauge.value
+          withTags <- counter.tagged("key", "value").value
+          _        <- ZIO.tagged("key", "value")(update)
+          tagged   <- counter.tagged("key", "value").value
+        } yield assertTrue(
+          before.count == 0.0,
+          gauged0.value == 0.0,
+          built == 0,
+          after.count == 2.0,
+          gauged.value == 4.0,
+          withTags.count == 0.0,
+          tagged.count == 1.0,
+          evaluated == 3
+        )
+      },
+      test("value reads the state with the tags of the fiber") {
+        val counter = Metric.counter("value-fiber-tags")
+        for {
+          _        <- counter.update(3L)
+          _        <- ZIO.tagged("key", "value")(counter.update(5L))
+          untagged <- counter.value
+          tagged   <- ZIO.tagged("key", "value")(counter.value)
+        } yield assertTrue(untagged.count == 3.0, tagged.count == 5.0)
+      }
+    ),
     test("trackDurationWith propagates regional tags") {
       val metric = Metric.timer("timer", ChronoUnit.MILLIS)
       val aspect = metric.trackDuration
