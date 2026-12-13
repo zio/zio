@@ -387,16 +387,18 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   def fromReader(reader: => Reader, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, IOException, Char] =
-    ZStream.succeed((reader, chunkSize)).flatMap { case (reader, chunkSize) =>
+    ZStream.suspend {
+      val reader0    = reader
+      val chunkSize0 = chunkSize
       ZStream.repeatZIOChunkOption {
         for {
-          bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize))
-          bytesRead <- ZIO.attemptBlockingIO(reader.read(bufArray)).asSomeError
+          bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize0))
+          bytesRead <- ZIO.attemptBlockingIO(reader0.read(bufArray)).asSomeError
           chars <- if (bytesRead < 0)
                      Exit.failNone
                    else if (bytesRead == 0)
                      Exit.emptyChunk
-                   else if (bytesRead < chunkSize)
+                   else if (bytesRead < chunkSize0)
                      ZIO.succeed(Chunk.fromArray(bufArray).take(bytesRead))
                    else
                      ZIO.succeed(Chunk.fromArray(bufArray))
