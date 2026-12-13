@@ -3419,7 +3419,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def scan[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZStream[R, E, S] =
-    scanZIO(s)((s, a) => ZIO.succeed(f(s, a)))
+    self >>> ZPipeline.scan(s)(f)
 
   /**
    * Statefully maps over the elements of this stream to produce all
@@ -3429,7 +3429,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    scanReduceZIO[R, E, A1]((curr, next) => ZIO.succeed(f(curr, next)))
+    mapAccum[Option[A1], A1](Option.empty[A1]) {
+      case (Some(a1), a) =>
+        val a2 = f(a1, a)
+        (Some(a2), a2)
+      case (None, a) => (Some(a), a)
+    }
 
   /**
    * Statefully and effectfully maps over the elements of this stream to produce
