@@ -6,8 +6,8 @@ import sbt.Keys.{name, organization}
 import sbtdynver.DynVerPlugin.autoImport.*
 
 object MimaSettings {
-  // TODO: remove once 2.1.28 is on Maven Central. The v2.1.28 tag exists but its release failed before publishing,
-  // so MiMa can't download it; check against 2.1.27 meanwhile.
+  // v2.1.28 was tagged but never published (its release failed), so MiMa can't download it: check against 2.1.27
+  // instead. Only needed up to and including the 2.1.29 release; remove it afterwards.
   private def mimaPreviousVersion(version: String): String =
     if (version == "2.1.28") "2.1.27" else version
 
