@@ -76,12 +76,11 @@ final class TPriorityQueue[A] private (private val ref: TRef[SortedMap[A, ::[A]]
    * the queue.
    */
   def peek: USTM[A] =
-    ZSTM.Effect((journal, _, _) =>
-      ref.unsafeGet(journal).headOption match {
-        case None          => throw ZSTM.RetryException
-        case Some((_, as)) => as.head
-      }
-    )
+    ZSTM.Effect { (journal, _, _) =>
+      val map = ref.unsafeGet(journal)
+      if (map.isEmpty) throw ZSTM.RetryException
+      else map.head._2.head
+    }
 
   /**
    * Peeks at the first value in the queue without removing it, returning `None`
@@ -122,18 +121,19 @@ final class TPriorityQueue[A] private (private val ref: TRef[SortedMap[A, ::[A]]
   def take: USTM[A] =
     ZSTM.Effect { (journal, _, _) =>
       val map = ref.unsafeGet(journal)
-      map.headOption match {
-        case None => throw ZSTM.RetryException
-        case Some((a, as)) =>
-          ref.unsafeSet(
-            journal,
-            as.tail match {
-              case h :: t => map.updated(a, ::(h, t))
-              case Nil    => map - a
-            }
-          )
-          as.head
-      }
+      if (map.isEmpty) throw ZSTM.RetryException
+      else
+        map.head match {
+          case (a, as) =>
+            ref.unsafeSet(
+              journal,
+              as.tail match {
+                case h :: t => map.updated(a, ::(h, t))
+                case Nil    => map - a
+              }
+            )
+            as.head
+        }
     }
 
   /**
@@ -177,18 +177,19 @@ final class TPriorityQueue[A] private (private val ref: TRef[SortedMap[A, ::[A]]
   def takeOption: USTM[Option[A]] =
     ZSTM.Effect { (journal, _, _) =>
       val map = ref.unsafeGet(journal)
-      map.headOption match {
-        case None => None
-        case Some((a, as)) =>
-          ref.unsafeSet(
-            journal,
-            as.tail match {
-              case h :: t => map.updated(a, ::(h, t))
-              case Nil    => map - a
-            }
-          )
-          Some(as.head)
-      }
+      if (map.isEmpty) None
+      else
+        map.head match {
+          case (a, as) =>
+            ref.unsafeSet(
+              journal,
+              as.tail match {
+                case h :: t => map.updated(a, ::(h, t))
+                case Nil    => map - a
+              }
+            )
+            Some(as.head)
+        }
     }
 
   /**

@@ -31,6 +31,57 @@ object TQueueSpec extends ZIOBaseSpec {
         } yield List(one, two, three)
         assertZIO(tx.commit)(equalTo(List(1, 2, 3)))
       },
+      test("take keeps the order across offers between takes") {
+        val tx = for {
+          tq <- TQueue.unbounded[Int]
+          _  <- tq.offerAll(List(1, 2))
+          a  <- tq.take
+          _  <- tq.offer(3)
+          b  <- tq.take
+          c  <- tq.take
+          s  <- tq.size
+        } yield (List(a, b, c), s)
+        assertZIO(tx.commit)(equalTo((List(1, 2, 3), 0)))
+      },
+      test("take on an empty queue retries") {
+        val tx = for {
+          tq <- TQueue.bounded[Int](5)
+          a  <- tq.take.orElse(STM.succeed(-1))
+          _  <- tq.offer(1)
+          b  <- tq.take.orElse(STM.succeed(-1))
+          c  <- tq.take.orElse(STM.succeed(-1))
+        } yield List(a, b, c)
+        assertZIO(tx.commit)(equalTo(List(-1, 1, -1)))
+      },
+      test("take on an empty queue waits for an offer") {
+        for {
+          tq    <- TQueue.bounded[Int](5).commit
+          fiber <- tq.take.commit.fork
+          _     <- tq.offer(42).commit
+          v     <- fiber.join
+        } yield assert(v)(equalTo(42))
+      },
+      test("offer to a full sliding queue drops the oldest value") {
+        val tx = for {
+          tq  <- TQueue.sliding[Int](2)
+          r1  <- tq.offer(1)
+          r2  <- tq.offer(2)
+          r3  <- tq.offer(3)
+          a   <- tq.take
+          r4  <- tq.offer(4)
+          r5  <- tq.offer(5)
+          all <- tq.takeAll
+        } yield (List(r1, r2, r3, r4, r5), a, all)
+        assertZIO(tx.commit)(equalTo((List(true, true, true, true, true), 2, Chunk(4, 5))))
+      },
+      test("offer to a sliding queue of capacity 0 keeps it empty") {
+        val tx = for {
+          tq  <- TQueue.sliding[Int](0)
+          r   <- tq.offer(1)
+          all <- tq.takeAll
+        } yield (r, all)
+        assertZIO(tx.commit)(equalTo((true, Chunk.empty)))
+      },
       test("takeUpTo") {
         val tx = for {
           tq   <- TQueue.bounded[Int](5)
@@ -108,6 +159,18 @@ object TQueueSpec extends ZIOBaseSpec {
           size <- tq.size
         } yield (next, size)
         assertZIO(tx.commit)(equalTo((1, 5)))
+      },
+      test("peek on an empty queue retries") {
+        val tx = for {
+          tq   <- TQueue.bounded[Int](5)
+          a    <- tq.peek.orElse(STM.succeed(-1))
+          _    <- tq.offerAll(List(1, 2))
+          _    <- tq.take
+          _    <- tq.offer(3)
+          b    <- tq.peek.orElse(STM.succeed(-1))
+          size <- tq.size
+        } yield (a, b, size)
+        assertZIO(tx.commit)(equalTo((-1, 2, 2)))
       },
       test("peek all the values") {
         val tx = for {
