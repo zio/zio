@@ -5175,52 +5175,49 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   ): ZStream[Any, Throwable, A] =
     ZStream.suspend {
       val maxChunkSize0 = maxChunkSize
-      if (maxChunkSize0 == 1) fromIteratorSingle(iterator)
-      else {
-        object StreamEnd extends Throwable
+      // Like `ZIO.attempt`: a non-fatal exception thrown while making the
+      // iterator fails the stream.
+      try {
+        val it = iterator
+        if (maxChunkSize0 == 1) fromIteratorSingle(it)
+        else {
+          object StreamEnd extends Throwable
 
-        ZStream.unwrap {
-          ZIO.attempt(iterator).map { it =>
-            val builder = ChunkBuilder.make[A](maxChunkSize0)
-            ZStream.repeatZIOChunkOption {
-              ZIO.attempt {
-                builder.clear()
-                var count = 0
-                while (count < maxChunkSize0 && it.hasNext) {
-                  builder += it.next()
-                  count += 1
-                }
-                if (count > 0) {
-                  builder.result()
-                } else {
-                  throw StreamEnd
-                }
-              }.mapError {
-                case StreamEnd => None
-                case e         => Some(e)
+          val builder = ChunkBuilder.make[A](maxChunkSize0)
+          ZStream.repeatZIOChunkOption {
+            ZIO.attempt {
+              builder.clear()
+              var count = 0
+              while (count < maxChunkSize0 && it.hasNext) {
+                builder += it.next()
+                count += 1
               }
+              if (count > 0) {
+                builder.result()
+              } else {
+                throw StreamEnd
+              }
+            }.mapError {
+              case StreamEnd => None
+              case e         => Some(e)
             }
           }
         }
+      } catch {
+        case t if nonFatal(t) => ZStream.fail(t)
       }
     }
 
-  private def fromIteratorSingle[A](iterator: => Iterator[A])(implicit
-    trace: Trace
-  ): ZStream[Any, Throwable, A] = {
+  private def fromIteratorSingle[A](it: Iterator[A])(implicit trace: Trace): ZStream[Any, Throwable, A] = {
     object StreamEnd extends Throwable
 
-    ZStream.unwrap {
-      ZIO.attempt(iterator).map { it =>
-        ZStream.repeatZIOOption {
-          ZIO.attempt {
-            if (it.hasNext) it.next()
-            else throw StreamEnd
-          }.mapError {
-            case StreamEnd => None
-            case e         => Some(e)
-          }
-        }
+    ZStream.repeatZIOOption {
+      ZIO.attempt {
+        if (it.hasNext) it.next()
+        else throw StreamEnd
+      }.mapError {
+        case StreamEnd => None
+        case e         => Some(e)
       }
     }
   }
