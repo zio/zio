@@ -144,14 +144,37 @@ trait IntelliJRenderer extends TestRenderer {
   private def tc(message: String): String =
     s"##teamcity[$message]"
 
-  def escape(str: String): String =
-    str
-      .replaceAll("[|]", "||")
-      .replaceAll("[']", "|'")
-      .replaceAll("[\n]", "|n")
-      .replaceAll("[\r]", "|r")
-      .replaceAll("]", "|]")
-      .replaceAll("\\[", "|[")
+  /**
+   * Escapes `str` for a value of a TeamCity service message: `|`, `'`, `[`,
+   * `]`, line feed and carriage return are prefixed with `|`, and line feed and
+   * carriage return become `n` and `r`.
+   */
+  def escape(str: String): String = {
+    val length = str.length
+    var i      = 0
+    while (i < length && !needsEscape(str.charAt(i))) i += 1
+    if (i == length) str
+    else {
+      val builder = new java.lang.StringBuilder(length + 8)
+      i = 0
+      while (i < length) {
+        str.charAt(i) match {
+          case '|'  => builder.append("||")
+          case '\'' => builder.append("|'")
+          case '\n' => builder.append("|n")
+          case '\r' => builder.append("|r")
+          case ']'  => builder.append("|]")
+          case '['  => builder.append("|[")
+          case c    => builder.append(c)
+        }
+        i += 1
+      }
+      builder.toString
+    }
+  }
+
+  private def needsEscape(c: Char): Boolean =
+    c == '|' || c == '\'' || c == '\n' || c == '\r' || c == ']' || c == '['
 
   private def location(result: ExecutionResult) =
     result.annotations match {

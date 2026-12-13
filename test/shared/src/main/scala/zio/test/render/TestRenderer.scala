@@ -113,13 +113,14 @@ trait TestRenderer {
       case Left(TestFailure.Assertion(result, _)) =>
         val flatLabel = labels.map(_.red).mkString(" / ".red.faint)
         result.failures.map { result =>
+          val renderedResult = renderAssertionResult(result, depth)
           renderedWithSummary(
             ResultType.Test,
             label,
             Failed,
             depth,
-            renderFailure(label, depth, result, annotations).lines.toList,
-            renderFailure(flatLabel, depth, result, annotations).lines.toList // Fully-qualified label
+            renderFailure(label, depth, renderedResult, annotations).lines.toList,
+            renderFailure(flatLabel, depth, renderedResult, annotations).lines.toList // Fully-qualified label
           )
         }
 
@@ -150,8 +151,9 @@ trait TestRenderer {
   ): ExecutionResult = {
     val streamingLabel           = labels.lastOption.getOrElse("Top-level defect prevented test execution")
     val summaryLabel             = labels.mkString(" - ")
-    val streamingRenderedFailure = renderFailure(streamingLabel, depth, result.result, annotations).lines.toList
-    val summaryRenderedFailure   = renderFailure(summaryLabel, depth, result.result, annotations).lines.toList
+    val renderedResult           = renderAssertionResult(result.result, depth)
+    val streamingRenderedFailure = renderFailure(streamingLabel, depth, renderedResult, annotations).lines.toList
+    val summaryRenderedFailure   = renderFailure(summaryLabel, depth, renderedResult, annotations).lines.toList
     renderedWithSummary(
       ResultType.Test,
       streamingLabel,
@@ -178,23 +180,15 @@ trait TestRenderer {
     val streamingLabel = labels.lastOption.getOrElse("Top-level defect prevented test execution")
     val summaryLabel   = labels.mkString(" - ")
 
-    val failureDetails =
-      Seq(renderFailureLabel(streamingLabel, depth)) ++ Seq(renderCause(cause, depth))
-        .filter(_ => includeCause)
-        .flatMap(_.lines)
-
-    val summaryFailureDetails =
-      Seq(renderFailureLabel(summaryLabel, depth)) ++ Seq(renderCause(cause, depth))
-        .filter(_ => includeCause)
-        .flatMap(_.lines)
+    val causeLines = if (includeCause) renderCause(cause, depth).lines.toList else Nil
 
     renderedWithSummary(
       ResultType.Test,
       streamingLabel,
       Failed,
       depth,
-      failureDetails.toList,
-      summaryFailureDetails.toList
+      renderFailureLabel(streamingLabel, depth) :: causeLines,
+      renderFailureLabel(summaryLabel, depth) :: causeLines
     )
   }
 
@@ -285,15 +279,19 @@ trait TestRenderer {
     }
   }
 
+  /**
+   * Returns the failure label line, then `renderedResult` (the assertion result
+   * rendered by `renderAssertionResult`), then an empty line.
+   */
   private def renderFailure(
     label: String,
     offset: Int,
-    details: TestTrace[Boolean],
+    renderedResult: Message,
     annotations: TestAnnotationMap
   ): Message =
     withOffset(offset)(
       renderFailureLabel(label, offset) + renderAnnotationsFrag(List(annotations), TestAnnotationRenderer.default)
-    ) +: renderAssertionResult(details, offset) :+ Line.empty
+    ) +: renderedResult :+ Line.empty
 
   private def renderAnnotationsFrag(
     annotations: List[TestAnnotationMap],
