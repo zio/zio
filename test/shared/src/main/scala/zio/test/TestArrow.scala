@@ -167,7 +167,7 @@ object TestResult {
    */
   implicit def liftTestResultToZIO(result: TestResult)(implicit trace: Trace): ZIO[Any, Nothing, TestResult] =
     if (result.isSuccess)
-      ZIO.succeed(result)
+      zio.Exit.succeed(result)
     else
       ZIO.die(Exit(result))
 
