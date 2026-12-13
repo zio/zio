@@ -300,11 +300,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
     folder: Folder[C, E1, Z]
   ): Z = {
     import folder._
-    sealed trait CauseCase
-
-    case object BothCase                               extends CauseCase
-    case object ThenCase                               extends CauseCase
-    final case class StacklessCase(stackless: Boolean) extends CauseCase
+    import FoldContext._
 
     @tailrec
     def loop(in: List[Cause[E]], out: List[Either[CauseCase, Z]]): List[Z] =
@@ -316,11 +312,11 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
         case (interrupt @ Interrupt(fiberId, trace)) :: causes =>
           loop(causes, Right(interruptCase(context, fiberId, trace, interrupt.spans, interrupt.annotations)) :: out)
         case Both(left, right) :: causes =>
-          loop(left :: right :: causes, Left(BothCase) :: out)
+          loop(left :: right :: causes, LeftBothCase :: out)
         case Then(left, right) :: causes =>
-          loop(left :: right :: causes, Left(ThenCase) :: out)
+          loop(left :: right :: causes, LeftThenCase :: out)
         case Stackless(cause, stackless) :: causes =>
-          loop(cause :: causes, Left(StacklessCase(stackless)) :: out)
+          loop(cause :: causes, (if (stackless) LeftStacklessTrue else LeftStacklessFalse) :: out)
         case _ :: causes =>
           loop(causes, Right(empty(context)) :: out)
         case Nil =>
@@ -337,8 +333,18 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
               stacklessCase(context, cause, stackless) :: causes
           }
       }
-    if (self eq Empty) empty(context)
-    else loop(List(self), List.empty).head
+
+    self match {
+      case fail @ Fail(e, trace) =>
+        failCase(context, e, trace, fail.spans, fail.annotations)
+      case die @ Die(t, trace) =>
+        dieCase(context, t, trace, die.spans, die.annotations)
+      case interrupt @ Interrupt(fiberId, trace) =>
+        interruptCase(context, fiberId, trace, interrupt.spans, interrupt.annotations)
+      case _ =>
+        if (self eq Empty) empty(context)
+        else loop(List(self), List.empty).head
+    }
   }
 
   /**
@@ -939,6 +945,23 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
  * `Cause#foldContext`.
  */
 object Cause extends Serializable {
+
+  /**
+   * The markers that `Cause#foldContext` puts on its stack for the composite
+   * nodes, shared by all its calls.
+   */
+  private object FoldContext {
+    sealed trait CauseCase
+
+    case object BothCase                               extends CauseCase
+    case object ThenCase                               extends CauseCase
+    final case class StacklessCase(stackless: Boolean) extends CauseCase
+
+    val LeftBothCase: Left[CauseCase, Nothing]       = Left(BothCase)
+    val LeftThenCase: Left[CauseCase, Nothing]       = Left(ThenCase)
+    val LeftStacklessTrue: Left[CauseCase, Nothing]  = Left(StacklessCase(true))
+    val LeftStacklessFalse: Left[CauseCase, Nothing] = Left(StacklessCase(false))
+  }
 
   /** A `Fail` cause whose error is `()`. */
   val unit: Cause[Unit] = fail(())
