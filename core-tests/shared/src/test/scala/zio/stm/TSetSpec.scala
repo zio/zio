@@ -19,6 +19,15 @@ object TSetSpec extends ZIOBaseSpec {
       test("fromIterable") {
         val tx = TSet.fromIterable(List(1, 2, 2, 3)).flatMap[Any, Nothing, List[Int]](_.toList)
         assertZIO(tx.commit)(hasSameElements(List(1, 2, 3)))
+      },
+      test("a set made with an element given several times is empty once the element is deleted") {
+        for {
+          tset    <- TSet.make(1, 1).commit
+          before  <- tset.size.commit
+          _       <- tset.delete(1).commit
+          after   <- tset.size.commit
+          isEmpty <- tset.isEmpty.commit
+        } yield assertTrue(before == 1, after == 0, isEmpty)
       }
     ),
     suite("lookups")(
