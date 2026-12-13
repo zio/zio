@@ -48,9 +48,11 @@ class TMapOpsBenchmarks {
   def transformSTM(): Unit =
     unsafeRun(map.transformSTM((k, v) => STM.succeedNow(v).map(k -> _)).commit)
 
+  // Re-inserts the key in the same transaction: otherwise only the very first
+  // delete of the trial removes anything and the rest only measure a miss.
   @Benchmark
   def removal(): Unit =
-    unsafeRun(ZIO.foreachDiscard(calls)(_ => map.delete(idx).commit))
+    unsafeRun(ZIO.foreachDiscard(calls)(_ => (map.delete(idx) *> map.put(idx, idx)).commit))
 
   @Benchmark
   def fold(): Int =
