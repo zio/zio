@@ -1,12 +1,12 @@
 package zio
 
-import org.openjdk.jmh.annotations._
+import org.openjdk.jmh.annotations.{Scope => JScope, _}
 import zio.BenchmarkUtil._
 import zio.stream._
 
 import java.util.concurrent.TimeUnit
 
-@State(Scope.Benchmark)
+@State(JScope.Benchmark)
 @BenchmarkMode(Array(Mode.Throughput))
 @OutputTimeUnit(TimeUnit.SECONDS)
 @Warmup(iterations = 4, time = 2)
