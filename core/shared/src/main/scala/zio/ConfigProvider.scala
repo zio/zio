@@ -15,6 +15,7 @@
  */
 package zio
 
+import java.util.regex.Pattern
 import scala.annotation.tailrec
 import scala.collection.immutable.TreeSet
 import scala.util.Try
@@ -118,19 +119,7 @@ trait ConfigProvider {
    * are renamed only as described there.
    */
   final def kebabCase: ConfigProvider =
-    contramapPath { name =>
-      // Handle the sequence of transformations to convert camelCase to kebab-case
-      name
-        // Insert dash between lowercase and uppercase letters
-        .replaceAll("([a-z])([A-Z])", "$1-$2")
-        // Insert dash between letters and numbers
-        .replaceAll("([a-zA-Z])([0-9])", "$1-$2")
-        // Insert dash between numbers and uppercase letters
-        .replaceAll("([0-9])([A-Z])", "$1-$2")
-        // Handle multiple consecutive uppercase letters
-        .replaceAll("([A-Z]+)([A-Z][a-z])", "$1-$2")
-        .toLowerCase
-    }
+    contramapPath(ConfigProvider.NamingConvention.toKebabCase)
 
   /**
    * Legacy implementation of kebab case conversion that maintains backward
@@ -144,7 +133,7 @@ trait ConfigProvider {
    */
   @deprecated("Use kebabCase for improved number handling", "2.1.20")
   final def kebabCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase)
+    contramapPath(ConfigProvider.NamingConvention.toKebabCaseLegacy)
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -195,19 +184,7 @@ trait ConfigProvider {
    * are renamed only as described there.
    */
   final def snakeCase: ConfigProvider =
-    contramapPath { name =>
-      // Handle the sequence of transformations to convert camelCase to snake_case
-      name
-        // Insert underscore between lowercase and uppercase letters
-        .replaceAll("([a-z])([A-Z])", "$1_$2")
-        // Insert underscore between letters and numbers
-        .replaceAll("([a-zA-Z])([0-9])", "$1_$2")
-        // Insert underscore between numbers and uppercase letters
-        .replaceAll("([0-9])([A-Z])", "$1_$2")
-        // Handle multiple consecutive uppercase letters
-        .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
-        .toLowerCase
-    }
+    contramapPath(ConfigProvider.NamingConvention.toSnakeCase)
 
   /**
    * Legacy implementation of snake case conversion that maintains backward
@@ -221,7 +198,7 @@ trait ConfigProvider {
    */
   @deprecated("Use snakeCase for improved number handling", "2.1.0")
   final def snakeCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase)
+    contramapPath(ConfigProvider.NamingConvention.toSnakeCaseLegacy)
 
   /**
    * Returns a new config provider that will automatically unnest all
@@ -535,9 +512,7 @@ object ConfigProvider {
         primitive: Config.Primitive[A],
         escapedDelim: String,
         split: Boolean
-      ): IO[Config.Error, Chunk[A]] = {
-        val name = path.lastOption.getOrElse("<unnamed>")
-
+      ): IO[Config.Error, Chunk[A]] =
         if (!split)
           ZIO
             .fromEither(primitive.parse(text))
@@ -549,7 +524,36 @@ object ConfigProvider {
             .foreach(splitPathString(text, escapedDelim))(s => ZIO.fromEither(primitive.parse(s.trim)))
             .mapError(_.prefixed(path))
         }
-      }
+
+      /**
+       * Returns the pattern with which `splitPathString` splits a text at the
+       * regular expression `escapedDelim`, so that a provider can compile it
+       * once.
+       */
+      private[zio] def delimiterPattern(escapedDelim: String): Pattern =
+        Pattern.compile("\\s*" + escapedDelim + "\\s*")
+
+      /**
+       * The same as the six-argument `parsePrimitive`, but it splits `text`
+       * with `pattern`, the result of `delimiterPattern(escapedDelim)`, rather
+       * than compiling the pattern on each call.
+       */
+      private[zio] def parsePrimitiveWithPattern[A](
+        text: String,
+        path: Chunk[String],
+        primitive: Config.Primitive[A],
+        pattern: Pattern,
+        split: Boolean
+      ): IO[Config.Error, Chunk[A]] =
+        if (!split)
+          ZIO
+            .fromEither(primitive.parse(text))
+            .map(Chunk(_))
+            .mapError(_.prefixed(path))
+        else
+          ZIO
+            .foreach(Chunk.fromArray(pattern.split(text)))(s => ZIO.fromEither(primitive.parse(s.trim)))
+            .mapError(_.prefixed(path))
 
       /**
        * The same as the six-argument `parsePrimitive` with `split` set to
@@ -679,11 +683,13 @@ object ConfigProvider {
   def fromAppArgs(args: ZIOAppArgs, pathDelim: String = ".", seqDelim: Option[String] = None): ConfigProvider = {
     val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
     val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim.getOrElse(","))
+    val pathDelimPattern = Pattern.compile(escapedPathDelim)
+    val seqDelimPattern  = Flat.util.delimiterPattern(escapedSeqDelim)
 
     def makePathString(path: Chunk[String]): String = path.mkString(pathDelim)
 
     def unmakePathString(pathString: String): Chunk[String] =
-      Chunk.fromArray(pathString.split(escapedPathDelim))
+      Chunk.fromArray(pathDelimPattern.split(pathString))
 
     def isKeyValue(s: String): Boolean = s.startsWith("-")
 
@@ -776,7 +782,6 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
         val valueOpt   = mapWithIndexSplit.get(pathString)
 
         for {
@@ -784,7 +789,9 @@ object ConfigProvider {
                       .fromOption(valueOpt)
                       .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in arguments"))
           results <-
-            ZIO.foreach(values)(value => Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split))
+            ZIO.foreach(values)(value =>
+              Flat.util.parsePrimitiveWithPattern(value, path, primitive, seqDelimPattern, split)
+            )
         } yield results.flatten
       }
 
@@ -827,16 +834,18 @@ object ConfigProvider {
       val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim)
       val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
 
+      private[this] val seqDelimPattern  = Flat.util.delimiterPattern(escapedSeqDelim)
+      private[this] val pathDelimPattern = Pattern.compile(escapedPathDelim)
+
       def makePathString(path: Chunk[String]): String = path.mkString(pathDelim).toUpperCase
 
       def unmakePathString(pathString: String): Chunk[String] =
-        Chunk.fromArray(pathString.split(escapedPathDelim))
+        Chunk.fromArray(pathDelimPattern.split(pathString))
 
       override def load[A](path: Chunk[String], primitive: Config.Primitive[A], split: Boolean)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
 
         for {
           valueOpt <- zio.System.env(pathString).mapError(sourceUnavailable(path))
@@ -844,15 +853,16 @@ object ConfigProvider {
             ZIO
               .fromOption(valueOpt)
               .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in the environment"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitiveWithPattern(value, path, primitive, seqDelimPattern, split)
         } yield results
       }
 
       def enumerateChildren(path: Chunk[String])(implicit trace: Trace): IO[Config.Error, Set[String]] =
         zio.System.envs.map { envs =>
-          val keyPaths = Chunk.fromIterable(envs.keys).map(_.toUpperCase).map(unmakePathString)
+          val keyPaths      = Chunk.fromIterable(envs.keys).map(key => unmakePathString(key.toUpperCase))
+          val upperCasePath = path.map(_.toUpperCase)
 
-          keyPaths.filter(_.startsWith(path.map(_.toUpperCase))).map(_.drop(path.length).take(1)).flatten.toSet
+          keyPaths.filter(_.startsWith(upperCasePath)).map(_.drop(path.length).take(1)).flatten.toSet
 
         }.mapError(sourceUnavailable(path))
 
@@ -860,7 +870,7 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] =
         load(path, primitive, true)
-    }).contramapPath(_.replaceAll("-", "_"))
+    }).contramapPath(_.replace('-', '_'))
 
   /**
    * Constructs a new ConfigProvider from a key/value (flat) provider, where
@@ -976,6 +986,8 @@ object ConfigProvider {
                           case (Left(e1), Left(e2)) => ZIO.fail(e1 && e2)
                           case (Left(e1), Right(_)) => ZIO.fail(e1)
                           case (Right(_), Left(e2)) => ZIO.fail(e2)
+                          case (Right(l), Right(r)) if l.length == r.length =>
+                            ZIO.succeed(l.zipWith(r)(zippable.zip(_, _)))
                           case (Right(l), Right(r)) =>
                             val path = prefix.mkString(".")
 
@@ -1044,27 +1056,31 @@ object ConfigProvider {
    */
   def fromMap(map: Map[String, String], pathDelim: String = ".", seqDelim: String = ","): ConfigProvider =
     fromFlat(new Flat {
-      val escapedSeqDelim   = java.util.regex.Pattern.quote(seqDelim)
-      val escapedPathDelim  = java.util.regex.Pattern.quote(pathDelim)
+      val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim)
+      val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
+
+      // These must be initialized before `mapWithIndexSplit`, which uses `unmakePathString`.
+      private[this] val seqDelimPattern  = Flat.util.delimiterPattern(escapedSeqDelim)
+      private[this] val pathDelimPattern = Pattern.compile(escapedPathDelim)
+
       val mapWithIndexSplit = splitIndexInKeys(map, unmakePathString, makePathString)
 
       def makePathString(path: Chunk[String]): String = path.mkString(pathDelim)
 
       def unmakePathString(pathString: String): Chunk[String] =
-        Chunk.fromArray(pathString.split(escapedPathDelim))
+        Chunk.fromArray(pathDelimPattern.split(pathString))
 
       override def load[A](path: Chunk[String], primitive: Config.Primitive[A], split: Boolean)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
         val valueOpt   = mapWithIndexSplit.get(pathString)
 
         for {
           value <- ZIO
                      .fromOption(valueOpt)
                      .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in properties"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitiveWithPattern(value, path, primitive, seqDelimPattern, split)
         } yield results
       }
 
@@ -1099,23 +1115,25 @@ object ConfigProvider {
       val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim)
       val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
 
+      private[this] val seqDelimPattern  = Flat.util.delimiterPattern(escapedSeqDelim)
+      private[this] val pathDelimPattern = Pattern.compile(escapedPathDelim)
+
       def makePathString(path: Chunk[String]): String = path.mkString(pathDelim)
 
       def unmakePathString(pathString: String): Chunk[String] =
-        Chunk.fromArray(pathString.split(escapedPathDelim))
+        Chunk.fromArray(pathDelimPattern.split(pathString))
 
       override def load[A](path: Chunk[String], primitive: Config.Primitive[A], split: Boolean)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
 
         for {
           valueOpt <- zio.System.property(pathString).mapError(sourceUnavailable(path))
           value <- ZIO
                      .fromOption(valueOpt)
                      .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in properties"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitiveWithPattern(value, path, primitive, seqDelimPattern, split)
         } yield results
       }
 
@@ -1145,6 +1163,40 @@ object ConfigProvider {
    */
   lazy val propsProvider: ConfigProvider =
     fromProps()
+
+  /**
+   * The conversions of names used by `kebabCase`, `snakeCase` and their legacy
+   * variants, with their patterns compiled once.
+   */
+  private object NamingConvention {
+    private val lowerThenUpper  = Pattern.compile("([a-z])([A-Z])")
+    private val letterThenDigit = Pattern.compile("([a-zA-Z])([0-9])")
+    private val digitThenUpper  = Pattern.compile("([0-9])([A-Z])")
+    private val upperThenWord   = Pattern.compile("([A-Z]+)([A-Z][a-z])")
+
+    val toKebabCase: String => String =
+      name => convert(name, "$1-$2")
+
+    val toSnakeCase: String => String =
+      name => convert(name, "$1_$2")
+
+    val toKebabCaseLegacy: String => String =
+      name => lowerThenUpper.matcher(name).replaceAll("$1-$2").toLowerCase
+
+    val toSnakeCaseLegacy: String => String =
+      name => lowerThenUpper.matcher(name).replaceAll("$1_$2").toLowerCase
+
+    private def convert(name: String, replacement: String): String = {
+      // Insert the separator between lowercase and uppercase letters
+      val name1 = lowerThenUpper.matcher(name).replaceAll(replacement)
+      // Insert the separator between letters and numbers
+      val name2 = letterThenDigit.matcher(name1).replaceAll(replacement)
+      // Insert the separator between numbers and uppercase letters
+      val name3 = digitThenUpper.matcher(name2).replaceAll(replacement)
+      // Handle multiple consecutive uppercase letters
+      upperThenWord.matcher(name3).replaceAll(replacement).toLowerCase
+    }
+  }
 
   private def indicesFrom(indices: Set[String]) =
     ZIO
