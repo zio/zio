@@ -940,19 +940,31 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     trace: Trace
   ): ZStream[R1, E1, A1] = {
 
+    lazy val read: ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A1], Any] =
+      ZChannel.readWithCause(
+        elem => loop(elem.chunkIterator, 0),
+        err => ZChannel.refailCause(err),
+        done => ZChannel.succeed(done)
+      )
+
     def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A1], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          val a = chunkIterator.nextAt(index)
-          pf.andThen(_.map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1)))
-            .applyOrElse(a, (_: A) => ZIO.succeed(loop(chunkIterator, index + 1)))
+          var result: Any = ZStream.collectNotDefined
+          var next        = index
+          while ((result.asInstanceOf[AnyRef] eq ZStream.collectNotDefined) && chunkIterator.hasNextAt(next)) {
+            result = pf.applyOrElse[A, Any](chunkIterator.nextAt(next), ZStream.collectNotDefinedFn)
+            next += 1
+          }
+          if (result.asInstanceOf[AnyRef] eq ZStream.collectNotDefined) Exit.succeed(read)
+          else {
+            val index1 = next
+            result
+              .asInstanceOf[ZIO[R1, E1, A1]]
+              .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index1))
+          }
         }
-      else
-        ZChannel.readWithCause(
-          elem => loop(elem.chunkIterator, 0),
-          err => ZChannel.refailCause(err),
-          done => ZChannel.succeed(done)
-        )
+      else read
 
     new ZStream(self.channel >>> loop(Chunk.ChunkIterator.empty, 0))
   }
@@ -7352,4 +7364,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
   private val emptyStream: ZStream[Any, Nothing, Nothing]          = new ZStream(ZChannel.unit)
   private val emptyStreamFn: Any => ZStream[Any, Nothing, Nothing] = (_: Any) => emptyStream
+
+  // Default of `PartialFunction#applyOrElse` in the collect operators: tells the
+  // elements outside of the domain of a partial function apart without allocating.
+  private[stream] val collectNotDefined: AnyRef       = new AnyRef
+  private[stream] val collectNotDefinedFn: Any => Any = (_: Any) => collectNotDefined
 }
