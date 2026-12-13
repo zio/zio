@@ -1101,7 +1101,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def decodeStringWith(
     charset: => Charset
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, String] =
-    decodeCharsWith(charset) >>> ZPipeline.mapChunks((chars: Chunk[Char]) => Chunk.single(new String(chars.toArray)))
+    ZPipeline.suspend {
+      val decoding = new StringDecoding(charset.newDecoder(), DefaultCharsetBufferSize)
+      new ZPipeline(charsetCodecChannel(decoding))
+    }
 
   /**
    * Creates a pipeline that decodes a stream of bytes into a stream of
@@ -1128,102 +1131,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     bufSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, Char] =
     ZPipeline.suspend {
-      val decoder    = charsetDecoder
-      val byteBuffer = ByteBuffer.allocate(bufSize)
-      val charBuffer = CharBuffer.allocate((bufSize.toFloat * decoder.averageCharsPerByte).round)
-
-      def handleCoderResult(coderResult: CoderResult): Chunk[Char] =
-        if (coderResult.isUnderflow || coderResult.isOverflow) {
-          byteBuffer.compact()
-          charBuffer.flip()
-          val array = new Array[Char](charBuffer.remaining)
-          charBuffer.get(array)
-          charBuffer.clear()
-          Chunk.fromArray(array)
-        } else if (coderResult.isMalformed) {
-          throw new MalformedInputException(coderResult.length())
-        } else if (coderResult.isUnmappable) {
-          throw new UnmappableCharacterException(coderResult.length())
-        } else {
-          throw new RuntimeException(s"Unexpected coder result: $coderResult")
-        }
-
-      def decodeChunk(inBytes: Chunk[Byte]): Chunk[Char] = {
-        @tailrec
-        def loop(inBytes: Chunk[Byte], acc: Chunk[Char]): Chunk[Char] = {
-          val remainingBytes = {
-            val bufRemaining = byteBuffer.remaining
-            val (decodeBytes, remainingBytes) =
-              if (inBytes.length > bufRemaining)
-                inBytes.splitAt(bufRemaining)
-              else
-                (inBytes, Chunk.empty)
-            byteBuffer.put(decodeBytes.toArray)
-            byteBuffer.flip()
-            remainingBytes
-          }
-          val result = decoder.decode(byteBuffer, charBuffer, false)
-          val chars  = handleCoderResult(result)
-          val out    = acc ++ chars
-          if (remainingBytes.isEmpty && !result.isOverflow) out
-          else loop(remainingBytes, out)
-        }
-        loop(inBytes, Chunk.empty)
-      }
-
-      def endOfInput(): Chunk[Char] = {
-        @tailrec
-        def loop(acc: Chunk[Char]): Chunk[Char] = {
-          byteBuffer.flip()
-          val result       = decoder.decode(byteBuffer, charBuffer, true)
-          val decodedChars = handleCoderResult(result)
-          val out          = acc ++ decodedChars
-          if (result.isOverflow) loop(out) else out
-        }
-        loop(Chunk.empty)
-      }
-
-      def flushRemaining(): Chunk[Char] = {
-        @tailrec
-        def loop(acc: Chunk[Char]): Chunk[Char] = {
-          val result       = decoder.flush(charBuffer)
-          val decodedChars = handleCoderResult(result)
-          val out          = acc ++ decodedChars
-          if (result.isOverflow) loop(out) else out
-        }
-        loop(Chunk.empty)
-      }
-
-      def safely(bytes: => Chunk[Char]): IO[CharacterCodingException, Chunk[Char]] =
-        ZIO.suspendSucceed {
-          try {
-            Exit.succeed(bytes)
-          } catch {
-            case t: CharacterCodingException => ZIO.fail(t)
-            case t if nonFatal(t)            => ZIO.die(t)
-          }
-        }
-
-      val push: Option[Chunk[Byte]] => IO[CharacterCodingException, Chunk[Char]] = {
-        case Some(inChunk) =>
-          safely(decodeChunk(inChunk))
-        case _ =>
-          safely {
-            val decodedChars   = endOfInput()
-            val remainingBytes = flushRemaining()
-            byteBuffer.clear()
-            charBuffer.clear()
-            decodedChars ++ remainingBytes
-          }
-      }
-
-      val createPush: ZIO[Any, Nothing, Option[Chunk[Byte]] => IO[CharacterCodingException, Chunk[Char]]] =
-        ZIO.succeed {
-          decoder.reset
-          push
-        }
-
-      ZPipeline.fromPush(createPush)
+      val decoding = new CharDecoding(charsetDecoder, bufSize)
+      new ZPipeline(charsetCodecChannel(decoding))
     }
 
   /**
@@ -1326,9 +1235,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     bom: => Chunk[Byte] = Chunk.empty
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, String, Byte] = {
     val withoutBOM =
-      ZPipeline.mapChunks((s: Chunk[String]) =>
-        s.foldLeft[Chunk[Char]](Chunk.empty)((acc, str) => acc ++ Chunk.fromArray(str.toCharArray))
-      ) >>> encodeCharsWith(charset)
+      ZPipeline.suspend {
+        val encoding = new StringEncoding(charset.newEncoder(), DefaultCharsetBufferSize)
+        new ZPipeline(charsetCodecChannel(encoding))
+      }
 
     if (bom.isEmpty) withoutBOM
     else {
@@ -1345,106 +1255,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     bufferSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Char, Byte] =
     ZPipeline.suspend {
-      val encoder    = charset.newEncoder()
-      val charBuffer = CharBuffer.allocate((bufferSize.toFloat / encoder.averageBytesPerChar).round)
-      val byteBuffer = ByteBuffer.allocate(bufferSize)
-
-      def handleCoderResult(coderResult: CoderResult): Chunk[Byte] =
-        if (coderResult.isUnderflow || coderResult.isOverflow) {
-          charBuffer.compact()
-          byteBuffer.flip()
-          val array = new Array[Byte](byteBuffer.remaining())
-          byteBuffer.get(array)
-          byteBuffer.clear()
-          Chunk.fromArray(array)
-        } else if (coderResult.isMalformed) {
-          throw new MalformedInputException(coderResult.length())
-        } else if (coderResult.isUnmappable) {
-          throw new UnmappableCharacterException(coderResult.length())
-        } else {
-          throw new RuntimeException("Invalid CoderResult state")
-        }
-
-      def encodeChunk(inChars: Chunk[Char]): Chunk[Byte] = {
-        @tailrec
-        def loop(inChars: Chunk[Char], acc: Chunk[Byte]): Chunk[Byte] = {
-          val remainingChars = {
-            val bufRemaining = charBuffer.remaining()
-            val (decodeChars, remainingChars) =
-              if (inChars.length > bufRemaining) {
-                inChars.splitAt(bufRemaining)
-              } else
-                (inChars, Chunk.empty)
-            charBuffer.put(decodeChars.toArray)
-            charBuffer.flip()
-            remainingChars
-          }
-          val result = encoder.encode(charBuffer, byteBuffer, false)
-          val bytes  = handleCoderResult(result)
-          val out    = acc ++ bytes
-
-          if (remainingChars.isEmpty && !result.isOverflow) out
-          else loop(remainingChars, out)
-        }
-
-        loop(inChars, Chunk.empty)
-      }
-
-      def endOfInput(): Chunk[Byte] = {
-        @tailrec
-        def loop(acc: Chunk[Byte]): Chunk[Byte] = {
-          charBuffer.flip()
-          val result       = encoder.encode(charBuffer, byteBuffer, true)
-          val encodedBytes = handleCoderResult(result)
-          val out          = acc ++ encodedBytes
-
-          if (result.isOverflow) loop(out) else out
-        }
-        loop(Chunk.empty)
-      }
-
-      def flushRemaining(): Chunk[Byte] = {
-        @tailrec
-        def loop(acc: Chunk[Byte]): Chunk[Byte] = {
-          val result       = encoder.flush(byteBuffer)
-          val encodedBytes = handleCoderResult(result)
-          val out          = acc ++ encodedBytes
-
-          if (result.isOverflow) loop(out) else out
-        }
-        loop(Chunk.empty)
-      }
-
-      def safely(bytes: => Chunk[Byte]): IO[CharacterCodingException, Chunk[Byte]] =
-        ZIO.suspendSucceed {
-          try {
-            Exit.succeed(bytes)
-          } catch {
-            case t: CharacterCodingException => ZIO.fail(t)
-            case t if nonFatal(t)            => ZIO.die(t)
-          }
-        }
-
-      val push: Option[Chunk[Char]] => IO[CharacterCodingException, Chunk[Byte]] = {
-        case Some(inChunk: Chunk[Char]) =>
-          safely(encodeChunk(inChunk))
-        case None =>
-          safely {
-            val encodedBytes   = endOfInput()
-            val remainingBytes = flushRemaining()
-            charBuffer.clear()
-            byteBuffer.clear()
-            encodedBytes ++ remainingBytes
-          }
-      }
-
-      val createPush: ZIO[Any, Nothing, Option[Chunk[Char]] => IO[CharacterCodingException, Chunk[Byte]]] =
-        ZIO.succeed {
-          encoder.reset
-          push
-        }
-
-      ZPipeline.fromPush(createPush)
+      val encoding = new CharEncoding(charset.newEncoder(), bufferSize)
+      new ZPipeline(charsetCodecChannel(encoding))
     }
 
   /**
@@ -1775,44 +1587,47 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       case u if u >= 'A' && u <= 'F' => 10 + u - 'A'
       case _                         => -1
     }
-    def decodeChannel(
-      spare: Chunk[Char]
-    ): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
+
+    // `spare` is the digit left over from the previous chunk, or -1 if there is none
+    def decodeChannel(spare: Int): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
       def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
-        val toProcess = spare ++ in
-        if (toProcess.isEmpty) {
+        val chars  = in.toArray
+        val length = chars.length
+        val total  = if (spare >= 0) length + 1 else length
+        if (total == 0) {
           decodeChannel(spare)
         } else {
-          val l = toProcess.size
-          val (cs, newSpare) = if (l % 2 == 0) {
-            (toProcess, Chunk.empty[Char])
-          } else {
-            toProcess.splitAt(l - 1)
-          }
-          val temp: ChunkBuilder[Byte] = ChunkBuilder.make[Byte](l / 2)
-          var bad: Option[Char]        = None
-          for (i <- 0 until cs.size by 2) {
-            if (bad.isEmpty) {
-              val ch = cs(i)
-              val h  = digitValue(ch)
-              if (h < 0) {
-                bad = Some(ch)
+          val bytes = new Array[Byte](total / 2)
+          var bad   = false
+          var badCh = ' '
+          var i     = 0
+          var j     = 0
+          // `i` is the index in `chars` of the high digit; -1 stands for `spare`
+          if (spare >= 0) i = -1
+          while (!bad && i + 1 < length) {
+            val ch = if (i < 0) spare.toChar else chars(i)
+            val h  = digitValue(ch)
+            if (h < 0) {
+              bad = true
+              badCh = ch
+            } else {
+              val cl = chars(i + 1)
+              val l  = digitValue(cl)
+              if (l < 0) {
+                bad = true
+                badCh = cl
               } else {
-                val cl = cs(i + 1)
-                val l  = digitValue(cl)
-                if (l < 0) {
-                  bad = Some(cl)
-                } else {
-                  val v = (h << 4) | l
-                  val b = v.toByte
-                  temp += b
-                }
+                bytes(j) = ((h << 4) | l).toByte
+                j += 1
+                i += 2
               }
             }
           }
-          bad match {
-            case None    => ZChannel.write(temp.result()) *> decodeChannel(newSpare)
-            case Some(e) => ZChannel.fail(EncodingException(s"Not a valid hex digit: '$e'"))
+          if (bad) {
+            ZChannel.fail(EncodingException(s"Not a valid hex digit: '$badCh'"))
+          } else {
+            val newSpare = if (i < 0) spare else if (i < length) chars(i).toInt else -1
+            ZChannel.write(Chunk.fromArray(bytes)) *> decodeChannel(newSpare)
           }
         }
       }
@@ -1820,7 +1635,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.fail(EncodingException("Input stream should be infallible"))
 
       def done(u: Any): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] =
-        if (spare.isEmpty) {
+        if (spare < 0) {
           ZChannel.succeed(())
         } else {
           ZChannel.fail(EncodingException("Extra input at end after last fully encoded byte"))
@@ -1833,7 +1648,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       )
     }
 
-    ZPipeline.fromChannel(decodeChannel(Chunk.empty[Char]))
+    ZPipeline.fromChannel(decodeChannel(-1))
   }
 
   /**
@@ -1841,25 +1656,27 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * of the byte.
    */
   def hexEncode(implicit trace: Trace): ZPipeline[Any, Nothing, Byte, Char] = {
-    val DIGITS: Array[Char] = Array(
-      '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'
-    )
-    ZPipeline.fromPush[Any, Nothing, Byte, Char](
-      ZIO.succeed((inChunkOpt: Option[Chunk[Byte]]) =>
-        inChunkOpt match {
-          case None => ZIO.succeed(Chunk.empty[Char])
-          case Some(bs) =>
-            ZIO.succeed {
-              val out = ChunkBuilder.make[Char](bs.size * 2)
-              for (b <- bs) {
-                out += DIGITS((b >>> 4) & 0x0f)
-                out += DIGITS((b >>> 0) & 0x0f)
-              }
-              out.result()
-            }
-        }
+    def encode(in: Chunk[Byte]): Chunk[Char] = {
+      val bytes = in.toArray
+      val chars = new Array[Char](bytes.length * 2)
+      var i     = 0
+      while (i < bytes.length) {
+        val b = bytes(i)
+        chars(2 * i) = HexDigits((b >>> 4) & 0x0f)
+        chars(2 * i + 1) = HexDigits(b & 0x0f)
+        i += 1
+      }
+      Chunk.fromArray(chars)
+    }
+
+    lazy val loop: ZChannel[Any, ZNothing, Chunk[Byte], Any, Nothing, Chunk[Char], Any] =
+      ZChannel.readWithCause(
+        (in: Chunk[Byte]) => ZChannel.write(encode(in)) *> loop,
+        (err: Cause[ZNothing]) => ZChannel.refailCause(err),
+        (_: Any) => ZChannel.write(Chunk.empty[Char])
       )
-    )
+
+    new ZPipeline(loop)
   }
 
   /**
@@ -2719,17 +2536,17 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       bomSize = 4,
       {
         case bytes @ BOM.Utf32BE if Charset.isSupported(CharsetUtf32BE.name) =>
-          bytes -> utf32BEDecode
+          bytes -> CharsetUtf32BE
         case bytes @ BOM.Utf32LE if Charset.isSupported(CharsetUtf32LE.name) =>
-          bytes -> utf32LEDecode
+          bytes -> CharsetUtf32LE
         case bytes if bytes.take(3) == BOM.Utf8 =>
-          bytes.drop(3) -> utf8DecodeNoBom
+          bytes.drop(3) -> StandardCharsets.UTF_8
         case bytes if bytes.take(2) == BOM.Utf16BE =>
-          bytes.drop(2) -> utf16BEDecode
+          bytes.drop(2) -> StandardCharsets.UTF_16BE
         case bytes if bytes.take(2) == BOM.Utf16LE =>
-          bytes.drop(2) -> utf16LEDecode
+          bytes.drop(2) -> StandardCharsets.UTF_16LE
         case bytes =>
-          bytes -> utf8DecodeNoBom
+          bytes -> StandardCharsets.UTF_8
       }
     )
 
@@ -2742,9 +2559,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       bomSize = 3,
       {
         case BOM.Utf8 =>
-          Chunk.empty -> utf8DecodeNoBom
+          Chunk.empty -> StandardCharsets.UTF_8
         case bytes =>
-          bytes -> utf8DecodeNoBom
+          bytes -> StandardCharsets.UTF_8
       }
     )
 
@@ -2759,11 +2576,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       bomSize = 2,
       {
         case BOM.Utf16BE =>
-          Chunk.empty -> utf16BEDecode
+          Chunk.empty -> StandardCharsets.UTF_16BE
         case BOM.Utf16LE =>
-          Chunk.empty -> utf16LEDecode
+          Chunk.empty -> StandardCharsets.UTF_16LE
         case bytes =>
-          bytes -> utf16BEDecode
+          bytes -> StandardCharsets.UTF_16BE
       }
     )
 
@@ -2791,9 +2608,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       bomSize = 4,
       {
         case bytes @ BOM.Utf32LE =>
-          bytes -> utf32LEDecode
+          bytes -> CharsetUtf32LE
         case bytes =>
-          bytes -> utf32BEDecode
+          bytes -> CharsetUtf32BE
       }
     )
 
@@ -2974,10 +2791,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   private def utfDecodeDetectingBom(
     bomSize: => Int,
-    processBom: Chunk[Byte] => (
-      Chunk[Byte],
-      ZPipeline[Any, CharacterCodingException, Byte, String]
-    )
+    processBom: Chunk[Byte] => (Chunk[Byte], Charset)
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, String] =
     ZPipeline.suspend {
 
@@ -2989,11 +2803,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             val data = buffer ++ received
 
             if (data.length >= bomSize) {
-              val (bom, rest)                      = data.splitAt(bomSize)
-              val (bomRemainder, decodingPipeline) = processBom(bom)
+              val (bom, rest)             = data.splitAt(bomSize)
+              val (bomRemainder, charset) = processBom(bom)
+              val decoding                = new StringDecoding(charset.newDecoder(), DefaultCharsetBufferSize)
 
-              val decoderChannel = decodingPipeline.channel
-              (ZChannel.write(bomRemainder ++ rest) *> ZChannel.identity[ZNothing, Chunk[Byte], Any]) >>> decoderChannel
+              writeCoded(decoding.push(bomRemainder ++ rest)) *> charsetCodecChannel(decoding)
             } else {
               lookingForBom(data, bomSize)
             }
@@ -3002,17 +2816,272 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           done = _ =>
             if (buffer.isEmpty) ZChannel.unit
             else {
-              val (bomRemainder, decodingPipeline) = processBom(buffer)
-              (ZChannel
-                .write(bomRemainder) *> ZChannel.identity[ZNothing, Chunk[Byte], Any]) >>> decodingPipeline.channel
+              val (bomRemainder, charset) = processBom(buffer)
+              val decoding                = new StringDecoding(charset.newDecoder(), DefaultCharsetBufferSize)
+
+              writeCoded(decoding.push(bomRemainder)) *> writeCoded(decoding.finish())
             }
         )
 
       new ZPipeline(lookingForBom(Chunk.empty, bomSize))
     }
 
-  private def utf8DecodeNoBom(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, String] =
-    decodeStringWith(StandardCharsets.UTF_8)
+  private final val DefaultCharsetBufferSize = 4096
+
+  private val HexDigits: Array[Char] = "0123456789abcdef".toCharArray
+
+  /**
+   * A charset decoder or encoder with the buffers of one run of a pipeline. It
+   * is mutable, so each run creates its own.
+   */
+  private abstract class CharsetCodec[In, Out] {
+
+    /**
+     * Codes a chunk of input, keeping the end of a character whose start is in
+     * the chunk until the next one, and returns the output for the chunk.
+     */
+    def push(in: Chunk[In]): Chunk[Out]
+
+    /**
+     * Codes the rest of the input at the end of the stream and returns the last
+     * output.
+     */
+    def finish(): Chunk[Out]
+
+    protected final def checkResult(coderResult: CoderResult): Unit =
+      if (coderResult.isMalformed) throw new MalformedInputException(coderResult.length())
+      else if (coderResult.isUnmappable) throw new UnmappableCharacterException(coderResult.length())
+      else if (!coderResult.isUnderflow && !coderResult.isOverflow)
+        throw new RuntimeException(s"Unexpected coder result: $coderResult")
+  }
+
+  private abstract class CharsetDecoding[Out](decoder: CharsetDecoder, bufSize: Int) extends CharsetCodec[Byte, Out] {
+    private[this] val byteBuffer = ByteBuffer.allocate(bufSize)
+    private[this] val charBuffer = CharBuffer.allocate((bufSize.toFloat * decoder.averageCharsPerByte).round)
+
+    decoder.reset()
+
+    /**
+     * Adds decoded characters to the output of the current chunk.
+     */
+    protected def append(chars: Array[Char], offset: Int, length: Int): Unit
+
+    /**
+     * Returns the output of the current chunk and starts the next one.
+     */
+    protected def result(): Chunk[Out]
+
+    final def push(in: Chunk[Byte]): Chunk[Out] = {
+      val length = in.length
+      var copied = 0
+      while (copied < length) {
+        val n = math.min(byteBuffer.remaining(), length - copied)
+        in.toArray(copied, byteBuffer.array(), byteBuffer.arrayOffset() + byteBuffer.position(), n)
+        byteBuffer.position(byteBuffer.position() + n)
+        copied += n
+        decode(endOfInput = false)
+      }
+      result()
+    }
+
+    final def finish(): Chunk[Out] = {
+      decode(endOfInput = true)
+      var overflow = true
+      while (overflow) overflow = drain(decoder.flush(charBuffer))
+      result()
+    }
+
+    private def decode(endOfInput: Boolean): Unit = {
+      var overflow = true
+      while (overflow) {
+        byteBuffer.flip()
+        val coderResult = decoder.decode(byteBuffer, charBuffer, endOfInput)
+        byteBuffer.compact()
+        overflow = drain(coderResult)
+      }
+    }
+
+    // Moves the decoded characters to the output and tells whether the decoder stopped on a full buffer
+    private def drain(coderResult: CoderResult): Boolean = {
+      checkResult(coderResult)
+      charBuffer.flip()
+      if (charBuffer.hasRemaining())
+        append(charBuffer.array(), charBuffer.arrayOffset() + charBuffer.position(), charBuffer.remaining())
+      charBuffer.clear()
+      coderResult.isOverflow
+    }
+  }
+
+  private final class CharDecoding(decoder: CharsetDecoder, bufSize: Int)
+      extends CharsetDecoding[Char](decoder, bufSize) {
+    private[this] var output: Chunk[Char] = Chunk.empty
+
+    protected def append(chars: Array[Char], offset: Int, length: Int): Unit = {
+      val copy = new Array[Char](length)
+      java.lang.System.arraycopy(chars, offset, copy, 0, length)
+      output = output ++ Chunk.fromArray(copy)
+    }
+
+    protected def result(): Chunk[Char] = {
+      val chars = output
+      output = Chunk.empty
+      chars
+    }
+  }
+
+  /**
+   * Decodes each chunk into a single string, also when it is empty.
+   */
+  private final class StringDecoding(decoder: CharsetDecoder, bufSize: Int)
+      extends CharsetDecoding[String](decoder, bufSize) {
+    private[this] var string: String                   = ""
+    private[this] var builder: java.lang.StringBuilder = null
+
+    protected def append(chars: Array[Char], offset: Int, length: Int): Unit =
+      if (builder ne null) builder.append(chars, offset, length)
+      else if (string.isEmpty) string = new String(chars, offset, length)
+      else {
+        builder = new java.lang.StringBuilder(2 * (string.length + length))
+        builder.append(string).append(chars, offset, length)
+        string = ""
+      }
+
+    protected def result(): Chunk[String] = {
+      val result = if (builder ne null) builder.toString else string
+      builder = null
+      string = ""
+      Chunk.single(result)
+    }
+  }
+
+  private abstract class CharsetEncoding[In](encoder: CharsetEncoder, bufferSize: Int) extends CharsetCodec[In, Byte] {
+    private[this] val charBuffer          = CharBuffer.allocate((bufferSize.toFloat / encoder.averageBytesPerChar).round)
+    private[this] val byteBuffer          = ByteBuffer.allocate(bufferSize)
+    private[this] var output: Chunk[Byte] = Chunk.empty
+
+    encoder.reset()
+
+    /**
+     * Copies the characters of a chunk to the buffer with `reserve`,
+     * `bufferArray`, `bufferIndex` and `advance`.
+     */
+    protected def putAll(in: Chunk[In]): Unit
+
+    /**
+     * Returns how many of `wanted` characters fit in the buffer, encoding the
+     * buffered characters first if it is full.
+     */
+    protected final def reserve(wanted: Int): Int = {
+      if (!charBuffer.hasRemaining()) encode(endOfInput = false)
+      math.min(charBuffer.remaining(), wanted)
+    }
+
+    protected final def bufferArray: Array[Char] = charBuffer.array()
+
+    protected final def bufferIndex: Int = charBuffer.arrayOffset() + charBuffer.position()
+
+    protected final def advance(n: Int): Unit = { charBuffer.position(charBuffer.position() + n); () }
+
+    final def push(in: Chunk[In]): Chunk[Byte] = {
+      putAll(in)
+      if (charBuffer.position() > 0) encode(endOfInput = false)
+      result()
+    }
+
+    final def finish(): Chunk[Byte] = {
+      encode(endOfInput = true)
+      var overflow = true
+      while (overflow) overflow = drain(encoder.flush(byteBuffer))
+      result()
+    }
+
+    private def encode(endOfInput: Boolean): Unit = {
+      var overflow = true
+      while (overflow) {
+        charBuffer.flip()
+        val coderResult = encoder.encode(charBuffer, byteBuffer, endOfInput)
+        charBuffer.compact()
+        overflow = drain(coderResult)
+      }
+    }
+
+    // Moves the encoded bytes to the output and tells whether the encoder stopped on a full buffer
+    private def drain(coderResult: CoderResult): Boolean = {
+      checkResult(coderResult)
+      byteBuffer.flip()
+      if (byteBuffer.hasRemaining()) {
+        val bytes = new Array[Byte](byteBuffer.remaining())
+        byteBuffer.get(bytes)
+        output = output ++ Chunk.fromArray(bytes)
+      }
+      byteBuffer.clear()
+      coderResult.isOverflow
+    }
+
+    private def result(): Chunk[Byte] = {
+      val bytes = output
+      output = Chunk.empty
+      bytes
+    }
+  }
+
+  private final class CharEncoding(encoder: CharsetEncoder, bufferSize: Int)
+      extends CharsetEncoding[Char](encoder, bufferSize) {
+    protected def putAll(in: Chunk[Char]): Unit = {
+      val length = in.length
+      var copied = 0
+      while (copied < length) {
+        val n = reserve(length - copied)
+        in.toArray(copied, bufferArray, bufferIndex, n)
+        advance(n)
+        copied += n
+      }
+    }
+  }
+
+  private final class StringEncoding(encoder: CharsetEncoder, bufferSize: Int)
+      extends CharsetEncoding[String](encoder, bufferSize) {
+    protected def putAll(in: Chunk[String]): Unit = {
+      val strings = in.iterator
+      while (strings.hasNext) {
+        val string = strings.next()
+        val length = string.length
+        var copied = 0
+        while (copied < length) {
+          val n = reserve(length - copied)
+          string.getChars(copied, copied + n, bufferArray, bufferIndex)
+          advance(n)
+          copied += n
+        }
+      }
+    }
+  }
+
+  private def charsetCodecChannel[In, Out](codec: CharsetCodec[In, Out])(implicit
+    trace: Trace
+  ): ZChannel[Any, ZNothing, Chunk[In], Any, CharacterCodingException, Chunk[Out], Any] = {
+    lazy val loop: ZChannel[Any, ZNothing, Chunk[In], Any, CharacterCodingException, Chunk[Out], Any] =
+      ZChannel.readWithCause(
+        (in: Chunk[In]) => writeCoded(codec.push(in)) *> loop,
+        (cause: Cause[ZNothing]) => ZChannel.refailCause(cause),
+        (_: Any) => writeCoded(codec.finish())
+      )
+    loop
+  }
+
+  /**
+   * Writes the output of a codec, or fails with its `CharacterCodingException`.
+   */
+  private def writeCoded[Out](output: => Chunk[Out])(implicit
+    trace: Trace
+  ): ZChannel[Any, Any, Any, Any, CharacterCodingException, Chunk[Out], Unit] =
+    try {
+      val chunk = output
+      ZChannel.write(chunk)
+    } catch {
+      case e: CharacterCodingException => ZChannel.fail(e)
+      case t if nonFatal(t)            => ZChannel.failCause(Cause.die(t))
+    }
 
   /**
    * Partially applied form of `ZPipeline.environmentWithPipeline`, which fixes
