@@ -73,12 +73,9 @@ object ErrorMessage {
    */
   private[test] def suspend(message: => ErrorMessage): ErrorMessage = new Suspended(() => message)
 
-  private final class Suspended(private[this] var thunk: () => ErrorMessage) extends ErrorMessage {
-    lazy val forced: ErrorMessage = {
-      val message = thunk()
-      thunk = null
-      message
-    }
+  // A case class, like the other cases, so that Scala 3 still derives `Mirror.Sum` for `ErrorMessage`.
+  private final case class Suspended(thunk: () => ErrorMessage) extends ErrorMessage {
+    lazy val forced: ErrorMessage = thunk()
   }
 
   private final case class Choice(success: String, failure: String)                        extends ErrorMessage
