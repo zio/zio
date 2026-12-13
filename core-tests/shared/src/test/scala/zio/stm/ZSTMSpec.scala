@@ -845,11 +845,11 @@ object ZSTMSpec extends ZIOBaseSpec {
     suite("collectFirst")(
       test("iterates over all the elements each time the same transaction is committed") {
         for {
-          ref   <- TRef.makeCommit(0)
-          tx     = STM.collectFirst(List(1, 2, 3))(i => ref.update(_ + 1).as(if (i == 3) Some(i) else None))
-          first <- tx.commit
+          ref    <- TRef.makeCommit(0)
+          tx      = STM.collectFirst(List(1, 2, 3))(i => ref.update(_ + 1).as(if (i == 3) Some(i) else None))
+          first  <- tx.commit
           second <- tx.commit
-          calls <- ref.get.commit
+          calls  <- ref.get.commit
         } yield assertTrue(first == Some(3), second == Some(3), calls == 6)
       },
       test("iterates from the first element when the transaction is retried") {
