@@ -5038,8 +5038,19 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * Creates a stream from an arbitrary number of chunks. Each non-empty chunk
    * is emitted as one chunk, in order; empty chunks are skipped.
    */
-  def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] =
-    fromIterable(cs).flatMap(fromChunk(_))
+  def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] = {
+    def loop(iterator: Iterator[Chunk[O]]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[O], Any] = {
+      var chunk: Chunk[O] = null
+      while ((chunk eq null) && iterator.hasNext) {
+        val next = iterator.next()
+        if (next.nonEmpty) chunk = next
+      }
+      if (chunk eq null) ZChannel.unit
+      else ZChannel.write(chunk) *> loop(iterator)
+    }
+
+    new ZStream(ZChannel.suspend(loop(cs.iterator)))
+  }
 
   /**
    * Creates a stream from a subscription to a hub. The stream subscribes when
