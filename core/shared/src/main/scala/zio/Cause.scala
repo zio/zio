@@ -479,7 +479,23 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * // true
    * }}}
    */
-  final def isInterruptedOnly: Boolean = foldContext(())(Folder.IsInterruptedOnly)
+  final def isInterruptedOnly: Boolean = {
+    // The same result as `foldContext(())(Folder.IsInterruptedOnly)`: `false`
+    // as soon as a `Fail` or a `Die` is found, `true` otherwise.
+    @tailrec
+    def loop(cause: Cause[E], stack: List[Cause[E]]): Boolean =
+      cause match {
+        case _: Fail[_] | _: Die => false
+        case Then(left, right)   => loop(left, right :: stack)
+        case Both(left, right)   => loop(left, right :: stack)
+        case Stackless(cause, _) => loop(cause, stack)
+        case _ =>
+          if (stack.isEmpty) true
+          else loop(stack.head, stack.tail)
+      }
+
+    loop(self, Nil)
+  }
 
   /**
    * Determines if the `Cause` is traced.
@@ -496,26 +512,32 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * with the `Die` nodes that remain, or `None` when the cause has no `Die`.
    */
   final def keepDefects: Option[Cause[Nothing]] =
-    foldLog[Option[Cause[Nothing]]](
-      None,
-      (_, _, _, _) => None,
-      (t, trace, spans, annotations) => Some(Die(t, trace, spans, annotations)),
-      (_, _, _, _) => None
-    )(
-      {
-        case (Some(l), Some(r)) => Some(Then(l, r))
-        case (Some(l), None)    => Some(l)
-        case (None, Some(r))    => Some(r)
-        case (None, None)       => None
-      },
-      {
-        case (Some(l), Some(r)) => Some(Both(l, r))
-        case (Some(l), None)    => Some(l)
-        case (None, Some(r))    => Some(r)
-        case (None, None)       => None
-      },
-      (causeOption, stackless) => causeOption.map(Stackless(_, stackless))
-    )
+    self match {
+      // `eq`: `Cause#equals` finds every cause without leaves equal to `Empty`.
+      case c if c eq Empty           => None
+      case _: Fail[_] | _: Interrupt => None
+      case _ =>
+        foldLog[Option[Cause[Nothing]]](
+          None,
+          (_, _, _, _) => None,
+          (t, trace, spans, annotations) => Some(Die(t, trace, spans, annotations)),
+          (_, _, _, _) => None
+        )(
+          {
+            case (Some(l), Some(r)) => Some(Then(l, r))
+            case (Some(l), None)    => Some(l)
+            case (None, Some(r))    => Some(r)
+            case (None, None)       => None
+          },
+          {
+            case (Some(l), Some(r)) => Some(Both(l, r))
+            case (Some(l), None)    => Some(l)
+            case (None, Some(r))    => Some(r)
+            case (None, None)       => None
+          },
+          (causeOption, stackless) => causeOption.map(Stackless(_, stackless))
+        )
+    }
 
   /**
    * Linearizes this cause to a set of parallel causes where each parallel cause
