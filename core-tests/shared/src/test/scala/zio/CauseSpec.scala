@@ -246,6 +246,32 @@ object CauseSpec extends ZIOBaseSpec {
         }
       }
     ),
+    suite("find")(
+      test("returns the first defined node, depth-first and left to right") {
+        val cause = (Cause.fail(1) ++ Cause.die(new RuntimeException("boom"))) && Cause.fail(2)
+        val found = cause.find {
+          case Fail(n, _) => s"fail $n"
+          case Die(t, _)  => s"die ${t.getMessage}"
+        }
+        assert(found)(isSome(equalTo("fail 1")))
+      },
+      test("tests a composite node before its children") {
+        val cause = Cause.fail(1) ++ Cause.fail(2)
+        val found = cause.find {
+          case Then(_, _) => "then"
+          case Fail(n, _) => s"fail $n"
+        }
+        assert(found)(isSome(equalTo("then")))
+      },
+      test("returns None when the function is defined at no node") {
+        val cause = Cause.fail(1) && (Cause.fail(2) ++ Cause.fail(3))
+        assert(cause.find { case Die(t, _) => t })(isNone)
+      },
+      test("returns Some(null) when the function returns null") {
+        val cause = Cause.fail(1) ++ Cause.fail(2)
+        assert(cause.find { case Fail(2, _) => null.asInstanceOf[String] })(isSome(isNull))
+      }
+    ),
     suite("filter")(
       test("fail.filter(false)") {
         val f1 = Cause.fail(())

@@ -217,8 +217,8 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   final def find[Z](f: PartialFunction[Cause[E], Z]): Option[Z] = {
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Option[Z] = {
-      val out = f.lift(cause)
-      if (out.isDefined) out
+      val out = f.applyOrElse[Cause[E], Any](cause, Cause.findNotDefinedFn)
+      if (out.asInstanceOf[AnyRef] ne Cause.FindNotDefined) Some(out.asInstanceOf[Z])
       else {
         cause match {
           case Then(left, right)   => loop(left, right :: stack)
@@ -948,6 +948,13 @@ object Cause extends Serializable {
   def stackless[E](cause: Cause[E]): Cause[E] = Stackless(cause, true)
 
   private[zio] val none: Cause[Option[Nothing]] = fail(None)
+
+  /**
+   * The sentinel that `find` gets from `applyOrElse` when its partial function
+   * isn't defined at a node, so that it allocates no `Option` for such nodes.
+   */
+  private val FindNotDefined: AnyRef       = new AnyRef
+  private val findNotDefinedFn: Any => Any = _ => FindNotDefined
 
   /**
    * A fold over the nodes of a [[Cause]], with a context value of type
