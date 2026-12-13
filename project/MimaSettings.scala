@@ -6,9 +6,17 @@ import sbt.Keys.{name, organization}
 import sbtdynver.DynVerPlugin.autoImport.*
 
 object MimaSettings {
+  // TODO: remove once 2.1.28 is on Maven Central. The v2.1.28 tag exists but its release failed before publishing,
+  // so MiMa can't download it; check against 2.1.27 meanwhile.
+  private def mimaPreviousVersion(version: String): String =
+    if (version == "2.1.28") "2.1.27" else version
+
   def mimaSettings(failOnProblem: Boolean) =
     Seq(
-      mimaPreviousArtifacts ++= previousStableVersion.value.map(organization.value %% name.value % _).toSet,
+      mimaPreviousArtifacts ++= previousStableVersion.value
+        .map(mimaPreviousVersion)
+        .map(organization.value %% name.value % _)
+        .toSet,
       mimaBinaryIssueFilters ++= Seq(
         exclude[Problem]("zio.internal.*"),
         exclude[Problem]("zio.stm.ZSTM#internal*"),
