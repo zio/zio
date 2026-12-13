@@ -325,7 +325,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       ZStream
         .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
         .flatMap { channel =>
-          ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(chunkSize))).flatMap { reusableBuffer =>
+          ZStream.suspend {
+            val reusableBuffer = ByteBuffer.allocate(chunkSize)
             ZStream.repeatZIOChunkOption(
               for {
                 bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
@@ -488,7 +489,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   )(implicit
     trace: Trace
   ): ZStream[R, Throwable, A] =
-    ZStream.fromZIO(stream).flatMap(ZStream.fromJavaStream(_, chunkSize))
+    ZStream.unwrap(stream.map(ZStream.fromJavaStream(_, chunkSize)))
 
   private[stream] trait ZStreamConstructorPlatformSpecific extends ZStreamConstructorLowPriority1 {
 
