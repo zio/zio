@@ -736,13 +736,13 @@ object MetricSpec extends ZIOBaseSpec {
         val dynamic = Metric.gauge(name).taggedWith[Double](d => Set(MetricLabel("d", d.toString))).tagged("a", "1")
         for {
           _     <- mapped.update(1.0)
-          _     <- dynamic.update(2.0)
+          _     <- dynamic.update(2.5)
           value <- mapped.value
           pairs <- snapshotOf(name)
         } yield assertTrue(
           keysOf(pairs) == Set[MetricKey.Untyped](
             MetricKey.gauge(name).tagged("a", "1"),
-            MetricKey.gauge(name).tagged(MetricLabel("a", "1"), MetricLabel("d", "2.0"))
+            MetricKey.gauge(name).tagged(MetricLabel("a", "1"), MetricLabel("d", "2.5"))
           ),
           value == 1.0
         )
