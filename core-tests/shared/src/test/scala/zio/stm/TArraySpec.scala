@@ -888,9 +888,9 @@ object TArraySpec extends ZIOBaseSpec {
       },
       test("toList and toChunk keep the order of the elements and see the updates of the transaction") {
         for {
-          tArray <- TArray.fromIterable(0 until 100).commit
-          result <- (tArray.update(42, _ => -1) *> tArray.toList.zip(tArray.toChunk)).commit
-          after  <- tArray.toList.zip(tArray.toChunk).commit
+          tArray  <- TArray.fromIterable(0 until 100).commit
+          result  <- (tArray.update(42, _ => -1) *> tArray.toList.zip(tArray.toChunk)).commit
+          after   <- tArray.toList.zip(tArray.toChunk).commit
           expected = (0 until 100).map(i => if (i == 42) -1 else i)
         } yield assertTrue(
           result == ((expected.toList, Chunk.fromIterable(expected))),
