@@ -631,6 +631,57 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             .map(out => assertTrue(out == text))
         }
       ),
+      suite("Reuse and chunk kinds")(
+        test("a decoding pipeline runs again cleanly after a run that failed mid-character") {
+          val pipeline = ZPipeline.utf8Decode
+          val text     = "héllo €😀"
+          for {
+            first  <- ZStream(0xe2.toByte, 0x82.toByte).via(pipeline).runCollect.either
+            second <- ZStream.fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text)).via(pipeline).mkString
+          } yield assertTrue(first.isLeft, second == text)
+        },
+        test("an encoding pipeline runs again cleanly after a run that failed on a lone surrogate") {
+          val pipeline = ZPipeline.utf8Encode
+          val text     = "héllo €😀"
+          for {
+            first  <- ZStream("a\ud83d").via(pipeline).runCollect.either
+            second <- ZStream(text).via(pipeline).runCollect
+          } yield assertTrue(first.isLeft, second == stringToByteChunkOf(StandardCharsets.UTF_8, text))
+        },
+        test("one decoding pipeline gives each concurrent run its own state") {
+          val pipeline = ZPipeline.utf8Decode
+          val texts    = (1 to 8).map(i => s"run $i: é中😀" * 50).toList
+          ZIO
+            .foreachPar(texts) { text =>
+              ZStream.fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text)).rechunk(1).via(pipeline).mkString
+            }
+            .map(out => assertTrue(out == texts))
+        },
+        test("decoders and hexDecode read non-contiguous chunks") {
+          val text  = "aéb€c😀d" * 20
+          val bytes = stringToByteChunkOf(StandardCharsets.UTF_8, text)
+          val hex   = Chunk.fromArray("00ff10abcdef7f80".toCharArray)
+
+          def kinds[A](c: Chunk[A], filler: A): List[Chunk[A]] =
+            List(
+              c.take(5) ++ c.drop(5),                                               // concatenation
+              (Chunk.fill(3)(filler) ++ c ++ Chunk(filler)).slice(3, 3 + c.length), // slice of a concatenation
+              Chunk.fromIterable(c.toList),                                         // not array-backed
+              c.foldLeft(Chunk.empty[A])(_ :+ _)                                    // appended one by one
+            )
+
+          def split[A](c: Chunk[A]): ZStream[Any, Nothing, A] =
+            ZStream.fromChunks(c.take(7), c.drop(7))
+
+          for {
+            decoded <- ZIO.foreach(kinds(bytes, 0.toByte))(c => split(c).via(ZPipeline.utf8Decode).mkString)
+            hexed   <- ZIO.foreach(kinds(hex, '0'))(c => split(c).via(ZPipeline.hexDecode).runCollect)
+          } yield assertTrue(
+            decoded.forall(_ == text),
+            hexed.forall(_ == Chunk[Byte](0, -1, 16, -85, -51, -17, 127, -128))
+          )
+        }
+      ),
       suite("Text Encoders")(
         test("iso_8859_1Encode") {
           testEncoderWithRandomStringUsing(
