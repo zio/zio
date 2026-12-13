@@ -203,14 +203,14 @@ object ZPool {
 
     private def allocate(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
       for {
-        scope     <- Scope.make
-        exit      <- scope.extend(restore(creator)).exit
-        fiberId   <- ZIO.fiberId
-        attempted <- ZIO.succeed(Attempted(exit, scope.close(exit), fiberId))
-        _         <- attempted.forEach(a => allocated.update(_ + a))
-        _         <- items.offer(attempted)
-        _         <- track(attempted.result)
-        _         <- getAndShutdown.whenZIO(isShuttingDown.get)
+        scope    <- Scope.make
+        exit     <- scope.extend(restore(creator)).exit
+        fiberId  <- ZIO.fiberId
+        attempted = Attempted(exit, scope.close(exit), fiberId)
+        _        <- attempted.forEach(a => allocated.update(_ + a))
+        _        <- items.offer(attempted)
+        _        <- track(attempted.result)
+        _        <- getAndShutdown.whenZIO(isShuttingDown.get)
       } yield attempted
 
     /**
