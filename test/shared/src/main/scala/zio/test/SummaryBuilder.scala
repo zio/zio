@@ -18,7 +18,7 @@ package zio.test
 
 import zio.Trace
 import zio.stacktracer.TracingImplicits.disableAutoTrace
-import zio.test.ExecutionEvent.{RuntimeFailure, Test}
+import zio.test.ExecutionEvent.{RuntimeFailure, SectionEnd, SectionStart, Test, TestStarted, TopLevelFlush}
 import zio.test.render.ConsoleRenderer
 
 /**
@@ -41,8 +41,8 @@ object SummaryBuilder {
       case Test(_, Right(TestSuccess.Ignored(_)), _, _, _, _, _)   => oldSummary.add(OneIgnored)
       case Test(_, Left(_), _, _, _, _, _)                         => oldSummary.add(Summary(0, 1, 0, render(reporterEvent)))
       case RuntimeFailure(_, _, _, _)                              => oldSummary.add(Summary(0, 0, 0, render(reporterEvent)))
-      // Other events change neither the counts nor the failure details.
-      case _ => oldSummary
+      // These events change neither the counts nor the failure details.
+      case _: TestStarted | _: SectionStart | _: SectionEnd | _: TopLevelFlush => oldSummary
     }
 
   private def render(failure: ExecutionEvent)(implicit trace: Trace): String =
