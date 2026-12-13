@@ -2293,6 +2293,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    */
   def splitOnChunk[In](delimiter: => Chunk[In])(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
     ZPipeline.suspend {
+      // Evaluated at most once per run, when the first chunk arrives, instead of on every access.
+      lazy val delimiter0 = delimiter
 
       def next(
         leftover: Option[Chunk[In]],
@@ -2300,17 +2302,18 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       ): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Any] =
         ZChannel.readWithCause(
           inputChunk => {
+            val delim  = delimiter0
             var buffer = null.asInstanceOf[collection.mutable.ArrayBuffer[Chunk[In]]]
             inputChunk.foldLeft((leftover getOrElse Chunk.empty, delimiterIndex)) {
               case ((carry, delimiterCursor), a) =>
                 val concatenated = carry :+ a
-                if (delimiterCursor < delimiter.length && a == delimiter(delimiterCursor)) {
-                  if (delimiterCursor + 1 == delimiter.length) {
+                if (delimiterCursor < delim.length && a == delim(delimiterCursor)) {
+                  if (delimiterCursor + 1 == delim.length) {
                     if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[In]]()
-                    buffer += concatenated.take(concatenated.length - delimiter.length)
+                    buffer += concatenated.take(concatenated.length - delim.length)
                     (Chunk.empty, 0)
                   } else (concatenated, delimiterCursor + 1)
-                } else (concatenated, if (a == delimiter(0)) 1 else 0)
+                } else (concatenated, if (a == delim(0)) 1 else 0)
             } match {
               case (carry, delimiterCursor) =>
                 ZChannel.writeChunk(if (buffer eq null) Chunk.empty else Chunk.fromArray(buffer.toArray)) *> next(
