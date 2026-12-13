@@ -23,9 +23,10 @@ object ErrorMessage {
   def custom(string: String): ErrorMessage = Custom(string)
 
   /**
-   * A message that shows `value` formatted with `PrettyPrint`.
+   * A message that shows `value` formatted with `PrettyPrint`. The value is
+   * formatted only when the message is rendered.
    */
-  def pretty(value: Any): ErrorMessage = Value(PrettyPrint(value))
+  def pretty(value: Any): ErrorMessage = suspend(Value(PrettyPrint(value)))
 
   /**
    * A message that reads `string` whether the step succeeded or failed; the
@@ -64,6 +65,22 @@ object ErrorMessage {
    */
   val had: ErrorMessage = choice("had", "did not have")
 
+  /**
+   * A message that is built from `message` only when it is rendered, so that an
+   * assertion that passes, whose message is never shown, does not pay for it.
+   * `message` is evaluated the first time the message is rendered, and again on
+   * a later rendering only if it threw.
+   */
+  private[test] def suspend(message: => ErrorMessage): ErrorMessage = new Suspended(() => message)
+
+  private final class Suspended(private[this] var thunk: () => ErrorMessage) extends ErrorMessage {
+    lazy val forced: ErrorMessage = {
+      val message = thunk()
+      thunk = null
+      message
+    }
+  }
+
   private final case class Choice(success: String, failure: String)                        extends ErrorMessage
   private final case class Combine(lhs: ErrorMessage, rhs: ErrorMessage, spacing: Int = 1) extends ErrorMessage
   private final case class CombineMessage(lhs: ErrorMessage, rhs: ErrorMessage)            extends ErrorMessage
@@ -97,6 +114,9 @@ sealed trait ErrorMessage { self =>
 
   private[test] def render(isSuccess: Boolean): Message =
     self match {
+      case suspended: ErrorMessage.Suspended =>
+        suspended.forced.render(isSuccess)
+
       case ErrorMessage.Custom(custom) =>
         Message(custom.split("\n").toIndexedSeq.map(Fragment(_).toLine))
 
