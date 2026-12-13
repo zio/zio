@@ -592,24 +592,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     ): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] = {
       def terminate(take: Take[E1, A1]): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] =
         ZChannel.fromZIO {
-          for {
-            latch <- ref.get
-            _     <- latch.await
-            p     <- Promise.make[Nothing, Unit]
-            _     <- queue.offer((take, p))
-            _     <- ref.set(p)
-            _     <- p.await
-          } yield ()
+          ref.get.flatMap(_.await) *>
+            ZIO.fiberIdWith { fiberId =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              queue.offer((take, p)) *> ref.set(p) *> p.await
+            }
         }
 
       ZChannel.readWithCause[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any](
         in =>
           ZChannel.fromZIO {
-            for {
-              p     <- Promise.make[Nothing, Unit]
-              added <- queue.offer((Take.chunk(in), p))
-              _     <- ref.set(p).when(added)
-            } yield ()
+            ZIO.fiberIdWith { fiberId =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              queue.offer((Take.chunk(in), p)).flatMap(added => if (added) ref.set(p) else Exit.unit)
+            }
           } *> producer(queue, ref),
         err => terminate(Take.failCause(err)),
         _ => terminate(Take.end)
