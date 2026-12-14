@@ -873,21 +873,25 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emitted.
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
-    def writer(isFirst: Boolean, previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(startsStream: Boolean, previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
+          // Whether the element at `index` of this chunk is the first element of the stream. Past the end
+          // of the chunk, whether the next chunk starts the stream: only when this one was empty.
+          def isStreamStart(index: Int): Boolean = startsStream && index == 0
+
           val iterator = chunk.chunkIterator
           val builder  = ChunkBuilder.make[In]()
           var prev     = previous
           var index    = 0
           while (iterator.hasNextAt(index)) {
             val in = iterator.nextAt(index)
-            if ((isFirst && index == 0) || !f(prev, in)) builder += in
+            if (isStreamStart(index) || !f(prev, in)) builder += in
             prev = in
             index += 1
           }
 
-          ZChannel.write(builder.result()) *> writer(isFirst && index == 0, prev)
+          ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
@@ -905,17 +909,21 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
-    def writer(isFirst: Boolean, previous: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(startsStream: Boolean, previous: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
           ZChannel.unwrap {
+            // Whether the element at `index` of this chunk is the first element of the stream. Past the end
+            // of the chunk, whether the next chunk starts the stream: only when this one was empty.
+            def isStreamStart(index: Int): Boolean = startsStream && index == 0
+
             val iterator = chunk.chunkIterator
             val builder  = ChunkBuilder.make[In]()
 
             def loop(index: Int, prev: In): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] =
               if (iterator.hasNextAt(index)) {
                 val in = iterator.nextAt(index)
-                if (isFirst && index == 0) {
+                if (isStreamStart(index)) {
                   builder += in
                   loop(index + 1, in)
                 } else
@@ -923,7 +931,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                     if (!equal) builder += in
                     loop(index + 1, in)
                   }
-              } else Exit.succeed(ZChannel.write(builder.result()) *> writer(isFirst && index == 0, prev))
+              } else Exit.succeed(ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev))
 
             loop(0, previous)
           },
