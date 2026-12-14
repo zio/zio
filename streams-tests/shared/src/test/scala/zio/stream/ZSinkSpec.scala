@@ -612,6 +612,24 @@ object ZSinkSpec extends ZIOBaseSpec {
             r3 <- stream.runFoldZIO(0L)((s, a) => Exit.succeed(s + a))
           } yield assert(r1)(equalTo(4999950000L)) && assert(r2)(equalTo(4999950000L)) &&
             assert(r3)(equalTo(4999950000L))
+        },
+        test("is stack safe on a large chunk when no result is available yet") {
+          val stream = ZStream.fromChunk(Chunk.fromIterable(0 until 100000))
+          // Every element's effect has to run, and every 1,000th also yields the fiber.
+          def add(s: Long, a: Int): UIO[Long] =
+            if (a % 1000 == 0) ZIO.yieldNow.as(s + a) else ZIO.succeed(s + a)
+          for {
+            r1 <- stream.run(ZSink.foldZIO(0L)(_ < Long.MaxValue)(add))
+            r2 <- stream.run(ZSink.foldLeftZIO(0L)(add))
+            r3 <- stream.runFoldZIO(0L)(add)
+          } yield assert(r1)(equalTo(4999950000L)) && assert(r2)(equalTo(4999950000L)) &&
+            assert(r3)(equalTo(4999950000L))
+        },
+        test("is stack safe on a large chunk when exits and effects alternate") {
+          val stream = ZStream.fromChunk(Chunk.fromIterable(0 until 100000))
+          def add(s: Long, a: Int): UIO[Long] =
+            if (a % 2 == 0) Exit.succeed(s + a) else ZIO.succeed(s + a)
+          assertZIO(stream.run(ZSink.foldZIO(0L)(_ < Long.MaxValue)(add)))(equalTo(4999950000L))
         }
       ),
       suite("foldLeft")(
@@ -911,6 +929,13 @@ object ZSinkSpec extends ZIOBaseSpec {
           val leftover = ZStream
             .fromChunk(Chunk.fromIterable(0 until 100000))
             .run(ZSink.foreachWhile((n: Int) => Exit.succeed(n < 99998)).collectLeftover)
+            .map(_._2)
+          assertZIO(leftover)(equalTo(Chunk(99998, 99999)))
+        },
+        test("is stack safe on a large chunk when no result is available yet") {
+          val leftover = ZStream
+            .fromChunk(Chunk.fromIterable(0 until 100000))
+            .run(ZSink.foreachWhile((n: Int) => ZIO.succeed(n < 99998)).collectLeftover)
             .map(_._2)
           assertZIO(leftover)(equalTo(Chunk(99998, 99999)))
         }

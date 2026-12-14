@@ -2816,6 +2816,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .scanZIO(0L)((s, a) => Exit.succeed(s + a))
                 .runLast
             )(isSome(equalTo(5000050000L)))
+          },
+          test("is stack safe on a large chunk when no result is available yet") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => ZIO.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
           }
         ),
         test("mapConcat")(check(pureStreamOfInts, Gen.function(Gen.listOf(Gen.int))) { (s, f) =>
