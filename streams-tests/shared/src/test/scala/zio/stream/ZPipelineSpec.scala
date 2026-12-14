@@ -408,6 +408,14 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWith")(
+        test("emits the first element, also after an empty chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2), Chunk(3)))
+              .via(ZPipeline.changesWith[Nothing, Int]((_, _) => true))
+              .runCollect
+          )(equalTo(Chunk(1)))
+        },
         test("compares each element with its input predecessor across chunks") {
           assertZIO(
             ZStream
@@ -432,6 +440,14 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWithZIO")(
+        test("emits the first element, also after an empty chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2), Chunk(3)))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((_, _) => ZIO.succeed(true)))
+              .runCollect
+          )(equalTo(Chunk(1)))
+        },
         test("compares each element with its input predecessor across chunks") {
           assertZIO(
             ZStream
