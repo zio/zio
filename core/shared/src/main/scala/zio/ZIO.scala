@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.FiberScope
+import zio.internal.{FiberScope, NoValue}
 import zio.metrics.MetricLabel
 import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
@@ -7430,14 +7430,15 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        import scala.jdk.CollectionConverters._
-
-        val queue = new ConcurrentLinkedQueue[A](as.asJavaCollection)
+        // The queue holds no `null` and returns `null` when empty, so a `null`
+        // element goes in as `NoValue`.
+        val queue = new ConcurrentLinkedQueue[AnyRef]()
+        as.foreach(a => queue.add(if (a.asInstanceOf[AnyRef] eq null) NoValue else a.asInstanceOf[AnyRef]))
 
         lazy val worker: ZIO[R, E, Unit] =
           ZIO.suspendSucceed(queue.poll() match {
             case null => Exit.unit
-            case a    => f(a) *> worker
+            case a    => f((if (a eq NoValue) null else a).asInstanceOf[A]) *> worker
           })
 
         val workers = ZIO.replicate(parallelism)(worker)
