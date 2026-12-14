@@ -549,11 +549,11 @@ lazy val commonJunitTestSettings = Seq(
   libraryDependencies ++= Seq(
     "junit"                     % "junit"                          % "4.13.2" % Test,
     "org.scala-lang.modules"   %% "scala-xml"                      % "2.5.0"  % Test,
-    "org.apache.maven"          % "maven-embedder"                 % "3.10.0" % Test,
-    "org.apache.maven"          % "maven-compat"                   % "3.10.0" % Test,
+    "org.apache.maven"          % "maven-embedder"                 % "3.10.3" % Test,
+    "org.apache.maven"          % "maven-compat"                   % "3.10.3" % Test,
     "com.google.inject"         % "guice"                          % "6.0.0"  % Test,
     "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.2"  % Test,
-    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "1.9.27" % Test,
+    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "2.0.27" % Test,
     "org.apache.maven.resolver" % "maven-resolver-transport-http"  % "1.9.27" % Test,
     "org.codehaus.plexus"       % "plexus-component-annotations"   % "2.2.0"  % Test,
     "org.slf4j"                 % "slf4j-simple"                   % "2.0.20" % Test
@@ -669,7 +669,7 @@ lazy val benchmarks = project.module
         "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
         "qa.hedgehog"               %% "hedgehog-core" % "0.15.1",
         "com.github.japgolly.nyaya" %% "nyaya-gen"     % nyanaVersion,
-        "org.springframework"        % "spring-core"   % "7.0.10"
+        "org.springframework"        % "spring-core"   % "7.0.11"
       )
     },
     excludeDependencies ++= {
