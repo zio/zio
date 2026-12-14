@@ -440,14 +440,12 @@ object Hub {
     final def unsafeCompleteSubscribers(
       hub: internal.Hub[A],
       subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
-    ): Unit =
-      // Skips creating an iterator when no subscriber is waiting for messages.
-      if (!subscribers.isEmpty) {
-        val iterator = subscribers.iterator
-        while (iterator.hasNext) {
-          unsafeCompletePollers(hub, subscribers, iterator.next())
-        }
+    ): Unit = {
+      val iterator = subscribers.iterator
+      while (iterator.hasNext) {
+        unsafeCompletePollers(hub, subscribers, iterator.next())
       }
+    }
   }
 
   private object Strategy {
