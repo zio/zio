@@ -16,6 +16,8 @@
 
 package zio
 
+import zio.internal.NoValue
+
 import java.nio._
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicInteger
@@ -1818,17 +1820,17 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     def length: Int = chunk.length
 
     def apply(i: Int): A = {
-      var j = used - 1
-      var a = null.asInstanceOf[A]
+      var j         = used - 1
+      var a: AnyRef = NoValue
       while (j >= 0) {
         if (bufferIndices(j) == i) {
-          a = bufferValues(j).asInstanceOf[A]
+          a = bufferValues(j)
           j = -1
         } else {
           j -= 1
         }
       }
-      if (a != null) a else chunk(i)
+      if (a ne NoValue) a.asInstanceOf[A] else chunk(i)
     }
 
     override protected def update[A1 >: A](i: Int, a: A1): Chunk[A1] =
