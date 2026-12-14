@@ -2494,7 +2494,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       Array.empty
   }
 
-  final case class AnyRefArray[A <: AnyRef](array: Array[A], offset: Int, override val length: Int)
+  private[zio] final case class AnyRefArray[A <: AnyRef](array: Array[A], offset: Int, override val length: Int)
       extends Arr[A]
       with ChunkIterator[A] { self =>
     def apply(index: Int): A =
@@ -2511,7 +2511,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else AnyRefArray(array, self.offset + offset, self.length - offset min length)
   }
 
-  final case class ByteArray(array: Array[Byte], offset: Int, override val length: Int)
+  private[zio] final case class ByteArray(array: Array[Byte], offset: Int, override val length: Int)
       extends Arr[Byte]
       with ChunkIterator[Byte] { self =>
     def apply(index: Int): Byte =
@@ -2588,7 +2588,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class CharArray(array: Array[Char], offset: Int, override val length: Int)
+  private[zio] final case class CharArray(array: Array[Char], offset: Int, override val length: Int)
       extends Arr[Char]
       with ChunkIterator[Char] { self =>
     def apply(index: Int): Char =
@@ -2665,7 +2665,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class IntArray(array: Array[Int], offset: Int, override val length: Int)
+  private[zio] final case class IntArray(array: Array[Int], offset: Int, override val length: Int)
       extends Arr[Int]
       with ChunkIterator[Int] { self =>
     def apply(index: Int): Int =
@@ -2742,7 +2742,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class LongArray(array: Array[Long], offset: Int, override val length: Int)
+  private[zio] final case class LongArray(array: Array[Long], offset: Int, override val length: Int)
       extends Arr[Long]
       with ChunkIterator[Long] { self =>
     def apply(index: Int): Long =
@@ -2819,7 +2819,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class DoubleArray(array: Array[Double], offset: Int, override val length: Int)
+  private[zio] final case class DoubleArray(array: Array[Double], offset: Int, override val length: Int)
       extends Arr[Double]
       with ChunkIterator[Double] { self =>
     def apply(index: Int): Double =
@@ -2896,7 +2896,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class FloatArray(array: Array[Float], offset: Int, override val length: Int)
+  private[zio] final case class FloatArray(array: Array[Float], offset: Int, override val length: Int)
       extends Arr[Float]
       with ChunkIterator[Float] { self =>
     def apply(index: Int): Float =
@@ -2973,7 +2973,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class ShortArray(array: Array[Short], offset: Int, override val length: Int)
+  private[zio] final case class ShortArray(array: Array[Short], offset: Int, override val length: Int)
       extends Arr[Short]
       with ChunkIterator[Short] { self =>
     def apply(index: Int): Short =
@@ -3050,7 +3050,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
   }
 
-  final case class BooleanArray(array: Array[Boolean], offset: Int, length: Int)
+  private[zio] final case class BooleanArray(array: Array[Boolean], offset: Int, length: Int)
       extends Arr[Boolean]
       with ChunkIterator[Boolean] { self =>
     def apply(index: Int): Boolean =
