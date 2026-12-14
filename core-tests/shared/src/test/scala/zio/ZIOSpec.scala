@@ -1036,6 +1036,14 @@ object ZIOSpec extends ZIOBaseSpec {
           rs  <- ref.get
         } yield assert(rs)(hasSize(equalTo(as.length))) &&
           assert(rs.toSet)(equalTo(as.toSet))
+      },
+      test("runs the effect for null elements") {
+        val as = Seq[String]("a", null, "b", null, "c")
+        for {
+          ref <- Ref.make(Seq.empty[String])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(_ :+ a)).withParallelism(2)
+          rs  <- ref.get
+        } yield assert(rs.sortBy(Option(_)))(equalTo(Seq[String](null, null, "a", "b", "c")))
       }
     ),
     suite("forkAll")(
