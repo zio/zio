@@ -149,16 +149,20 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * Returns the `E` associated with the first `Fail` in this `Cause` if one
    * exists.
    */
-  def failureOption: Option[E] =
-    find { case Fail(e, _) => e }
+  def failureOption: Option[E] = {
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    if (fail eq null) None else Some(fail.asInstanceOf[Fail[E]].value)
+  }
 
   /**
    * Returns the `E` associated with the first `Fail` in this `Cause` if one
    * exists, along with its stack trace, which is `StackTrace.none` when the
    * failure was not traced.
    */
-  def failureTraceOption: Option[(E, StackTrace)] =
-    find { case Fail(e, trace) => (e, trace) }
+  def failureTraceOption: Option[(E, StackTrace)] = {
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    if (fail eq null) None else Some((fail.asInstanceOf[Fail[E]].value, fail.trace))
+  }
 
   /**
    * Retrieve the first checked error on the `Left` if available, if there are
@@ -168,10 +172,9 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   final def failureOrCause: Either[E, Cause[Nothing]] = self match {
     case Fail(error, _) => Left(error)
     case _ =>
-      failureOption match {
-        case Some(error) => Left(error)
-        case None        => Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
-      }
+      val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+      if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+      else Left(fail.asInstanceOf[Fail[E]].value)
   }
 
   /**
@@ -182,10 +185,9 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   final def failureTraceOrCause: Either[(E, StackTrace), Cause[Nothing]] = self match {
     case Fail(error, trace) => Left((error, trace))
     case _ =>
-      failureTraceOption match {
-        case Some(errorAndTrace) => Left(errorAndTrace)
-        case None                => Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
-      }
+      val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+      if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+      else Left((fail.asInstanceOf[Fail[E]].value, fail.trace))
   }
 
   /**
@@ -223,10 +225,12 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * `Stackless`) are tested before their children.
    */
   final def find[Z](f: PartialFunction[Cause[E], Z]): Option[Z] = {
+    // `applyOrElse` with a private sentinel, unlike `f.lift`, allocates nothing for the nodes at
+    // which `f` is not defined. `f` can return any value, `null` included, but not the sentinel.
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Option[Z] = {
-      val out = f.lift(cause)
-      if (out.isDefined) out
+      val out = f.applyOrElse[Cause[E], Any](cause, Cause.NotFoundFn)
+      if (out.asInstanceOf[AnyRef] ne Cause.NotFound) Some(out.asInstanceOf[Z])
       else {
         cause match {
           case Then(left, right)   => loop(left, right :: stack)
@@ -425,14 +429,16 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * Returns the id of the fiber in the first `Interrupt` of this cause, or
    * `None` when the cause has no interruption.
    */
-  final def interruptOption: Option[FiberId] =
-    find { case Interrupt(fiberId, _) => fiberId }
+  final def interruptOption: Option[FiberId] = {
+    val interrupt = Cause.firstLeaf(Cause.LeafKind.Interrupt, self, Nil)
+    if (interrupt eq null) None else Some(interrupt.asInstanceOf[Interrupt].fiberId)
+  }
 
   /**
    * Returns `true` when this cause contains at least one `Die` (a defect).
    */
   final def isDie: Boolean =
-    dieOption.isDefined
+    Cause.firstLeaf(Cause.LeafKind.Die, self, Nil) ne null
 
   /**
    * Determines if the `Cause` is empty.
@@ -461,13 +467,13 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * failure).
    */
   final def isFailure: Boolean =
-    failureOption.isDefined
+    Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil) ne null
 
   /**
    * Determines if the `Cause` contains an interruption.
    */
   final def isInterrupted: Boolean =
-    find { case Interrupt(_, _) => () }.isDefined
+    Cause.firstLeaf(Cause.LeafKind.Interrupt, self, Nil) ne null
 
   /**
    * Determines if the `Cause` contains only interruptions and not any `Die` or
@@ -522,26 +528,15 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       // `eq`: `Cause#equals` finds every cause without leaves equal to `Empty`.
       case c if c eq Empty           => None
       case _: Fail[_] | _: Interrupt => None
-      case _ =>
-        foldLog[Option[Cause[Nothing]]](
-          None,
-          (_, _, _, _) => None,
-          (t, trace, spans, annotations) => Some(Die(t, trace, spans, annotations)),
-          (_, _, _, _) => None
-        )(
-          {
-            case (Some(l), Some(r)) => Some(Then(l, r))
-            case (Some(l), None)    => Some(l)
-            case (None, Some(r))    => Some(r)
-            case (None, None)       => None
-          },
-          {
-            case (Some(l), Some(r)) => Some(Both(l, r))
-            case (Some(l), None)    => Some(l)
-            case (None, Some(r))    => Some(r)
-            case (None, None)       => None
-          },
-          (causeOption, stackless) => causeOption.map(Stackless(_, stackless))
+      case _                         =>
+        // `null` stands for a part with no defect: unlike a value of type `E`, it is never a node.
+        Option(
+          foldLog[Cause[Nothing]](
+            null,
+            (_, _, _, _) => null,
+            (t, trace, spans, annotations) => Die(t, trace, spans, annotations),
+            (_, _, _, _) => null
+          )(Cause.thenOrNull, Cause.bothOrNull, Cause.stacklessOrNull)
         )
     }
 
@@ -813,25 +808,14 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * comes back when each leaf of this cause is a removed `Die`.
    */
   final def stripSomeDefects(pf: PartialFunction[Throwable, Any]): Option[Cause[E]] =
-    foldLog[Option[Cause[E]]](
-      Some(Empty),
-      (e, trace, spans, annotations) => Some(Fail(e, trace, spans, annotations)),
-      (t, trace, spans, annotations) => if (pf.isDefinedAt(t)) None else Some(Die(t, trace, spans, annotations)),
-      (fiberId, trace, spans, annotations) => Some(Interrupt(fiberId, trace, spans, annotations))
-    )(
-      {
-        case (Some(l), Some(r)) => Some(Then(l, r))
-        case (Some(l), None)    => Some(l)
-        case (None, Some(r))    => Some(r)
-        case (None, None)       => None
-      },
-      {
-        case (Some(l), Some(r)) => Some(Both(l, r))
-        case (Some(l), None)    => Some(l)
-        case (None, Some(r))    => Some(r)
-        case (None, None)       => None
-      },
-      (causeOption, stackless) => causeOption.map(Stackless(_, stackless))
+    // `null` stands for a removed part: unlike a value of type `E`, it is never a node.
+    Option(
+      foldLog[Cause[E]](
+        Empty,
+        (e, trace, spans, annotations) => Fail(e, trace, spans, annotations),
+        (t, trace, spans, annotations) => if (pf.isDefinedAt(t)) null else Die(t, trace, spans, annotations),
+        (fiberId, trace, spans, annotations) => Interrupt(fiberId, trace, spans, annotations)
+      )(Cause.thenOrNull, Cause.bothOrNull, Cause.stacklessOrNull)
     )
 
   /**
@@ -1260,26 +1244,72 @@ object Cause extends Serializable {
    * recursively stripping out any failures with the error `None`.
    */
   def flipCauseOption[E](cause: Cause[Option[E]]): Option[Cause[E]] =
-    cause.foldLog[Option[Cause[E]]](
-      Some(Empty),
-      (failureOption, trace, spans, annotations) => failureOption.map(Fail(_, trace, spans, annotations)),
-      (t, trace, spans, annotations) => Some(Die(t, trace, spans, annotations)),
-      (fiberId, trace, spans, annotations) => Some(Interrupt(fiberId, trace, spans, annotations))
-    )(
-      {
-        case (Some(l), Some(r)) => Some(Then(l, r))
-        case (None, Some(r))    => Some(r)
-        case (Some(l), None)    => Some(l)
-        case (None, None)       => None
-      },
-      {
-        case (Some(l), Some(r)) => Some(Both(l, r))
-        case (None, Some(r))    => Some(r)
-        case (Some(l), None)    => Some(l)
-        case (None, None)       => None
-      },
-      (causeOption, stackless) => causeOption.map(Stackless(_, stackless))
+    // `null` stands for a removed part: unlike a value of type `E`, it is never a node.
+    Option(
+      cause.foldLog[Cause[E]](
+        Empty,
+        (failureOption, trace, spans, annotations) =>
+          failureOption match {
+            case Some(e) => Fail(e, trace, spans, annotations)
+            case None    => null
+          },
+        (t, trace, spans, annotations) => Die(t, trace, spans, annotations),
+        (fiberId, trace, spans, annotations) => Interrupt(fiberId, trace, spans, annotations)
+      )(thenOrNull, bothOrNull, stacklessOrNull)
     )
+
+  /**
+   * `Then` of two kept parts, where `null` stands for a removed part. Used by
+   * the folds that drop some leaves.
+   */
+  private def thenOrNull[E](left: Cause[E], right: Cause[E]): Cause[E] =
+    if (left eq null) right else if (right eq null) left else Then(left, right)
+
+  /**
+   * `Both` of two kept parts, where `null` stands for a removed part.
+   */
+  private def bothOrNull[E](left: Cause[E], right: Cause[E]): Cause[E] =
+    if (left eq null) right else if (right eq null) left else Both(left, right)
+
+  /**
+   * `Stackless` of a kept part, or `null` when the part was removed.
+   */
+  private def stacklessOrNull[E](cause: Cause[E], stackless: Boolean): Cause[E] =
+    if (cause eq null) null else Stackless(cause, stackless)
+
+  /**
+   * Returns the first `Fail`, `Die` or `Interrupt` leaf of `kind` in `cause`
+   * and then in `stack`, in the order `Cause#find` visits them, or `null` if
+   * there is none. `null` is safe here because it is never a node of a cause.
+   */
+  @tailrec
+  private def firstLeaf[E](kind: Int, cause: Cause[E], stack: List[Cause[E]]): Cause[E] =
+    cause match {
+      case _: Fail[?] if kind == LeafKind.Fail        => cause
+      case _: Die if kind == LeafKind.Die             => cause
+      case _: Interrupt if kind == LeafKind.Interrupt => cause
+      case Then(left, right)                          => firstLeaf(kind, left, right :: stack)
+      case Both(left, right)                          => firstLeaf(kind, left, right :: stack)
+      case Stackless(cause, _)                        => firstLeaf(kind, cause, stack)
+      case _                                          => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
+    }
+
+  /**
+   * The kinds of leaf `firstLeaf` looks for.
+   */
+  private object LeafKind {
+    final val Fail      = 0
+    final val Die       = 1
+    final val Interrupt = 2
+  }
+
+  /**
+   * The result of `Cause#find` for a node at which its partial function is not
+   * defined: no function outside `Cause` can return this object.
+   */
+  private val NotFound: AnyRef = new AnyRef
+
+  private val NotFoundFn: Any => Any = _ => NotFound
 
   /**
    * A Cause that contains one or more sub-causes

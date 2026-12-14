@@ -398,6 +398,66 @@ object CauseSpec extends ZIOBaseSpec {
           Empty.keepDefects.isEmpty
         )
       },
+      test("the first-leaf accessors match a left-to-right search of the leaves") {
+        def first[A](c: Cause[String])(pf: PartialFunction[Cause[Any], A]): Option[A] =
+          referenceLeaves(c).collectFirst(pf)
+        assertTrue(
+          tableCauses.forall(c => c.failureOption == first(c) { case Fail(e, _) => e }),
+          tableCauses.forall(c => c.failureTraceOption == first(c) { case Fail(e, t) => (e, t) }),
+          tableCauses.forall(c => c.dieOption == first(c) { case Die(t, _) => t }),
+          tableCauses.forall(c => c.interruptOption == first(c) { case Interrupt(id, _) => id }),
+          tableCauses.forall(c => c.isFailure == first(c) { case Fail(_, _) => () }.isDefined),
+          tableCauses.forall(c => c.isDie == first(c) { case Die(_, _) => () }.isDefined),
+          tableCauses.forall(c => c.isInterrupted == first(c) { case Interrupt(_, _) => () }.isDefined),
+          Then(tracedFail, fail1).failureOption == Some("e2"),
+          Both(interrupt, tracedInterrupt).interruptOption == Some(FiberId.None)
+        )
+      },
+      test("find returns the first match, including a null one, and tests composite nodes first") {
+        assertTrue(
+          tableCauses.forall { c =>
+            c.find { case Die(t, _) => t.getMessage } == referenceLeaves(c).collectFirst { case Die(t, _) =>
+              t.getMessage
+            }
+          },
+          fail1.find { case Fail(_, _) => null: String } == Some(null),
+          Then(die, fail1).find { case Fail(e, _) => e } == Some("e1"),
+          Then(die, fail1).find { case Then(_, _) => "then" } == Some("then"),
+          Stackless(fail1, true).find { case Stackless(_, b) => b } == Some(true),
+          Empty.find { case _ => 1 } == Some(1),
+          Then(die, interrupt).find { case Fail(e, _) => e }.isEmpty
+        )
+      },
+      test("stripSomeDefects matches the fold that removes the matching Die nodes") {
+        val pf: PartialFunction[Throwable, Any] = { case _: RuntimeException => () }
+        def reference(c: Cause[String]) =
+          referenceDrop(c) {
+            case Die(_, _) => None
+            case leaf      => Some(leaf)
+          }
+        assertTrue(
+          tableCauses.forall(c => c.stripSomeDefects(pf).map(shape) == reference(c).map(shape)),
+          tableCauses.forall(c => c.stripSomeDefects { case _: Error => () }.map(shape) == Some(shape(c))),
+          Empty.stripSomeDefects(pf).map(shape) == Some("Empty"),
+          Both(die, tracedDie).stripSomeDefects(pf).isEmpty
+        )
+      },
+      test("flipCauseOption matches the fold that removes the None failures") {
+        val optionCauses: List[Cause[Option[String]]] =
+          tableCauses.map(_.map(e => if (e == "e1") None else Some(e)))
+        def reference(c: Cause[Option[String]]) =
+          referenceDrop(c) {
+            case f @ Fail(Some(e), t) => Some(Fail(e, t, f.spans, f.annotations))
+            case Fail(None, _)        => None
+            case leaf                 => Some(leaf)
+          }
+        assertTrue(
+          optionCauses.forall(c => Cause.flipCauseOption(c).map(shape) == reference(c).map(shape)),
+          Cause.flipCauseOption(Cause.fail(None)).isEmpty,
+          Cause.flipCauseOption(Cause.fail(Some("e"))).map(shape) == Some(shape(Cause.fail("e"))),
+          Cause.flipCauseOption(Cause.empty).map(shape) == Some("Empty")
+        )
+      },
       test("foldContext and foldLog pass every node to the folder") {
         val logged = (c: Cause[String]) =>
           c.foldLog[String](
@@ -519,6 +579,38 @@ object CauseSpec extends ZIOBaseSpec {
         }
       case Stackless(cause, b) => referenceKeepDefects(cause).map(Stackless(_, b))
       case _                   => None // Empty, Fail and Interrupt
+    }
+
+  /** The `Fail`, `Die` and `Interrupt` leaves of `c`, from left to right. */
+  private def referenceLeaves(c: Cause[Any]): List[Cause[Any]] =
+    c match {
+      case Then(l, r)                                        => referenceLeaves(l) ++ referenceLeaves(r)
+      case Both(l, r)                                        => referenceLeaves(l) ++ referenceLeaves(r)
+      case Stackless(cause, _)                               => referenceLeaves(cause)
+      case leaf @ (Fail(_, _) | Die(_, _) | Interrupt(_, _)) => List(leaf)
+      case _                                                 => Nil
+    }
+
+  /**
+   * Rebuilds `c` with `leaf` applied to each `Fail`, `Die` and `Interrupt`
+   * leaf, dropping the parts for which it returns `None`, as a plain recursive
+   * function. `Empty` is kept.
+   */
+  private def referenceDrop(c: Cause[Any])(leaf: Cause[Any] => Option[Cause[Any]]): Option[Cause[Any]] =
+    c match {
+      case Then(l, r) =>
+        (referenceDrop(l)(leaf), referenceDrop(r)(leaf)) match {
+          case (Some(l), Some(r)) => Some(Then(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Both(l, r) =>
+        (referenceDrop(l)(leaf), referenceDrop(r)(leaf)) match {
+          case (Some(l), Some(r)) => Some(Both(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Stackless(cause, b)                            => referenceDrop(cause)(leaf).map(Stackless(_, b))
+      case l @ (Fail(_, _) | Die(_, _) | Interrupt(_, _)) => leaf(l)
+      case _                                              => Some(Cause.empty)
     }
 
   private def sameEither[A](actual: Either[A, Cause[Nothing]], expected: Either[A, Cause[Any]]): Boolean =
