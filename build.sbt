@@ -549,8 +549,8 @@ lazy val commonJunitTestSettings = Seq(
   libraryDependencies ++= Seq(
     "junit"                     % "junit"                          % "4.13.2" % Test,
     "org.scala-lang.modules"   %% "scala-xml"                      % "2.5.0"  % Test,
-    "org.apache.maven"          % "maven-embedder"                 % "3.10.0" % Test,
-    "org.apache.maven"          % "maven-compat"                   % "3.10.0" % Test,
+    "org.apache.maven"          % "maven-embedder"                 % "3.10.3" % Test,
+    "org.apache.maven"          % "maven-compat"                   % "3.10.3" % Test,
     "com.google.inject"         % "guice"                          % "6.0.0"  % Test,
     "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.1"  % Test,
     "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "1.9.27" % Test,
