@@ -5251,6 +5251,29 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("should play well with empty streams") {
             assertZIO(ZStream.empty.zipWithNext.runCollect)(isEmpty)
           },
+          test("pairs null elements like any other element") {
+            assertZIO(ZStream[String](null, "a", null).zipWithNext.runCollect)(
+              equalTo(Chunk[(String, Option[String])]((null, Some("a")), ("a", Some(null)), (null, None)))
+            )
+          },
+          test("writes one chunk per input chunk, empty ones included, then the last element") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk[String](null), Chunk.empty, Chunk("a", null)))
+            assertZIO(stream.zipWithNext.chunks.runCollect)(
+              equalTo(
+                Chunk(
+                  Chunk.empty,
+                  Chunk.empty,
+                  Chunk[(String, Option[String])]((null, Some("a")), ("a", Some(null))),
+                  Chunk[(String, Option[String])]((null, None))
+                )
+              )
+            )
+          },
+          test("does not emit the last element when the stream fails") {
+            assertZIO(
+              (ZStream(1, 2) ++ ZStream.fail("boom")).zipWithNext.catchAllCause(_ => ZStream.empty).runCollect
+            )(equalTo(Chunk(1 -> Some(2))))
+          },
           test("should output same values as zipping with tail plus last element") {
             check(tinyListOf(Gen.chunkOf(Gen.int))) { chunks =>
               val stream = ZStream.fromChunks(chunks: _*)
@@ -5292,6 +5315,37 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(result)(
               equalTo(Chunk((None, 1, Some(2)), (Some(1), 2, Some(3)), (Some(2), 3, None)))
             )
+          },
+          test("pairs null elements like any other element") {
+            assertZIO(ZStream[String](null, "a", null).zipWithPreviousAndNext.runCollect)(
+              equalTo(
+                Chunk[(Option[String], String, Option[String])](
+                  (None, null, Some("a")),
+                  (Some(null), "a", Some(null)),
+                  (Some("a"), null, None)
+                )
+              )
+            )
+          },
+          test("writes one chunk per input chunk, empty ones included, then the last element") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3)))
+            assertZIO(stream.zipWithPreviousAndNext.chunks.runCollect)(
+              equalTo(
+                Chunk(
+                  Chunk((None, 1, Some(2))),
+                  Chunk.empty,
+                  Chunk((Some(1), 2, Some(3))),
+                  Chunk((Some(2), 3, None))
+                )
+              )
+            )
+          },
+          test("does not emit the last element when the stream fails") {
+            assertZIO(
+              (ZStream(1, 2) ++ ZStream.fail("boom")).zipWithPreviousAndNext
+                .catchAllCause(_ => ZStream.empty)
+                .runCollect
+            )(equalTo(Chunk((None, 1, Some(2)))))
           },
           test("should output same values as zipping with both previous and next element") {
             check(tinyListOf(Gen.chunkOf(Gen.int))) { chunks =>
