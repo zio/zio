@@ -3429,11 +3429,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    mapAccum[Option[A1], A1](Option.empty[A1]) {
-      case (Some(a1), a) =>
-        val a2 = f(a1, a)
-        (Some(a2), a2)
-      case (None, a) => (Some(a), a)
+    mapAccum[Any, A1](ZStream.NoElement) { (s, a) =>
+      val a1 = if (s.asInstanceOf[AnyRef] eq ZStream.NoElement) a else f(s.asInstanceOf[A1], a)
+      (a1, a1)
     }
 
   /**
@@ -4710,6 +4708,12 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * [[ZStream]].
    */
   final val DefaultChunkSize = 4096
+
+  /**
+   * The state of `scanReduce` before the first element: no element of a stream
+   * can be this object, unlike `null`.
+   */
+  private val NoElement: AnyRef = new AnyRef
 
   /**
    * Submerges the error case of an `Either` into the `ZStream`: emits the
