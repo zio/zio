@@ -294,9 +294,6 @@ object Hub {
     strategy: Strategy[A]
   ): Dequeue[A] =
     new Dequeue.Internal[A] { self =>
-      // The entry of this subscription in `subscribers`, built once rather than on each `take` that waits.
-      private[this] val subscriber = (subscription, pollers)
-
       def awaitShutdown(implicit trace: Trace): UIO[Unit] =
         shutdownHook.await
       val capacity: Int =
@@ -314,7 +311,7 @@ object Hub {
             .whenZIODiscard(shutdownHook.succeedUnit) {
               ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId)) *>
                 Exit.succeed {
-                  subscribers.remove(subscriber)
+                  subscribers.remove(subscription -> pollers)
                   subscription.unsubscribe()
                   strategy.unsafeOnHubEmptySpace(hub, subscribers)
                 }
@@ -336,8 +333,8 @@ object Hub {
                 val promise = Promise.unsafe.make[Nothing, A](fiberId)(Unsafe)
                 ZIO.suspendSucceed {
                   pollers.offer(promise)
-                  subscribers.add(subscriber)
-                  strategy.unsafeCompletePollers(hub, subscribers, subscriber)
+                  subscribers.add(subscription -> pollers)
+                  strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
                   if (shutdownFlag.get) ZIO.interrupt else promise.await
                 }.onInterrupt(ZIO.succeed(unsafeRemove(pollers, promise)))
               case a =>
@@ -407,20 +404,19 @@ object Hub {
     final def unsafeCompletePollers(
       hub: internal.Hub[A],
       subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
-      subscriber: (internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Promise[Nothing, A]]
     ): Unit = {
-      val subscription = subscriber._1
-      val pollers      = subscriber._2
-      var keepPolling  = true
-      val nullPoller   = null.asInstanceOf[Promise[Nothing, A]]
-      val empty        = null.asInstanceOf[A]
+      var keepPolling = true
+      val nullPoller  = null.asInstanceOf[Promise[Nothing, A]]
+      val empty       = null.asInstanceOf[A]
 
       while (keepPolling && !subscription.isEmpty()) {
         val poller = pollers.poll(nullPoller)
         if (poller eq nullPoller) {
-          subscribers.remove(subscriber)
+          subscribers.remove(subscription -> pollers)
           if (pollers.isEmpty()) keepPolling = false
-          else subscribers.add(subscriber)
+          else subscribers.add(subscription -> pollers)
         } else {
           subscription.poll(empty) match {
             case null =>
@@ -443,7 +439,8 @@ object Hub {
     ): Unit = {
       val iterator = subscribers.iterator
       while (iterator.hasNext) {
-        unsafeCompletePollers(hub, subscribers, iterator.next())
+        val (subscription, pollers) = iterator.next()
+        unsafeCompletePollers(hub, subscribers, subscription, pollers)
       }
     }
   }
