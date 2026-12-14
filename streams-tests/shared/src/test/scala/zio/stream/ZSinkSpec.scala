@@ -355,10 +355,24 @@ object ZSinkSpec extends ZIOBaseSpec {
             }(equalTo(Chunk(Left("Aie"))))
           )
         ),
-        test("last")(
-          check(Gen.listOf(Gen.small(Gen.chunkOfN(_)(Gen.int)))) { chunks =>
-            val lastOpt = ZStream.fromChunks(chunks: _*).run(ZSink.last)
-            assertZIO(lastOpt)(equalTo(chunks.flatMap(_.toSeq).lastOption))
+        suite("last")(
+          test("last")(
+            check(Gen.listOf(Gen.small(Gen.chunkOfN(_)(Gen.int)))) { chunks =>
+              val lastOpt = ZStream.fromChunks(chunks: _*).run(ZSink.last)
+              assertZIO(lastOpt)(equalTo(chunks.flatMap(_.toSeq).lastOption))
+            }
+          ),
+          test("returns a null last element in a Some") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk("a", null), Chunk.empty[String]))
+            assertZIO(stream.run(ZSink.last))(isSome(isNull))
+          },
+          test("keeps the last element of the last non-empty chunk") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3), Chunk.empty))
+            assertZIO(stream.run(ZSink.last))(isSome(equalTo(3)))
+          },
+          test("returns None when every chunk is empty") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk.empty[Int], Chunk.empty[Int]))
+            assertZIO(stream.run(ZSink.last))(isNone)
           }
         ),
         suite("unwrapScoped")(

@@ -17,6 +17,7 @@
 package zio.stream
 
 import zio._
+import zio.internal.NoValue
 import zio.metrics.MetricLabel
 import zio.stream.internal.CharacterSet._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
@@ -1652,7 +1653,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
    * Creates a sink containing the last value, or `None` on empty input.
    */
   def last[In](implicit trace: Trace): ZSink[Any, Nothing, In, Nothing, Option[In]] =
-    foldLeftChunks[In, Option[In]](None)((s, in) => in.lastOption.orElse(s))
+    foldLeftChunks[In, Any](NoValue)((s, in) => if (in.isEmpty) s else in.last)
+      .map(s => if (s.asInstanceOf[AnyRef] eq NoValue) None else Some(s.asInstanceOf[In]))
 
   /**
    * Creates a sink that does not consume any input but provides the given chunk
