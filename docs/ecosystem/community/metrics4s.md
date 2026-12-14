@@ -13,7 +13,7 @@ Key features of metrics4s:
 - **Compile-Time Checks** — Prometheus naming rules are checked by the compiler, the unit is part of the type, and labels come from enums or named tuples.
 - **Every Series From the First Scrape** — Labelled metrics are created at zero for every known label value, so dashboards and alerts see them before the first event.
 - **ZIO Runtime Metrics** — `ZioRuntimeMetrics.scoped` exports executor metrics and fiber counts, collected through a `Supervisor`.
-- **Dashboards From Definitions** — `metrics4s-grafana` builds Grafana dashboards and documentation tables from the same definitions.
+- **Dashboards From Definitions** — `metrics4s-grafana` builds Grafana dashboards, Prometheus alert rules and documentation tables from the same definitions.
 - **Testkit** — `metrics4s-testkit` gives each test its own registry, typed reads of the recorded values and a check that every metric is on a dashboard.
 
 ## Installation
@@ -22,8 +22,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "metrics4s-zio"        % "1.1.0",
-  "now.sendline" %% "metrics4s-prometheus" % "1.1.0"
+  "now.sendline" %% "metrics4s-zio"        % "2.0.0",
+  "now.sendline" %% "metrics4s-prometheus" % "2.0.0"
 )
 ```
 
