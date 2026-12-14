@@ -1,6 +1,7 @@
 package zio.stream.internal
 
 import zio._
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel
 
@@ -225,7 +226,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               activeSubexecutor = Subexecutor.PullFromUpstream(
                 exec,
                 k.asInstanceOf[Any => Channel[Env]],
-                lastDone = null,
+                lastDone = NoValue,
                 combineSubK.asInstanceOf[(Any, Any) => Any],
                 combineSubKAndInner.asInstanceOf[(Any, Any) => Any]
               )
@@ -544,7 +545,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       onDone = { (exit: Exit[Any, Any]) =>
         val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
-          exit.mapExit(self.combineWithChildResult(self.lastDone, _)),
+          // With no child, the combination has always received `null`.
+          exit.mapExit(
+            self.combineWithChildResult(if (self.lastDone.asInstanceOf[AnyRef] eq NoValue) null else self.lastDone, _)
+          ),
           _ => lastClose,
           self.upstreamExecutor.close
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
@@ -566,7 +570,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       val modifiedParent =
         parentSubexecutor.copy(
           lastDone =
-            if (parentSubexecutor.lastDone != null)
+            if (parentSubexecutor.lastDone.asInstanceOf[AnyRef] ne NoValue)
               parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
             else doneValue
         )
