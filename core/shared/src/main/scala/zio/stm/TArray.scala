@@ -17,6 +17,7 @@
 package zio.stm
 
 import zio.{Chunk, Unsafe}
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 /**
@@ -324,21 +325,18 @@ final class TArray[A] private[stm] (private[stm] val array: Array[TRef[A]]) exte
    */
   def reduceOption(op: (A, A) => A): USTM[Option[A]] =
     ZSTM.Effect { (journal, _, _) =>
-      var i   = 0
-      var res = null.asInstanceOf[A]
+      var i        = 0
+      var res: Any = NoValue
 
       while (i < array.length) {
         val a = array(i).unsafeGet(journal)
 
-        res = res match {
-          case null => a
-          case v    => op(v, a)
-        }
+        res = if (res.asInstanceOf[AnyRef] eq NoValue) a else op(res.asInstanceOf[A], a)
 
         i += 1
       }
 
-      Option(res)
+      if (res.asInstanceOf[AnyRef] eq NoValue) None else Some(res.asInstanceOf[A])
     }
 
   /**
