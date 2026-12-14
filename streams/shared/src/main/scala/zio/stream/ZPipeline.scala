@@ -920,18 +920,40 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             val iterator = chunk.chunkIterator
             val builder  = ChunkBuilder.make[In]()
 
-            def loop(index: Int, prev: In): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] =
-              if (iterator.hasNextAt(index)) {
-                val in = iterator.nextAt(index)
-                if (isStreamStart(index)) {
-                  builder += in
-                  loop(index + 1, in)
-                } else
-                  f(prev, in).flatMap { equal =>
-                    if (!equal) builder += in
-                    loop(index + 1, in)
-                  }
-              } else Exit.succeed(ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev))
+            // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+            // cannot overflow the stack. Any other effect ends the `while` loop: the rest of the chunk
+            // runs in its `flatMap`, which the fiber runs without growing the stack.
+            def loop(
+              start: Int,
+              previous: In
+            ): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = {
+              var index                                                                         = start
+              var prev                                                                          = previous
+              var next: ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = null
+              while (next eq null) {
+                if (iterator.hasNextAt(index)) {
+                  val in = iterator.nextAt(index)
+                  if (isStreamStart(index)) {
+                    builder += in
+                    prev = in
+                    index += 1
+                  } else
+                    f(prev, in) match {
+                      case Exit.Success(equal) =>
+                        if (!equal) builder += in
+                        prev = in
+                        index += 1
+                      case effect =>
+                        val i = index
+                        next = effect.flatMap { equal =>
+                          if (!equal) builder += in
+                          loop(i + 1, in)
+                        }
+                    }
+                } else next = Exit.succeed(ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev))
+              }
+              next
+            }
 
             loop(0, previous)
           },

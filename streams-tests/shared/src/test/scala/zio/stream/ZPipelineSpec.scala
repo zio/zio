@@ -440,6 +440,14 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWithZIO")(
+        test("is stack safe on a large chunk when the function returns exits") {
+          assertZIO(
+            ZStream
+              .fromChunk(Chunk.fromIterable(0 until 100000))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((prev, cur) => Exit.succeed(cur % 2 == prev % 2)))
+              .runCount
+          )(equalTo(100000L))
+        },
         test("emits the first element, also after an empty chunk") {
           assertZIO(
             ZStream
