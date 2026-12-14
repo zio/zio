@@ -21,6 +21,12 @@ class CauseBenchmark {
   private val interrupt: Cause[Nothing]   = Cause.interrupt(FiberId.None)
   private val interrupts: Cause[Nothing]  = interrupt && (interrupt ++ interrupt)
   private val dieAndInterrupt: Cause[Any] = Cause.die(defect) && interrupt
+  private val dieThenFail: Cause[String]  = Cause.die(defect) ++ Cause.fail(error)
+
+  private val failSome: Cause[Option[String]]           = Cause.fail(Some(error))
+  private val failNone: Cause[Option[String]]           = Cause.fail(None)
+  private val failNoneThenDie: Cause[Option[String]]    = Cause.fail(None) ++ Cause.die(defect)
+  private val isDefect: PartialFunction[Throwable, Any] = { case _: RuntimeException => () }
 
   private val count = 1000
 
@@ -55,6 +61,50 @@ class CauseBenchmark {
   @Benchmark
   def sizeFailThenDie(): Int =
     failThenDie.size
+
+  @Benchmark
+  def failureOrCauseDieAndInterrupt(): Either[Any, Cause[Nothing]] =
+    dieAndInterrupt.failureOrCause
+
+  @Benchmark
+  def failureOptionDieThenFail(): Option[String] =
+    dieThenFail.failureOption
+
+  @Benchmark
+  def dieOptionFailThenDie(): Option[Throwable] =
+    failThenDie.dieOption
+
+  @Benchmark
+  def isFailureDieAndInterrupt(): Boolean =
+    dieAndInterrupt.isFailure
+
+  @Benchmark
+  def isDieFailThenDie(): Boolean =
+    failThenDie.isDie
+
+  @Benchmark
+  def isInterruptedFailThenDie(): Boolean =
+    failThenDie.isInterrupted
+
+  @Benchmark
+  def findFailThenDie(): Option[Throwable] =
+    failThenDie.find { case Cause.Die(t, _) => t }
+
+  @Benchmark
+  def flipCauseOptionSome(): Option[Cause[String]] =
+    Cause.flipCauseOption(failSome)
+
+  @Benchmark
+  def flipCauseOptionNone(): Option[Cause[String]] =
+    Cause.flipCauseOption(failNone)
+
+  @Benchmark
+  def flipCauseOptionNoneThenDie(): Option[Cause[String]] =
+    Cause.flipCauseOption(failNoneThenDie)
+
+  @Benchmark
+  def stripSomeDefectsFailThenDie(): Option[Cause[String]] =
+    failThenDie.stripSomeDefects(isDefect)
 
   @Benchmark
   def failOrElse(): Unit =
