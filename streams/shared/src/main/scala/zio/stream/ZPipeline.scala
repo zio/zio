@@ -1953,8 +1953,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                 val outputChunk = ChunkBuilder.make[Out](in.size)
                 val it          = in.chunkIterator
 
-                // Results that are already available are consumed in place, which keeps the loop
-                // stack safe.
+                // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long
+                // run of them cannot overflow the stack. Any other effect ends the `while` loop:
+                // the rest of the chunk runs in its `flatMap`, which the fiber runs without
+                // growing the stack.
                 def loop(s0: State, start: Int): ZIO[Env, Err, State] = {
                   var s1                         = s0
                   var idx                        = start

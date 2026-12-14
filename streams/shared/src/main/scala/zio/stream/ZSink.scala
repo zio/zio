@@ -1207,8 +1207,10 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     ZSink.suspend {
       type Reader = ZChannel[R, ZNothing, Chunk[In], Any, Err, Nothing, S]
 
-      // Folds the rest of the chunk in one effect and returns the reader for the next chunk. Results
-      // that are already available are consumed in place, which keeps the loop stack safe.
+      // Folds the rest of the chunk in one effect and returns the reader for the next chunk. An
+      // `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
+      // its `flatMap`, which the fiber runs without growing the stack.
       def loop(s0: S, it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Err, Reader] = {
         var s                         = s0
         var idx                       = start
@@ -1472,7 +1474,9 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
       // Folds the rest of the chunk in one effect and returns the channel to continue with: the
       // reader for the next chunk, or the leftovers followed by the result once `contFn` fails.
-      // Results that are already available are consumed in place, which keeps the loop stack safe.
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
+      // its `flatMap`, which the fiber runs without growing the stack.
       def loop(s0: S, chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[Env, Err, Reader] = {
         var s                           = s0
         var idx                         = start
@@ -1558,8 +1562,10 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
     // Runs `f` over the rest of the chunk in one effect and returns the channel to continue with, so
     // that no channel node outlives the chunk. When `f` returns `false` or fails, the rest of the
-    // chunk, starting with the current element, is written as leftover. Results that are already
-    // available are consumed in place, which keeps the loop stack safe.
+    // chunk, starting with the current element, is written as leftover. An `Exit.Success` is
+    // consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+    // stack. Any other effect ends the `while` loop: the rest of the chunk runs in its `flatMap`,
+    // which the fiber runs without growing the stack.
     def loop(chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Nothing, Process] = {
       var idx                            = start
       var next: ZIO[R, Nothing, Process] = null
