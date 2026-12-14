@@ -552,7 +552,7 @@ lazy val commonJunitTestSettings = Seq(
     "org.apache.maven"          % "maven-embedder"                 % "3.10.3" % Test,
     "org.apache.maven"          % "maven-compat"                   % "3.10.3" % Test,
     "com.google.inject"         % "guice"                          % "6.0.0"  % Test,
-    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.1"  % Test,
+    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.2"  % Test,
     "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "2.0.27" % Test,
     "org.apache.maven.resolver" % "maven-resolver-transport-http"  % "1.9.27" % Test,
     "org.codehaus.plexus"       % "plexus-component-annotations"   % "2.2.0"  % Test,
