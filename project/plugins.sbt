@@ -14,7 +14,7 @@ addSbtPlugin("org.scalameta"                     % "sbt-mdoc"                   
 addSbtPlugin("org.scala-native"                  % "sbt-scala-native"              % "0.5.13")
 addSbtPlugin("org.scalameta"                     % "sbt-scalafmt"                  % "2.6.2")
 addSbtPlugin("pl.project13.scala"                % "sbt-jcstress"                  % "0.2.0")
-addSbtPlugin("pl.project13.scala"                % "sbt-jmh"                       % "0.4.8")
+addSbtPlugin("com.github.sbt"                    % "sbt-jmh"                       % "0.4.9")
 
 addSbtPlugin("org.jetbrains.scala" % "sbt-ide-settings" % "1.1.4")
 
