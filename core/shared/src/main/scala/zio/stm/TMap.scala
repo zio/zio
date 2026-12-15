@@ -58,7 +58,13 @@ final class TMap[K, V] private (
    * Returns whether the map has a binding for the key `k`.
    */
   def contains(k: K): USTM[Boolean] =
-    get(k).map(_.isDefined)
+    ZSTM.Effect { (journal, _, _) =>
+      val buckets = tBuckets.unsafeGet(journal)
+      val idx     = TMap.indexOf(k, buckets.array.length)
+      val bucket  = buckets.array(idx).unsafeGet(journal)
+
+      TMap.hasBinding(bucket, k)
+    }
 
   /**
    * Returns `true` when `size` is 0.
@@ -75,11 +81,9 @@ final class TMap[K, V] private (
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
 
-      val (toRemove, toRetain) = bucket.partition(_._1 == k)
-
-      if (toRemove.nonEmpty) {
+      if (TMap.hasBinding(bucket, k)) {
         val currSize = tSize.unsafeGet(journal)
-        buckets.array(idx).unsafeSet(journal, toRetain)
+        buckets.array(idx).unsafeSet(journal, bucket.filterNot(_._1 == k))
         tSize.unsafeSet(journal, currSize - 1)
       }
 
@@ -96,11 +100,9 @@ final class TMap[K, V] private (
         val idx     = TMap.indexOf(k, buckets.array.length)
         val bucket  = buckets.array(idx).unsafeGet(journal)
 
-        val (toRemove, toRetain) = bucket.partition(_._1 == k)
-
-        if (toRemove.nonEmpty) {
+        if (TMap.hasBinding(bucket, k)) {
           val currSize = tSize.unsafeGet(journal)
-          buckets.array(idx).unsafeSet(journal, toRetain)
+          buckets.array(idx).unsafeSet(journal, bucket.filterNot(_._1 == k))
           tSize.unsafeSet(journal, currSize - 1)
         }
       }
@@ -197,8 +199,9 @@ final class TMap[K, V] private (
       val buckets = tBuckets.unsafeGet(journal)
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
+      val binding = TMap.findBinding(bucket, k)
 
-      bucket.find(_._1 == k).map(_._2)
+      if (binding eq null) None else Some(binding._2)
     }
 
   /**
@@ -206,7 +209,14 @@ final class TMap[K, V] private (
    * isn't present.
    */
   def getOrElse(k: K, default: => V): USTM[V] =
-    get(k).map(_.getOrElse(default))
+    ZSTM.Effect { (journal, _, _) =>
+      val buckets = tBuckets.unsafeGet(journal)
+      val idx     = TMap.indexOf(k, buckets.array.length)
+      val bucket  = buckets.array(idx).unsafeGet(journal)
+      val binding = TMap.findBinding(bucket, k)
+
+      if (binding eq null) default else binding._2
+    }
 
   /**
    * Retrieves value associated with given key or transactional default value,
@@ -761,6 +771,28 @@ object TMap {
   }
 
   private def indexOf[K](k: K, capacity: Int): Int = hash(k) & (capacity - 1)
+
+  /**
+   * Returns whether `bucket` has a binding for the key `k`.
+   */
+  private def hasBinding[K, V](bucket: List[(K, V)], k: K): Boolean = findBinding(bucket, k) ne null
+
+  /**
+   * Returns the binding of `bucket` for the key `k`, or `null` when there is
+   * none.
+   */
+  private def findBinding[K, V](bucket: List[(K, V)], k: K): (K, V) = {
+    var rest    = bucket
+    var binding = null.asInstanceOf[(K, V)]
+
+    while ((binding eq null) && (rest ne Nil)) {
+      val pair = rest.head
+      if (pair._1 == k) binding = pair
+      rest = rest.tail
+    }
+
+    binding
+  }
 
   private def nextPowerOfTwo(size: Int): Int = {
     val n = -1 >>> Integer.numberOfLeadingZeros(size - 1)
