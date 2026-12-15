@@ -953,17 +953,18 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           // `result` is the effect of the first element that `pf` is defined at, or `NoValue` until then.
           var result: Any         = NoValue
           var next                = index
-          def foundMatch: Boolean = result.asInstanceOf[AnyRef] ne NoValue
-          while (!foundMatch && chunkIterator.hasNextAt(next)) {
+          def noMatchYet: Boolean = result.asInstanceOf[AnyRef] eq NoValue
+          while (noMatchYet && chunkIterator.hasNextAt(next)) {
             result = pf.applyOrElse[A, Any](chunkIterator.nextAt(next), ZStream.noValueFn)
             next += 1
           }
-          if (foundMatch) {
+          if (noMatchYet) Exit.succeed(read)
+          else {
             val index1 = next
             result
               .asInstanceOf[ZIO[R1, E1, A1]]
               .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index1))
-          } else Exit.succeed(read)
+          }
         }
       else read
 
@@ -5054,13 +5055,13 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] = {
     def loop(iterator: Iterator[Chunk[O]]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[O], Any] = {
       var chunk: Chunk[O]     = null
-      def foundChunk: Boolean = chunk ne null
-      while (!foundChunk && iterator.hasNext) {
+      def noChunkYet: Boolean = chunk eq null
+      while (noChunkYet && iterator.hasNext) {
         val next = iterator.next()
         if (next.nonEmpty) chunk = next
       }
-      if (foundChunk) ZChannel.write(chunk) *> loop(iterator)
-      else ZChannel.unit
+      if (noChunkYet) ZChannel.unit
+      else ZChannel.write(chunk) *> loop(iterator)
     }
 
     new ZStream(ZChannel.suspend(loop(cs.iterator)))
