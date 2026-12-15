@@ -122,11 +122,12 @@ class TReentrantLockBenchmark {
 
   @CompilerControl(CompilerControl.Mode.DONT_INLINE)
   def javaLockRead(): Unit = {
+    // Optimistic read: do the work, then check that no writer interfered,
+    // and redo it under a read lock if one did.
     val stamp = javaLock.tryOptimisticRead
+    doWork()
 
-    if (javaLock.validate(stamp)) {
-      doWork()
-    } else {
+    if (!javaLock.validate(stamp)) {
       val stamp = javaLock.readLock()
       doWork()
       javaLock.unlockRead(stamp)

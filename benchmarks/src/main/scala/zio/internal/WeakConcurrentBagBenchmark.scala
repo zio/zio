@@ -17,9 +17,6 @@ class WeakConcurrentBagBenchmark {
   @Param(Array("1000"))
   var capacity: Int = _
 
-  @Param(Array("1000"))
-  var elements: Int = _
-
   var bag: WeakConcurrentBag[BagEntry] = null
 
   @Setup(Level.Iteration)
@@ -27,7 +24,7 @@ class WeakConcurrentBagBenchmark {
     WeakConcurrentBagBenchmark.alive.set(0L)
     WeakConcurrentBagBenchmark.dead.set(0L)
 
-    bag = WeakConcurrentBag(1000, _.isAlive())
+    bag = WeakConcurrentBag(capacity, _.isAlive())
   }
 
   @Benchmark
@@ -35,21 +32,24 @@ class WeakConcurrentBagBenchmark {
     bag.add(BagEntry())
 
   @TearDown(Level.Iteration)
-  def printStats(): Unit = {
-    val alive = WeakConcurrentBagBenchmark.alive.get
-    val dead  = WeakConcurrentBagBenchmark.dead.get
-    println(s"dead: ${dead}")
-    println(s"alive: ${dead}")
-    println(s"total: ${dead + alive}")
-    println(s"aliveness: ${alive.toDouble / (alive.toDouble + dead.toDouble)}")
-  }
+  def printStats(): Unit =
+    if (WeakConcurrentBagBenchmark.instrument) {
+      val alive = WeakConcurrentBagBenchmark.alive.get
+      val dead  = WeakConcurrentBagBenchmark.dead.get
+      println(s"dead: ${dead}")
+      println(s"alive: ${alive}")
+      println(s"total: ${dead + alive}")
+      println(s"aliveness: ${alive.toDouble / (alive.toDouble + dead.toDouble)}")
+    }
 }
 
 object WeakConcurrentBagBenchmark {
   val alive: AtomicLong = new AtomicLong(0L)
   val dead: AtomicLong  = new AtomicLong(0L)
 
-  final val instrument = true
+  // Counts live and dead entries for `printStats`. Off by default: the shared
+  // counters are contended by every benchmark thread and skew the results.
+  final val instrument = false
 }
 
 final case class BagEntry(expiration: Long) {
