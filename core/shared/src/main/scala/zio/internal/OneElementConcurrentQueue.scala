@@ -64,9 +64,11 @@ private[zio] final class OneElementConcurrentQueue[A] private (addMetrics: Boole
 
   override final val capacity = 1
 
-  override def dequeuedCount(): Long = if (deqAdder ne null) deqAdder.sum() else 0L
+  private[this] def hasMetrics: Boolean = deqAdder ne null
+
+  override def dequeuedCount(): Long = if (hasMetrics) deqAdder.sum() else 0L
   override def enqueuedCount(): Long =
-    if (deqAdder eq null) 0L
+    if (!hasMetrics) 0L
     else if (isEmpty()) dequeuedCount()
     else dequeuedCount() + 1
 
@@ -105,7 +107,7 @@ private[zio] final class OneElementConcurrentQueue[A] private (addMetrics: Boole
       else {
         if (aRef.compareAndSet(el, null)) {
           ret = el.asInstanceOf[A]
-          if (deqAdder ne null) deqAdder.increment()
+          if (hasMetrics) deqAdder.increment()
           looping = false
         }
       }
