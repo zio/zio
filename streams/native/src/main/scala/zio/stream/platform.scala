@@ -353,7 +353,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       val reader0    = reader
       val chunkSize0 = chunkSize
       ZStream.repeatZIOChunkOption {
-        // Each pull reads into a new buffer: the chunks it emits wrap it without
+        // Each pull reads into a new buffer: the chunk it emits wraps it without
         // copying. `null` marks the end of the reader.
         ZIO.attemptBlockingIO {
           val bufArray  = Array.ofDim[Char](chunkSize0)
