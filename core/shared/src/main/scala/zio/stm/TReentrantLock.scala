@@ -181,9 +181,9 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
 
   /**
    * Obtains a read lock in a scoped context, waiting while another fiber holds
-   * a write lock or, unless this fiber already holds a read lock, waits for
-   * one, and releases it when the scope is closed. Succeeds with the number of
-   * read locks the fiber holds.
+   * a write lock or, with writer priority and unless this fiber already holds a
+   * read lock, waits for one, and releases it when the scope is closed.
+   * Succeeds with the number of read locks the fiber holds.
    */
   def readLock(implicit trace: Trace): ZIO[Scope, Nothing, Int] =
     ZIO.acquireRelease(acquireRead.commit)(_ => releaseRead.commit)
