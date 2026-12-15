@@ -18,9 +18,9 @@ object ExecutionEvent {
 
     /**
      * The labels from the outermost suite down to this event, the reverse of
-     * `labelsReversed`.
+     * `labelsReversed`. Computed on first use, as few consumers read it.
      */
-    val labels: List[String] = labelsReversed.reverse
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   /**
@@ -55,9 +55,9 @@ object ExecutionEvent {
 
     /**
      * The labels from the outermost suite down to this event, the reverse of
-     * `labelsReversed`.
+     * `labelsReversed`. Computed on first use, as few consumers read it.
      */
-    val labels: List[String] = labelsReversed.reverse
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   /**
@@ -71,9 +71,9 @@ object ExecutionEvent {
 
     /**
      * The labels from the outermost suite down to this event, the reverse of
-     * `labelsReversed`.
+     * `labelsReversed`. Computed on first use, as few consumers read it.
      */
-    val labels: List[String] = labelsReversed.reverse
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   /**
@@ -136,5 +136,5 @@ sealed trait ExecutionEvent {
   /**
    * The labels from the outermost suite down to this event.
    */
-  val labels: List[String]
+  def labels: List[String]
 }
