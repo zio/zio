@@ -73,7 +73,8 @@ object ErrorMessage {
    */
   private[test] def suspend(message: => ErrorMessage): ErrorMessage = new Suspended(() => message)
 
-  // A case class, like the other cases, so that Scala 3 still derives `Mirror.Sum` for `ErrorMessage`.
+  // A case class, like the other cases, so that Scala 3 still derives `Mirror.Sum` for `ErrorMessage`. Two suspended
+  // messages are equal only if they share the same `thunk`: nothing in zio-test compares messages.
   private final case class Suspended(thunk: () => ErrorMessage) extends ErrorMessage {
     lazy val forced: ErrorMessage = thunk()
   }
