@@ -176,18 +176,25 @@ object TReentrantLockSpec extends ZIOBaseSpec {
         } yield assertTrue(count == 2)
       } @@ timeout(10.seconds),
       test("interrupting a waiting writer lets new readers in") {
+        def interruptWaitingWriter(write: TReentrantLock => UIO[Any]) =
+          for {
+            lock    <- TReentrantLock.makeWithWriterPriority.commit
+            held    <- Promise.make[Nothing, Unit]
+            release <- Promise.make[Nothing, Unit]
+            reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+            _       <- held.await
+            writer  <- write(lock).fork
+            _       <- suspendedOrDone(writer)
+            _       <- writer.interrupt
+            count   <- lock.withReadLock(lock.readLocks.commit)
+            _       <- release.succeed(()) *> reader.join
+          } yield assertTrue(count == 2)
+
         for {
-          lock    <- TReentrantLock.makeWithWriterPriority.commit
-          held    <- Promise.make[Nothing, Unit]
-          release <- Promise.make[Nothing, Unit]
-          reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
-          _       <- held.await
-          writer  <- lock.withWriteLock(ZIO.unit).fork
-          _       <- suspendedOrDone(writer)
-          _       <- writer.interrupt
-          count   <- lock.withReadLock(lock.readLocks.commit)
-          _       <- release.succeed(()) *> reader.join
-        } yield assertTrue(count == 2)
+          withWriteLock <- interruptWaitingWriter(_.withWriteLock(ZIO.unit))
+          writeLock     <- interruptWaitingWriter(lock => ZIO.scoped(lock.writeLock))
+          lock          <- interruptWaitingWriter(lock => ZIO.scoped(lock.lock))
+        } yield withWriteLock && writeLock && lock
       } @@ timeout(10.seconds),
       test("a writer makes progress while readers keep overlapping") {
         for {
