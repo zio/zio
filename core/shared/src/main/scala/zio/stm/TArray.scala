@@ -17,6 +17,7 @@
 package zio.stm
 
 import zio.{Chunk, Unsafe}
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 /**
@@ -346,11 +347,12 @@ final class TArray[A] private[stm] (private[stm] val array: Array[TRef[A]]) exte
    * `op`, or returns `None` when the array is empty.
    */
   def reduceOptionSTM[E](op: (A, A) => STM[E, A]): STM[E, Option[A]] =
-    foldSTM(Option.empty[A]) { (acc, a) =>
-      acc match {
-        case Some(acc) => op(acc, a).map(Some(_))
-        case _         => STM.some(a)
-      }
+    foldSTM[E, A](NoValue.asInstanceOf[A]) { (acc, a) =>
+      val isFirstElement = acc.asInstanceOf[AnyRef] eq NoValue
+      if (isFirstElement) STM.succeedNow(a) else op(acc, a)
+    }.map { acc =>
+      val isEmptyArray = acc.asInstanceOf[AnyRef] eq NoValue
+      if (isEmptyArray) None else Some(acc)
     }
 
   /**

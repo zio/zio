@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.{SingleThreadedRingBuffer, UniqueKey}
+import zio.internal.{NoValue, SingleThreadedRingBuffer, UniqueKey}
 import zio.metrics.MetricLabel
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm._
@@ -3419,7 +3419,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def scan[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZStream[R, E, S] =
-    scanZIO(s)((s, a) => ZIO.succeed(f(s, a)))
+    self >>> ZPipeline.scan(s)(f)
 
   /**
    * Statefully maps over the elements of this stream to produce all
@@ -3429,7 +3429,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    scanReduceZIO[R, E, A1]((curr, next) => ZIO.succeed(f(curr, next)))
+    mapAccum[A1, A1](NoValue.asInstanceOf[A1]) { (s, a) =>
+      val isFirstElement = s.asInstanceOf[AnyRef] eq NoValue
+      val a1             = if (isFirstElement) a else f(s, a)
+      (a1, a1)
+    }
 
   /**
    * Statefully and effectfully maps over the elements of this stream to produce
