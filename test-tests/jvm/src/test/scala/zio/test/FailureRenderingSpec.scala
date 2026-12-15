@@ -7,8 +7,8 @@ import zio.test.render.ConsoleRenderer
 /**
  * Checks the exact rendering of assertion failures, so that changes to how
  * assertion traces and failure messages are built keep the output unchanged.
- * The expected renderings differ between Scala 2 and Scala 3 and are kept in a
- * separate `FailureRenderingExpected` per version, so that editing them does
+ * The expected renderings differ between Scala 2.12, 2.13 and 3 and are kept in
+ * a separate `FailureRenderingExpected` per version, so that editing them does
  * not move the source locations that the renderings contain.
  */
 object FailureRenderingSpec extends ZIOBaseSpec {
@@ -58,7 +58,7 @@ object FailureRenderingSpec extends ZIOBaseSpec {
           }
         }: _*
       ),
-      test("withCompleteCode(None) and withGenFailureDetails(None) only clear what is set") {
+      test("withGenFailureDetails(None) changes nothing and withCompleteCode(None) clears only a set code") {
         val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
         val coded                    = leaf.withCompleteCode(Some("code"))
         val details                  = GenFailureDetails(1, 1, 1L)
