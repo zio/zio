@@ -402,7 +402,10 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
           else Chunk.fromArray(bufArray)
         }.foldZIO(
           e => Exit.fail(Some(e)),
-          chars => if (chars eq null) Exit.failNone else Exit.succeed(chars)
+          chars => {
+            val readerEnded = chars eq null
+            if (readerEnded) Exit.failNone else Exit.succeed(chars)
+          }
         )
       }
     }
