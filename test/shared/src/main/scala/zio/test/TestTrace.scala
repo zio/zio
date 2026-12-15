@@ -169,8 +169,9 @@ sealed trait TestTrace[+A] { self =>
    * Sets the source code of the whole assertion on every node in the tree,
    * nested children included. A `None` argument clears it.
    */
-  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] =
-    if (completeCode.isEmpty && !TestTrace.hasCompleteCode(self)) self
+  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] = {
+    val nothingToClear = completeCode.isEmpty && !TestTrace.hasCompleteCode(self)
+    if (nothingToClear) self
     else
       self match {
         case node: TestTrace.Node[_] =>
@@ -188,6 +189,7 @@ sealed trait TestTrace[+A] { self =>
         case not: TestTrace.Not =>
           TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
       }
+  }
 
   /**
    * Sets `genFailureDetails` on every node of the tree, nested children
