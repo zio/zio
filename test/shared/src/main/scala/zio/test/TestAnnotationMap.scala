@@ -16,6 +16,7 @@
 
 package zio.test
 
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import scala.collection.immutable.Map
@@ -52,8 +53,9 @@ final class TestAnnotationMap private (private val map: Map[TestAnnotation[Any],
    * there is none.
    */
   def get[V](key: TestAnnotation[V]): V = {
-    val value = map.getOrElse(key.asInstanceOf[TestAnnotation[Any]], TestAnnotationMap.Absent)
-    if (value eq TestAnnotationMap.Absent) key.initial else value.asInstanceOf[V]
+    val value    = map.getOrElse(key.asInstanceOf[TestAnnotation[Any]], NoValue).asInstanceOf[V]
+    val isAbsent = value.asInstanceOf[AnyRef] eq NoValue
+    if (isAbsent) key.initial else value
   }
 
   private def overwrite[V](key: TestAnnotation[V], value: V): TestAnnotationMap =
@@ -70,12 +72,6 @@ final class TestAnnotationMap private (private val map: Map[TestAnnotation[Any],
  * Constructors of [[TestAnnotationMap]].
  */
 object TestAnnotationMap {
-
-  /**
-   * Marks an absent key in `get`, so that a stored `null` stays
-   * distinguishable.
-   */
-  private val Absent: AnyRef = new AnyRef
 
   /**
    * An empty annotation map.
