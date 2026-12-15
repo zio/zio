@@ -48,6 +48,17 @@ object MimaSettings {
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
         exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
       ),
+      // The array chunks are private[zio] but stay public in the bytecode, where compiled clients may use them: keep
+      // checking them once the previous artifact no longer has them public.
+      mimaBinaryApi ++= {
+        if (name.value == "zio")
+          Seq(
+            BinaryApi.keep[ClassNoLongerCheckedProblem]("zio.Chunk$Arr"),
+            BinaryApi.keep[ClassNoLongerCheckedProblem]("zio.Chunk$*Array"),
+            BinaryApi.keep[ClassNoLongerCheckedProblem]("zio.Chunk$*Array$")
+          )
+        else Nil
+      },
       mimaFailOnProblem := failOnProblem
     )
 }
