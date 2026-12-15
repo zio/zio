@@ -527,7 +527,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    */
   final def keepDefects: Option[Cause[Nothing]] =
     self match {
-      // `eq`: `Cause#equals` finds every cause without leaves equal to `Empty`.
+      // `eq`, because `Cause#equals` considers every cause without leaves equal to `Empty`.
       case c if c eq Empty           => None
       case _: Fail[_] | _: Interrupt => None
       case _                         =>
