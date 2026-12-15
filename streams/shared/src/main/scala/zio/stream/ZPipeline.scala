@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.SingleThreadedRingBuffer
+import zio.internal.{NoValue, SingleThreadedRingBuffer}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.encoding.EncodingException
 import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
@@ -873,31 +873,29 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emitted.
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
-    def writer(startsStream: Boolean, previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`.
+    def writer(previous: Any): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
-          // Whether the element at `index` of this chunk is the first element of the stream. Past the end
-          // of the chunk, whether the next chunk starts the stream: only when this one was empty.
-          def isStreamStart(index: Int): Boolean = startsStream && index == 0
-
           val iterator = chunk.chunkIterator
           val builder  = ChunkBuilder.make[In]()
           var prev     = previous
           var index    = 0
           while (iterator.hasNextAt(index)) {
             val in = iterator.nextAt(index)
-            if (isStreamStart(index) || !f(prev, in)) builder += in
+            if ((prev.asInstanceOf[AnyRef] eq NoValue) || !f(prev.asInstanceOf[In], in)) builder += in
             prev = in
             index += 1
           }
 
-          ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev)
+          ZChannel.write(builder.result()) *> writer(prev)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(true, null.asInstanceOf[In]))
+    new ZPipeline(writer(NoValue))
   }
 
   /**
@@ -909,14 +907,12 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
-    def writer(startsStream: Boolean, previous: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`.
+    def writer(previous: Any): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
           ZChannel.unwrap {
-            // Whether the element at `index` of this chunk is the first element of the stream. Past the end
-            // of the chunk, whether the next chunk starts the stream: only when this one was empty.
-            def isStreamStart(index: Int): Boolean = startsStream && index == 0
-
             val iterator = chunk.chunkIterator
             val builder  = ChunkBuilder.make[In]()
 
@@ -925,7 +921,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             // runs in its `flatMap`, which the fiber runs without growing the stack.
             def loop(
               start: Int,
-              previous: In
+              previous: Any
             ): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = {
               var index                                                                         = start
               var prev                                                                          = previous
@@ -933,12 +929,12 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
               while (next eq null) {
                 if (iterator.hasNextAt(index)) {
                   val in = iterator.nextAt(index)
-                  if (isStreamStart(index)) {
+                  if (prev.asInstanceOf[AnyRef] eq NoValue) {
                     builder += in
                     prev = in
                     index += 1
                   } else
-                    f(prev, in) match {
+                    f(prev.asInstanceOf[In], in) match {
                       case Exit.Success(equal) =>
                         if (!equal) builder += in
                         prev = in
@@ -950,7 +946,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                           loop(i + 1, in)
                         }
                     }
-                } else next = Exit.succeed(ZChannel.write(builder.result()) *> writer(isStreamStart(index), prev))
+                } else next = Exit.succeed(ZChannel.write(builder.result()) *> writer(prev))
               }
               next
             }
@@ -961,7 +957,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(true, null.asInstanceOf[In]))
+    new ZPipeline(writer(NoValue))
   }
 
   /**
