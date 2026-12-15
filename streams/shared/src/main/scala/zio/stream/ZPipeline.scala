@@ -2962,29 +2962,35 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def zipWithNext[In](implicit trace: Trace): ZPipeline[Any, Nothing, In, (In, Option[In])] = {
     // `last` is the element still waiting for its next one, or `NoValue`
     // before the first element: elements can be `null`.
-    def process(last: Any): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[(In, Option[In])], Unit] =
+    def process(last: In): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[(In, Option[In])], Unit] =
       ZChannel.readWithCause(
         (in: Chunk[In]) => {
-          val iterator = in.chunkIterator
-          val skipped  = if (last.asInstanceOf[AnyRef] eq NoValue) 1 else 0
-          val out      = new Array[AnyRef](math.max(in.length - skipped, 0))
-          var prev     = last
-          var i        = 0
+          // Each element completes the pair of the element before it, so the first element of the stream
+          // completes none.
+          val startsStream = last.asInstanceOf[AnyRef] eq NoValue
+          val iterator     = in.chunkIterator
+          val skipped      = if (startsStream) 1 else 0
+          val out          = new Array[AnyRef](math.max(in.length - skipped, 0))
+          var prev         = last
+          var i            = 0
           while (iterator.hasNextAt(i)) {
-            val curr = iterator.nextAt(i)
-            if (prev.asInstanceOf[AnyRef] ne NoValue) out(i - skipped) = (prev, Some(curr))
+            val curr           = iterator.nextAt(i)
+            val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+            if (!isFirstElement) out(i - skipped) = (prev, Some(curr))
             prev = curr
             i += 1
           }
           ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(In, Option[In])]]) *> process(prev)
         },
         (err: Cause[ZNothing]) => ZChannel.refailCause(err),
-        (_: Any) =>
-          if (last.asInstanceOf[AnyRef] eq NoValue) ZChannel.unit
-          else ZChannel.write(Chunk.single((last.asInstanceOf[In], None)))
+        (_: Any) => {
+          val isEmptyStream = last.asInstanceOf[AnyRef] eq NoValue
+          if (isEmptyStream) ZChannel.unit
+          else ZChannel.write(Chunk.single((last, None)))
+        }
       )
 
-    new ZPipeline(process(NoValue))
+    new ZPipeline(process(NoValue.asInstanceOf[In]))
   }
 
   /**

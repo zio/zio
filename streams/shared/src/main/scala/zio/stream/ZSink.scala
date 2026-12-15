@@ -1653,8 +1653,10 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
    * Creates a sink containing the last value, or `None` on empty input.
    */
   def last[In](implicit trace: Trace): ZSink[Any, Nothing, In, Nothing, Option[In]] =
-    foldLeftChunks[In, Any](NoValue)((s, in) => if (in.isEmpty) s else in.last)
-      .map(s => if (s.asInstanceOf[AnyRef] eq NoValue) None else Some(s.asInstanceOf[In]))
+    foldLeftChunks[In, In](NoValue.asInstanceOf[In])((s, in) => if (in.isEmpty) s else in.last).map { last =>
+      val isEmptyStream = last.asInstanceOf[AnyRef] eq NoValue
+      if (isEmptyStream) None else Some(last)
+    }
 
   /**
    * Creates a sink that does not consume any input but provides the given chunk
