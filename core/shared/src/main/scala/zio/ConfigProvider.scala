@@ -1059,7 +1059,7 @@ object ConfigProvider {
       val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim)
       val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
 
-      // These must be initialized before `mapWithIndexSplit`, which uses `unmakePathString`.
+      // `pathDelimPattern` must be initialized before `mapWithIndexSplit`, which calls `unmakePathString`.
       private[this] val seqDelimPattern  = Flat.util.delimiterPattern(escapedSeqDelim)
       private[this] val pathDelimPattern = Pattern.compile(escapedPathDelim)
 
