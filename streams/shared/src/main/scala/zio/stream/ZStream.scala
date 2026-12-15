@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.{SingleThreadedRingBuffer, UniqueKey}
+import zio.internal.{NoValue, SingleThreadedRingBuffer, UniqueKey}
 import zio.metrics.MetricLabel
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm._
@@ -950,19 +950,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A1], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          var result: Any = ZStream.collectNotDefined
-          var next        = index
-          while ((result.asInstanceOf[AnyRef] eq ZStream.collectNotDefined) && chunkIterator.hasNextAt(next)) {
-            result = pf.applyOrElse[A, Any](chunkIterator.nextAt(next), ZStream.collectNotDefinedFn)
+          // `result` is the effect of the first element that `pf` is defined at, or `NoValue` until then.
+          var result: Any         = NoValue
+          var next                = index
+          def foundMatch: Boolean = result.asInstanceOf[AnyRef] ne NoValue
+          while (!foundMatch && chunkIterator.hasNextAt(next)) {
+            result = pf.applyOrElse[A, Any](chunkIterator.nextAt(next), ZStream.noValueFn)
             next += 1
           }
-          if (result.asInstanceOf[AnyRef] eq ZStream.collectNotDefined) Exit.succeed(read)
-          else {
+          if (foundMatch) {
             val index1 = next
             result
               .asInstanceOf[ZIO[R1, E1, A1]]
               .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index1))
-          }
+          } else Exit.succeed(read)
         }
       else read
 
@@ -5052,13 +5053,14 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] = {
     def loop(iterator: Iterator[Chunk[O]]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[O], Any] = {
-      var chunk: Chunk[O] = null
-      while ((chunk eq null) && iterator.hasNext) {
+      var chunk: Chunk[O]     = null
+      def foundChunk: Boolean = chunk ne null
+      while (!foundChunk && iterator.hasNext) {
         val next = iterator.next()
         if (next.nonEmpty) chunk = next
       }
-      if (chunk eq null) ZChannel.unit
-      else ZChannel.write(chunk) *> loop(iterator)
+      if (foundChunk) ZChannel.write(chunk) *> loop(iterator)
+      else ZChannel.unit
     }
 
     new ZStream(ZChannel.suspend(loop(cs.iterator)))
@@ -7367,6 +7369,5 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
   // Default of `PartialFunction#applyOrElse` in the collect operators: tells the
   // elements outside of the domain of a partial function apart without allocating.
-  private[stream] val collectNotDefined: AnyRef       = new AnyRef
-  private[stream] val collectNotDefinedFn: Any => Any = (_: Any) => collectNotDefined
+  private[stream] val noValueFn: Any => Any = (_: Any) => NoValue
 }

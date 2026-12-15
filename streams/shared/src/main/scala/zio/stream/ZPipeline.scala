@@ -1070,12 +1070,13 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     ): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[Out], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          val result = pf.applyOrElse[In, Any](chunkIterator.nextAt(index), ZStream.collectNotDefinedFn)
-          if (result.asInstanceOf[AnyRef] eq ZStream.collectNotDefined) Exit.succeed(ZChannel.unit)
-          else
+          val result    = pf.applyOrElse[In, Any](chunkIterator.nextAt(index), ZStream.noValueFn)
+          val isDefined = result.asInstanceOf[AnyRef] ne NoValue
+          if (isDefined)
             result
               .asInstanceOf[ZIO[Env, Err, Out]]
               .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1))
+          else Exit.succeed(ZChannel.unit)
         }
       else
         ZChannel.readWithCause(
