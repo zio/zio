@@ -2837,8 +2837,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   private abstract class CharsetCodec[In, Out] {
 
     /**
-     * Codes a chunk of input, keeping the end of a character whose start is in
-     * the chunk until the next one, and returns the output for the chunk.
+     * Codes a chunk of input and returns the output for the chunk. A character
+     * that continues into the next chunk is kept until that chunk arrives.
      */
     def push(in: Chunk[In]): Chunk[Out]
 
