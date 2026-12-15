@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.SingleThreadedRingBuffer
+import zio.internal.{NoValue, SingleThreadedRingBuffer}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.encoding.EncodingException
 import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
@@ -1936,7 +1936,19 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def mapAccum[In, State, Out](
     s: => State
   )(f: (State, In) => (State, Out))(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    mapAccumZIO(s)((s, in) => ZIO.succeed(f(s, in)))
+    ZPipeline.suspend {
+      def accumulator(currS: State): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[Out], Any] =
+        ZChannel.readWithCause(
+          (in: Chunk[In]) => {
+            val (nextS, outs) = in.mapAccum(currS)(f)
+            ZChannel.write(outs) *> accumulator(nextS)
+          },
+          ZChannel.refailCause,
+          ZChannel.unitChannelFn
+        )
+
+      new ZPipeline(accumulator(s))
+    }
 
   /**
    * Creates a pipeline that statefully maps elements with the specified effect.
@@ -2256,7 +2268,16 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emits the initial state `s` first, then the state after each element.
    */
   def scan[In, Out](s: => Out)(f: (Out, In) => Out)(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    scanZIO(s)((out, in) => ZIO.succeed(f(out, in)))
+    ZPipeline.suspend {
+      val s0 = s
+      new ZPipeline(
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccum[In, Out, Out](s0) { (s, a) =>
+            val s1 = f(s, a)
+            (s1, s1)
+          }.channel
+      )
+    }
 
   /**
    * Creates a pipeline that scans elements with the specified effectful
@@ -2267,9 +2288,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     s: => Out
   )(f: (Out, In) => ZIO[Env, Err, Out])(implicit trace: Trace): ZPipeline[Env, Err, In, Out] =
     ZPipeline.suspend {
+      val s0 = s
       new ZPipeline(
-        ZChannel.write(Chunk.single(s)) *>
-          mapAccumZIO[Env, Err, In, Out, Out](s)((s, a) => f(s, a).map(s => (s, s))).channel
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccumZIO[Env, Err, In, Out, Out](s0)((s, a) => f(s, a).map(s => (s, s))).channel
       )
     }
 
@@ -2938,24 +2960,39 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Zips each element with the next element if present.
    */
   def zipWithNext[In](implicit trace: Trace): ZPipeline[Any, Nothing, In, (In, Option[In])] = {
-    def process(last: Option[In]): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[(In, Option[In])], Unit] =
+    // `last` is the element still waiting for its next one, or `NoValue`
+    // before the first element: elements can be `null`.
+    def process(last: In): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[(In, Option[In])], Unit] =
       ZChannel.readWithCause(
         (in: Chunk[In]) => {
-          val (newLast, chunk) = in.mapAccum(last)((prev, curr) => (Some(curr), prev.map((_, curr))))
-          val out              = chunk.collect { case Some((prev, curr)) => (prev, Some(curr)) }
-          ZChannel.write(out) *> process(newLast)
+          // Each element completes the pair of the element before it, so the first element of the stream
+          // completes none.
+          val startsStream = last.asInstanceOf[AnyRef] eq NoValue
+          val iterator     = in.chunkIterator
+          val skipped      = if (startsStream) 1 else 0
+          val out          = new Array[AnyRef](math.max(in.length - skipped, 0))
+          var prev         = last
+          var i            = 0
+          while (iterator.hasNextAt(i)) {
+            val curr        = iterator.nextAt(i)
+            val hasPrevious = prev.asInstanceOf[AnyRef] ne NoValue
+            if (hasPrevious) out(i - skipped) = (prev, Some(curr))
+            prev = curr
+            i += 1
+          }
+          // `*>` takes its argument by name: passing the `var` itself would box it.
+          val nextLast = prev
+          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(In, Option[In])]]) *> process(nextLast)
         },
         (err: Cause[ZNothing]) => ZChannel.refailCause(err),
-        (_: Any) =>
-          last match {
-            case Some(value) =>
-              ZChannel.write(Chunk.single((value, None)))
-            case None =>
-              ZChannel.unit
-          }
+        (_: Any) => {
+          val isEmptyStream = last.asInstanceOf[AnyRef] eq NoValue
+          if (isEmptyStream) ZChannel.unit
+          else ZChannel.write(Chunk.single((last, None)))
+        }
       )
 
-    new ZPipeline(process(None))
+    new ZPipeline(process(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -2969,8 +3006,44 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Creates a pipeline that pairs each element with the previous and the next
    * element, using `None` where there is no such element.
    */
-  def zipWithPreviousAndNext[In](implicit trace: Trace): ZPipeline[Any, Nothing, In, (Option[In], In, Option[In])] =
-    (zipWithPrevious[In].zipWithNext).map { case ((prev, curr), next) => (prev, curr, next.map(_._2)) }
+  def zipWithPreviousAndNext[In](implicit trace: Trace): ZPipeline[Any, Nothing, In, (Option[In], In, Option[In])] = {
+    // `curr` holds, in a `Some`, the element still waiting for its next one,
+    // and `prev` the element before it. Each element's `Some` is used twice: as
+    // the next element of the one before it, then as the previous element of
+    // the one after it.
+    def process(
+      prev: Option[In],
+      curr: Option[In]
+    ): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[(Option[In], In, Option[In])], Unit] =
+      ZChannel.readWithCause(
+        (in: Chunk[In]) => {
+          val iterator = in.chunkIterator
+          val skipped  = if (curr.isEmpty) 1 else 0
+          val out      = new Array[AnyRef](math.max(in.length - skipped, 0))
+          var p        = prev
+          var c        = curr
+          var i        = 0
+          while (iterator.hasNextAt(i)) {
+            val next = Some(iterator.nextAt(i))
+            if (c.nonEmpty) out(i - skipped) = (p, c.get, next)
+            p = c
+            c = next
+            i += 1
+          }
+          // `*>` takes its argument by name: passing the `var`s themselves would box them.
+          val nextPrev = p
+          val nextCurr = c
+          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(Option[In], In, Option[In])]]) *>
+            process(nextPrev, nextCurr)
+        },
+        (err: Cause[ZNothing]) => ZChannel.refailCause(err),
+        (_: Any) =>
+          if (curr.isEmpty) ZChannel.unit
+          else ZChannel.write(Chunk.single((prev, curr.get, None)))
+      )
+
+    new ZPipeline(process(None, None))
+  }
 
   private def utfDecodeDetectingBom(
     bomSize: => Int,
