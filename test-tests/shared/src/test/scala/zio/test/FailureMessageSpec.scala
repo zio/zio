@@ -30,7 +30,7 @@ object FailureMessageSpec extends ZIOBaseSpec {
           assert(value)(not(equalTo(new Unprintable))).isSuccess
         )
       },
-      test("an assertion on a value that cannot be printed takes its outcome in ||") {
+      test("a failing assertion on a value that cannot be printed lets || pass when the other side holds") {
         assertTrue(
           (assertTrue(new Unprintable == new Unprintable) || assertCompletes).isSuccess,
           (assert(new Unprintable)(equalTo(new Unprintable)) || assertCompletes).isSuccess
