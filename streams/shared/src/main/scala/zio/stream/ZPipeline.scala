@@ -3005,10 +3005,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * element, using `None` where there is no such element.
    */
   def zipWithPreviousAndNext[In](implicit trace: Trace): ZPipeline[Any, Nothing, In, (Option[In], In, Option[In])] = {
-    // `curr` is the element still waiting for its next one, in the `Some` that
-    // it is emitted in, and `prev` the one before it. The `Some` of an element
-    // is the next one of the element before it, then the previous one of the
-    // element after it.
+    // `curr` holds, in a `Some`, the element still waiting for its next one,
+    // and `prev` the element before it. Each element's `Some` is used twice: as
+    // the next element of the one before it, then as the previous element of
+    // the one after it.
     def process(
       prev: Option[In],
       curr: Option[In]
