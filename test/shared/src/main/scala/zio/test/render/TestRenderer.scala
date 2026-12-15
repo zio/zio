@@ -280,8 +280,9 @@ trait TestRenderer {
   }
 
   /**
-   * Returns the failure label line, then `renderedResult` (the assertion result
-   * rendered by `renderAssertionResult`), then an empty line.
+   * Returns the failure label line with the test's annotations, then
+   * `renderedResult` (the assertion result rendered by
+   * `renderAssertionResult`), then an empty line.
    */
   private def renderFailure(
     label: String,

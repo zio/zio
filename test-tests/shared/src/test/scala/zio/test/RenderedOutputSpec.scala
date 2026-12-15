@@ -180,7 +180,7 @@ object RenderedOutputSpec extends ZIOBaseSpec {
     test("covers every expected rendering") {
       assertTrue(actual.map(_._1).toSet == expected.keySet)
     },
-    test("keeps the text of adjacent bold fragments that have the same text") {
+    test("keeps the text of adjacent equal bold and underlined fragments") {
       val line = Line(Vector(fr("c").bold, fr("c").bold, error("d").underlined, error("d").underlined))
       assertTrue(
         ConsoleRenderer.renderToStringLines(line.toMessage) ==
