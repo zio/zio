@@ -256,120 +256,121 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         Ref.make(false) <*>
         Ref.make(false)
 
-    ZStream.fromZIO(layer).flatMap {
-      case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
-        lazy val handoffProducer: ZChannel[Any, E1, Chunk[A], Any, Nothing, Nothing, Any] =
-          ZChannel.readWithCause(
-            (in: Chunk[A]) => ZChannel.fromZIO(handoff.offer(Emit(in)).when(in.nonEmpty)) *> handoffProducer,
-            (cause: Cause[E1]) => ZChannel.fromZIO(handoff.offer(Halt(cause))),
-            (_: Any) => ZChannel.fromZIO(handoff.offer(End(UpstreamEnd)))
-          )
+    ZStream.unwrap(layer.map { case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
+      lazy val handoffProducer: ZChannel[Any, E1, Chunk[A], Any, Nothing, Nothing, Any] =
+        ZChannel.readWithCause(
+          (in: Chunk[A]) =>
+            if (in.nonEmpty) ZChannel.fromZIO(handoff.offer(Emit(in))) *> handoffProducer
+            else handoffProducer,
+          (cause: Cause[E1]) => ZChannel.fromZIO(handoff.offer(Halt(cause))),
+          (_: Any) => ZChannel.fromZIO(handoff.offer(End(UpstreamEnd)))
+        )
 
-        lazy val handoffConsumer: ZChannel[Any, Any, Any, Any, E1, Chunk[A1], Unit] =
-          ZChannel.unwrap(
-            sinkLeftovers.getAndSet(Chunk.empty).flatMap { leftovers =>
-              if (leftovers.nonEmpty) {
-                consumed.set(true) *> ZIO.succeed(ZChannel.write(leftovers) *> handoffConsumer)
-              } else
-                handoff.take.map {
-                  case Emit(chunk) =>
-                    ZChannel.fromZIO(consumed.set(true)) *>
-                      ZChannel.write(chunk) *>
-                      ZChannel.fromZIO(endAfterEmit.get).flatMap {
-                        case false => handoffConsumer
-                        case true  => ZChannel.unit
-                      }
-                  case Halt(cause) => ZChannel.refailCause(cause)
-                  case End(ScheduleEnd) =>
-                    ZChannel.unwrap {
-                      consumed.get.map { p =>
-                        if (p) ZChannel.fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true))
-                        else
-                          ZChannel
-                            .fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true)) *> handoffConsumer
-                      }
+      lazy val handoffConsumer: ZChannel[Any, Any, Any, Any, E1, Chunk[A1], Unit] =
+        ZChannel.unwrap(
+          sinkLeftovers.getAndSet(Chunk.empty).flatMap { leftovers =>
+            if (leftovers.nonEmpty) {
+              consumed.set(true) *> ZIO.succeed(ZChannel.write(leftovers) *> handoffConsumer)
+            } else
+              handoff.take.map {
+                case Emit(chunk) =>
+                  ZChannel.fromZIO(consumed.set(true)) *>
+                    ZChannel.write(chunk) *>
+                    ZChannel.fromZIO(endAfterEmit.get).flatMap {
+                      case false => handoffConsumer
+                      case true  => ZChannel.unit
                     }
-                  case End(reason) => ZChannel.fromZIO(sinkEndReason.set(reason) *> endAfterEmit.set(true))
-                }
-            }
-          )
-
-        def timeout(lastB: Option[B]): ZIO[R1, None.type, C] =
-          scheduleDriver.next(lastB)
-
-        def scheduledAggregator(
-          sinkFiber: Fiber.Runtime[E1, (Chunk[Chunk[A1]], B)],
-          scheduleFiber: Fiber.Runtime[None.type, C],
-          scope: Scope
-        ): ZChannel[R1, Any, Any, Any, E1, Chunk[Either[C, B]], Any] = {
-
-          val forkSink =
-            consumed.set(false) *> endAfterEmit
-              .set(false) *> (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
-
-          def handleSide(leftovers: Chunk[Chunk[A1]], b: B, c: Option[C]) =
-            ZChannel.unwrap(
-              sinkLeftovers.set(leftovers.flatten) *>
-                sinkEndReason.get.map {
-                  case ScheduleEnd =>
-                    ZChannel.unwrap {
-                      for {
-                        consumed      <- consumed.get
-                        sinkFiber     <- forkSink
-                        scheduleFiber <- timeout(Some(b)).forkIn(scope)
-                        toWrite        = c.fold[Chunk[Either[C, B]]](Chunk.single(Right(b)))(c => Chunk(Right(b), Left(c)))
-                      } yield
-                        if (consumed)
-                          ZChannel
-                            .write(toWrite) *> scheduledAggregator(sinkFiber, scheduleFiber, scope)
-                        else scheduledAggregator(sinkFiber, scheduleFiber, scope)
+                case Halt(cause) => ZChannel.refailCause(cause)
+                case End(ScheduleEnd) =>
+                  ZChannel.unwrap {
+                    consumed.get.map { p =>
+                      if (p) ZChannel.fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true))
+                      else
+                        ZChannel
+                          .fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true)) *> handoffConsumer
                     }
-                  case UpstreamEnd =>
-                    ZChannel.unwrap {
-                      consumed.get.map { p =>
-                        if (p) ZChannel.write(Chunk.single(Right(b)))
-                        else ZChannel.unit
-                      }
-                    }
-                }
-            )
-
-          ZChannel.unwrap {
-            sinkFiber.join.raceWith(scheduleFiber.join)(
-              (sinkExit, _) =>
-                scheduleFiber.interrupt *>
-                  sinkExit.map { case (leftovers, b) => handleSide(leftovers, b, None) },
-              (scheduleExit, _) =>
-                scheduleExit
-                  .foldCauseZIO(
-                    _.failureOrCause match {
-                      case Left(_) =>
-                        handoff.offer(End(ScheduleEnd)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
-                          handleSide(leftovers, b, None)
-                        }
-                      case Right(cause) =>
-                        handoff.offer(Halt(cause)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
-                          handleSide(leftovers, b, None)
-                        }
-                    },
-                    c =>
-                      handoff.offer(End(ScheduleEnd)).forkDaemon *>
-                        sinkFiber.join.map { case (leftovers, b) =>
-                          handleSide(leftovers, b, Some(c))
-                        }
-                  )
-            )
+                  }
+                case End(reason) => ZChannel.fromZIO(sinkEndReason.set(reason) *> endAfterEmit.set(true))
+              }
           }
-        }
+        )
 
-        ZStream.unwrapScopedWith { scope =>
-          for {
-            _             <- (self.channel >>> handoffProducer).run.forkIn(scope)
-            sinkFiber     <- (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
-            scheduleFiber <- timeout(None).forkIn(scope)
-          } yield new ZStream(scheduledAggregator(sinkFiber, scheduleFiber, scope))
+      def timeout(lastB: Option[B]): ZIO[R1, None.type, C] =
+        scheduleDriver.next(lastB)
+
+      def scheduledAggregator(
+        sinkFiber: Fiber.Runtime[E1, (Chunk[Chunk[A1]], B)],
+        scheduleFiber: Fiber.Runtime[None.type, C],
+        scope: Scope
+      ): ZChannel[R1, Any, Any, Any, E1, Chunk[Either[C, B]], Any] = {
+
+        val forkSink =
+          consumed.set(false) *> endAfterEmit
+            .set(false) *> (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
+
+        def handleSide(leftovers: Chunk[Chunk[A1]], b: B, c: Option[C]) =
+          ZChannel.unwrap(
+            sinkLeftovers.set(leftovers.flatten) *>
+              sinkEndReason.get.map {
+                case ScheduleEnd =>
+                  ZChannel.unwrap {
+                    for {
+                      consumed      <- consumed.get
+                      sinkFiber     <- forkSink
+                      scheduleFiber <- timeout(Some(b)).forkIn(scope)
+                      toWrite        = c.fold[Chunk[Either[C, B]]](Chunk.single(Right(b)))(c => Chunk(Right(b), Left(c)))
+                    } yield
+                      if (consumed)
+                        ZChannel
+                          .write(toWrite) *> scheduledAggregator(sinkFiber, scheduleFiber, scope)
+                      else scheduledAggregator(sinkFiber, scheduleFiber, scope)
+                  }
+                case UpstreamEnd =>
+                  ZChannel.unwrap {
+                    consumed.get.map { p =>
+                      if (p) ZChannel.write(Chunk.single(Right(b)))
+                      else ZChannel.unit
+                    }
+                  }
+              }
+          )
+
+        ZChannel.unwrap {
+          sinkFiber.join.raceWith(scheduleFiber.join)(
+            (sinkExit, _) =>
+              scheduleFiber.interrupt *>
+                sinkExit.map { case (leftovers, b) => handleSide(leftovers, b, None) },
+            (scheduleExit, _) =>
+              scheduleExit
+                .foldCauseZIO(
+                  _.failureOrCause match {
+                    case Left(_) =>
+                      handoff.offer(End(ScheduleEnd)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
+                        handleSide(leftovers, b, None)
+                      }
+                    case Right(cause) =>
+                      handoff.offer(Halt(cause)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
+                        handleSide(leftovers, b, None)
+                      }
+                  },
+                  c =>
+                    handoff.offer(End(ScheduleEnd)).forkDaemon *>
+                      sinkFiber.join.map { case (leftovers, b) =>
+                        handleSide(leftovers, b, Some(c))
+                      }
+                )
+          )
         }
-    }
+      }
+
+      ZStream.unwrapScopedWith { scope =>
+        for {
+          _             <- (self.channel >>> handoffProducer).run.forkIn(scope)
+          sinkFiber     <- (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
+          scheduleFiber <- timeout(None).forkIn(scope)
+        } yield new ZStream(scheduledAggregator(sinkFiber, scheduleFiber, scope))
+      }
+    })
   }
 
   /**
@@ -592,24 +593,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     ): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] = {
       def terminate(take: Take[E1, A1]): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] =
         ZChannel.fromZIO {
-          for {
-            latch <- ref.get
-            _     <- latch.await
-            p     <- Promise.make[Nothing, Unit]
-            _     <- queue.offer((take, p))
-            _     <- ref.set(p)
-            _     <- p.await
-          } yield ()
+          ref.get.flatMap(_.await) *>
+            ZIO.fiberIdWith { fiberId =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              queue.offer((take, p)) *> ref.set(p) *> p.await
+            }
         }
 
       ZChannel.readWithCause[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any](
         in =>
           ZChannel.fromZIO {
-            for {
-              p     <- Promise.make[Nothing, Unit]
-              added <- queue.offer((Take.chunk(in), p))
-              _     <- ref.set(p).when(added)
-            } yield ()
+            ZIO.fiberIdWith { fiberId =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              queue.offer((Take.chunk(in), p)).flatMap(added => if (added) ref.set(p) else Exit.unit)
+            }
           } *> producer(queue, ref),
         err => terminate(Take.failCause(err)),
         _ => terminate(Take.end)
@@ -6670,36 +6667,44 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
         ref.modify {
           case s @ Handoff.State.Full(_, notifyProducer) => (notifyProducer.await *> offer(a), s)
-          case Handoff.State.Empty(notifyConsumer)       => (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
+          case Handoff.State.Empty(notifyConsumer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
         }.flatten
       }
 
     def take(implicit trace: Trace): UIO[A] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
         ref.modify {
-          case Handoff.State.Full(a, notifyProducer)   => (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
+          case Handoff.State.Full(a, notifyProducer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
           case s @ Handoff.State.Empty(notifyConsumer) => (notifyConsumer.await *> take, s)
         }.flatten
       }
 
     def poll(implicit trace: Trace): UIO[Option[A]] =
-      Promise.make[Nothing, Unit].flatMap { p =>
-        ref.modify {
-          case Handoff.State.Full(a, notifyProducer) => (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
-          case s @ Handoff.State.Empty(_)            => (ZIO.succeed(None), s)
-        }.flatten
+      ZIO.fiberIdWith { fiberId =>
+        ref
+          .modify[UIO[Option[A]]] {
+            case Handoff.State.Full(a, notifyProducer) =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
+            case s @ Handoff.State.Empty(_) => (Exit.none, s)
+          }
+          .flatten
       }
   }
 
   private[zio] object Handoff {
     def make[A](implicit trace: Trace): UIO[Handoff[A]] =
-      Promise
-        .make[Nothing, Unit]
-        .flatMap(p => Ref.make[State[A]](State.Empty(p)))
-        .map(new Handoff(_))
+      ZIO.fiberIdWith { fiberId =>
+        val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        Exit.succeed(new Handoff(Ref.unsafe.make[State[A]](State.Empty(p))(Unsafe)))
+      }
 
     sealed trait State[+A]
     object State {
