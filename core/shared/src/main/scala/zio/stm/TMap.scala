@@ -63,7 +63,7 @@ final class TMap[K, V] private (
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
 
-      TMap.findBinding(bucket, k) ne null
+      TMap.hasBinding(bucket, k)
     }
 
   /**
@@ -81,7 +81,7 @@ final class TMap[K, V] private (
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
 
-      if (TMap.findBinding(bucket, k) ne null) {
+      if (TMap.hasBinding(bucket, k)) {
         val currSize = tSize.unsafeGet(journal)
         buckets.array(idx).unsafeSet(journal, bucket.filterNot(_._1 == k))
         tSize.unsafeSet(journal, currSize - 1)
@@ -100,7 +100,7 @@ final class TMap[K, V] private (
         val idx     = TMap.indexOf(k, buckets.array.length)
         val bucket  = buckets.array(idx).unsafeGet(journal)
 
-        if (TMap.findBinding(bucket, k) ne null) {
+        if (TMap.hasBinding(bucket, k)) {
           val currSize = tSize.unsafeGet(journal)
           buckets.array(idx).unsafeSet(journal, bucket.filterNot(_._1 == k))
           tSize.unsafeSet(journal, currSize - 1)
@@ -771,6 +771,11 @@ object TMap {
   }
 
   private def indexOf[K](k: K, capacity: Int): Int = hash(k) & (capacity - 1)
+
+  /**
+   * Returns whether `bucket` has a binding for the key `k`.
+   */
+  private def hasBinding[K, V](bucket: List[(K, V)], k: K): Boolean = findBinding(bucket, k) ne null
 
   /**
    * Returns the binding of `bucket` for the key `k`, or `null` when there is
