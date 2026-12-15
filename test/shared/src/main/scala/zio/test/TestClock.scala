@@ -519,11 +519,17 @@ object TestClock extends Serializable {
      * state is `Start`.
      */
     private def warningStart(implicit trace: Trace): UIO[Unit] =
-      warningState.updateSomeZIO { case _: WarningData.Start.type =>
-        ZIO.succeed {
-          val cancel = Clock.globalScheduler.schedule(() => logMessageWithTrace(warning), 5.seconds)(Unsafe)
-          WarningData.pending(cancel)
-        }
+      // The state only moves from `Start` to `Pending` to `Done`, so once it
+      // has left `Start` there is nothing to do and the lock is not taken.
+      warningState.get.flatMap { state =>
+        if (state eq WarningData.Start)
+          warningState.updateSomeZIO { case _: WarningData.Start.type =>
+            ZIO.succeed {
+              val cancel = Clock.globalScheduler.schedule(() => logMessageWithTrace(warning), 5.seconds)(Unsafe)
+              WarningData.pending(cancel)
+            }
+          }
+        else Exit.unit
       }
 
   }
