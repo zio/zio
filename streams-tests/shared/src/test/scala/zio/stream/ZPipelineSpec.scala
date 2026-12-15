@@ -306,7 +306,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
             .runCollect
             .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte, 0x01.toByte, 0xff.toByte)))
         },
-        test("A chunk with a non hex digit emits none of its bytes") {
+        test("A chunk with a non-hex digit emits none of its bytes") {
           ZStream
             .fromChunks(Chunk('a', 'b'), Chunk('c', 'd', 'e', 'g'))
             .via(ZPipeline.hexDecode)
@@ -318,7 +318,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
               )
             }
         },
-        test("The first non hex digit of a pair is reported") {
+        test("The first non-hex digit of a pair is reported") {
           for {
             result <- ZStream.fromChunks(Chunk('x'), Chunk('y')).via(ZPipeline.hexDecode).runCollect.exit
           } yield assert(result)(fails(equalTo(EncodingException("Not a valid hex digit: 'x'"))))
@@ -328,7 +328,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
             result <- ZStream.fromChunks(Chunk('a', 'b', 'g')).via(ZPipeline.hexDecode).runCollect.exit
           } yield assert(result)(fails(equalTo(EncodingException("Extra input at end after last fully encoded byte"))))
         },
-        test("Round trips random bytes") {
+        test("Round-trips random bytes") {
           check(Gen.chunkOf(Gen.byte), Gen.int(1, 64)) { (bytes, chunkSize) =>
             ZStream
               .fromChunk(bytes)

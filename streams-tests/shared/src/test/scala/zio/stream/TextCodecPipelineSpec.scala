@@ -544,7 +544,7 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("Chunk boundaries")(
-        test("utf8Decode decodes 2, 3 and 4 byte characters split at every byte") {
+        test("utf8Decode decodes 2-, 3- and 4-byte characters split at every byte") {
           decodeAtEverySplit(ZPipeline.utf8Decode, StandardCharsets.UTF_8, "a\u00e9b\u20acc\ud83d\ude00d")
         },
         test("decodeStringWith decodes ISO-8859-1 split at every byte") {
