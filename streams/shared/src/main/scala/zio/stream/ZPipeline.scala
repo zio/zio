@@ -2974,9 +2974,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           var prev         = last
           var i            = 0
           while (iterator.hasNextAt(i)) {
-            val curr           = iterator.nextAt(i)
-            val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
-            if (!isFirstElement) out(i - skipped) = (prev, Some(curr))
+            val curr        = iterator.nextAt(i)
+            val hasPrevious = prev.asInstanceOf[AnyRef] ne NoValue
+            if (hasPrevious) out(i - skipped) = (prev, Some(curr))
             prev = curr
             i += 1
           }
