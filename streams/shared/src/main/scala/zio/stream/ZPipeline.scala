@@ -883,8 +883,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           var prev     = previous
           var index    = 0
           while (iterator.hasNextAt(index)) {
-            val in = iterator.nextAt(index)
-            if ((prev.asInstanceOf[AnyRef] eq NoValue) || !f(prev, in)) builder += in
+            val in             = iterator.nextAt(index)
+            val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+            if (isFirstElement || !f(prev, in)) builder += in
             prev = in
             index += 1
           }
@@ -928,8 +929,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
               var next: ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = null
               while (next eq null) {
                 if (iterator.hasNextAt(index)) {
-                  val in = iterator.nextAt(index)
-                  if (prev.asInstanceOf[AnyRef] eq NoValue) {
+                  val in             = iterator.nextAt(index)
+                  val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+                  if (isFirstElement) {
                     builder += in
                     prev = in
                     index += 1
