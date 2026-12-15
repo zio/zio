@@ -814,6 +814,44 @@ object ScheduleSpec extends ZIOBaseSpec {
           ran.map(_._2) == List(0L, 0L, 0L, 0L, Chunk(0L)),
           died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
         )
+      },
+      test("run effectful functions on top of combined steps that are Exits when the steps run") {
+        val error = new RuntimeException("boom")
+        val leaf: Schedule.WithState[Long, Any, Any, Long] = new Schedule[Any, Any, Long] {
+          type State = Long
+          val initial: Long = 0L
+          def step(now: OffsetDateTime, in: Any, state: Long)(implicit
+            trace: Trace
+          ): ZIO[Any, Nothing, (Long, Long, Schedule.Decision)] =
+            Exit.succeed((state + 1, state, Schedule.Decision.Continue(Schedule.Interval.after(now))))
+        }
+        val now                    = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        var calls                  = 0
+        def count[A](a: A): UIO[A] = { calls += 1; ZIO.succeed(a) }
+        val fail: Any => UIO[Any]  = _ => throw error
+        def combined(f: Any => UIO[Any]) = List[Schedule[Any, Any, Any]](
+          (leaf && leaf).mapZIO(f),
+          leaf.andThenEither(leaf).mapZIO(f),
+          leaf.forever.mapZIO(f),
+          leaf.ensuring(ZIO.unit).mapZIO(f),
+          leaf.delays.mapZIO(f),
+          leaf.checkZIO[Any, Any]((_, _) => ZIO.succeed(true)).mapZIO(f),
+          leaf.modifyDelayZIO((_, delay) => ZIO.succeed(delay)).mapZIO(f),
+          (leaf && leaf).foldZIO(0)((z, _) => f(z).as(z + 1))
+        )
+        val schedules = combined(count(_))
+        val steps     = schedules.map(schedule => schedule.step(now, (), schedule.initial))
+        val runs      = combined(fail).map(schedule => schedule.run(now, List(1, 2, 3)))
+        val counted   = calls
+        for {
+          _    <- ZIO.collectAll(steps)
+          _    <- ZIO.collectAll(steps)
+          died <- ZIO.foreach(runs)(_.exit)
+        } yield assertTrue(
+          counted == 0,
+          calls == 2 * schedules.length,
+          died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
+        )
       }
     )
   )

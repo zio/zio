@@ -45,15 +45,16 @@ import scala.{
  * builder of references, gives `null` in place of the earlier elements.
  */
 sealed abstract class ChunkBuilder[A] extends Builder[A, Chunk[A]] { self =>
+
   /**
-   * Adds the elements of `as` to this builder and returns the builder. The
-   * same as `++=`.
+   * Adds the elements of `as` to this builder and returns the builder. The same
+   * as `++=`.
    */
   def addAll(as: TraversableOnce[A]): this.type =
     self ++= as
+
   /**
-   * Adds the element to this builder and returns the builder. The same as
-   * `+=`.
+   * Adds the element to this builder and returns the builder. The same as `+=`.
    */
   def addOne(a: A): this.type =
     self += a
@@ -74,8 +75,7 @@ object ChunkBuilder {
    * and any other value an array of references. It switches to an array of
    * references when a later element has another type. On the JVM, a `null`
    * added after a primitive first element is stored as that primitive's zero
-   * value (`0`, `0.0` or `false`). On Scala.js, it uses an array of
-   * references.
+   * value (`0`, `0.0` or `false`). On Scala.js, it uses an array of references.
    */
   def make[A](): ChunkBuilder[A] =
     new ChunkBuilder[A] {
@@ -123,8 +123,7 @@ object ChunkBuilder {
 
   /**
    * Constructs a generic `ChunkBuilder` with size hint. The hint sets the
-   * initial capacity and does not limit how many elements the builder
-   * accepts.
+   * initial capacity and does not limit how many elements the builder accepts.
    */
   def make[A](sizeHint: SInt): ChunkBuilder[A] = {
     val builder = make[A]()
@@ -150,6 +149,7 @@ object ChunkBuilder {
       as.foreach(+= _)
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -175,16 +175,19 @@ object ChunkBuilder {
       }
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SBoolean]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SBoolean): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
@@ -194,6 +197,7 @@ object ChunkBuilder {
       maxBitIndex = 0
       lastByte = 0.toByte
     }
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Boolean` with the same
      * internal byte buffer and the same bits in its last, partly filled byte.
@@ -210,6 +214,7 @@ object ChunkBuilder {
           self.lastByte == that.lastByte
         case _ => false
       }
+
     /**
      * Returns a chunk of the values added so far, packed eight per byte. Values
      * added later do not change the returned chunk.
@@ -224,14 +229,16 @@ object ChunkBuilder {
       val bytes: Chunk[SByte] = Chunk.fromArray(arrayBuilder.result() :+ lastByte)
       BitChunkByte(bytes, 0, 8 * (bytes.length - 1) + maxBitIndex)
     }
+
     /**
-     * Reserves room for `n` values, packed eight per byte. It does not limit how
-     * many values the builder accepts.
+     * Reserves room for `n` values, packed eight per byte. It does not limit
+     * how many values the builder accepts.
      */
     override def sizeHint(n: SInt): Unit = {
       val hint = if (n == 0) 0 else n / 8 + 1
       arrayBuilder.sizeHint(hint)
     }
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Boolean`.
      */
@@ -245,6 +252,7 @@ object ChunkBuilder {
   final class Byte extends ChunkBuilder[SByte] { self =>
     private val arrayBuilder: ArrayBuilder.ofByte =
       new ArrayBuilder.ofByte
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -252,6 +260,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -259,33 +268,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SByte]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SByte): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Byte` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Byte => self.arrayBuilder == that.arrayBuilder
         case _          => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -298,12 +312,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SByte] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Byte`.
      */
@@ -317,6 +333,7 @@ object ChunkBuilder {
   final class Char extends ChunkBuilder[SChar] { self =>
     private val arrayBuilder: ArrayBuilder.ofChar =
       new ArrayBuilder.ofChar
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -324,6 +341,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -331,33 +349,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SChar]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SChar): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Char` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Char => self.arrayBuilder == that.arrayBuilder
         case _          => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -370,12 +393,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SChar] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Char`.
      */
@@ -390,6 +415,7 @@ object ChunkBuilder {
   final class Double extends ChunkBuilder[SDouble] { self =>
     private val arrayBuilder: ArrayBuilder.ofDouble =
       new ArrayBuilder.ofDouble
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -397,6 +423,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -404,22 +431,26 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SDouble]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SDouble): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -432,23 +463,26 @@ object ChunkBuilder {
      */
     def result(): Chunk[SDouble] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Double` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Double => self.arrayBuilder == that.arrayBuilder
         case _            => false
       }
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Double`.
      */
@@ -462,6 +496,7 @@ object ChunkBuilder {
   final class Float extends ChunkBuilder[SFloat] { self =>
     private val arrayBuilder: ArrayBuilder.ofFloat =
       new ArrayBuilder.ofFloat
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -469,6 +504,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -476,33 +512,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SFloat]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SFloat): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Float` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Float => self.arrayBuilder == that.arrayBuilder
         case _           => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -515,12 +556,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SFloat] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Float`.
      */
@@ -534,6 +577,7 @@ object ChunkBuilder {
   final class Int extends ChunkBuilder[SInt] { self =>
     private val arrayBuilder: ArrayBuilder.ofInt =
       new ArrayBuilder.ofInt
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -541,6 +585,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -548,33 +593,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SInt]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SInt): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
-     * Returns `true` when `that` is a `ChunkBuilder.Int` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * Returns `true` when `that` is a `ChunkBuilder.Int` with the same internal
+     * array buffer. Two builders that have had no calls made on them are equal,
+     * but two separate builders that have been given elements are not, even
+     * when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Int => self.arrayBuilder == that.arrayBuilder
         case _         => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -587,12 +637,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SInt] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Int`.
      */
@@ -606,6 +658,7 @@ object ChunkBuilder {
   final class Long extends ChunkBuilder[SLong] { self =>
     private val arrayBuilder: ArrayBuilder.ofLong =
       new ArrayBuilder.ofLong
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -613,6 +666,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -620,33 +674,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SLong]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SLong): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Long` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Long => self.arrayBuilder == that.arrayBuilder
         case _          => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -659,12 +718,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SLong] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Long`.
      */
@@ -678,6 +739,7 @@ object ChunkBuilder {
   final class Short extends ChunkBuilder[SShort] { self =>
     private val arrayBuilder: ArrayBuilder.ofShort =
       new ArrayBuilder.ofShort
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
@@ -685,6 +747,7 @@ object ChunkBuilder {
       arrayBuilder ++= as
       this
     }
+
     /**
      * Adds the element to this builder and returns the builder.
      */
@@ -692,33 +755,38 @@ object ChunkBuilder {
       arrayBuilder += a
       this
     }
+
     /**
      * Adds the elements of `as` to this builder and returns the builder.
      */
     override def addAll(as: TraversableOnce[SShort]): this.type =
       self ++= as
+
     /**
      * Adds the element to this builder and returns the builder.
      */
     override def addOne(a: SShort): this.type =
       self += a
+
     /**
      * Removes the elements added so far, so `result()` returns an empty chunk
      * until more elements are added.
      */
     def clear(): Unit =
       arrayBuilder.clear()
+
     /**
      * Returns `true` when `that` is a `ChunkBuilder.Short` with the same
-     * internal array buffer. Two builders that have had no calls made on them are equal, but two separate
-     * builders that have been given elements are not, even when the elements
-     * are the same or `clear()` has removed them.
+     * internal array buffer. Two builders that have had no calls made on them
+     * are equal, but two separate builders that have been given elements are
+     * not, even when the elements are the same or `clear()` has removed them.
      */
     override def equals(that: Any): SBoolean =
       that match {
         case that: Short => self.arrayBuilder == that.arrayBuilder
         case _           => false
       }
+
     /**
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
@@ -731,12 +799,14 @@ object ChunkBuilder {
      */
     def result(): Chunk[SShort] =
       Chunk.fromArray(arrayBuilder.result())
+
     /**
      * Reserves room for `n` elements. It does not limit how many elements the
      * builder accepts.
      */
     override def sizeHint(n: SInt): Unit =
       arrayBuilder.sizeHint(n)
+
     /**
      * Returns the name of this builder, `ChunkBuilder.Short`.
      */

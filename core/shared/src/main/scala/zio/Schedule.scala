@@ -311,7 +311,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
         trace: Trace
       ): ZIO[Env1, Nothing, (State, Either[Out, Out2], Decision)] = {
         val onLeft = state._3
-        if (onLeft) self.step(now, in, state._1).flatMap {
+        if (onLeft) Schedule.suspendIfExit(self.step(now, in, state._1)).flatMap {
           case (lState, out, Continue(interval)) =>
             Exit.succeed(((lState, state._2, true), Left(out), Continue(interval)))
           case (lState, _, Done) =>
@@ -368,7 +368,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       override final def step(now: OffsetDateTime, in: In1, state: State)(implicit
         trace: Trace
       ): ZIO[Env1, Nothing, (State, Out, Decision)] =
-        self.step(now, in, state).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, state)).flatMap {
           case (state, out, Done) => Exit.succeed((state, out, Done))
           case (state, out, Continue(interval)) =>
             test(in, out).map { b =>
@@ -403,11 +403,10 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
         Schedule.mapStep(self.step(now, in, state._1)) { result =>
           val s   = result._1
           val out = result._2
-          if (!f(out)) ((s, z), z, Done)
-          else {
+          if (f(out)) {
             val z2 = z :+ out
             ((s, z2), z2, result._3)
-          }
+          } else ((s, z), z, Done)
         }
       }
     }
@@ -531,7 +530,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       override final def step(now: OffsetDateTime, in: In, state: State)(implicit
         trace: Trace
       ): ZIO[Env, Nothing, (State, Duration, Decision)] =
-        self.step(now, in, state).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, state)).flatMap {
           case (state, _, Done) =>
             Exit.succeed((state, Duration.Zero, Done))
           case (state, _, Continue(interval)) =>
@@ -605,7 +604,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       override final def step(now: OffsetDateTime, in: In, state: State)(implicit
         trace: Trace
       ): ZIO[Env, Nothing, (State, Out, Decision)] =
-        self.step(now, in, state).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, state)).flatMap {
           case (state, out, Done)               => finalizer.as((state, out, Done))
           case (state, out, Continue(interval)) => Exit.succeed((state, out, Continue(interval)))
         }
@@ -646,7 +645,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       ): ZIO[Env1, Nothing, (State, Z, Decision)] = {
         val s = state._1
         val z = state._2
-        self.step(now, in, s).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, s)).flatMap {
           case (s, _, Done)                 => Exit.succeed(((s, z), z, Done))
           case (s, out, Continue(interval)) => f(z, out).map(z2 => ((s, z2), z, Continue(interval)))
         }
@@ -664,7 +663,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       override final def step(now: OffsetDateTime, in: In, state: State)(implicit
         trace: Trace
       ): ZIO[Env, Nothing, (State, Out, Decision)] =
-        self.step(now, in, state).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, state)).flatMap {
           case (_, _, Done)                     => step(now, in, initial)
           case (state, out, Continue(interval)) => Exit.succeed((state, out, Continue(interval)))
         }
@@ -697,13 +696,13 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
         if (combined.nonEmpty)
           Exit.succeed(((lState, rState), zippable.zip(out, out2), Continue(combined)))
         else if (lInterval < rInterval)
-          self.step(lInterval.end, in, lState).flatMap {
+          Schedule.suspendIfExit(self.step(lInterval.end, in, lState)).flatMap {
             case ((lState, out, Continue(lInterval))) =>
               loop(in, lState, out, lInterval, rState, out2, rInterval)
             case ((lState, out, _)) => Exit.succeed(((lState, rState), zippable.zip(out, out2), Done))
           }
         else
-          that.step(rInterval.end, in, rState).flatMap {
+          Schedule.suspendIfExit(that.step(rInterval.end, in, rState)).flatMap {
             case ((rState, out2, Continue(rInterval))) =>
               loop(in, lState, out, lInterval, rState, out2, rInterval)
             case ((rState, out2, _)) => Exit.succeed(((lState, rState), zippable.zip(out, out2), Done))
@@ -716,7 +715,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
         val left  = self.step(now, in, state._1)
         val right = that.step(now, in, state._2)
 
-        left.zipWith(right)((_, _)).flatMap {
+        Schedule.suspendIfExit(left.zipWith(right)((_, _))).flatMap {
           case ((lState, out, Continue(lInterval)), (rState, out2, Continue(rInterval))) =>
             loop(in, lState, out, lInterval, rState, out2, rInterval)
           case ((lState, out, _), (rState, out2, _)) =>
@@ -811,7 +810,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       override final def step(now: OffsetDateTime, in: In, state: State)(implicit
         trace: Trace
       ): ZIO[Env1, Nothing, (State, Out, Decision)] =
-        self.step(now, in, state).flatMap {
+        Schedule.suspendIfExit(self.step(now, in, state)).flatMap {
           case (state, out, Done) => Exit.succeed((state, out, Done))
           case (state, out, Continue(interval)) =>
             val delay = Interval(now, interval.start).size
@@ -1227,6 +1226,16 @@ object Schedule {
   ): ZIO[Env, Nothing, B] =
     if (step.isInstanceOf[Exit[_, _]]) step.flatMap(a => ZIO.succeed(f(a)))
     else step.map(f)
+
+  /**
+   * A step to `flatMap` with a function that may return an `Exit`. An `Exit`
+   * runs `flatMap` right away, so for a step that is an `Exit` the result would
+   * be an `Exit` as well, and the effectful combinators on top of it would run
+   * their functions while the step is built: such a step is suspended.
+   */
+  private def suspendIfExit[Env, A](step: ZIO[Env, Nothing, A])(implicit trace: Trace): ZIO[Env, Nothing, A] =
+    if (step.isInstanceOf[Exit[_, _]]) ZIO.suspendSucceed(step)
+    else step
 
   /**
    * `schedule.modifyDelay(f)`, with `f` run in the same way as `mapStep` runs

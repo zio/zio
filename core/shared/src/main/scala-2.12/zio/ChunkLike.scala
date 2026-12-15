@@ -26,10 +26,10 @@ import scala.reflect.ClassTag
 /**
  * `ChunkLike` represents the capability for a `Chunk` to extend Scala's
  * collection library. Because of changes to Scala's collection library in 2.13,
- * separate versions of this trait are implemented for Scala 2.12, and for
- * Scala 2.13 and Scala 3. This allows code in `Chunk` to be written without
- * concern for the implementation details of Scala's collection library to the
- * maximum extent possible.
+ * separate versions of this trait are implemented for Scala 2.12, and for Scala
+ * 2.13 and Scala 3. This allows code in `Chunk` to be written without concern
+ * for the implementation details of Scala's collection library to the maximum
+ * extent possible.
  *
  * Note that `IndexedSeq` is not a referentially transparent interface in that
  * it exposes methods that are partial (e.g. `apply`), allocate mutable state
@@ -56,8 +56,8 @@ private[zio] trait ChunkLike[+A]
   /**
    * Prepends `a1` to the beginning of this chunk, with `bf` building the
    * result. When `bf` is not a `ChunkCanBuildFrom` or the reusable builder
-   * factory of `immutable.IndexedSeq`, `immutable.Seq` or `collection.Seq`
-   * (for example `collection.breakOut`, or a `Chunk` whose static type is
+   * factory of `immutable.IndexedSeq`, `immutable.Seq` or `collection.Seq` (for
+   * example `collection.breakOut`, or a `Chunk` whose static type is
    * `collection.IndexedSeq`), the result has `a1` at the end instead.
    */
   override final def +:[A1 >: A, That](a1: A1)(implicit bf: CanBuildFrom[Chunk[A], A1, That]): That =
@@ -66,12 +66,11 @@ private[zio] trait ChunkLike[+A]
 
   /**
    * Copies up to `length` elements of this chunk, starting from its first
-   * element, into `dest` at `destPos`, stopping at the end of `dest`. It
-   * copies nothing when `length` is zero or negative, or when `destPos` is at
-   * or past the end of `dest`. It throws a
-   * `java.lang.ArrayIndexOutOfBoundsException` when `destPos` is negative and
-   * there are elements to copy. On Scala 2.13 and Scala 3, it returns the
-   * number of elements copied.
+   * element, into `dest` at `destPos`, stopping at the end of `dest`. It copies
+   * nothing when `length` is zero or negative, or when `destPos` is at or past
+   * the end of `dest`. It throws a `java.lang.ArrayIndexOutOfBoundsException`
+   * when `destPos` is negative and there are elements to copy. On Scala 2.13
+   * and Scala 3, it returns the number of elements copied.
    */
   override def copyToArray[A1 >: A](dest: Array[A1], destPos: Int, length: Int): Unit = {
     val n = math.max(math.min(math.min(length, self.length), dest.length - destPos), 0)
@@ -84,9 +83,9 @@ private[zio] trait ChunkLike[+A]
    * Returns a filtered, mapped subset of the elements of this chunk. Elements
    * for which `pf` returns `null` are left out of the result. On Scala 2.12,
    * when the builder factory is not a `ChunkCanBuildFrom` or the reusable one
-   * of `immutable.IndexedSeq`, `immutable.Seq` or `collection.Seq` (for
-   * example `collection.breakOut` to a `Vector`, or a `Chunk` whose static type
-   * is `collection.IndexedSeq`), they are kept.
+   * of `immutable.IndexedSeq`, `immutable.Seq` or `collection.Seq` (for example
+   * `collection.breakOut` to a `Vector`, or a `Chunk` whose static type is
+   * `collection.IndexedSeq`), they are kept.
    */
   override final def collect[B, That](pf: PartialFunction[A, B])(implicit bf: CanBuildFrom[Chunk[A], B, That]): That =
     if (isChunkCanBuildFrom[A, B, That](bf)) collectChunk(pf).asInstanceOf[That]
@@ -116,8 +115,8 @@ private[zio] trait ChunkLike[+A]
     flatMap(ev(_))
 
   /**
-   * Returns the first index for which the given predicate is satisfied, or
-   * `-1` when no element satisfies it.
+   * Returns the first index for which the given predicate is satisfied, or `-1`
+   * when no element satisfies it.
    */
   override final def indexWhere(f: A => Boolean): Int =
     indexWhere(f, 0)
@@ -131,8 +130,8 @@ private[zio] trait ChunkLike[+A]
 
   /**
    * Generates a readable string representation of this chunk using the
-   * specified start, separator, and end strings.
-   * Throws a `java.lang.NullPointerException` when an element is `null`.
+   * specified start, separator, and end strings. Throws a
+   * `java.lang.NullPointerException` when an element is `null`.
    */
   override final def mkString(start: String, sep: String, end: String): String = {
     val iterator = self.chunkIterator
@@ -158,15 +157,15 @@ private[zio] trait ChunkLike[+A]
 
   /**
    * Generates a readable string representation of this chunk using the
-   * specified separator string.
-   * Throws a `java.lang.NullPointerException` when an element is `null`.
+   * specified separator string. Throws a `java.lang.NullPointerException` when
+   * an element is `null`.
    */
   override final def mkString(sep: String): String =
     mkString("", sep, "")
 
   /**
-   * Generates a readable string representation of this chunk.
-   * Throws a `java.lang.NullPointerException` when an element is `null`.
+   * Generates a readable string representation of this chunk. Throws a
+   * `java.lang.NullPointerException` when an element is `null`.
    */
   override final def mkString: String =
     mkString("")
