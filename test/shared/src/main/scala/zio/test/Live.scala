@@ -65,8 +65,9 @@ object Live {
     @transient @volatile private[this] var lastServices: (Services, Services) = null
 
     private[this] val withLiveServices: Services => Services = { services =>
-      val last = lastServices
-      if ((last ne null) && (last._1 eq services)) last._2
+      val last              = lastServices
+      val cachedForServices = (last ne null) && (last._1 eq services)
+      if (cachedForServices) last._2
       else {
         val union = services.unionAll(zenv)
         lastServices = (services, union)
