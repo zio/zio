@@ -4722,7 +4722,7 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
             }
           },
-          test("reads chunks of every shape with odd buffer sizes") {
+          test("reads chunks of every shape with various buffer sizes") {
             val array  = Array.tabulate[Byte](64)(i => (i * 7 + 3).toByte)
             val array2 = Array.tabulate[Byte](10)(i => (100 + i).toByte)
             val chunks = List(
@@ -4979,7 +4979,7 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("toReader")(
-          test("reads chunks of every shape with odd buffer sizes") {
+          test("reads chunks of every shape with various buffer sizes") {
             val array  = Array.tabulate[Char](64)(i => ('a' + i).toChar)
             val array2 = "0123456789".toArray
             val chunks = List(
