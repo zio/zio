@@ -890,7 +890,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             index += 1
           }
 
-          ZChannel.write(builder.result()) *> writer(prev)
+          // `*>` takes its argument by name: passing the `var` itself would box it.
+          val last = prev
+          ZChannel.write(builder.result()) *> writer(last)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
@@ -947,7 +949,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                           loop(i + 1, in)
                         }
                     }
-                } else next = Exit.succeed(ZChannel.write(builder.result()) *> writer(prev))
+                } else {
+                  // `*>` takes its argument by name: passing the `var` itself would box it.
+                  val last = prev
+                  next = Exit.succeed(ZChannel.write(builder.result()) *> writer(last))
+                }
               }
               next
             }
