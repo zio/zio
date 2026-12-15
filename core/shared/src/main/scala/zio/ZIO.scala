@@ -7433,7 +7433,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         // The queue holds no `null` and returns `null` when empty, so a `null`
         // element goes in as `NoValue`.
         val queue = new ConcurrentLinkedQueue[AnyRef]()
-        as.foreach(a => queue.add(if (a.asInstanceOf[AnyRef] eq null) NoValue else a.asInstanceOf[AnyRef]))
+        as.foreach { a =>
+          val element       = a.asInstanceOf[AnyRef]
+          val isNullElement = element eq null
+          queue.add(if (isNullElement) NoValue else element)
+        }
 
         lazy val worker: ZIO[R, E, Unit] =
           ZIO.suspendSucceed(queue.poll() match {
