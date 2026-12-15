@@ -34,6 +34,8 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
 
   @inline private def availableInCurrentChunk: Int = currentChunkLen - currentPos
 
+  @inline private def currentIsArrayChunk: Boolean = currentArray ne null
+
   @inline
   private def readOne(): Char = {
     val res = current(currentPos)
@@ -107,7 +109,7 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
     }
 
   private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit =
-    if (currentArray ne null) {
+    if (currentIsArrayChunk) {
       java.lang.System.arraycopy(currentArray, currentOffset + currentPos, cbuf, off, len)
       currentPos += len
     } else {
