@@ -1588,25 +1588,27 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       case _                         => -1
     }
 
-    // `spare` is the digit left over from the previous chunk, or -1 if there is none
+    // `spare` is the digit left over from the previous chunk, or `NoSpareHexDigit` if there is none
     def decodeChannel(spare: Int): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
+      val hasSpare = spare != NoSpareHexDigit
+
       def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
         val chars  = in.toArray
         val length = chars.length
-        val total  = if (spare >= 0) length + 1 else length
+        val total  = if (hasSpare) length + 1 else length
         if (total == 0) {
           decodeChannel(spare)
         } else {
           val bytes = new Array[Byte](total / 2)
           var bad   = false
           var badCh = ' '
-          var i     = 0
-          var j     = 0
-          // `i` is the index in `chars` of the high digit; -1 stands for `spare`
-          if (spare >= 0) i = -1
+          // `i` is the index in `chars` of the high digit, or `SpareHexDigitIndex` when it is `spare`
+          var i = if (hasSpare) SpareHexDigitIndex else 0
+          var j = 0
           while (!bad && i + 1 < length) {
-            val ch = if (i < 0) spare.toChar else chars(i)
-            val h  = digitValue(ch)
+            val highIsSpare = i == SpareHexDigitIndex
+            val ch          = if (highIsSpare) spare.toChar else chars(i)
+            val h           = digitValue(ch)
             if (h < 0) {
               bad = true
               badCh = ch
@@ -1624,9 +1626,15 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             }
           }
           if (bad) {
-            ZChannel.fail(EncodingException(s"Not a valid hex digit: '$badCh'"))
+            // `ZChannel.fail` takes its argument by name: reading the `var` in it would box it.
+            val invalidDigit = badCh
+            ZChannel.fail(EncodingException(s"Not a valid hex digit: '$invalidDigit'"))
           } else {
-            val newSpare = if (i < 0) spare else if (i < length) chars(i).toInt else -1
+            val spareUnpaired = i == SpareHexDigitIndex
+            val newSpare =
+              if (spareUnpaired) spare
+              else if (i < length) chars(i).toInt
+              else NoSpareHexDigit
             ZChannel.write(Chunk.fromArray(bytes)) *> decodeChannel(newSpare)
           }
         }
@@ -1635,10 +1643,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.fail(EncodingException("Input stream should be infallible"))
 
       def done(u: Any): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] =
-        if (spare < 0) {
-          ZChannel.succeed(())
-        } else {
+        if (hasSpare) {
           ZChannel.fail(EncodingException("Extra input at end after last fully encoded byte"))
+        } else {
+          ZChannel.succeed(())
         }
 
       ZChannel.readWith[Any, Any, zio.Chunk[Char], Any, EncodingException, zio.Chunk[Byte], Unit](
@@ -1648,7 +1656,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       )
     }
 
-    ZPipeline.fromChannel(decodeChannel(-1))
+    ZPipeline.fromChannel(decodeChannel(NoSpareHexDigit))
   }
 
   /**
@@ -2828,6 +2836,12 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   private final val DefaultCharsetBufferSize = 4096
 
+  // The `spare` of `hexDecode` when no digit is left over from the previous chunk
+  private final val NoSpareHexDigit = -1
+
+  // The index of the high digit in `hexDecode` when that digit is `spare`, before the chunk
+  private final val SpareHexDigitIndex = -1
+
   private val HexDigits: Array[Char] = "0123456789abcdef".toCharArray
 
   /**
@@ -2984,9 +2998,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
     final def push(in: Chunk[In]): Chunk[Byte] = {
       putAll(in)
-      if (charBuffer.position() > 0) encode(endOfInput = false)
+      if (hasBufferedChars) encode(endOfInput = false)
       result()
     }
+
+    private def hasBufferedChars: Boolean = charBuffer.position() > 0
 
     final def finish(): Chunk[Byte] = {
       encode(endOfInput = true)
