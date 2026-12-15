@@ -879,7 +879,7 @@ object TArraySpec extends ZIOBaseSpec {
           result <- tArray.toChunk.commit
         } yield assert(result)(equalTo(Chunk(1, 2, 3, 4)))
       },
-      test("toList and toChunk of an empty array") {
+      test("toList and toChunk return nothing for an empty array") {
         for {
           tArray <- TArray.empty[Int].commit
           list   <- tArray.toList.commit
