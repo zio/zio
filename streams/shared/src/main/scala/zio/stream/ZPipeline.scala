@@ -908,9 +908,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
+    type Channel = ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]
+
     // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
     // elements can be `null`.
-    def writer(previous: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(previous: In): Channel =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
           ZChannel.unwrap {
@@ -920,13 +922,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
             // cannot overflow the stack. Any other effect ends the `while` loop: the rest of the chunk
             // runs in its `flatMap`, which the fiber runs without growing the stack.
-            def loop(
-              start: Int,
-              previous: In
-            ): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = {
-              var index                                                                         = start
-              var prev                                                                          = previous
-              var next: ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = null
+            def loop(start: Int, previous: In): ZIO[Env, Err, Channel] = {
+              var index                        = start
+              var prev                         = previous
+              var next: ZIO[Env, Err, Channel] = null
               while (next eq null) {
                 if (iterator.hasNextAt(index)) {
                   val in             = iterator.nextAt(index)
