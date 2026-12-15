@@ -546,9 +546,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
         val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
           // With no child, the combination has always received `null`.
-          exit.mapExit(
-            self.combineWithChildResult(if (self.lastDone.asInstanceOf[AnyRef] eq NoValue) null else self.lastDone, _)
-          ),
+          exit.mapExit { doneValue =>
+            val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
+            self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
+          },
           _ => lastClose,
           self.upstreamExecutor.close
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
@@ -567,12 +568,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       )
 
     def finishWithDoneValue(doneValue: Any): Unit = {
+      val isFirstChildDone = parentSubexecutor.lastDone.asInstanceOf[AnyRef] eq NoValue
       val modifiedParent =
         parentSubexecutor.copy(
           lastDone =
-            if (parentSubexecutor.lastDone.asInstanceOf[AnyRef] ne NoValue)
-              parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
-            else doneValue
+            if (isFirstChildDone) doneValue
+            else parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
         )
 
       val thisClose = childExecutor.close(Exit.succeed(doneValue))

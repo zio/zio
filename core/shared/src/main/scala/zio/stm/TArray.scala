@@ -325,18 +325,20 @@ final class TArray[A] private[stm] (private[stm] val array: Array[TRef[A]]) exte
    */
   def reduceOption(op: (A, A) => A): USTM[Option[A]] =
     ZSTM.Effect { (journal, _, _) =>
-      var i        = 0
-      var res: Any = NoValue
+      var i      = 0
+      var res: A = NoValue.asInstanceOf[A]
 
       while (i < array.length) {
         val a = array(i).unsafeGet(journal)
 
-        res = if (res.asInstanceOf[AnyRef] eq NoValue) a else op(res.asInstanceOf[A], a)
+        val isFirstElement = res.asInstanceOf[AnyRef] eq NoValue
+        res = if (isFirstElement) a else op(res, a)
 
         i += 1
       }
 
-      if (res.asInstanceOf[AnyRef] eq NoValue) None else Some(res.asInstanceOf[A])
+      val isEmptyArray = res.asInstanceOf[AnyRef] eq NoValue
+      if (isEmptyArray) None else Some(res)
     }
 
   /**

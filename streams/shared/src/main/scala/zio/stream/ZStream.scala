@@ -3429,8 +3429,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    mapAccum[Any, A1](NoValue) { (s, a) =>
-      val a1 = if (s.asInstanceOf[AnyRef] eq NoValue) a else f(s.asInstanceOf[A1], a)
+    mapAccum[A1, A1](NoValue.asInstanceOf[A1]) { (s, a) =>
+      val isFirstElement = s.asInstanceOf[AnyRef] eq NoValue
+      val a1             = if (isFirstElement) a else f(s, a)
       (a1, a1)
     }
 

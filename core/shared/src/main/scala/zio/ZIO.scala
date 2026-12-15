@@ -7438,7 +7438,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         lazy val worker: ZIO[R, E, Unit] =
           ZIO.suspendSucceed(queue.poll() match {
             case null => Exit.unit
-            case a    => f((if (a eq NoValue) null else a).asInstanceOf[A]) *> worker
+            case a =>
+              val isNullElement = a eq NoValue
+              f((if (isNullElement) null else a).asInstanceOf[A]) *> worker
           })
 
         val workers = ZIO.replicate(parallelism)(worker)

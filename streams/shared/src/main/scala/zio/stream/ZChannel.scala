@@ -2276,7 +2276,7 @@ object ZChannel {
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
         val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
-        val lastDone       = new AtomicReference[Any](NoValue)
+        val lastDone       = new AtomicReference[OutDone](NoValue.asInstanceOf[OutDone])
         val errorSignal    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits        = Semaphore.unsafe.make(n0)(Unsafe)
 
@@ -2293,8 +2293,9 @@ object ZChannel {
                     // `lastDone` is `NoValue` until an inner channel is done,
                     // because a done value can be `null`.
                     lastDone.updateAndGet { lastDone =>
-                      if (lastDone.asInstanceOf[AnyRef] eq NoValue) x.value
-                      else f(lastDone.asInstanceOf[OutDone], x.value)
+                      val isFirstDone = lastDone.asInstanceOf[AnyRef] eq NoValue
+                      if (isFirstDone) x.value
+                      else f(lastDone, x.value)
                     }
                   }
                 case Left(l: Left[OutErr, OutDone]) =>
@@ -2366,9 +2367,10 @@ object ZChannel {
                      case Left(x: Right[OutErr, OutDone]) =>
                        permits.withPermits(n0)(ZIO.unit).interruptible *>
                          ZIO.suspendSucceed {
-                           val last = lastDone.get
-                           if (last.asInstanceOf[AnyRef] eq NoValue) outgoing.offer(Result.Done(x.value))
-                           else outgoing.offer(Result.Done(f(last.asInstanceOf[OutDone], x.value)))
+                           val last          = lastDone.get
+                           val noInnerIsDone = last.asInstanceOf[AnyRef] eq NoValue
+                           if (noInnerIsDone) outgoing.offer(Result.Done(x.value))
+                           else outgoing.offer(Result.Done(f(last, x.value)))
                          }
                      case Left(l: Left[OutErr, OutDone]) => outgoing.offer(Result.Error(l.value))
                      case Right(cause)                   => outgoing.offer(Result.Fatal(cause))
