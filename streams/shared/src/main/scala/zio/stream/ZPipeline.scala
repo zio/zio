@@ -875,7 +875,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
     // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
     // elements can be `null`.
-    def writer(previous: Any): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
           val iterator = chunk.chunkIterator
@@ -884,7 +884,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           var index    = 0
           while (iterator.hasNextAt(index)) {
             val in = iterator.nextAt(index)
-            if ((prev.asInstanceOf[AnyRef] eq NoValue) || !f(prev.asInstanceOf[In], in)) builder += in
+            if ((prev.asInstanceOf[AnyRef] eq NoValue) || !f(prev, in)) builder += in
             prev = in
             index += 1
           }
@@ -895,7 +895,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(NoValue))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -909,7 +909,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
     // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
     // elements can be `null`.
-    def writer(previous: Any): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    def writer(previous: In): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
           ZChannel.unwrap {
@@ -921,7 +921,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             // runs in its `flatMap`, which the fiber runs without growing the stack.
             def loop(
               start: Int,
-              previous: Any
+              previous: In
             ): ZIO[Env, Err, ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]] = {
               var index                                                                         = start
               var prev                                                                          = previous
@@ -934,7 +934,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                     prev = in
                     index += 1
                   } else
-                    f(prev.asInstanceOf[In], in) match {
+                    f(prev, in) match {
                       case Exit.Success(equal) =>
                         if (!equal) builder += in
                         prev = in
@@ -957,7 +957,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(NoValue))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
