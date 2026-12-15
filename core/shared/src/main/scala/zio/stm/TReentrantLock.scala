@@ -104,8 +104,9 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
    */
   lazy val acquireWrite: USTM[Int] =
     ZSTM.Effect { (journal, fiberId, _) =>
-      val n = tryAcquireWrite(journal, fiberId)
-      if (n == 0) throw ZSTM.RetryException
+      val n        = tryAcquireWrite(journal, fiberId)
+      val acquired = n > 0
+      if (!acquired) throw ZSTM.RetryException
       n
     }
 
@@ -116,8 +117,9 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
    */
   private lazy val acquireWriteOrRegister: USTM[Int] =
     ZSTM.Effect { (journal, fiberId, _) =>
-      val n = tryAcquireWrite(journal, fiberId)
-      if (n == 0) waitingWriters.unsafeSet(journal, waitingWriters.unsafeGet(journal) + 1)
+      val n        = tryAcquireWrite(journal, fiberId)
+      val acquired = n > 0
+      if (!acquired) waitingWriters.unsafeSet(journal, waitingWriters.unsafeGet(journal) + 1)
       n
     }
 
@@ -127,8 +129,9 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
    */
   private lazy val acquireWriteRegistered: USTM[Int] =
     ZSTM.Effect { (journal, fiberId, _) =>
-      val n = tryAcquireWrite(journal, fiberId)
-      if (n == 0) throw ZSTM.RetryException
+      val n        = tryAcquireWrite(journal, fiberId)
+      val acquired = n > 0
+      if (!acquired) throw ZSTM.RetryException
       waitingWriters.unsafeSet(journal, waitingWriters.unsafeGet(journal) - 1)
       n
     }
@@ -144,7 +147,8 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
    */
   private def acquireWriteWaiting(restore: ZIO.InterruptibilityRestorer)(implicit trace: Trace): UIO[Int] =
     acquireWriteOrRegister.commit.flatMap { n =>
-      if (n > 0) ZIO.succeed(n)
+      val acquired = n > 0
+      if (acquired) ZIO.succeed(n)
       else restore(acquireWriteRegistered.commit).onInterrupt(deregisterWriter.commit)
     }
 
@@ -267,11 +271,15 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
   /**
    * Obtains a write lock in a scoped context, waiting while another fiber holds
    * a read or write lock, and releases it when the scope is closed. With writer
-   * priority, fibers that hold no read lock can't acquire one while it waits.
-   * Succeeds with the number of write locks the fiber holds.
+   * priority, fibers that hold no read lock can't acquire one while it waits,
+   * and the wait can be interrupted. Succeeds with the number of write locks
+   * the fiber holds.
    */
   def writeLock(implicit trace: Trace): ZIO[Scope, Nothing, Int] =
-    if (writerPriority) ZIO.acquireRelease(ZIO.uninterruptibleMask(acquireWriteWaiting(_)))(_ => releaseWrite.commit)
+    if (writerPriority)
+      // Not `acquireRelease`: its acquisition is uninterruptible, so a waiting writer could not be interrupted, and
+      // would keep new readers out until it gets the lock.
+      ZIO.uninterruptibleMask(restore => acquireWriteWaiting(restore).tap(_ => ZIO.addFinalizer(releaseWrite.commit)))
     else ZIO.acquireRelease(acquireWrite.commit)(_ => releaseWrite.commit)
 
   /**
@@ -291,12 +299,11 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
       data.unsafeGet(journal) match {
         case readLock: ReadLock =>
           // With writer priority, readers that hold no read lock wait behind
-          // waiting writers.
-          if (
-            writerPriority && delta > 0 && readLock.readLocks(fiberId) == 0 &&
-            waitingWriters.unsafeGet(journal) > 0
-          )
-            throw ZSTM.RetryException
+          // waiting writers. `waitingWriters` is only read when needed: a read
+          // adds it to the transaction's read set.
+          val isNewReader              = delta > 0 && readLock.readLocks(fiberId) == 0
+          def writerIsWaiting: Boolean = waitingWriters.unsafeGet(journal) > 0
+          if (writerPriority && isNewReader && writerIsWaiting) throw ZSTM.RetryException
           val res = readLock.adjust(fiberId, delta)
           data.unsafeSet(journal, res)
           res.readLocks(fiberId)
