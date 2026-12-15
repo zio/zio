@@ -766,6 +766,10 @@ object ChunkSpec extends ZIOBaseSpec {
           as.updated(i % 256, as(i % 256) + a)
         }
         assertTrue(chunk.sum == 257)
+      },
+      test("apply returns a null value set by updated") {
+        val chunk = Chunk("a", "b", "c").updated(1, "x").updated(1, null)
+        assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {

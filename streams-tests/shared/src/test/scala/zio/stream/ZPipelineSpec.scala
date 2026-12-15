@@ -2,7 +2,7 @@ package zio.stream
 
 import zio._
 import zio.stream.encoding.EncodingException
-import zio.test.Assertion.{equalTo, fails, isEmpty}
+import zio.test.Assertion.{equalTo, fails, isEmpty, isNull}
 import zio.test._
 
 import java.nio.charset.Charset
@@ -100,6 +100,59 @@ object ZPipelineSpec extends ZIOBaseSpec {
           }
         }
       ),
+      suite("mapAccum")(
+        test("carries the state across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <- ZStream
+                          .fromChunks(chunks: _*)
+                          .via(ZPipeline.mapAccum(0L)((sum: Long, i: Int) => (sum + i, sum + i)))
+                          .runCollect
+            } yield assertTrue(result == chunks.flatten.mapAccum(0L)((sum, i) => (sum + i, sum + i))._2)
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline   = ZPipeline.mapAccum[Int, Int, Int]({ evaluated.incrementAndGet(); 10 })((s, i) => (s + i, s + i))
+            first     <- ZStream(1, 2).via(pipeline).runCollect
+            second    <- ZStream(3).via(pipeline).runCollect
+            count     <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(11, 13), second == Chunk(13), count == 2)
+        },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            exit <- ZStream(1, 2, 3).via(ZPipeline.mapAccum(0)((_: Int, _: Int) => throw boom)).runCollect.exit
+          } yield assertTrue(exit.causeOption.flatMap(_.dieOption).contains(boom))
+        }
+      ),
+      suite("scan")(
+        test("emits the initial state, then each running result, across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <-
+                ZStream.fromChunks(chunks: _*).via(ZPipeline.scan(0L)((sum: Long, i: Int) => sum + i)).runCollect
+            } yield assertTrue(result == chunks.flatten.scanLeft(0L)(_ + _))
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline =
+              ZPipeline.scan[Int, Int]({ evaluated.incrementAndGet(); 10 })(_ + _)
+            result <- ZStream(1, 2).via(pipeline).runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(result == Chunk(10, 11, 13), count == 1)
+        }
+      ),
+      test("zipWithIndex") {
+        check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+          for {
+            result <- ZStream.fromChunks(chunks: _*).via(ZPipeline.zipWithIndex[Int]).runCollect
+          } yield assertTrue(result == chunks.flatten.zipWithIndex.map { case (a, i) => (a, i.toLong) })
+        }
+      },
       suite("mapChunksZIO")(
         test("maps chunks with effect") {
           val pipeline = ZPipeline.mapChunksZIO[Any, Nothing, Int, String] { chunk =>
@@ -364,6 +417,28 @@ object ZPipelineSpec extends ZIOBaseSpec {
                         .exit
             collected <- collector.takeAll
           } yield assert(result)(fails(equalTo(5))) && assert(collected)(equalTo(Chunk(1, 2, 3, 4)))
+        },
+        test("stops at a Left holding null") {
+          for {
+            collector <- Queue.unbounded[Int]
+            result <- ZStream
+                        .fromChunk(Chunk(1, 2, 3))
+                        .via(ZPipeline.mapEitherChunked(i => if (i == 2) Left(null: String) else Right(i)))
+                        .run(ZSink.fromQueue(collector))
+                        .exit
+            collected <- collector.takeAll
+          } yield assert(result)(fails(isNull)) && assert(collected)(equalTo(Chunk(1)))
+        },
+        test("stops at a Left in a later chunk, after an empty chunk") {
+          val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3, 4)))
+          for {
+            collector <- Queue.unbounded[Int]
+            result <- stream
+                        .via(ZPipeline.mapEitherChunked(i => if (i == 3) Left(null: String) else Right(i)))
+                        .run(ZSink.fromQueue(collector))
+                        .exit
+            collected <- collector.takeAll
+          } yield assert(result)(fails(isNull)) && assert(collected)(equalTo(Chunk(1, 2)))
         }
       ),
       suite("mapChunksEither")(

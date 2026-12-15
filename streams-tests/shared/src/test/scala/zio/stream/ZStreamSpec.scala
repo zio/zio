@@ -3685,7 +3685,12 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamResult <- s.scanReduce(_ + _).runCollect
               chunkResult  <- s.runCollect.map(_.scan(0)(_ + _).tail)
             } yield assert(streamResult)(equalTo(chunkResult))
-          })
+          }),
+          test("passes a null first element to the function") {
+            assertZIO(
+              ZStream[String](null, "a", "b").scanReduce((acc, s) => s"$acc+$s").runCollect
+            )(equalTo(Chunk[String](null, "null+a", "null+a+b")))
+          }
         ),
         suite("schedule")(
           test("schedule") {
