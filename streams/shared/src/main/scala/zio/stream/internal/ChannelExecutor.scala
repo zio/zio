@@ -545,7 +545,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       onDone = { (exit: Exit[Any, Any]) =>
         val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
-          // With no child, the combination has always received `null`.
+          // As before, when no child is done, the combination receives `null`.
           exit.mapExit { doneValue =>
             val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
