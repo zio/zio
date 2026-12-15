@@ -6068,7 +6068,7 @@ object ZStreamSpec extends ZIOBaseSpec {
             ZStream.paginateZIO(0)(s => ZIO.succeed((s, if (s < 2) Some(s + 1) else None))).chunks.runCollect
           )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
         },
-        test("paginateZIO fails after the elements before the failure") {
+        test("paginateZIO emits the elements before a failure, then fails") {
           assertZIO(
             ZStream
               .paginateZIO(0)(s => if (s == 2) ZIO.fail("boom") else ZIO.succeed((s, Some(s + 1))))
@@ -6295,7 +6295,7 @@ object ZStreamSpec extends ZIOBaseSpec {
             ZStream.unfoldZIO(0)(i => ZIO.succeed(if (i < 3) Some((i, i + 1)) else None)).chunks.runCollect
           )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
         },
-        test("unfoldZIO fails after the elements before the failure") {
+        test("unfoldZIO emits the elements before a failure, then fails") {
           assertZIO(
             ZStream
               .unfoldZIO(0)(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(Some((i, i + 1))))

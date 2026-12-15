@@ -484,7 +484,8 @@ object ZPipelineSpec extends ZIOBaseSpec {
           } yield assert(res)(equalTo(Chunk(1, 2))) && assert(compared)(equalTo(Chunk(1 -> 2, 2 -> 2)))
         },
         test("handles null elements") {
-          // `ZIO.succeed` is not an `Exit`, so this runs the comparisons in `flatMap` rather than in the loop.
+          // `effectful` returns `ZIO.succeed`, which is not an `Exit`, so it runs the comparisons in `flatMap`
+          // rather than in the loop.
           val pure      = ZPipeline.changesWithZIO[Any, Nothing, String]((l, r) => Exit.succeed(l == r))
           val effectful = ZPipeline.changesWithZIO[Any, Nothing, String]((l, r) => ZIO.succeed(l == r))
           val stream    = ZStream.fromChunks(Chunk[String](null, null), Chunk.empty, Chunk[String]("a", null, null))
