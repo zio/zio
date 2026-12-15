@@ -169,48 +169,57 @@ sealed trait TestTrace[+A] { self =>
    * Sets the source code of the whole assertion on every node in the tree,
    * nested children included. A `None` argument clears it.
    */
-  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] =
-    self match {
-      case node: TestTrace.Node[_] =>
-        node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
-      case TestTrace.AndThen(left, right) =>
-        TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
-      case and: TestTrace.And =>
-        TestTrace
-          .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case or: TestTrace.Or =>
-        TestTrace
-          .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case not: TestTrace.Not =>
-        TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
-    }
+  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] = {
+    val nothingToClear = completeCode.isEmpty && !TestTrace.hasCompleteCode(self)
+    if (nothingToClear) self
+    else
+      self match {
+        case node: TestTrace.Node[_] =>
+          node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
+        case TestTrace.AndThen(left, right) =>
+          TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
+        case and: TestTrace.And =>
+          TestTrace
+            .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case or: TestTrace.Or =>
+          TestTrace
+            .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case not: TestTrace.Not =>
+          TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
+      }
+  }
 
   /**
    * Sets `genFailureDetails` on every node of the tree, nested children
-   * included, that has none yet.
+   * included, that has none yet. A `None` argument leaves the trace unchanged.
    */
   final def withGenFailureDetails(genFailureDetails: Option[GenFailureDetails]): TestTrace[A] =
-    self match {
-      case node: TestTrace.Node[_] =>
-        node.copy(
-          genFailureDetails = node.genFailureDetails.orElse(genFailureDetails),
-          children = node.children.map(_.withGenFailureDetails(genFailureDetails))
-        )
-      case TestTrace.AndThen(left, right) =>
-        TestTrace.AndThen(left.withGenFailureDetails(genFailureDetails), right.withGenFailureDetails(genFailureDetails))
-      case and: TestTrace.And =>
-        TestTrace
-          .And(and.left.withGenFailureDetails(genFailureDetails), and.right.withGenFailureDetails(genFailureDetails))
-          .asInstanceOf[TestTrace[A]]
-      case or: TestTrace.Or =>
-        TestTrace
-          .Or(or.left.withGenFailureDetails(genFailureDetails), or.right.withGenFailureDetails(genFailureDetails))
-          .asInstanceOf[TestTrace[A]]
-      case not: TestTrace.Not =>
-        TestTrace.Not(not.trace.withGenFailureDetails(genFailureDetails)).asInstanceOf[TestTrace[A]]
-    }
+    if (genFailureDetails.isEmpty) self
+    else
+      self match {
+        case node: TestTrace.Node[_] =>
+          node.copy(
+            genFailureDetails = node.genFailureDetails.orElse(genFailureDetails),
+            children = node.children.map(_.withGenFailureDetails(genFailureDetails))
+          )
+        case TestTrace.AndThen(left, right) =>
+          TestTrace.AndThen(
+            left.withGenFailureDetails(genFailureDetails),
+            right.withGenFailureDetails(genFailureDetails)
+          )
+        case and: TestTrace.And =>
+          TestTrace
+            .And(and.left.withGenFailureDetails(genFailureDetails), and.right.withGenFailureDetails(genFailureDetails))
+            .asInstanceOf[TestTrace[A]]
+        case or: TestTrace.Or =>
+          TestTrace
+            .Or(or.left.withGenFailureDetails(genFailureDetails), or.right.withGenFailureDetails(genFailureDetails))
+            .asInstanceOf[TestTrace[A]]
+        case not: TestTrace.Not =>
+          TestTrace.Not(not.trace.withGenFailureDetails(genFailureDetails)).asInstanceOf[TestTrace[A]]
+      }
 
   /**
    * Returns the first generator failure details set on a node, from left to
@@ -346,6 +355,28 @@ object TestTrace {
     }
 
   /**
+   * The message of a node built without one.
+   */
+  private val defaultMessage: ErrorMessage = ErrorMessage.choice("Result was true", "Result was false")
+
+  /**
+   * Returns `true` when a node of `trace`, nested children included, has its
+   * complete code set: exactly when `withCompleteCode(None)` changes `trace`.
+   */
+  private def hasCompleteCode(trace: TestTrace[_]): Boolean =
+    trace match {
+      case node: TestTrace.Node[_] =>
+        node.completeCode.isDefined || (node.children match {
+          case Some(children) => hasCompleteCode(children)
+          case None           => false
+        })
+      case TestTrace.AndThen(left, right) => hasCompleteCode(left) || hasCompleteCode(right)
+      case and: TestTrace.And             => hasCompleteCode(and.left) || hasCompleteCode(and.right)
+      case or: TestTrace.Or               => hasCompleteCode(or.left) || hasCompleteCode(or.right)
+      case not: TestTrace.Not             => hasCompleteCode(not.trace)
+    }
+
+  /**
    * A marker on a node of a trace.
    */
   sealed trait Annotation
@@ -370,7 +401,7 @@ object TestTrace {
 
   private[test] case class Node[+A](
     result: Result[A],
-    message: ErrorMessage = ErrorMessage.choice("Result was true", "Result was false"),
+    message: ErrorMessage = TestTrace.defaultMessage,
     children: Option[TestTrace[Boolean]] = None,
     span: Option[Span] = None,
     parentSpan: Option[Span] = None,
