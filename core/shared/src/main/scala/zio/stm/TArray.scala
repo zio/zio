@@ -347,9 +347,13 @@ final class TArray[A] private[stm] (private[stm] val array: Array[TRef[A]]) exte
    * `op`, or returns `None` when the array is empty.
    */
   def reduceOptionSTM[E](op: (A, A) => STM[E, A]): STM[E, Option[A]] =
-    foldSTM[E, Any](NoValue) { (acc, a) =>
-      if (acc.asInstanceOf[AnyRef] eq NoValue) STM.succeedNow(a) else op(acc.asInstanceOf[A], a)
-    }.map(acc => if (acc.asInstanceOf[AnyRef] eq NoValue) None else Some(acc.asInstanceOf[A]))
+    foldSTM[E, A](NoValue.asInstanceOf[A]) { (acc, a) =>
+      val isFirstElement = acc.asInstanceOf[AnyRef] eq NoValue
+      if (isFirstElement) STM.succeedNow(a) else op(acc, a)
+    }.map { acc =>
+      val isEmptyArray = acc.asInstanceOf[AnyRef] eq NoValue
+      if (isEmptyArray) None else Some(acc)
+    }
 
   /**
    * Returns the size of the array.
