@@ -2070,9 +2070,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             val iterator                   = chunk.chunkIterator
             var index: Int                 = 0
             var error: Err                 = NoValue.asInstanceOf[Err]
-            def noErrorYet: Boolean        = error.asInstanceOf[AnyRef] eq NoValue
+            // Takes `error` as a parameter: reading the `var` from here would box it.
+            def isNoError(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
 
-            while (index < size && noErrorYet) {
+            while (index < size && isNoError(error)) {
               val in = iterator.nextAt(index)
               index += 1
               f(in) match {
@@ -2083,7 +2084,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
             val values = builder.result()
             val next =
-              if (noErrorYet) reader
+              if (isNoError(error)) reader
               else ZChannel.refailCause(Cause.fail(error))
             if (values.nonEmpty) ZChannel.write(values) *> next else next
           }
