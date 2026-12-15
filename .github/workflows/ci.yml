@@ -249,6 +249,7 @@ jobs:
         path: |
           ~/.m2/repository
           !~/.m2/repository/dev/zio/zio*
+          !~/.m2/repository/**/*.lastUpdated
         key: maven-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
         restore-keys: maven-${{ matrix.scala }}-
     - name: Run tests
@@ -323,6 +324,7 @@ jobs:
           path: |
             ~/.m2/repository
             !~/.m2/repository/dev/zio/zio*
+            !~/.m2/repository/**/*.lastUpdated
           key: maven-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
           restore-keys: maven-default-
       - name: Test on different JVM versions
