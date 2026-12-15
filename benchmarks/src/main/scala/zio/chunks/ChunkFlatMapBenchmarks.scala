@@ -14,16 +14,12 @@ class ChunkFlatMapBenchmarks {
   @Param(Array("1000"))
   var size: Int = _
 
-  var chunk: Chunk[Int]   = _
-  var vector: Vector[Int] = _
-  var list: List[Int]     = _
+  var chunk: Chunk[Int] = _
 
   @Setup(Level.Trial)
   def setup(): Unit = {
     val array = (1 to size).toArray
     chunk = Chunk.fromArray(array)
-    vector = array.toVector
-    list = array.toList
   }
 
   @Benchmark

@@ -27,14 +27,12 @@ class QueueBackPressureBenchmark {
   var zioQ: Queue[Int]                      = _
   var fs2Q: cats.effect.std.Queue[CIO, Int] = _
   var zioTQ: TQueue[Int]                    = _
-  // var monixQ: monix.catnap.ConcurrentQueue[MTask, Int] = _
 
   @Setup(Level.Trial)
   def createQueues(): Unit = {
     zioQ = unsafeRun(Queue.bounded[Int](queueSize))
     fs2Q = cats.effect.std.Queue.bounded[CIO, Int](queueSize).unsafeRunSync()
     zioTQ = unsafeRun(TQueue.bounded(queueSize).commit)
-    // monixQ = monix.catnap.ConcurrentQueue.bounded[MTask, Int](queueSize).runSyncUnsafe()
   }
 
   @Benchmark
@@ -101,18 +99,4 @@ class QueueBackPressureBenchmark {
 
     io.unsafeRunSync()
   }
-
-  // @Benchmark
-  // def monixQueue(): Int = {
-  //   import BenchmarkUtil.monixScheduler
-
-  //   val io = for {
-  //     offers <- monixForkAll(List.fill(parallelism)(monixRepeat(totalSize / parallelism)(monixQ.offer(0))))
-  //     takes  <- monixForkAll(List.fill(parallelism)(monixRepeat(totalSize / parallelism)(monixQ.poll.map(_ => ()))))
-  //     _      <- offers.join
-  //     _      <- takes.join
-  //   } yield 0
-
-  //   io.runSyncUnsafe()
-  // }
 }

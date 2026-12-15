@@ -51,7 +51,7 @@ class ParallelMergeSortBenchmark {
   @Benchmark
   def scalaCollectionSort(): Unit = {
     val sortOutput = sortInput.map(_.sorted)
-    sortInput.zip(sortOutput).foreach(verifySorted)
+    BenchmarkUtil.unsafeRun(ZIO.foreachDiscard(sortInput.zip(sortOutput))(verifySorted))
   }
 
   private def benchMergeSort(runtime: Runtime[Any]): Unit =
