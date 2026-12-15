@@ -17,6 +17,7 @@
 package zio
 
 import zio.Cause.Both
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.PrintWriter
@@ -225,12 +226,13 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * `Stackless`) are tested before their children.
    */
   final def find[Z](f: PartialFunction[Cause[E], Z]): Option[Z] = {
-    // `applyOrElse` with a private sentinel, unlike `f.lift`, allocates nothing for the nodes at
-    // which `f` is not defined. `f` can return any value, `null` included, but not the sentinel.
+    // `applyOrElse` with `NoValue`, unlike `f.lift`, allocates nothing for the nodes at which `f` is
+    // not defined. `f` can return any value, `null` included, but not `NoValue`.
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Option[Z] = {
-      val out = f.applyOrElse[Cause[E], Any](cause, Cause.NotFoundFn)
-      if (out.asInstanceOf[AnyRef] ne Cause.NotFound) Some(out.asInstanceOf[Z])
+      val out       = f.applyOrElse(cause, Cause.noValueFn.asInstanceOf[Cause[E] => Z])
+      val isDefined = out.asInstanceOf[AnyRef] ne NoValue
+      if (isDefined) Some(out)
       else {
         cause match {
           case Then(left, right)   => loop(left, right :: stack)
@@ -987,6 +989,12 @@ object Cause extends Serializable {
   private[zio] val none: Cause[Option[Nothing]] = fail(None)
 
   /**
+   * The default of `applyOrElse` in `Cause#find`, which marks a node at which
+   * its partial function is not defined.
+   */
+  private val noValueFn: Any => Any = _ => NoValue
+
+  /**
    * A fold over the nodes of a [[Cause]], with a context value of type
    * `Context` passed to each method. `Cause#foldContext` calls one of the leaf
    * methods (`empty`, `failCase`, `dieCase`, `interruptCase`) for each leaf and
@@ -1302,14 +1310,6 @@ object Cause extends Serializable {
     final val Die       = 1
     final val Interrupt = 2
   }
-
-  /**
-   * The result of `Cause#find` for a node at which its partial function is not
-   * defined: no function outside `Cause` can return this object.
-   */
-  private val NotFound: AnyRef = new AnyRef
-
-  private val NotFoundFn: Any => Any = _ => NotFound
 
   /**
    * A Cause that contains one or more sub-causes
