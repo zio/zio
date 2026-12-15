@@ -26,9 +26,11 @@ class StreamHandoffBenchmark {
   def groupedWithin(): Long =
     unsafeRun(ZStream.range(0, elements, chunkSize).groupedWithin(64, 1.hour).runCount)
 
+  // The capacity holds every chunk, so that no element is dropped and each run does the same work: the producer still
+  // signals the consumer for every chunk.
   @Benchmark
   def bufferSliding(): Long =
-    unsafeRun(ZStream.range(0, elements, chunkSize).bufferSliding(16).runCount)
+    unsafeRun(ZStream.range(0, elements, chunkSize).bufferSliding(elements).runCount)
 
   @Benchmark
   def mapZIOPar(): Long =
