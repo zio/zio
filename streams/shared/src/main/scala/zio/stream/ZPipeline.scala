@@ -2980,7 +2980,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             prev = curr
             i += 1
           }
-          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(In, Option[In])]]) *> process(prev)
+          // `*>` takes its argument by name: passing the `var` itself would box it.
+          val nextLast = prev
+          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(In, Option[In])]]) *> process(nextLast)
         },
         (err: Cause[ZNothing]) => ZChannel.refailCause(err),
         (_: Any) => {
@@ -3028,7 +3030,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             c = next
             i += 1
           }
-          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(Option[In], In, Option[In])]]) *> process(p, c)
+          // `*>` takes its argument by name: passing the `var`s themselves would box them.
+          val nextPrev = p
+          val nextCurr = c
+          ZChannel.write(Chunk.fromArray(out).asInstanceOf[Chunk[(Option[In], In, Option[In])]]) *>
+            process(nextPrev, nextCurr)
         },
         (err: Cause[ZNothing]) => ZChannel.refailCause(err),
         (_: Any) =>
