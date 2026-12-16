@@ -17,6 +17,7 @@ class ChunkIndexedSeqComparison {
   var zipped: Chunk[(Int, Int)]            = _
   var tripleZipped: Chunk[(Int, Int, Int)] = _
   var transposable: Chunk[Chunk[Int]]      = _
+  var copyTarget: Array[Int]               = _
 
   @Setup(Level.Trial)
   def setup(): Unit = {
@@ -25,6 +26,7 @@ class ChunkIndexedSeqComparison {
     zipped = chunk.map(num => (num, num + 1))
     tripleZipped = chunk.map(num => (num, num + 1, num + 2))
     transposable = Chunk.fromArray(Array(chunk, chunk))
+    copyTarget = new Array[Int](size)
   }
 
   @Benchmark
@@ -57,7 +59,7 @@ class ChunkIndexedSeqComparison {
   def containsSlice(): Boolean = chunk.containsSlice(Seq(1, 2, 3))
 
   @Benchmark
-  def copyToArray(bh: Blackhole): Unit = bh.consume(chunk.copyToArray(Array[Int]()))
+  def copyToArray(bh: Blackhole): Unit = bh.consume(chunk.copyToArray(copyTarget))
 
   @Benchmark
   def count(): Int = chunk.count(num => num < size)
@@ -87,7 +89,7 @@ class ChunkIndexedSeqComparison {
   def fold(): Int = chunk.fold(0)((num: Int, acc: Int) => num + acc)
 
   @Benchmark
-  def foreach(): Unit = chunk.foreach(num => num + 1)
+  def foreach(bh: Blackhole): Unit = chunk.foreach(num => bh.consume(num + 1))
 
   @Benchmark
   def groupBy(): Map[Boolean, Chunk[Int]] =

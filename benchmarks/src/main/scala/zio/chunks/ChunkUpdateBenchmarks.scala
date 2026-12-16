@@ -13,11 +13,17 @@ import java.util.concurrent.TimeUnit
 @Fork(3)
 class ChunkUpdateBenchmarks {
 
-  val chunk: Chunk[Int]   = Chunk.fill(10000)(0)
-  val vector: Vector[Int] = Vector.fill(10000)(0)
-
   @Param(Array("10000"))
   var size: Int = _
+
+  var chunk: Chunk[Int]   = _
+  var vector: Vector[Int] = _
+
+  @Setup(Level.Trial)
+  def setup(): Unit = {
+    chunk = Chunk.fill(size)(0)
+    vector = Vector.fill(size)(0)
+  }
 
   @Benchmark
   def chunkUpdate(): Chunk[Int] = {
