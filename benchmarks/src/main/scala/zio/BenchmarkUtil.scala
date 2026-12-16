@@ -28,7 +28,15 @@ object BenchmarkUtil extends Runtime[Any] { self =>
   def catsForeachDiscard[A, B](as: List[A])(f: A => CIO[B]): CIO[Unit] =
     Traverse[List].traverse_(as)(f)
 
-  def catsForkAll[A](as: Iterable[CIO[A]]): CIO[CFiber[CIO, Throwable, List[A]]] = ???
+  /**
+   * Forks every effect and returns a fiber that joins them all, like
+   * `ZIO.forkAll`. Join it with `joinWithNever` so that a failing child fails
+   * the benchmark instead of being silently discarded.
+   */
+  def catsForkAll[A](as: Iterable[CIO[A]]): CIO[CFiber[CIO, Throwable, List[A]]] =
+    Traverse[List].traverse(as.toList)(_.start).flatMap { fibers =>
+      Traverse[List].traverse(fibers)(_.joinWithNever).start
+    }
 
   def catsRepeat[A](n: Int)(io: CIO[A]): CIO[A] =
     if (n <= 1) io
