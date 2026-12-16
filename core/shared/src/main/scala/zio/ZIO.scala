@@ -6456,6 +6456,25 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     def apply[B1 >: B](f: A => B1)(duration: => Duration)(implicit
       trace: Trace
     ): ZIO[R, E, B1] =
+      ZIO.suspendSucceed {
+        // Read the by-name `duration` exactly once, at runtime. Evaluating it
+        // twice would run any side effects in the expression twice, and
+        // evaluating it eagerly at construction time would run them too early.
+        val d = duration
+
+        if (d >= Duration.Infinity) self.map(f)
+        else if (d <= Duration.Zero) applyRace(f)(d)
+        else applyScheduler(f)(d)
+      }
+
+    /**
+     * The original implementation, kept for non-positive durations where the
+     * sleep fiber is expected to fire immediately and the exact interleaving
+     * between the effect and the deadline matters.
+     */
+    private def applyRace[B1 >: B](f: A => B1)(duration: Duration)(implicit
+      trace: Trace
+    ): ZIO[R, E, B1] =
       ZIO.fiberIdWith { parentFiberId =>
         self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
           (winner, loser) =>
@@ -6472,6 +6491,63 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           null,
           FiberScope.global
         )
+      }
+
+    /**
+     * For finite, positive durations, register the deadline directly on the
+     * clock's scheduler and run the effect in a single child fiber, instead of
+     * forking a `sleep` fiber and racing two fibers. This removes one fiber
+     * fork, one interruption and one join from the common case where the effect
+     * finishes before the deadline.
+     */
+    private def applyScheduler[B1 >: B](f: A => B1)(duration: Duration)(implicit
+      trace: Trace
+    ): ZIO[R, E, B1] =
+      ZIO.clockWith(_.scheduler).flatMap { scheduler =>
+        ZIO.withFiberRuntime[R, E, B1] { (parentFiber, parentStatus) =>
+          import java.util.concurrent.atomic.AtomicBoolean
+
+          // Ensures exactly one of the effect or the deadline resumes the
+          // parent fiber, even if they complete concurrently.
+          val raceIndicator = new AtomicBoolean(false)
+
+          val graft    = ZIO.Grafter(parentFiber)
+          val childEff = graft.applyOnExit(self)
+
+          val childFiber =
+            ZIO.unsafe.makeChildFiber(trace, childEff, parentFiber, parentStatus.runtimeFlags, null)(Unsafe)
+          val startChild = childFiber.startSuspended()(Unsafe)
+
+          ZIO.asyncInterrupt[R, E, B1](
+            { cb =>
+              val cancelTimeout = scheduler.schedule(
+                () =>
+                  if (raceIndicator.compareAndSet(false, true)) {
+                    // The deadline won: interrupt the effect and wait until it
+                    // (and its finalizers) has stopped before producing `b`.
+                    cb(childFiber.interruptAs(parentFiber.id) *> childFiber.inheritAll.as(b()))
+                  },
+                duration
+              )(Unsafe)
+
+              childFiber.addObserver { exit =>
+                if (raceIndicator.compareAndSet(false, true)) {
+                  // The effect won: cancel the pending deadline and resume with
+                  // its result.
+                  cancelTimeout()
+                  cb(childFiber.inheritAll *> exit.mapExit(f))
+                }
+              }(Unsafe)
+
+              startChild(childEff)
+
+              // If the parent is interrupted before either side wins, make
+              // sure the scheduled deadline is cancelled.
+              Left(ZIO.succeed(cancelTimeout()))
+            },
+            childFiber.id
+          )
+        }
       }
   }
 
