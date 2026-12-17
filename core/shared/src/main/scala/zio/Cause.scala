@@ -491,13 +491,30 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * }}}
    */
   final def isInterruptedOnly: Boolean = {
-    // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none.
+    // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none. The answer does not depend on the
+    // order in which the leaves are checked, so a child without sub-causes is checked on the spot, and `stack` only
+    // grows when both children of a node have sub-causes.
+    def isFailOrDie(cause: Cause[E]): Boolean =
+      cause.isInstanceOf[Fail[_]] || cause.isInstanceOf[Die]
+
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Boolean =
       cause match {
         case _: Fail[_] | _: Die => false
-        case Then(left, right)   => loop(left, right :: stack)
-        case Both(left, right)   => loop(left, right :: stack)
+        case Then(left, right) =>
+          if (Cause.hasSubCauses(left)) {
+            if (Cause.hasSubCauses(right)) loop(left, right :: stack)
+            else if (isFailOrDie(right)) false
+            else loop(left, stack)
+          } else if (isFailOrDie(left)) false
+          else loop(right, stack)
+        case Both(left, right) =>
+          if (Cause.hasSubCauses(left)) {
+            if (Cause.hasSubCauses(right)) loop(left, right :: stack)
+            else if (isFailOrDie(right)) false
+            else loop(left, stack)
+          } else if (isFailOrDie(left)) false
+          else loop(right, stack)
         case Stackless(cause, _) => loop(cause, stack)
         case _ =>
           if (stack.isEmpty) true
@@ -1297,6 +1314,13 @@ object Cause extends Serializable {
       case Stackless(cause, _)                        => firstLeaf(kind, cause, stack)
       case _                                          => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
     }
+
+  /**
+   * Whether `cause` is a `Then`, a `Both` or a `Stackless`, the nodes that hold
+   * other causes.
+   */
+  private def hasSubCauses(cause: Cause[?]): Boolean =
+    cause.isInstanceOf[Then[?]] || cause.isInstanceOf[Both[?]] || cause.isInstanceOf[Stackless[?]]
 
   /**
    * The kinds of leaf `firstLeaf` looks for.

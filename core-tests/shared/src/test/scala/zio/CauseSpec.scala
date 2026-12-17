@@ -398,6 +398,39 @@ object CauseSpec extends ZIOBaseSpec {
           Empty.keepDefects.isEmpty
         )
       },
+      test("isInterruptedOnly and the first-leaf accessors match the references on generated causes") {
+        def first[A](c: Cause[String])(pf: PartialFunction[Cause[Any], A]): Option[A] =
+          referenceLeaves(c).collectFirst(pf)
+        check(causes) { c =>
+          assertTrue(
+            c.isInterruptedOnly == referenceFold(c)(Cause.Folder.IsInterruptedOnly),
+            c.failureOption == first(c) { case Fail(e, _) => e },
+            c.dieOption == first(c) { case Die(t, _) => t },
+            c.interruptOption == first(c) { case Interrupt(id, _) => id },
+            c.isDie == first(c) { case Die(_, _) => () }.isDefined
+          )
+        }
+      },
+      test("isInterruptedOnly and the first-leaf accessors on nested causes") {
+        val leftNested  = Then(Then(Then(interrupt, interrupt), interrupt), die)
+        val rightNested = Both(interrupt, Then(interrupt, Both(interrupt, fail1)))
+        val bothNested  = Both(Then(interrupt, Empty), Then(Stackless(interrupt, true), tracedDie))
+        assertTrue(
+          !leftNested.isInterruptedOnly,
+          !rightNested.isInterruptedOnly,
+          !bothNested.isInterruptedOnly,
+          Then(Then(interrupt, interrupt), Both(interrupt, interrupt)).isInterruptedOnly,
+          leftNested.dieOption.isDefined,
+          rightNested.failureOption == Some("e1"),
+          bothNested.dieOption.isDefined,
+          Then(Then(fail1, tracedFail), Then(tracedFail, fail1)).failureOption == Some("e1"),
+          Then(Then(interrupt, interrupt), fail1).failureOption == Some("e1"),
+          Then(Then(interrupt, tracedFail), fail1).failureOption == Some("e2"),
+          Then(Then(interrupt, Then(die, fail1)), interrupt).failureOption == Some("e1"),
+          Both(Then(fail1, interrupt), die).dieOption.isDefined,
+          Both(Then(fail1, interrupt), Empty).dieOption.isEmpty
+        )
+      },
       test("the first-leaf accessors match a left-to-right search of the leaves") {
         def first[A](c: Cause[String])(pf: PartialFunction[Cause[Any], A]): Option[A] =
           referenceLeaves(c).collectFirst(pf)
