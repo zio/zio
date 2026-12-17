@@ -352,24 +352,26 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     ZStream.suspend {
       val reader0    = reader
       val chunkSize0 = chunkSize
-      ZStream.repeatZIOChunkOption {
-        // Each pull reads into a new buffer: the chunk it emits wraps it without
-        // copying. `null` marks the end of the reader.
-        ZIO.attemptBlockingIO {
-          val bufArray  = Array.ofDim[Char](chunkSize0)
-          val bytesRead = reader0.read(bufArray)
-          if (bytesRead < 0) null
-          else if (bytesRead == 0) Chunk.empty[Char]
-          else if (bytesRead < chunkSize0) Chunk.fromArray(bufArray).take(bytesRead)
-          else Chunk.fromArray(bufArray)
-        }.foldZIO(
-          e => Exit.fail(Some(e)),
-          chars => {
-            val readerEnded = chars eq null
-            if (readerEnded) Exit.failNone else Exit.succeed(chars)
-          }
-        )
-      }
+
+      // Each read fills a new buffer: the chunk it emits wraps it without copying.
+      // Only an `IOException` is caught: anything else thrown here makes the
+      // stream die, as with `attemptBlockingIO`.
+      def read(): IO[Option[IOException], Chunk[Char]] =
+        try {
+          val bufArray    = Array.ofDim[Char](chunkSize0)
+          val bytesRead   = reader0.read(bufArray)
+          val readerEnded = bytesRead < 0
+          if (readerEnded) Exit.failNone
+          else if (bytesRead == 0) Exit.succeed(Chunk.empty[Char])
+          else if (bytesRead < chunkSize0) Exit.succeed(Chunk.fromArray(bufArray).take(bytesRead))
+          else Exit.succeed(Chunk.fromArray(bufArray))
+        } catch {
+          case e: IOException => Exit.fail(Some(e))
+        }
+
+      val readOnBlockingPool = ZIO.blocking(ZIO.suspendSucceed(read()))
+
+      ZStream.repeatZIOChunkOption(readOnBlockingPool)
     }
 
   /**
