@@ -51,25 +51,25 @@ trait ConsoleRenderer extends TestRenderer {
       case _: TestStarted => Nil
       case SectionStart(labelsReversed, _, _) =>
         val depth = labelsReversed.length - 1
-        labelsReversed.reverse match {
+        labelsReversed match {
           case Nil => Seq.empty
-          case nonEmptyList =>
+          case label :: _ =>
             Seq(
               ExecutionResult.withoutSummarySpecificOutput(
                 ResultType.Suite,
-                label = nonEmptyList.last,
+                label = label,
                 // We no longer know if the suite has passed here, because the output is streamed
                 Status.Passed,
                 offset = depth,
                 List(TestAnnotationMap.empty), // TODO Examine all results to get this
-                lines = List(fr(nonEmptyList.last).toLine),
+                lines = List(fr(label).toLine),
                 duration = None
               )
             )
         }
 
-      case Test(labelsReversed, results, annotations, _, _, _, _) =>
-        val labels       = labelsReversed.reverse
+      case test @ Test(_, results, annotations, _, _, _, _) =>
+        val labels       = test.labels
         val initialDepth = labels.length - 1
         val (streamingOutput, summaryOutput) =
           testCaseOutput(labels, results, includeCause, annotations)
