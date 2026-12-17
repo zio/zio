@@ -522,10 +522,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    */
   final def keepDefects: Option[Cause[Nothing]] =
     self match {
-      // `eq`, because `Cause#equals` considers every cause without leaves equal to `Empty`.
-      case c if c eq Empty           => None
-      case _: Fail[_] | _: Interrupt => None
-      case _                         =>
+      // A type pattern compares by reference: `case Empty` would call `Cause#equals`, which considers
+      // every cause without leaves equal to `Empty`.
+      case _: Empty.type | _: Fail[_] | _: Interrupt => None
+      case _                                         =>
         // `null` stands for a part with no defect: unlike a value of type `E`, it is never a node.
         Option(
           foldLog[Cause[Nothing]](
