@@ -27,6 +27,35 @@ class CauseBenchmark {
   private val interruptsLeftNested: Cause[Nothing] = interrupt ++ interrupt ++ interrupt ++ interrupt
   private val failDieInterrupt: Cause[String]      = Cause.fail(error) ++ Cause.die(defect) ++ interrupt
 
+  // A `Fail` on the first branch: the search can stop before it walks the rest.
+  private val failFirstThenInterrupts: Cause[String] = (fail ++ interrupt) && interrupts
+
+  // The causes an application sees, in a fixed order: mostly single leaves, some two-leaf causes, a `Stackless`, and
+  // the interruption of 8 parallel fibers. One cause after another keeps the JIT's type profiles mixed, unlike the
+  // benchmarks above, which repeat one cause.
+  private val mixed: Array[Cause[Any]] = {
+    val die: Cause[Nothing]              = Cause.die(defect)
+    val eightInterrupted: Cause[Nothing] = List.fill(8)(interrupt).reduce(_ && _)
+    Array[Cause[Any]](
+      fail,
+      interrupt,
+      failThenDie,
+      fail,
+      die,
+      interrupt,
+      dieAndInterrupt,
+      fail,
+      Cause.stackless(fail),
+      interrupt,
+      eightInterrupted,
+      fail,
+      die,
+      interrupts,
+      fail ++ interrupt,
+      interrupt
+    )
+  }
+
   private val failSome: Cause[Option[String]]           = Cause.fail(Some(error))
   private val failNone: Cause[Option[String]]           = Cause.fail(None)
   private val failNoneThenDie: Cause[Option[String]]    = Cause.fail(None) ++ Cause.die(defect)
@@ -45,6 +74,46 @@ class CauseBenchmark {
   @Benchmark
   def failureOrCauseLeftNested(): Either[String, Cause[Nothing]] =
     failDieInterrupt.failureOrCause
+
+  @Benchmark
+  def isInterruptedOnlyEarlyExit(): Boolean =
+    failFirstThenInterrupts.isInterruptedOnly
+
+  @Benchmark
+  @OperationsPerInvocation(16)
+  def isInterruptedOnlyMixed(): Int = {
+    var count = 0
+    var i     = 0
+    while (i < mixed.length) {
+      if (mixed(i).isInterruptedOnly) count += 1
+      i += 1
+    }
+    count
+  }
+
+  @Benchmark
+  @OperationsPerInvocation(16)
+  def failureOrCauseMixed(): Int = {
+    var count = 0
+    var i     = 0
+    while (i < mixed.length) {
+      if (mixed(i).failureOrCause.isLeft) count += 1
+      i += 1
+    }
+    count
+  }
+
+  @Benchmark
+  @OperationsPerInvocation(16)
+  def isDieMixed(): Int = {
+    var count = 0
+    var i     = 0
+    while (i < mixed.length) {
+      if (mixed(i).isDie) count += 1
+      i += 1
+    }
+    count
+  }
 
   @Benchmark
   def isInterruptedOnlyInterrupt(): Boolean =
