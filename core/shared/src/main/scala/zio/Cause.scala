@@ -343,9 +343,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
         dieCase(context, t, trace, die.spans, die.annotations)
       case interrupt @ Interrupt(fiberId, trace) =>
         interruptCase(context, fiberId, trace, interrupt.spans, interrupt.annotations)
+      case _: Empty.type =>
+        empty(context)
       case _ =>
-        if (self eq Empty) empty(context)
-        else loop(List(self), List.empty).head
+        loop(List(self), List.empty).head
     }
   }
 
