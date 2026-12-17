@@ -1305,6 +1305,11 @@ object Cause extends Serializable {
    * Returns the first `Fail`, `Die` or `Interrupt` leaf of `kind` in `cause`
    * and then in `stack`, in the order `Cause#find` visits them, or `null` if
    * there is none. `null` is safe here because it is never a node of a cause.
+   *
+   * The JIT inlines `firstLeaf` into `failureOrCause` and the other searches
+   * only while it stays under 325 bytes of bytecode (HotSpot's
+   * `FreqInlineSize`): the checks on the children live in `stackFor` and
+   * `isLeafOf`, small enough to be inlined too.
    */
   @tailrec
   private def firstLeaf[E](kind: Int, cause: Cause[E], stack: List[Cause[E]]): Cause[E] =
@@ -1312,11 +1317,37 @@ object Cause extends Serializable {
       case _: Fail[?] if kind == LeafKind.Fail        => cause
       case _: Die if kind == LeafKind.Die             => cause
       case _: Interrupt if kind == LeafKind.Interrupt => cause
-      case Then(left, right)                          => firstLeaf(kind, left, right :: stack)
-      case Both(left, right)                          => firstLeaf(kind, left, right :: stack)
-      case Stackless(cause, _)                        => firstLeaf(kind, cause, stack)
-      case _                                          => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
+      case Then(left, right)                          =>
+        // A `left` without sub-causes is a leaf or `Empty`, checked here: it is the answer, or the search goes on
+        // with `right` without pushing it. Otherwise `right` waits on `stack` while `left` is searched.
+        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, right, stack))
+        else if (isLeafOf(kind, left)) left
+        else firstLeaf(kind, right, stack)
+      case Both(left, right) =>
+        // As for `Then`: `Cause#find` visits `left` before `right` in both.
+        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, right, stack))
+        else if (isLeafOf(kind, left)) left
+        else firstLeaf(kind, right, stack)
+      case Stackless(cause, _) => firstLeaf(kind, cause, stack)
+      case _                   => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
     }
+
+  /**
+   * `stack`, with `right` on it unless `right` is a leaf of another kind or
+   * `Empty`, which cannot hold the leaf.
+   */
+  private def stackFor[E](kind: Int, right: Cause[E], stack: List[Cause[E]]): List[Cause[E]] =
+    if (hasSubCauses(right) || isLeafOf(kind, right)) right :: stack
+    else stack
+
+  /**
+   * Whether `cause` is a `Fail`, `Die` or `Interrupt` leaf of `kind`. An `if`
+   * chain rather than a match, to stay small enough to be inlined.
+   */
+  private def isLeafOf(kind: Int, cause: Cause[?]): Boolean =
+    if (kind == LeafKind.Fail) cause.isInstanceOf[Fail[?]]
+    else if (kind == LeafKind.Die) cause.isInstanceOf[Die]
+    else cause.isInstanceOf[Interrupt]
 
   /**
    * Whether `cause` is a `Then`, a `Both` or a `Stackless`, the nodes that hold
