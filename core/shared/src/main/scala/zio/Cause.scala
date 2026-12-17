@@ -170,12 +170,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * no checked errors return the rest of the `Cause` that is known to contain
    * only `Die` or `Interrupt` causes.
    */
-  final def failureOrCause: Either[E, Cause[Nothing]] = self match {
-    case Fail(error, _) => Left(error)
-    case _ =>
-      val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
-      if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
-      else Left(fail.asInstanceOf[Fail[E]].value)
+  final def failureOrCause: Either[E, Cause[Nothing]] = {
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+    else Left(fail.asInstanceOf[Fail[E]].value)
   }
 
   /**
@@ -183,12 +181,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * if there are no checked errors return the rest of the `Cause` that is known
    * to contain only `Die` or `Interrupt` causes.
    */
-  final def failureTraceOrCause: Either[(E, StackTrace), Cause[Nothing]] = self match {
-    case Fail(error, trace) => Left((error, trace))
-    case _ =>
-      val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
-      if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
-      else Left((fail.asInstanceOf[Fail[E]].value, fail.trace))
+  final def failureTraceOrCause: Either[(E, StackTrace), Cause[Nothing]] = {
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+    else Left((fail.asInstanceOf[Fail[E]].value, fail.trace))
   }
 
   /**
@@ -494,8 +490,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * }}}
    */
   final def isInterruptedOnly: Boolean = {
-    // The same result as `foldContext(())(Folder.IsInterruptedOnly)`: `false`
-    // as soon as a `Fail` or a `Die` is found, `true` otherwise.
+    // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none.
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Boolean =
       cause match {
