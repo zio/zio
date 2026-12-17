@@ -25,6 +25,7 @@ class CauseBenchmark {
 
   // `++` nests to the left: `((a ++ b) ++ c) ++ d`.
   private val interruptsLeftNested: Cause[Nothing] = interrupt ++ interrupt ++ interrupt ++ interrupt
+  private val failDieInterrupt: Cause[String]      = Cause.fail(error) ++ Cause.die(defect) ++ interrupt
 
   private val failSome: Cause[Option[String]]           = Cause.fail(Some(error))
   private val failNone: Cause[Option[String]]           = Cause.fail(None)
@@ -40,6 +41,10 @@ class CauseBenchmark {
   @Benchmark
   def failureOrCauseFailThenDie(): Either[String, Cause[Nothing]] =
     failThenDie.failureOrCause
+
+  @Benchmark
+  def failureOrCauseLeftNested(): Either[String, Cause[Nothing]] =
+    failDieInterrupt.failureOrCause
 
   @Benchmark
   def isInterruptedOnlyInterrupt(): Boolean =
