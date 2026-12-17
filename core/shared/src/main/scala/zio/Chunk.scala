@@ -274,9 +274,9 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   final def asString(charset: Charset)(implicit ev: A <:< Byte): String =
     self.asInstanceOf[Chunk[Byte]] match {
-      case Chunk.ByteArray(array, 0, length)                  => new String(array, 0, length, charset)
-      case Chunk.Slice(Chunk.ByteArray(array, 0, _), from, l) => new String(array, from, l, charset)
-      case bytes                                              => new String(bytes.toArray, charset)
+      case Chunk.ByteArray(array, offset, length)                  => new String(array, offset, length, charset)
+      case Chunk.Slice(Chunk.ByteArray(array, offset, _), from, l) => new String(array, offset + from, l, charset)
+      case bytes                                                   => new String(bytes.toArray, charset)
     }
 
   /**
@@ -1691,9 +1691,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       new IsText[Byte] {
         def convert(chunk: Chunk[Byte]): String =
           chunk match {
-            case ByteArray(array, 0, length)            => new String(array, 0, length)
-            case Slice(ByteArray(array, 0, _), from, l) => new String(array, from, l)
-            case _                                      => new String(chunk.toArray)
+            case ByteArray(array, offset, length)            => new String(array, offset, length)
+            case Slice(ByteArray(array, offset, _), from, l) => new String(array, offset + from, l)
+            case _                                           => new String(chunk.toArray)
           }
       }
 
@@ -1704,9 +1704,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       new IsText[Char] {
         def convert(chunk: Chunk[Char]): String =
           chunk match {
-            case CharArray(array, 0, length)            => new String(array, 0, length)
-            case Slice(CharArray(array, 0, _), from, l) => new String(array, from, l)
-            case _                                      => new String(chunk.toArray)
+            case CharArray(array, offset, length)            => new String(array, offset, length)
+            case Slice(CharArray(array, offset, _), from, l) => new String(array, offset + from, l)
+            case _                                           => new String(chunk.toArray)
           }
       }
 

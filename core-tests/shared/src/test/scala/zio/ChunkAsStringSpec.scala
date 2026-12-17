@@ -75,6 +75,44 @@ object ChunkAsStringSpec extends ZIOBaseSpec {
         }
       }
     ),
+    suite("on chunks whose array starts at a non-zero offset, and their slices")(
+      test("bytes asString with charset") {
+        check(prefixGen, Gen.alphaNumericString, Gen.alphaNumericString, Gen.int(0, 5), Gen.int(0, 5)) {
+          (prefix, str, suffix, d, t) =>
+            val chunk =
+              Chunk.ByteArray((prefix + str + suffix).getBytes(StandardCharsets.UTF_8), prefix.length, str.length)
+            val chunks = List(chunk, chunk.drop(d), chunk.take(str.length - t), chunk.slice(d, str.length - t))
+            assert(chunks.map(_.asString(StandardCharsets.UTF_8)))(equalTo(expectedSlices(str, d, t)))
+        }
+      },
+      test("bytes asString without charset") {
+        check(prefixGen, Gen.alphaNumericString, Gen.alphaNumericString, Gen.int(0, 5), Gen.int(0, 5)) {
+          (prefix, str, suffix, d, t) =>
+            val chunk =
+              Chunk.ByteArray((prefix + str + suffix).getBytes(Charset.defaultCharset()), prefix.length, str.length)
+            val chunks = List(chunk, chunk.drop(d), chunk.take(str.length - t), chunk.slice(d, str.length - t))
+            assert(chunks.map(_.asString))(equalTo(expectedSlices(str, d, t)))
+        }
+      },
+      test("chars asString") {
+        check(prefixGen, Gen.alphaNumericString, Gen.alphaNumericString, Gen.int(0, 5), Gen.int(0, 5)) {
+          (prefix, str, suffix, d, t) =>
+            val chunk  = Chunk.CharArray((prefix + str + suffix).toCharArray, prefix.length, str.length)
+            val chunks = List(chunk, chunk.drop(d), chunk.take(str.length - t), chunk.slice(d, str.length - t))
+            assert(chunks.map(_.asString))(equalTo(expectedSlices(str, d, t)))
+        }
+      },
+      test("bytes asString with charset on an example") {
+        val chunk = Chunk.ByteArray("abcdefgh".getBytes(StandardCharsets.UTF_8), 2, 4)
+        assert(chunk.asString(StandardCharsets.UTF_8))(equalTo("cdef")) &&
+        assert(chunk.drop(1).asString(StandardCharsets.UTF_8))(equalTo("def"))
+      },
+      test("chars asString on an example") {
+        val chunk = Chunk.CharArray("abcdefgh".toCharArray, 2, 4)
+        assert(chunk.asString)(equalTo("cdef")) &&
+        assert(chunk.drop(1).asString)(equalTo("def"))
+      }
+    ),
     test("strings asString") {
       check(Gen.alphaNumericString) { str =>
         val chunk = Chunk.fromIterable(List.fill(5)(str))
@@ -106,5 +144,22 @@ object ChunkAsStringSpec extends ZIOBaseSpec {
       }
     }
   )
+
+  /**
+   * A non-empty prefix, so that the chunk built after it starts at a non-zero
+   * offset of its array.
+   */
+  private val prefixGen: Gen[Any, String] =
+    Gen.alphaNumericStringBounded(1, 10)
+
+  /**
+   * The strings expected, in order, from a chunk of `str`, the chunk without
+   * its first `d` elements, the chunk without its last `t` elements, and the
+   * chunk without both. The characters are alphanumeric, so one per byte.
+   */
+  private def expectedSlices(str: String, d: Int, t: Int): List[String] = {
+    val end = (str.length - t).max(0)
+    List(str, str.drop(d), str.take(end), str.slice(d, end))
+  }
 
 }
