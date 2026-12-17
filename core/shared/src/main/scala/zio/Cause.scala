@@ -492,8 +492,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    */
   final def isInterruptedOnly: Boolean = {
     // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none. The answer does not depend on the
-    // order in which the leaves are checked, so a child without sub-causes is checked on the spot, and `stack` only
-    // grows when both children of a node have sub-causes.
+    // order in which the leaves are checked.
     def isFailOrDie(cause: Cause[E]): Boolean =
       cause.isInstanceOf[Fail[_]] || cause.isInstanceOf[Die]
 
@@ -501,7 +500,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
     def loop(cause: Cause[E], stack: List[Cause[E]]): Boolean =
       cause match {
         case _: Fail[_] | _: Die => false
-        case Then(left, right) =>
+        case Then(left, right)   =>
+          // A child without sub-causes is a leaf or `Empty`: it is checked here instead of being pushed, so `stack`
+          // only grows when both children have sub-causes. Testing `hasSubCauses` before `isFailOrDie` is faster
+          // when there is no `Fail` or `Die`, the case where the whole cause is walked.
           if (Cause.hasSubCauses(left)) {
             if (Cause.hasSubCauses(right)) loop(left, right :: stack)
             else if (isFailOrDie(right)) false
@@ -509,6 +511,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
         case Both(left, right) =>
+          // As for `Then`.
           if (Cause.hasSubCauses(left)) {
             if (Cause.hasSubCauses(right)) loop(left, right :: stack)
             else if (isFailOrDie(right)) false
