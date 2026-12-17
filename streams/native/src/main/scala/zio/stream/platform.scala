@@ -342,7 +342,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
 
   /**
    * Creates a stream of characters from a `java.io.Reader`, in chunks of at
-   * most `chunkSize` characters. Reads run on ZIO's blocking thread pool. An
+   * most `chunkSize` characters. A read runs on the stream's fiber when the
+   * reader is `ready()`, and on ZIO's blocking thread pool otherwise. An
    * `IOException` thrown by the reader fails the stream; other exceptions make
    * it die. The stream does not close the reader: `fromReaderZIO` does.
    */
@@ -371,7 +372,18 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
 
       val readOnBlockingPool = ZIO.blocking(ZIO.suspendSucceed(read()))
 
-      ZStream.repeatZIOChunkOption(readOnBlockingPool)
+      ZStream.repeatZIOChunkOption {
+        ZIO.suspendSucceed {
+          // A ready reader guarantees that the next read does not block, so it
+          // can run on this fiber, without moving to the blocking pool and back.
+          try {
+            val readerIsReady = reader0.ready()
+            if (readerIsReady) read() else readOnBlockingPool
+          } catch {
+            case e: IOException => Exit.fail(Some(e))
+          }
+        }
+      }
     }
 
   /**
