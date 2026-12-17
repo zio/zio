@@ -143,13 +143,8 @@ object TQueue {
               case Strategy.BackPressure => throw ZSTM.RetryException
               case Strategy.Dropping     => false
               case Strategy.Sliding =>
-                queue.dequeueOption match {
-                  case Some((_, queue)) =>
-                    ref.unsafeSet(journal, queue.enqueue(a))
-                    true
-                  case None =>
-                    true
-                }
+                if (queue.nonEmpty) ref.unsafeSet(journal, queue.tail.enqueue(a))
+                true
             }
         }
       def offerAll(as: Iterable[A]): ZSTM[Any, Nothing, Boolean] =
@@ -183,11 +178,8 @@ object TQueue {
         ZSTM.Effect { (journal, fiberId, _) =>
           val queue = ref.unsafeGet(journal)
           if (queue eq null) throw ZSTM.InterruptException(fiberId)
-          else
-            queue.headOption match {
-              case Some(a) => a
-              case None    => throw ZSTM.RetryException
-            }
+          else if (queue.isEmpty) throw ZSTM.RetryException
+          else queue.head
         }
       val peekOption: USTM[Option[A]] =
         ZSTM.Effect { (journal, fiberId, _) =>
@@ -209,12 +201,12 @@ object TQueue {
         ZSTM.Effect { (journal, fiberId, _) =>
           val queue = ref.unsafeGet(journal)
           if (queue eq null) throw ZSTM.InterruptException(fiberId)
+          else if (queue.isEmpty) throw ZSTM.RetryException
           else
-            queue.dequeueOption match {
-              case Some((a, queue)) =>
+            queue.dequeue match {
+              case (a, queue) =>
                 ref.unsafeSet(journal, queue)
                 a
-              case None => throw ZSTM.RetryException
             }
         }
       val takeAll: ZSTM[Any, Nothing, zio.Chunk[A]] =

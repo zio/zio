@@ -76,6 +76,15 @@ object RefSynchronizedSpec extends ZIOBaseSpec {
           r   <- ref.modifyZIO(_ => ZIO.fail(failure)).exit
         } yield assert(r)(fails(equalTo(failure)))
       } @@ zioTag(errors),
+      test("modify with a throwing function dies and releases the ref") {
+        val error = new RuntimeException(fatalError)
+        for {
+          ref   <- Ref.Synchronized.make[String](current)
+          r     <- ref.modify[String](_ => throw error).exit
+          r2    <- ref.modify(s => (s.length, update))
+          value <- ref.get
+        } yield assert(r)(dies(equalTo(error))) && assert(r2)(equalTo(current.length)) && assert(value)(equalTo(update))
+      } @@ zioTag(errors),
       test("modify twice") {
         for {
           ref    <- Ref.Synchronized.make[State](Active)
