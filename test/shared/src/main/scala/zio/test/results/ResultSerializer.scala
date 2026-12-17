@@ -27,20 +27,19 @@ object ResultSerializer {
      * Turns one test event into the text for the JSON results file, used by
      * `ResultPrinter.json`.
      */
-    def render[E](executionEvent: ExecutionEvent.Test[E]): String =
-      executionEvent match {
-        case ExecutionEvent.Test(_, test, annotations, _, duration, _, fullyQualifiedName) =>
-          val labels = executionEvent.labels.map(_.replace("/", "\\/"))
-          s"""
-             |    {
-             |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",
-             |       "status" : "${render(test)}",
-             |       "durationMillis" : "$duration",
-             |       "annotations" : "${render(annotations)}",
-             |       "fullyQualifiedClassName" : "$fullyQualifiedName",
-             |       "labels" : ["${labels.mkString("\", \"")}"]
-             |    },""".stripMargin
-      }
+    def render[E](executionEvent: ExecutionEvent.Test[E]): String = {
+      import executionEvent.{test, annotations, duration, fullyQualifiedName}
+      val labels = executionEvent.labels.map(_.replace("/", "\\/"))
+      s"""
+         |    {
+         |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",
+         |       "status" : "${render(test)}",
+         |       "durationMillis" : "$duration",
+         |       "annotations" : "${render(annotations)}",
+         |       "fullyQualifiedClassName" : "$fullyQualifiedName",
+         |       "labels" : ["${labels.mkString("\", \"")}"]
+         |    },""".stripMargin
+    }
 
     private def render[E](test: Either[TestFailure[E], TestSuccess]): String =
       if (test.isRight) "Success" else "Failure"
