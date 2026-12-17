@@ -45,7 +45,7 @@ class ZioTestEventBenchmark {
         ExecutionEvent.Test(label, Right(TestSuccess.Succeeded()), TestAnnotationMap.empty, Nil, 1L, id, fqn)
       )
     }
-    // One failure first: every later event used to copy its rendered details again.
+    // One failure first, so every later event is added to a summary that already has failure details.
     events = (failed +: passing).toArray
     annotations = TestAnnotationMap.empty
       .annotate(TestAnnotation.repeated, 1)
