@@ -23,6 +23,9 @@ class CauseBenchmark {
   private val dieAndInterrupt: Cause[Any] = Cause.die(defect) && interrupt
   private val dieThenFail: Cause[String]  = Cause.die(defect) ++ Cause.fail(error)
 
+  // `++` nests to the left: `((a ++ b) ++ c) ++ d`.
+  private val interruptsLeftNested: Cause[Nothing] = interrupt ++ interrupt ++ interrupt ++ interrupt
+
   private val failSome: Cause[Option[String]]           = Cause.fail(Some(error))
   private val failNone: Cause[Option[String]]           = Cause.fail(None)
   private val failNoneThenDie: Cause[Option[String]]    = Cause.fail(None) ++ Cause.die(defect)
@@ -45,6 +48,10 @@ class CauseBenchmark {
   @Benchmark
   def isInterruptedOnlyComposite(): Boolean =
     interrupts.isInterruptedOnly
+
+  @Benchmark
+  def isInterruptedOnlyLeftNested(): Boolean =
+    interruptsLeftNested.isInterruptedOnly
 
   @Benchmark
   def keepDefectsFail(): Option[Cause[Nothing]] =
