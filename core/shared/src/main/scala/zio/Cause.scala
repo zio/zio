@@ -151,7 +151,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * exists.
    */
   def failureOption: Option[E] = {
-    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
     if (fail eq null) None else Some(fail.asInstanceOf[Fail[E]].value)
   }
 
@@ -161,7 +161,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * failure was not traced.
    */
   def failureTraceOption: Option[(E, StackTrace)] = {
-    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
     if (fail eq null) None else Some((fail.asInstanceOf[Fail[E]].value, fail.trace))
   }
 
@@ -171,7 +171,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * only `Die` or `Interrupt` causes.
    */
   final def failureOrCause: Either[E, Cause[Nothing]] = {
-    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
     if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
     else Left(fail.asInstanceOf[Fail[E]].value)
   }
@@ -182,7 +182,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * to contain only `Die` or `Interrupt` causes.
    */
   final def failureTraceOrCause: Either[(E, StackTrace), Cause[Nothing]] = {
-    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil)
+    val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
     if (fail eq null) Right(self.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
     else Left((fail.asInstanceOf[Fail[E]].value, fail.trace))
   }
@@ -429,7 +429,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * `None` when the cause has no interruption.
    */
   final def interruptOption: Option[FiberId] = {
-    val interrupt = Cause.firstLeaf(Cause.LeafKind.Interrupt, self, Nil)
+    val interrupt = Cause.firstLeaf(Cause.LeafKind.Interrupt, self)
     if (interrupt eq null) None else Some(interrupt.asInstanceOf[Interrupt].fiberId)
   }
 
@@ -437,7 +437,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * Returns `true` when this cause contains at least one `Die` (a defect).
    */
   final def isDie: Boolean =
-    Cause.firstLeaf(Cause.LeafKind.Die, self, Nil) ne null
+    Cause.firstLeaf(Cause.LeafKind.Die, self) ne null
 
   /**
    * Determines if the `Cause` is empty.
@@ -466,13 +466,13 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * failure).
    */
   final def isFailure: Boolean =
-    Cause.firstLeaf(Cause.LeafKind.Fail, self, Nil) ne null
+    Cause.firstLeaf(Cause.LeafKind.Fail, self) ne null
 
   /**
    * Determines if the `Cause` contains an interruption.
    */
   final def isInterrupted: Boolean =
-    Cause.firstLeaf(Cause.LeafKind.Interrupt, self, Nil) ne null
+    Cause.firstLeaf(Cause.LeafKind.Interrupt, self) ne null
 
   /**
    * Determines if the `Cause` contains only interruptions and not any `Die` or
@@ -1311,56 +1311,55 @@ object Cause extends Serializable {
     if (cause eq null) null else Stackless(cause, stackless)
 
   /**
-   * Returns the first `Fail`, `Die` or `Interrupt` leaf of `kind` in `cause`
-   * and then in `stack`, in the order `Cause#find` visits them, or `null` if
-   * there is none. `null` is safe here because it is never a node of a cause.
+   * Returns the first `Fail`, `Die` or `Interrupt` leaf of `kind` in `cause`,
+   * in the order `Cause#find` visits them, or `null` if there is none. `null`
+   * is safe here because it is never a node of a cause.
    *
-   * The JIT inlines `firstLeaf` into `failureOrCause` and the other searches
-   * only while it stays under 325 bytes of bytecode (HotSpot's
-   * `FreqInlineSize`), on Scala 2 and on Scala 3: the checks on the children
-   * live in `stackFor` and `isLeafOf`, small enough to be inlined too, and the
-   * nodes are matched with type patterns, which Scala 3 compiles to less
-   * bytecode than constructor patterns such as `Then(left, right)`.
+   * The JIT inlines `loop` into `failureOrCause` and the other searches only
+   * while it stays under 325 bytes of bytecode (HotSpot's `FreqInlineSize`), on
+   * Scala 2 and on Scala 3: the checks on the children live in `stackFor` and
+   * `isLeafOf`, small enough to be inlined too, and the nodes are matched with
+   * type patterns, which Scala 3 compiles to less bytecode than constructor
+   * patterns such as `Then(left, right)`.
    */
-  @tailrec
-  private def firstLeaf[E](kind: Int, cause: Cause[E], stack: List[Cause[E]]): Cause[E] =
-    cause match {
-      case _: Fail[?] if kind == LeafKind.Fail        => cause
-      case _: Die if kind == LeafKind.Die             => cause
-      case _: Interrupt if kind == LeafKind.Interrupt => cause
-      case node: Then[?]                              =>
-        // A `left` without sub-causes is a leaf or `Empty`, checked here: it is the answer, or the search goes on
-        // with `right` without pushing it. Otherwise `right` waits on `stack` while `left` is searched.
-        val left = node.left
-        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, node.right, stack))
-        else if (isLeafOf(kind, left)) left
-        else firstLeaf(kind, node.right, stack)
-      case node: Both[?] =>
-        // As for `Then`: `Cause#find` visits `left` before `right` in both.
-        val left = node.left
-        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, node.right, stack))
-        else if (isLeafOf(kind, left)) left
-        else firstLeaf(kind, node.right, stack)
-      case node: Stackless[?] => firstLeaf(kind, node.cause, stack)
-      case _                  => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
-    }
+  private def firstLeaf[E](kind: Int, cause: Cause[E]): Cause[E] = {
+    // Whether `cause` is a `Fail`, `Die` or `Interrupt` leaf of `kind`. An `if` chain rather than a match, to stay
+    // small enough to be inlined.
+    def isLeafOf(cause: Cause[E]): Boolean =
+      if (kind == LeafKind.Fail) cause.isInstanceOf[Fail[?]]
+      else if (kind == LeafKind.Die) cause.isInstanceOf[Die]
+      else cause.isInstanceOf[Interrupt]
 
-  /**
-   * `stack`, with `right` on it unless `right` is a leaf of another kind or
-   * `Empty`, which cannot hold the leaf.
-   */
-  private def stackFor[E](kind: Int, right: Cause[E], stack: List[Cause[E]]): List[Cause[E]] =
-    if (hasSubCauses(right) || isLeafOf(kind, right)) right :: stack
-    else stack
+    // `stack`, with `right` on it unless `right` is a leaf of another kind or `Empty`, which cannot hold the leaf.
+    def stackFor(right: Cause[E], stack: List[Cause[E]]): List[Cause[E]] =
+      if (hasSubCauses(right) || isLeafOf(right)) right :: stack
+      else stack
 
-  /**
-   * Whether `cause` is a `Fail`, `Die` or `Interrupt` leaf of `kind`. An `if`
-   * chain rather than a match, to stay small enough to be inlined.
-   */
-  private def isLeafOf(kind: Int, cause: Cause[?]): Boolean =
-    if (kind == LeafKind.Fail) cause.isInstanceOf[Fail[?]]
-    else if (kind == LeafKind.Die) cause.isInstanceOf[Die]
-    else cause.isInstanceOf[Interrupt]
+    @tailrec
+    def loop(cause: Cause[E], stack: List[Cause[E]]): Cause[E] =
+      cause match {
+        case _: Fail[?] if kind == LeafKind.Fail        => cause
+        case _: Die if kind == LeafKind.Die             => cause
+        case _: Interrupt if kind == LeafKind.Interrupt => cause
+        case node: Then[?]                              =>
+          // A `left` without sub-causes is a leaf or `Empty`, checked here: it is the answer, or the search goes on
+          // with `right` without pushing it. Otherwise `right` waits on `stack` while `left` is searched.
+          val left = node.left
+          if (hasSubCauses(left)) loop(left, stackFor(node.right, stack))
+          else if (isLeafOf(left)) left
+          else loop(node.right, stack)
+        case node: Both[?] =>
+          // As for `Then`: `Cause#find` visits `left` before `right` in both.
+          val left = node.left
+          if (hasSubCauses(left)) loop(left, stackFor(node.right, stack))
+          else if (isLeafOf(left)) left
+          else loop(node.right, stack)
+        case node: Stackless[?] => loop(node.cause, stack)
+        case _                  => if (stack.isEmpty) null else loop(stack.head, stack.tail)
+      }
+
+    loop(cause, Nil)
+  }
 
   /**
    * Whether `cause` is a `Then`, a `Both` or a `Stackless`, the nodes that hold
