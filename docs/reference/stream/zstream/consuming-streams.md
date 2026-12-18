@@ -55,7 +55,7 @@ For the most common sinks, `ZStream` has `run*` methods that run the stream with
 | `ZStream#runForeachChunk` | `Unit`; runs the callback for each chunk                   | when the stream ends                                    |
 | `ZStream#runForeachWhile` | `Unit`; runs the callback for each element                 | when the callback returns `false` or the stream ends    |
 | `ZStream#runScoped`       | the sink's result; the stream's resources stay open        | when the sink is done; resources close with the `Scope` |
-| `ZStream#peel`            | the sink's result and the rest of the stream, in a `Scope` | when the sink is done                                   |
+| [`ZStream#peel`](#peeling-off-a-prefix) | the sink's result and the rest of the stream, in a `Scope` | when the sink is done                                   |
 
 `ZStream#runHead` stops after the first element, so it also works on an infinite stream. `ZStream#runForeachScoped`, `ZStream#runForeachChunkScoped`, `ZStream#runForeachWhileScoped`, `ZStream#runFoldScoped` and the other `…Scoped` variants work like `ZStream#runScoped`: they need a `Scope` and keep the stream's resources open until it closes.
 
@@ -80,6 +80,82 @@ val text: UIO[String]       = numbers.mkString   // "12345"
 val savedCount: UIO[Int] =
   ZStream("a", "b", "c").runFoldZIO(0)((count, line) => ZIO.logInfo(s"saving $line").as(count + 1))
 ```
+
+## Peeling Off a Prefix
+
+`ZStream#run` feeds the whole stream to a sink and gives back only the sink's result. `ZStream#peel` feeds the stream to a sink only until the sink is done, then hands back two things: the sink's result, and a stream with everything that is left. Use it when the first part of a stream is different from the rest, for example a header line followed by data rows, a handshake followed by messages, or a few elements to inspect before we decide how to process the others.
+
+```scala
+def peel[R1 <: R, E1 >: E, A1 >: A, Z](
+  sink: => ZSink[R1, E1, A1, A1, Z]
+): ZIO[R1 with Scope, E1, (Z, ZStream[Any, E, A1])]
+```
+
+The sink must leave the elements it did not use as leftovers, so its input and leftover types are both `A1`. The stream is read only once: the sink consumes the prefix, and the returned stream continues with the same data. We reach the same goal with `ZStream#take` followed by `ZStream#drop` only by running the source twice, which is wrong for a source that cannot be replayed (a socket, a queue, a one-shot read).
+
+### Reading a Header, Then the Rows
+
+Take a stream of CSV lines. `ZSink.head` finishes after the first element, so `ZStream#peel` returns the header line as an `Option[String]` and a stream of the data lines:
+
+```scala mdoc:silent:nest
+val csvLines = ZStream("id,name", "1,Ann", "2,Bob")
+
+val headerAndRows: ZIO[Any, Nothing, (Option[String], Chunk[List[String]])] =
+  ZIO.scoped {
+    csvLines.peel(ZSink.head[String]).flatMap { case (header, rows) =>
+      rows.map(_.split(",").toList).runCollect.map(parsed => (header, parsed))
+    }
+  }
+```
+
+Running `headerAndRows` gives `Some("id,name")` and the two parsed rows, `List("1", "Ann")` and `List("2", "Bob")`.
+
+### The Rest Is Valid Only Inside the Scope
+
+`ZStream#peel` runs the sink on a background fiber and connects the returned stream to it. That fiber belongs to the `Scope` in the environment, as the `R1 with Scope` in the signature shows, and when the scope closes it is interrupted. So the returned stream is valid only inside the scope: we run it before the scope closes, and return its result, not the stream itself. The stream is also meant to be run once.
+
+```scala mdoc:silent:nest
+val firstTwoAndTotal: ZIO[Any, Nothing, (Chunk[Int], Int)] =
+  ZIO.scoped {
+    ZStream(1, 2, 3, 4, 5).peel(ZSink.take[Int](2)).flatMap { case (firstTwo, rest) =>
+      rest.runSum.map(sumOfRest => (firstTwo, sumOfRest))
+    }
+  }
+```
+
+Here the scope covers both `ZStream#peel` and `rest.runSum`. Running it gives `Chunk(1, 2)` and `12`.
+
+If the stream's own resources (a file, a connection) are acquired in a `ZStream.scoped` or `ZStream.acquireReleaseWith`, they stay open until the enclosing scope closes, so the rest can keep reading from them.
+
+### Leftovers Start the Rest
+
+The sink reads the stream chunk by chunk, so it can take part of a chunk. What it does not use is its leftovers, and the returned stream starts with them. In the example below the whole input is one chunk, `Chunk(1, 2, 3, 4, 5)`, and `ZSink.take(2)` uses only its first two elements:
+
+```scala mdoc:silent:nest
+val leftoversFirst: ZIO[Any, Nothing, (Chunk[Int], Chunk[Int])] =
+  ZIO.scoped {
+    ZStream
+      .fromChunk(Chunk(1, 2, 3, 4, 5))
+      .peel(ZSink.take[Int](2))
+      .flatMap { case (taken, rest) => rest.runCollect.map(remaining => (taken, remaining)) }
+  }
+```
+
+Running it gives `Chunk(1, 2)` for the taken part and `Chunk(3, 4, 5)` for the rest: the leftovers `3, 4, 5` come first, then whatever the stream still has, which here is nothing. If the stream ends before the sink is done, the sink's result is built from what it received and the rest is empty: `ZStream(1, 2).peel(ZSink.take(5))` gives `Chunk(1, 2)` and an empty rest.
+
+### Failures
+
+If the sink fails, `ZStream#peel` fails with the sink's error. If the stream fails before the sink is done, `ZStream#peel` fails with the stream's error. In both cases there is no rest to read:
+
+```scala mdoc:silent:nest
+val sinkFails: ZIO[Any, String, Chunk[Int]] =
+  ZIO.scoped(ZStream(1, 2, 3).peel(ZSink.fail("sink failed")).map(_._1))
+
+val streamFailsFirst: ZIO[Any, String, Chunk[Int]] =
+  ZIO.scoped(ZStream.fail("stream failed").peel(ZSink.collectAll[Int]).map(_._1))
+```
+
+Running `sinkFails` fails with `"sink failed"`, and running `streamFailsFirst` fails with `"stream failed"`. The second sink, `ZSink.collectAll`, needs to read input, so it sees the stream's failure before it can finish.
 
 ## Into a Queue or Hub
 
