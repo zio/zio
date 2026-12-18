@@ -493,6 +493,11 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   final def isInterruptedOnly: Boolean = {
     // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none. The answer does not depend on the
     // order in which the leaves are checked.
+    //
+    // The JIT inlines `loop` into its callers only while it stays under 325 bytes of bytecode (HotSpot's
+    // `FreqInlineSize`), on Scala 2 and on Scala 3. The nodes are matched with type patterns because Scala 3
+    // compiles a constructor pattern such as `Then(left, right)` to a call to `Then.unapply` plus extra local
+    // copies, which takes `loop` over that size.
     def isFailOrDie(cause: Cause[E]): Boolean =
       cause.isInstanceOf[Fail[_]] || cause.isInstanceOf[Die]
 
@@ -500,25 +505,29 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
     def loop(cause: Cause[E], stack: List[Cause[E]]): Boolean =
       cause match {
         case _: Fail[_] | _: Die => false
-        case Then(left, right)   =>
+        case node: Then[_]       =>
           // A child without sub-causes is a leaf or `Empty`: it is checked here instead of being pushed, so `stack`
           // only grows when both children have sub-causes. Testing `hasSubCauses` before `isFailOrDie` is faster
           // when there is no `Fail` or `Die`, the case where the whole cause is walked.
+          val left  = node.left
+          val right = node.right
           if (Cause.hasSubCauses(left)) {
             if (Cause.hasSubCauses(right)) loop(left, right :: stack)
             else if (isFailOrDie(right)) false
             else loop(left, stack)
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
-        case Both(left, right) =>
+        case node: Both[_] =>
           // As for `Then`.
+          val left  = node.left
+          val right = node.right
           if (Cause.hasSubCauses(left)) {
             if (Cause.hasSubCauses(right)) loop(left, right :: stack)
             else if (isFailOrDie(right)) false
             else loop(left, stack)
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
-        case Stackless(cause, _) => loop(cause, stack)
+        case node: Stackless[_] => loop(node.cause, stack)
         case _ =>
           if (stack.isEmpty) true
           else loop(stack.head, stack.tail)
@@ -1308,8 +1317,10 @@ object Cause extends Serializable {
    *
    * The JIT inlines `firstLeaf` into `failureOrCause` and the other searches
    * only while it stays under 325 bytes of bytecode (HotSpot's
-   * `FreqInlineSize`): the checks on the children live in `stackFor` and
-   * `isLeafOf`, small enough to be inlined too.
+   * `FreqInlineSize`), on Scala 2 and on Scala 3: the checks on the children
+   * live in `stackFor` and `isLeafOf`, small enough to be inlined too, and the
+   * nodes are matched with type patterns, which Scala 3 compiles to less
+   * bytecode than constructor patterns such as `Then(left, right)`.
    */
   @tailrec
   private def firstLeaf[E](kind: Int, cause: Cause[E], stack: List[Cause[E]]): Cause[E] =
@@ -1317,19 +1328,21 @@ object Cause extends Serializable {
       case _: Fail[?] if kind == LeafKind.Fail        => cause
       case _: Die if kind == LeafKind.Die             => cause
       case _: Interrupt if kind == LeafKind.Interrupt => cause
-      case Then(left, right)                          =>
+      case node: Then[?]                              =>
         // A `left` without sub-causes is a leaf or `Empty`, checked here: it is the answer, or the search goes on
         // with `right` without pushing it. Otherwise `right` waits on `stack` while `left` is searched.
-        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, right, stack))
+        val left = node.left
+        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, node.right, stack))
         else if (isLeafOf(kind, left)) left
-        else firstLeaf(kind, right, stack)
-      case Both(left, right) =>
+        else firstLeaf(kind, node.right, stack)
+      case node: Both[?] =>
         // As for `Then`: `Cause#find` visits `left` before `right` in both.
-        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, right, stack))
+        val left = node.left
+        if (hasSubCauses(left)) firstLeaf(kind, left, stackFor(kind, node.right, stack))
         else if (isLeafOf(kind, left)) left
-        else firstLeaf(kind, right, stack)
-      case Stackless(cause, _) => firstLeaf(kind, cause, stack)
-      case _                   => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
+        else firstLeaf(kind, node.right, stack)
+      case node: Stackless[?] => firstLeaf(kind, node.cause, stack)
+      case _                  => if (stack.isEmpty) null else firstLeaf(kind, stack.head, stack.tail)
     }
 
   /**
