@@ -22,9 +22,9 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "oauth4s-zio"       % "1.0.1",
-  "now.sendline" %% "oauth4s-http-jdk"  % "1.0.1",
-  "now.sendline" %% "oauth4s-providers" % "1.0.1"
+  "now.sendline" %% "oauth4s-zio"       % "2.0.0",
+  "now.sendline" %% "oauth4s-http-jdk"  % "2.0.0",
+  "now.sendline" %% "oauth4s-providers" % "2.0.0"
 )
 ```
 

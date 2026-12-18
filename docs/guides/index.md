@@ -50,6 +50,7 @@ The following guides have been written to help you get started with ZIO with min
 4. [Batch and Debounce Stream Events](how-to/batch-and-debounce-stream-events.md)
 5. [Pool Connections with ZPool](how-to/pool-connections-with-zpool.md)
 6. [Diagnose a Slow or Stalled ZIO Application](how-to/diagnose-a-slow-application.md)
+7. [Read a ZIO Stack Trace](how-to/read-a-zio-stack-trace.md)
 
 ## Integration Guides
 

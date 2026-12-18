@@ -248,11 +248,11 @@ object MainApp extends ZIOAppDefault {
 }
 ```
 
-The timeout is honoured after one second, while the finalizer keeps running on its own fiber:
+The timeout is honoured after one second, while the finalizer keeps running on its own fiber (the first two lines appear at about the same moment, in either order):
 
 ```
-timed out promptly: true
 closing...
+timed out promptly: true
 closed
 ```
 

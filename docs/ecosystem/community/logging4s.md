@@ -21,8 +21,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "logging4s-zio"     % "7.0.3",
-  "now.sendline" %% "logging4s-logback" % "7.0.3"
+  "now.sendline" %% "logging4s-zio"     % "7.1.0",
+  "now.sendline" %% "logging4s-logback" % "7.1.0"
 )
 ```
 

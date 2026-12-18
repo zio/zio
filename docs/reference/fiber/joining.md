@@ -50,7 +50,7 @@ for {
 } yield ()
 ```
 
-`Fiber#await` is similar to `Fiber#join`, but the two react differently to errors and interruption. `Fiber#await` always succeeds with the `Exit`, even when the fiber fails or is interrupted. `Fiber#join` on a fiber that fails fails with the same error, and `Fiber#join` on a fiber that is interrupted is interrupted too.
+`Fiber#await` is similar to `Fiber#join`, but the two react differently to errors and interruption. `Fiber#await` always succeeds with the `Exit`, even when the fiber fails or is interrupted. Joining a fiber that fails with `Fiber#join` fails with the same error, and joining a fiber that is interrupted is interrupted too.
 
 The two also differ in fiber-local state. When the child succeeds, `Fiber#join` merges the child's `FiberRef` values into the joining fiber; `Fiber#await` never merges them. [FiberRef Propagation](fiber-local-state/fiberref.md#propagation) explains how the values are copied on fork and merged on join.
 

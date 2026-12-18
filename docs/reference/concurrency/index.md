@@ -111,7 +111,7 @@ The diagram starts from what the fibers need to do and names the primitive that 
 
 - **[Promise](./primitives/promise.md)** — A `Promise` is a model of a variable that may be set a single time, and awaited on by many fibers. This primitive is very useful when we need some point of synchronization between two or multiple fibers.
 
-`Semaphore` and `Ref.Synchronized` are built from these two primitives. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
+`Semaphore` is built from `Ref` and `Promise`, and `Ref.Synchronized` is built from a `Ref` and a `Semaphore`. `Queue` and `Hub` are built from lock-free concurrent queues and `Promise`.
 
 ### Others
 
