@@ -85,10 +85,14 @@ val savedCount: UIO[Int] =
 
 `ZStream#run` feeds the whole stream to a sink and gives back only the sink's result. `ZStream#peel` feeds the stream to a sink only until the sink is done, then hands back two things: the sink's result, and a stream with everything that is left. Use it when the first part of a stream is different from the rest, for example a header line followed by data rows, a handshake followed by messages, or a few elements to inspect before we decide how to process the others.
 
+`ZStream#peel` is a method of `ZStream`, and its signature is:
+
 ```scala
-def peel[R1 <: R, E1 >: E, A1 >: A, Z](
-  sink: => ZSink[R1, E1, A1, A1, Z]
-): ZIO[R1 with Scope, E1, (Z, ZStream[Any, E, A1])]
+final class ZStream[-R, +E, +A] {
+  def peel[R1 <: R, E1 >: E, A1 >: A, Z](
+    sink: => ZSink[R1, E1, A1, A1, Z]
+  ): ZIO[R1 with Scope, E1, (Z, ZStream[Any, E, A1])]
+}
 ```
 
 The sink must leave the elements it did not use as leftovers, so its input and leftover types are both `A1`. The stream is read only once: the sink consumes the prefix, and the returned stream continues with the same data. We reach the same goal with `ZStream#take` followed by `ZStream#drop` only by running the source twice, which is wrong for a source that cannot be replayed (a socket, a queue, a one-shot read).
