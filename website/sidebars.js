@@ -5,6 +5,7 @@ module.exports = {
   overview_sidebar:
     [
       "overview/getting-started",
+      "overview/coding-agents",
       "overview/summary",
       "overview/concepts",
       "overview/creating-effects",
