@@ -260,6 +260,6 @@
     "@types/react-router-dom": "5.3.3",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
