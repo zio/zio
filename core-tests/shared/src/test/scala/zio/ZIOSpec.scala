@@ -4709,7 +4709,7 @@ object ZIOSpec extends ZIOBaseSpec {
               chunk == Chunk("19"),
               mi == Map("a" -> 20),
               ms == Map(21 -> "b"),
-              pair == (22, "c")
+              pair == Tuple2(22, "c")
             )
         }
           .provide(
@@ -5660,7 +5660,7 @@ object ZIOSpec extends ZIOBaseSpec {
                 chunk == Chunk("19"),
                 mi == Map("a" -> 20),
                 ms == Map(21 -> "b"),
-                pair == (22, "c")
+                pair == Tuple2(22, "c")
               )
             )
         }
