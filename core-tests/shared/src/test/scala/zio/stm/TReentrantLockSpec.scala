@@ -10,6 +10,16 @@ object TReentrantLockSpec extends ZIOBaseSpec {
     (Schedule.recurs(100) *>
       Schedule.identity[Option[Exit[E, A]]]).whileOutput(_.isEmpty)
 
+  // Waits until the fiber is suspended, e.g. waiting for a lock, or done.
+  def suspendedOrDone(fiber: Fiber.Runtime[_, _]): UIO[Unit] =
+    fiber.status.repeatUntil(status => status.isSuspended || status.isDone).unit
+
+  def writeLockVariants: List[(String, TReentrantLock => UIO[Unit] => UIO[Unit])] =
+    List(
+      "withWriteLock" -> (lock => (zio: UIO[Unit]) => lock.withWriteLock(zio)),
+      "writeLock"     -> (lock => (zio: UIO[Unit]) => ZIO.scoped(lock.writeLock *> zio))
+    )
+
   override def spec = suite("StmReentrantLock")(
     test("1 read lock") {
       for {
@@ -118,6 +128,82 @@ object TReentrantLockSpec extends ZIOBaseSpec {
         _      <- rlatch.succeed(())
         count  <- writer.join
       } yield assert(option)(isNone) && assert(count)(equalTo(1))
-    } @@ timeout(10.seconds) @@ flaky
+    } @@ timeout(10.seconds) @@ flaky,
+    suite("waiting writers")(
+      test("without writer priority, readers that arrive after a waiting writer still get in") {
+        for {
+          lock    <- TReentrantLock.make.commit
+          held    <- Promise.make[Nothing, Unit]
+          release <- Promise.make[Nothing, Unit]
+          reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+          _       <- held.await
+          writer  <- lock.withWriteLock(ZIO.unit).fork
+          _       <- suspendedOrDone(writer)
+          count   <- lock.withReadLock(lock.readLocks.commit)
+          _       <- release.succeed(()) *> reader.join *> writer.join
+        } yield assertTrue(count == 2)
+      } @@ timeout(10.seconds),
+      suite("a waiting writer gets the lock before readers that arrive after it")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock    <- TReentrantLock.makeWithWriterPriority.commit
+              order   <- Ref.make(List.empty[String])
+              held    <- Promise.make[Nothing, Unit]
+              release <- Promise.make[Nothing, Unit]
+              _       <- lock.withReadLock(held.succeed(()) *> release.await).fork
+              _       <- held.await
+              writer  <- withWrite(lock)(order.update("writer" :: _)).fork
+              _       <- suspendedOrDone(writer)
+              reader  <- lock.withReadLock(order.update("reader" :: _)).fork
+              _       <- suspendedOrDone(reader)
+              _       <- release.succeed(())
+              _       <- writer.join *> reader.join
+              result  <- order.get
+            } yield assertTrue(result.reverse == List("writer", "reader"))
+          } @@ timeout(10.seconds)
+        }: _*
+      ),
+      test("a fiber that holds a read lock can take another one while a writer waits") {
+        for {
+          lock   <- TReentrantLock.makeWithWriterPriority.commit
+          _      <- lock.acquireRead.commit
+          writer <- lock.withWriteLock(ZIO.unit).fork
+          _      <- suspendedOrDone(writer)
+          count  <- lock.acquireRead.commit
+          _      <- lock.releaseRead.commit *> lock.releaseRead.commit
+          _      <- writer.join
+        } yield assertTrue(count == 2)
+      } @@ timeout(10.seconds),
+      test("interrupting a waiting writer lets new readers in") {
+        def interruptWaitingWriter(write: TReentrantLock => UIO[Any]) =
+          for {
+            lock    <- TReentrantLock.makeWithWriterPriority.commit
+            held    <- Promise.make[Nothing, Unit]
+            release <- Promise.make[Nothing, Unit]
+            reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+            _       <- held.await
+            writer  <- write(lock).fork
+            _       <- suspendedOrDone(writer)
+            _       <- writer.interrupt
+            count   <- lock.withReadLock(lock.readLocks.commit)
+            _       <- release.succeed(()) *> reader.join
+          } yield assertTrue(count == 2)
+
+        for {
+          withWriteLock <- interruptWaitingWriter(_.withWriteLock(ZIO.unit))
+          writeLock     <- interruptWaitingWriter(lock => ZIO.scoped(lock.writeLock))
+          lock          <- interruptWaitingWriter(lock => ZIO.scoped(lock.lock))
+        } yield withWriteLock && writeLock && lock
+      } @@ timeout(10.seconds),
+      test("a writer makes progress while readers keep overlapping") {
+        for {
+          lock    <- TReentrantLock.makeWithWriterPriority.commit
+          readers <- ZIO.foreach(List.fill(8)(()))(_ => lock.withReadLock(ZIO.yieldNow).forever.fork)
+          _       <- ZIO.foreachDiscard(1 to 100)(_ => lock.withWriteLock(ZIO.unit))
+          _       <- ZIO.foreachDiscard(readers)(_.interrupt)
+        } yield assertCompletes
+      } @@ timeout(30.seconds)
+    )
   )
 }
