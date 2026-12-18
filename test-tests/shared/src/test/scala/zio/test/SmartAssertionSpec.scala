@@ -754,6 +754,54 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             java.lang.Integer.parseInt("42") == 42
         )
       }
+    ),
+    suite("== overloads")(
+      test("compiles sizeIs ==") {
+        import zio.test.Assertion._
+        val result = typeCheck {
+          """
+            assertTrue(List(1).sizeIs == 1)
+            """
+        }
+        assertZIO(result)(isRight(anything))
+      } @@ TestAspect.exceptScala212,
+      test("compiles lengthIs ==") {
+        import zio.test.Assertion._
+        val result = typeCheck {
+          """
+            assertTrue(List(1, 2).lengthIs == 2)
+            """
+        }
+        assertZIO(result)(isRight(anything))
+      } @@ TestAspect.exceptScala212,
+      test("runs the overload") {
+        val meters = new Meters(3)
+        assertTrue(meters == 3)
+      },
+      test("is false when the overload returns false") {
+        val meters = new Meters(3)
+        assertTrue(!(meters == 4))
+      },
+      test("fails when the overload returns false") {
+        val meters = new Meters(3)
+        assertTrue(meters == 4)
+      } @@ failing
+    ),
+    suite("primitive ==")(
+      test("Int and Long") {
+        val int = 1
+        assertTrue(int == 1L)
+      },
+      test("Int and Long renders an equality failure") {
+        val int = 1
+        assertTrue(int == 2L)
+      } @@ TestAspect.failing[String] {
+        case TestFailure.Assertion(result, _) =>
+          val failures = FailureCase.fromTrace(result.failures.get, Chunk.empty)
+          val message  = failures(0).errorMessage.lines.flatMap(_.fragments).map(_.text).mkString
+          message.contains("was not equal to")
+        case _ => false
+      }
     )
   )
 
@@ -769,4 +817,8 @@ object SmartAssertionSpec extends ZIOBaseSpec {
 
   final private case class MyClass(name: String)
   final private case class OtherClass(name: String)
+
+  final private class Meters(val value: Int) {
+    def ==(n: Int): Boolean = value == n
+  }
 }
