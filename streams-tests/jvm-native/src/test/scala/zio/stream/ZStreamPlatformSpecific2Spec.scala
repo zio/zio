@@ -112,6 +112,59 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .runDrain
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("reads a ready reader without the blocking pool") {
+          val data = ("abcdefghij" * 100) + "abc"
+          for {
+            blockingExecutor <- ZIO.blockingExecutor
+            countingExecutor  = new CountingExecutor(blockingExecutor)
+            read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                      ZStream.fromReader(new StringReader(data), 16).runCollect
+                    }
+          } yield assertTrue(read.mkString == data, countingExecutor.submitted.get == 0)
+        },
+        test("reads a reader that is not ready on the blocking pool") {
+          val data = ("abcdefghij" * 100) + "abc"
+          for {
+            blockingExecutor <- ZIO.blockingExecutor
+            countingExecutor  = new CountingExecutor(blockingExecutor)
+            read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                      ZStream.fromReader(new NeverReadyReader(new StringReader(data)), 16).runCollect
+                    }
+          } yield assertTrue(read.mkString == data, countingExecutor.submitted.get > 0)
+        },
+        test("fails with the IOException thrown by the read of a ready reader") {
+          val failure = new IOException("failed")
+          ZStream
+            .fromReader(new ReadyThrowingReader(failure))
+            .runDrain
+            .exit
+            .map(assert(_)(fails(equalTo(failure))))
+        },
+        test("fails with the IOException thrown by ready") {
+          val reader = new StringReader("abc")
+          reader.close()
+          ZStream
+            .fromReader(reader)
+            .runDrain
+            .exit
+            .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("dies with any other exception thrown by the read of a ready reader") {
+          val defect = new IllegalStateException("boom")
+          ZStream
+            .fromReader(new ReadyThrowingReader(defect))
+            .runDrain
+            .exit
+            .map(assert(_)(dies(equalTo(defect))))
+        },
+        test("dies with any other exception thrown by the read of a reader that is not ready") {
+          val defect = new IllegalStateException("boom")
+          ZStream
+            .fromReader(new NeverReadyReader(new ReadyThrowingReader(defect)))
+            .runDrain
+            .exit
+            .map(assert(_)(dies(equalTo(defect))))
         }
       ),
       suite("async")(
@@ -158,4 +211,30 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
       )
     )
   )
+
+  // Doesn't override `ready()`, so it is never ready, whatever the reader it wraps.
+  final class NeverReadyReader(underlying: Reader) extends Reader {
+    def read(buffer: Array[Char], offset: Int, length: Int): Int = underlying.read(buffer, offset, length)
+
+    def close(): Unit = underlying.close()
+  }
+
+  final class ReadyThrowingReader(throwable: Throwable) extends Reader {
+    override def ready(): Boolean = true
+
+    def read(buffer: Array[Char], offset: Int, length: Int): Int = throw throwable
+
+    def close(): Unit = ()
+  }
+
+  final class CountingExecutor(underlying: Executor) extends Executor {
+    val submitted = new java.util.concurrent.atomic.AtomicInteger(0)
+
+    def metrics(implicit unsafe: Unsafe): Option[zio.internal.ExecutionMetrics] = underlying.metrics
+
+    def submit(runnable: Runnable)(implicit unsafe: Unsafe): Boolean = {
+      submitted.incrementAndGet()
+      underlying.submit(runnable)
+    }
+  }
 }
