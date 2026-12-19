@@ -433,6 +433,15 @@ object ZPipelineSpec extends ZIOBaseSpec {
               .runCollect
           )(equalTo(Chunk(Chunk(1, 2), Chunk.empty, Chunk.empty, Chunk(3))))
         },
+        test("drops a repeated element at any position of a chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk(1, 2, 3), Chunk(3, 4, 5), Chunk(6, 6, 7), Chunk(8, 9, 9)))
+              .via(ZPipeline.changes[Nothing, Int])
+              .chunks
+              .runCollect
+          )(equalTo(Chunk(Chunk(1, 2, 3), Chunk(4, 5), Chunk(6, 7), Chunk(8, 9))))
+        },
         test("handles null elements") {
           assertZIO(
             ZStream[String](null, null, "a", null).via(ZPipeline.changes[Nothing, String]).runCollect

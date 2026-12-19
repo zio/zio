@@ -879,20 +879,42 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
           val iterator = chunk.chunkIterator
-          val builder  = ChunkBuilder.make[In]()
           var prev     = previous
           var index    = 0
-          while (iterator.hasNextAt(index)) {
+          // Until the first repeated element, every element is kept: if there is none, the chunk is written as it
+          // is, without copying it.
+          var isKept = true
+          while (isKept && iterator.hasNextAt(index)) {
             val in             = iterator.nextAt(index)
             val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
-            if (isFirstElement || !f(prev, in)) builder += in
+            isKept = isFirstElement || !f(prev, in)
             prev = in
             index += 1
           }
 
+          val out =
+            if (isKept) chunk
+            else {
+              // The element at `index - 1` is the first repeated one: the elements before it are kept.
+              val builder = ChunkBuilder.make[In]()
+              var kept    = 0
+              while (kept < index - 1) {
+                builder += iterator.nextAt(kept)
+                kept += 1
+              }
+              // `prev` is an element of this chunk from here on.
+              while (iterator.hasNextAt(index)) {
+                val in = iterator.nextAt(index)
+                if (!f(prev, in)) builder += in
+                prev = in
+                index += 1
+              }
+              builder.result()
+            }
+
           // `*>` takes its argument by name: passing the `var` itself would box it.
           val last = prev
-          ZChannel.write(builder.result()) *> writer(last)
+          ZChannel.write(out) *> writer(last)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn

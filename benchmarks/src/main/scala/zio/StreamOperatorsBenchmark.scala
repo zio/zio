@@ -47,6 +47,10 @@ class StreamOperatorsBenchmark {
     unsafeRun(source.map(_ / 4).changes.runCount)
 
   @Benchmark
+  def changesDistinct(): Long =
+    unsafeRun(source.changes.runCount)
+
+  @Benchmark
   def collectZIO(): Long =
     unsafeRun(source.collectZIO { case i if i % 2 == 0 => ZIO.succeed(i) }.runCount)
 
