@@ -7368,7 +7368,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   private val emptyStream: ZStream[Any, Nothing, Nothing]          = new ZStream(ZChannel.unit)
   private val emptyStreamFn: Any => ZStream[Any, Nothing, Nothing] = (_: Any) => emptyStream
 
-  // Default of `PartialFunction#applyOrElse` in the collect operators: tells the
-  // elements outside of the domain of a partial function apart without allocating.
+  // The default of `PartialFunction#applyOrElse` in the collect operators: it marks an element at which the
+  // partial function is not defined, without allocating.
   private[stream] val noValueFn: Any => Any = (_: Any) => NoValue
 }
