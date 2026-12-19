@@ -19,7 +19,6 @@ package zio.test
 import zio.Clock.ClockLive
 import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
-import zio.test.render.ConsoleRenderer
 
 import java.util.concurrent.TimeUnit
 
@@ -173,7 +172,6 @@ object TestExecutor {
                   }).foldCauseZIO(
                     { e =>
                       val event = ExecutionEvent.RuntimeFailure(sectionId, labels, TestFailure.Runtime(e), ancestors)
-                      ConsoleRenderer.render(e, labels).foreach(cr => println("CR: " + cr))
                       processEvent(event)
                     },
                     processEvent
