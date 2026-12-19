@@ -357,8 +357,301 @@ object CauseSpec extends ZIOBaseSpec {
           }
         }
       }
+    ),
+    suite("leaf fast paths")(
+      test("failureOrCause and failureTraceOrCause match the first Fail") {
+        assertTrue(
+          tableCauses.forall { c =>
+            val expected = c.failureOption match {
+              case Some(error) => Left(error)
+              case None        => Right(c)
+            }
+            val expectedTrace = c.failureTraceOption match {
+              case Some(errorAndTrace) => Left(errorAndTrace)
+              case None                => Right(c)
+            }
+            sameEither(c.failureOrCause, expected) && sameEither(c.failureTraceOrCause, expectedTrace)
+          },
+          fail1.failureOrCause == Left("e1"),
+          tracedFail.failureTraceOrCause == Left(("e2", traced)),
+          Then(die, fail1).failureOrCause == Left("e1"),
+          die.failureOrCause.toOption.exists(_ eq die)
+        )
+      },
+      test("isInterruptedOnly matches the IsInterruptedOnly folder") {
+        assertTrue(
+          tableCauses.forall(c => c.isInterruptedOnly == referenceFold(c)(Cause.Folder.IsInterruptedOnly)),
+          Empty.isInterruptedOnly,
+          Then(Empty, Empty).isInterruptedOnly,
+          Stackless(Both(interrupt, Empty), true).isInterruptedOnly,
+          !Both(interrupt, die).isInterruptedOnly,
+          !fail1.isInterruptedOnly
+        )
+      },
+      test("keepDefects matches the fold that keeps the Die nodes") {
+        assertTrue(
+          tableCauses.forall(c => c.keepDefects.map(shape) == referenceKeepDefects(c).map(shape)),
+          tracedDie.keepDefects.map(shape) == Some(shape(tracedDie)),
+          Stackless(die, true).keepDefects.map(shape) == Some(shape(Stackless(die, true))),
+          fail1.keepDefects.isEmpty,
+          interrupt.keepDefects.isEmpty,
+          Empty.keepDefects.isEmpty
+        )
+      },
+      test("isInterruptedOnly and the first-leaf accessors match the references on generated causes") {
+        def first[A](c: Cause[String])(pf: PartialFunction[Cause[Any], A]): Option[A] =
+          referenceLeaves(c).collectFirst(pf)
+        check(causes) { c =>
+          assertTrue(
+            c.isInterruptedOnly == referenceFold(c)(Cause.Folder.IsInterruptedOnly),
+            c.failureOption == first(c) { case Fail(e, _) => e },
+            c.dieOption == first(c) { case Die(t, _) => t },
+            c.interruptOption == first(c) { case Interrupt(id, _) => id },
+            c.isDie == first(c) { case Die(_, _) => () }.isDefined
+          )
+        }
+      },
+      test("isInterruptedOnly and the first-leaf accessors on nested causes") {
+        val leftNested  = Then(Then(Then(interrupt, interrupt), interrupt), die)
+        val rightNested = Both(interrupt, Then(interrupt, Both(interrupt, fail1)))
+        val bothNested  = Both(Then(interrupt, Empty), Then(Stackless(interrupt, true), tracedDie))
+        assertTrue(
+          !leftNested.isInterruptedOnly,
+          !rightNested.isInterruptedOnly,
+          !bothNested.isInterruptedOnly,
+          Then(Then(interrupt, interrupt), Both(interrupt, interrupt)).isInterruptedOnly,
+          leftNested.dieOption.isDefined,
+          rightNested.failureOption == Some("e1"),
+          bothNested.dieOption.isDefined,
+          Then(Then(fail1, tracedFail), Then(tracedFail, fail1)).failureOption == Some("e1"),
+          Then(Then(interrupt, interrupt), fail1).failureOption == Some("e1"),
+          Then(Then(interrupt, tracedFail), fail1).failureOption == Some("e2"),
+          Then(Then(interrupt, Then(die, fail1)), interrupt).failureOption == Some("e1"),
+          Both(Then(fail1, interrupt), die).dieOption.isDefined,
+          Both(Then(fail1, interrupt), Empty).dieOption.isEmpty
+        )
+      },
+      test("the first-leaf accessors match a left-to-right search of the leaves") {
+        def first[A](c: Cause[String])(pf: PartialFunction[Cause[Any], A]): Option[A] =
+          referenceLeaves(c).collectFirst(pf)
+        assertTrue(
+          tableCauses.forall(c => c.failureOption == first(c) { case Fail(e, _) => e }),
+          tableCauses.forall(c => c.failureTraceOption == first(c) { case Fail(e, t) => (e, t) }),
+          tableCauses.forall(c => c.dieOption == first(c) { case Die(t, _) => t }),
+          tableCauses.forall(c => c.interruptOption == first(c) { case Interrupt(id, _) => id }),
+          tableCauses.forall(c => c.isFailure == first(c) { case Fail(_, _) => () }.isDefined),
+          tableCauses.forall(c => c.isDie == first(c) { case Die(_, _) => () }.isDefined),
+          tableCauses.forall(c => c.isInterrupted == first(c) { case Interrupt(_, _) => () }.isDefined),
+          Then(tracedFail, fail1).failureOption == Some("e2"),
+          Both(interrupt, tracedInterrupt).interruptOption == Some(FiberId.None)
+        )
+      },
+      test("find returns the first match, including a null one, and tests composite nodes first") {
+        assertTrue(
+          tableCauses.forall { c =>
+            c.find { case Die(t, _) => t.getMessage } == referenceLeaves(c).collectFirst { case Die(t, _) =>
+              t.getMessage
+            }
+          },
+          fail1.find { case Fail(_, _) => null: String } == Some(null),
+          Then(die, fail1).find { case Fail(e, _) => e } == Some("e1"),
+          Then(die, fail1).find { case Then(_, _) => "then" } == Some("then"),
+          Stackless(fail1, true).find { case Stackless(_, b) => b } == Some(true),
+          Empty.find { case _ => 1 } == Some(1),
+          Then(die, interrupt).find { case Fail(e, _) => e }.isEmpty
+        )
+      },
+      test("stripSomeDefects matches the fold that removes the matching Die nodes") {
+        val pf: PartialFunction[Throwable, Any] = { case _: RuntimeException => () }
+        def reference(c: Cause[String]) =
+          referenceDrop(c) {
+            case Die(_, _) => None
+            case leaf      => Some(leaf)
+          }
+        assertTrue(
+          tableCauses.forall(c => c.stripSomeDefects(pf).map(shape) == reference(c).map(shape)),
+          tableCauses.forall(c => c.stripSomeDefects { case _: Error => () }.map(shape) == Some(shape(c))),
+          Empty.stripSomeDefects(pf).map(shape) == Some("Empty"),
+          Both(die, tracedDie).stripSomeDefects(pf).isEmpty
+        )
+      },
+      test("flipCauseOption matches the fold that removes the None failures") {
+        val optionCauses: List[Cause[Option[String]]] =
+          tableCauses.map(_.map(e => if (e == "e1") None else Some(e)))
+        def reference(c: Cause[Option[String]]) =
+          referenceDrop(c) {
+            case f @ Fail(Some(e), t) => Some(Fail(e, t, f.spans, f.annotations))
+            case Fail(None, _)        => None
+            case leaf                 => Some(leaf)
+          }
+        assertTrue(
+          optionCauses.forall(c => Cause.flipCauseOption(c).map(shape) == reference(c).map(shape)),
+          Cause.flipCauseOption(Cause.fail(None)).isEmpty,
+          Cause.flipCauseOption(Cause.fail(Some("e"))).map(shape) == Some(shape(Cause.fail("e"))),
+          Cause.flipCauseOption(Cause.empty).map(shape) == Some("Empty")
+        )
+      },
+      test("foldContext and foldLog pass every node to the folder") {
+        val logged = (c: Cause[String]) =>
+          c.foldLog[String](
+            "Empty",
+            (e, t, s, a) => s"Fail($e,$t,$s,$a)",
+            (d, t, s, a) => s"Die(${d.getMessage},$t,$s,$a)",
+            (id, t, s, a) => s"Interrupt($id,$t,$s,$a)"
+          )((l, r) => s"Then($l,$r)", (l, r) => s"Both($l,$r)", (c, b) => s"Stackless($c,$b)")
+        assertTrue(
+          tableCauses.forall(c => c.foldContext(())(ShapeFolder) == referenceFold(c)(ShapeFolder)),
+          tableCauses.forall(c => c.foldContext(())(ShapeFolder) == shape(c)),
+          tableCauses.forall(c => logged(c) == shape(c)),
+          tableCauses.forall(c => c.foldContext(())(Cause.Folder.Size) == referenceFold(c)(Cause.Folder.Size))
+        )
+      }
     )
   ) @@ samples(10)
+
+  private val traced: StackTrace =
+    StackTrace(FiberId(1, 2, Trace.empty), Chunk(Trace.empty))
+  private val spans: List[LogSpan]             = List(LogSpan("span", 42L))
+  private val annotations: Map[String, String] = Map("key" -> "value")
+  private val throwable                        = new RuntimeException("boom")
+
+  private val fail1: Cause[String]      = Fail("e1", StackTrace.none)
+  private val tracedFail: Cause[String] = Fail("e2", traced, spans, annotations)
+  private val die: Cause[String]        = Die(throwable, StackTrace.none)
+  private val tracedDie: Cause[String]  = Die(throwable, traced, spans, annotations)
+  private val interrupt: Cause[String]  = Interrupt(FiberId.None, StackTrace.none)
+  private val tracedInterrupt: Cause[String] =
+    Interrupt(FiberId(3, 4, Trace.empty), traced, spans, annotations)
+
+  private val tableCauses: List[Cause[String]] = {
+    val leaves = List(Empty, fail1, tracedFail, die, tracedDie, interrupt, tracedInterrupt)
+    val pairs  = for { l <- leaves; r <- leaves } yield (l, r)
+    leaves ++
+      leaves.flatMap(c => List(Stackless(c, true), Stackless(c, false), Stackless(Stackless(c, false), true))) ++
+      pairs.flatMap { case (l, r) => List(Then(l, r), Both(l, r)) } ++
+      List(
+        Then(Stackless(Both(interrupt, tracedDie), true), tracedFail),
+        Both(Then(Empty, Stackless(interrupt, false)), Then(tracedInterrupt, Empty)),
+        Stackless(Then(Both(Empty, Empty), Stackless(Empty, true)), true),
+        Then(Then(Then(interrupt, interrupt), Both(interrupt, Empty)), Stackless(fail1, false)),
+        Both(Both(die, Then(fail1, tracedFail)), Stackless(Then(tracedDie, interrupt), true))
+      )
+  }
+
+  /** Renders every node with its values, spans, annotations and flags. */
+  private def shape(c: Cause[Any]): String =
+    c match {
+      case f @ Fail(e, t)       => s"Fail($e,$t,${f.spans},${f.annotations})"
+      case d @ Die(e, t)        => s"Die(${e.getMessage},$t,${d.spans},${d.annotations})"
+      case i @ Interrupt(id, t) => s"Interrupt($id,$t,${i.spans},${i.annotations})"
+      case Then(l, r)           => s"Then(${shape(l)},${shape(r)})"
+      case Both(l, r)           => s"Both(${shape(l)},${shape(r)})"
+      case Stackless(cause, b)  => s"Stackless(${shape(cause)},$b)"
+      case _                    => "Empty" // not `case Empty`, which matches any cause equal to `Empty`
+    }
+
+  private object ShapeFolder extends Cause.Folder[Unit, Any, String] {
+    def empty(context: Unit): String = "Empty"
+    def failCase(context: Unit, error: Any, stackTrace: StackTrace): String =
+      s"Fail3($error,$stackTrace)"
+    def dieCase(context: Unit, t: Throwable, stackTrace: StackTrace): String =
+      s"Die3(${t.getMessage},$stackTrace)"
+    def interruptCase(context: Unit, fiberId: FiberId, stackTrace: StackTrace): String =
+      s"Interrupt3($fiberId,$stackTrace)"
+    override def failCase(
+      context: Unit,
+      error: Any,
+      stackTrace: StackTrace,
+      spans: List[LogSpan],
+      annotations: Map[String, String]
+    ): String = s"Fail($error,$stackTrace,$spans,$annotations)"
+    override def dieCase(
+      context: Unit,
+      t: Throwable,
+      stackTrace: StackTrace,
+      spans: List[LogSpan],
+      annotations: Map[String, String]
+    ): String = s"Die(${t.getMessage},$stackTrace,$spans,$annotations)"
+    override def interruptCase(
+      context: Unit,
+      fiberId: FiberId,
+      stackTrace: StackTrace,
+      spans: List[LogSpan],
+      annotations: Map[String, String]
+    ): String = s"Interrupt($fiberId,$stackTrace,$spans,$annotations)"
+    def bothCase(context: Unit, left: String, right: String): String            = s"Both($left,$right)"
+    def thenCase(context: Unit, left: String, right: String): String            = s"Then($left,$right)"
+    def stacklessCase(context: Unit, value: String, stackless: Boolean): String = s"Stackless($value,$stackless)"
+  }
+
+  /** A plain recursive fold, as a reference for `foldContext`. */
+  private def referenceFold[Z](c: Cause[Any])(folder: Cause.Folder[Unit, Any, Z]): Z =
+    c match {
+      case f @ Fail(e, t)       => folder.failCase((), e, t, f.spans, f.annotations)
+      case d @ Die(e, t)        => folder.dieCase((), e, t, d.spans, d.annotations)
+      case i @ Interrupt(id, t) => folder.interruptCase((), id, t, i.spans, i.annotations)
+      case Then(l, r)           => folder.thenCase((), referenceFold(l)(folder), referenceFold(r)(folder))
+      case Both(l, r)           => folder.bothCase((), referenceFold(l)(folder), referenceFold(r)(folder))
+      case Stackless(cause, b)  => folder.stacklessCase((), referenceFold(cause)(folder), b)
+      case _                    => folder.empty(())
+    }
+
+  /** `keepDefects` written as a plain recursive function. */
+  private def referenceKeepDefects(c: Cause[Any]): Option[Cause[Nothing]] =
+    c match {
+      case d @ Die(t, trace) => Some(Die(t, trace, d.spans, d.annotations))
+      case Then(l, r) =>
+        (referenceKeepDefects(l), referenceKeepDefects(r)) match {
+          case (Some(l), Some(r)) => Some(Then(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Both(l, r) =>
+        (referenceKeepDefects(l), referenceKeepDefects(r)) match {
+          case (Some(l), Some(r)) => Some(Both(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Stackless(cause, b) => referenceKeepDefects(cause).map(Stackless(_, b))
+      case _                   => None // Empty, Fail and Interrupt
+    }
+
+  /** The `Fail`, `Die` and `Interrupt` leaves of `c`, from left to right. */
+  private def referenceLeaves(c: Cause[Any]): List[Cause[Any]] =
+    c match {
+      case Then(l, r)                                        => referenceLeaves(l) ++ referenceLeaves(r)
+      case Both(l, r)                                        => referenceLeaves(l) ++ referenceLeaves(r)
+      case Stackless(cause, _)                               => referenceLeaves(cause)
+      case leaf @ (Fail(_, _) | Die(_, _) | Interrupt(_, _)) => List(leaf)
+      case _                                                 => Nil
+    }
+
+  /**
+   * Rebuilds `c` with `leaf` applied to each `Fail`, `Die` and `Interrupt`
+   * leaf, dropping the parts for which it returns `None`, as a plain recursive
+   * function. `Empty` is kept.
+   */
+  private def referenceDrop(c: Cause[Any])(leaf: Cause[Any] => Option[Cause[Any]]): Option[Cause[Any]] =
+    c match {
+      case Then(l, r) =>
+        (referenceDrop(l)(leaf), referenceDrop(r)(leaf)) match {
+          case (Some(l), Some(r)) => Some(Then(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Both(l, r) =>
+        (referenceDrop(l)(leaf), referenceDrop(r)(leaf)) match {
+          case (Some(l), Some(r)) => Some(Both(l, r))
+          case (l, r)             => l.orElse(r)
+        }
+      case Stackless(cause, b)                            => referenceDrop(cause)(leaf).map(Stackless(_, b))
+      case l @ (Fail(_, _) | Die(_, _) | Interrupt(_, _)) => leaf(l)
+      case _                                              => Some(Cause.empty)
+    }
+
+  private def sameEither[A](actual: Either[A, Cause[Nothing]], expected: Either[A, Cause[Any]]): Boolean =
+    (actual, expected) match {
+      case (Left(a), Left(b))   => a == b
+      case (Right(a), Right(b)) => a eq b
+      case _                    => false
+    }
 
   val causes: Gen[Any, Cause[String]] =
     Gen.causes(Gen.string, Gen.string.map(s => new RuntimeException(s)))
