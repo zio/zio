@@ -23,7 +23,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import java.util.function.IntFunction
 import scala.annotation.implicitNotFound
 import scala.collection.mutable.ListBuffer
@@ -6456,6 +6456,88 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     def apply[B1 >: B](f: A => B1)(duration: => Duration)(implicit
       trace: Trace
     ): ZIO[R, E, B1] =
+      ZIO.clockWith { clock =>
+        if (clock eq Clock.ClockLive) raceLiveTimer(f, duration)
+        else raceSleep(f, duration)
+      }
+
+    private def raceLiveTimer[B1 >: B](f: A => B1, duration: => Duration)(implicit trace: Trace): ZIO[R, E, B1] =
+      ZIO.withFiberRuntime[R, E, B1] { (parent, status) =>
+        import TimeoutTimerState.{Canceled, Evaluating, Expired}
+
+        val executor = parent.getCurrentExecutor()
+        if ((executor ne Runtime.defaultExecutor) || RuntimeFlags.currentFiber(status.runtimeFlags))
+          raceSleep(f, duration)
+        else {
+          val effect      = ZIO.Grafter(parent).applyOnExit(self)
+          val fiber       = ZIO.unsafe.makeChildFiber(trace, effect, parent, status.runtimeFlags, null)(Unsafe)
+          val reportFatal = fiber.getReportFatal()
+          val start       = fiber.startSuspended()(Unsafe)
+
+          ZIO.asyncInterrupt[R, E, B1](
+            cb => {
+              // Null is a timer that has not started. A scheduled timer holds its cancellation token.
+              val timer               = new AtomicReference[Scheduler.CancelToken]()
+              lazy val evaluationDone = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe)
+
+              def cancelTimer(): Scheduler.CancelToken = {
+                val previous = timer.getAndUpdate(token => if (token eq Expired) token else Canceled)
+                if ((previous ne null) && (previous ne Evaluating) && (previous ne Canceled) && (previous ne Expired)) {
+                  val _ = previous()
+                }
+                previous
+              }
+
+              def expire(result: => ZIO[R, E, B1]): Unit = {
+                val previous = timer.getAndUpdate(token => if (token eq Canceled) token else Expired)
+                if ((previous ne Canceled) && (previous ne Expired))
+                  cb(fiber.interruptAs(parent.id) *> fiber.inheritAll *> result)
+              }
+
+              fiber.addObserver { exit =>
+                val previous = cancelTimer()
+                if ((previous ne Canceled) && (previous ne Expired)) {
+                  val result = fiber.inheritAll *> exit.mapExit(f)
+                  // Preserve the sleeper race's wait for an already running duration thunk.
+                  cb(if (previous eq Evaluating) evaluationDone.await *> result else result)
+                }
+              }(Unsafe)
+
+              start(effect)
+
+              // Evaluate the by-name duration independently of both the parent and the scheduler thread.
+              executor.submitOrThrow { () =>
+                if (timer.compareAndSet(null, Evaluating)) {
+                  try {
+                    val delay = duration
+                    if (timer.get() eq Evaluating) {
+                      if (delay.isZero || delay.isNegative) expire(ZIO.succeed(b()))
+                      else {
+                        val cancel = Clock.globalScheduler.schedule(() => expire(ZIO.succeed(b())), delay)(Unsafe)
+                        if (!timer.compareAndSet(Evaluating, cancel) && (timer.get() eq Canceled)) {
+                          val _ = cancel()
+                        }
+                      }
+                    }
+                  } catch {
+                    case error if nonFatal(error) => expire(ZIO.die(error))
+                    case fatal =>
+                      internal.FiberRuntime.catastrophicFailure.set(true)
+                      reportFatal(fatal)
+                  } finally {
+                    if (timer.get() eq Canceled) evaluationDone.unsafe.done(Exit.unit)(Unsafe)
+                  }
+                }
+              }(Unsafe)
+
+              Left(ZIO.succeed(cancelTimer()))
+            },
+            fiber.id
+          )
+        }
+      }
+
+    private def raceSleep[B1 >: B](f: A => B1, duration: => Duration)(implicit trace: Trace): ZIO[R, E, B1] =
       ZIO.fiberIdWith { parentFiberId =>
         self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
           (winner, loser) =>
@@ -6473,6 +6555,15 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           FiberScope.global
         )
       }
+  }
+
+  private object TimeoutTimerState {
+    sealed abstract class Marker extends (() => Boolean) {
+      final def apply(): Boolean = false
+    }
+    object Evaluating extends Marker
+    object Canceled   extends Marker
+    object Expired    extends Marker
   }
 
   /**
