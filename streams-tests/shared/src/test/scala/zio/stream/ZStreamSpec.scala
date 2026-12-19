@@ -1052,6 +1052,46 @@ object ZStreamSpec extends ZIOBaseSpec {
                 case x => ZIO.succeed(x)
               }.either.runCollect
             )(equalTo(Chunk(Right(1), Right(2), Left("boom"))))
+          },
+          test("emits one chunk per collected element") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2, 3, 4), Chunk(5, 6))
+                .collectZIO { case i if i % 2 == 0 => ZIO.succeed(i * 10) }
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(20), Chunk(40), Chunk(60))))
+          },
+          test("evaluates the guard once per element") {
+            val evaluations = new AtomicInteger(0)
+            ZStream
+              .fromChunks(Chunk(1, 2, 3), Chunk(4, 5))
+              .collectZIO {
+                case i if { evaluations.incrementAndGet(); i % 2 == 0 } => ZIO.succeed(i)
+              }
+              .runCollect
+              .map(res => assert(res)(equalTo(Chunk(2, 4))) && assert(evaluations.get)(equalTo(5)))
+          },
+          test("dies when the partial function throws") {
+            for {
+              seen <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .fromChunks(Chunk(1, 2, 3))
+                        .collectZIO {
+                          case i if { if (i == 2) throw new RuntimeException("boom"); true } => ZIO.succeed(i)
+                        }
+                        .runForeach(i => seen.update(_ :+ i))
+                        .exit
+              res <- seen.get
+            } yield assert(exit)(dies(hasMessage(equalTo("boom")))) && assert(res)(equalTo(Chunk(1)))
+          },
+          test("skips a long run of elements") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(0 until 100000))
+                .collectZIO { case i if i < 0 || i == 99999 => ZIO.succeed(i) }
+                .runCollect
+            )(equalTo(Chunk(99999)))
           }
         ),
         test("collectSome")(check(Gen.bounded(0, 5)(pureStreamGen(Gen.option(Gen.int), _))) { s =>
@@ -2809,6 +2849,24 @@ object ZStreamSpec extends ZIOBaseSpec {
               .runCollect
               .either
               .map(assert(_)(equalTo(Left("Ouch"))))
+          },
+          test("emits one chunk per element, including empty ones") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3))
+                .mapConcatChunkZIO(i => ZIO.succeed(if (i == 2) Chunk.empty else Chunk(i, i)))
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3))))
+          },
+          test("emits the elements mapped before a failure") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2, 3))
+                .mapConcatChunkZIO(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(Chunk(i, i)))
+                .either
+                .runCollect
+            )(equalTo(Chunk(Right(1), Right(1), Left("boom"))))
           }
         ),
         suite("mapConcatZIO")(
@@ -2826,6 +2884,15 @@ object ZStreamSpec extends ZIOBaseSpec {
               .runCollect
               .either
               .map(assert(_)(equalTo(Left("Ouch"))))
+          },
+          test("emits one chunk per element, including empty ones") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3))
+                .mapConcatZIO(i => ZIO.succeed(if (i == 2) List.empty[Int] else List(i, i)))
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3))))
           }
         ),
         test("mapError") {
@@ -4248,6 +4315,21 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream(1, 2, 3).tap(x => ZIO.when(x == 3)(ZIO.fail("error"))).either.runCollect)(
               equalTo(Chunk(Right(1), Right(2), Left("error")))
             )
+          },
+          test("emits one chunk per element") {
+            assertZIO(ZStream.fromChunks(Chunk(1, 2), Chunk(3)).tap(_ => ZIO.unit).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1), Chunk(2), Chunk(3)))
+            )
+          },
+          test("runs the effect of an element before emitting it") {
+            for {
+              log <- Ref.make(Chunk.empty[String])
+              _ <- ZStream
+                     .fromChunks(Chunk(1, 2))
+                     .tap(i => log.update(_ :+ s"tap $i"))
+                     .runForeach(i => log.update(_ :+ s"emit $i"))
+              res <- log.get
+            } yield assert(res)(equalTo(Chunk("tap 1", "emit 1", "tap 2", "emit 2")))
           }
         ),
         suite("tapChunks")(
@@ -5748,6 +5830,33 @@ object ZStreamSpec extends ZIOBaseSpec {
                 assertZIO(nPulls(pull, 3))(equalTo(List(Right(Chunk(1)), Right(Chunk(1)), Left(None))))
               }
             }
+          },
+          test("keeps the non-empty chunks in order") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk.empty, Chunk(1, 2), Chunk.empty, Chunk.empty, Chunk(3), Chunk(4, 5), Chunk.empty)
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 2), Chunk(3), Chunk(4, 5))))
+          },
+          test("is empty without non-empty chunks") {
+            for {
+              none  <- ZStream.fromChunks[Int]().chunks.runCollect
+              empty <- ZStream.fromChunks(Chunk.empty[Int], Chunk.empty[Int]).chunks.runCollect
+            } yield assert(none)(isEmpty) && assert(empty)(isEmpty)
+          },
+          test("can be run more than once") {
+            val stream = ZStream.fromChunks(List(Chunk(1), Chunk.empty, Chunk(2, 3)): _*)
+            for {
+              first  <- stream.chunks.runCollect
+              second <- stream.chunks.runCollect
+            } yield assert(first)(equalTo(Chunk(Chunk(1), Chunk(2, 3)))) && assert(second)(equalTo(first))
+          },
+          test("skips a long run of empty chunks") {
+            val empties = List.fill(50000)(Chunk.empty[Int])
+            assertZIO(ZStream.fromChunks(empties ++ (Chunk(1) :: empties): _*).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1)))
+            )
           }
         ),
         suite("fromZIO")(
@@ -5910,10 +6019,33 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
           }
         },
-        test("iterate")(
-          assertZIO(ZStream.iterate(1)(_ + 1).take(10).runCollect)(
-            equalTo(Chunk.fromIterable(1 to 10))
-          )
+        suite("iterate")(
+          test("emits the initial value, then each result of the function")(
+            assertZIO(ZStream.iterate(1)(_ + 1).take(10).runCollect)(
+              equalTo(Chunk.fromIterable(1 to 10))
+            )
+          ),
+          test("computes the next element before emitting the current one") {
+            val calls = new AtomicInteger(0)
+            for {
+              one   <- ZStream.iterate(0) { i => calls.incrementAndGet(); i + 1 }.take(1).runCollect
+              after <- ZIO.succeed(calls.getAndSet(0))
+              three <- ZStream.iterate(0) { i => calls.incrementAndGet(); i + 1 }.take(3).chunks.runCollect
+            } yield assert(one)(equalTo(Chunk(0))) &&
+              assert(after)(equalTo(1)) &&
+              assert(three)(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))) &&
+              assert(calls.get)(equalTo(3))
+          },
+          test("dies before emitting an element whose successor throws") {
+            for {
+              seen <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .iterate(0)(i => if (i == 1) throw new RuntimeException("boom") else i + 1)
+                        .runForeach(i => seen.update(_ :+ i))
+                        .exit
+              res <- seen.get
+            } yield assert(exit)(dies(hasMessage(equalTo("boom")))) && assert(res)(equalTo(Chunk(0)))
+          }
         ),
         test("paginate") {
           val s = (0, List(1, 2, 3))
@@ -5925,6 +6057,24 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
             .runCollect
             .map(assert(_)(equalTo(Chunk(0, 1, 2, 3))))
+        },
+        test("paginate emits one chunk per element") {
+          assertZIO(ZStream.paginate(0)(s => (s, if (s < 2) Some(s + 1) else None)).chunks.runCollect)(
+            equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))
+          )
+        },
+        test("paginateZIO emits one chunk per element") {
+          assertZIO(
+            ZStream.paginateZIO(0)(s => ZIO.succeed((s, if (s < 2) Some(s + 1) else None))).chunks.runCollect
+          )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
+        },
+        test("paginateZIO emits the elements before a failure, then fails") {
+          assertZIO(
+            ZStream
+              .paginateZIO(0)(s => if (s == 2) ZIO.fail("boom") else ZIO.succeed((s, Some(s + 1))))
+              .either
+              .runCollect
+          )(equalTo(Chunk(Right(0), Right(1), Left("boom"))))
         },
         test("paginateZIO") {
           val s = (0, List(1, 2, 3))
@@ -6093,6 +6243,23 @@ object ZStreamSpec extends ZIOBaseSpec {
               .runCollect
           )(equalTo(Chunk.fromIterable(0 to 9)))
         },
+        test("unfold emits one chunk per element") {
+          assertZIO(ZStream.unfold(0)(i => if (i < 3) Some((i, i + 1)) else None).chunks.runCollect)(
+            equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))
+          )
+        },
+        test("unfold is lazy and can be run more than once") {
+          val calls  = new AtomicInteger(0)
+          val stream = ZStream.unfold(0) { i => calls.incrementAndGet(); if (i < 3) Some((i, i + 1)) else None }
+          for {
+            before <- ZIO.succeed(calls.get)
+            first  <- stream.runCollect
+            second <- stream.runCollect
+          } yield assert(before)(equalTo(0)) &&
+            assert(first)(equalTo(Chunk(0, 1, 2))) &&
+            assert(second)(equalTo(first)) &&
+            assert(calls.get)(equalTo(8))
+        },
         test("unfoldChunk") {
           assertZIO(
             ZStream
@@ -6122,6 +6289,19 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
               .runCollect
           )(equalTo(Chunk.fromIterable(0 to 9)))
+        },
+        test("unfoldZIO emits one chunk per element") {
+          assertZIO(
+            ZStream.unfoldZIO(0)(i => ZIO.succeed(if (i < 3) Some((i, i + 1)) else None)).chunks.runCollect
+          )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
+        },
+        test("unfoldZIO emits the elements before a failure, then fails") {
+          assertZIO(
+            ZStream
+              .unfoldZIO(0)(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(Some((i, i + 1))))
+              .either
+              .runCollect
+          )(equalTo(Chunk(Right(0), Right(1), Left("boom"))))
         },
         test("unwrapScoped") {
           def stream(promise: Promise[Nothing, Unit]) =
