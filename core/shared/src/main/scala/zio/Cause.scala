@@ -222,8 +222,8 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * `Stackless`) are tested before their children.
    */
   final def find[Z](f: PartialFunction[Cause[E], Z]): Option[Z] = {
-    // `applyOrElse` with `NoValue`, unlike `f.lift`, allocates nothing for the nodes at which `f` is
-    // not defined. `f` can return any value, `null` included, but not `NoValue`.
+    // `applyOrElse` with the `NoValue` default allocates nothing at the nodes where `f` is not defined. `f` can
+    // return any value, `null` included, but not `NoValue`, which is private to ZIO.
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Option[Z] = {
       val out       = f.applyOrElse(cause, Cause.noValueFn.asInstanceOf[Cause[E] => Z])
@@ -494,7 +494,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
     // `false` as soon as a `Fail` or a `Die` is found, `true` if there is none. The answer does not depend on the
     // order in which the leaves are checked.
     //
-    // The JIT inlines `loop` into its callers only while it stays under 325 bytes of bytecode (HotSpot's
+    // The JIT inlines `loop` into `isInterruptedOnly` only while it stays under 325 bytes of bytecode (HotSpot's
     // `FreqInlineSize`), on Scala 2 and on Scala 3. The nodes are matched with type patterns because Scala 3
     // compiles a constructor pattern such as `Then(left, right)` to a call to `Then.unapply` plus extra local
     // copies, which takes `loop` over that size.
@@ -556,7 +556,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       // every cause without leaves equal to `Empty`.
       case _: Empty.type | _: Fail[_] | _: Interrupt => None
       case _                                         =>
-        // `null` stands for a part with no defect: unlike a value of type `E`, it is never a node.
+        // `null` stands for a part with no defect: it is never a node of a cause.
         Option(
           foldLog[Cause[Nothing]](
             null,
@@ -835,7 +835,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * comes back when each leaf of this cause is a removed `Die`.
    */
   final def stripSomeDefects(pf: PartialFunction[Throwable, Any]): Option[Cause[E]] =
-    // `null` stands for a removed part: unlike a value of type `E`, it is never a node.
+    // `null` stands for a removed part: it is never a node of a cause.
     Option(
       foldLog[Cause[E]](
         Empty,
@@ -1131,8 +1131,8 @@ object Cause extends Serializable {
     }
 
     /**
-     * Returns `true` when a cause has no `Fail` and no `Die` leaves;
-     * `Cause#isInterruptedOnly` uses it.
+     * Returns `true` when a cause has no `Fail` and no `Die` leaves, the same
+     * answer as `Cause#isInterruptedOnly`.
      */
     case object IsInterruptedOnly extends Folder[Any, Any, Boolean] {
 
@@ -1277,7 +1277,7 @@ object Cause extends Serializable {
    * recursively stripping out any failures with the error `None`.
    */
   def flipCauseOption[E](cause: Cause[Option[E]]): Option[Cause[E]] =
-    // `null` stands for a removed part: unlike a value of type `E`, it is never a node.
+    // `null` stands for a removed part: it is never a node of a cause.
     Option(
       cause.foldLog[Cause[E]](
         Empty,
@@ -1315,12 +1315,12 @@ object Cause extends Serializable {
    * in the order `Cause#find` visits them, or `null` if there is none. `null`
    * is safe here because it is never a node of a cause.
    *
-   * The JIT inlines `loop` into `failureOrCause` and the other searches only
-   * while it stays under 325 bytes of bytecode (HotSpot's `FreqInlineSize`), on
-   * Scala 2 and on Scala 3: the checks on the children live in `stackFor` and
-   * `isLeafOf`, small enough to be inlined too, and the nodes are matched with
-   * type patterns, which Scala 3 compiles to less bytecode than constructor
-   * patterns such as `Then(left, right)`.
+   * The JIT inlines `firstLeaf` and its `loop` into `failureOrCause` and the
+   * other searches only while `loop` stays under 325 bytes of bytecode
+   * (HotSpot's `FreqInlineSize`), on Scala 2 and on Scala 3: the checks on the
+   * children live in `stackFor` and `isLeafOf`, small enough to be inlined too,
+   * and the nodes are matched with type patterns, which Scala 3 compiles to
+   * less bytecode than constructor patterns such as `Then(left, right)`.
    */
   private def firstLeaf[E](kind: Int, cause: Cause[E]): Cause[E] = {
     // Whether `cause` is a `Fail`, `Die` or `Interrupt` leaf of `kind`. An `if` chain rather than a match, to stay
