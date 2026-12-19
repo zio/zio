@@ -1168,7 +1168,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
    * A sink that folds its inputs with the provided function and initial state.
    */
   def foldLeft[In, S](z: => S)(f: (S, In) => S)(implicit trace: Trace): ZSink[Any, Nothing, In, Nothing, S] =
-    fold(z)(_ => true)(f).ignoreLeftover
+    foldLeftChunks[In, S](z)((s, chunk) => chunk.foldLeft(s)(f))
 
   /**
    * A sink that folds its input chunks with the provided function and initial
@@ -1186,7 +1186,16 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def foldLeftChunksZIO[R, Err, In, S](z: => S)(
     f: (S, Chunk[In]) => ZIO[R, Err, S]
   )(implicit trace: Trace): ZSink[R, Err, In, Nothing, S] =
-    foldChunksZIO[R, Err, In, S](z)(_ => true)(f).ignoreLeftover
+    ZSink.suspend {
+      def reader(s: S): ZChannel[R, ZNothing, Chunk[In], Any, Err, Nothing, S] =
+        ZChannel.readWithCause(
+          (in: Chunk[In]) => ZChannel.fromZIO(f(s, in)).flatMap(reader),
+          (err: Cause[ZNothing]) => ZChannel.refailCause(err),
+          (_: Any) => ZChannel.succeedNow(s)
+        )
+
+      new ZSink(reader(z))
+    }
 
   /**
    * A sink that effectfully folds its inputs with the provided function and
@@ -1195,7 +1204,41 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def foldLeftZIO[R, Err, In, S](z: => S)(
     f: (S, In) => ZIO[R, Err, S]
   )(implicit trace: Trace): ZSink[R, Err, In, Nothing, S] =
-    foldZIO[R, Err, In, S](z)(_ => true)(f).ignoreLeftover
+    ZSink.suspend {
+      type Reader = ZChannel[R, ZNothing, Chunk[In], Any, Err, Nothing, S]
+
+      // Folds the rest of the chunk in one effect and returns the reader for the next chunk. An
+      // `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
+      // its `flatMap`, which the fiber runs without growing the stack.
+      def loop(s0: S, it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Err, Reader] = {
+        var s                         = s0
+        var idx                       = start
+        var next: ZIO[R, Err, Reader] = null
+        while (next eq null) {
+          if (it.hasNextAt(idx)) {
+            val i = idx
+            f(s, it.nextAt(i)) match {
+              case Exit.Success(s1) =>
+                s = s1
+                idx = i + 1
+              case effect =>
+                next = effect.flatMap(loop(_, it, i + 1))
+            }
+          } else next = Exit.succeed(reader(s))
+        }
+        next
+      }
+
+      def reader(s: S): Reader =
+        ZChannel.readWithCause(
+          (in: Chunk[In]) => ZChannel.unwrap(loop(s, in.chunkIterator, 0)),
+          (err: Cause[ZNothing]) => ZChannel.refailCause(err),
+          (_: Any) => ZChannel.succeedNow(s)
+        )
+
+      new ZSink(reader(z))
+    }
 
   /**
    * Creates a sink that folds elements of type `In` into a structure of type
@@ -1223,9 +1266,13 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def foldUntilZIO[Env, Err, In, S](z: => S, max: => Long)(
     f: (S, In) => ZIO[Env, Err, S]
   )(implicit trace: Trace): ZSink[Env, Err, In, In, S] =
-    foldZIO[Env, Err, In, (S, Long)]((z, 0))(_._2 < max) { case ((o, count), i) =>
-      f(o, i).map((_, count + 1))
-    }.map(_._1)
+    ZSink.suspend {
+      val max0 = max
+
+      foldZIO[Env, Err, In, (S, Long)]((z, 0))(_._2 < max0) { case ((o, count), i) =>
+        f(o, i).map((_, count + 1))
+      }.map(_._1)
+    }
 
   /**
    * Creates a sink that folds elements of type `In` into a structure of type
@@ -1420,35 +1467,43 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     f: (S, In) => ZIO[Env, Err, S]
   )(implicit trace: Trace): ZSink[Env, Err, In, In, S] =
     ZSink.suspend {
-      def foldChunkSplitZIO(z: S, chunk: Chunk[In])(
-        contFn: S => Boolean
-      )(f: (S, In) => ZIO[Env, Err, S]): ZIO[Env, Err, (S, Option[Chunk[In]])] = {
-        def fold(s: S, chunk: Chunk[In], idx: Int, len: Int): ZIO[Env, Err, (S, Option[Chunk[In]])] =
-          if (idx == len) ZIO.succeed((s, None))
-          else
-            f(s, chunk(idx)).flatMap { s1 =>
-              if (contFn(s1)) {
-                fold(s1, chunk, idx + 1, len)
-              } else {
-                ZIO.succeed((s1, Some(chunk.drop(idx + 1))))
-              }
-            }
+      type Reader = ZChannel[Env, ZNothing, Chunk[In], Any, Err, Chunk[In], S]
 
-        fold(z, chunk, 0, chunk.length)
+      def stop(s: S, chunk: Chunk[In], idx: Int): Exit[Nothing, Reader] =
+        Exit.succeed(ZChannel.write(chunk.drop(idx + 1)).as(s))
+
+      // Folds the rest of the chunk in one effect and returns the channel to continue with: the
+      // reader for the next chunk, or the leftovers followed by the result once `contFn` fails.
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
+      // its `flatMap`, which the fiber runs without growing the stack.
+      def loop(s0: S, chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[Env, Err, Reader] = {
+        var s                           = s0
+        var idx                         = start
+        var next: ZIO[Env, Err, Reader] = null
+        while (next eq null) {
+          if (it.hasNextAt(idx)) {
+            val i = idx
+            f(s, it.nextAt(i)) match {
+              case Exit.Success(s1) =>
+                if (contFn(s1)) {
+                  s = s1
+                  idx = i + 1
+                } else next = stop(s1, chunk, i)
+              case effect =>
+                next = effect.flatMap(s1 => if (contFn(s1)) loop(s1, chunk, it, i + 1) else stop(s1, chunk, i))
+            }
+          } else next = Exit.succeed(reader(s))
+        }
+        next
       }
 
-      def reader(s: S): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], S] =
+      def reader(s: S): Reader =
         if (!contFn(s)) ZChannel.succeedNow(s)
         else
           ZChannel.readWithCause(
-            (in: Chunk[In]) =>
-              ZChannel.fromZIO(foldChunkSplitZIO(s, in)(contFn)(f)).flatMap { case (nextS, leftovers) =>
-                leftovers match {
-                  case Some(l) => ZChannel.write(l).as(nextS)
-                  case None    => reader(nextS)
-                }
-              },
-            (err: Cause[Err]) => ZChannel.refailCause(err),
+            (in: Chunk[In]) => ZChannel.unwrap(loop(s, in, in.chunkIterator, 0)),
+            (err: Cause[ZNothing]) => ZChannel.refailCause(err),
             (_: Any) => ZChannel.succeedNow(s)
           )
 
@@ -1503,23 +1558,38 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def foreachWhile[R, Err, In](
     f: In => ZIO[R, Err, Boolean]
   )(implicit trace: Trace): ZSink[R, Err, In, In, Unit] = {
-    def go(
-      chunk: Chunk[In],
-      idx: Int,
-      len: Int,
-      cont: ZChannel[R, Err, Chunk[In], Any, Err, Chunk[In], Unit]
-    ): ZChannel[R, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
-      if (idx == len)
-        cont
-      else
-        ZChannel
-          .fromZIO(f(chunk(idx)))
-          .flatMap(b => if (b) go(chunk, idx + 1, len, cont) else ZChannel.write(chunk.drop(idx)))
-          .catchAll(e => ZChannel.write(chunk.drop(idx)) *> ZChannel.fail(e))
+    type Process = ZChannel[R, ZNothing, Chunk[In], Any, Err, Chunk[In], Unit]
 
-    lazy val process: ZChannel[R, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    // Runs `f` over the rest of the chunk in one effect and returns the channel to continue with, so
+    // that no channel node outlives the chunk. When `f` returns `false` or fails, the rest of the
+    // chunk, starting with the current element, is written as leftover. An `Exit.Success` is
+    // consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+    // stack. Any other effect ends the `while` loop: the rest of the chunk runs in its `flatMap`,
+    // which the fiber runs without growing the stack.
+    def loop(chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Nothing, Process] = {
+      var idx                            = start
+      var next: ZIO[R, Nothing, Process] = null
+      while (next eq null) {
+        if (it.hasNextAt(idx)) {
+          val i = idx
+          f(it.nextAt(i)) match {
+            case Exit.Success(b) =>
+              if (b) idx = i + 1
+              else next = Exit.succeed(ZChannel.write(chunk.drop(i)))
+            case effect =>
+              next = effect.foldZIO(
+                e => Exit.succeed(ZChannel.write(chunk.drop(i)) *> ZChannel.fail(e)),
+                b => if (b) loop(chunk, it, i + 1) else Exit.succeed(ZChannel.write(chunk.drop(i)))
+              )
+          }
+        } else next = Exit.succeed(process)
+      }
+      next
+    }
+
+    lazy val process: Process =
       ZChannel.readWithCause(
-        in => go(in, 0, in.length, process),
+        in => ZChannel.unwrap(loop(in, in.chunkIterator, 0)),
         halt => ZChannel.refailCause(halt),
         ZChannel.unitChannelFn
       )

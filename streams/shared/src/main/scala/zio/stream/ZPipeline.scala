@@ -1950,10 +1950,37 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           (in: Chunk[In]) =>
             ZChannel.unwrap(
               ZIO.suspendSucceed {
-                val outputChunk            = ChunkBuilder.make[Out](in.size)
-                val emit: Out => UIO[Unit] = (o: Out) => ZIO.succeed(outputChunk += o).unit
-                ZIO
-                  .foldLeft[Env, Err, State, In](in)(s)((s1, a) => f(s1, a).flatMap(sa => emit(sa._2) as sa._1))
+                val outputChunk = ChunkBuilder.make[Out](in.size)
+                val it          = in.chunkIterator
+
+                // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long
+                // run of them cannot overflow the stack. Any other effect ends the `while` loop:
+                // the rest of the chunk runs in its `flatMap`, which the fiber runs without
+                // growing the stack.
+                def loop(s0: State, start: Int): ZIO[Env, Err, State] = {
+                  var s1                         = s0
+                  var idx                        = start
+                  var next: ZIO[Env, Err, State] = null
+                  while (next eq null) {
+                    if (it.hasNextAt(idx)) {
+                      val i = idx
+                      f(s1, it.nextAt(i)) match {
+                        case Exit.Success(sa) =>
+                          outputChunk += sa._2
+                          s1 = sa._1
+                          idx = i + 1
+                        case effect =>
+                          next = effect.flatMap { sa =>
+                            outputChunk += sa._2
+                            loop(sa._1, i + 1)
+                          }
+                      }
+                    } else next = Exit.succeed(s1)
+                  }
+                  next
+                }
+
+                loop(s, 0)
                   .fold(
                     failure => {
                       val partialResult = outputChunk.result()
