@@ -5866,6 +5866,40 @@ object ZStreamSpec extends ZIOBaseSpec {
           val expected = Chunk(1.seconds, 2.seconds, 4.seconds, 8.seconds, 16.seconds)
           assertZIO(zio)(equalTo(expected))
         },
+        suite("fromHubScopedWithShutdown")(
+          test("shuts the hub down when the scope closes without running the stream") {
+            for {
+              hub      <- Hub.bounded[Int](16)
+              _        <- ZIO.scoped(ZStream.fromHubScopedWithShutdown(hub))
+              shutdown <- hub.isShutdown
+            } yield assertTrue(shutdown)
+          },
+          test("shuts the hub down when the stream is run to the end") {
+            for {
+              hub <- Hub.bounded[Int](16)
+              _ <- ZIO.scoped {
+                     ZStream.fromHubScopedWithShutdown(hub).flatMap(stream => hub.publish(1) *> stream.take(1).runDrain)
+                   }
+              shutdown <- hub.isShutdown
+            } yield assertTrue(shutdown)
+          },
+          test("keeps the hub open while the scope is open") {
+            ZIO.scoped {
+              for {
+                hub      <- Hub.bounded[Int](16)
+                _        <- ZStream.fromHubScopedWithShutdown(hub)
+                shutdown <- hub.isShutdown
+              } yield assertTrue(!shutdown)
+            }
+          },
+          test("fromChunkHubScopedWithShutdown shuts the hub down when the scope closes without running the stream") {
+            for {
+              hub      <- Hub.bounded[Chunk[Int]](16)
+              _        <- ZIO.scoped(ZStream.fromChunkHubScopedWithShutdown(hub))
+              shutdown <- hub.isShutdown
+            } yield assertTrue(shutdown)
+          }
+        ),
         suite("fromQueue")(
           test("emits queued elements") {
             assertWithChunkCoordination(List(Chunk(1, 2))) { c =>
