@@ -795,6 +795,44 @@ object MetricSpec extends ZIOBaseSpec {
             )
           )
         }
+      },
+      test("listeners see the same key instance on each update of a tagged metric") {
+        val name        = "tagged-keys-instance"
+        val counter     = Metric.counter(name).tagged("a", "1")
+        val timer       = Metric.timer(name, ChronoUnit.SECONDS, Chunk(1.0))
+        val counterKeys = new java.util.concurrent.atomic.AtomicReference(List.empty[MetricKey.Untyped])
+        val timerKeys   = new java.util.concurrent.atomic.AtomicReference(List.empty[MetricKey.Untyped])
+        val listener = new MetricListener {
+          def modifyGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit = ()
+          def updateHistogram(key: MetricKey[MetricKeyType.Histogram], value: Double)(implicit unsafe: Unsafe): Unit =
+            if (key.name == name) timerKeys.set(key :: timerKeys.get)
+          def updateGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit = ()
+          def updateFrequency(key: MetricKey[MetricKeyType.Frequency], value: String)(implicit unsafe: Unsafe): Unit =
+            ()
+          def updateSummary(key: MetricKey[MetricKeyType.Summary], value: Double, instant: java.time.Instant)(implicit
+            unsafe: Unsafe
+          ): Unit = ()
+          def updateCounter(key: MetricKey[MetricKeyType.Counter], value: Double)(implicit unsafe: Unsafe): Unit =
+            if (key.name == name) counterKeys.set(key :: counterKeys.get)
+        }
+        ZIO.acquireReleaseWith(ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.addListener(listener))))(_ =>
+          ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.removeListener(listener)))
+        ) { _ =>
+          for {
+            _ <- counter.increment *> counter.increment
+            _ <- timer.update(1.second) *> timer.update(2.seconds)
+          } yield {
+            val sameCounterKey = counterKeys.get match {
+              case first :: second :: Nil => first eq second
+              case _                      => false
+            }
+            val sameTimerKey = timerKeys.get match {
+              case first :: second :: Nil => first eq second
+              case _                      => false
+            }
+            assertTrue(sameCounterKey, sameTimerKey)
+          }
+        }
       }
     ),
     test("trackDurationWith propagates regional tags") {
