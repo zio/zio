@@ -200,8 +200,9 @@ final class TMap[K, V] private (
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
       val binding = TMap.findBinding(bucket, k)
+      val found   = binding ne null
 
-      if (binding eq null) None else Some(binding._2)
+      if (found) Some(binding._2) else None
     }
 
   /**
@@ -214,8 +215,9 @@ final class TMap[K, V] private (
       val idx     = TMap.indexOf(k, buckets.array.length)
       val bucket  = buckets.array(idx).unsafeGet(journal)
       val binding = TMap.findBinding(bucket, k)
+      val found   = binding ne null
 
-      if (binding eq null) default else binding._2
+      if (found) binding._2 else default
     }
 
   /**
@@ -779,13 +781,17 @@ object TMap {
 
   /**
    * Returns the binding of `bucket` for the key `k`, or `null` when there is
-   * none.
+   * none. The elements of a bucket are the pairs the map stores, never `null`,
+   * so `null` can only mean that the key is absent, and a lookup allocates no
+   * `Option`.
    */
   private def findBinding[K, V](bucket: List[(K, V)], k: K): (K, V) = {
+    def stillSearching(binding: (K, V), rest: List[(K, V)]): Boolean = (binding eq null) && (rest ne Nil)
+
     var rest    = bucket
     var binding = null.asInstanceOf[(K, V)]
 
-    while ((binding eq null) && (rest ne Nil)) {
+    while (stillSearching(binding, rest)) {
       val pair = rest.head
       if (pair._1 == k) binding = pair
       rest = rest.tail
