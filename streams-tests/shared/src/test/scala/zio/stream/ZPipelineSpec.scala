@@ -146,6 +146,27 @@ object ZPipelineSpec extends ZIOBaseSpec {
           } yield assertTrue(result == Chunk(10, 11, 13), count == 1)
         }
       ),
+      suite("scanZIO")(
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            stream =
+              ZStream(10, 20).via(ZPipeline.scanZIO(evaluated.incrementAndGet())((s, i: Int) => ZIO.succeed(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(1, 11, 31), second == Chunk(2, 12, 32), count == 2)
+        },
+        test("runs the function once per element") {
+          for {
+            calls  <- Ref.make(0)
+            stream  = ZStream(1, 2, 3).via(ZPipeline.scanZIO(0)((s, i: Int) => calls.update(_ + 1).as(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- calls.get
+          } yield assertTrue(first == Chunk(0, 1, 3, 6), second == first, count == 6)
+        }
+      ),
       test("zipWithIndex") {
         check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
           for {
