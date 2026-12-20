@@ -604,6 +604,17 @@ object ZSinkSpec extends ZIOBaseSpec {
               .exit
           )(fails(equalTo("boom")))
         },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          def run(next: Int => ZIO[Any, Nothing, Int]) =
+            ZStream(1, 2, 3)
+              .run(ZSink.foldZIO(0)(_ => true)((s, a: Int) => if (a == 2) throw boom else next(s + a)))
+              .exit
+          for {
+            exit1 <- run(Exit.succeed(_))
+            exit2 <- run(ZIO.succeed(_))
+          } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+        },
         test("is stack safe on a large chunk when the effect returns exits") {
           val stream = ZStream.fromChunk(Chunk.fromIterable(0 until 100000))
           for {
@@ -654,6 +665,17 @@ object ZSinkSpec extends ZIOBaseSpec {
             exit1 <- ZStream(1, 2).run(ZSink.foldLeft(0)((_, _: Int) => throw boom)).exit
             exit2 <- ZStream(1, 2).runFold(0)((_, _) => throw boom).exit
           } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+        },
+        test("foldLeftZIO dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          def f(next: Int => ZIO[Any, Nothing, Int]): (Int, Int) => ZIO[Any, Nothing, Int] =
+            (s, a) => if (a == 2) throw boom else next(s + a)
+          for {
+            exit1 <- ZStream(1, 2, 3).run(ZSink.foldLeftZIO(0)(f(Exit.succeed(_)))).exit
+            exit2 <- ZStream(1, 2, 3).run(ZSink.foldLeftZIO(0)(f(ZIO.succeed(_)))).exit
+            exit3 <- ZStream(1, 2, 3).runFoldZIO(0)(f(Exit.succeed(_))).exit
+          } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom))) &&
+            assert(exit3)(dies(equalTo(boom)))
         },
         test("foldLeftZIO and foldLeftChunksZIO fail with the error of the effect") {
           for {
@@ -916,6 +938,15 @@ object ZSinkSpec extends ZIOBaseSpec {
                        .fromChunks(Chunk(1, 2), Chunk(3, 4))
                        .run(ZSink.foreachWhile((n: Int) => if (n == 3) Exit.die(boom) else Exit.succeed(true)))
                        .exit
+          } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+        },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          def run(next: Boolean => ZIO[Any, Nothing, Boolean]) =
+            ZStream(1, 2, 3).run(ZSink.foreachWhile((n: Int) => if (n == 2) throw boom else next(true))).exit
+          for {
+            exit1 <- run(Exit.succeed(_))
+            exit2 <- run(ZIO.succeed(_))
           } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
         },
         test("runs the effect for every element of a long stream of single element chunks") {

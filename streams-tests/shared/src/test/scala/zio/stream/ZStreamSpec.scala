@@ -2801,6 +2801,15 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .exit
             )(dies(equalTo(boom)))
           },
+          test("dies when the function throws") {
+            val boom = new RuntimeException("boom")
+            def run(next: ((Int, Int)) => ZIO[Any, Nothing, (Int, Int)]) =
+              ZStream(1, 2, 3).mapAccumZIO(0)((s, a) => if (a == 2) throw boom else next((s, a))).runCollect.exit
+            for {
+              exit1 <- run(Exit.succeed(_))
+              exit2 <- run(ZIO.succeed(_))
+            } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+          },
           test("is stack safe on a large chunk when the effect returns exits") {
             assertZIO(
               ZStream
