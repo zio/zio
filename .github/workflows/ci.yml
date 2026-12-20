@@ -250,8 +250,8 @@ jobs:
           ~/.m2/repository
           !~/.m2/repository/dev/zio/zio*
           !~/.m2/repository/**/*.lastUpdated
-        key: maven-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
-        restore-keys: maven-${{ matrix.scala }}-
+        key: maven-v2-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+        restore-keys: maven-v2-${{ matrix.scala }}-
     - name: Run tests
       run: sbt -v ++${{ matrix.scala }} test${{ matrix.platform }}
     - name: Upload Test Results 2.12
@@ -325,8 +325,8 @@ jobs:
             ~/.m2/repository
             !~/.m2/repository/dev/zio/zio*
             !~/.m2/repository/**/*.lastUpdated
-          key: maven-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
-          restore-keys: maven-default-
+          key: maven-v2-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+          restore-keys: maven-v2-default-
       - name: Test on different JVM versions
         run: sbt -v testJVM
 
