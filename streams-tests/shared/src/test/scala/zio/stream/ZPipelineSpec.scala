@@ -2,7 +2,7 @@ package zio.stream
 
 import zio._
 import zio.stream.encoding.EncodingException
-import zio.test.Assertion.{equalTo, fails, isEmpty, isNull}
+import zio.test.Assertion.{equalTo, fails, isEmpty}
 import zio.test._
 
 import java.nio.charset.Charset
@@ -427,7 +427,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
                         .run(ZSink.fromQueue(collector))
                         .exit
             collected <- collector.takeAll
-          } yield assert(result)(fails(isNull)) && assert(collected)(equalTo(Chunk(1)))
+          } yield assert(result)(fails(Assertion.isNull)) && assert(collected)(equalTo(Chunk(1)))
         },
         test("stops at a Left in a later chunk, after an empty chunk") {
           val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3, 4)))
@@ -438,7 +438,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
                         .run(ZSink.fromQueue(collector))
                         .exit
             collected <- collector.takeAll
-          } yield assert(result)(fails(isNull)) && assert(collected)(equalTo(Chunk(1, 2)))
+          } yield assert(result)(fails(Assertion.isNull)) && assert(collected)(equalTo(Chunk(1, 2)))
         }
       ),
       suite("mapChunksEither")(
