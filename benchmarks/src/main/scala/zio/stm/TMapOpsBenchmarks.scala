@@ -52,9 +52,10 @@ class TMapOpsBenchmarks {
   def transformSTM(): Unit =
     unsafeRun(map.transformSTM((k, v) => STM.succeedNow(v).map(k -> _)).commit)
 
+  // Puts the key back before each delete, so that every delete removes a present key. `update` measures the put alone.
   @Benchmark
   def removal(): Unit =
-    unsafeRun(ZIO.foreachDiscard(calls)(_ => map.delete(idx).commit))
+    unsafeRun(ZIO.foreachDiscard(calls)(_ => (map.put(idx, idx) *> map.delete(idx)).commit))
 
   @Benchmark
   def fold(): Int =
