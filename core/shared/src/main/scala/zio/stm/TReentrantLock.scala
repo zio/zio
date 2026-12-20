@@ -313,9 +313,10 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
       data.unsafeGet(journal) match {
         case readLock: ReadLock =>
           // With writer priority, readers that hold no read lock wait behind
-          // waiting writers. `waitingWriters` is only read when needed: a read
-          // adds it to the transaction's read set.
-          val isNewReader              = delta > 0 && readLock.readLocks(fiberId) == 0
+          // waiting writers. Both checks run only when needed: a lock without
+          // writer priority skips them, and a read of `waitingWriters` adds it
+          // to the transaction's read set.
+          def isNewReader: Boolean     = delta > 0 && readLock.readLocks(fiberId) == 0
           def writerIsWaiting: Boolean = waitingWriters.unsafeGet(journal) > 0
           if (writerPriority && isNewReader && writerIsWaiting) throw ZSTM.RetryException
           val res = readLock.adjust(fiberId, delta)
