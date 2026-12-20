@@ -5247,6 +5247,13 @@ object ZStreamSpec extends ZIOBaseSpec {
           },
           test("fails when one side fails before emitting") {
             assertZIO(ZStream.fail("boom").zipLatest(ZStream(1, 2)).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("gives the same result when run twice") {
+            val stream = ZStream(1).zipLatestWith(ZStream.fromChunks(Chunk(10), Chunk(20)))(_ + _)
+            for {
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert(first)(equalTo(Chunk(11, 21))) && assert(second)(equalTo(Chunk(11, 21)))
           }
         ),
         suite("zipWithNext")(
@@ -6049,6 +6056,22 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("fails when the effect fails with Some") {
             val fa: IO[Option[String], Int] = ZIO.fail(Some("boom"))
             assertZIO(ZStream.repeatZIOOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(n))
+              res <- ZStream.repeatZIOOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOOption { evaluated.incrementAndGet(); ZIO.succeed(1) }.take(3)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
           }
         ),
         suite("repeatZIO")(
@@ -6095,6 +6118,14 @@ object ZStreamSpec extends ZIOBaseSpec {
               res <- ZStream.repeatZIOChunk(fa).runCollect.exit
               n   <- ref.get
             } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOChunk { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
           }
         ),
         suite("repeatZIOChunkOption")(
@@ -6109,6 +6140,25 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("fails when the effect fails with Some") {
             val fa: IO[Option[String], Chunk[Int]] = ZIO.fail(Some("boom"))
             assertZIO(ZStream.repeatZIOChunkOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa = ref
+                     .updateAndGet(_ + 1)
+                     .flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(Chunk(n)))
+              res <- ZStream.repeatZIOChunkOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream =
+              ZStream.repeatZIOChunkOption { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
           },
           test("does not catch defects") {
             val ex                                 = new RuntimeException("boom")

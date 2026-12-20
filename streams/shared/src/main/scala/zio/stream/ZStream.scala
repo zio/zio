@@ -4471,7 +4471,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                           case _       => ZChannel.unit
                         },
                         { case (l, r, leftFirst) =>
-                          val latest = Ref.unsafe.make(l(l.size - 1) -> r(r.size - 1))(Unsafe.unsafe)
+                          val latest = Ref.unsafe.make(l(l.size - 1) -> r(r.size - 1))(Unsafe)
                           (ZStream.fromChunk(
                             if (leftFirst) r.map(f(l(l.size - 1), _))
                             else l.map(f(_, r(r.size - 1)))
@@ -5800,19 +5800,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * three random numbers.
    */
   def repeatZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    new ZStream(
-      ZChannel.suspend {
-        val fa0 = fa
-        // `ZChannel.unwrap` takes its effect by name and evaluates it every time `loop` runs, so `pull` is a val to
-        // build that effect once per run instead of once per pull. Both are lazy because each refers to the other.
-        // The other `repeatZIO` variants below follow the same pattern.
-        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
-          fa0.foldZIO(ZIO.failFn, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
-        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
-          ZChannel.unwrap(pull)
-        loop
-      }
-    )
+    repeatValues(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values which
@@ -5820,16 +5808,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * fails with the first error of `fa`.
    */
   def repeatZIOChunk[R, E, A](fa: => ZIO[R, E, Chunk[A]])(implicit trace: Trace): ZStream[R, E, A] =
-    new ZStream(
-      ZChannel.suspend {
-        val fa0 = fa
-        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
-          fa0.foldZIO(ZIO.failFn, chunk => Exit.succeed(ZChannel.write(chunk) *> loop))
-        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
-          ZChannel.unwrap(pull)
-        loop
-      }
-    )
+    repeatChunks(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values until it
@@ -5838,17 +5817,30 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def repeatZIOChunkOption[R, E, A](
     fa: => ZIO[R, Option[E], Chunk[A]]
   )(implicit trace: Trace): ZStream[R, E, A] =
+    repeatChunks(fa)(failOrEndOnNone)
+
+  /**
+   * Creates a stream from an effect producing values of type `A` until it fails
+   * with None.
+   */
+  def repeatZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
+    repeatValues(fa)(failOrEndOnNone)
+
+  /**
+   * The loop of `repeatZIO` and `repeatZIOOption`: each pull runs `fa` once and
+   * emits its value. `onFailure` turns a failure of `fa` into the stream's
+   * failure or its end.
+   */
+  private def repeatValues[R, E, E1, A](fa: => ZIO[R, E1, A])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
     new ZStream(
       ZChannel.suspend {
         val fa0 = fa
+        // `ZChannel.unwrap` takes its effect by name and evaluates it every time `loop` runs, so `pull` is a val to
+        // build that effect once per run instead of once per pull. Both are lazy because each refers to the other.
         lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
-          fa0.foldZIO(
-            {
-              case None    => Exit.succeed(ZChannel.unit)
-              case Some(e) => Exit.fail(e)
-            },
-            chunk => Exit.succeed(ZChannel.write(chunk) *> loop)
-          )
+          fa0.foldZIO(onFailure, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
         lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
           ZChannel.unwrap(pull)
         loop
@@ -5856,26 +5848,32 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     )
 
   /**
-   * Creates a stream from an effect producing values of type `A` until it fails
-   * with None.
+   * The loop of `repeatZIOChunk` and `repeatZIOChunkOption`, like
+   * `repeatValues` but emitting each chunk of `fa` as it is.
    */
-  def repeatZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
+  private def repeatChunks[R, E, E1, A](fa: => ZIO[R, E1, Chunk[A]])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
     new ZStream(
       ZChannel.suspend {
         val fa0 = fa
+        // `pull` and `loop` are lazy vals for the reason given in `repeatValues`.
         lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
-          fa0.foldZIO(
-            {
-              case None    => Exit.succeed(ZChannel.unit)
-              case Some(e) => Exit.fail(e)
-            },
-            a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop)
-          )
+          fa0.foldZIO(onFailure, chunk => Exit.succeed(ZChannel.write(chunk) *> loop))
         lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
           ZChannel.unwrap(pull)
         loop
       }
     )
+
+  /**
+   * The failure handler of the `Option` variants of `repeatZIO`: `None` ends
+   * the stream, `Some(e)` fails it with `e`.
+   */
+  private def failOrEndOnNone[E]: Option[E] => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] = {
+    case None    => Exit.succeed(ZChannel.unit)
+    case Some(e) => Exit.fail(e)
+  }
 
   /**
    * Creates a stream from an effect producing a value of type `A`, which is
