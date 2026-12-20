@@ -70,7 +70,7 @@ sealed case class Summary(
    * `Summary.Success` otherwise. The counts are not consulted.
    */
   final def status: Summary.Status =
-    if (failureDetails.trim.isEmpty)
+    if (failureDetails.isBlank)
       Summary.Success
     else
       Summary.Failure
