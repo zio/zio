@@ -175,7 +175,7 @@ final class TReentrantLock private (data: TRef[LockState]) {
    * whether by success, failure, or interruption.
    */
   def withReadLock[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-    // `ZSTM.acquireReleaseWith` and not a commit inside `restore`: see `withWriteLock`.
+    // See `withWriteLock`.
     ZSTM.acquireReleaseWith(acquireRead)(_ => releaseRead.commit)(_ => zio)
 
   /**
@@ -184,8 +184,8 @@ final class TReentrantLock private (data: TRef[LockState]) {
    * completes, whether by success, failure, or interruption.
    */
   def withWriteLock[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-    // Inside `restore`, a transaction can commit and the fiber be interrupted before it gets the result, and then
-    // nothing would release the lock. `ZSTM.acquireReleaseWith` records the commit, and releases the lock then too.
+    // `ZSTM.acquireReleaseWith` records the commit of `acquireWrite` in the step that commits it, so the lock is
+    // released even when the fiber is interrupted right after that commit, before `zio` starts.
     ZSTM.acquireReleaseWith(acquireWrite)(_ => releaseWrite.commit)(_ => zio)
 
   /**
