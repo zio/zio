@@ -57,9 +57,9 @@ final class CountdownLatch private (_count: Ref[Int], _waiters: Promise[Nothing,
    * count reaches zero. Does nothing when the count is already zero.
    */
   val countDown: UIO[Unit] = _count.modify {
-    case 0 => Exit.unit            -> 0
+    case 0 => ZIO.unit             -> 0
     case 1 => _waiters.succeedUnit -> 0
-    case n => Exit.unit            -> (n - 1)
+    case n => ZIO.unit             -> (n - 1)
   }.flatten.unit
 
   /** Returns the current count */
