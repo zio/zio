@@ -89,7 +89,11 @@ class ChunkIndexedSeqComparison {
   def fold(): Int = chunk.fold(0)((num: Int, acc: Int) => num + acc)
 
   @Benchmark
-  def foreach(bh: Blackhole): Unit = chunk.foreach(num => bh.consume(num + 1))
+  def foreach(): Int = {
+    var sum = 0
+    chunk.foreach(num => sum += num)
+    sum
+  }
 
   @Benchmark
   def groupBy(): Map[Boolean, Chunk[Int]] =
