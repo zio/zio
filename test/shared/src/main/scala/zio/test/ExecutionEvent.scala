@@ -9,7 +9,12 @@ object ExecutionEvent {
     id: SuiteId,
     fullyQualifiedName: String
   ) extends ExecutionEvent {
-    val labels: List[String] = labelsReversed.reverse
+
+    /**
+     * The labels from the outermost suite down to this event, the reverse of
+     * `labelsReversed`. Computed on first use, as few consumers read it.
+     */
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   final case class Test[+E](
@@ -29,7 +34,12 @@ object ExecutionEvent {
     id: SuiteId,
     ancestors: List[SuiteId]
   ) extends ExecutionEvent {
-    val labels: List[String] = labelsReversed.reverse
+
+    /**
+     * The labels from the outermost suite down to this event, the reverse of
+     * `labelsReversed`. Computed on first use, as few consumers read it.
+     */
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   final case class SectionEnd(
@@ -37,7 +47,12 @@ object ExecutionEvent {
     id: SuiteId,
     ancestors: List[SuiteId]
   ) extends ExecutionEvent {
-    val labels: List[String] = labelsReversed.reverse
+
+    /**
+     * The labels from the outermost suite down to this event, the reverse of
+     * `labelsReversed`. Computed on first use, as few consumers read it.
+     */
+    lazy val labels: List[String] = labelsReversed.reverse
   }
 
   final case class TopLevelFlush(id: SuiteId) extends ExecutionEvent {
@@ -59,5 +74,9 @@ object ExecutionEvent {
 sealed trait ExecutionEvent {
   val id: SuiteId
   val ancestors: List[SuiteId]
-  val labels: List[String]
+
+  /**
+   * The labels from the outermost suite down to this event.
+   */
+  def labels: List[String]
 }
