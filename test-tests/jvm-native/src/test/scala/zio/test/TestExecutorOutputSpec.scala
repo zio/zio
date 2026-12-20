@@ -10,16 +10,21 @@ object TestExecutorOutputSpec extends ZIOBaseSpec {
   def spec =
     suite("TestExecutorOutputSpec")(
       test("a runtime failure is reported without being printed to the standard output") {
+        // Printed by the test itself, so that the test fails if the capture misses what the executor prints.
+        val marker = "printed by the interrupted test"
         val interrupted =
-          zio.test.test("interrupted")(assertCompletes) @@ TestAspect.aspect[Any, Nothing](_ => ZIO.interrupt)
+          zio.test.test("interrupted")(assertCompletes) @@
+            TestAspect.aspect[Any, Nothing](_ => ZIO.succeed(println(marker)) *> ZIO.interrupt)
         for {
           result           <- capturingConsoleOut(TestUtils.execute(interrupted))
           (summary, output) = result
+          lines             = output.linesIterator.toList
         } yield assertTrue(
           summary.success == 0,
           summary.failureDetails.contains("- interrupted"),
           summary.failureDetails.contains("InterruptedException"),
-          !output.linesIterator.exists(_.startsWith("CR:"))
+          lines.contains(marker),
+          !lines.exists(_.startsWith("CR:"))
         )
       }
     )
