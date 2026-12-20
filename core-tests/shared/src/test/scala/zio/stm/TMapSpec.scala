@@ -3,7 +3,7 @@ package zio.stm
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
-import zio.{Chunk, UIO, ZIO, ZIOBaseSpec}
+import zio.{Chunk, ZIO, ZIOBaseSpec}
 
 object TMapSpec extends ZIOBaseSpec {
 
@@ -583,7 +583,7 @@ object TMapSpec extends ZIOBaseSpec {
    * A map whose three keys share a bucket, holding `c`, `b` and `a` in this
    * order, so `b` is in the middle of it.
    */
-  private val collidingMap: UIO[TMap[CollidingKey, Int]] =
+  private val collidingMap =
     (for {
       tmap <- TMap.empty[CollidingKey, Int]
       _    <- tmap.put(CollidingKey("a"), 1)
