@@ -113,6 +113,18 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
         },
+        test("evaluates the reader and the chunk size once per run") {
+          for {
+            readers <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            sizes   <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            stream = ZStream.fromReader(
+                       { readers.incrementAndGet(); new StringReader("abcde") },
+                       { sizes.incrementAndGet(); 2 }
+                     )
+            first  <- stream.runCollect
+            second <- stream.runCollect
+          } yield assertTrue(first.mkString == "abcde", second.mkString == "abcde", readers.get == 2, sizes.get == 2)
+        },
         test("reads a ready reader without the blocking pool") {
           val data = ("abcdefghij" * 100) + "abc"
           for {
