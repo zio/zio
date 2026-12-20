@@ -185,6 +185,33 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
   private def withEmptyChunks[A](chunks: Chunk[A]*): ZStream[Any, Nothing, A] =
     ZStream.fromChannel(ZChannel.writeAll(chunks: _*))
 
+  // Builds a chunk with the same elements as each kind of chunk a pipeline can receive
+  private def chunkKinds[A](filler: A): List[(String, Chunk[A] => Chunk[A])] =
+    List(
+      "array"             -> ((c: Chunk[A]) => Chunk.fromIterable(c.toList)),
+      "slice of an array" -> ((c: Chunk[A]) => Chunk.fromIterable(filler :: c.toList).drop(1)),
+      "concatenation"     -> ((c: Chunk[A]) => c.take(c.length / 2) ++ c.drop(c.length / 2)),
+      "slice of a concatenation" -> ((c: Chunk[A]) =>
+        (Chunk.fill(3)(filler) ++ c ++ Chunk(filler)).slice(3, 3 + c.length)
+      ),
+      "vector"              -> ((c: Chunk[A]) => Chunk.fromIterable(c.toVector)),
+      "appended one by one" -> ((c: Chunk[A]) => c.foldLeft(Chunk.empty[A])(_ :+ _))
+    )
+
+  // Runs `run` on `input` cut in two at each split, with both parts built as each kind of chunk, and describes
+  // every run whose output is not `expected`
+  private def wrongOutputs[A, E, B](input: Chunk[A], kinds: List[(String, Chunk[A] => Chunk[A])], splits: Seq[Int])(
+    run: ZStream[Any, Nothing, A] => ZIO[Any, E, B]
+  )(expected: B): UIO[List[String]] =
+    ZIO
+      .foreach(for { kind <- kinds; split <- splits.toList } yield (kind, split)) { case ((kind, build), split) =>
+        val (left, right) = input.splitAt(split)
+        run(ZStream.fromChunks(build(left), build(right))).either.map { out =>
+          if (out == Right(expected)) None else Some(s"$kind split at $split: $out")
+        }
+      }
+      .map(_.flatten)
+
   private def runOnlyIfSupporting(charset: String) =
     if (Charset.isSupported(charset)) jvmOnly
     else ignore
@@ -752,29 +779,65 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             }
             .map(out => assertTrue(out == texts))
         },
-        test("decoders and hexDecode read non-contiguous chunks") {
-          val text  = "aéb€c😀d" * 20
-          val bytes = stringToByteChunkOf(StandardCharsets.UTF_8, text)
-          val hex   = Chunk.fromArray("00ff10abcdef7f80".toCharArray)
-
-          def kinds[A](c: Chunk[A], filler: A): List[Chunk[A]] =
-            List(
-              c.take(5) ++ c.drop(5),                                               // concatenation
-              (Chunk.fill(3)(filler) ++ c ++ Chunk(filler)).slice(3, 3 + c.length), // slice of a concatenation
-              Chunk.fromIterable(c.toList),                                         // not array-backed
-              c.foldLeft(Chunk.empty[A])(_ :+ _)                                    // appended one by one
-            )
-
-          def split[A](c: Chunk[A]): ZStream[Any, Nothing, A] =
-            ZStream.fromChunks(c.take(7), c.drop(7))
-
+        test("decodeCharsWith with a 4-byte buffer decodes every kind of chunk split at every byte") {
+          val text  = "a\u00e9\u20ac\ud83d\ude00b"
+          val input = stringToByteChunkOf(StandardCharsets.UTF_8, text)
+          wrongOutputs(input, chunkKinds(0.toByte), 0 to input.length)(
+            _.via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, 4)).runCollect.map(_.mkString)
+          )(text).map(wrong => assertTrue(wrong.isEmpty))
+        },
+        test("encodeCharsWith with a 4-byte buffer encodes every kind of chunk split at every character") {
+          val text  = "a\u00e9\u20ac\ud83d\ude00b"
+          val input = Chunk.fromArray(text.toCharArray)
+          wrongOutputs(input, chunkKinds('0'), 0 to input.length)(
+            _.via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, 4)).runCollect
+          )(stringToByteChunkOf(StandardCharsets.UTF_8, text)).map(wrong => assertTrue(wrong.isEmpty))
+        },
+        test("utf8Decode and decodeCharsWith decode every kind of chunk longer than their buffer") {
+          val text   = "a\u00e9b\u20acc\ud83d\ude00d" * 500
+          val input  = stringToByteChunkOf(StandardCharsets.UTF_8, text)
+          val splits = List(0, 1, 4095, 4097)
           for {
-            decoded <- ZIO.foreach(kinds(bytes, 0.toByte))(c => split(c).via(ZPipeline.utf8Decode).mkString)
-            hexed   <- ZIO.foreach(kinds(hex, '0'))(c => split(c).via(ZPipeline.hexDecode).runCollect)
-          } yield assertTrue(
-            decoded.forall(_ == text),
-            hexed.forall(_ == Chunk[Byte](0, -1, 16, -85, -51, -17, 127, -128))
+            strings <- wrongOutputs(input, chunkKinds(0.toByte), splits)(_.via(ZPipeline.utf8Decode).mkString)(text)
+            chars <- wrongOutputs(input, chunkKinds(0.toByte), splits)(
+                       _.via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8)).runCollect.map(_.mkString)
+                     )(text)
+          } yield assertTrue(strings.isEmpty, chars.isEmpty)
+        },
+        test("encodeCharsWith encodes every kind of chunk longer than its buffer") {
+          val text  = "a\u00e9b\u20acc\ud83d\ude00d" * 500
+          val input = Chunk.fromArray(text.toCharArray)
+          wrongOutputs(input, chunkKinds('0'), List(0, 1, 3723, 3725))(
+            _.via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8)).runCollect
+          )(stringToByteChunkOf(StandardCharsets.UTF_8, text)).map(wrong => assertTrue(wrong.isEmpty))
+        },
+        test("utf8Encode encodes every kind of chunk of strings, array chunks with an offset included") {
+          val input = Chunk("a", "\u00e9\u20ac", "", "\ud83d", "\ude00b", "c")
+          val withOffset = List[(String, Chunk[String] => Chunk[String])](
+            "array with an offset" -> ((c: Chunk[String]) => Chunk.AnyRefArray(("x" +: c.toArray) :+ "y", 1, c.length)),
+            "slice of an array with an offset" ->
+              ((c: Chunk[String]) => Chunk.AnyRefArray(("x" +: "y" +: c.toArray) :+ "z", 1, c.length + 1).drop(1))
           )
+          wrongOutputs(input, chunkKinds("") ++ withOffset, 0 to input.length)(
+            _.via(ZPipeline.utf8Encode).runCollect
+          )(stringToByteChunkOf(StandardCharsets.UTF_8, input.mkString)).map(wrong => assertTrue(wrong.isEmpty))
+        },
+        test("hexDecode decodes every kind of chunk split at every character, array chunks with an offset included") {
+          val input = Chunk.fromArray("00ff10abcdef7f80".toCharArray)
+          val withOffset = List[(String, Chunk[Char] => Chunk[Char])](
+            "array with an offset" -> ((c: Chunk[Char]) => Chunk.CharArray(('x' +: c.toArray) :+ 'y', 1, c.length)),
+            "slice of an array with an offset" ->
+              ((c: Chunk[Char]) => Chunk.CharArray(('x' +: 'y' +: c.toArray) :+ 'z', 1, c.length + 1).drop(1))
+          )
+          wrongOutputs(input, chunkKinds('0') ++ withOffset, 0 to input.length)(_.via(ZPipeline.hexDecode).runCollect)(
+            bytes(0x00, 0xff, 0x10, 0xab, 0xcd, 0xef, 0x7f, 0x80)
+          ).map(wrong => assertTrue(wrong.isEmpty))
+        },
+        test("hexEncode encodes every kind of chunk split at every byte") {
+          val input = bytes(0x00, 0xff, 0x10, 0xab, 0xcd)
+          wrongOutputs(input, chunkKinds(0.toByte), 0 to input.length)(_.via(ZPipeline.hexEncode).runCollect)(
+            Chunk.fromArray("00ff10abcd".toCharArray)
+          ).map(wrong => assertTrue(wrong.isEmpty))
         }
       ),
       suite("Text Encoders")(
