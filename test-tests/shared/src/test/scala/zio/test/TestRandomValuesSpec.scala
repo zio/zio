@@ -36,9 +36,40 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
       )
     }
 
+  /**
+   * The values of the scalar `nextX` methods that `Drawn` leaves out, drawn
+   * from a `TestRandom` of their own. A `nextInt` between two Gaussians checks
+   * that advancing the seed keeps the second Gaussian of the pair.
+   */
+  final case class DrawnMore(
+    gaussians: List[Double],
+    intBetweenGaussians: Int,
+    doublesBetween: List[Double],
+    floatsBetween: List[Float],
+    longsBounded: List[Long],
+    uuids: List[String]
+  )
+
+  def drawMore(seed: Option[Long]): DrawnMore =
+    Unsafe.unsafe { implicit unsafe =>
+      val random = TestRandom.unsafe.make(DefaultData).unsafe
+      seed.foreach(random.setSeed(_))
+      val firstGaussian       = random.nextGaussian()
+      val intBetweenGaussians = random.nextInt()
+      val secondGaussian      = random.nextGaussian()
+      DrawnMore(
+        gaussians = List(firstGaussian, secondGaussian, random.nextGaussian()),
+        intBetweenGaussians = intBetweenGaussians,
+        doublesBetween = List.fill(3)(random.nextDoubleBetween(-2.5, 7.5)),
+        floatsBetween = List.fill(3)(random.nextFloatBetween(-2.5f, 7.5f)),
+        longsBounded = List.fill(3)(random.nextLongBounded(5000000000L)),
+        uuids = List.fill(2)(random.nextUUID().toString)
+      )
+    }
+
   def spec =
     suite("TestRandomValuesSpec")(
-      test("the values drawn from the default seed are unchanged") {
+      test("draws known values from the default seed") {
         assertTrue(
           draw(None) == Drawn(
             ints = List(-1295463240, 421138995, -1691075023, 296005039, 21640766),
@@ -54,7 +85,7 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
           )
         )
       },
-      test("the values drawn from a set seed are unchanged") {
+      test("draws known values from a set seed") {
         assertTrue(
           draw(Some(42L)) == Drawn(
             ints = List(-1170105035, 234785527, -1360544799, 205897768, 1325939940),
@@ -67,6 +98,30 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
             booleans = List(false, false, true, false, true, true, true, false),
             chars = List(102, 59, 54, 34, 92),
             strings = List("7009,26694,38796", "36359,43202,36966")
+          )
+        )
+      },
+      test("draws known values from the default seed with the other methods") {
+        assertTrue(
+          drawMore(None) == DrawnMore(
+            gaussians = List(1.5751904636894847, 0.8437949122064818, -0.1549481484061555),
+            intBetweenGaussians = 21640766,
+            doublesBetween = List(-2.110198169972267, 4.377527244645139, 2.100365124259195),
+            floatsBetween = List(3.704441f, -1.3897222f, -0.09373307f),
+            longsBounded = List(1894348342L, 1231074483L, 4764641114L),
+            uuids = List("2a7d18cf-f4d7-4d11-958e-6a40e25738b5", "5527529f-2b34-4086-b5ce-5ca8c7f7ae10")
+          )
+        )
+      },
+      test("draws known values from a set seed with the other methods") {
+        assertTrue(
+          drawMore(Some(42L)) == DrawnMore(
+            gaussians = List(1.1419053154730547, 0.9194079489827879, 0.27686040089698144),
+            intBetweenGaussians = 1325939940,
+            doublesBetween = List(-1.5867538894158206, 2.012572194454507, 1.3164309078079564),
+            floatsBetween = List(4.404258f, 2.1365356f, 5.1209016f),
+            longsBounded = List(4115601137L, 4883065911L, 3431227457L),
+            uuids = List("bff9d9d5-ee3d-4852-a2f6-0bdbcc5c8305", "2d68ad16-268a-478c-9827-50f4569b5949")
           )
         )
       },
@@ -96,6 +151,48 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
           fedDbl == 0.75,
           drawnDbl == double,
           fedLong == 3L
+        )
+      },
+      test("fed booleans, bytes, chars, floats, strings and UUIDs come before the values drawn from the seed") {
+        val uuid = java.util.UUID.fromString("00000000-0000-0001-0000-000000000002")
+        for {
+          fresh       <- TestRandom.makeTest(DefaultData)
+          boolean     <- fresh.nextBoolean
+          byte        <- fresh.nextBytes(1)
+          float       <- fresh.nextFloat
+          char        <- fresh.nextPrintableChar
+          random      <- TestRandom.makeTest(DefaultData)
+          _           <- random.feedBooleans(true, true)
+          _           <- random.feedBytes(Chunk[Byte](1, 2))
+          _           <- random.feedChars('a', 'b')
+          _           <- random.feedFloats(0.25f, 3.5f)
+          _           <- random.feedStrings("fed")
+          _           <- random.feedUUIDs(uuid)
+          fedBoolean  <- random.nextBoolean
+          fedBoolean2 <- random.nextBoolean
+          drawnBool   <- random.nextBoolean
+          bytes       <- random.nextBytes(3)
+          fedChar     <- random.nextPrintableChar
+          fedChar2    <- random.nextPrintableChar
+          fedFloat    <- random.nextFloat
+          between     <- random.nextFloatBetween(0.0f, 1.0f)
+          drawnFloat  <- random.nextFloat
+          fedString   <- random.nextString(10)
+          fedUUID     <- random.nextUUID
+          drawnChar   <- random.nextPrintableChar
+        } yield assertTrue(
+          fedBoolean,
+          fedBoolean2,
+          drawnBool == boolean,
+          bytes == Chunk[Byte](1, 2) ++ byte,
+          fedChar == 'a',
+          fedChar2 == 'b',
+          fedFloat == 0.25f,
+          between == 3.5f,
+          drawnFloat == float,
+          fedString == "fed",
+          fedUUID == uuid,
+          drawnChar == char
         )
       }
     )
