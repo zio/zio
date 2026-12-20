@@ -1,7 +1,7 @@
-package zio
+package zio.test
 
 import org.openjdk.jmh.annotations.{Scope => JScope, _}
-import zio.test._
+import zio._
 import zio.test.render.{ConsoleRenderer, IntelliJRenderer}
 
 import java.util.concurrent.TimeUnit
@@ -31,7 +31,7 @@ class TestRenderingBenchmark {
   @Setup
   def setup(): Unit = {
     val id             = SuiteId(1)
-    val fqn            = "zio.TestRenderingBenchmark"
+    val fqn            = "zio.test.TestRenderingBenchmark"
     val annotations    = TestAnnotationMap.empty.annotate(TestAnnotation.tagged, Set("tag"))
     val failure        = Assertion.equalTo(List(1, 2, 3)).run(List(1, 2, 4))
     def labels(i: Int) = List(s"test $i", "inner suite", "outer suite")
