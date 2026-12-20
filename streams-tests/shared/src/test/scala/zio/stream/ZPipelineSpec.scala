@@ -348,6 +348,14 @@ object ZPipelineSpec extends ZIOBaseSpec {
             .runCollect
             .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte)))
         },
+        test("A digit left over from the previous chunk is kept across an empty chunk") {
+          ZStream
+            .fromChunks(Chunk('a'), Chunk(' '), Chunk('b'))
+            .filter(_ != ' ')
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte)))
+        },
         test("hexEncode emits one chunk per input chunk and one at the end") {
           ZStream
             .fromChunks(Chunk(0x01.toByte, 0xab.toByte), Chunk(0xff.toByte))
