@@ -649,27 +649,28 @@ object Metric {
     def taggedKey(extraTags: Set[MetricLabel]): Metric[Type, In, Out] =
       new Keyed[Type, In, Out](key.tagged(extraTags))
 
-    override private[zio] val unsafe: UnsafeAPI =
-      new UnsafeAPI {
-        def update(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit = {
-          val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
-          val in0     = in.asInstanceOf[key.keyType.In]
-          hook(fullKey).update(in0)
-          metricRegistry.notifyListeners(fullKey, in0, MetricEventType.Update)
-        }
+    override private[zio] val unsafe: UnsafeAPI = new KeyedUnsafeAPI
 
-        def value(extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Out = {
-          val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
-          hook(fullKey).get().asInstanceOf[Out]
-        }
-
-        def modify(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit = {
-          val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
-          val in0     = in.asInstanceOf[key.keyType.In]
-          hook(fullKey).modify(in0)
-          metricRegistry.notifyListeners(fullKey, in0, MetricEventType.Modify)
-        }
+    private final class KeyedUnsafeAPI extends UnsafeAPI {
+      def update(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit = {
+        val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+        val in0     = in.asInstanceOf[key.keyType.In]
+        hook(fullKey).update(in0)
+        metricRegistry.notifyListeners(fullKey, in0, MetricEventType.Update)
       }
+
+      def value(extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Out = {
+        val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+        hook(fullKey).get().asInstanceOf[Out]
+      }
+
+      def modify(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit = {
+        val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+        val in0     = in.asInstanceOf[key.keyType.In]
+        hook(fullKey).modify(in0)
+        metricRegistry.notifyListeners(fullKey, in0, MetricEventType.Modify)
+      }
+    }
 
     private def hook(fullKey: MetricKey[key.keyType.type]): MetricHook[key.keyType.In, key.keyType.Out] =
       metricRegistry.get(fullKey)(Unsafe.unsafe)
@@ -690,17 +691,18 @@ object Metric {
     def taggedUnderlying(extraTags: Set[MetricLabel]): Metric[Type, In2, Out] =
       underlying.tagged(extraTags).contramap(f)
 
-    override private[zio] val unsafe: UnsafeAPI =
-      new UnsafeAPI {
-        override def update(in: In2, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-          underlying.unsafe.update(f(in), extraTags)
+    override private[zio] val unsafe: UnsafeAPI = new ContramappedUnsafeAPI
 
-        override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
-          underlying.unsafe.value(extraTags)
+    private final class ContramappedUnsafeAPI extends UnsafeAPI {
+      override def update(in: In2, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+        underlying.unsafe.update(f(in), extraTags)
 
-        override def modify(in: In2, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-          underlying.unsafe.modify(f(in), extraTags)
-      }
+      override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
+        underlying.unsafe.value(extraTags)
+
+      override def modify(in: In2, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+        underlying.unsafe.modify(f(in), extraTags)
+    }
   }
 
   /**
