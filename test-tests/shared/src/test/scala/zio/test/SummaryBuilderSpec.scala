@@ -1,5 +1,6 @@
 package zio.test
 
+import zio._
 import zio.test.Assertion._
 import zio.test.ReportingTestUtils._
 import zio.test.TestAspect.silent
@@ -35,6 +36,20 @@ object SummaryBuilderSpec extends ZIOBaseSpec {
       ),
       test("correctly reports failure of simple assertion")(
         runSummary(test5).map(str => containsUnstyled(str, summarize(test5Expected)))
-      )
+      ),
+      test("an event that changes neither the counts nor the failure details returns the summary itself") {
+        val id      = SuiteId(1)
+        val summary = Summary(1, 0, 0, "", 5.seconds)
+        val events = List[ExecutionEvent](
+          ExecutionEvent.TestStarted(List("a test"), TestAnnotationMap.empty, Nil, id, "a.Spec"),
+          ExecutionEvent.SectionStart(List("a suite"), id, Nil),
+          ExecutionEvent.SectionEnd(List("a suite"), id, Nil),
+          ExecutionEvent.TopLevelFlush(id)
+        )
+        assertTrue(
+          events.forall(event => summary.add(event) eq summary),
+          events.forall(event => summary.add(event).duration == 5.seconds)
+        )
+      }
     ) @@ silent
 }
