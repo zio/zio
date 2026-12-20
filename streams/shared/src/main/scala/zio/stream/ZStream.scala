@@ -6099,7 +6099,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E, A](f: ZEnvironment[R] => ZStream[R1, E, A])(implicit
       trace: Trace
     ): ZStream[R with R1, E, A] =
-      ZStream.environment[R].flatMap(f)
+      ZStream.unwrap[R with R1, E, A](ZIO.environmentWith[R](f))
   }
 
   /**
@@ -6182,7 +6182,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       tag: Tag[Service],
       trace: Trace
     ): ZStream[R with Service, E, A] =
-      ZStream.service[Service].flatMap(f)
+      ZStream.unwrap[R with Service, E, A](ZIO.serviceWith[Service](f))
   }
 
   /**
