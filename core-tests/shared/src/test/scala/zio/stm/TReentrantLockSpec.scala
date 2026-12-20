@@ -14,6 +14,21 @@ object TReentrantLockSpec extends ZIOBaseSpec {
   def suspendedOrDone(fiber: Fiber.Runtime[_, _]): UIO[Unit] =
     fiber.status.repeatUntil(status => status.isSuspended || status.isDone).unit
 
+  // Whether the calling fiber can acquire a read lock right now. Leaves the lock as it is.
+  def admitsReader(lock: TReentrantLock): UIO[Boolean] =
+    (lock.acquireRead *> lock.releaseRead).as(true).orElseSucceed(false).commit
+
+  // Whether a writer that waits behind a read lock keeps a reader that holds no read lock out. It doesn't when the
+  // lock undercounts its waiting writers.
+  def writerKeepsOutNewReaders(lock: TReentrantLock): UIO[Boolean] =
+    for {
+      _        <- lock.acquireRead.commit
+      writer   <- lock.withWriteLock(ZIO.unit).fork
+      _        <- suspendedOrDone(writer)
+      admitted <- admitsReader(lock).fork.flatMap(_.join)
+      _        <- lock.releaseRead.commit *> writer.join
+    } yield !admitted
+
   def writeLockVariants: List[(String, TReentrantLock => UIO[Unit] => UIO[Unit])] =
     List(
       "withWriteLock" -> (lock => (zio: UIO[Unit]) => lock.withWriteLock(zio)),
@@ -175,6 +190,24 @@ object TReentrantLockSpec extends ZIOBaseSpec {
           _      <- writer.join
         } yield assertTrue(count == 2)
       } @@ timeout(10.seconds),
+      suite("a reader upgrades to a writer while another writer waits")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock       <- TReentrantLock.makeWithWriterPriority.commit
+              writeLocks <- Ref.make(0)
+              _          <- lock.acquireRead.commit
+              writer     <- lock.withWriteLock(ZIO.unit).fork
+              _          <- suspendedOrDone(writer)
+              _          <- withWrite(lock)(lock.fiberWriteLocks.commit.flatMap(writeLocks.set))
+              readLocks  <- lock.fiberReadLocks.commit
+              _          <- lock.releaseRead.commit
+              _          <- writer.join
+              upgraded   <- writeLocks.get
+            } yield assertTrue(upgraded == 1, readLocks == 1)
+          } @@ timeout(10.seconds)
+        }: _*
+      ),
       test("interrupting a waiting writer lets new readers in") {
         def interruptWaitingWriter(write: TReentrantLock => UIO[Any]) =
           for {
@@ -196,6 +229,28 @@ object TReentrantLockSpec extends ZIOBaseSpec {
           lock          <- interruptWaitingWriter(lock => ZIO.scoped(lock.lock))
         } yield withWriteLock && writeLock && lock
       } @@ timeout(10.seconds),
+      suite("interrupting writers as they get the lock leaves it free")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock    <- TReentrantLock.makeWithWriterPriority.commit
+              held    <- Promise.make[Nothing, Unit]
+              release <- Promise.make[Nothing, Unit]
+              reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+              _       <- held.await
+              writers <- ZIO.foreach(List.fill(3)(()))(_ => withWrite(lock)(ZIO.never).fork)
+              _       <- ZIO.foreachDiscard(writers)(suspendedOrDone)
+              // Interrupts the writers while one of them may be getting the lock that the reader releases.
+              _                  <- release.succeed(())
+              _                  <- ZIO.foreachParDiscard(writers)(_.interrupt)
+              _                  <- reader.join
+              locked             <- lock.locked.commit
+              admitsReaderAfter  <- admitsReader(lock)
+              keepsOutNewReaders <- if (locked) ZIO.succeed(false) else writerKeepsOutNewReaders(lock)
+            } yield assertTrue(!locked, admitsReaderAfter, keepsOutNewReaders)
+          } @@ nonFlaky(200) @@ timeout(60.seconds)
+        }: _*
+      ),
       test("a writer makes progress while readers keep overlapping") {
         for {
           lock    <- TReentrantLock.makeWithWriterPriority.commit

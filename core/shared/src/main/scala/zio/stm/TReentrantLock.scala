@@ -136,20 +136,34 @@ final class TReentrantLock private (data: TRef[LockState], writerPriority: Boole
       n
     }
 
-  private lazy val deregisterWriter: USTM[Unit] =
-    waitingWriters.update(_ - 1)
+  /**
+   * Undoes `acquireWriteWaiting` for a registered writer that was interrupted.
+   * The interruption can arrive after `acquireWriteRegistered` committed, so
+   * the fiber may hold the write lock it waited for, and is then no longer
+   * registered: the transaction releases that lock. Otherwise the fiber is
+   * still registered, and the transaction deregisters it. A registered writer
+   * held no write lock when it registered, so a write lock it holds now is the
+   * one it waited for.
+   */
+  private lazy val releaseOrDeregisterWriter: USTM[Unit] =
+    fiberWriteLocks.flatMap { n =>
+      val holdsWriteLock = n > 0
+      if (holdsWriteLock) releaseWrite.unit
+      else waitingWriters.update(_ - 1)
+    }
 
   /**
    * With writer priority: acquires a write lock, registered as a waiting writer
    * while it waits, so that new readers don't starve it. Must run in an
    * uninterruptible region: only the effects passed to `restore` are
-   * interruptible, and an interrupted writer deregisters.
+   * interruptible. An interrupted writer releases the lock if it got it, and
+   * deregisters otherwise.
    */
   private def acquireWriteWaiting(restore: ZIO.InterruptibilityRestorer)(implicit trace: Trace): UIO[Int] =
     acquireWriteOrRegister.commit.flatMap { n =>
       val acquired = n > 0
       if (acquired) ZIO.succeed(n)
-      else restore(acquireWriteRegistered.commit).onInterrupt(deregisterWriter.commit)
+      else restore(acquireWriteRegistered.commit).onInterrupt(releaseOrDeregisterWriter.commit)
     }
 
   /**
