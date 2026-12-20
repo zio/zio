@@ -27,7 +27,9 @@ object FailureMessageSpec extends ZIOBaseSpec {
         assertTrue(
           assertTrue(value == value).isSuccess,
           assert(value)(equalTo(value)).isSuccess,
-          assert(value)(not(equalTo(new Unprintable))).isSuccess
+          assert(value)(not(equalTo(new Unprintable))).isSuccess,
+          assertTrue(List(value).nonEmpty).isSuccess,
+          assertTrue(Option(value).isDefined).isSuccess
         )
       },
       test("a failing assertion on a value that cannot be printed lets || pass when the other side holds") {
@@ -45,6 +47,13 @@ object FailureMessageSpec extends ZIOBaseSpec {
           render(smart).contains("toString failed"),
           render(classic).contains("toString failed")
         )
+      },
+      test("a smart assertion computes its diff only when the failure is rendered") {
+        // The diff of two maps names each key with its toString, so diffing these maps throws.
+        val key     = new Unprintable
+        val negated = !assertTrue(Map(key -> 1) == Map(key -> 2))
+        val failing = assertTrue(Map(key -> 1) == Map(key -> 2))
+        assertTrue(negated.isSuccess, failing.isFailure, render(failing).contains("toString failed"))
       },
       test("a failure message shows the value as it is when the failure is rendered") {
         val counter = new Counter(1)
