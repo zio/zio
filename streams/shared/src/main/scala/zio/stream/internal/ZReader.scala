@@ -27,14 +27,7 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
   private var currentChunkLen: Int = 0
   private var done: Boolean        = false
 
-  // The array backing `current` and the index in it of the first element of `current`, when
-  // `current` is a `Chunk.CharArray`; `currentArray` is `null` otherwise.
-  private var currentArray: Array[Char] = null
-  private var currentOffset: Int        = 0
-
   @inline private def availableInCurrentChunk: Int = currentChunkLen - currentPos
-
-  @inline private def currentIsArrayChunk: Boolean = currentArray ne null
 
   @inline
   private def readOne(): Char = {
@@ -48,17 +41,6 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
       current = chunks.next()
       currentChunkLen = current.length
       currentPos = 0
-      // Only a chunk that is itself an array chunk is read with `arraycopy`: its elements are
-      // `array(offset + i)`, exactly what `apply` returns. Other chunks keep reading through
-      // `apply`, since `toArray` and `chunkIterator` do not honour the offset of nested array
-      // chunks.
-      current match {
-        case array: Chunk.CharArray =>
-          currentArray = array.array
-          currentOffset = array.offset
-        case _ =>
-          currentArray = null
-      }
     } else {
       done = true
     }
@@ -108,17 +90,13 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
       }
     }
 
-  private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit =
-    if (currentIsArrayChunk) {
-      java.lang.System.arraycopy(currentArray, currentOffset + currentPos, cbuf, off, len)
-      currentPos += len
-    } else {
-      var i: Int = 0
-      while (i < len) {
-        cbuf.update(off + i, readOne())
-        i += 1
-      }
+  private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit = {
+    var i: Int = 0
+    while (i < len) {
+      cbuf.update(off + i, readOne())
+      i += 1
     }
+  }
 
   override def close(): Unit = {
     chunks = Iterator.empty
