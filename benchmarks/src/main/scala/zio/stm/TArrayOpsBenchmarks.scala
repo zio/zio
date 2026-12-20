@@ -68,14 +68,6 @@ class TArrayOpsBenchmarks {
     unsafeRun(array.reduceOptionSTM((a, b) => STM.succeedNow(a + b)).commit)
 
   @Benchmark
-  def toChunk(): Chunk[Int] =
-    unsafeRun(array.toChunk.commit)
-
-  @Benchmark
-  def toList(): List[Int] =
-    unsafeRun(array.toList.commit)
-
-  @Benchmark
   def transform(): Unit =
     unsafeRun(array.transform(_ + 1).commit)
 
