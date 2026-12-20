@@ -1,9 +1,13 @@
 package zio.stm
 
 import zio._
+import zio.internal.FiberRuntime
+import zio.internal.stacktracer.Tracer
 import zio.test._
 import zio.test.Assertion._
 import zio.test.TestAspect._
+
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 object TReentrantLockSpec extends ZIOBaseSpec {
   def pollSchedule[E, A]: Schedule[Any, Option[Exit[E, A]], Option[Exit[E, A]]] =
@@ -118,6 +122,90 @@ object TReentrantLockSpec extends ZIOBaseSpec {
         _      <- rlatch.succeed(())
         count  <- writer.join
       } yield assert(option)(isNone) && assert(count)(equalTo(1))
-    } @@ timeout(10.seconds) @@ flaky
+    } @@ timeout(10.seconds) @@ flaky,
+    suite("interrupted right after the lock is acquired")(
+      test("withWriteLock releases the write lock") {
+        for {
+          lock         <- TReentrantLock.make.commit
+          result       <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(ZIO.unit)(commitTrace))
+          (exit, sent)  = result
+          writeLocks   <- lock.writeLocks.commit
+        } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
+      },
+      test("withReadLock releases the read lock") {
+        for {
+          lock         <- TReentrantLock.make.commit
+          result       <- interruptedAfterCommit(commitTrace)(lock.withReadLock(ZIO.unit)(commitTrace))
+          (exit, sent)  = result
+          readLocks    <- lock.readLocks.commit
+        } yield assertTrue(sent == 1, exit.isInterrupted, readLocks == 0)
+      },
+      test("a reentrant withWriteLock releases only the write lock it acquired") {
+        for {
+          lock         <- TReentrantLock.make.commit
+          inner         = lock.withWriteLock(ZIO.unit)(commitTrace)
+          result       <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(inner))
+          (exit, sent)  = result
+          writeLocks   <- lock.writeLocks.commit
+        } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
+      }
+    )
   )
+
+  /**
+   * The trace of the effects whose transaction `interruptedAfterCommit`
+   * interrupts, distinct from every trace generated for a call site.
+   */
+  val commitTrace: Trace = Tracer.instance("TReentrantLockSpec.commitTrace", "TReentrantLockSpec.scala", 1)
+
+  /**
+   * Runs `effect` on a new fiber that is sent an interrupt signal right after
+   * it runs the first transaction committed with `commitTrace`. Succeeds with
+   * the fiber's exit and the number of interrupt signals sent.
+   */
+  def interruptedAfterCommit[A](commitTrace: Trace)(effect: UIO[A]): UIO[(Exit[Nothing, A], Int)] = {
+    val supervisor = new InterruptAfterCommit(commitTrace)
+    for {
+      fiber <- effect.withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision)).fork.supervised(supervisor)
+      exit  <- fiber.await
+      sent  <- supervisor.value
+    } yield (exit, sent)
+  }
+
+  /**
+   * Sends an interrupt signal to a fiber in the step that follows the first
+   * `ZIO.Stateful` traced `commitTrace`, which is the step in which `commit`
+   * runs a transaction. A transaction that commits without suspending has
+   * then committed, and the region that runs it may still be interruptible:
+   * the run loop reads the signal from the fiber's inbox before it takes the
+   * next step.
+   */
+  final class InterruptAfterCommit(commitTrace: Trace) extends Supervisor[Int] {
+    private val committing  = new AtomicBoolean(false)
+    private val signalsSent = new AtomicInteger(0)
+
+    def value(implicit trace: Trace): UIO[Int] = ZIO.succeed(signalsSent.get)
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit =
+      if (committing.compareAndSet(true, false)) {
+        signalsSent.incrementAndGet()
+        fiber.asInstanceOf[FiberRuntime[E, A]].tellInterrupt(Cause.interrupt(FiberId.None))
+      } else {
+        val isCommit = effect match {
+          case stateful: ZIO.Stateful[_, _, _] => stateful.trace == commitTrace
+          case _                               => false
+        }
+        val isFirstCommit = isCommit && signalsSent.get == 0
+        if (isFirstCommit) committing.set(true)
+      }
+  }
 }
