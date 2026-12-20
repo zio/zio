@@ -47,40 +47,17 @@ object Live {
   implicit val tag: Tag[Live] = Tag(EnvironmentTag.tagFromTagMacro[Live])
 
   /**
-   * The default services of a fiber.
-   */
-  private type Services = ZEnvironment[Clock with Console with System with Random with ConfigProvider]
-
-  /**
    * The `Live` implementation that the test environment installs. It holds the
    * live `Clock`, `Console`, `System` and `Random` services in `zenv`.
    */
   final case class Test(zenv: ZEnvironment[Clock with Console with System with Random]) extends Live {
 
     /**
-     * The default services `provide` last ran with, and their union with
-     * `zenv`. A test usually calls `provide` with the same default services
-     * every time, so the union is not rebuilt for each call.
-     */
-    @transient @volatile private[this] var lastServices: (Services, Services) = null
-
-    private[this] val withLiveServices: Services => Services = { services =>
-      val last              = lastServices
-      val cachedForServices = (last ne null) && (last._1 eq services)
-      if (cachedForServices) last._2
-      else {
-        val union = services.unionAll(zenv)
-        lastServices = (services, union)
-        union
-      }
-    }
-
-    /**
      * Runs `zio` with the services in `zenv` replacing the default services of
      * the same types; the other default services are kept.
      */
     def provide[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-      DefaultServices.currentServices.locallyWith(withLiveServices)(zio)
+      DefaultServices.currentServices.locallyWith(_.unionAll(zenv))(zio)
   }
 
   /**

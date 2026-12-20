@@ -199,14 +199,14 @@ object TestConsole extends Serializable {
      */
     override def print(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
       ZIO.succeed(unsafe.print(line)(Unsafe.unsafe)) *>
-        debugState.getWith(if (_) live.provide(Console.print(line)) else Exit.unit)
+        live.provide(Console.print(line)).whenZIO(debugState.get).unit
 
     /**
      * Writes the specified string to the error buffer.
      */
     override def printError(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
       ZIO.succeed(unsafe.printError(line)(Unsafe.unsafe)) *>
-        debugState.getWith(if (_) live.provide(Console.printError(line)) else Exit.unit)
+        live.provide(Console.printError(line)).whenZIO(debugState.get).unit
 
     /**
      * Writes the specified string to the output buffer followed by a newline
@@ -215,7 +215,7 @@ object TestConsole extends Serializable {
     override def printLine(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
       annotations.annotate(TestAnnotation.output, Chunk(ConsoleIO.Output(line.toString))) *>
         ZIO.succeed(unsafe.printLine(line)(Unsafe.unsafe)) *>
-        debugState.getWith(if (_) live.provide(Console.printLine(line)) else Exit.unit)
+        live.provide(Console.printLine(line)).whenZIO(debugState.get).unit
 
     /**
      * Writes the specified string to the error buffer followed by a newline
@@ -223,7 +223,7 @@ object TestConsole extends Serializable {
      */
     override def printLineError(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
       ZIO.succeed(unsafe.printLineError(line)(Unsafe.unsafe)) *>
-        debugState.getWith(if (_) live.provide(Console.printLineError(line)) else Exit.unit)
+        live.provide(Console.printLineError(line)).whenZIO(debugState.get).unit
 
     /**
      * Saves the `TestConsole`'s current state (input, output and error output

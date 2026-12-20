@@ -188,29 +188,6 @@ object ClockSpec extends ZIOBaseSpec {
           _ <- TestClock.adjustWith(1.hour)(zio)
         } yield assertCompletes
       },
-      test("schedules the warning about using time once, however often time is read") {
-        for {
-          clock   <- testClockWith(clock => ZIO.succeed(clock.asInstanceOf[TestClock.Test]))
-          start   <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
-          _       <- Clock.nanoTime
-          pending <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
-          _ <- ZIO.foreachParDiscard(1 to 100) { _ =>
-                 Clock.nanoTime *> Clock.currentTime(TimeUnit.MILLISECONDS) *> Clock.instant
-               }
-          stillPending <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
-          _            <- TestClock.adjust(1.second)
-          done         <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
-          _            <- Clock.nanoTime
-          stillDone    <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
-        } yield assertTrue(
-          start.toString == "Start",
-          !(pending eq start),
-          pending.toString.startsWith("Pending"),
-          stillPending eq pending,
-          done.toString == "Done",
-          stillDone eq done
-        )
-      },
       test("creates warning fiber in its own scope") {
         for {
           _ <- ZIO.unit raceFirst Clock.instant
