@@ -126,27 +126,27 @@ object TReentrantLockSpec extends ZIOBaseSpec {
     suite("interrupted right after the lock is acquired")(
       test("withWriteLock releases the write lock") {
         for {
-          lock         <- TReentrantLock.make.commit
-          result       <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(ZIO.unit)(commitTrace))
-          (exit, sent)  = result
-          writeLocks   <- lock.writeLocks.commit
+          lock        <- TReentrantLock.make.commit
+          result      <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(ZIO.unit)(commitTrace))
+          (exit, sent) = result
+          writeLocks  <- lock.writeLocks.commit
         } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
       },
       test("withReadLock releases the read lock") {
         for {
-          lock         <- TReentrantLock.make.commit
-          result       <- interruptedAfterCommit(commitTrace)(lock.withReadLock(ZIO.unit)(commitTrace))
-          (exit, sent)  = result
-          readLocks    <- lock.readLocks.commit
+          lock        <- TReentrantLock.make.commit
+          result      <- interruptedAfterCommit(commitTrace)(lock.withReadLock(ZIO.unit)(commitTrace))
+          (exit, sent) = result
+          readLocks   <- lock.readLocks.commit
         } yield assertTrue(sent == 1, exit.isInterrupted, readLocks == 0)
       },
       test("a reentrant withWriteLock releases only the write lock it acquired") {
         for {
-          lock         <- TReentrantLock.make.commit
-          inner         = lock.withWriteLock(ZIO.unit)(commitTrace)
-          result       <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(inner))
-          (exit, sent)  = result
-          writeLocks   <- lock.writeLocks.commit
+          lock        <- TReentrantLock.make.commit
+          inner        = lock.withWriteLock(ZIO.unit)(commitTrace)
+          result      <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(inner))
+          (exit, sent) = result
+          writeLocks  <- lock.writeLocks.commit
         } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
       }
     )
@@ -175,10 +175,9 @@ object TReentrantLockSpec extends ZIOBaseSpec {
   /**
    * Sends an interrupt signal to a fiber in the step that follows the first
    * `ZIO.Stateful` traced `commitTrace`, which is the step in which `commit`
-   * runs a transaction. A transaction that commits without suspending has
-   * then committed, and the region that runs it may still be interruptible:
-   * the run loop reads the signal from the fiber's inbox before it takes the
-   * next step.
+   * runs a transaction. A transaction that commits without suspending has then
+   * committed, and the region that runs it may still be interruptible: the run
+   * loop reads the signal from the fiber's inbox before it takes the next step.
    */
   final class InterruptAfterCommit(commitTrace: Trace) extends Supervisor[Int] {
     private val committing  = new AtomicBoolean(false)
