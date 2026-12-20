@@ -170,25 +170,9 @@ sealed trait TestTrace[+A] { self =>
    * nested children included. A `None` argument clears it.
    */
   final def withCompleteCode(completeCode: Option[String]): TestTrace[A] = {
-    val nothingToClear = completeCode.isEmpty && !TestTrace.hasCompleteCode(self)
-    if (nothingToClear) self
-    else
-      self match {
-        case node: TestTrace.Node[_] =>
-          node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
-        case TestTrace.AndThen(left, right) =>
-          TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
-        case and: TestTrace.And =>
-          TestTrace
-            .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
-            .asInstanceOf[TestTrace[A]]
-        case or: TestTrace.Or =>
-          TestTrace
-            .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
-            .asInstanceOf[TestTrace[A]]
-        case not: TestTrace.Not =>
-          TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
-      }
+    val changesTrace = completeCode.isDefined || TestTrace.hasCompleteCode(self)
+    if (changesTrace) TestTrace.setCompleteCode(self, completeCode)
+    else self
   }
 
   /**
@@ -374,6 +358,27 @@ object TestTrace {
       case and: TestTrace.And             => hasCompleteCode(and.left) || hasCompleteCode(and.right)
       case or: TestTrace.Or               => hasCompleteCode(or.left) || hasCompleteCode(or.right)
       case not: TestTrace.Not             => hasCompleteCode(not.trace)
+    }
+
+  /**
+   * Sets `completeCode` on every node of `trace`, nested children included.
+   */
+  private def setCompleteCode[A](trace: TestTrace[A], completeCode: Option[String]): TestTrace[A] =
+    trace match {
+      case node: TestTrace.Node[_] =>
+        node.copy(completeCode = completeCode, children = node.children.map(setCompleteCode(_, completeCode)))
+      case TestTrace.AndThen(left, right) =>
+        TestTrace.AndThen(setCompleteCode(left, completeCode), setCompleteCode(right, completeCode))
+      case and: TestTrace.And =>
+        TestTrace
+          .And(setCompleteCode(and.left, completeCode), setCompleteCode(and.right, completeCode))
+          .asInstanceOf[TestTrace[A]]
+      case or: TestTrace.Or =>
+        TestTrace
+          .Or(setCompleteCode(or.left, completeCode), setCompleteCode(or.right, completeCode))
+          .asInstanceOf[TestTrace[A]]
+      case not: TestTrace.Not =>
+        TestTrace.Not(setCompleteCode(not.trace, completeCode)).asInstanceOf[TestTrace[A]]
     }
 
   /**
