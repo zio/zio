@@ -498,7 +498,7 @@ object ConfigProvider {
        * Splitting `a , b,c,` at a quoted `,` gives `Chunk(a,b,c)`.
        */
       def splitPathString(text: String, escapedDelim: String): Chunk[String] =
-        Chunk.fromArray(text.split("\\s*" + escapedDelim + "\\s*"))
+        Chunk.fromArray(delimiterPattern(escapedDelim).split(text))
 
       /**
        * Parses `text` with `primitive`. When `split` is `true`, it first splits
@@ -513,24 +513,15 @@ object ConfigProvider {
         escapedDelim: String,
         split: Boolean
       ): IO[Config.Error, Chunk[A]] =
-        if (!split)
-          ZIO
-            .fromEither(primitive.parse(text))
-            .map(Chunk(_))
-            .mapError(_.prefixed(path))
-        else {
-
-          ZIO
-            .foreach(splitPathString(text, escapedDelim))(s => ZIO.fromEither(primitive.parse(s.trim)))
-            .mapError(_.prefixed(path))
-        }
+        if (split) parsePrimitiveWithPattern(text, path, primitive, delimiterPattern(escapedDelim), split = true)
+        else parseWhole(text, path, primitive)
 
       /**
        * Returns the pattern with which `splitPathString` splits a text at the
        * regular expression `escapedDelim`, so that a provider can compile it
        * once.
        */
-      private[zio] def delimiterPattern(escapedDelim: String): Pattern =
+      private[ConfigProvider] def delimiterPattern(escapedDelim: String): Pattern =
         Pattern.compile("\\s*" + escapedDelim + "\\s*")
 
       /**
@@ -538,22 +529,31 @@ object ConfigProvider {
        * with `pattern`, the result of `delimiterPattern(escapedDelim)`, rather
        * than compiling the pattern on each call.
        */
-      private[zio] def parsePrimitiveWithPattern[A](
+      private[ConfigProvider] def parsePrimitiveWithPattern[A](
         text: String,
         path: Chunk[String],
         primitive: Config.Primitive[A],
         pattern: Pattern,
         split: Boolean
       ): IO[Config.Error, Chunk[A]] =
-        if (!split)
-          ZIO
-            .fromEither(primitive.parse(text))
-            .map(Chunk(_))
-            .mapError(_.prefixed(path))
-        else
+        if (split)
           ZIO
             .foreach(Chunk.fromArray(pattern.split(text)))(s => ZIO.fromEither(primitive.parse(s.trim)))
             .mapError(_.prefixed(path))
+        else parseWhole(text, path, primitive)
+
+      /**
+       * Parses the whole of `text` with `primitive`, without splitting it.
+       */
+      private def parseWhole[A](
+        text: String,
+        path: Chunk[String],
+        primitive: Config.Primitive[A]
+      ): IO[Config.Error, Chunk[A]] =
+        ZIO
+          .fromEither(primitive.parse(text))
+          .map(Chunk(_))
+          .mapError(_.prefixed(path))
 
       /**
        * The same as the six-argument `parsePrimitive` with `split` set to
