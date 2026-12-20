@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 5, timeUnit = TimeUnit.SECONDS, time = 3)
 @Measurement(iterations = 5, timeUnit = TimeUnit.SECONDS, time = 3)
+@Fork(value = 3)
 class ChainBenchmarks {
 
   val largeChain: Chain[Int] =
