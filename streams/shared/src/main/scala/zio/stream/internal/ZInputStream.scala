@@ -28,7 +28,7 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
   private var done: Boolean        = false
 
   // The array backing `current` and the index in it of the first element of `current`, when
-  // `current` is a `Chunk.ByteArray`; `currentArray` is `null` otherwise.
+  // `current` is a `Chunk.ByteArray` or a slice of one; `currentArray` is `null` otherwise.
   private var currentArray: Array[Byte] = null
   private var currentOffset: Int        = 0
 
@@ -48,19 +48,24 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
       current = chunks.next()
       currentChunkLen = current.length
       currentPos = 0
-      // Only a chunk that is itself an array chunk is read with `arraycopy`: its elements are
-      // `array(offset + i)`, exactly what `apply` returns. Other chunks keep reading through
-      // `apply`, since `toArray` and `chunkIterator` do not honour the offset of nested array
-      // chunks.
-      current match {
-        case array: Chunk.ByteArray =>
-          currentArray = array.array
-          currentOffset = array.offset
-        case _ =>
-          currentArray = null
-      }
+      setArrayWindow(current, 0)
     } else {
       done = true
+    }
+
+  // Element `i` of a `Chunk.ByteArray` is `array(offset + i)`, and element `i` of a slice is element `from + i` of
+  // the chunk it slices: `readFromCurrentChunk` copies such a chunk with one `arraycopy`. Other chunks are read
+  // element by element through `apply`.
+  @tailrec
+  private def setArrayWindow(chunk: Chunk[Byte], from: Int): Unit =
+    chunk match {
+      case array: Chunk.ByteArray =>
+        currentArray = array.array
+        currentOffset = array.offset + from
+      case Chunk.Slice(sliced, offset, _) =>
+        setArrayWindow(sliced, from + offset)
+      case _ =>
+        currentArray = null
     }
 
   override def read(): Int = {

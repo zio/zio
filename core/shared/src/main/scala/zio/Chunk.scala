@@ -2122,7 +2122,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else ChunkIterator.empty
   }
 
-  private final case class Slice[A](private val chunk: Chunk[A], offset: Int, l: Int) extends Chunk[A] {
+  /**
+   * The elements `offset until offset + l` of `chunk`. `ZStream#toInputStream`
+   * and `toReader` match on it to copy a slice of an array chunk straight from
+   * the array.
+   */
+  private[zio] final case class Slice[A](private[zio] val chunk: Chunk[A], offset: Int, l: Int) extends Chunk[A] {
 
     def chunkIterator: ChunkIterator[A] =
       chunk.chunkIterator.sliceIterator(offset, l)

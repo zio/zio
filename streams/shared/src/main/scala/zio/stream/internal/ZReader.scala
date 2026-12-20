@@ -28,7 +28,7 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
   private var done: Boolean        = false
 
   // The array backing `current` and the index in it of the first element of `current`, when
-  // `current` is a `Chunk.CharArray`; `currentArray` is `null` otherwise.
+  // `current` is a `Chunk.CharArray` or a slice of one; `currentArray` is `null` otherwise.
   private var currentArray: Array[Char] = null
   private var currentOffset: Int        = 0
 
@@ -48,19 +48,24 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
       current = chunks.next()
       currentChunkLen = current.length
       currentPos = 0
-      // Only a chunk that is itself an array chunk is read with `arraycopy`: its elements are
-      // `array(offset + i)`, exactly what `apply` returns. Other chunks keep reading through
-      // `apply`, since `toArray` and `chunkIterator` do not honour the offset of nested array
-      // chunks.
-      current match {
-        case array: Chunk.CharArray =>
-          currentArray = array.array
-          currentOffset = array.offset
-        case _ =>
-          currentArray = null
-      }
+      setArrayWindow(current, 0)
     } else {
       done = true
+    }
+
+  // Element `i` of a `Chunk.CharArray` is `array(offset + i)`, and element `i` of a slice is element `from + i` of
+  // the chunk it slices: `readFromCurrentChunk` copies such a chunk with one `arraycopy`. Other chunks are read
+  // element by element through `apply`.
+  @tailrec
+  private def setArrayWindow(chunk: Chunk[Char], from: Int): Unit =
+    chunk match {
+      case array: Chunk.CharArray =>
+        currentArray = array.array
+        currentOffset = array.offset + from
+      case Chunk.Slice(sliced, offset, _) =>
+        setArrayWindow(sliced, from + offset)
+      case _ =>
+        currentArray = null
     }
 
   override def read(): Int = {

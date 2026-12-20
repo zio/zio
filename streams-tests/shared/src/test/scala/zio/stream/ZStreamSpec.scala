@@ -4738,7 +4738,11 @@ object ZStreamSpec extends ZIOBaseSpec {
               Chunk.fromIterable(array.toVector.take(9)),
               Chunk.ByteArray(array, 13, 9),
               Chunk.ByteArray(array, 30, 6).updated(1, 0.toByte),
-              (Chunk.ByteArray(array, 20, 5): Chunk[Byte]) ++ Chunk.ByteArray(array2, 4, 3)
+              (Chunk.ByteArray(array, 20, 5): Chunk[Byte]) ++ Chunk.ByteArray(array2, 4, 3),
+              Chunk.fromArray(array).take(50),
+              Chunk.ByteArray(array, 13, 20).drop(2),
+              Chunk.ByteArray(array, 13, 20).slice(1, 15).slice(2, 9),
+              Chunk.ByteArray(array, 30, 6).updated(1, 0.toByte).drop(1)
             )
             val content = chunks.flatMap(c => (0 until c.length).map(c(_)))
             ZIO
@@ -4995,7 +4999,11 @@ object ZStreamSpec extends ZIOBaseSpec {
               Chunk.fromIterable(array.toVector.take(9)),
               Chunk.CharArray(array, 13, 9),
               Chunk.CharArray(array, 30, 6).updated(1, '#'),
-              (Chunk.CharArray(array, 20, 5): Chunk[Char]) ++ Chunk.CharArray(array2, 4, 3)
+              (Chunk.CharArray(array, 20, 5): Chunk[Char]) ++ Chunk.CharArray(array2, 4, 3),
+              Chunk.fromArray(array).take(50),
+              Chunk.CharArray(array, 13, 20).drop(2),
+              Chunk.CharArray(array, 13, 20).slice(1, 15).slice(2, 9),
+              Chunk.CharArray(array, 30, 6).updated(1, '#').drop(1)
             )
             val content = chunks.flatMap(c => (0 until c.length).map(c(_)))
             ZIO
