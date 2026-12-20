@@ -552,7 +552,7 @@ object TestRandom extends Serializable {
      * Advances the seed by one step of the linear congruential generator of
      * `java.util.Random`; the next random bits are read from the new seed.
      */
-    private val advanceSeed: Data => Data = { data =>
+    private[this] val advanceSeed: Data => Data = { data =>
       val multiplier  = 0x5deece66dL
       val multiplier1 = (multiplier >>> 24).toInt
       val multiplier2 = multiplier.toInt & ((1 << 24) - 1)
@@ -643,6 +643,16 @@ object TestRandom extends Serializable {
         )(implicit bf: zio.BuildFrom[Collection[A], A, Collection[A]], unsafe: Unsafe): Collection[A] =
           Random.shuffleWith(randomIntBounded, collection)
 
+        /**
+         * The values fed to this `TestRandom` and not drawn yet. Each scalar
+         * `nextX` reads it first, and draws from the seed when its buffer is
+         * empty, the case of almost every test. Only when its buffer holds
+         * values does it call `getOrElse`, which copies the buffer, and whose
+         * by-name `random` allocates a function on every call. `getOrElse`
+         * checks the buffer again inside `modify`, since another fiber may have
+         * taken the last value in the meantime, and only then draws from the
+         * seed.
+         */
         private def bufferedValues(implicit unsafe: Unsafe): Buffer = bufferState.unsafe.get
 
         private def getOrElse[A](buffer: Buffer => (Option[A], Buffer))(random: => A)(implicit unsafe: Unsafe): A =
