@@ -2293,7 +2293,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    */
   def splitOnChunk[In](delimiter: => Chunk[In])(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
     ZPipeline.suspend {
-      // Evaluated at most once per run, when the first chunk arrives, instead of on every access.
+      // `delimiter` is by-name, so reading it in the loop would evaluate it on every access. This reads it once per
+      // run, when the first chunk arrives, even an empty one; a stream that ends without a chunk never reads it.
       lazy val delimiter0 = delimiter
 
       def next(
