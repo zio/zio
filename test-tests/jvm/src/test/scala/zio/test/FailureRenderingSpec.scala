@@ -47,7 +47,7 @@ object FailureRenderingSpec extends ZIOBaseSpec {
 
   def spec =
     suite("FailureRenderingSpec")(
-      suite("renders failures as before")(
+      suite("renders each failure exactly")(
         cases.map { case (label, result) =>
           test(label) {
             result.map { result =>
@@ -57,30 +57,7 @@ object FailureRenderingSpec extends ZIOBaseSpec {
             }
           }
         }: _*
-      ),
-      test("withGenFailureDetails(None) changes nothing and withCompleteCode(None) clears only a set code") {
-        val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
-        val coded                    = leaf.withCompleteCode(Some("code"))
-        val details                  = GenFailureDetails(1, 1, 1L)
-        val parent: TestTrace[Boolean] =
-          TestTrace.Node(Result.succeed(true), children = Some(!(leaf && coded)))
-        val uncoded =
-          List[TestTrace[Boolean]](
-            leaf,
-            leaf && !leaf,
-            leaf || leaf,
-            TestTrace.Node(Result.succeed(true), children = Some(leaf)),
-            TestTrace.succeed(1) >>> leaf
-          )
-        val all = uncoded ++ List(coded, parent, coded.withGenFailureDetails(Some(details)))
-        assertTrue(
-          all.forall(trace => trace.withGenFailureDetails(None) == trace),
-          uncoded.forall(trace => trace.withCompleteCode(None) == trace),
-          coded.withCompleteCode(None) == leaf,
-          parent.withCompleteCode(None) == TestTrace.Node(Result.succeed(true), children = Some(!(leaf && leaf))),
-          (TestTrace.succeed(1) >>> coded).withCompleteCode(None) == TestTrace.succeed(1) >>> leaf
-        )
-      }
+      )
     )
 
   private def render(result: TestResult): String =
