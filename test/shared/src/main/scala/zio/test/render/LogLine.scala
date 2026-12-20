@@ -149,10 +149,9 @@ object LogLine {
 
     /**
      * Merges each run of adjacent fragments that have equal styles (compared
-     * with `==`) into one fragment, keeping the text and the offset. Fragments
-     * in the wrapping styles `Bold`, `Underlined` and `Ansi` are never merged:
-     * they are rendered from the fragment their style holds, so a merged
-     * fragment would lose the text of all but the first of them.
+     * with `==`) into one fragment, keeping the text and the offset. The
+     * wrapping styles `Bold`, `Underlined` and `Ansi` hold a fragment, so two
+     * bold fragments with different text are not merged.
      */
     def optimized: Line = copy(fragments = optimize(fragments))
     private def optimize(fragments: Vector[Fragment]) =
@@ -160,19 +159,12 @@ object LogLine {
         .foldRight(List.empty[Fragment]) { case (curr, rest) =>
           rest match {
             case next :: fs =>
-              if (curr.style == next.style && !wraps(curr.style))
-                curr.copy(text = curr.text + next.text) :: fs
+              if (curr.style == next.style) curr.copy(text = curr.text + next.text) :: fs
               else curr :: next :: fs
             case Nil => curr :: Nil
           }
         }
         .toVector
-
-    private def wraps(style: Style): Boolean =
-      style match {
-        case _: Style.Bold | _: Style.Underlined | _: Style.Ansi => true
-        case _                                                   => false
-      }
   }
 
   /** Constructors for [[LogLine.Line]]. */

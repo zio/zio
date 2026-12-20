@@ -16,7 +16,7 @@
 
 package zio.test.junit
 
-import org.junit.platform.engine.{EngineExecutionListener, TestDescriptor, TestExecutionResult, UniqueId}
+import org.junit.platform.engine.{EngineExecutionListener, TestDescriptor, TestExecutionResult}
 import zio.test.render.ConsoleRenderer
 import zio.test.render.ExecutionResult.ResultType.Test
 import zio.test.render.ExecutionResult.Status.Failed
@@ -24,7 +24,7 @@ import zio.test.render.LogLine.Message
 import zio.test._
 import zio._
 
-import scala.jdk.CollectionConverters._
+import scala.jdk.OptionConverters._
 
 /**
  * Runs the spec of one ZIO Test spec class and reports its tests to a JUnit
@@ -48,10 +48,6 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
    * ignored in the summary, and suites that aren't in it are left out.
    */
   def run(notifier: EngineExecutionListener): IO[Any, Summary] = {
-    val descriptorsByUniqueId = indexByUniqueId(descriptor)
-
-    def findByUniqueId(uniqueId: UniqueId): Option[TestDescriptor] = descriptorsByUniqueId.get(uniqueId)
-
     def instrumentedSpec[R, E](zspec: Spec[R, E]) = {
       def loop(
         spec: Spec[R, E],
@@ -67,7 +63,9 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
           case Spec.MultipleCase(specs) =>
             val uniqueId =
               description.getUniqueId.append(ZIOSuiteTestDescriptor.segmentType, path.lastOption.getOrElse(""))
-            findByUniqueId(uniqueId)
+            descriptor
+              .findByUniqueId(uniqueId)
+              .toScala
               .map(suiteDescription => Spec.MultipleCase(specs.map(spec => Spec(loop(spec, suiteDescription, path)))))
               .getOrElse(
                 // filtered out
@@ -75,7 +73,9 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
               )
           case Spec.TestCase(test, annotations) =>
             val uniqueId = description.getUniqueId.append(ZIOTestDescriptor.segmentType, path.lastOption.getOrElse(""))
-            findByUniqueId(uniqueId)
+            descriptor
+              .findByUniqueId(uniqueId)
+              .toScala
               .map(_ => Spec.TestCase(test, annotations))
               .getOrElse(
                 // filtered out
@@ -87,14 +87,12 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
     }
 
     def testDescriptorFromReversedLabel(labelsReversed: List[String]): Option[TestDescriptor] = {
-      val uniqueId = labelsReversed match {
-        case Nil => descriptor.getUniqueId
-        case testLabel :: suiteLabelsReversed =>
-          suiteLabelsReversed.reverse
-            .foldLeft(descriptor.getUniqueId)(_.append(ZIOSuiteTestDescriptor.segmentType, _))
-            .append(ZIOTestDescriptor.segmentType, testLabel)
+      val uniqueId = labelsReversed.reverse.zipWithIndex.foldLeft(descriptor.getUniqueId) {
+        case (uid, (label, labelIdx)) if labelIdx == labelsReversed.length - 1 =>
+          uid.append(ZIOTestDescriptor.segmentType, label)
+        case (uid, (label, _)) => uid.append(ZIOSuiteTestDescriptor.segmentType, label)
       }
-      findByUniqueId(uniqueId)
+      descriptor.findByUniqueId(uniqueId).toScala
     }
 
     def notifyTestFailure(testDescriptor: TestDescriptor, failure: TestFailure[_]): Unit = failure match {
@@ -159,23 +157,6 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
 
   private def renderToString(message: Message) =
     message.lines
-      .map(_.fragments.iterator.map(_.text).mkString)
+      .map(_.fragments.map(_.text).fold("")(_ + _))
       .mkString("\n")
-
-  /**
-   * Indexes `root` and its descendants by unique id. Where two descriptors have
-   * the same unique id, the index keeps the one that comes first in a
-   * depth-first, parent-first walk, the one that `root.findByUniqueId` finds; a
-   * lookup in the index then gives the same result as that search, without
-   * walking the tree.
-   */
-  private def indexByUniqueId(root: TestDescriptor): Map[UniqueId, TestDescriptor] = {
-    val index = scala.collection.mutable.HashMap.empty[UniqueId, TestDescriptor]
-    def loop(descriptor: TestDescriptor): Unit = {
-      if (!index.contains(descriptor.getUniqueId)) index.update(descriptor.getUniqueId, descriptor)
-      descriptor.getChildren.asScala.foreach(loop)
-    }
-    loop(root)
-    index.toMap
-  }
 }
