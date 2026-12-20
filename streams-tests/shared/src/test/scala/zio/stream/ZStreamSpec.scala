@@ -4767,6 +4767,27 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
               .map(_.reduce(_ && _))
           },
+          test("throws IndexOutOfBoundsException for a range outside the buffer, before reading") {
+            val chunks = List(Chunk.fromArray(Array[Byte](1, 2, 3)), Chunk.fromIterable(Vector[Byte](1, 2, 3)))
+            ZIO
+              .foreach(chunks) { chunk =>
+                ZIO.scoped {
+                  ZStream.fromChunk(chunk).toInputStream.map { is =>
+                    val buf    = new Array[Byte](4)
+                    val ranges = List((0, -1), (-1, 2), (3, 2), (0, 5))
+                    val thrown = ranges.map { case (off, len) =>
+                      try { is.read(buf, off, len); false }
+                      catch { case _: IndexOutOfBoundsException => true }
+                    }
+                    val empty = is.read(buf, 4, 0)
+                    val n     = is.read(buf, 0, 4)
+                    assert(thrown)(forall(isTrue)) && assert(empty)(equalTo(0)) && assert(n)(equalTo(3)) &&
+                    assert(buf.take(3).toList)(equalTo(List[Byte](1, 2, 3)))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
           test("`available` returns the size of chunk's leftover") {
             ZIO.scoped {
               ZStream
@@ -5023,6 +5044,27 @@ object ZStreamSpec extends ZIOBaseSpec {
                       } else n = -1
                     }
                     assert(result.result())(equalTo(content))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
+          test("throws IndexOutOfBoundsException for a range outside the buffer, before reading") {
+            val chunks = List(Chunk.fromArray(Array('a', 'b', 'c')), Chunk.fromIterable(Vector('a', 'b', 'c')))
+            ZIO
+              .foreach(chunks) { chunk =>
+                ZIO.scoped {
+                  ZStream.fromChunk(chunk).toReader.map { reader =>
+                    val buf    = new Array[Char](4)
+                    val ranges = List((0, -1), (-1, 2), (3, 2), (0, 5))
+                    val thrown = ranges.map { case (off, len) =>
+                      try { reader.read(buf, off, len); false }
+                      catch { case _: IndexOutOfBoundsException => true }
+                    }
+                    val empty = reader.read(buf, 4, 0)
+                    val n     = reader.read(buf, 0, 4)
+                    assert(thrown)(forall(isTrue)) && assert(empty)(equalTo(0)) && assert(n)(equalTo(3)) &&
+                    assert(buf.take(3).toList)(equalTo(List('a', 'b', 'c')))
                   }
                 }
               }

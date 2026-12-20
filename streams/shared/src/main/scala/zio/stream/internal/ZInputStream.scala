@@ -85,8 +85,11 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
     go()
   }
 
-  override def read(bytes: Array[Byte], off: Int, len: Int): Int =
-    if (done) {
+  override def read(bytes: Array[Byte], off: Int, len: Int): Int = {
+    val isOutsideBuffer = off < 0 || len < 0 || len > bytes.length - off
+    if (isOutsideBuffer) {
+      throw new IndexOutOfBoundsException(s"off $off, len $len, buffer length ${bytes.length}")
+    } else if (done) {
       -1
     } else {
       // cater to InputStream specification
@@ -97,6 +100,7 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
         0
       }
     }
+  }
 
   @tailrec
   private def doRead(bytes: Array[Byte], off: Int, len: Int, written: Int): Int =
