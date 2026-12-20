@@ -6,6 +6,8 @@ import zio.test.TestAspect.{exceptJS, nonFlaky, silent}
 import zio.test.TestConsole._
 import zio.{Console, ZIO}
 
+import java.util.concurrent.atomic.AtomicInteger
+
 object ConsoleSpec extends ZIOBaseSpec {
 
   def spec =
@@ -84,6 +86,21 @@ object ConsoleSpec extends ZIOBaseSpec {
           output <- TestConsole.output
           _      <- printLine("Input")
         } yield assert(output)(isEmpty)
-      } @@ exceptJS(nonFlaky)
+      } @@ exceptJS(nonFlaky),
+      test("evaluates a printed value once, and once more to echo it in debug mode") {
+        val evaluations = new AtomicInteger(0)
+        def value: String = {
+          evaluations.incrementAndGet()
+          ""
+        }
+        for {
+          _      <- TestConsole.silent(print(value) *> printError(value))
+          silent <- ZIO.succeed(evaluations.getAndSet(0))
+          _      <- TestConsole.debug(print(value) *> printError(value))
+          debug  <- ZIO.succeed(evaluations.get)
+          output <- TestConsole.output
+          errors <- TestConsole.outputErr
+        } yield assertTrue(silent == 2, debug == 4, output == Vector("", ""), errors == Vector("", ""))
+      }
     ) @@ silent
 }
