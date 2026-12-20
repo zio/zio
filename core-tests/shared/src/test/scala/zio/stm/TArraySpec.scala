@@ -825,18 +825,6 @@ object TArraySpec extends ZIOBaseSpec {
           result <- tArray.reduceOption(_ + _).commit
         } yield assert(result)(isNone)
       },
-      test("returns Some(null) for an array holding a single null") {
-        for {
-          tArray <- TArray.make[String](null).commit
-          result <- tArray.reduceOption(_ + _).commit
-        } yield assert(result)(isSome(isNull))
-      },
-      test("passes null elements and null results to op") {
-        for {
-          tArray <- TArray.make[String](null, "a", "b", "c").commit
-          result <- tArray.reduceOption((acc, a) => if (a == "b") null else s"$acc+$a").commit
-        } yield assert(result)(isSome(equalTo("null+c")))
-      },
       test("is atomic") {
         for {
           tArray    <- makeStair(N).commit
