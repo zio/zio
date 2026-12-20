@@ -6,8 +6,8 @@ import zio.test.Assertion.equalTo
 import java.util.concurrent.TimeUnit
 
 /**
- * Measures passing assertions, which build their trace and, before #11744, the
- * failure messages they never show.
+ * Measures assertions that pass: their trace is built, and their failure
+ * message is never shown.
  */
 @State(JScope.Benchmark)
 @BenchmarkMode(Array(Mode.Throughput))
