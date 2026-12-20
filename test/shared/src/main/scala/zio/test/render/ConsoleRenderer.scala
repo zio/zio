@@ -68,8 +68,8 @@ trait ConsoleRenderer extends TestRenderer {
             )
         }
 
-      case test @ Test(_, results, annotations, _, _, _, _) =>
-        val labels       = test.labels
+      case testEvent: Test[_] =>
+        import testEvent.{annotations, labels, test => results}
         val initialDepth = labels.length - 1
         val (streamingOutput, summaryOutput) =
           testCaseOutput(labels, results, includeCause, annotations)

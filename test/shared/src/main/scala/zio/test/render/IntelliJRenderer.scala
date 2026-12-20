@@ -50,8 +50,8 @@ trait IntelliJRenderer extends TestRenderer {
 
       case _: TestStarted => Nil
 
-      case test @ Test(_, results, annotations, _, duration, _, _) =>
-        val labels       = test.labels
+      case testEvent: Test[_] =>
+        import testEvent.{annotations, duration, labels, test => results}
         val initialDepth = labels.length - 1
         val (streamingOutput, summaryOutput) =
           testCaseOutput(labels, results, includeCause, annotations)
