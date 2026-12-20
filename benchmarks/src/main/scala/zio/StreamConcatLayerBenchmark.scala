@@ -39,4 +39,8 @@ class StreamConcatLayerBenchmark {
   @Benchmark
   def splitOnChunk(): Long =
     unsafeRun(ZStream.range(0, elements, chunkSize).splitOnChunk(Chunk(7)).runCount)
+
+  @Benchmark
+  def timeout(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).timeout(1.hour).runCount)
 }
