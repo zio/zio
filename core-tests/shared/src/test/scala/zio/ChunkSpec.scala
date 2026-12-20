@@ -772,6 +772,14 @@ object ChunkSpec extends ZIOBaseSpec {
         assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
       }
     ),
+    suite("dedupe")(
+      test("keeps the first element of each run") {
+        assertTrue(Chunk(1, 1, 2, 2, 1).dedupe == Chunk(1, 2, 1))
+      },
+      test("keeps the first of the null elements at the start") {
+        assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
+      }
+    ),
     test("toArray works correctly with concatenated bit chunks") {
       check(Gen.chunkOf(Gen.byte), Gen.chunkOf(Gen.byte)) { (left, right) =>
         val actual   = Chunk.fromArray((left.asBitsByte ++ right.asBitsByte).toArray)
