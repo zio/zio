@@ -30,8 +30,9 @@ object BenchmarkUtil extends Runtime[Any] { self =>
 
   /**
    * Forks every effect and returns a fiber that joins them all, like
-   * `ZIO.forkAll`. Join it with `joinWithNever` so that a failing child fails
-   * the benchmark instead of being silently discarded.
+   * `ZIO.forkAll`. Join the result with `joinWithNever`: when a child fails,
+   * the join fails with its error, so the benchmark fails instead of discarding
+   * it. When a child is canceled, the join never completes.
    */
   def catsForkAll[A](as: Iterable[CIO[A]]): CIO[CFiber[CIO, Throwable, List[A]]] =
     Traverse[List].traverse(as.toList)(_.start).flatMap { fibers =>
