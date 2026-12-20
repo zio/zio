@@ -24,7 +24,7 @@ object ErrorMessage {
 
   /**
    * A message that shows `value` formatted with `PrettyPrint`. The value is
-   * formatted only when the message is rendered.
+   * formatted only when the assertion fails.
    */
   def pretty(value: Any): ErrorMessage = suspend(Value(PrettyPrint(value)))
 
@@ -66,17 +66,46 @@ object ErrorMessage {
   val had: ErrorMessage = choice("had", "did not have")
 
   /**
-   * A message that is built from `message` only when it is rendered, so that an
-   * assertion that passes, whose message is never shown, does not pay for it.
-   * `message` is evaluated the first time the message is rendered, and again on
-   * a later rendering only if it threw.
+   * A message that is built from `message` only when the assertion fails (see
+   * `TestResult#failures`), so that an assertion that passes, whose message is
+   * never shown, does not pay for it. `message` is evaluated at most once. When
+   * it throws, the throwable is kept and rethrown each time the message is
+   * rendered, so that the report shows it.
    */
   private[test] def suspend(message: => ErrorMessage): ErrorMessage = new Suspended(() => message)
+
+  /**
+   * Builds the suspended parts of `message`, including those nested in a part
+   * that is built. A part that throws keeps its throwable for rendering.
+   */
+  private[test] def build(message: ErrorMessage): Unit =
+    message match {
+      case suspended: Suspended =>
+        suspended.built match {
+          case Right(built) => build(built)
+          case Left(_)      => ()
+        }
+      case Combine(lhs, rhs, _) =>
+        build(lhs)
+        build(rhs)
+      case CombineMessage(lhs, rhs) =>
+        build(lhs)
+        build(rhs)
+      case Choice(_, _) | Custom(_) | ThrowableZIO(_) | Value(_) =>
+        ()
+    }
 
   // A case class, like the other cases, so that Scala 3 still derives `Mirror.Sum` for `ErrorMessage`. Two suspended
   // messages are equal only if they share the same `thunk`: nothing in zio-test compares messages.
   private final case class Suspended(thunk: () => ErrorMessage) extends ErrorMessage {
-    lazy val forced: ErrorMessage = thunk()
+
+    // Catches what `TestRenderer.renderAssertionResult` reports as a defect.
+    lazy val built: Either[Throwable, ErrorMessage] =
+      try Right(thunk())
+      catch {
+        case e: VirtualMachineError => throw e
+        case e: Throwable           => Left(e)
+      }
   }
 
   private final case class Choice(success: String, failure: String)                        extends ErrorMessage
@@ -113,7 +142,10 @@ sealed trait ErrorMessage { self =>
   private[test] def render(isSuccess: Boolean): Message =
     self match {
       case suspended: ErrorMessage.Suspended =>
-        suspended.forced.render(isSuccess)
+        suspended.built match {
+          case Right(built)    => built.render(isSuccess)
+          case Left(throwable) => throw throwable
+        }
 
       case ErrorMessage.Custom(custom) =>
         Message(custom.split("\n").toIndexedSeq.map(Fragment(_).toLine))

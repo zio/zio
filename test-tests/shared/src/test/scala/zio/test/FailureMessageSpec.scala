@@ -4,7 +4,7 @@ import zio.test.Assertion._
 import zio.test.render.ConsoleRenderer
 
 /**
- * Failure messages are built only when a failure is rendered.
+ * Failure messages are built only for assertions that fail, when they fail.
  */
 object FailureMessageSpec extends ZIOBaseSpec {
 
@@ -18,6 +18,18 @@ object FailureMessageSpec extends ZIOBaseSpec {
 
   final class Counter(var count: Int) {
     override def toString: String = s"Counter($count)"
+  }
+
+  /**
+   * A value that counts the calls to its `toString`.
+   */
+  final class Printed {
+    var printed: Int = 0
+
+    override def toString: String = {
+      printed += 1
+      "Printed"
+    }
   }
 
   def spec =
@@ -48,19 +60,33 @@ object FailureMessageSpec extends ZIOBaseSpec {
           render(classic).contains("toString failed")
         )
       },
-      test("a smart assertion computes its diff only when the failure is rendered") {
+      test("a smart assertion computes its diff only when it fails") {
         // The diff of two maps names each key with its toString, so diffing these maps throws.
         val key     = new Unprintable
         val negated = !assertTrue(Map(key -> 1) == Map(key -> 2))
         val failing = assertTrue(Map(key -> 1) == Map(key -> 2))
         assertTrue(negated.isSuccess, failing.isFailure, render(failing).contains("toString failed"))
       },
-      test("a failure message shows the value as it is when the failure is rendered") {
+      test("a failure message shows the value as it was when the assertion failed") {
         val counter = new Counter(1)
         val result  = assert(counter)(equalTo(new Counter(1)))
         val failed  = result.isFailure
         counter.count = 2
-        assertTrue(failed, render(result).contains("Counter(2) was not equal to Counter(1)"))
+        assertTrue(failed, render(result).contains("Counter(1) was not equal to Counter(1)"))
+      },
+      test("a negated passing assertion builds its message when it fails") {
+        val counter = new Counter(1)
+        val result  = !assert(counter)(equalTo(counter))
+        val failed  = result.isFailure
+        counter.count = 2
+        assertTrue(failed, render(result).contains("Counter(1) was equal to Counter(1)"))
+      },
+      test("a failing assertion builds its message when it fails, and a passing one builds none") {
+        val value      = new Printed
+        val passed     = assert(value)(equalTo(value)).isSuccess
+        val whenPassed = value.printed
+        val failed     = assert(value)(equalTo(new Printed)).isFailure
+        assertTrue(passed, whenPassed == 0, failed, value.printed == 1)
       }
     )
 

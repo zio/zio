@@ -457,4 +457,26 @@ object TestTrace {
   def die(throwable: Throwable): TestTrace[Nothing] =
     Node(Result.die(throwable), message = ErrorMessage.throwable(throwable))
 
+  /**
+   * Builds the messages that the report of a failed `trace` can show: those of
+   * the nodes `FailureCase.fromTrace` renders, and of their children. The steps
+   * before the last one of a `>>>` chain show their values, not their messages.
+   */
+  private[test] def buildMessages(trace: TestTrace[_]): Unit =
+    trace match {
+      case node: Node[_] =>
+        ErrorMessage.build(node.message)
+        node.children.foreach(buildMessages)
+      case AndThen(_, right) =>
+        buildMessages(right)
+      case And(left, right) =>
+        buildMessages(left)
+        buildMessages(right)
+      case Or(left, right) =>
+        buildMessages(left)
+        buildMessages(right)
+      case Not(trace) =>
+        buildMessages(trace)
+    }
+
 }
