@@ -393,8 +393,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       val chunkSize0 = chunkSize
 
       // Each read fills a new buffer: the chunk it emits wraps it without copying.
-      // Only an `IOException` is caught: anything else thrown here makes the
-      // stream die, as with `attemptBlockingIO`.
+      // Only an `IOException` is caught, and fails the stream: anything else
+      // thrown here makes the stream die.
       def read(): IO[Option[IOException], Chunk[Char]] =
         try {
           val bufArray    = Array.ofDim[Char](chunkSize0)

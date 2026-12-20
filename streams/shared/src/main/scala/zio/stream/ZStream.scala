@@ -5173,8 +5173,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromIterator[A](iterator: => Iterator[A], maxChunkSize: => Int = DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, A] = {
-    // Each `try` catches what `ZIO.attempt` would: a non-fatal exception thrown
-    // by the iterator fails the stream.
+    // Each `try` fails the stream with a non-fatal exception thrown while making
+    // or reading the iterator; `nonFatal` lets a `VirtualMachineError` through.
     def writeOneByOne(it: Iterator[A]): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
       try {
         if (it.hasNext) ZChannel.write(Chunk.single(it.next())) *> writeOneByOne(it)
