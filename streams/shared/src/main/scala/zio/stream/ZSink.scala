@@ -1652,11 +1652,22 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   /**
    * Creates a sink containing the last value, or `None` on empty input.
    */
-  def last[In](implicit trace: Trace): ZSink[Any, Nothing, In, Nothing, Option[In]] =
-    foldLeftChunks[In, In](NoValue.asInstanceOf[In])((s, in) => if (in.isEmpty) s else in.last).map { last =>
-      val isEmptyStream = last.asInstanceOf[AnyRef] eq NoValue
-      if (isEmptyStream) None else Some(last)
-    }
+  def last[In](implicit trace: Trace): ZSink[Any, Nothing, In, Nothing, Option[In]] = {
+    // `last` is `NoValue` until the first element, because an element can be
+    // `null`. The reader turns it into an `Option` itself, so `NoValue` never
+    // leaves this loop as a done value.
+    def reader(last: In): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Nothing, Option[In]] =
+      ZChannel.readWithCause(
+        (in: Chunk[In]) => reader(if (in.isEmpty) last else in.last),
+        (err: Cause[ZNothing]) => ZChannel.refailCause(err),
+        (_: Any) => {
+          val isEmptyStream = last.asInstanceOf[AnyRef] eq NoValue
+          if (isEmptyStream) ZChannel.succeedNow(None) else ZChannel.succeedNow(Some(last))
+        }
+      )
+
+    new ZSink(reader(NoValue.asInstanceOf[In]))
+  }
 
   /**
    * Creates a sink that does not consume any input but provides the given chunk

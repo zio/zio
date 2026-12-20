@@ -373,6 +373,13 @@ object ZSinkSpec extends ZIOBaseSpec {
           test("returns None when every chunk is empty") {
             val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk.empty[Int], Chunk.empty[Int]))
             assertZIO(stream.run(ZSink.last))(isNone)
+          },
+          test("starts from no element on each run") {
+            val sink = ZSink.last[Int]
+            for {
+              first  <- ZStream(1, 2).run(sink)
+              second <- ZStream.empty.run(sink)
+            } yield assertTrue(first.contains(2), second.isEmpty)
           }
         ),
         suite("unwrapScoped")(
