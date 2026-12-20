@@ -124,8 +124,11 @@ final class TRef[A] private (
    * Works like `modify` when `f` is defined at the value of the `TRef`. When it
    * is not, leaves the value unchanged and returns `default`.
    */
-  def modifySome[B](default: B)(f: PartialFunction[A, (B, A)]): USTM[B] =
-    modify(a => f.applyOrElse(a, (unmatched: A) => (default, unmatched)))
+  def modifySome[B](default: B)(f: PartialFunction[A, (B, A)]): USTM[B] = {
+    // Allocated once per `modifySome` call: `modify` applies its function on every run of the transaction.
+    val orDefault = (unmatched: A) => (default, unmatched)
+    modify(f.applyOrElse(_, orDefault))
+  }
 
   /**
    * Sets the value of the `TRef` to `a`.
