@@ -37,7 +37,6 @@ private[zio] trait BuildFromCompat {
    * a Scala 2.12 `CanBuildFrom`.
    */
   implicit class BuildFromOps[From, A, C](private val self: BuildFrom[From, A, C]) {
-
     /**
      * Builds a collection of type `C` from the elements of `iterable`, with
      * `from` as the source collection.
@@ -47,7 +46,6 @@ private[zio] trait BuildFromCompat {
       builder ++= iterable
       builder.result()
     }
-
     /**
      * Returns a new builder for a collection of type `C`, with `from` as the
      * source collection.
