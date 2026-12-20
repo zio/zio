@@ -275,7 +275,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
    * by this schedule.
    */
   final def addDelay(f: Out => Duration)(implicit trace: Trace): Schedule.WithState[self.State, Env, In, Out] =
-    Schedule.modifyDelayWith(self)((out, duration) => duration + f(out))
+    modifyDelay((out, duration) => duration + f(out))
 
   /**
    * Returns a new schedule with the given effectfully computed delay added to
@@ -517,7 +517,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
    * waits 1.5 seconds each time.
    */
   final def delayed(f: Duration => Duration)(implicit trace: Trace): Schedule.WithState[self.State, Env, In, Out] =
-    Schedule.modifyDelayWith(self)((_, delay) => f(delay))
+    modifyDelay((_, delay) => f(delay))
 
   /**
    * Returns a new schedule that outputs, at each step, the delay before the
@@ -796,7 +796,21 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
    * function.
    */
   final def modifyDelay(f: (Out, Duration) => Duration): Schedule.WithState[self.State, Env, In, Out] =
-    modifyDelayZIO((out, duration) => Exit.succeed(f(out, duration)))
+    new Schedule.Internal[Env, In, Out] {
+      override type State = self.State
+      override final val initial: State = self.initial
+      override final def step(now: OffsetDateTime, in: In, state: State)(implicit
+        trace: Trace
+      ): ZIO[Env, Nothing, (State, Out, Decision)] =
+        Schedule.mapStep(self.step(now, in, state)) { result =>
+          result._3 match {
+            case Continue(interval) =>
+              val delay = Interval(now, interval.start).size
+              (result._1, result._2, Continue(Schedule.delayInterval(now, interval, f(result._2, delay))))
+            case _ => result
+          }
+        }
+    }
 
   /**
    * Returns a new schedule that modifies the delay using the specified
@@ -1237,29 +1251,6 @@ object Schedule {
   private def suspendIfExit[Env, A](step: ZIO[Env, Nothing, A])(implicit trace: Trace): ZIO[Env, Nothing, A] =
     if (step.isInstanceOf[Exit[_, _]]) ZIO.suspendSucceed(step)
     else step
-
-  /**
-   * `schedule.modifyDelay(f)`, with `f` run in the same way as `mapStep` runs
-   * its function.
-   */
-  private def modifyDelayWith[Env, In, Out](schedule: Schedule[Env, In, Out])(
-    f: (Out, Duration) => Duration
-  ): Schedule.WithState[schedule.State, Env, In, Out] =
-    new Schedule.Internal[Env, In, Out] {
-      override type State = schedule.State
-      override final val initial: State = schedule.initial
-      override final def step(now: OffsetDateTime, in: In, state: State)(implicit
-        trace: Trace
-      ): ZIO[Env, Nothing, (State, Out, Decision)] =
-        mapStep(schedule.step(now, in, state)) { result =>
-          result._3 match {
-            case Decision.Continue(interval) =>
-              val delay = Interval(now, interval.start).size
-              (result._1, result._2, Decision.Continue(delayInterval(now, interval, f(result._2, delay))))
-            case _ => result
-          }
-        }
-    }
 
   /**
    * Moves the span of `interval` so that it starts `duration` after `now`,

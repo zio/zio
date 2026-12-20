@@ -755,6 +755,7 @@ object ScheduleSpec extends ZIOBaseSpec {
           base.whileOutput(_ => throw error),
           base.addDelay(_ => throw error),
           base.delayed(_ => throw error),
+          base.modifyDelay((_, _) => throw error),
           Schedule.spaced(1.second).delayed(_ => throw error),
           base.collectWhile(_ => throw error),
           base.collectUntil(_ => throw error)
@@ -792,6 +793,7 @@ object ScheduleSpec extends ZIOBaseSpec {
           leaf.check { (_, _) => calls += 1; true },
           leaf.addDelay { _ => calls += 1; Duration.Zero },
           leaf.delayed { d => calls += 1; d },
+          leaf.modifyDelay { (_, d) => calls += 1; d },
           leaf.collectWhile { _ => calls += 1; true }
         )
         val throwing = List[Schedule[Any, Any, Any]](
@@ -799,6 +801,7 @@ object ScheduleSpec extends ZIOBaseSpec {
           leaf.check((_, _) => throw error),
           leaf.addDelay(_ => throw error),
           leaf.delayed(_ => throw error),
+          leaf.modifyDelay((_, _) => throw error),
           leaf.collectWhile(_ => throw error)
         )
         val steps   = schedules.map(schedule => schedule.step(now, (), schedule.initial))
@@ -810,8 +813,8 @@ object ScheduleSpec extends ZIOBaseSpec {
           died <- ZIO.foreach(runs)(_.exit)
         } yield assertTrue(
           counted == 0,
-          calls == 10,
-          ran.map(_._2) == List(0L, 0L, 0L, 0L, Chunk(0L)),
+          calls == 12,
+          ran.map(_._2) == List(0L, 0L, 0L, 0L, 0L, Chunk(0L)),
           died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
         )
       },
