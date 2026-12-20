@@ -34,7 +34,7 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
 
   @inline private def availableInCurrentChunk: Int = currentChunkLen - currentPos
 
-  @inline private def currentIsArrayChunk: Boolean = currentArray ne null
+  @inline private def currentIsArrayBacked: Boolean = currentArray ne null
 
   @inline
   private def readOne(): Byte = {
@@ -119,7 +119,7 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
     }
 
   private def readFromCurrentChunk(bytes: Array[Byte], off: Int, len: Int): Unit =
-    if (currentIsArrayChunk) {
+    if (currentIsArrayBacked) {
       java.lang.System.arraycopy(currentArray, currentOffset + currentPos, bytes, off, len)
       currentPos += len
     } else {
