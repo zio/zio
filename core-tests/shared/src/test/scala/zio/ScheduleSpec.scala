@@ -855,6 +855,31 @@ object ScheduleSpec extends ZIOBaseSpec {
           calls == 2 * schedules.length,
           died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
         )
+      },
+      test("stay stack safe when chained 3,000 times") {
+        def chain(f: Schedule[Any, Any, Long] => Schedule[Any, Any, Long]): Schedule[Any, Any, Long] =
+          (1 to 3000).foldLeft[Schedule[Any, Any, Long]](Schedule.recurs(3))((schedule, _) => f(schedule))
+        val chains = List(
+          chain(_.map(identity)),
+          chain(_.whileOutput(_ => true)),
+          chain(_.untilInput(_ => false)),
+          chain(_.addDelay(_ => Duration.Zero)),
+          chain(_.delayed(identity)),
+          chain(_.modifyDelay((_, delay) => delay)),
+          chain(_.collectWhile(_ => true).map(_.last)),
+          chain(_.collectUntil(_ => false).map(_.last)),
+          chain(schedule => (schedule && Schedule.forever).map(_._1)),
+          chain(_.andThen(Schedule.recurs(0))),
+          chain(_.checkZIO((_, _) => ZIO.succeed(true))),
+          chain(_.delays.map(_.toMillis)),
+          chain(_.ensuring(ZIO.unit)),
+          chain(_.foldZIO(0L)((_, out) => ZIO.succeed(out))),
+          chain(_.modifyDelayZIO((_, delay) => ZIO.succeed(delay)))
+        )
+        for {
+          runs <-
+            ZIO.foreach(chains)(schedule => Ref.make(0).flatMap(ref => ref.update(_ + 1).repeat(schedule) *> ref.get))
+        } yield assertTrue(runs.forall(_ == 4))
       }
     )
   )
