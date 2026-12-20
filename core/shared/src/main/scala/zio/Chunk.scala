@@ -1830,7 +1830,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
           j -= 1
         }
       }
-      if (a ne NoValue) a.asInstanceOf[A] else chunk(i)
+      val isUpdated = a ne NoValue
+      if (isUpdated) a.asInstanceOf[A] else chunk(i)
     }
 
     override protected def update[A1 >: A](i: Int, a: A1): Chunk[A1] =
