@@ -17,7 +17,6 @@
 package zio
 
 import zio.Cause.Both
-import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.PrintWriter
@@ -216,13 +215,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * `Stackless`) are tested before their children.
    */
   final def find[Z](f: PartialFunction[Cause[E], Z]): Option[Z] = {
-    // `applyOrElse` with `NoValue`, unlike `f.lift`, allocates nothing for the nodes at which `f` is
-    // not defined. `f` can return any value, `null` included, but not `NoValue`.
     @tailrec
     def loop(cause: Cause[E], stack: List[Cause[E]]): Option[Z] = {
-      val out       = f.applyOrElse(cause, Cause.noValueFn.asInstanceOf[Cause[E] => Z])
-      val isDefined = out.asInstanceOf[AnyRef] ne NoValue
-      if (isDefined) Some(out)
+      val out = f.lift(cause)
+      if (out.isDefined) out
       else {
         cause match {
           case Then(left, right)   => loop(left, right :: stack)
@@ -952,12 +948,6 @@ object Cause extends Serializable {
   def stackless[E](cause: Cause[E]): Cause[E] = Stackless(cause, true)
 
   private[zio] val none: Cause[Option[Nothing]] = fail(None)
-
-  /**
-   * The default of `applyOrElse` in `Cause#find`, which marks a node at which
-   * its partial function is not defined.
-   */
-  private val noValueFn: Any => Any = _ => NoValue
 
   /**
    * A fold over the nodes of a [[Cause]], with a context value of type
