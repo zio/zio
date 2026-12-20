@@ -130,7 +130,7 @@ object TReentrantLockSpec extends ZIOBaseSpec {
           result      <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(ZIO.unit)(commitTrace))
           (exit, sent) = result
           writeLocks  <- lock.writeLocks.commit
-        } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
+        } yield assertTrue(sent == 1, isInterruptedOnly(exit), writeLocks == 0)
       },
       test("withReadLock releases the read lock") {
         for {
@@ -138,19 +138,30 @@ object TReentrantLockSpec extends ZIOBaseSpec {
           result      <- interruptedAfterCommit(commitTrace)(lock.withReadLock(ZIO.unit)(commitTrace))
           (exit, sent) = result
           readLocks   <- lock.readLocks.commit
-        } yield assertTrue(sent == 1, exit.isInterrupted, readLocks == 0)
+        } yield assertTrue(sent == 1, isInterruptedOnly(exit), readLocks == 0)
       },
       test("a reentrant withWriteLock releases only the write lock it acquired") {
         for {
-          lock        <- TReentrantLock.make.commit
-          inner        = lock.withWriteLock(ZIO.unit)(commitTrace)
-          result      <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(inner))
-          (exit, sent) = result
-          writeLocks  <- lock.writeLocks.commit
-        } yield assertTrue(sent == 1, exit.isInterrupted, writeLocks == 0)
+          lock                 <- TReentrantLock.make.commit
+          heldOnInnerInterrupt <- Ref.make(0)
+          inner = lock
+                    .withWriteLock(ZIO.unit)(commitTrace)
+                    .onInterrupt(lock.fiberWriteLocks.commit.flatMap(heldOnInnerInterrupt.set))
+          result         <- interruptedAfterCommit(commitTrace)(lock.withWriteLock(inner))
+          (exit, sent)    = result
+          heldAfterInner <- heldOnInnerInterrupt.get
+          writeLocks     <- lock.writeLocks.commit
+        } yield assertTrue(sent == 1, isInterruptedOnly(exit), heldAfterInner == 1, writeLocks == 0)
       }
-    )
+    ) @@ nonFlaky
   )
+
+  /**
+   * Determines if the fiber ended with an interruption only, without a defect
+   * such as releasing a lock the fiber does not hold.
+   */
+  def isInterruptedOnly(exit: Exit[Nothing, Any]): Boolean =
+    exit.causeOption.exists(_.isInterruptedOnly)
 
   /**
    * The trace of the effects whose transaction `interruptedAfterCommit`
