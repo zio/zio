@@ -348,8 +348,9 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
       ): ZIO[Env, Nothing, (State, Out, Decision)] =
         Schedule.mapStep(self.step(now, in, state)) { result =>
           result._3 match {
-            case Continue(_) if !test(in, result._2) => (result._1, result._2, Done)
-            case _                                   => result
+            case Continue(_) =>
+              if (test(in, result._2)) result else (result._1, result._2, Done)
+            case _ => result
           }
         }
     }
