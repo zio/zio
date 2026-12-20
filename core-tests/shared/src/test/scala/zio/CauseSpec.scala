@@ -358,7 +358,7 @@ object CauseSpec extends ZIOBaseSpec {
         }
       }
     ),
-    suite("leaf fast paths")(
+    suite("searches and folds match plain recursive references")(
       test("failureOrCause and failureTraceOrCause match the first Fail") {
         assertTrue(
           tableCauses.forall { c =>
