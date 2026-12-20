@@ -68,4 +68,9 @@ class ZioTestEventBenchmark {
     // Lookups that miss, as most of TestAnnotationRenderer.default's do.
     annotations.get(TestAnnotation.ignored) + annotations.get(TestAnnotation.retried) +
       annotations.get(TestAnnotation.output).size + annotations.get(TestAnnotation.timing).hashCode
+
+  @Benchmark
+  def annotationHits(): Int =
+    // Lookups that find their key, as for the annotations a test sets.
+    annotations.get(TestAnnotation.repeated) + annotations.get(TestAnnotation.tagged).size
 }
