@@ -68,9 +68,9 @@ private[zio] final class OneElementConcurrentQueue[A] private (addMetrics: Boole
 
   override def dequeuedCount(): Long = if (hasMetrics) deqAdder.sum() else 0L
   override def enqueuedCount(): Long =
-    if (!hasMetrics) 0L
-    else if (isEmpty()) dequeuedCount()
-    else dequeuedCount() + 1
+    if (hasMetrics) {
+      if (isEmpty()) dequeuedCount() else dequeuedCount() + 1
+    } else 0L
 
   override def isEmpty(): Boolean = ref.get() eq null
   override def isFull(): Boolean  = !isEmpty()
