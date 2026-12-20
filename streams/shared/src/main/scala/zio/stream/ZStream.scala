@@ -1311,11 +1311,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def drainFork[R1 <: R, E1 >: E](
     other: => ZStream[R1, E1, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
-    ZStream.fromZIO(Promise.make[E1, Nothing]).flatMap { bgDied =>
+    ZStream.unwrap(Promise.make[E1, Nothing].map { bgDied =>
       ZStream
         .scopedWith(scope => other.channel.drain.runIn(scope).catchAllCause(bgDied.failCause(_)).forkIn(scope)) *>
         self.interruptWhen(bgDied)
-    }
+    })
 
   /**
    * Returns a stream without the first `n` elements of this stream. With `n` of

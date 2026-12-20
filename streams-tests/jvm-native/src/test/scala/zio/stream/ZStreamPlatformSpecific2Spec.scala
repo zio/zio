@@ -36,6 +36,37 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           assertZIO(ZStream.fromPath(Paths.get("nonexistent"), 24).runDrain.exit)(
             fails(isSubtype[NoSuchFileException](anything))
           )
+        },
+        test("fromFile, fromFileName and fromFileURI read an existing file on every run") {
+          val data = (0 to 100).mkString
+
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromFile"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            val streams = List(
+              ZStream.fromFile(path.toFile, 24),
+              ZStream.fromFileName(path.toString, 24),
+              ZStream.fromFileURI(path.toUri, 24)
+            )
+            ZIO.attempt(Files.write(path, data.getBytes(StandardCharsets.UTF_8))) *>
+              ZIO
+                .foreach(streams) { stream =>
+                  val text = stream.via(ZPipeline.utf8Decode).mkString
+                  text <*> text
+                }
+                .map(results => assert(results)(forall(equalTo((data, data)))))
+          }
+        },
+        test("fromFileName fails on a nonexistent file") {
+          assertZIO(ZStream.fromFileName("nonexistent", 24).runDrain.exit)(
+            fails(isSubtype[NoSuchFileException](anything))
+          )
+        },
+        test("fromFile fails the stream when its argument throws") {
+          val error = new IOException("boom")
+          assertZIO(ZStream.fromFile(throw error).runDrain.exit)(fails(equalTo(error)))
         }
       ),
       suite("from")(

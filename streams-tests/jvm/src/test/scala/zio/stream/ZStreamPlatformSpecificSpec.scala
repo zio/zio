@@ -259,6 +259,14 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
         val latch = new CountDownLatch(1)
         val write = (out: OutputStream) => { latch.await(); out.write(42); }
         ZStream.fromOutputStreamWriter(write).runDrain.fork.flatMap(_.interrupt).map(assert(_)(isInterrupted))
+      },
+      test("writes again on each run") {
+        val data   = Array.tabulate[Byte](100)(_.toByte)
+        val stream = ZStream.fromOutputStreamWriter(_.write(data))
+        for {
+          first  <- stream.runCollect
+          second <- stream.runCollect
+        } yield assert(first)(equalTo(Chunk.fromArray(data))) && assert(second)(equalTo(Chunk.fromArray(data)))
       }
     ),
     suite("fromSocketServer")(

@@ -1193,7 +1193,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("fails the foreground stream if the background fails with a defect") {
             val ex = new RuntimeException("Boom")
             assertZIO(ZStream.never.drainFork(ZStream.die(ex)).runDrain.exit)(dies(equalTo(ex)))
-          } @@ zioTag(errors)
+          } @@ zioTag(errors),
+          test("starts the background stream again on each run") {
+            for {
+              queue <- Queue.unbounded[Int]
+              runs  <- Ref.make(0)
+              stream = ZStream
+                         .fromZIO(queue.take)
+                         .drainFork(ZStream.fromZIO(runs.updateAndGet(_ + 1).flatMap(queue.offer)))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert(first)(equalTo(Chunk(1))) && assert(second)(equalTo(Chunk(2)))
+          }
         ),
         suite("drop")(
           test("drop")(check(streamOfInts, Gen.int) { (s, n) =>

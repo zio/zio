@@ -281,9 +281,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFile(file: => File, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream
-      .fromZIO(ZIO.attempt(file.toPath))
-      .flatMap(path => self.fromPath(path, chunkSize))
+    ZStream.unwrap(ZIO.attempt(file.toPath).map(path => self.fromPath(path, chunkSize)))
 
   /**
    * Creates a stream of bytes from the file with the specified name, in chunks
@@ -294,9 +292,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileName(name: => String, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream
-      .fromZIO(ZIO.attempt(Paths.get(name)))
-      .flatMap(path => self.fromPath(path, chunkSize))
+    ZStream.unwrap(ZIO.attempt(Paths.get(name)).map(path => self.fromPath(path, chunkSize)))
 
   /**
    * Creates a stream of bytes from the file at the specified URI, in chunks of
@@ -307,9 +303,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileURI(uri: => URI, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream
-      .fromZIO(ZIO.attempt(Paths.get(uri)))
-      .flatMap(path => self.fromPath(path, chunkSize))
+    ZStream.unwrap(ZIO.attempt(Paths.get(uri)).map(path => self.fromPath(path, chunkSize)))
 
   /**
    * Creates a stream of bytes from the file at the specified path, read in
@@ -446,12 +440,11 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
         }) ++ fromZIO(done.fail(None))
       )
 
-    for {
-      out    <- fromZIO(ZIO.attempt(new PipedOutputStream()))
-      in     <- scoped(ZIO.fromAutoCloseable(ZIO.attempt(new PipedInputStream(out))))
-      done   <- fromZIO(Promise.make[None.type, Nothing])
-      result <- from(in, out, done)
-    } yield result
+    unwrap(ZIO.attempt(new PipedOutputStream()).map { out =>
+      scoped(ZIO.fromAutoCloseable(ZIO.attempt(new PipedInputStream(out)))).flatMap { in =>
+        unwrap(Promise.make[None.type, Nothing].map(done => from(in, out, done)))
+      }
+    })
   }
 
   /**
