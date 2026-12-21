@@ -161,7 +161,7 @@ val streamFailsFirst: ZIO[Any, String, Chunk[Int]] =
 
 Running `sinkFails` fails with `"sink failed"`, and running `streamFailsFirst` fails with `"stream failed"`. The second sink, `ZSink.collectAll`, needs to read input, so it sees the stream's failure before it can finish.
 
-A sink that handles the stream's failure itself, for example with `ZSink#foldCauseSink`, decides the result instead, as with `ZStream#run`. The rest then fails with the stream's error.
+A sink that handles the stream's failure itself, for example with `ZSink#foldCauseSink`, decides the result instead, as with `ZStream#run`. If the sink succeeds, the rest fails with the stream's error.
 
 ## Into a Queue or Hub
 
