@@ -5138,7 +5138,22 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromIterable[O](as: => Iterable[O], chunkSize: => Int)(implicit trace: Trace): ZStream[Any, Nothing, O] =
     ZStream.suspend {
       as match {
-        case chunk: Chunk[O]       => ZStream.fromChunk(chunk)
+        case chunk: Chunk[O] => ZStream.fromChunk(chunk)
+        case seq: scala.collection.IndexedSeq[O] =>
+          val chunkSize0     = chunkSize
+          val fitsInOneChunk = seq.length <= chunkSize0
+          // A chunk size of 1 is left to `fromIteratorSucceed`, which emits
+          // single-element chunks.
+          if (fitsInOneChunk && chunkSize0 > 1) {
+            // Sized to the collection, the builder's array is exactly full,
+            // and `result()` wraps it without a copy.
+            val builder = ChunkBuilder.make[O](seq.length)
+            builder ++= seq
+            val chunk = builder.result()
+            ZStream.fromChunk(chunk)
+          } else {
+            ZStream.fromIteratorSucceed(seq.iterator, chunkSize0)
+          }
         case iterable: Iterable[O] => ZStream.fromIteratorSucceed(iterable.iterator, chunkSize)
       }
     }
