@@ -976,6 +976,8 @@ object ConfigProvider {
                           case (Left(e1), Left(e2)) => ZIO.fail(e1 && e2)
                           case (Left(e1), Right(_)) => ZIO.fail(e1)
                           case (Right(_), Left(e2)) => ZIO.fail(e2)
+                          // Same length: `extend` below would add no padding, so no element could fail,
+                          // and zipping directly gives the same result.
                           case (Right(l), Right(r)) if l.length == r.length =>
                             ZIO.succeed(l.zipWith(r)(zippable.zip(_, _)))
                           case (Right(l), Right(r)) =>
