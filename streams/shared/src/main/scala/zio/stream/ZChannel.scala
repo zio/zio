@@ -881,7 +881,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                     if (failure0 eq Cause.empty) ZChannel.succeedNow(d.done)
                     else ZChannel.refailCause(failure0)
                   outgoing.shutdown.as(out)
-                case _ => // UnorderedResult.Failure: the cause, if any, is in `failure`
+                case _: UnorderedResult.Failure.type => // the cause, if any, is in `failure`
                   val failure0 = failure.unsafe.get(Unsafe)
                   outgoing.shutdown.as(ZChannel.refailCause(failure0))
               }
