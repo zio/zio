@@ -118,7 +118,7 @@ Defects and interruptions are not typed errors. `ZChannel.readWith` does not cal
 
 ## Piping Channels With `ZChannel#pipeToOrFail`
 
-The channels inside `ZSink` and `ZPipeline` have the input error type `ZNothing`, so they never receive a typed error from their upstream. `ZChannel#pipeTo` cannot connect an upstream that can fail to such a channel, because the upstream's error type must be the downstream's input error type, and the code does not compile. `ZChannel#pipeToOrFail` connects them, and the upstream's failure bypasses the downstream's error handling and becomes the failure of the piped channel:
+The channels inside `ZSink` and `ZPipeline` have the input error type `ZNothing`, so they never receive a typed error from their upstream. `ZChannel#pipeTo` cannot connect an upstream that can fail to such a channel, because the upstream's error type must be the downstream's input error type, and the code does not compile. `ZChannel#pipeToOrFail` connects them. The downstream sees an upstream failure as a defect, and when it passes that defect on, the piped channel fails with the upstream's original error:
 
 ```scala
 sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone] {
@@ -199,7 +199,7 @@ The result of the piped channel depends on what the downstream does with that ca
 - If the downstream combines the cause with failures of its own, the piped channel fails with the combined cause, in which the upstream's original cause replaces the defect.
 - If the downstream fails with a cause of its own, or recovers and succeeds, the piped channel ends the way the downstream ends.
 
-Sinks behave the same way. A sink that inspects its error cause, for example with `ZSink#mapErrorCause`, sees an upstream failure as a defect.
+Sinks behave the same way. A sink that passes an upstream failure on and inspects its error cause on the way, for example with `ZSink#mapErrorCause`, sees that failure as a defect.
 
 ### Finalizers When the Upstream Fails
 
@@ -236,12 +236,12 @@ object MainApp extends ZIOAppDefault {
 
 Both operators connect the same two channels; they differ only in who handles an upstream failure. ZIO Streams uses both, and its own methods show when each one fits:
 
-| The downstream                                                       | Operator                          | Used by                                                                                                                                    |
-| -------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| handles the upstream's typed errors                                  | `ZChannel#pipeTo`, `ZChannel#>>>` | `ZStream#pipeThroughChannel`                                                                                                               |
-| has the input error type `ZNothing`, like a sink or pipeline channel | `ZChannel#pipeToOrFail`           | `ZStream#run`, `ZStream#runScoped`, `ZStream#pipeThrough`, `ZStream#pipeThroughChannelOrFail`, `ZPipeline#>>>`, `ZSink#contramapChunksZIO` |
+| The downstream                                                                                                        | Operator                          | Used by                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| handles or observes the upstream's typed errors                                                                       | `ZChannel#pipeTo`, `ZChannel#>>>` | `ZStream#pipeThroughChannel`, `ZStream#tapErrorCause`                                                                                      |
+| never receives typed errors (input error type `ZNothing`), like a sink or pipeline channel, and the upstream can fail | `ZChannel#pipeToOrFail`           | `ZStream#run`, `ZStream#runScoped`, `ZStream#pipeThrough`, `ZStream#pipeThroughChannelOrFail`, `ZPipeline#>>>`, `ZSink#contramapChunksZIO` |
 
-Use `ZChannel#pipeTo` when the downstream is written to react to the upstream's errors, for example to recover from them or to translate them. Use `ZChannel#pipeToOrFail` when the downstream should only process elements, and an upstream failure should end the piped channel with the upstream's own error.
+Use `ZChannel#pipeTo` when the downstream is written to react to the upstream's errors, for example to recover from them or to translate them. Use `ZChannel#pipeToOrFail` when the downstream should only process elements, and an upstream failure should end the piped channel with the upstream's own error. When the upstream cannot fail (its error type is `Nothing`), `ZChannel#pipeTo` also connects it to a downstream with the input error type `ZNothing`, as `times10` does above and as `ZSink#contramapChunks` does.
 
 `ZStream#pipeThroughChannel` and `ZStream#pipeThroughChannelOrFail` show the difference at the stream level. The `recovering` channel converts its inputs to strings and, when its upstream fails, writes a last element and ends:
 
