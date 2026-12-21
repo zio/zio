@@ -23,6 +23,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
 The upstream's three output types become the downstream's three input types: its error type `OutErr` becomes the downstream's `InErr`, its element type `OutElem` becomes `InElem`, and its done type `OutDone` becomes `InDone`. The piped channel keeps the input side of the upstream and the output side of the downstream, so it writes what the downstream writes and ends the way the downstream ends.
 
+Think of a pipe between two rooms: whatever comes out of room A, good or bad, goes into room B. Elements, the done value and errors all reach the downstream, and the downstream decides what to do with each of them.
+
 Piping moves three kinds of values from the upstream to the downstream: elements, the done value, and errors. The next sections look at each of them.
 
 ### Elements and Done Values
@@ -129,6 +131,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 ```
 
 The downstream's input error type is `Nothing`, and every channel fits there, whatever its own input error type. The error type `OutErr1` of the piped channel is a supertype of the upstream's error type, because the piped channel can fail with an error of either channel. Elements, done values and early stops work the same way as with `ZChannel#pipeTo`.
+
+Think of a pipe with an emergency bypass: goods go through room B, but a fire alarm from room A skips room B and goes straight to the building's exit. Room B still hears the alarm on the way out: the downstream receives the failure as a defect, its finalizers run, and a downstream that reads with `ZChannel.readWithCause` can still stop the alarm, as the next sections show.
 
 This is the operator that ZIO Streams uses to run a stream into a sink: `ZStream#run` pipes the stream's channel into the sink's channel with `ZChannel#pipeToOrFail`. A stream that fails makes the run fail with the stream's own error, and the sink's finalizers still run.
 
