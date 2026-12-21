@@ -3447,6 +3447,34 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
             }
           },
+          test("propagates interruption to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fromZIO(ZIO.interrupt)).peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(isInterrupted))
+              }
+            }
+          },
+          test("propagates composite causes to the remainder of the stream unchanged") {
+            val boom   = new RuntimeException("boom")
+            val stream = ZStream(1) ++ ZStream.fromChannel(ZChannel.refailCause(Cause.fail("a") ++ Cause.die(boom)))
+            ZIO.scoped {
+              stream.peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map { exit =>
+                  val cause = exit.causeOption.get
+                  assertTrue(cause.failures == List("a"), cause.defects == List(boom))
+                }
+              }
+            }
+          },
+          test("a sink that handles the failure of the stream decides the result") {
+            val sink = ZSink.collectAll[Int].foldCauseSink(_ => ZSink.succeed(Chunk(-1)), ZSink.succeed(_))
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fail("fail")).peel(sink).flatMap { case (chunk, rest) =>
+                rest.runCollect.exit
+                  .map(exit => assert(chunk)(equalTo(Chunk(-1))) && assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
           test("orDie on the remainder of the stream dies with the error") {
             val boom = new RuntimeException("boom")
             ZStream

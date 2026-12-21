@@ -1164,10 +1164,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     }
 
   /**
-   * Returns a new channel that accepts input failures and fails with them,
-   * without providing them to this channel for observation. This is useful for
-   * running a channel that cannot handle input failures, such as the channel of
-   * a [[ZSink]], as part of a channel that receives them.
+   * Returns a new channel that accepts input failures and fails with them.
+   *
+   * This channel sees an input failure as a defect. When this channel
+   * propagates that cause, the returned channel fails with the original input
+   * failure. This is useful for running the channel of a [[ZSink]] as part of a
+   * channel that receives input failures.
    */
   private[stream] final def failOnInputError[OutErr1 >: OutErr](implicit
     trace: Trace
