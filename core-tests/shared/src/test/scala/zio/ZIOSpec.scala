@@ -5688,6 +5688,109 @@ object ZIOSpec extends ZIOBaseSpec {
               ZLayer.succeed(Map(21 -> "b")) ++
               ZLayer.succeed((22, "c"))
           )
+      },
+      test("22 arg keeps the environment and error type of the returned ZIO") {
+        trait MyService {
+          def n: Int
+        }
+
+        val effect: ZIO[
+          MyService
+            with Int
+            with String
+            with Double
+            with Byte
+            with Char
+            with List[Int]
+            with List[String]
+            with Long
+            with Boolean
+            with Short
+            with Float
+            with BigInt
+            with BigDecimal
+            with Option[Int]
+            with Range
+            with Set[Int]
+            with Set[String]
+            with Vector[Int]
+            with Chunk[String]
+            with Map[String, Int]
+            with Map[Int, String]
+            with (Int, String),
+          String,
+          TestResult
+        ] =
+          ZIO.fromFunctionZIO {
+            (
+              int: Int,
+              string: String,
+              double: Double,
+              byte: Byte,
+              c: Char,
+              li: List[Int],
+              ls: List[String],
+              long: Long,
+              bool: Boolean,
+              short: Short,
+              float: Float,
+              bigInt: BigInt,
+              decimal: BigDecimal,
+              oi: Option[Int],
+              range: Range,
+              si: Set[Int],
+              ss: Set[String],
+              vi: Vector[Int],
+              chunk: Chunk[String],
+              mi: Map[String, Int],
+              ms: Map[Int, String],
+              pair: (Int, String)
+            ) =>
+              ZIO.serviceWithZIO[MyService] { service =>
+                if (service.n < 0) ZIO.fail("negative")
+                else
+                  ZIO.succeed(
+                    assertTrue(
+                      int == 1,
+                      string == "ab",
+                      double == 3,
+                      byte == 4,
+                      c == 'c',
+                      li == List(1, 2),
+                      ls == List("a", "b"),
+                      long == 8L,
+                      bool == true,
+                      short == 10.toShort,
+                      float == 11.0f,
+                      bigInt == BigInt(12),
+                      decimal == BigDecimal(13),
+                      oi == Option(14),
+                      range == (1 until 15),
+                      si == Set(16),
+                      ss == Set("17"),
+                      vi == Vector(18),
+                      chunk == Chunk("19"),
+                      mi == Map("a" -> 20),
+                      ms == Map(21 -> "b"),
+                      pair == Tuple2(22, "c"),
+                      service.n == 23
+                    )
+                  )
+              }
+          }
+
+        effect.provide(
+          ZLayer.succeed(1) ++ ZLayer.succeed("ab") ++ ZLayer.succeed(3.toDouble) ++ ZLayer.succeed(4.toByte) ++ ZLayer
+            .succeed('c') ++ ZLayer.succeed(List(1, 2)) ++ ZLayer.succeed(List("a", "b")) ++ ZLayer.succeed(
+            8L
+          ) ++ ZLayer.succeed(true) ++ ZLayer.succeed(10.toShort) ++ ZLayer.succeed(11.0f) ++ ZLayer.succeed(
+            BigInt(12)
+          ) ++ ZLayer.succeed(BigDecimal(13)) ++ ZLayer.succeed(Option(14)) ++ ZLayer.succeed(1 until 15) ++ ZLayer
+            .succeed(Set(16)) ++ ZLayer.succeed(Set("17")) ++ ZLayer.succeed(Vector(18)) ++ ZLayer.succeed(
+            Chunk("19")
+          ) ++ ZLayer.succeed(Map("a" -> 20)) ++ ZLayer.succeed(Map(21 -> "b")) ++ ZLayer.succeed((22, "c")) ++ ZLayer
+            .succeed(new MyService { def n = 23 })
+        )
       }
     ),
     suite("schedule")(
