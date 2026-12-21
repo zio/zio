@@ -230,6 +230,120 @@ object ZChannelSpec extends ZIOBaseSpec {
             .map { result =>
               assert(result)(equalTo(Chunk("1", "x")))
             }
+        },
+        test("writes null elements") {
+          for {
+            tuple <- ZChannel.writeAll[String]("a", null, "b").mapOut(identity).runCollect
+          } yield assertTrue(tuple._1 == Chunk("a", null, "b"))
+        },
+        test("dies when the function throws, and runs the finalizers") {
+          val error = new RuntimeException("boom")
+          for {
+            finalized <- Ref.make(false)
+            exit <- ZChannel
+                      .writeAll(1, 2, 3)
+                      .ensuring(finalized.set(true))
+                      .mapOut(n => if (n == 2) throw error else n)
+                      .runCollect
+                      .exit
+            isFinalized <- finalized.get
+          } yield assert(exit)(dies(equalTo(error))) && assertTrue(isFinalized)
+        },
+        test("gives the same result when the same channel runs twice") {
+          val channel = ZChannel.writeAll(1, 2, 3).mapOut(_ + 1)
+          for {
+            first  <- channel.runCollect
+            second <- channel.runCollect
+          } yield assertTrue(first == second, first._1 == Chunk(2, 3, 4))
+        },
+        test("reuses one continuation for every element it writes") {
+          val channel = ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1)
+
+          def continuationAfterWrite(in: Int): Option[AnyRef] =
+            channel match {
+              case ZChannel.Suspend(effect) =>
+                effect() match {
+                  case ZChannel.Read(more, _) =>
+                    more(in) match {
+                      case ZChannel.Fold(ZChannel.Emit(_), k) => Some(k)
+                      case _                                  => None
+                    }
+                  case _ => None
+                }
+              case _ => None
+            }
+
+          val first  = continuationAfterWrite(1)
+          val second = continuationAfterWrite(2)
+          assertTrue(first.isDefined, first.get eq second.get)
+        }
+      ),
+      suite("ZChannel#mapOutZIO")(
+        test("writes the results in order") {
+          for {
+            tuple <- ZChannel.writeAll(1, 2, 3).mapOutZIO(n => ZIO.succeed(n * 2)).runCollect
+          } yield assertTrue(tuple._1 == Chunk(2, 4, 6))
+        },
+        test("writes null results") {
+          for {
+            tuple <- ZChannel.writeAll(1, 2).mapOutZIO(n => ZIO.succeed(if (n == 1) null else "b")).runCollect
+          } yield assertTrue(tuple._1 == Chunk(null, "b"))
+        },
+        test("fails with the error of the effect and stops reading") {
+          for {
+            calls <- Ref.make(0)
+            exit <- ZChannel
+                      .writeAll(1, 2, 3)
+                      .mapOutZIO(n => calls.update(_ + 1) *> (if (n == 2) ZIO.fail("boom") else ZIO.succeed(n)))
+                      .runCollect
+                      .exit
+            callCount <- calls.get
+          } yield assert(exit)(fails(equalTo("boom"))) && assertTrue(callCount == 2)
+        },
+        test("runs the function once per element on each run") {
+          for {
+            calls  <- Ref.make(0)
+            channel = ZChannel.writeAll(1, 2, 3).mapOutZIO(n => calls.update(_ + 1).as(n))
+            _      <- channel.runDrain
+            _      <- channel.runDrain
+            count  <- calls.get
+          } yield assertTrue(count == 6)
+        },
+        test("runs the finalizers when interrupted inside the effect") {
+          for {
+            started   <- Promise.make[Nothing, Unit]
+            finalized <- Promise.make[Nothing, Unit]
+            fiber <- ZChannel
+                       .writeAll(1, 2, 3)
+                       .ensuring(finalized.succeed(()))
+                       .mapOutZIO(_ => started.succeed(()) *> ZIO.never)
+                       .runDrain
+                       .fork
+            _    <- started.await
+            exit <- fiber.interrupt
+            _    <- finalized.await
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("reuses one continuation for every element it reads") {
+          val channel = ZChannel.identity[Nothing, Int, Any].mapOutZIO(n => ZIO.succeed(n + 1))
+
+          def continuationAfterEffect(in: Int): Option[AnyRef] =
+            channel match {
+              case ZChannel.Suspend(effect) =>
+                effect() match {
+                  case ZChannel.Read(more, _) =>
+                    more(in) match {
+                      case ZChannel.Fold(ZChannel.FromZIO(_), k) => Some(k)
+                      case _                                     => None
+                    }
+                  case _ => None
+                }
+              case _ => None
+            }
+
+          val first  = continuationAfterEffect(1)
+          val second = continuationAfterEffect(2)
+          assertTrue(first.isDefined, first.get eq second.get)
         }
       ),
       suite("ZChannel#mapOutZIOPar")(
@@ -735,6 +849,24 @@ object ZChannelSpec extends ZIOBaseSpec {
               .map(_._1.head)
           )(equalTo((1 to N).foldLeft(1L)(_ + _)))
         } @@ TestAspect.ignore,
+        test("a thousand mapOut stages over single elements") {
+          val channel = (1 to 1000).foldLeft(ZChannel.writeChunk(Chunk.range(0, 100))) { (channel, _) =>
+            channel.mapOut(_ + 1)
+          }
+          assertZIO(channel.runCollect.map(_._1))(equalTo(Chunk.range(1000, 1100)))
+        },
+        test("map, filter, mapChunksZIO and run over a long stream of single-element chunks") {
+          val n = 100000
+          val stream = ZStream
+            .range(0, n, 1)
+            .map(_ + 1)
+            .filter(_ % 2 == 0)
+            .mapChunksZIO(chunk => ZIO.succeed(chunk.map(_.toLong)))
+          for {
+            count <- stream.runCount
+            sum   <- stream.runSum
+          } yield assertTrue(count == n / 2L, sum == (1L to n.toLong).filter(_ % 2 == 0).sum)
+        },
         test("concatMap is stack safe") {
           val N = 100000L
           assertZIO(
@@ -905,6 +1037,24 @@ object ZChannelSpec extends ZIOBaseSpec {
           result.runDrain.exit.map { exit =>
             assertTrue(exit == Exit.fail("error"))
           }
+        },
+        test("passes every element through both sides, null included") {
+          val upstream = ZChannel.writeAll[String]("a", null, "b")
+          val result   = upstream.pipeToOrFail(ZChannel.identity[Nothing, String, Any].mapOut(identity))
+
+          result.runCollect.map { tuple =>
+            assertTrue(tuple._1 == Chunk("a", null, "b"))
+          }
+        },
+        test("fails with the error of this channel after writing the elements before it") {
+          val upstream = ZChannel.writeAll(1, 2) *> ZChannel.fail("error")
+          val result   = upstream.pipeToOrFail(ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1))
+
+          for {
+            elements <- Ref.make(Chunk.empty[Int])
+            exit     <- result.mapOutZIO(n => elements.update(_ :+ n)).runDrain.exit
+            written  <- elements.get
+          } yield assertTrue(exit == Exit.fail("error"), written == Chunk(2, 3))
         }
       )
     )

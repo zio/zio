@@ -1471,10 +1471,12 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
     lazy val process: ZChannel[R, Err, Chunk[In], Any, Err, Nothing, Unit] =
       ZChannel.readWithCause(
-        in => ZChannel.fromZIO(ZIO.foreachDiscard(in)(f(_))) *> process,
+        in => ZChannel.Fold(ZChannel.FromZIO(() => ZIO.foreachDiscard(in)(f(_))), thenProcess),
         halt => ZChannel.refailCause(halt),
         ZChannel.unitChannelFn
       )
+    lazy val thenProcess: ZChannel.Fold.K[R, Err, Chunk[In], Any, Err, Err, Nothing, Any, Unit] =
+      ZChannel.Fold.flatMapK(_ => process)
 
     new ZSink(process)
   }
@@ -1488,10 +1490,12 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   )(implicit trace: Trace): ZSink[R, Err, In, Nothing, Unit] = {
     lazy val process: ZChannel[R, Err, Chunk[In], Any, Err, Nothing, Unit] =
       ZChannel.readWithCause(
-        in => ZChannel.fromZIO(f(in)) *> process,
+        in => ZChannel.Fold(ZChannel.FromZIO(() => f(in)), thenProcess),
         halt => ZChannel.refailCause(halt),
         ZChannel.unitChannelFn
       )
+    lazy val thenProcess: ZChannel.Fold.K[R, Err, Chunk[In], Any, Err, Err, Nothing, Any, Unit] =
+      ZChannel.Fold.flatMapK(_ => process)
 
     new ZSink(process)
   }
