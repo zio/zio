@@ -238,7 +238,15 @@ object MainApp extends ZIOAppDefault {
 
 ## Choosing Between `ZChannel#pipeTo` and `ZChannel#pipeToOrFail`
 
-Both operators connect the same two channels; they differ only in who handles an upstream failure. ZIO Streams uses both, and its own methods show when each one fits:
+Both operators connect the same two channels; they differ only in who handles an upstream failure:
+
+|                                  | `ZChannel#pipeTo`                     | `ZChannel#pipeToOrFail`                                              |
+| -------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| Downstream sees upstream errors? | Yes, as a typed error                 | Only as a sealed `Cause.Die` box it should not open                  |
+| Who decides the final error?     | The downstream                        | The upstream's error wins, when the downstream passes the failure on |
+| Typical use                      | Channel → channel that handles errors | Stream → sink (`ZStream#run`)                                        |
+
+ZIO Streams uses both operators, and its own methods show when each one fits:
 
 | The downstream                                                                                                        | Operator                          | Used by                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
