@@ -829,6 +829,38 @@ object ZChannelSpec extends ZIOBaseSpec {
               (ZChannel.suspend(upstream(0)) >>> ZChannel.identity[Nothing, Int, Any].mapOut(_.toLong)).runCollect
           } yield assertTrue(tuple._1.sum == (0L until n.toLong).sum)
         } @@ jvmOnly,
+        test("reads a long upstream whose effects have already completed") {
+          val n = 100000
+          def upstream(i: Int): ZChannel[Any, Any, Any, Any, Nothing, Int, Unit] =
+            if (i == n) ZChannel.unit
+            else ZChannel.fromZIO(Exit.succeed(i)).flatMap(ZChannel.write(_)) *> upstream(i + 1)
+
+          for {
+            tuple <-
+              (ZChannel.suspend(upstream(0)) >>> ZChannel.identity[Nothing, Int, Any].mapOut(_.toLong)).runCollect
+          } yield assertTrue(tuple._1.sum == (0L until n.toLong).sum)
+        } @@ jvmOnly,
+        test("reads an upstream that runs many completed effects in a row before it writes") {
+          val n = 100000
+          def upstream(i: Int, sum: Long): ZChannel[Any, Any, Any, Any, Nothing, Long, Unit] =
+            if (i == n) ZChannel.write(sum)
+            else ZChannel.fromZIO(Exit.succeed(i)).flatMap(j => upstream(i + 1, sum + j))
+
+          for {
+            tuple <-
+              (ZChannel.suspend(upstream(0, 0L)) >>> ZChannel.identity[Nothing, Long, Any].mapOut(_ + 1)).runCollect
+          } yield assertTrue(tuple._1 == Chunk((0L until n.toLong).sum + 1))
+        } @@ jvmOnly,
+        test("runs a long stream of single-element chunks through effects that have already completed") {
+          val n     = 100000
+          var total = 0L
+          for {
+            _ <- ZStream.range(0, n, 1).mapZIO(i => Exit.succeed(i.toLong)).runForeach { i =>
+                   total += i
+                   Exit.unit
+                 }
+          } yield assertTrue(total == (0L until n.toLong).sum)
+        } @@ jvmOnly,
         test("runs a hundred stages that each run an effect per element") {
           val stream =
             (1 to 100).foldLeft(ZStream.range(0, 1000, 1))((stream, _) => stream.mapZIO(n => ZIO.succeed(n + 1)))

@@ -711,7 +711,11 @@ private[stream] object ChannelExecutor {
             } else {
               val next = readStack.pop()
               if (emitEffect eq null) read(opsTillYield - 1, next)
-              else (emitEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next)))
+              else
+                emitEffect match {
+                  case _: Exit.Success[?] => read(opsTillYield - 1, next)
+                  case _                  => emitEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
+                }
             }
           case _: ChannelState.Done.type =>
             val doneEffect = current.onDone(current.upstream.getDone)
@@ -722,22 +726,29 @@ private[stream] object ChannelExecutor {
             } else {
               val next = readStack.pop()
               if (doneEffect eq null) read(opsTillYield - 1, next)
-              else (doneEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next)))
+              else
+                doneEffect match {
+                  case _: Exit.Success[?] => read(opsTillYield - 1, next)
+                  case _                  => doneEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
+                }
             }
           case ChannelState.Effect(zio) =>
-            current
-              .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-              .foldCauseZIO(
-                // `onDone` runs inside an effect, so that a defect it throws
-                // reaches `onFailure`
-                cause =>
-                  ZIO.suspendSucceed {
-                    val doneEffect = current.onDone(Exit.failCause(cause))
-                    if (doneEffect eq null) Exit.unit
-                    else doneEffect
-                  }.foldCauseZIO(onFailure, _ => readAux(current)),
-                _ => readAfterEffect(current)
-              )
+            val effect = current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
+            effect match {
+              case _: Exit.Success[?] => read(opsTillYield - 1, current)
+              case _ =>
+                effect.foldCauseZIO(
+                  // `onDone` runs inside an effect, so that a defect it throws
+                  // reaches `onFailure`
+                  cause =>
+                    ZIO.suspendSucceed {
+                      val doneEffect = current.onDone(Exit.failCause(cause))
+                      if (doneEffect eq null) Exit.unit
+                      else doneEffect
+                    }.foldCauseZIO(onFailure, _ => readAux(current)),
+                  _ => readAfterEffect(current)
+                )
+            }
           case r2: ChannelState.Read[Any, Any] =>
             readStack.push(current)
             read(opsTillYield - 1, r2)
@@ -747,9 +758,11 @@ private[stream] object ChannelExecutor {
     def readAux(current: ChannelState.Read[Any, Any]): ZIO[R, E2, A] =
       ZIO.suspendSucceed(read(MaxSteps, current))
 
-    // The continuation of an effect is called by the fiber's run loop, so it can
-    // read right away: the pass is bounded by `MaxSteps`, and every way out of
-    // `read` returns an effect instead of calling back into it.
+    // The continuation of an effect that is not an `Exit` is called by the
+    // fiber's run loop, so it can read right away: the pass is bounded by
+    // `MaxSteps`, and every way out of `read` returns an effect instead of
+    // calling back into it. An `Exit` calls its continuation at once, so a
+    // success continues the pass in `read` instead, within its budget.
     def readAfterEffect(current: ChannelState.Read[Any, Any]): ZIO[R, E2, A] =
       read(MaxSteps, current)
 
