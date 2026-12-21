@@ -500,7 +500,30 @@ object ChunkSpec extends ZIOBaseSpec {
       test("collectZIO on a large chunk where pf is defined at every element") {
         val chunk = Chunk.fromArray(Array.range(0, 100000))
         assertZIO(chunk.collectZIO { case i => ZIO.succeed(i) })(equalTo(chunk))
-      }
+      },
+      test("collectZIO on a large chunk where pf returns an Exit at every other element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i if i % 2 == 0 => Exit.succeed(i) })(
+          equalTo(Chunk.fromArray(Array.range(0, 100000, 2)))
+        )
+      },
+      test("collectZIO on a large chunk where pf returns an Exit at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i => Exit.succeed(i) })(equalTo(chunk))
+      },
+      test("collectZIO with Exit results drops null values and stops at the first failure") {
+        val log   = scala.collection.mutable.ArrayBuffer.empty[String]
+        val chunk = Chunk.fromArray(Array[String]("a", null, "b", "fail", "c"))
+        val pf: PartialFunction[String, IO[String, String]] = {
+          case s if { log += s; true } => if (s == "fail") Exit.fail("Ouch") else Exit.succeed(s)
+        }
+        for {
+          success <- chunk.take(3).collectZIO(pf)
+          failure <- chunk.collectZIO(pf).exit
+        } yield assertTrue(success == Chunk("a", "b")) &&
+          assert(failure)(fails(equalTo("Ouch"))) &&
+          assertTrue(log.toList == List("a", null, "b", "a", null, "b", "fail"))
+      } @@ zioTag(errors)
     ),
     suite("collectWhile")(
       test("collectWhile empty Chunk") {
@@ -553,7 +576,21 @@ object ChunkSpec extends ZIOBaseSpec {
       test("collectWhileZIO on a large chunk where pf is defined at every element") {
         val chunk = Chunk.fromArray(Array.range(0, 100000))
         assertZIO(chunk.collectWhileZIO { case i => ZIO.succeed(i) })(equalTo(chunk))
-      }
+      },
+      test("collectWhileZIO on a large chunk where pf returns an Exit at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectWhileZIO { case i => Exit.succeed(i) })(equalTo(chunk))
+      },
+      test("collectWhileZIO with Exit results stops at the first null value and at the first failure") {
+        val chunk = Chunk.fromArray(Array[String]("a", "b", null, "fail", "c"))
+        val pf: PartialFunction[String, IO[String, String]] = { case s =>
+          if (s == "fail") Exit.fail("Ouch") else Exit.succeed(s)
+        }
+        for {
+          success <- chunk.collectWhileZIO(pf)
+          failure <- chunk.drop(3).collectWhileZIO(pf).exit
+        } yield assertTrue(success == Chunk("a", "b")) && assert(failure)(fails(equalTo("Ouch")))
+      } @@ zioTag(errors)
     ),
     test("foreach") {
       check(Gen.chunkOf(intGen)) { c =>

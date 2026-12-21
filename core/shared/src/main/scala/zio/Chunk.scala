@@ -1883,21 +1883,30 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       builder.sizeHint(length)
 
       // Takes the value as a parameter: reading the `var` from here would box it.
-      def isNoMatch(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
+      def isNoValue(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
 
       def loop(index: Int): ZIO[R, E, Chunk[B]] = {
-        // `effect` is what `pf` returns for the first element from `index` on at which it is defined, or `NoValue`
-        // while there is none: the elements at which `pf` is not defined are skipped without building an effect.
-        var effect: Any = NoValue
-        var next        = index
-        while (isNoMatch(effect) && next < length) {
-          effect = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
+        // `pending` is the first effect from `index` on that has not completed yet, or `NoValue` while there is none.
+        // The elements at which `pf` is not defined are skipped without building an effect, and the value of an
+        // effect that has already succeeded (an `Exit`) is added here: neither recurses on the stack.
+        var pending: Any = NoValue
+        var next         = index
+        while (isNoValue(pending) && next < length) {
+          val result = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
           next += 1
+          result match {
+            case success: Exit.Success[?] =>
+              val b = success.value.asInstanceOf[B]
+              if (b != null) builder += b
+            case _ =>
+              // `NoValue` when `pf` is not defined at the element, which keeps the scan going
+              pending = result
+          }
         }
-        if (isNoMatch(effect)) ZIO.succeed(builder.result())
+        if (isNoValue(pending)) ZIO.succeed(builder.result())
         else {
           val index1 = next
-          effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+          pending.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
             if (b != null) builder += b
             loop(index1)
           }
@@ -1937,21 +1946,43 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val builder = ChunkBuilder.make[B]()
         builder.sizeHint(length)
 
-        def loop(index: Int): ZIO[R, E, Chunk[B]] =
-          if (index < length) {
-            val effect    = pf.applyOrElse[A, Any](self(index), Chunk.noValueFn)
-            val isDefined = effect.asInstanceOf[AnyRef] ne NoValue
-            if (isDefined)
-              effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
-                if (b != null) {
-                  builder += b
-                  loop(index + 1)
-                } else {
-                  ZIO.succeed(builder.result())
-                }
+        // Takes the value as a parameter: reading the `var` from here would box it.
+        def isNoValue(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
+
+        def loop(index: Int): ZIO[R, E, Chunk[B]] = {
+          // `pending` is the effect of the element at which the scan stopped, if it has not completed yet, or
+          // `NoValue`. The value of an effect that has already succeeded (an `Exit`) is added here, so that it doesn't
+          // recurse on the stack.
+          var pending: Any = NoValue
+          var next         = index
+          var collecting   = true
+          while (collecting && next < length) {
+            val result = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
+            next += 1
+            result match {
+              case success: Exit.Success[?] =>
+                val b = success.value.asInstanceOf[B]
+                if (b != null) builder += b
+                else collecting = false
+              case _ =>
+                // `NoValue` when `pf` is not defined at the element, which ends the collection
+                pending = result
+                collecting = false
+            }
+          }
+          if (isNoValue(pending)) ZIO.succeed(builder.result())
+          else {
+            val index1 = next
+            pending.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+              if (b != null) {
+                builder += b
+                loop(index1)
+              } else {
+                ZIO.succeed(builder.result())
               }
-            else ZIO.succeed(builder.result())
-          } else ZIO.succeed(builder.result())
+            }
+          }
+        }
 
         loop(0)
       }
