@@ -19,10 +19,8 @@ def parseInt(input: String): ZIO[Any, Option[String], Int] =
   if (input.isEmpty)
     ZIO.fail(Some("empty input"))
   else
-    try {
-      ZIO.succeed(input.toInt)
-    } catch {
-      case _: NumberFormatException => ZIO.fail(None)
+    ZIO.attempt(input.toInt).refineOrDie { case _: NumberFormatException =>
+      None
     }
 
 def flattenedParseInt(input: String): ZIO[Any, String, Int] =
@@ -32,4 +30,6 @@ val r1: ZIO[Any, String, Int] = flattenedParseInt("zero")
 val r2: ZIO[Any, String, Int] = flattenedParseInt("")
 val r3: ZIO[Any, String, Int] = flattenedParseInt("123")
 ```
+
+`ZIO.attempt` captures the `NumberFormatException` thrown by `toInt` as a typed failure, and `refineOrDie` maps it to `None`. So `r1` fails with `"non-numeric input"`, `r2` fails with `"empty input"`, and `r3` succeeds with `123`.
 

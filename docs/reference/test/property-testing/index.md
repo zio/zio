@@ -66,7 +66,7 @@ import zio.test.assertTrue
 val (a, b, c) = (0, 0, 0)
 ```
 
-1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(a, b)`:
+1. **Commutative Property**— It says that changing the order of addends does not change the result. So for all `a` and `b`, `add(a, b)` must be equal to `add(b, a)`:
 
 ```scala mdoc:compile-only
 assertTrue(add(a, b) == add(b, a))
@@ -88,7 +88,7 @@ assertTrue(add(a, 0) == a)
 
 ```
 
-If we test all of these properties we can be sure that the `add` function works as expected, so let's see how we can do that using the `Gen` data type:
+These properties rule out whole classes of wrong implementations, but they do not prove that `add` is correct. For example, the bitwise OR `(a, b) => a | b` is commutative, is associative and has `0` as its identity, so it passes all three. A fourth property catches it: for all `a`, `add(a, 1)` must be equal to `a + 1`. So let's see how we can check these properties using the `Gen` data type:
 
 ```scala mdoc:compile-only
 import zio.test._
@@ -108,11 +108,63 @@ object AdditionSpec extends ZIOSpecDefault {
         assertTrue(add(add(a, b), c) == add(a, add(b, c)))
       }
     },
-    test("add is identitive") {
+    test("0 is the identity of add") {
       check(Gen.int) { a =>
         assertTrue(add(a, 0) == a)
+      }
+    },
+    test("add(a, 1) is a + 1") {
+      check(Gen.int) { a =>
+        assertTrue(add(a, 1) == a + 1)
       }
     }
   )
 }
+```
+
+## Moving From ScalaCheck
+
+The `zio-test-scalacheck` module lets a project that already has [ScalaCheck](https://scalacheck.org/) generators and properties reuse them in ZIO Test instead of rewriting them. We add it to the build:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio-test-scalacheck" % "@VERSION@" % Test
+```
+
+Importing `zio.test.scalacheck._` adds `toGenZIO` to a ScalaCheck `Gen`, which converts it to a ZIO Test `Gen`. The samples come from a seed of ZIO's `Random` service, so a failing test repeats with the same `TestRandom` seed. The converted generator does not shrink, and when the ScalaCheck generator yields no value, for example because a `suchThat` filter rejects every candidate, the test dies with `org.scalacheck.Gen.RetrievalError`:
+
+```scala mdoc:compile-only
+import org.scalacheck.{Gen => ScalaCheckGen}
+import zio.test.{test, _}
+import zio.test.scalacheck._
+
+val email: ScalaCheckGen[String] =
+  for {
+    user <- ScalaCheckGen.alphaLowerStr.suchThat(_.nonEmpty)
+    host <- ScalaCheckGen.oneOf("example.com", "example.org")
+  } yield s"$user@$host"
+
+test("every email has an @") {
+  check(email.toGenZIO)(e => assertTrue(e.contains("@")))
+}
+```
+
+The same import adds `Prop#assertZIO` and `Properties#assertZIO` to ScalaCheck's property types. It runs the check with ScalaCheck's own runner and parameters, not ZIO Test's `check` settings, and returns a `TestResult`. This helps with libraries that publish their laws as ScalaCheck properties. When a `Properties` fails, each failing property is reported by its name:
+
+```scala mdoc:compile-only
+import org.scalacheck.{Prop, Properties}
+import zio.test.{test, _}
+import zio.test.scalacheck._
+
+object ListProperties extends Properties("List") {
+  property("reverse twice") = Prop.forAll((xs: List[Int]) => xs.reverse.reverse == xs)
+}
+
+suite("ScalaCheck properties")(
+  test("addition commutes") {
+    Prop.forAll((n: Int, m: Int) => n + m == m + n).assertZIO()
+  },
+  test("list laws") {
+    ListProperties.assertZIO()
+  }
+)
 ```

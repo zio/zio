@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="392" viewBox="0 0 768 392" role="img" aria-labelledby="title desc">
+<title id="title">A stream without and with buffer</title>
+<desc id="desc">Without buffer, stream.mapZIO(f).run(sink) runs on one fiber: the sink pulls mapZIO, mapZIO pulls the upstream, and one chunk flows back each time. With buffer(16), a producer fiber runs the upstream and calls offerAll to fill Queue.bounded(16), and the sink takes one element at a time. When the queue is full, the producer waits. bufferSliding(n) drops the oldest element and bufferDropping(n) the new one, so neither waits. When the stream is done, the producer fiber is interrupted and the queue is shut down. mapZIOPar also uses a bounded queue of 16; merge runs each side at most one chunk ahead.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.06"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#111827">
+<text x="16" y="24" text-anchor="start" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">stream.mapZIO(f).run(sink)</tspan>: one fiber</text>
+<rect x="16.5" y="40.5" width="199" height="71" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="116" y="71" text-anchor="middle" font-weight="500">upstream</text>
+<text x="116" y="91" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ZStream.repeatZIO(next)</tspan></text>
+<rect x="284.5" y="40.5" width="199" height="71" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="384" y="71" text-anchor="middle" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">mapZIO(f)</tspan></text>
+<text x="384" y="91" text-anchor="middle" font-size="13" fill="#4b5563">pulls when asked</text>
+<rect x="552.5" y="40.5" width="199" height="71" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="652" y="71" text-anchor="middle" font-weight="500">sink</text>
+<text x="652" y="91" text-anchor="middle" font-size="13" fill="#4b5563">pulls the next chunk</text>
+<path d="M284 66 H226" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M217 66 L226 61.5 L226 70.5 Z" fill="#2563eb"/>
+<path d="M216 86 H274" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M283 86 L274 81.5 L274 90.5 Z" fill="#9ca3af"/>
+<text x="250" y="58" text-anchor="middle" font-size="12.5" fill="#1d4ed8">pull</text>
+<text x="250" y="104" text-anchor="middle" font-size="12.5" fill="#4b5563">chunk</text>
+<path d="M552 66 H494" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M485 66 L494 61.5 L494 70.5 Z" fill="#2563eb"/>
+<path d="M484 86 H542" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M551 86 L542 81.5 L542 90.5 Z" fill="#9ca3af"/>
+<text x="518" y="58" text-anchor="middle" font-size="12.5" fill="#1d4ed8">pull</text>
+<text x="518" y="104" text-anchor="middle" font-size="12.5" fill="#4b5563">chunk</text>
+<text x="16" y="164" text-anchor="start" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">stream.buffer(16).run(sink)</tspan>: two fibers</text>
+<rect x="16.5" y="180.5" width="199" height="71" rx="12" fill="#2563eb" fill-opacity="0.06" stroke="#2563eb" stroke-opacity="0.4" stroke-width="1"/>
+<text x="116" y="211" text-anchor="middle" font-weight="500">producer fiber</text>
+<text x="116" y="231" text-anchor="middle" font-size="13" fill="#4b5563">runs the upstream</text>
+<rect x="284.5" y="180.5" width="199" height="71" rx="12" fill="#6366f1" fill-opacity="0.1" stroke="#6366f1" stroke-opacity="0.45" stroke-width="1"/>
+<text x="384" y="211" text-anchor="middle" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.bounded(16)</tspan></text>
+<text x="384" y="231" text-anchor="middle" font-size="13" fill="#4b5563">up to 16 elements</text>
+<rect x="552.5" y="180.5" width="199" height="71" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" filter="url(#shadow)"/>
+<text x="652" y="211" text-anchor="middle" font-weight="500">sink</text>
+<text x="652" y="231" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">take</tspan>, one at a time</text>
+<path d="M216 216 H274" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M283 216 L274 211.5 L274 220.5 Z" fill="#9ca3af"/>
+<text x="250" y="208" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">offerAll</tspan></text>
+<path d="M484 216 H542" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M551 216 L542 211.5 L542 220.5 Z" fill="#9ca3af"/>
+<text x="518" y="208" text-anchor="middle" font-size="13" fill="#4b5563"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">take</tspan></text>
+<path d="M384 252 V284 H116 V262" fill="none" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path d="M116 253 L111.5 262 L120.5 262 Z" fill="#d97706"/>
+<text x="250" y="302" text-anchor="middle" font-size="13" fill="#b45309">queue full: the producer waits</text>
+<g font-size="13" fill="#4b5563">
+<text x="24" y="332"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">bufferSliding(n)</tspan> drops the oldest element and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">bufferDropping(n)</tspan> the new one, so neither waits.</text>
+<text x="24" y="354">When the stream is done, the producer fiber is interrupted and the queue is shut down.</text>
+<text x="24" y="376"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">mapZIOPar</tspan> also fills a bounded queue of 16; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">merge</tspan> runs each side at most one chunk ahead.</text>
+</g>
+</g>
+</svg>

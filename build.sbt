@@ -204,8 +204,6 @@ lazy val root3 = project
     ) *
   )
 
-lazy val zioExamples = RootProject(file("zio-examples"))
-
 lazy val root = project
   .in(file("."))
   .settings(
@@ -218,7 +216,7 @@ lazy val root = project
     ),
     welcomeMessage
   )
-  .aggregate(root213, zioExamples)
+  .aggregate(root213)
   .enablePlugins(ScalaJSPlugin)
 
 lazy val core = crossProject(JSPlatform, JVMPlatform, NativePlatform)
@@ -551,11 +549,11 @@ lazy val commonJunitTestSettings = Seq(
   libraryDependencies ++= Seq(
     "junit"                     % "junit"                          % "4.13.2" % Test,
     "org.scala-lang.modules"   %% "scala-xml"                      % "2.5.0"  % Test,
-    "org.apache.maven"          % "maven-embedder"                 % "3.9.16" % Test,
-    "org.apache.maven"          % "maven-compat"                   % "3.9.16" % Test,
+    "org.apache.maven"          % "maven-embedder"                 % "3.10.3" % Test,
+    "org.apache.maven"          % "maven-compat"                   % "3.10.3" % Test,
     "com.google.inject"         % "guice"                          % "6.0.0"  % Test,
-    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.1"  % Test,
-    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "1.9.27" % Test,
+    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.2"  % Test,
+    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "2.0.27" % Test,
     "org.apache.maven.resolver" % "maven-resolver-transport-http"  % "1.9.27" % Test,
     "org.codehaus.plexus"       % "plexus-component-annotations"   % "2.2.0"  % Test,
     "org.slf4j"                 % "slf4j-simple"                   % "2.0.20" % Test
@@ -664,14 +662,14 @@ lazy val benchmarks = project.module
         "com.twitter"               %% "util-core"     % "24.2.0",
         "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
         "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
-        "io.projectreactor"          % "reactor-core"  % "3.8.8",
+        "io.projectreactor"          % "reactor-core"  % "3.9.1",
         "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
         "org.jctools"                % "jctools-core"  % "4.0.7",
         "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
         "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
-        "qa.hedgehog"               %% "hedgehog-core" % "0.15.1",
+        "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
         "com.github.japgolly.nyaya" %% "nyaya-gen"     % nyanaVersion,
-        "org.springframework"        % "spring-core"   % "7.0.10"
+        "org.springframework"        % "spring-core"   % "7.1.1"
       )
     },
     excludeDependencies ++= {
@@ -815,6 +813,8 @@ lazy val docs = project.module
       "ZIO_METRICS_CONNECTORS_VERSION" -> ZioMetricsConnectorsVersion,
       "ZIO_CONFIG_VERSION"             -> ZioConfigVersion,
       "ZIO_JSON_VERSION"               -> ZioJsonVersion,
+      "ZIO_LOGGING_VERSION"            -> ZioLoggingVersion,
+      "ZIO_HTTP_VERSION"               -> ZioHttpVersion,
       "SCALAJS_VERSION"                -> "1.22.0",
       "SCALAJS_CROSSPROJECT_VERSION"   -> "1.4.0"
     ),
@@ -998,42 +998,14 @@ lazy val apiReference = project
           val docDir = (ScalaUnidoc / doc).value
           IO.delete(apiDir)
           IO.copyDirectory(docDir, apiDir)
-          // Scaladoc bugs in scripts/ux.js break navigation; patch them in place.
-          // Each patch fails the task once its target text is gone, so a Scaladoc upgrade that fixes (or rewrites) the
-          // script gets the patch reviewed instead of silently skipped.
-          val uxJsPatches = Seq(
-            // The dynamic side menu interpolates `baseUrl`, an array of path segments, straight into its links, so
-            // JavaScript joins it with commas: under /api every menu link becomes ",api/zio.html", which resolves against
-            // the current page and 404s. (At a site root the array is [""] and the bug is invisible.) Join it with "/".
-            "return `${baseUrl}/${loc.join(\"/\")}.html`;" ->
-              "return `${baseUrl.join(\"/\")}/${loc.join(\"/\")}.html`;",
-            // Same-origin link clicks are loaded in place with jQuery's `$.get`, and jQuery comes from code.jquery.com:
-            // when it fails to load, the click handler calls preventDefault and then throws "$ is not defined", so no link
-            // navigates. Use fetch, and fall back to a normal page load if the request fails (the never-settling promise
-            // keeps the in-place load from running then).
-            "$.get(href, function (data) {" ->
-              ("fetch(href).then((r) => (r.ok ? r.text() : Promise.reject(r)))" +
-                ".catch(() => { window.location.href = href; return new Promise(() => {}); })" +
-                ".then(function (data) {"),
-            // Back and Forward restore the page content but not the dynamic side menu, which keeps highlighting the page
-            // you left. Update it the way a link click does.
-            "  loadPageState(document, e.state);\n" ->
-              ("  const oldLoc = getRawLoc();\n" +
-                "  loadPageState(document, e.state);\n" +
-                "  if (dynamicSideMenu && updateMenu) updateMenu(oldLoc, getRawLoc());\n"),
-            // A URL naming a section (#attributes) rather than a member expands it with the member's toggle button, which
-            // a section does not have, so the page setup throws there and skips the rest (code highlighting included).
-            // Toggle the button only when there is one.
-            "btn.classList.toggle(\"expand\");\n        btn.classList.toggle(\"expanded\");" ->
-              "btn?.classList.toggle(\"expand\");\n        btn?.classList.toggle(\"expanded\");"
-          )
-          val uxJs = apiDir / "scripts" / "ux.js"
-          val patchedUxJs = uxJsPatches.foldLeft(IO.read(uxJs)) { case (src, (broken, fixed)) =>
-            if (!src.contains(broken))
-              sys.error(s"$uxJs no longer contains `$broken`: check whether Scaladoc fixed it and drop this patch")
-            src.replace(broken, fixed)
-          }
-          IO.write(uxJs, patchedUxJs)
+          // Scaladoc bugs in scripts/ux.js break navigation; patch them in place. The fixes live in
+          // website/scripts/lib/scaladoc-patches.mjs, shared with the ecosystem libraries' API pages
+          // (website/scripts/build-ecosystem-api.mjs). Each one fails once its target text is gone, so a Scaladoc upgrade
+          // that fixes (or rewrites) the script gets the patch reviewed instead of silently skipped.
+          val root     = (ThisBuild / baseDirectory).value
+          val patchCmd = Seq("node", "website/scripts/patch-scaladoc.mjs", apiDir.getAbsolutePath)
+          val patched  = scala.sys.process.Process(patchCmd, root).!
+          if (patched != 0) sys.error(s"${patchCmd.mkString(" ")} failed (exit code $patched)")
           Keys.streams.value.log.info(s"Copied the API docs from $docDir to $apiDir")
           apiDir
         }

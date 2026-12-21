@@ -4,7 +4,7 @@ import cats.effect.ExitCode
 import monix.eval.{Task, TaskApp}
 import monix.reactive.Observable
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Streaming — Observable to ZStream
  *

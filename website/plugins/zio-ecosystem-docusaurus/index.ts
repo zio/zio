@@ -7,7 +7,8 @@ import * as fs from 'fs'
  *
  * Registers a CLI command called `generate-sidebar` that:
  * 1. Copies project files from ZIO npm packages into `./docs/`
- * 2. Aggregates sidebars from old-style and new-style projects
+ * 2. Aggregates the sidebars of all projects, whether a project's sidebar is a
+ *    single category or a flat list of items (see `projectCategory`)
  * 3. Generates an `ecosystem-sidebar.js` file that groups every official and
  *    community library into the purpose-based categories of
  *    `ecosystem-categories.json`
@@ -35,41 +36,12 @@ function zioEcosystemPlugin(context: LoadContext, options: PluginOptions) {
             copy(`node_modules/@zio.dev/${project}`, `./docs/${project}`)
           })
 
-          function categoryTemplate(name: string, items: SidebarItemConfig[]): SidebarItemCategoryConfig {
-            return {
-              type: 'category',
-              label: name,
-              link: { type: "doc", id: "index" },
-              items: items
-            }
-          }
-
           const projects: EcosystemProject[] =
-            oldStyledZioProjects
-              // If the sidebar is simple and doesn't have label
-              .filter(e => (require(`@zio.dev/${e.routeBasePath}/${e.sidebarPath}`).sidebar[0] == "index"))
+            zioNpmProjects()
               .map(project => ({
-                name: project.routeBasePath,
-                category: mapConfig(
-                  categoryTemplate(
-                    project.name,
-                    require(`@zio.dev/${project.routeBasePath}/${project.sidebarPath}`)
-                      .sidebar
-                      .filter(e => e != "index")),
-                  `${project.routeBasePath}/`
-                ) as SidebarItemCategoryConfig
+                name: project,
+                category: projectCategory(project, require(`@zio.dev/${project}/sidebars.js`).sidebar)
               }))
-              .concat(
-                zioNpmProjects()
-                  // If the sidebar has all the metadata including the label
-                  .filter(e => {
-                    return require(`@zio.dev/${e}/sidebars.js`).sidebar[0].label !== undefined;
-                  })
-                  .map(project => ({
-                    name: project,
-                    category: mapConfig(require(`@zio.dev/${project}/sidebars.js`).sidebar[0], `${project}/`) as SidebarItemCategoryConfig
-                  }))
-              )
               .sort((a, b) => a.category.label < b.category.label ? -1 : a.category.label > b.category.label ? 1 : 0)
 
           // Plain links rather than `ref` items: a `ref` item takes its label
@@ -106,10 +78,12 @@ function zioEcosystemPlugin(context: LoadContext, options: PluginOptions) {
             Object.fromEntries(
               projects.filter(project => !isSinglePage(project.category)).map(project => [
                 `${project.name}-sidebar`,
-                [
-                  { type: 'link', label: '← ZIO Ecosystem', href: `/ecosystem/?eco-category=${categoryIdOf(project.name)}` },
-                  { ...project.category, collapsible: false, collapsed: false, items: sidebarItemsOf(project) }
-                ]
+                projectSidebar(
+                  project.name,
+                  project.category,
+                  categoryIdOf(project.name),
+                  fs.existsSync(`static/${project.name}/api/index.html`)
+                )
               ])
             )
 
@@ -133,6 +107,8 @@ type CategoryConfig = {
   collapsed?: boolean
   official: string[]
   external?: { label: string, href: string }[]
+  // Community libraries without a page on this site: a card and a sidebar link to the project's own site.
+  externalCommunity?: { label: string, href: string }[]
   community: string[]
 }
 
@@ -185,10 +161,15 @@ function categorizedEcosystem(officialLinks: Record<string, SidebarEntry>) {
             label: link.label,
             item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-official' }
           })))
+          .concat((category.externalCommunity || []).map(link => ({
+            label: link.label,
+            item: { type: 'link', label: link.label, href: link.href, className: 'eco-tag eco-tag-community' }
+          })))
           .concat(category.community.map(doc => ({
             label: communityLabel(doc),
             item: { type: 'doc', id: `ecosystem/community/${doc}`, label: communityLabel(doc), className: 'eco-tag eco-tag-community' }
           })))
+          .concat(blocksEntry(category))
           .sort((a, b) => a.label.localeCompare(b.label))
 
       return { category, entries }
@@ -203,6 +184,29 @@ function categorizedEcosystem(officialLinks: Record<string, SidebarEntry>) {
     }))
 }
 
+// The ZIO Blocks blocks of a category, as one entry that links to the same category on zioblocks.com/reference/. Both
+// sites share the categories of ecosystem-categories.json; the blocks come from ecosystem-blocks.json, which
+// scripts/sync-zio-blocks.mjs writes from zio-blocks' docs/index.md.
+function blocksEntry(category: CategoryConfig): SidebarEntry[] {
+  const count = zioBlocks().filter(block => block.category === category.id).length
+  if (count === 0) return []
+  const label = `ZIO Blocks · ${count}`
+  return [{
+    label,
+    item: { type: 'link', label, href: `https://zioblocks.com/reference/#${referenceAnchor(category.label)}`, className: 'eco-tag eco-tag-official eco-blocks' }
+  }]
+}
+
+function zioBlocks(): { category: string }[] {
+  return fs.existsSync('ecosystem-blocks.json') ? JSON.parse(fs.readFileSync('ecosystem-blocks.json', 'utf8')).blocks : []
+}
+
+// The anchor of a category on zioblocks.com/reference/ (`groupId` in zio-blocks' website/src/lib/reference-directory.mjs),
+// the same as `referenceAnchor` in scripts/lib/zio-blocks.mjs.
+function referenceAnchor(label: string): string {
+  return 'ref-' + label.toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
 function writeSidebarFile(path: string, sidebar: unknown) {
   const content =
     `const sidebar = ${JSON.stringify(sidebar, null, '  ')}\nmodule.exports = sidebar`
@@ -214,11 +218,43 @@ function writeSidebarFile(path: string, sidebar: unknown) {
   });
 }
 
+// The sidebar of one project: the way back to the ecosystem, the project's API reference when it was built, then the
+// project's own pages. The API entry sits at the top, so a long sidebar never hides it below the first screen.
+export function projectSidebar(
+  project: string,
+  category: SidebarItemCategoryConfig,
+  categoryId: string,
+  apiBuilt: boolean
+): SidebarItemConfig[] {
+  return [
+    { type: 'link', label: '← ZIO Ecosystem', href: `/ecosystem/?eco-category=${categoryId}` },
+    ...apiReferenceItem(project, apiBuilt),
+    { ...category, collapsible: false, collapsed: false, items: itemsWithoutOwnPage(category) }
+  ]
+}
+
+// The "API Reference" entry of a project's sidebar, when scripts/build-ecosystem-api.mjs has built the project's
+// Scaladoc into static/<project>/api (see `zioApiDocs` in package.json); none otherwise, so the sidebar never links an
+// API that is missing. The pages are plain HTML outside the Docusaurus router, so the entry is a plain link that loads
+// the page: a `link` item would hand it to the router, or, as `pathname://`, open it in a new tab as an external site.
+// Its look (icon, "Scaladoc" pill, the divider under it) is `.eco-api-reference` in src/css/custom.css.
+function apiReferenceItem(project: string, apiBuilt: boolean): SidebarItemConfig[] {
+  if (!apiBuilt) return []
+  return [{
+    type: 'html',
+    value: `<a class="menu__link" href="/${project}/api/">API Reference</a>`,
+    // Not the default padding of an html item: the link draws its own, as a doc link does.
+    defaultStyle: false,
+    className: 'menu__list-item eco-api-reference'
+  } as SidebarItemConfig]
+}
+
 // The category of a project links to its own page, so listing that page again
 // among its items would show the same entry twice.
 function itemsWithoutOwnPage(category: SidebarItemCategoryConfig): SidebarItemConfig[] {
   const own = category.link && category.link.type === "doc" ? (category.link as SidebarItemCategoryLinkDoc).id : undefined
-  return (category.items as SidebarItemConfig[]).filter(item => item !== own)
+  return (category.items as SidebarItemConfig[]).filter(item =>
+    item !== own && !(typeof item === "object" && item.type === "doc" && item.id === own))
 }
 
 // Whether a project documents itself on one page, in which case it doesn't
@@ -244,6 +280,8 @@ function leafDocCount(config: SidebarItemConfig): number {
 function entryDocId(config: SidebarItemConfig): string | undefined {
   if (typeof (config) === "string") {
     return config
+  } else if (!isSidebarItemCategoryConfig(config) && config.type === "doc") {
+    return config.id
   } else if (isSidebarItemCategoryConfig(config)) {
     if (config.link && config.link.type === "doc") {
       return (config.link as SidebarItemCategoryLinkDoc).id
@@ -280,68 +318,90 @@ function copy(srcDir: string, destDir: string) {
   }
 }
 
-const oldStyledZioProjects =
-  [
-    {
-      name: 'ZIO AWS',
-      routeBasePath: 'zio-aws',
-      sidebarPath: 'sidebars.js',
-    },
-    {
-      name: 'ZIO Metrics Connectors',
-      routeBasePath: 'zio-metrics-connectors',
-      sidebarPath: 'sidebars.js',
-    },
-    {
-      name: 'ZIO Rocksdb',
-      routeBasePath: 'zio-rocksdb',
-      sidebarPath: 'sidebars.js',
-    },
-    {
-      name: 'ZIO S3',
-      routeBasePath: 'zio-s3',
-      sidebarPath: 'sidebars.js',
-    },
-    {
-      name: 'ZIO SQS',
-      routeBasePath: 'zio-sqs',
-      sidebarPath: 'sidebars.js',
-    }
-  ]
+// Display names that can't be derived from the package name by title-casing,
+// because they contain an acronym or a non-standard capitalization.
+const projectNames: Record<string, string> = {
+  'zio-amqp': 'ZIO AMQP',
+  'zio-aws': 'ZIO AWS',
+  'zio-bson': 'ZIO BSON',
+  'zio-json': 'ZIO JSON',
+  'zio-rocksdb': 'ZIO Rocksdb',
+  'zio-s3': 'ZIO S3',
+  'zio-sbt': 'ZIO SBT',
+  'zio-sqs': 'ZIO SQS'
+}
+
+// "zio-redis" -> "ZIO Redis"
+function projectName(project: string): string {
+  return projectNames[project] ||
+    project
+      .split('-')
+      .map(word => word === 'zio' ? 'ZIO' : word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ')
+}
+
+// Labels that describe a section of a project rather than the project itself.
+const genericLabels = ['Getting Started', 'Introduction', 'Overview']
+
+// Builds the category that lists a project in the ecosystem sidebar. A project
+// sidebar comes in one of these shapes:
+//
+// 1. a single category with a label, which is used as it is;
+// 2. a flat array that starts with the plain string "index";
+// 3. a flat array of strings, `doc` items (labeled or not), `link` items and
+//    categories, whose first item is the index page.
+//
+// A flat array (2 and 3) is wrapped in a category labeled with the project's
+// display name that links to the index page.
+function projectCategory(project: string, sidebar: SidebarItemConfig[]): SidebarItemCategoryConfig {
+  const prefix = `${project}/`
+  const first = sidebar[0]
+
+  if (sidebar.length === 1 && isSidebarItemCategoryConfig(first) && first.label !== undefined) {
+    const category = mapConfig(first, prefix) as SidebarItemCategoryConfig
+    // Some projects label their category "Getting Started"; the ecosystem
+    // sidebar needs the project's name.
+    return genericLabels.includes(category.label) ? { ...category, label: projectName(project) } : category
+  }
+
+  return mapConfig({
+    type: 'category',
+    label: projectName(project),
+    link: { type: 'doc', id: 'index' },
+    items: sidebar.filter(item => !isIndexPage(item))
+  }, prefix) as SidebarItemCategoryConfig
+}
+
+function isIndexPage(item: SidebarItemConfig): boolean {
+  return item === 'index' || (typeof item === 'object' && item.type === 'doc' && item.id === 'index')
+}
 
 function isSidebarItemCategoryConfig(item: SidebarItemConfig): item is SidebarItemCategoryConfig {
   return (item as SidebarItemCategoryConfig).items !== undefined
 }
 
-function mapConfig(config: SidebarItemConfig, prefix: string) {
+// Prefixes every doc id in a project's sidebar. A category keeps the project's
+// own `collapsed` setting; when the project doesn't set one, it starts collapsed.
+// Items that don't refer to a doc of the project, such as `link` items, are
+// passed through.
+function mapConfig(config: SidebarItemConfig, prefix: string): SidebarItemConfig {
   if (typeof (config) === "string") {
     return prefix + config
   } else if (isSidebarItemCategoryConfig(config)) {
     return {
       ...config,
-      collapsed: true,
-      link: config.link ? { ...config.link, 'id': prefix + (config.link as SidebarItemCategoryLinkDoc).id } : undefined,
+      collapsed: config.collapsed ?? true,
+      link: config.link && config.link.type === "doc"
+        ? { ...config.link, 'id': prefix + (config.link as SidebarItemCategoryLinkDoc).id }
+        : config.link,
       items:
         ((config as SidebarItemCategoryConfig).items as SidebarItemConfig[])
           .map(item => mapConfig(item, prefix))
     }
+  } else if (config.type === "doc") {
+    return { ...config, id: prefix + config.id }
   }
-}
-
-// Projects whose nested sidebar categories start expanded on their own sidebar.
-// Every other project keeps its nested categories collapsed.
-const expandedProjects = new Set(['zio-amqp'])
-
-function sidebarItemsOf(project: EcosystemProject): SidebarItemConfig[] {
-  const items = itemsWithoutOwnPage(project.category)
-  return expandedProjects.has(project.name) ? items.map(expandCategories) : items
-}
-
-function expandCategories(config: SidebarItemConfig): SidebarItemConfig {
-  if (typeof (config) === "string" || !isSidebarItemCategoryConfig(config)) {
-    return config
-  }
-  return { ...config, collapsed: false, items: config.items.map(expandCategories) }
+  return config
 }
 
 export default zioEcosystemPlugin

@@ -28,10 +28,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
+      # sbt-dynver computes the docs' VERSION (build.sbt `mdocVariables`) with `git describe`, so the build needs the
+      # history of the deployed commit and the release tags. `fetch-depth: 0` would also download every other branch,
+      # including the whole gh-pages history; fetching only this commit and the tags avoids that.
+      - name: Fetch history and tags of the deployed commit
+        run: git fetch --unshallow --tags --no-recurse-submodules origin "$GITHUB_SHA"
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -48,12 +51,27 @@ jobs:
           sbt -v docs/mdoc
       - name: Generate API Docs
         run: sbt -v apiDocs
+      # The ecosystem libraries' API references (zioApiDocs in website/package.json), built from their published jars
+      # by `yarn build-ecosystem-api`, which needs Coursier. A built library is cached under its pinned version.
+      - name: Setup Coursier
+        uses: coursier/setup-action@v3
+        with:
+          apps: ''
+      - name: Cache Ecosystem API Docs
+        uses: actions/cache@v6
+        with:
+          path: website/.cache/ecosystem-api
+          key: ecosystem-api-${{ hashFiles('website/package.json', 'website/scripts/build-ecosystem-api.mjs', 'website/scripts/lib/*.mjs') }}
+          restore-keys: ecosystem-api-
       - name: Build The Website
         working-directory: ./website
         run: |
           rm -Rf node_modules
           yarn install
           yarn test
+          # A deploy never ships a sidebar or ecosystem-list link to an API that did not build: a failed library fails
+          # the deploy (build-ecosystem-api.mjs, ECOSYSTEM_API_STRICT). Pull requests (ci.yml) stay lenient.
+          ECOSYSTEM_API_STRICT=1 yarn build-ecosystem-api
           yarn build
       - name: Upload website build artifact
         uses: actions/upload-artifact@v7
@@ -72,10 +90,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # A shallow checkout is enough: the deploy action fetches the tip of gh-pages itself (`--depth=1`).
+      # A full checkout would also download the whole gh-pages history, about four minutes per deploy.
       - name: Checkout
         uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
       - name: Download website build artifact
         uses: actions/download-artifact@v8
         with:
@@ -86,3 +104,6 @@ jobs:
         with:
           branch: gh-pages
           folder: ./website-build
+          # Replace gh-pages with a single commit of the new build instead of adding one on top. Each deploy used to
+          # commit the whole built site, and that history made up about 4 GB of the 4.2 GB a full clone downloads.
+          single-commit: true

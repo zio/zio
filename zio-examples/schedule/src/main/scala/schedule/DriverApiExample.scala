@@ -2,7 +2,7 @@ package schedule
 
 import zio._
 
-/**
+/*
  * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
  * Concept: Driving a schedule manually with the Driver API
  *
@@ -38,9 +38,9 @@ object DriverApiExample extends App {
       _ <- driver
              .next(())
              .foldZIO(
-               _ => driver.last.orDie.flatMap(n =>
-                 Console.printLine(s"Done  → schedule exhausted; last output was $n").orDie
-               ),
+               _ =>
+                 driver.last.orDie
+                   .flatMap(n => Console.printLine(s"Done  → schedule exhausted; last output was $n").orDie),
                n => Console.printLine(s"Unexpected success: $n").orDie
              )
 

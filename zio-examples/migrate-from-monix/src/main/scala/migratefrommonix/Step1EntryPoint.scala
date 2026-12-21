@@ -2,7 +2,7 @@ package migratefrommonix
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Replacing the Application Entry Point
  *

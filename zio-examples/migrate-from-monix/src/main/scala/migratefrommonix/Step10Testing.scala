@@ -4,7 +4,7 @@ import zio._
 import zio.test._
 import zio.test.Assertion._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Testing — TestScheduler → TestClock
  *

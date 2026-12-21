@@ -10,19 +10,21 @@ Quantiles describe specified percentiles of the sliding window that are of inter
 
 ## Internals
 
-Similar to a [histogram](histogram.md) a summary also observes _Double_ values. While a histogram directly modifies the bucket counters and does not keep the individual samples, the summary keeps the observed samples in its internal state. To avoid the set of samples grow uncontrolled, the summary needs to be configured with a maximum age `t` and a maximum size `n`. To calculate the statistics, maximal `n` samples will be used, all of which are not older than `t`.
+Similar to a [histogram](histogram.md) a summary also observes _Double_ values. While a histogram directly modifies the bucket counters and does not keep the individual samples, the summary keeps the observed samples in its internal state. To avoid the set of samples grow uncontrolled, the summary needs to be configured with a maximum age `t` and a maximum size `n`. To calculate the quantiles, the summary uses at most the last `n` samples, and of those only the ones not older than `t`; older samples are left out when the state is read. Only the quantiles use this window: the `count`, `min`, `max` and `sum` of the state cover every observed value.
 
 Essentially, the set of samples is a _sliding window_ over the last observed samples matching the conditions above.
 
-A summary is used to calculate a set of quantiles over the current set of samples. A quantile is defined by a _Double_ value `q` with `0 <= q <= 1` and resolves to a `Double` as well.
+A summary is used to calculate a set of quantiles over the current set of samples. A quantile is defined by a _Double_ value `q` with `0 <= q <= 1` and resolves to an `Option[Double]`.
 
-The value of a given quantile `q` is the maximum value `v` out of the current sample buffer with size `n` where at most `q * n` values out of the sample buffer are less or equal to `v`.
+For a quantile `q`, ZIO sorts the `s` samples in the window and reports the sample at position `ceil(q * s)`, counting from 1 (the nearest-rank method): the smallest sample `v` such that at least `q * s` samples are less than or equal to `v`. A `q` of 0 or less gives the smallest sample, and a `q` of 1 or more the largest. Every quantile is `None` while the window is empty.
 
 Typical quantiles for observation are `0.5` (the median) and the `0.95`. Quantiles are very good for monitoring _Service Level Agreements_.
 
-The ZIO Metrics API also allows summaries to be configured with an error margin `e`. The error margin is applied to the count of values, so that a quantile `q` for a set of size `s` resolves to value `v` if the number `n` of values less or equal to `v` is `(1 -e)q * s <= n <= (1+e)q`.
+The constructors also take an error margin `error`. ZIO copies it into the summary's state (`MetricState.Summary#error`), where a metric backend can read it, but does not use it: the quantiles are calculated exactly over the samples in the window.
 
 ## API
+
+Each constructor also has an overload that takes a `description` after the `name`. `Metric.summary` stamps each update with the current time, while `Metric.summaryInstant` takes the time with each value, as a `(Double, java.time.Instant)` pair:
 
 ```scala
 object Metric {
@@ -33,14 +35,32 @@ object Metric {
     error: Double,
     quantiles: Chunk[Double]
   ): Summary[Double] = ???
-             
+
+  def summary(
+    name: String,
+    description: String,
+    maxAge: Duration,
+    maxSize: Int,
+    error: Double,
+    quantiles: Chunk[Double]
+  ): Summary[Double] = ???
+
   def summaryInstant(
     name: String,
     maxAge: Duration,
     maxSize: Int,
     error: Double,
     quantiles: Chunk[Double]
-  ): Summary[(Double, java.time.Instant)] =
+  ): Summary[(Double, java.time.Instant)] = ???
+
+  def summaryInstant(
+    name: String,
+    description: String,
+    maxAge: Duration,
+    maxSize: Int,
+    error: Double,
+    quantiles: Chunk[Double]
+  ): Summary[(Double, java.time.Instant)] = ???
 }
 ```
 
@@ -53,7 +73,7 @@ Like [histograms](histogram.md), summaries are used for _monitoring latencies_, 
 
 ## Examples
 
-Create a summary that can hold `100` samples, the max age of the samples is `1 day` and the error margin is `3%`. The summary should report the `10%`, `50%` and `90%` Quantile. It can be applied to effects yielding an `Int`:
+Create a summary that can hold `100` samples, the max age of the samples is `1 day` and the error margin is `3%`. The summary should report the `10%`, `50%` and `90%` Quantile. It can be applied to effects yielding a `Double`:
 
 ```scala mdoc:silent:nest
 import zio._
@@ -70,7 +90,7 @@ val summary: Summary[Double] =
   )
 ``` 
 
-Now we can apply this aspect to an effect producing an `Int`:
+Now we can apply this aspect to an effect producing a `Double`:
 
 ```scala mdoc:silent:nest
 Random.nextDoubleBetween(100, 500) @@ summary

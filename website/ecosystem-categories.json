@@ -11,10 +11,26 @@
           "href": "https://ziohttp.com"
         }
       ],
+      "externalCommunity": [
+        {
+          "label": "ZIO ACP",
+          "href": "https://github.com/jamesward/zio-acp"
+        },
+        {
+          "label": "ZIO Auth Server",
+          "href": "https://github.com/jamesward/zio-auth-server"
+        },
+        {
+          "label": "ZIO HTTP Guard",
+          "href": "https://github.com/jamesward/zio-http-guard"
+        }
+      ],
       "community": [
         "caliban",
+        "oauth4s",
         "tapir",
-        "zio-grpc"
+        "zio-grpc",
+        "zio-http-mcp"
       ]
     },
     {
@@ -30,6 +46,7 @@
       "community": [
         "decrel",
         "mongo4cats",
+        "mongo4s",
         "tranzactio",
         "zio-elasticsearch",
         "zio-lmdb",
@@ -37,8 +54,8 @@
       ]
     },
     {
-      "id": "messaging",
-      "label": "Messaging & Pipelines",
+      "id": "streaming",
+      "label": "Streaming & Messaging",
       "official": [
         "zio-amqp",
         "zio-kafka",
@@ -52,7 +69,7 @@
     },
     {
       "id": "serialization",
-      "label": "Serialization & Formats",
+      "label": "Schemas & Serialization",
       "official": [
         "zio-bson",
         "zio-json",
@@ -74,39 +91,39 @@
         "zio-telemetry"
       ],
       "community": [
+        "logging4s",
         "logstage",
+        "metrics4s",
         "tofu-zio2-logging"
       ]
     },
     {
-      "id": "cloud",
-      "label": "Cloud & Infrastructure",
-      "official": [
-        "zio-aws",
-        "zio-ftp",
-        "zio-lambda",
-        "zio-s3"
-      ],
-      "community": [
-        "scala-k8s",
-        "zio-k8s"
-      ]
-    },
-    {
-      "id": "app",
-      "label": "Config & App Wiring",
+      "id": "config",
+      "label": "Configuration & CLI",
       "official": [
         "zio-cli",
         "zio-config",
         "zio-process"
       ],
+      "community": []
+    },
+    {
+      "id": "resources",
+      "label": "Resource Management",
+      "official": [],
+      "community": []
+    },
+    {
+      "id": "di",
+      "label": "Dependency Injection",
+      "official": [],
       "community": [
         "distage"
       ]
     },
     {
-      "id": "resilience",
-      "label": "Resilience & Scaling",
+      "id": "concurrency",
+      "label": "Concurrency & Resilience",
       "official": [
         "zio-cache"
       ],
@@ -116,9 +133,10 @@
       ]
     },
     {
-      "id": "fp",
+      "id": "types",
       "label": "Types & Abstractions",
       "official": [
+        "interop-cats",
         "izumi-reflect",
         "zio-constraintless",
         "zio-direct",
@@ -130,8 +148,28 @@
       ]
     },
     {
+      "id": "cloud",
+      "label": "Cloud & Infrastructure",
+      "official": [
+        "zio-aws",
+        "zio-ftp",
+        "zio-lambda",
+        "zio-s3"
+      ],
+      "externalCommunity": [
+        {
+          "label": "ZIO Bedrock",
+          "href": "https://github.com/jamesward/zio-bedrock"
+        }
+      ],
+      "community": [
+        "scala-k8s",
+        "zio-k8s"
+      ]
+    },
+    {
       "id": "tooling",
-      "label": "Testing & Dev Tools",
+      "label": "Tooling & Testing",
       "official": [
         "zio-sbt"
       ],
@@ -141,8 +179,23 @@
           "href": "https://github.com/zio/zio-intellij"
         }
       ],
+      "externalCommunity": [
+        {
+          "label": "ZIO Decisions",
+          "href": "https://github.com/jamesward/zio-decisions"
+        },
+        {
+          "label": "ZIO Git",
+          "href": "https://github.com/jamesward/zio-git"
+        },
+        {
+          "label": "ZIO Maven Central",
+          "href": "https://github.com/jamesward/zio-mavencentral"
+        }
+      ],
       "community": [
         "munit-zio",
+        "zio-evals",
         "zio-test-akka-http"
       ]
     }

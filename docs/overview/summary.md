@@ -3,7 +3,7 @@ id: summary
 title: "Summary"
 ---
 
-ZIO is a next-generation framework for building cloud-native applications on the JVM. With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
+ZIO is a next-generation framework for building cloud-native applications on the JVM, with support for Scala.js and Scala Native as well (see [Platforms](platforms.md)). With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
 
 At the heart of ZIO is a powerful data type called `ZIO`, which is the fundamental building block for every ZIO application.
 
@@ -37,6 +37,8 @@ This function requires an `R` and produces a failure of type `E` or a success va
 
 ZIO effects are not actually functions, of course, because they model complex computations and interactions, which may be asynchronous, concurrent, or resourceful.
 
+The [`ZIO` reference page](../reference/core/zio/zio.md) covers the data type in full. The rest of this section introduces it one step at a time: how to create effects, combine them, handle their errors and resources, run them concurrently, and provide the services in `R`.
+
 ## Type Aliases
 
 The `ZIO` data type is the only effect type in ZIO. However, there are a family of type aliases that reduce the need to type:
@@ -59,5 +61,7 @@ No matter what type alias you use in your application, `UIO` can be useful for d
 Finally, if you are an experienced functional programmer, then direct use of the `ZIO` data type is recommended, although you may find it useful to create your own family of type aliases in different parts of your application.
 
 ## Next Steps
+
+The [Concepts](concepts.md) page defines the words that the rest of the documentation uses, such as fiber, concurrent and interruption.
 
 If you are comfortable with the `ZIO` data type, and its family of type aliases, the next step is learning how to [create effects](creating-effects.md).

@@ -1,6 +1,14 @@
 ---
 id: tset
 title: "TSet"
+description: "A mutable set for STM transactions, with in-place union, intersection, difference, filtering, transforms, folds and bulk removal."
+keywords:
+  - "Transactional Set"
+  - "STM Collections"
+  - "Set Operations"
+  - "In-Place Set Transform"
+  - "Bulk Element Removal"
+  - "TSet"
 ---
 
 A `TSet[A]` is a mutable set that can participate in transactions in STM.
@@ -90,7 +98,7 @@ val retainedEvenElems: UIO[TSet[Int]] = (for {
 } yield tSet).commit
 ```
 
-Note that `retainIf` and `removeIf` serve the same purpose as `filter` and `filterNot`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
+Note that `retainIf` and `removeIf` play the role that `filter` and `filterNot` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
 
 ## Union of a TSet
 
@@ -170,7 +178,7 @@ val shrinkTSet: UIO[TSet[Int]] = (for {
 ```
 Resulting set in example above has only one element.
 
-Note that `transform` serves the same purpose as `map`. The reason for naming it differently was to emphasize a distinction in its nature. Namely, `transform` is destructive - calling it can modify the collection.
+Note that `transform` plays the role that `map` plays on an immutable collection. The reason for naming it differently was to emphasize a distinction in its nature. Namely, `transform` is destructive - calling it can modify the collection.
 
 The elements can be mapped effectfully via `transformSTM`:
 
@@ -184,7 +192,7 @@ val transformSTMTSet: UIO[TSet[Int]] = (for {
 } yield tSet).commit
 ```
 
-Folds the elements of a `TSet` using the specified associative binary operator:
+Folds the elements of a `TSet` into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._
@@ -263,4 +271,24 @@ val tSetSize: UIO[Int] = (for {
   tSet <- TSet.make(1, 2, 3, 4)
   size <- tSet.size
 } yield size).commit
+```
+
+## Take and Remove Many Elements
+
+`TSet` has the same family of bulk methods as [`TMap`](tmap.md). `TSet#takeFirst` removes the first element at which a partial function is defined and returns the function's result, and `TSet#takeSome` removes every such element and returns the results in a `NonEmptyChunk`. When no element matches, both retry the transaction, so the fiber waits until another transaction adds one. `TSet#takeFirstSTM` and `TSet#takeSomeSTM` take a function that returns a transaction instead, which fails with `None` to skip an element and with `Some(e)` to fail the whole transaction with `e`.
+
+`TSet#deleteAll` removes several elements at once, and `TSet#removeIfDiscard` and `TSet#retainIfDiscard` work like `TSet#removeIf` and `TSet#retainIf` but do not return the removed elements. `TSet#toSet` copies the elements out as a `Set`:
+
+```scala mdoc
+def runSTM[E, A](stm: STM[E, A]): A =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stm.commit).getOrThrowFiberFailure()
+  }
+
+runSTM(for {
+  tags  <- TSet.make("draft", "urgent", "review", "stale")
+  taken <- tags.takeFirst { case "urgent" => "handled urgent" }
+  _     <- tags.deleteAll(List("stale"))
+  left  <- tags.toSet
+} yield (taken, left))
 ```

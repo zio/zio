@@ -9,6 +9,8 @@ keywords:
   - "Fiber"
   - "ZIO Effect Execution"
 ---
+import ThemedImage from '@theme/ThemedImage';
+
 ```scala mdoc:invisible
 import zio.{FiberRefs, Runtime, RuntimeFlags, Task, UIO, Unsafe, URIO, ZEnvironment, ZIO}
 ```
@@ -28,7 +30,15 @@ So how can ZIO run these workflows? This is where the ZIO Runtime System comes i
 To simplify everything, we can think of a Runtime System like a black box that takes both the ZIO effect (`ZIO[R, E, A]`) and its environment (`R`). It will run this effect and return its result as an [`Exit[E, A]`](exit.md) value.
 
 
-![ZIO Runtime System](/img/zio-runtime-system.svg)
+<ThemedImage
+  alt="A box labelled ZIO Runtime System. The input on the left is an effect with its environment, (R, ZIO[R, E, A]), and the output on the right is an Exit[E, A]."
+  sources={{
+    light: '/img/runtime-system-light.svg',
+    dark: '/img/runtime-system-dark.svg',
+  }}
+/>
+
+A Runtime System takes an effect with its environment `R`, runs it, and returns an `Exit`.
 
 ## Responsibilities of the Runtime System
 
@@ -283,6 +293,88 @@ object MainApp extends ZIOAppDefault {
   }
 }
 ```
+
+## Executors
+
+To find out why fibers wait for a thread and what to change, see [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md).
+
+An `Executor` runs the steps of fibers: the runtime hands it `Runnable`s and it runs them on its threads. Each fiber runs on one of two executors. The default executor runs ordinary effects, and the blocking executor runs `ZIO.attemptBlocking`, `ZIO.succeedBlocking` and the other blocking effects.
+
+### Building an Executor
+
+We usually build an executor from a thread pool or an `ExecutionContext` that the application already has:
+
+| Constructor                             | Wraps                                                 |
+| --------------------------------------- | ----------------------------------------------------- |
+| `Executor.fromExecutionContext(ec)`     | A Scala `ExecutionContext`                            |
+| `Executor.fromJavaExecutor(executor)`   | A `java.util.concurrent.Executor`                     |
+| `Executor.fromThreadPoolExecutor(pool)` | A `ThreadPoolExecutor` (JVM and Native), with metrics |
+| `Executor.makeDefault()`                | A new ZIO default executor (JVM and Native)           |
+
+The other direction works too: `Executor#asExecutionContext` and `Executor#asJava` view a ZIO executor as a Scala `ExecutionContext` or a Java `Executor`, for libraries that take one of those.
+
+### Running Effects on an Executor
+
+`Runtime.setExecutor` and `Runtime.setBlockingExecutor` are layers that replace the default or the blocking executor for the effects they are provided to. To move a single effect instead, `ZIO#onExecutor` runs it on another executor and shifts back when it ends; `ZIO#onExecutionContext` does the same for an `ExecutionContext`, and `ZIO.onExecutorScoped` keeps the change until the scope closes. `ZIO.executor` and `ZIO.blockingExecutor` return the executors in use.
+
+To run a CPU-heavy computation on a dedicated pool:
+
+```scala mdoc:compile-only
+import zio._
+import java.util.concurrent.Executors
+
+val cpuPool: ZIO[Scope, Nothing, Executor] =
+  ZIO
+    .acquireRelease(ZIO.succeed(Executors.newFixedThreadPool(4)))(pool => ZIO.succeed(pool.shutdown()))
+    .map(Executor.fromJavaExecutor)
+
+def checksum(bytes: Chunk[Byte]): UIO[Long] =
+  ZIO.succeed(bytes.foldLeft(0L)((acc, b) => acc * 31 + b))
+
+val program: ZIO[Scope, Nothing, Long] =
+  cpuPool.flatMap(pool => checksum(Chunk.fill(1024)(1.toByte)).onExecutor(pool))
+```
+
+The low-level methods of `Executor` itself (`Executor#submit`, `Executor#submitOrThrow`, `Executor#submitAndYield`, `Executor#submitAndYieldOrThrow` and `Executor#metrics`) are what the runtime calls. You rarely call them directly; they need an implicit `Unsafe` and are meant for code that implements an executor or integrates one.
+
+### The Scheduler
+
+Timers are not run by an executor. The live `Clock` uses a `Scheduler`, which runs a task after a delay and returns a token that cancels it; `ZIO.sleep` and every `Schedule` with a delay rely on it. `Clock.scheduler` returns the scheduler in use, and on the JVM and Scala Native `Scheduler.fromScheduledExecutorService` builds one from a `ScheduledExecutorService`. Like the low-level `Executor` methods, `Scheduler#schedule` needs an implicit `Unsafe`.
+
+## Runtime Flags
+
+Runtime flags switch features of the runtime on or off for the fibers that run an effect. A set of flags is a `RuntimeFlags` value, and each flag is a `RuntimeFlag`. `RuntimeFlags.default` enables `Interruption`, `CooperativeYielding` and `FiberRoots`.
+
+| Flag                  | Default  | Effect when enabled                                                                                |
+| --------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `CooperativeYielding` | enabled  | Long-running fibers yield so that other fibers get a turn                                          |
+| `FiberRoots`          | enabled  | Root fibers (no parent, for example from `forkDaemon`) are recorded, so `Fiber.dumpAll` finds them |
+| `CurrentFiber`        | disabled | The running fiber is stored in a `ThreadLocal`, so `Fiber.currentFiber()` returns it               |
+| `OpSupervision`       | disabled | The supervisors' `onEffect` method is called for each operation; profilers need it                 |
+| `RuntimeMetrics`      | disabled | Fibers update the metrics in `Metric.runtime` (fibers started, lifetimes, failures)                |
+| `EagerShiftBack`      | disabled | After a blocking effect, the fiber shifts back to the default executor at once                     |
+| `OpLog`               | disabled | Nothing: the runtime does not read it                                                              |
+| `WorkStealing`        | disabled | Nothing: it is not implemented, and `Runtime.enableWorkStealing` is deprecated                     |
+
+Each flag has a layer that enables it: `Runtime.enableCurrentFiber`, `Runtime.enableOpSupervision`, `Runtime.enableRuntimeMetrics`, `Runtime.enableCooperativeYielding`, `Runtime.enableFiberRoots` and `Runtime.enableOpLog`. `Runtime.enableFlags` and `Runtime.disableFlags` take any flags. Like the other runtime layers, we provide them to a region or set them in `bootstrap`:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  override val bootstrap: ZLayer[Any, Nothing, Unit] =
+    Runtime.enableRuntimeMetrics ++ Runtime.disableFlags(RuntimeFlag.FiberRoots)
+
+  def run =
+    ZIO.runtimeFlags.flatMap(flags => Console.printLine(RuntimeFlags.render(flags)))
+}
+```
+
+`ZIO.runtimeFlags` returns the flags of the current fiber. Inside an effect, `ZIO.withRuntimeFlagsScoped` changes them until the scope closes, and `ZIO.updateRuntimeFlags` changes them for the rest of the fiber. Both take a `RuntimeFlags.Patch`, such as `RuntimeFlags.enable(RuntimeFlag.CurrentFiber)`.
+
+:::warning
+Disabling `CooperativeYielding` lets one busy fiber hold a thread until it finishes, which can starve other fibers. Only disable it when you need full control over scheduling.
+:::
 
 ## Top-level Runtime Configuration
 

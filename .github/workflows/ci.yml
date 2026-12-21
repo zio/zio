@@ -16,22 +16,67 @@ on:
   repository_dispatch:
     types: [update-docs]
 
+# A repository_dispatch run (update-docs) has github.ref = the default branch, the same as a push to
+# series/2.x, so with a ref-only group a push cancelled a library's docs update mid-run. Give each
+# library's docs update its own group, and don't cancel the one in progress. GitHub still keeps at
+# most one run waiting per group: a newer dispatch for the same library replaces the waiting one.
 concurrency:
-  group: ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('docs-{0}', github.event.client_payload.package_name) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}
 
 jobs:
+  # Decides whether a pull request changes anything besides the documentation. The Scala jobs below run only when it
+  # does; build-website always runs. Push and release events always run everything. A file outside the allow-list
+  # (docs/, website/, *.md) counts as code, so an unknown path errs on the side of running the full CI.
+  # It also decides whether to build the standalone example projects under zio-examples/: only on pull requests that
+  # touch them (or this workflow), so the examples never gate a push or a release, nor the publishing that follows.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      examples: ${{ steps.filter.outputs.examples }}
+    steps:
+      - name: Detect changes outside the documentation
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "examples=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          other=$(printf '%s\n' "$files" | grep -Ev '^(docs/|website/)|\.md$' || true)
+          # The files API lists at most 3000 files: a PR that large runs everything.
+          if [ -n "$other" ] || [ "$count" -eq 0 ] || [ "$count" -ge 3000 ]; then code=true; else code=false; fi
+          echo "Changed files: $count; outside docs/, website/ and *.md: $(printf '%s' "$other" | grep -c . || true)"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          examples_files=$(printf '%s\n' "$files" | grep -E '^(zio-examples/|\.github/workflows/ci\.yml$)' || true)
+          if [ -n "$examples_files" ] || [ "$count" -eq 0 ] || [ "$count" -ge 3000 ]; then examples=true; else examples=false; fi
+          echo "examples=$examples" >> "$GITHUB_OUTPUT"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     steps:
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
       with:
         ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
     - name: Setup Java
-      uses: actions/setup-java@v6.1.0
+      uses: actions/setup-java@v6.3.0
       with:
         distribution: temurin
         java-version: 17
@@ -46,7 +91,8 @@ jobs:
   publishLocal:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     env:
       CI_RELEASE_MODE: 1 # Needed to enable optimizers
     strategy:
@@ -60,7 +106,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -91,9 +137,13 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
-          fetch-depth: 0
+      # sbt-dynver computes the docs' VERSION with `git describe`, so mdoc needs the history and tags of this commit.
+      # `fetch-depth: 0` also downloads every branch, including the whole gh-pages history (about 4 minutes); fetch
+      # only this commit's history and the tags, as site.yml does.
+      - name: Fetch history and tags of the commit
+        run: git fetch --unshallow --tags --no-recurse-submodules origin "$GITHUB_SHA"
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -101,6 +151,9 @@ jobs:
 
       - name: Setup sbt
         uses: sbt/setup-sbt@v1
+
+      - name: Cache scala dependencies
+        uses: coursier/cache-action@v9
 
       - name: Install NodeJS
         uses: actions/setup-node@v7
@@ -117,12 +170,27 @@ jobs:
       - name: Generate API Docs
         run: sbt -v apiDocs
 
+      # The ecosystem libraries' API references (zioApiDocs in website/package.json), built from their published jars
+      # by `yarn build-ecosystem-api`, which needs Coursier. A built library is cached under its pinned version.
+      - name: Setup Coursier
+        uses: coursier/setup-action@v3
+        with:
+          apps: ''
+
+      - name: Cache Ecosystem API Docs
+        uses: actions/cache@v6
+        with:
+          path: website/.cache/ecosystem-api
+          key: ecosystem-api-${{ hashFiles('website/package.json', 'website/scripts/build-ecosystem-api.mjs', 'website/scripts/lib/*.mjs') }}
+          restore-keys: ecosystem-api-
+
       - name: Build The Website
         working-directory: ./website
         run: |
           rm -Rf node_modules
           yarn install 
           yarn test
+          yarn build-ecosystem-api
           yarn build 
 
       - name: Cache Website's Build Artifacts
@@ -150,7 +218,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -163,7 +232,7 @@ jobs:
       with:
         ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
     - name: Setup Java
-      uses: actions/setup-java@v6.1.0
+      uses: actions/setup-java@v6.3.0
       with:
         distribution: temurin
         java-version: ${{ matrix.java }}
@@ -172,6 +241,16 @@ jobs:
       uses: sbt/setup-sbt@v1
     - name: Cache scala dependencies
       uses: coursier/cache-action@v9
+    - name: Cache Maven dependencies
+      # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
+      # The ZIO snapshots that sbt publishes there for the spec are not cached.
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/dev/zio/zio*
+        key: maven-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+        restore-keys: maven-${{ matrix.scala }}-
     - name: Run tests
       run: sbt -v ++${{ matrix.scala }} test${{ matrix.platform }}
     - name: Upload Test Results 2.12
@@ -213,7 +292,8 @@ jobs:
   testJvms:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     env:
       CI_RELEASE_MODE: 1 # Run these tests with optimizations enabled
     strategy:
@@ -226,7 +306,7 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -235,13 +315,24 @@ jobs:
         uses: sbt/setup-sbt@v1
       - name: Cache scala dependencies
         uses: coursier/cache-action@v9
+      - name: Cache Maven dependencies
+        # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
+        # The ZIO snapshots that sbt publishes there for the spec are not cached.
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/dev/zio/zio*
+          key: maven-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+          restore-keys: maven-default-
       - name: Test on different JVM versions
         run: sbt -v testJVM
 
   testPlatforms:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -256,7 +347,7 @@ jobs:
         if: ${{ startsWith(matrix.platform, 'Native') }}
         run: sudo apt-get update && sudo apt-get install -y libgc-dev
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -272,13 +363,40 @@ jobs:
       - name: Test on different Scala target platforms
         run: free --si -tmws 10 & sbt -v test${{ matrix.platform }}
 
+  # The example projects under zio-examples/ are standalone builds pinned to published ZIO versions, so they only
+  # need building when they change.
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: changes
+    if: ${{ needs.changes.outputs.examples == 'true' }}
+    steps:
+      - name: Checkout current branch
+        uses: actions/checkout@v7.0.1
+      - name: Setup Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          check-latest: true
+      - name: Setup sbt
+        uses: sbt/setup-sbt@v1
+      - name: Cache scala dependencies
+        uses: coursier/cache-action@v9
+      - name: Compile and test the examples
+        working-directory: zio-examples
+        run: sbt -v "Test/compile; test"
+
   ci:
     if: always()
     runs-on: ubuntu-latest
-    needs: [lint, publishLocal, build-website, test, testJvms, testPlatforms]
+    needs: [changes, lint, publishLocal, build-website, test, testJvms, testPlatforms, examples]
     steps:
       - uses: re-actors/alls-green@release/v1
         with:
+          # A docs-only PR skips the Scala jobs on purpose, and the examples are only built when they change; any
+          # other run needs every job to succeed.
+          allowed-skips: ${{ format('{0}{1}', needs.changes.outputs.code == 'false' && 'lint, publishLocal, test, testJvms, testPlatforms, ' || '', needs.changes.outputs.examples != 'true' && 'examples' || '') }}
           jobs: ${{ toJSON(needs) }}
 
   publish:
@@ -292,7 +410,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -310,6 +428,9 @@ jobs:
 
   update-docs:
     runs-on: ubuntu-latest
+    # Nothing cancels this run any more (see `concurrency` above), so bound it: a hung step would
+    # otherwise hold the library's group for GitHub's 6-hour default.
+    timeout-minutes: 15
     if: ${{ ((github.event_name == 'repository_dispatch') && (github.event.action == 'update-docs')) }}
     steps:
       - name: Git Checkout
@@ -329,10 +450,10 @@ jobs:
           git commit -m "$commit_message" || echo "No changes to commit"
       - name: Generate a token
         id: generate-token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.4.0
         with:
           app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_SECRET }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
       - name: Create Pull Request to Update Docs
         uses: peter-evans/create-pull-request@v8.1.1

@@ -1,11 +1,11 @@
 ---
-id: frequency 
+id: frequency
 title: "Frequency"
 ---
 
 A `Frequency` represents the number of occurrences of specified values. We can think of a `Frequency` as a set of counters associated with each value except that new counters will automatically be created when new values are observed.
 
-Essentially, a `Frequency` is a set of related counters sharing the same name and tags. The counters are set apart from each other by an additional configurable tag. The values of the tag represent the observed distinct values.
+Its state is a single map from each observed string to the number of times it was observed (`MetricState.Frequency#occurrences`). `Metric.frequency` takes no tag parameter; a metric backend such as Prometheus shows each entry of the map as a separate series.
 
 ## API
 ```scala
@@ -15,7 +15,7 @@ object Metric {
 ```
 ## Use Cases
 
-Sets are used to count the occurrences of distinct string values:
+Frequencies are used to count the occurrences of distinct string values:
 - Tracking number of invocations for each service, for an application that uses logical names for its services.
 - Tracking frequency of different types of failures.
 

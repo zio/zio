@@ -1,9 +1,16 @@
 ---
 id: tmap
 title: "TMap"
+description: "Mutable key-value map for STM transactions: put, merge, delete, look up, transform, search and take bindings atomically."
+keywords:
+  - "STM Collections"
+  - "Transactional Map"
+  - "Key-Value Operations"
+  - "Map Transformation"
+  - "Transactional Work Pool"
 ---
 
-A `TMap[A]` is a mutable map that can participate in transactions in STM.
+A `TMap[K, V]` is a mutable map that can participate in transactions in STM.
 
 ## Create a TMap
 
@@ -100,7 +107,7 @@ val retainedEvenValues: UIO[TMap[String, Int]] = (for {
 } yield tMap).commit
 ```
 
-Note that `retainIf` and `removeIf` serve the same purpose as `filter` and `filterNot`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
+Note that `retainIf` and `removeIf` play the role that `filter` and `filterNot` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `retainIf` and `removeIf` are destructive - calling them can modify the collection.
 
 ## Retrieve the value from a TMap
 
@@ -190,9 +197,9 @@ val transformValuesMTMap: UIO[TMap[String, Int]] = (for {
 } yield tMap).commit
 ```
 
-Note that both `transform` and `transformValues` serve the same purpose as `map` and `mapValues`. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `transform` and `transformValues` are destructive - calling them can modify the collection.
+Note that both `transform` and `transformValues` play the role that `map` and `mapValues` play on an immutable collection. The reason for naming them differently was to emphasize a distinction in their nature. Namely, both `transform` and `transformValues` are destructive - calling them can modify the collection.
 
-Folds the elements of a `TMap` using the specified associative binary operator:
+Folds the bindings of a `TMap` into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._
@@ -233,7 +240,7 @@ val foreachTMap = (for {
 
 ## Check TMap membership
 
-Checking whether key-value pair is present in a `TMap`:
+Checking whether a key is present in a `TMap`:
 
 ```scala mdoc:silent
 import zio._
@@ -282,3 +289,60 @@ val tMapValuesList: UIO[List[Int]] = (for {
   list <- tMap.values
 } yield list).commit
 ```
+
+`TMap#toMap` and `TMap#toChunk` copy all the bindings out as a `Map` or as a `Chunk` of pairs.
+
+## Search, Take and Update Many Bindings
+
+The operations above work on one key at a time or on the whole map. `TMap` also has methods that find, remove or update the bindings that match a condition.
+
+To commit the examples in this section and print their results, we use a small helper:
+
+```scala mdoc:silent
+def runSTM[E, A](stm: STM[E, A]): A =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stm.commit).getOrThrowFiberFailure()
+  }
+```
+
+### Searching
+
+`TMap#find` applies a partial function to the first binding at which it is defined and returns the result in an `Option`, and `TMap#findAll` returns the results for every such binding:
+
+```scala mdoc
+runSTM(for {
+  stock <- TMap.make("apple" -> 3, "pear" -> 0, "plum" -> 0)
+  any   <- stock.find { case (fruit, 0) => fruit }
+  all   <- stock.findAll { case (fruit, 0) => fruit }
+} yield (any, all))
+```
+
+### Taking Bindings
+
+`TMap#takeFirst` removes the first binding at which a partial function is defined and returns the function's result, and `TMap#takeSome` removes every such binding and returns the results in a `NonEmptyChunk`. When no binding matches, both retry the transaction, so the fiber waits until another transaction adds one. This makes a `TMap` usable as a pool of work items that consumers claim by a condition:
+
+```scala mdoc
+runSTM(for {
+  jobs    <- TMap.make(1 -> "ready", 2 -> "running", 3 -> "ready")
+  claimed <- jobs.takeSome { case (id, "ready") => id }
+  left    <- jobs.toMap
+} yield (claimed, left))
+```
+
+### Updating Many Bindings
+
+`TMap#deleteAll` removes the bindings of several keys at once. `TMap#removeIfDiscard` and `TMap#retainIfDiscard` work like `TMap#removeIf` and `TMap#retainIf` but do not return the removed bindings. `TMap#putIfAbsent` adds a binding only when the key is missing, and `TMap#updateWith` computes the new value of one key from its current value as an `Option` (the function takes `Option[V]` and returns `Option[V]`), so returning `None` removes the binding:
+
+```scala mdoc
+runSTM(for {
+  counts <- TMap.make("a" -> 1, "b" -> 2)
+  _      <- counts.updateWith("a")(_.map(_ + 10))
+  _      <- counts.updateWith("b")(_ => None)
+  _      <- counts.putIfAbsent("c", 3)
+  result <- counts.toMap
+} yield result)
+```
+
+### Transactional Variants
+
+Many of these methods have a variant whose function returns a transaction instead of a plain value: `TMap#findSTM`, `TMap#findAllSTM`, `TMap#takeFirstSTM`, `TMap#takeSomeSTM`, `TMap#mergeSTM`, `TMap#updateWithSTM` and `TMap#getOrElseSTM`. The function can then read or change other transactional data in the same transaction. In the variants that find or take bindings, the function fails with `None` to skip a binding, and fails with `Some(e)` to fail the whole transaction with `e`.

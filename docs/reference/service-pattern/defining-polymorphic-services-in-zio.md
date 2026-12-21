@@ -24,7 +24,35 @@ trait KeyValueStore[K, V, E, F[_, _]] {
 }
 ```
 
-In the next step, we are going to write its accessors (note: [accessor methods](accessor-methods.md) are deprecated). We might end up with the following snippet code:
+The simplest way to use a polymorphic service is to name its full type when we read it from the environment. A concrete type such as `KeyValueStore[String, Int, String, IO]` always has a `Tag`, so no extra evidence is needed:
+
+```scala mdoc:compile-only
+import zio._
+
+val program: ZIO[KeyValueStore[String, Int, String, IO], String, Int] =
+  ZIO.serviceWithZIO[KeyValueStore[String, Int, String, IO]](_.set("key", 1))
+```
+
+Code that is itself polymorphic needs a `Tag` for each type parameter. For example, a layer constructor that works for any key and value type takes `Tag` evidence for both, because `ZLayer` needs the `Tag` of the service it builds:
+
+```scala mdoc:compile-only
+import zio._
+
+final case class MapStore[K, V](ref: Ref[Map[K, V]]) extends KeyValueStore[K, V, String, IO] {
+  def get(key: K): IO[String, V]           = ref.get.map(_.get(key)).someOrFail(s"$key not found")
+  def set(key: K, value: V): IO[String, V] = ref.update(_.updated(key, value)).as(value)
+  def remove(key: K): IO[String, Unit]     = ref.update(_ - key)
+}
+
+object MapStore {
+  def layer[K: Tag, V: Tag]: ULayer[KeyValueStore[K, V, String, IO]] =
+    ZLayer(Ref.make(Map.empty[K, V]).map(MapStore(_)))
+}
+```
+
+The `zio` package exports the tag types of izumi-reflect: `Tag` for proper types, `TagK`, `TagKK` and `TagK3` for type constructors with one, two and three type parameters, and `EnvironmentTag`. On Scala 3, `Tag` accepts types of any kind, and `TagKK[F]` is another name for `Tag[F]`; see [Scala 2 vs Scala 3](https://zio.dev/izumi-reflect/reference/scala-2-vs-scala-3/) in the izumi-reflect documentation.
+
+If you still write accessor methods, they need `Tag` evidence too. In the next step, we are going to write its accessors (note: [accessor methods](accessor-methods.md) are no longer recommended). We might end up with the following snippet code:
 
 ```scala mdoc:fail:silent
 import zio._
@@ -39,43 +67,12 @@ object KeyValueStore {
   def remove[K, V, E](key: K): ZIO[KeyValueStore[K, V, E, IO], E, Unit] =
     ZIO.serviceWithZIO(_.remove(key))
 }
-
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.get(key))
-//                                                   ^
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.set(key, value))
-//                                                   ^
-// error: could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-// 
-// 
-// <trace>: 
-//   deriving Tag for K, dealiased: K:
-//   could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-//     ZIO.serviceWithZIO(_.remove(key))
-//                       ^
 ```
 
-The compiler generates the following errors:
+On Scala 2, the compiler reports an error like this one for each accessor:
 
 ```
 could not find implicit value for izumi.reflect.Tag[K]. Did you forget to put on a Tag, TagK or TagKK context bound on one of the parameters in K? e.g. def x[T: Tag, F[_]: TagK] = ...
-
-
-<trace>: 
-  deriving Tag for K, dealiased: K:
-  could not find implicit value for Tag[K]: K is a type parameter without an implicit Tag!
-    ZIO.serviceWithZIO[KeyValueStore[K, V, E, IO]](_.get(key))
 ```
 
 As the compiler says, we should put `Tag` as a context-bound for `K`, `V`, and `E` type parameters:
@@ -108,7 +105,7 @@ case class InmemoryKeyValueStore(map: Ref[Map[String, Int]])
     map.update(_.updated(key, value)).map(_ => value)
 
   override def remove(key: String): IO[String, Unit] =
-    map.update(_.removed(key))
+    map.update(_ - key)
 }
 
 object InmemoryKeyValueStore {
@@ -141,7 +138,7 @@ object MainApp extends ZIOAppDefault {
 // Output:
 // 3
 // 3
-// not found
+// Left(key1 not found)
 ```
 
 Note that in the above example, one might want to write accessors more polymorphic. So in this case we should add `TagKK` as a context-bound of the `F` type parameter:
@@ -154,7 +151,9 @@ object KeyValueStore {
   def set[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K, value: V): ZIO[KeyValueStore[K, V, E, F], Nothing, F[E, V]] =
     ZIO.serviceWith[KeyValueStore[K, V, E, F]](_.set(key, value))
 
-  def remove[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K): ZIO[KeyValueStore[K, V, E, F], E, Unit] =
-    ZIO.serviceWith(_.remove(key))
+  def remove[K: Tag, V: Tag, E: Tag, F[_, _] : TagKK](key: K): ZIO[KeyValueStore[K, V, E, F], Nothing, F[E, Unit]] =
+    ZIO.serviceWith[KeyValueStore[K, V, E, F]](_.remove(key))
 }
 ```
+
+Because `F` is abstract, these accessors cannot run the `F[E, V]` value that the service returns: they return it as the result of the `ZIO`, and the caller runs it. When `F` is `IO`, `flatten` runs it: `KeyValueStore.get[String, Int, String, IO]("key").flatten` has type `ZIO[KeyValueStore[String, Int, String, IO], String, Int]`.

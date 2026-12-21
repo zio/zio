@@ -23,13 +23,13 @@ test("timeout") {
 }
 ```
 
-In this example, to test the timeout function without waiting for one minute, we passed the time for one minute using the `adjust` operation. Sometimes, we may want to run these kinds of tests with the `nonFlaky` operator, which runs the test one hundred different times.
+In this example, to test the timeout function without waiting for one minute, we passed the time for one minute using the `adjust` operation. Sometimes, we may want to run these kinds of tests with the `nonFlaky` operator, which runs the test 100 extra times by default (see [Flaky and Non-Flaky Tests](aspects/flaky-and-non-flaky-tests.md)).
 
 The `TestRandom` service has some extra functionality that enables us to test those functionalities with randomness. We can provide seed number to the `TestRandom`, and then we can have an exact expectation of the random function results.
 
 Each of these services, comes with a bunch of functionality that makes it very easy to test effects.
 
-Whenever we need to access the _live_ environment, we can use the `live` method in the `test` package or test annotations like `withLiveConsole`.
+Whenever we need to access the _live_ environment, we can use the `live` method in the `test` package or test aspects like `withLiveConsole`.
 
 ## Resource Management
 
@@ -50,7 +50,7 @@ val test3: Spec[Int, Nothing] = test("kafkatest")(assertTrue(true))
 
 ```scala mdoc:compile-only
 suite("a test suite with shared kafka layer")(test1, test2, test3)
-  .provideCustomLayerShared(kafkaLayer)
+  .provideShared(kafkaLayer)
 ```
 
 This layer going to get acquired once, then we have access to that service within all these three tests within the suite and then it is guaranteed to be released at the end of our tests.
@@ -96,7 +96,7 @@ val genColor: Gen[Any, Color] = DeriveGen[Color]
 
 ## Test Reporting
 
-When tests do fail, it is easy to see what went wrong because the test reporter will show us the entire assertion that failed and the specific part of the assertion that failed. To facilitate this, a variety of assertion combinators are included in the `Assertion` class.
+When tests do fail, it is easy to see what went wrong because the test reporter will show us the entire assertion that failed and the specific part of the assertion that failed. To facilitate this, a variety of assertion combinators are included in the `Assertion` object, and the `assertTrue` macro shows the part of a Boolean expression that failed.
 
 ## Test Aspects
 
@@ -107,15 +107,16 @@ For example, we can apply a timeout to a test by using `test @@ timeout(60.secon
 Test aspects are _highly composable_, so we can combine multiple test aspects together:
 
 ```scala mdoc:compile-only
+import zio.durationInt
 import zio.test._
 import zio.test.TestAspect._
 
 test("another zio test")(???) @@ timeout(60.seconds) @@ jvmOnly
 ```
 
-## Zero Dependencies
+## Cross-Platform
 
-As a library with zero third party dependencies, this project is available on the JVM, ScalaJS, Dotty, and Scala Native. So we can write our tests once and make sure that our code works correctly across all platforms that we support.
+ZIO Test is available on the JVM, Scala.js and Scala Native, and for Scala 2.12, 2.13 and 3. So we can write our tests once and make sure that our code works correctly across all platforms that we support.
 
 ## Build tools other than SBT
 
@@ -123,3 +124,4 @@ This documentation uses SBT build tool exclusively;
 other build tools that support ZIO Test are:
 - [Mill](https://mill-build.org/mill/scalalib/testing.html)
 - [Gradle](https://gradle.org) - with a [plugin](https://github.com/dubinsky/scalajs-gradle)
+- Maven, Gradle and IDEs, through the JUnit modules `zio-test-junit` and `zio-test-junit-engine`. See [Integrating ZIO Test with JUnit](junit-integration.md).

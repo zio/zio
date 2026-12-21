@@ -5,7 +5,7 @@ import monix.eval.{Task, TaskApp}
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Concurrency and Fibers
  *

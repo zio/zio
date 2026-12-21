@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="684" viewBox="0 0 768 684" role="img" aria-labelledby="title desc">
+<title id="title">Producers offer jobs to a bounded queue, workers take them, count them in a Ref and complete a Promise that the main fiber awaits</title>
+<desc id="desc">Producer fibers (two of them) offer jobs to Queue.bounded[Job](5). Worker fibers (three of them) take jobs from the queue. The workers update a Ref[Stats] with updateAndGet and complete a Promise[Nothing, Unit] with succeed. The main fiber awaits the Promise. A full queue suspends producers in offer; an empty queue suspends workers in take. Each job goes to exactly one worker. Exactly one worker completes the Promise: the one whose updateAndGet sees finished == total.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="210" y1="88" x2="210" y2="143" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 152 L205 142 L215 142 Z" fill="#b0b0b0"/>
+<line x1="210" y1="216" x2="210" y2="271" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 280 L205 270 L215 270 Z" fill="#b0b0b0"/>
+<line x1="310" y1="305" x2="431" y2="305" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M440 305 L430 300 L430 310 Z" fill="#b0b0b0"/>
+<line x1="310" y1="385" x2="431" y2="385" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M440 385 L430 380 L430 390 Z" fill="#b0b0b0"/>
+<line x1="540" y1="490" x2="540" y2="427" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M540 418 L535 428 L545 428 Z" fill="#b0b0b0"/>
+<rect x="110.5" y="24.5" width="199" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="52" text-anchor="middle"><tspan font-weight="600">Producer fibers</tspan></text>
+<text x="210" y="72" text-anchor="middle" font-size="13" fill="#b0b0b0">2 of them</text>
+<rect x="110.5" y="152.5" width="199" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="180" text-anchor="middle"><tspan font-weight="600">Queue</tspan></text>
+<text x="210" y="200" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.bounded[Job](5)</tspan></text>
+<rect x="110.5" y="280.5" width="199" height="129" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="210" y="340" text-anchor="middle"><tspan font-weight="600">Worker fibers</tspan></text>
+<text x="210" y="360" text-anchor="middle" font-size="13" fill="#b0b0b0">3 of them</text>
+<rect x="440.5" y="273.5" width="199" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="540" y="301" text-anchor="middle"><tspan font-weight="600">Ref</tspan></text>
+<text x="540" y="321" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Ref[Stats]</tspan></text>
+<rect x="440.5" y="353.5" width="199" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="540" y="381" text-anchor="middle"><tspan font-weight="600">Promise</tspan></text>
+<text x="540" y="401" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Promise[Nothing, Unit]</tspan></text>
+<rect x="470.5" y="490.5" width="139" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="540" y="527" text-anchor="middle"><tspan font-weight="600">Main fiber</tspan></text>
+<text x="222" y="125" text-anchor="start" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">offer</tspan></text>
+<text x="222" y="253" text-anchor="start" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">take</tspan></text>
+<text x="375" y="297" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">updateAndGet</tspan></text>
+<text x="375" y="377" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">succeed(())</tspan></text>
+<text x="552" y="458" text-anchor="start" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">await</tspan></text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="612">A full queue suspends producers in <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">offer</tspan>; an empty queue suspends workers in <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">take</tspan>.</text>
+<text x="32" y="634">Each job goes to exactly one worker.</text>
+<text x="32" y="656">Exactly one worker completes the <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Promise</tspan>: the one whose <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">updateAndGet</tspan> sees <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">finished == total</tspan>.</text>
+</g>
+</g>
+</svg>

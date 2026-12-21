@@ -549,11 +549,11 @@ val jitteredPolicy: Schedule[Any, Any, (Duration, Long)] =
 
 ## 8. Running the Examples
 
-The companion source files for this tutorial live in the `zio-examples/schedule-basics` directory of the ZIO repository. Clone the repository and change into that directory:
+The companion source files for this tutorial live in the `zio-examples/schedule` directory of the ZIO repository. Clone the repository and change into that directory:
 
 ```bash
 git clone https://github.com/zio/zio.git
-cd zio/zio-examples/schedule-basics
+cd zio/zio-examples/schedule
 ```
 
 To compile all examples without running them:
@@ -565,22 +565,19 @@ sbt compile
 To run each example individually from the sbt shell:
 
 ```bash
-sbt "runMain schedulebasics.HelloRepeat"
-sbt "runMain schedulebasics.RepeatCounter"
-sbt "runMain schedulebasics.RetryOnce"
-sbt "runMain schedulebasics.StepContract"
-sbt "runMain schedulebasics.ExponentialDemo"
-sbt "runMain schedulebasics.MapDemo"
-sbt "runMain schedulebasics.CollectAllDemo"
-sbt "runMain schedulebasics.IntersectionDemo"
-sbt "runMain schedulebasics.AndThenDemo"
-sbt "runMain schedulebasics.DriverDemo"
-sbt "runMain schedulebasics.HttpRetryApp"
+sbt "runMain schedule.PrimitiveFactoriesExample"
+sbt "runMain schedule.StepContractExample"
+sbt "runMain schedule.OutputTransformExample"
+sbt "runMain schedule.CompositionExample"
+sbt "runMain schedule.RepeatRetryExample"
+sbt "runMain schedule.DriverApiExample"
+sbt "runMain schedule.CompleteExample"
 ```
 
 `Schedule` is part of ZIO core and requires no extra dependency. Add ZIO core to your own project with:
 
 ```sbt
+// ZIO core (JVM, Scala.js, Scala Native)
 libraryDependencies += "dev.zio" %% "zio" % "@VERSION@"
 ```
 
@@ -602,6 +599,6 @@ This tutorial traced a complete path from "use a schedule" to "understand how a 
 
 With the step-function mental model in hand, the following topics are natural next steps:
 
-- **[Schedule reference](../../reference/schedule.md).** The complete API reference for `Schedule` — every constructor and combinator (including `windowed`, `upTo`, `resetAfter`, `whileInput`, `untilOutput`, `addDelay`, `modifyDelayZIO`, and the cron-like helpers `secondOfMinute`, `minuteOfHour`, `hourOfDay`, `dayOfWeek`, and `dayOfMonth`), the `Driver` interface, retry and repetition patterns, with full type signatures, variance notes, and behavioral descriptions.
+- **[Schedule reference](../../reference/schedule/index.md).** The complete API reference for `Schedule` — every constructor and combinator (including `windowed`, `upTo`, `resetAfter`, `whileInput`, `untilOutput`, `addDelay`, `modifyDelayZIO`, and the cron-like helpers `secondOfMinute`, `minuteOfHour`, `hourOfDay`, `dayOfWeek`, and `dayOfMonth`), the `Driver` interface, retry and repetition patterns, with full type signatures, variance notes, and behavioral descriptions.
 - **ZStream scheduling.** `ZStream.fromSchedule(schedule)` treats any schedule as a finite or infinite source of `Out` values, stepping once per emitted element. This connects scheduling to the broader stream processing API.
 - **Test scheduling.** ZIO Test's `TestClock` lets you advance simulated time instantly, eliminating real sleeping in tests that use `spaced`, `exponential`, or any other delay-based schedule. This is the standard approach for unit-testing retry and repeat logic.

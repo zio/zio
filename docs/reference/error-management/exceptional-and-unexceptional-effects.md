@@ -34,7 +34,7 @@ ZIO.acquireReleaseWith(acquire)(release)(use)
 
 `UIO` and `URIO` carry a compiler-enforced guarantee: the effect cannot fail. No hidden exception can escape through the typed error channel, and the compiler rejects any code that would introduce one. This guarantee is most valuable in three situations.
 
-Cleanup actions and finalizers are the clearest case. The `release` arm of `ZIO.acquireReleaseWith` must be `URIO[R, Any]` precisely because a failing cleanup would otherwise silently swallow the original error. By forcing `release` to be unexceptional, ZIO ensures cleanup always runs to completion and never hides the real cause of a problem.
+Cleanup actions and finalizers are the clearest case. The `release` arm of `ZIO.acquireReleaseWith` must return a `URIO[R, Any]`, so it cannot fail with a typed error. It can still die: if it does, the defect is added after the original cause (`cause ++ releaseCause`), so neither error is lost.
 
 Logging and diagnostics are a second common use. A log action that can fail would contaminate every workflow it instruments with an unwanted error path; modeling it as `UIO` keeps the observability concern separate from the business logic.
 
@@ -50,18 +50,18 @@ import zio._
 def openConnection(): ZIO[Any, Throwable, String] =
   ZIO.succeed("connection")
 
-// The release arm is URIO — the compiler guarantees cleanup cannot fail.
+// The release arm is URIO — the compiler guarantees cleanup cannot fail with a typed error.
 val program: ZIO[Any, Throwable, String] =
   ZIO.acquireReleaseWith(
     acquire = openConnection()
   )(
-    release = conn => ZIO.attempt(s"closed $conn").orDie  // URIO[Any, Unit]
+    release = conn => ZIO.attempt(s"closed $conn").orDie  // URIO[Any, String]
   )(
     use = conn => ZIO.succeed(s"used $conn")
   )
 ```
 
-Because `release` is `URIO[Any, Unit]`, any caller of `program` can be certain that resource cleanup never introduces a new failure channel — the overall effect's error type remains `Throwable`, sourced only from `acquire` or `use`.
+Because `release` returns a `URIO` (the parameter is a function from `A` to `URIO[R, Any]`), any caller of `program` can be certain that resource cleanup never introduces a new failure channel — the overall effect's error type remains `Throwable`, sourced only from `acquire` or `use`.
 
 ## Type Alias Quick Reference
 
@@ -73,4 +73,4 @@ The five main type aliases cover the most common combinations of environment and
 | `URIO[R, A]` | `ZIO[R, Nothing, A]`     | `Nothing` — cannot fail | Infallible effects needing environment |
 | `Task[A]`    | `ZIO[Any, Throwable, A]` | `Throwable`             | Wrapping JVM code that may throw       |
 | `RIO[R, A]`  | `ZIO[R, Throwable, A]`   | `Throwable`             | JVM-code effects needing environment   |
-| `IO[E, A]`   | `ZIO[Any, E, A]`         | Custom `` `E` ``        | Domain-typed errors, no environment    |
+| `IO[E, A]`   | `ZIO[Any, E, A]`         | Custom `E`              | Domain-typed errors, no environment    |

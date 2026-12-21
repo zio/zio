@@ -1,6 +1,13 @@
 ---
 id: tarray
 title: "TArray"
+description: "Array of mutable references for STM transactions: create, read, update, transform, fold and search elements atomically."
+keywords:
+  - "STM Collections"
+  - "Transactional Array"
+  - "Array Element Update"
+  - "Array Transformation"
+  - "Array Search"
 ---
 
 `TArray` is an array of mutable references that can participate in transactions in STM.
@@ -104,7 +111,7 @@ val transformSTMTArray: UIO[TArray[Int]] = (for {
 } yield tArray).commit
 ```
 
-Folds the elements of a `TArray` using the specified associative binary operator:
+Folds the elements of a `TArray` from first to last into one value, starting from the specified zero and combining with the specified function:
 
 ```scala mdoc:silent
 import zio._
@@ -141,4 +148,36 @@ val foreachTArray = (for {
   tQueue <- TQueue.unbounded[Int]
   _      <- tArray.foreach(a => tQueue.offer(a).unit)
 } yield tArray).commit
+```
+
+## Search a TArray
+
+`TArray` has the search and summary methods of a Scala `IndexedSeq`, each running inside a transaction:
+
+| Method                                                        | Returns                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------- |
+| `TArray#find`, `TArray#findLast`                              | The first or last element that satisfies a predicate          |
+| `TArray#collectFirst`                                         | A partial function applied to the first element it accepts    |
+| `TArray#indexOf`, `TArray#lastIndexOf`, `TArray#indexWhere`   | The index of a match, or -1 when there is none                |
+| `TArray#exists`, `TArray#forall`, `TArray#contains`           | Whether some or every element matches                         |
+| `TArray#count`                                                | The number of elements that satisfy a predicate               |
+| `TArray#maxOption`, `TArray#minOption`, `TArray#reduceOption` | The greatest, least or combined element, or `None` when empty |
+| `TArray#toChunk`                                              | All elements, copied into a `Chunk`                           |
+
+Most of them have a variant whose predicate or function returns a transaction: `TArray#findSTM`, `TArray#findLastSTM`, `TArray#collectFirstSTM`, `TArray#indexWhereSTM`, `TArray#existsSTM`, `TArray#forallSTM`, `TArray#countSTM` and `TArray#reduceOptionSTM`.
+
+To search an array of scores and summarize it in one transaction:
+
+```scala mdoc
+def runSTM[E, A](stm: STM[E, A]): A =
+  Unsafe.unsafe { implicit unsafe =>
+    Runtime.default.unsafe.run(stm.commit).getOrThrowFiberFailure()
+  }
+
+runSTM(for {
+  scores <- TArray.make(72, 95, 64, 88)
+  first  <- scores.indexWhere(_ > 90)
+  high   <- scores.count(_ >= 70)
+  best   <- scores.maxOption
+} yield (first, high, best))
 ```

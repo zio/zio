@@ -9,6 +9,9 @@ keywords:
   - "Error Logging"
   - "Error Handling"
   - "Type Safety"
+  - "ZIO.logErrorCause"
+  - "ZIO.logCause"
+  - "Runtime.setUnhandledErrorLogLevel"
 ---
 
 In modern async concurrent applications with a lot of subsystems, if we do not type errors, we are not able to see what section of our code fails with what error. Therefore, this can be very tempting to log errors when they happen. So when we lose type-safety in the whole application it makes us be more sensitive and program defensively. Therefore, whenever we are calling an API we tend to catch its errors, log them as below:
@@ -33,9 +36,11 @@ def upload(name: String): Task[Unit] = {
       ZIO.attempt(...)
 }
 
+def delete(name: String): Task[Unit] = ???
+
 upload("contacts.csv").catchAll {
   case FileExist(name) => delete("contacts.csv") *> upload("contacts.csv")
-  case _ =>
+  case error =>
     for {
       _ <- ZIO.log(error.toString) // logging the error
       _ <- ZIO.fail(error) // failing again (just like rethrowing exceptions in OOP)
@@ -73,3 +78,39 @@ val myApp: ZIO[Any, Nothing, Unit] =
 ```
 
 When we type errors, we know that they can't be lost. So typed errors give us the ability to log less.
+
+## Log a Cause Once, at the Edge
+
+With typed errors, the place to log an error is the place that handles it, such as the top of a request handler or of the main program. Log it there once, with the whole `Cause` rather than the error value alone: the `Cause` also carries defects, the failures of parallel fibers, and the stack trace. `ZIO.logErrorCause` logs a message and a cause at the `Error` level, and `ZIO.logCause` logs them at the current log level, which is `Info` unless changed:
+
+```scala mdoc:compile-only
+import zio._
+
+def handleRequest(path: String): ZIO[Any, String, String] =
+  ZIO.fail(s"no route for $path")
+
+val served: ZIO[Any, Nothing, String] =
+  handleRequest("/upload").catchAllCause { cause =>
+    ZIO.logErrorCause("request failed", cause).as("500 Internal Server Error")
+  }
+```
+
+The [logging tutorial](../../../guides/tutorials/enable-logging-in-a-zio-application.md) covers log levels and the other `ZIO.log*Cause` methods.
+
+A fiber that ends with an error that nothing handled also logs it, as "Fiber ... did not handle an error", at the `Debug` level. The default loggers print `Info` and above, so this message stays hidden, and a fiber that ends only because it was interrupted logs nothing. To see the errors of forked fibers that nobody handles, raise the level with the `Runtime.setUnhandledErrorLogLevel` layer:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  override val bootstrap = Runtime.setUnhandledErrorLogLevel(LogLevel.Warning)
+
+  def run =
+    for {
+      fiber <- ZIO.fail("background sync failed").fork
+      _     <- fiber.await
+    } yield ()
+}
+```
+
+The forked fiber now logs its failure at the `Warning` level, with the cause `background sync failed`.

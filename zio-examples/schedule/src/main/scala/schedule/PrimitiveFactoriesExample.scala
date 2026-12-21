@@ -2,7 +2,7 @@ package schedule
 
 import zio._
 
-/**
+/*
  * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
  * Concept: Primitive factory methods — recurs, spaced, exponential, fixed, forever
  *

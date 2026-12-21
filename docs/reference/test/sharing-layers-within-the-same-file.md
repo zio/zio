@@ -3,13 +3,32 @@ id: sharing-layers-within-the-same-file
 title: "Sharing Layers within the Same File"
 ---
 
-The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer for once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share layers between multiple specs we can use one of the provide methods ending with `Shared`:
+import ThemedImage from '@theme/ThemedImage';
+
+The `Spec` data type has a mechanism to share layers within all tests in a suite. Instead of acquiring and releasing dependencies for each test, we can share the layer within all tests of a given suite. The suite acquires that layer once and shares that between all tests. When the execution of all tests in that suite is finished, the layer will be released. To share a layer between all the tests of the suite it is applied to, we can use one of the provide methods ending with `Shared`:
 - `provideShared`
-- `provideCustomShared`
 - `provideSomeShared`
 - `provideLayerShared`
-- `provideCustomLayerShared`
 - `provideSomeLayerShared`
+
+<ThemedImage
+  alt="In suite(test1, test2).provide(dbLayer), each test gets its own instance of the layer: test1 uses Db 1 and test2 uses Db 2. In suite(test1, test2).provideShared(dbLayer), the suite builds one instance, Db 1, and both tests use it; it is released after the last test. provideShared on an outer suite shares one instance with every suite and test inside it. On a single test, provideShared builds the layer for that test, the same as provide. To share one instance between spec files, use bootstrap; see Sharing Layers Between Multiple Files."
+  sources={{
+    light: '/img/test-layer-lifetime-light.svg',
+    dark: '/img/test-layer-lifetime-dark.svg',
+  }}
+/>
+
+`provide` builds the layer for each test; `provideShared` builds it once for the suite and releases it after the last test.
+
+The methods differ in how they build the layer and what environment they leave:
+
+| Method                         | Description                                                                                                                                                   |
+|--------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `provideShared(layers*)`       | Wires the layers together at compile time, builds the whole environment of the spec once, and shares it between all tests. Returns a `Spec[Any, E]`. |
+| `provideSomeShared[R0](layers*)` | Wires the layers at compile time and builds part of the environment, leaving `R0`.                                                                          |
+| `provideLayerShared(layer)`    | Shares one layer that you have already built by hand with `++` and `>>>`.                                                                                     |
+| `provideSomeLayerShared[R0](layer)` | Shares one layer for part of the environment, leaving `R0`.                                                                                              |
 
 ```scala
 {

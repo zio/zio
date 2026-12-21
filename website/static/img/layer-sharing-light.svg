@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="388" viewBox="0 0 768 388" role="img" aria-labelledby="title desc">
+<title id="title">The debug tree lists Spoon.live twice, but provide builds one Spoon.live and shares it</title>
+<desc id="desc">ZLayer.Debug.tree prints: Cake.live, with Chocolate.live and Flour.live under it, and Spoon.live under each of those. From the same layers, provide builds this graph: Spoon.live, built once and shared, goes to Chocolate.live and to Flour.live, and both go to Cake.live. The tree lists who needs whom, so Spoon.live appears twice; provide builds it once. Each arrow goes from a layer to the one that needs it. It is the same graph that ZLayer.Debug.mermaid draws.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#000000" flood-opacity="0.05"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a">
+<line x1="256" y1="148" x2="373" y2="148" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M382 148 L372 143 L372 153 Z" fill="#6b7280"/>
+<line x1="480" y1="256" x2="456" y2="256" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="456" y1="256" x2="456" y2="187" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M456 178 L451 188 L461 188 Z" fill="#6b7280"/>
+<line x1="640" y1="256" x2="664" y2="256" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="664" y1="256" x2="664" y2="187" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M664 178 L659 188 L669 188 Z" fill="#6b7280"/>
+<line x1="456" y1="120" x2="456" y2="44" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="456" y1="44" x2="493" y2="44" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M502 44 L492 39 L492 49 Z" fill="#6b7280"/>
+<line x1="664" y1="120" x2="664" y2="44" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="664" y1="44" x2="627" y2="44" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M618 44 L628 39 L628 49 Z" fill="#6b7280"/>
+<rect x="32.5" y="60.5" width="223" height="175" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="48" y="88" font-size="13" fill="#000000" fill-opacity="0.7"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">ZLayer.Debug.tree</tspan> prints</text>
+<text x="48" y="120"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">◉&#160;Cake.live</tspan></text>
+<text x="48" y="142"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">├─◑&#160;Chocolate.live</tspan></text>
+<text x="48" y="164"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">│&#160;╰─◑&#160;Spoon.live</tspan></text>
+<text x="48" y="186"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">╰─◑&#160;Flour.live</tspan></text>
+<text x="48" y="208"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">&#160;&#160;╰─◑&#160;Spoon.live</tspan></text>
+<rect x="504.5" y="16.5" width="111" height="55" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="560" y="49" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cake.live</tspan></text>
+<rect x="384.5" y="120.5" width="143" height="55" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="456" y="153" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Chocolate.live</tspan></text>
+<rect x="592.5" y="120.5" width="143" height="55" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="664" y="153" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Flour.live</tspan></text>
+<rect x="480.5" y="224.5" width="159" height="63" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="560" y="251" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Spoon.live</tspan></text>
+<text x="560" y="272" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">built once, shared</text>
+<text x="320" y="138" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">provide</tspan> builds</text>
+<g font-size="13" fill="#000000" fill-opacity="0.7">
+<text x="32" y="332">The tree lists who needs whom, so <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Spoon.live</tspan> appears twice; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">provide</tspan> builds it once.</text>
+<text x="32" y="354">Each arrow goes from a layer to the one that needs it.</text>
+<text x="32" y="376">It is the same graph that <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZLayer.Debug.mermaid</tspan> draws.</text>
+</g>
+</g>
+</svg>

@@ -40,8 +40,13 @@ case object Ok    extends AppStatus
 case object Error extends AppStatus
 
 // E = Error.type, A = Ok.type — both are subtypes of AppStatus
-val status: URIO[Any, AppStatus] =
-  ZIO.fail(Error: AppStatus).merge
+val check: ZIO[Any, Error.type, Ok.type] =
+  ZIO.ifZIO(Random.nextBoolean)(
+    onTrue = ZIO.succeed(Ok),
+    onFalse = ZIO.fail(Error)
+  )
+
+val status: URIO[Any, AppStatus] = check.merge
 ```
 
 ## When to Use

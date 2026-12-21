@@ -14,17 +14,7 @@ keywords:
 
 ## What is a Dependency?
 
-When we implement a service, we might need to use other services. So a dependency is just another service that is required to fulfill its functionality:
-
-```scala
-class Editor {
- val formatter = new Formatter
- val compiler = new Compiler
- 
- def formatAndCompile(code: String): UIO[String] = 
- formatter.format(code).flatMap(compiler.compile)
-}
-```
+When we implement a service, we might need to use other services. So a dependency is just another service that is required to fulfill its functionality. For example, an `Editor` service that formats and compiles code depends on a `Formatter` and a `Compiler` service.
 
 ## What is Dependency Injection?
 
@@ -39,14 +29,14 @@ class Compiler { def compile(code: String): UIO[String] = ZIO.succeed(???) }
 ```
 
 ```scala mdoc:compile-only
-import zio._ 
+import zio._
 
 class Editor {
- private val formatter = new Formatter
- private val compiler = new Compiler
- 
- def formatAndCompile(code: String): UIO[String] =
- formatter.format(code).flatMap(compiler.compile)
+  private val formatter = new Formatter
+  private val compiler = new Compiler
+
+  def formatAndCompile(code: String): UIO[String] =
+    formatter.format(code).flatMap(compiler.compile)
 }
 ```
 
@@ -74,19 +64,20 @@ ZIO has a full solution to the dependency injection problem. It provides a built
 
 1. **ZIO Environment**
 
-    1. We use the `ZIO.serviceXYZ` to access services inside the ZIO environment, without having any knowledge of how the services are created or implemented. Using `ZIO.serviceXYZ` helps us to decouple our usage of services from the implementation of the services.
-  
-     Consequently, all dependencies will be encoded inside the `R` type parameter of our ZIO application. This specifies which services are required to fulfill the application's functionality.
-  
-    2. We use the `ZIO.provideXYZ` to provide services to the ZIO environment. This is the opposite operation of `ZIO.serviceXYZ`. It allows us to inject all dependencies into the ZIO environment.
-    
+    1. We access services with `ZIO.service`, `ZIO.serviceWith` and `ZIO.serviceWithZIO`, without having any knowledge of how the services are created or implemented. This helps us to decouple our usage of services from the implementation of the services.
+
+       Consequently, all dependencies will be encoded inside the `R` type parameter of our ZIO application. This specifies which services are required to fulfill the application's functionality.
+
+    2. We provide services with `ZIO#provide` and its variants. This is the opposite operation of accessing a service. It allows us to inject all dependencies into the ZIO environment.
+
 2. **ZLayer**— We use layers to create the dependency graph that our application depends on.
 
-We can have dependency injection through three simple steps:
+We can have dependency injection in four steps:
 
 1. Accessing services from the ZIO environment
-2. Building the dependency graph
-3. Providing services to the ZIO environment
+2. Writing application logic using services and composing them together
+3. Building the dependency graph using manual or automatic layer construction (optional)
+4. Providing dependencies to the ZIO environment
 
 We will discuss them in more detail throughout [this page](dependency-injection-in-zio.md).
 
@@ -108,7 +99,7 @@ Dependency injection in ZIO is very powerful, which increases developer producti
 
 4. **Resourceful**— It also helps us to have resourceful dependencies, where we can manage the creation and release phases of the dependencies.
 
-5. **Parallelism**— All dependencies are created in parallel, and will be provided to our application.
+5. **Parallelism**— Layers that do not depend on each other are built in parallel; a layer is built after the layers it depends on.
 
 ## Other Frameworks
 
@@ -118,3 +109,10 @@ We can still use other DI solutions. Here are some other options:
 - [Guice](https://github.com/google/guice)
 - [izumi distage](https://izumi.7mind.io/distage/index.html)
 - [MacWire](https://github.com/softwaremill/macwire)
+
+## See Also
+
+- [ZLayer](../contextual/zlayer.md) — the constructors and operators of `ZLayer`, such as `ZLayer.fromFunction`, `launch`, `orElse`, `retry` and `tap`.
+- [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md) — write a layer for a class with `ZLayer.derive`.
+- [ZEnvironment](../contextual/zenvironment.md) — the type-level map that holds the services.
+- [Reloadable Services](../service-pattern/reloadable-services.md) — services that can be reloaded while the application runs.

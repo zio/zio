@@ -2,7 +2,7 @@ package migratecatseffect.catseffect
 
 import cats.effect.{IO, IOApp, Resource}
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Managing Resource Lifecycles
  *
