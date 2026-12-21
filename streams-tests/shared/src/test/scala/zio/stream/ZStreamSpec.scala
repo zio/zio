@@ -3459,10 +3459,7 @@ object ZStreamSpec extends ZIOBaseSpec {
             val stream = ZStream(1) ++ ZStream.fromChannel(ZChannel.refailCause(Cause.fail("a") ++ Cause.die(boom)))
             ZIO.scoped {
               stream.peel(ZSink.head[Int]).flatMap { case (_, rest) =>
-                rest.runDrain.exit.map { exit =>
-                  val cause = exit.causeOption.get
-                  assertTrue(cause.failures == List("a"), cause.defects == List(boom))
-                }
+                rest.runDrain.exit.map(exit => assert(exit)(fails(equalTo("a")) && dies(equalTo(boom))))
               }
             }
           },
