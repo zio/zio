@@ -990,7 +990,60 @@ object ZIOSpec extends ZIOBaseSpec {
       },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
-      }
+      },
+      test("runs every effect once for a large input") {
+        for {
+          ref <- Ref.make(0)
+          _   <- ZIO.foreachParDiscard(1 to 10000)(_ => ref.update(_ + 1))
+          n   <- ref.get
+        } yield assertTrue(n == 10000)
+      },
+      test("runs each effect with the interruptibility of the caller") {
+        val statuses = Ref.make(List.empty[InterruptStatus]).flatMap { ref =>
+          ZIO.foreachParDiscard(1 to 3)(_ => ZIO.checkInterruptible(status => ref.update(status :: _))) *> ref.get
+        }
+        for {
+          interruptible   <- statuses
+          uninterruptible <- statuses.uninterruptible
+        } yield assertTrue(
+          interruptible.size == 3,
+          interruptible.forall(_.isInterruptible),
+          uninterruptible.size == 3,
+          uninterruptible.forall(_.isUninterruptible)
+        )
+      } @@ zioTag(interruption),
+      test("a failure interrupts every other effect and waits for them") {
+        val others = 999
+        for {
+          started     <- Ref.make(0)
+          interrupted <- Ref.make(0)
+          allStarted  <- Promise.make[Nothing, Unit]
+          other = ZIO.uninterruptibleMask { restore =>
+                    started.updateAndGet(_ + 1).flatMap(n => allStarted.succeed(()).when(n == others)) *>
+                      restore(ZIO.never).onInterrupt(interrupted.update(_ + 1))
+                  }
+          failing = allStarted.await *> ZIO.fail("boom")
+          exit   <- ZIO.foreachParDiscard(0 to others)(i => if (i == 0) failing else other).exit
+          s      <- started.get
+          i      <- interrupted.get
+        } yield assert(exit)(fails(equalTo("boom"))) && assertTrue(s == others, i == others)
+      } @@ zioTag(interruption),
+      test("interrupting the caller interrupts every started effect and waits for them") {
+        for {
+          started      <- Ref.make(0)
+          finished     <- Ref.make(0)
+          firstStarted <- Promise.make[Nothing, Unit]
+          effect = ZIO.uninterruptibleMask { restore =>
+                     started.update(_ + 1) *>
+                       restore(firstStarted.succeed(()) *> ZIO.never).ensuring(finished.update(_ + 1))
+                   }
+          fiber <- ZIO.foreachParDiscard(1 to 10000)(_ => effect).fork
+          _     <- firstStarted.await
+          exit  <- fiber.interrupt
+          s     <- started.get
+          f     <- finished.get
+        } yield assert(exit)(isInterrupted) && assertTrue(s >= 1, s == f)
+      } @@ zioTag(interruption)
     ),
     suite("foreachParN")(
       test("returns the list of results in the appropriate order") {
@@ -4778,6 +4831,19 @@ object ZIOSpec extends ZIOBaseSpec {
           } yield assert(exit)(failsCause(containsCause(Cause.fail("fail"))))
         }
       } @@ exceptJS(nonFlaky(500)),
+      test("runs both sides with the interruptibility of the caller") {
+        val side     = ZIO.checkInterruptible(Exit.succeed(_)) <* ZIO.yieldNow
+        val statuses = side.zipPar(side)
+        for {
+          interruptible   <- statuses
+          uninterruptible <- statuses.uninterruptible
+        } yield assertTrue(
+          interruptible._1.isInterruptible,
+          interruptible._2.isInterruptible,
+          uninterruptible._1.isUninterruptible,
+          uninterruptible._2.isUninterruptible
+        )
+      } @@ zioTag(interruption),
       test("is interruptible") {
         for {
           promise1 <- Promise.make[Nothing, Unit]

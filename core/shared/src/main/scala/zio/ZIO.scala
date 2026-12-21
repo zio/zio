@@ -2936,9 +2936,11 @@ sealed trait ZIO[-R, +E, +A]
           val promise = Promise.unsafe.make[Unit, Boolean](FiberId.None)(Unsafe)
           val ref     = new java.util.concurrent.atomic.AtomicBoolean(false)
 
+          // Each side is forked inside this uninterruptible region, so it starts uninterruptible, as
+          // `applyOnExitWithUninterruptible` requires
           def fork[R, E, A](zio: => ZIO[R, E, A], side: Boolean): ZIO[R, Nothing, Fiber[E, A]] =
             graft
-              .applyOnExitWith(restore(zio)) {
+              .applyOnExitWithUninterruptible(restore(zio)) {
                 case _: Exit.Success[?] => if (ref.getAndSet(true)) promise.unsafe.done(Exit.boolean(side))(Unsafe)
                 case _                  => promise.unsafe.done(Exit.failUnit)(Unsafe)
               }
@@ -6349,13 +6351,25 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     )(
       ensuring: Exit[E, A] => Unit
     )(implicit trace: Trace): ZIO[R, E, A] =
-      ZIO.uninterruptibleMask { restore =>
-        restore(zio).exitWith { exit =>
-          ZIO.withFiberRuntime[Any, E, A] { (fiber, _) =>
-            fiber.transferChildren(self.scope)
-            ensuring(exit)
-            exit
-          }
+      ZIO.uninterruptibleMask(restore => applyOnExitWithUninterruptible(restore(zio))(ensuring))
+
+    /**
+     * Variant of [[applyOnExitWith]] for an effect that runs in a fiber whose
+     * interruption is already disabled, such as a fiber forked inside an
+     * uninterruptible region. It adds no mask of its own: `zio` runs with the
+     * interruptibility it was given, and `ensuring` runs uninterruptibly
+     * because the fiber is.
+     */
+    private[zio] def applyOnExitWithUninterruptible[R, E, A](
+      zio: ZIO[R, E, A]
+    )(
+      ensuring: Exit[E, A] => Unit
+    )(implicit trace: Trace): ZIO[R, E, A] =
+      zio.exitWith { exit =>
+        ZIO.withFiberRuntime[Any, E, A] { (fiber, _) =>
+          fiber.transferChildren(self.scope)
+          ensuring(exit)
+          exit
         }
       }
   }
@@ -7470,15 +7484,14 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         ZIO.uninterruptibleMask { restore =>
           val promise = Promise.unsafe.make[Unit, Unit](FiberId.None)(Unsafe)
           val ref     = new java.util.concurrent.atomic.AtomicInteger(size)
+          val onChildExit: Exit[E, Any] => Unit = {
+            case _: Exit.Success[?] => if (ref.decrementAndGet() == 0) promise.unsafe.done(Exit.unit)(Unsafe)
+            case _                  => promise.unsafe.done(Exit.failUnit)(Unsafe)
+          }
           ZIO.transplant { graft =>
-            ZIO.foreach(as) { a =>
-              graft
-                .applyOnExitWith(restore(f(a))) {
-                  case _: Exit.Success[?] => if (ref.decrementAndGet() == 0) promise.unsafe.done(Exit.unit)(Unsafe)
-                  case _                  => promise.unsafe.done(Exit.failUnit)(Unsafe)
-                }
-                .forkDaemon
-            }
+            // Each child is forked inside this uninterruptible region, so it starts uninterruptible, as
+            // `applyOnExitWithUninterruptible` requires
+            ZIO.foreach(as)(a => graft.applyOnExitWithUninterruptible(restore(f(a)))(onChildExit).forkDaemon)
           }.flatMap { fibers =>
             restore(promise.await).foldCauseZIO(
               cause =>
