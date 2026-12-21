@@ -758,6 +758,91 @@ object ZChannelSpec extends ZIOBaseSpec {
           )(equalTo(Chunk.fromIterable(0L to N)))
         }
       ) @@ jvmOnly,
+      suite("reading from an upstream that runs effects")(
+        test("runs the upstream effects and the downstream steps in order") {
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            upstream = ZChannel.fromZIO(events.update(_ :+ "effect 1")) *> ZChannel.write(1) *>
+                         ZChannel.fromZIO(events.update(_ :+ "effect 2")) *> ZChannel.write(2)
+            _ <- (upstream >>> ZChannel
+                   .identity[Nothing, Int, Any]
+                   .mapOutZIO(n => events.update(_ :+ s"read $n"))).runDrain
+            log <- events.get
+          } yield assertTrue(log == Chunk("effect 1", "read 1", "effect 2", "read 2"))
+        },
+        test("fails with the error of an upstream effect, then runs the downstream and upstream finalizers") {
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            upstream = (ZChannel.write(1) *> ZChannel.fromZIO(ZIO.fail("boom")))
+                         .ensuring(events.update(_ :+ "upstream finalizer"))
+            downstream = ZChannel
+                           .identity[String, Int, Any]
+                           .mapOut(_ + 1)
+                           .ensuring(events.update(_ :+ "downstream finalizer"))
+            exit <- (upstream >>> downstream).runCollect.exit
+            log  <- events.get
+          } yield assertTrue(
+            exit == Exit.fail("boom"),
+            log == Chunk("downstream finalizer", "upstream finalizer")
+          )
+        },
+        test("dies with the defect of a downstream error handler that throws after an upstream finalizer dies") {
+          val error  = new RuntimeException("boom")
+          val thrown = new RuntimeException("handler")
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            upstream = ZChannel.write(1).ensuring(events.update(_ :+ "upstream finalizer") *> ZIO.die(error)) *>
+                         ZChannel.write(2)
+            downstream = ZChannel
+                           .identity[Nothing, Int, Any]
+                           .mapErrorCause[Nothing](_ => throw thrown)
+                           .ensuring(events.update(_ :+ "downstream finalizer"))
+            exit <- (upstream >>> downstream).runCollect.exit
+            log  <- events.get
+          } yield assert(exit)(dies(equalTo(thrown))) &&
+            assertTrue(log == Chunk("upstream finalizer", "downstream finalizer"))
+        },
+        test("runs the downstream and upstream finalizers when interrupted during an upstream effect") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            events  <- Ref.make(Chunk.empty[String])
+            upstream = (ZChannel.write(1) *> ZChannel.fromZIO(started.succeed(()) *> ZIO.never))
+                         .ensuring(events.update(_ :+ "upstream finalizer"))
+            downstream = ZChannel
+                           .identity[Nothing, Int, Any]
+                           .mapOut(_ + 1)
+                           .ensuring(events.update(_ :+ "downstream finalizer"))
+            fiber <- (upstream >>> downstream).runDrain.fork
+            _     <- started.await
+            exit  <- fiber.interrupt
+            log   <- events.get
+          } yield assertTrue(exit.isInterrupted, log == Chunk("downstream finalizer", "upstream finalizer"))
+        },
+        test("reads a long upstream that runs an effect before each element") {
+          val n = 100000
+          def upstream(i: Int): ZChannel[Any, Any, Any, Any, Nothing, Int, Unit] =
+            if (i == n) ZChannel.unit
+            else ZChannel.fromZIO(ZIO.succeed(i)).flatMap(ZChannel.write(_)) *> upstream(i + 1)
+
+          for {
+            tuple <-
+              (ZChannel.suspend(upstream(0)) >>> ZChannel.identity[Nothing, Int, Any].mapOut(_.toLong)).runCollect
+          } yield assertTrue(tuple._1.sum == (0L until n.toLong).sum)
+        } @@ jvmOnly,
+        test("runs a hundred stages that each run an effect per element") {
+          val stream =
+            (1 to 100).foldLeft(ZStream.range(0, 1000, 1))((stream, _) => stream.mapZIO(n => ZIO.succeed(n + 1)))
+          assertZIO(stream.runCollect)(equalTo(Chunk.fromIterable(100 until 1100)))
+        },
+        test("runs a long stream of single-element chunks through mapZIO and runForeach") {
+          val n = 100000
+          for {
+            sum   <- Ref.make(0L)
+            _     <- ZStream.range(0, n, 1).mapZIO(i => ZIO.succeed(i.toLong)).runForeach(i => sum.update(_ + i))
+            total <- sum.get
+          } yield assertTrue(total == (0L until n.toLong).sum)
+        } @@ jvmOnly
+      ),
       test("cause is propagated on channel interruption") {
         for {
           promise  <- Promise.make[Nothing, Unit]
