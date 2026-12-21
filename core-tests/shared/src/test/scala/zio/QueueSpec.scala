@@ -85,6 +85,19 @@ object QueueSpec extends ZIOBaseSpec {
         size  <- queue.size
       } yield assert(size)(equalTo(0))
     } @@ zioTag(interruption),
+    test("take on an empty queue is blocked on the taking fiber") {
+      for {
+        queue <- Queue.bounded[Int](100)
+        f     <- queue.take.fork
+        blockingOn <- f.status
+                        .collect(()) { case Fiber.Status.Suspended(_, _, blockingOn) =>
+                          blockingOn
+                        }
+                        .eventually
+        _     <- queue.offer(1)
+        taken <- f.join
+      } yield assertTrue(blockingOn == f.id, taken == 1)
+    },
     test("offer interruption") {
       for {
         queue <- Queue.bounded[Int](2)
@@ -489,6 +502,15 @@ object QueueSpec extends ZIOBaseSpec {
       for {
         selfId <- ZIO.fiberId
         queue  <- Queue.bounded[Int](1)
+        _      <- queue.shutdown
+        res    <- queue.take.sandbox.either
+      } yield assert(res)(isLeft(equalTo(Cause.interrupt(selfId))))
+    },
+    test("shutdown with take on a non-empty queue") {
+      for {
+        selfId <- ZIO.fiberId
+        queue  <- Queue.bounded[Int](1)
+        _      <- queue.offer(1)
         _      <- queue.shutdown
         res    <- queue.take.sandbox.either
       } yield assert(res)(isLeft(equalTo(Cause.interrupt(selfId))))
