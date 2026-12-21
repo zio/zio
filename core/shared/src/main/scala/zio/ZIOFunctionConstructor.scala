@@ -155,7 +155,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 8 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 8 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function8Constructor[A: Tag, B: Tag, C: Tag, D: Tag, F: Tag, G: Tag, H: Tag, I: Tag, R, E, Z]: WithOut[
     (A, B, C, D, F, G, H, I) => ZIO[R, E, Z],
     ZIO[R with A with B with C with D with F with G with H with I, E, Z]
@@ -168,7 +172,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 9 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 9 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function9Constructor[A: Tag, B: Tag, C: Tag, D: Tag, F: Tag, G: Tag, H: Tag, I: Tag, J: Tag, R, E, Z]
     : WithOut[(A, B, C, D, F, G, H, I, J) => ZIO[R, E, Z], ZIO[
       R with A with B with C with D with F with G with H with I with J,
@@ -183,7 +191,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 10 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 10 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function10Constructor[
     A: Tag,
     B: Tag,
@@ -222,7 +234,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 11 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 11 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function11Constructor[
     A: Tag,
     B: Tag,
@@ -263,7 +279,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 12 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 12 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function12Constructor[
     A: Tag,
     B: Tag,
@@ -306,7 +326,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 13 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 13 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function13Constructor[
     A: Tag,
     B: Tag,
@@ -352,7 +376,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 14 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 14 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function14Constructor[
     A: Tag,
     B: Tag,
@@ -402,7 +430,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 15 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 15 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function15Constructor[
     A: Tag,
     B: Tag,
@@ -457,7 +489,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 16 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 16 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function16Constructor[
     A: Tag,
     B: Tag,
@@ -529,7 +565,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 17 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 17 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function17Constructor[
     A: Tag,
     B: Tag,
@@ -635,7 +675,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 18 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 18 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function18Constructor[
     A: Tag,
     B: Tag,
@@ -749,7 +793,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 19 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 19 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function19Constructor[
     A: Tag,
     B: Tag,
@@ -870,7 +918,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 20 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 20 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function20Constructor[
     A: Tag,
     B: Tag,
@@ -996,7 +1048,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 21 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 21 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function21Constructor[
     A: Tag,
     B: Tag,
@@ -1127,7 +1183,11 @@ object ZIOFunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from an effectful function of 22 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 22 arguments that returns a `ZIO`.
+   * Each argument is the service of its type read from the environment, and the
+   * environment `R` of the returned `ZIO` is added to the result.
+   */
   implicit def function22Constructor[
     A: Tag,
     B: Tag,

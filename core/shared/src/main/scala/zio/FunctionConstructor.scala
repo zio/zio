@@ -145,7 +145,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 8 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 8 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function8Constructor[A: Tag, B: Tag, C: Tag, D: Tag, F: Tag, G: Tag, H: Tag, I: Tag, Z]
     : WithOut[(A, B, C, D, F, G, H, I) => Z, ZIO[A with B with C with D with F with G with H with I, Nothing, Z]] =
     new FunctionConstructor[(A, B, C, D, F, G, H, I) => Z] {
@@ -156,7 +159,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 9 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 9 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function9Constructor[A: Tag, B: Tag, C: Tag, D: Tag, F: Tag, G: Tag, H: Tag, I: Tag, J: Tag, Z]: WithOut[
     (A, B, C, D, F, G, H, I, J) => Z,
     ZIO[A with B with C with D with F with G with H with I with J, Nothing, Z]
@@ -169,7 +175,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 10 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 10 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function10Constructor[A: Tag, B: Tag, C: Tag, D: Tag, F: Tag, G: Tag, H: Tag, I: Tag, J: Tag, K: Tag, Z]
     : WithOut[(A, B, C, D, F, G, H, I, J, K) => Z, ZIO[
       A with B with C with D with F with G with H with I with J with K,
@@ -195,7 +204,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 11 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 11 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function11Constructor[
     A: Tag,
     B: Tag,
@@ -234,7 +246,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 12 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 12 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function12Constructor[
     A: Tag,
     B: Tag,
@@ -275,7 +290,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 13 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 13 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function13Constructor[
     A: Tag,
     B: Tag,
@@ -319,7 +337,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 14 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 14 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function14Constructor[
     A: Tag,
     B: Tag,
@@ -367,7 +388,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 15 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 15 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function15Constructor[
     A: Tag,
     B: Tag,
@@ -420,7 +444,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 16 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 16 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function16Constructor[
     A: Tag,
     B: Tag,
@@ -475,7 +502,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 17 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 17 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function17Constructor[
     A: Tag,
     B: Tag,
@@ -562,7 +592,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 18 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 18 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function18Constructor[
     A: Tag,
     B: Tag,
@@ -669,7 +702,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 19 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 19 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function19Constructor[
     A: Tag,
     B: Tag,
@@ -781,7 +817,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 20 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 20 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function20Constructor[
     A: Tag,
     B: Tag,
@@ -901,7 +940,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 21 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 21 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function21Constructor[
     A: Tag,
     B: Tag,
@@ -1026,7 +1068,10 @@ object FunctionConstructor {
         )
     }
 
-  /** Constructs a `ZIO` from a function of 22 arguments. */
+  /**
+   * Constructs a `ZIO` from a function of 22 arguments. Each argument is the
+   * service of its type read from the environment.
+   */
   implicit def function22Constructor[
     A: Tag,
     B: Tag,
