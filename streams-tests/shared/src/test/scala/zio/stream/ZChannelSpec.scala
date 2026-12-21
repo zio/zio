@@ -802,6 +802,20 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assert(exit)(dies(equalTo(thrown))) &&
             assertTrue(log == Chunk("upstream finalizer", "downstream finalizer"))
         },
+        test("passes the defect of a downstream error handler that throws to a reader behind a bridge") {
+          val error  = new RuntimeException("boom")
+          val thrown = new RuntimeException("handler")
+          val upstream =
+            ZChannel.write(1).ensuring(ZIO.die(error)) *> ZChannel.write(2)
+          val downstream =
+            ZChannel.identity[Nothing, Int, Any].mapErrorCause[Nothing](_ => throw thrown)
+          // `mapOutZIOPar` reads its input through a bridge, which a separate fiber fills
+          val bridged = ZChannel.identity[Nothing, Int, Any].mapOutZIOPar(2)(ZIO.succeed(_))
+
+          for {
+            exit <- Live.live(((upstream >>> downstream) >>> bridged).runCollect.exit.timeout(10.seconds))
+          } yield assert(exit)(isSome(dies(equalTo(thrown))))
+        },
         test("runs the downstream and upstream finalizers when interrupted during an upstream effect") {
           for {
             started <- Promise.make[Nothing, Unit]

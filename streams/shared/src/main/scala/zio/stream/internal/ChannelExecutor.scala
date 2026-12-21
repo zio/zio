@@ -741,7 +741,7 @@ private[stream] object ChannelExecutor {
                       val doneEffect = current.onDone(Exit.failCause(cause))
                       if (doneEffect eq null) Exit.unit
                       else doneEffect
-                    }.foldCauseZIO(onFailure, _ => readAux(current)),
+                    }.foldCauseZIO(onFailure, _ => readAfterEffect(current)),
                   _ => readAfterEffect(current)
                 )
             }
