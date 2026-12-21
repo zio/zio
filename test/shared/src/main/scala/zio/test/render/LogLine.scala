@@ -151,8 +151,8 @@ object LogLine {
      * Merges each run of adjacent fragments that have equal styles (compared
      * with `==`) into one fragment, keeping the text and the offset. Fragments
      * in the wrapping styles `Bold`, `Underlined` and `Ansi` are never merged:
-     * they are rendered from the fragment their style holds, so a merged
-     * fragment would lose the text of all but the first of them.
+     * [[ConsoleRenderer]] renders them from the fragment their style holds, so
+     * a merged fragment would lose the text of all but the first of them.
      */
     def optimized: Line = copy(fragments = optimize(fragments))
     private def optimize(fragments: Vector[Fragment]) =
