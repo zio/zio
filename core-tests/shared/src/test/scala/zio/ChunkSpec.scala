@@ -315,6 +315,33 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c.flatMap(f).toList)(equalTo(c.toList.flatMap(f.andThen(_.toList))))
       }
     },
+    suite("flatMap with elements of different classes")(
+      test("keeps primitive values of different types and strings") {
+        val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2L, 'c'))
+      },
+      // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+      test("keeps an array of strings followed by a primitive value") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk.fromArray(Array("a")) else Chunk[Any](i))
+        assertTrue(chunk == Chunk[Any]("a", 2))
+      } @@ jvmOnly,
+      test("keeps a primitive value followed by an array of strings") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk[Any](i) else Chunk.fromArray(Array("a")))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps the elements of lists") {
+        val chunk = Chunk[Any](1, "a", 2.0).flatMap(List(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2.0))
+      },
+      test("keeps the elements of flattened chunks") {
+        val chunk = Chunk[Chunk[Any]](Chunk(1), Chunk("a"), Chunk(true)).flatten
+        assertTrue(chunk == Chunk[Any](1, "a", true))
+      },
+      test("keeps the elements of a vector of values of different classes") {
+        val chunk = Chunk(1).flatMap(_ => Vector[Any](1, "a"))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      }
+    ),
     test("flatten") {
       val chunk = Chunk(Some(1), Some(2), None, None)
       assertTrue(chunk.flatten == Chunk(1, 2))
