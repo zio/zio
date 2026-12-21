@@ -107,6 +107,11 @@ sealed trait Dequeue[+A] extends Serializable {
    * `takeUpTo(max)` returns.
    */
   final def takeBetween(min: Int, max: Int)(implicit trace: Trace): UIO[Chunk[A]] = {
+    // `:+` on an empty chunk allocates a 64-slot append buffer, so a single
+    // element goes in a `Chunk.single`
+    def appended(taken: Chunk[A], b: A): Chunk[A] =
+      if (taken.isEmpty) Chunk.single(b) else taken :+ b
+
     def takeRemainder(min: Int, max: Int, acc: Chunk[A]): UIO[Chunk[A]] =
       if (max < min) ZIO.succeed(acc)
       else
@@ -114,8 +119,8 @@ sealed trait Dequeue[+A] extends Serializable {
           val remaining = min - bs.length
 
           if (remaining <= 0) Exit.succeed(acc ++ bs)
-          else if (remaining == 1) take.map(b => acc ++ bs :+ b)
-          else take.flatMap(b => takeRemainder(remaining - 1, max - bs.length - 1, acc ++ bs :+ b))
+          else if (remaining == 1) take.map(b => appended(acc ++ bs, b))
+          else take.flatMap(b => takeRemainder(remaining - 1, max - bs.length - 1, appended(acc ++ bs, b)))
         }
 
     takeRemainder(min, max, Chunk.empty)

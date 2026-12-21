@@ -275,6 +275,35 @@ object QueueSpec extends ZIOBaseSpec {
           res    <- getter.race(updater)
         } yield assert(res)(hasSize(isGreaterThanEqualTo(5)))
       },
+      test("returns a single-element chunk when it waits for the only element") {
+        for {
+          queue <- Queue.bounded[Int](100)
+          f     <- queue.takeBetween(1, 16).fork
+          _     <- waitForSize(queue, -1)
+          _     <- queue.offer(10)
+          res   <- f.join
+        } yield {
+          val isSingleChunk = res.getClass == Chunk.single(10).getClass
+          assertTrue(res == Chunk(10), isSingleChunk)
+        }
+      },
+      test("returns a null element it waits for") {
+        for {
+          queue <- Queue.bounded[String](100)
+          f     <- queue.takeBetween(1, 16).fork
+          _     <- waitForSize(queue, -1)
+          _     <- queue.offer(null)
+          res   <- f.join
+        } yield assertTrue(res == Chunk(null), res.length == 1)
+      },
+      test("collects the elements it waits for one at a time in order") {
+        for {
+          queue <- Queue.bounded[Int](100)
+          f     <- queue.takeBetween(3, 16).fork
+          _     <- ZIO.foreachDiscard(List(10, 20, 30))(i => waitForSize(queue, -1) *> queue.offer(i))
+          res   <- f.join
+        } yield assertTrue(res == Chunk(10, 20, 30))
+      },
       test("returns elements in the correct order") {
         check(Gen.chunkOf(Gen.int(-10, 10))) { as =>
           for {
