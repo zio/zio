@@ -710,12 +710,10 @@ private[stream] object ChannelExecutor {
                 emitEffect.foldCauseZIO(onFailure, _ => onSuccess())
             } else {
               val next = readStack.pop()
-              if (emitEffect eq null) read(opsTillYield - 1, next)
-              else
-                emitEffect match {
-                  case _: Exit.Success[?] => read(opsTillYield - 1, next)
-                  case _                  => emitEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
-                }
+              emitEffect match {
+                case null | _: Exit.Success[?] => read(opsTillYield - 1, next)
+                case _                         => emitEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
+              }
             }
           case _: ChannelState.Done.type =>
             val doneEffect = current.onDone(current.upstream.getDone)
@@ -725,12 +723,10 @@ private[stream] object ChannelExecutor {
                 doneEffect.foldCauseZIO(onFailure, _ => onSuccess())
             } else {
               val next = readStack.pop()
-              if (doneEffect eq null) read(opsTillYield - 1, next)
-              else
-                doneEffect match {
-                  case _: Exit.Success[?] => read(opsTillYield - 1, next)
-                  case _                  => doneEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
-                }
+              doneEffect match {
+                case null | _: Exit.Success[?] => read(opsTillYield - 1, next)
+                case _                         => doneEffect.foldCauseZIO(onFailure, _ => readAfterEffect(next))
+              }
             }
           case ChannelState.Effect(zio) =>
             val effect = current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
