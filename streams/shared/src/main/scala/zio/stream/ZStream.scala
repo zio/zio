@@ -5246,7 +5246,12 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
         ZChannel.unit
 
     def writeChunks(iterator: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
-      val builder = ChunkBuilder.make[A](maxChunkSize0)
+      // The builder starts at its default capacity and grows with the chunk.
+      // Sizing it for `maxChunkSize0` elements would allocate that many slots
+      // even for an iterator of a few elements, and would only help the first
+      // chunk: `result()` hands a full array over to the chunk, and the builder
+      // then grows again from its default capacity.
+      val builder = ChunkBuilder.make[A]()
 
       def loop(iterator: Iterator[A]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
         builder.clear()

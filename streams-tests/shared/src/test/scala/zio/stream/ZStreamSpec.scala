@@ -5831,6 +5831,29 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream.fromIteratorSucceed(chunk.iterator, maxChunkSize).runCollect)(equalTo(chunk))
           }
         },
+        test("fromIteratorSucceed emits chunks of maxChunkSize elements, then the rest") {
+          ZIO
+            .foreach(chunkBoundaryCases) { case (size, maxChunkSize) =>
+              val ints = Chunk.range(0, size)
+              for {
+                intChunks <- ZStream.fromIteratorSucceed(ints.iterator, maxChunkSize).chunks.runCollect
+                stringChunks <-
+                  ZStream.fromIteratorSucceed(ints.iterator.map(_.toString), maxChunkSize).chunks.runCollect
+              } yield assert(intChunks.map(_.size))(equalTo(expectedChunkSizes(size, maxChunkSize))) &&
+                assert(intChunks.flatten)(equalTo(ints)) &&
+                assert(stringChunks.map(_.size))(equalTo(expectedChunkSizes(size, maxChunkSize))) &&
+                assert(stringChunks.flatten)(equalTo(ints.map(_.toString)))
+            }
+            .map(TestResult.allSuccesses(_))
+        },
+        test("fromIteratorSucceed keeps every element when their type changes after the first ones") {
+          val elements = Chunk.tabulate[Any](40)(i => if (i < 20) i else s"element $i")
+          assertZIO(ZStream.fromIteratorSucceed(elements.iterator).runCollect)(equalTo(elements))
+        },
+        test("fromIteratorSucceed keeps null elements") {
+          val elements = Chunk.tabulate[String](40)(i => if (i % 3 == 0) null else i.toString)
+          assertZIO(ZStream.fromIteratorSucceed(elements.iterator).runCollect)(equalTo(elements))
+        },
         test("fromBlockingIterator") {
           check(Gen.small(Gen.chunkOfN(_)(Gen.int))) { chunk =>
             assertZIO(ZStream.blocking(ZStream.fromIterator(chunk.iterator)).runCollect)(equalTo(chunk))
@@ -6173,6 +6196,25 @@ object ZStreamSpec extends ZIOBaseSpec {
                           }
       testResult <- assertion(chunkCoordination)
     } yield testResult
+
+  /**
+   * Pairs of a collection size and a chunk size around the builder's default
+   * capacity (16) and the default chunk size (4,096).
+   */
+  val chunkBoundaryCases: List[(Int, Int)] =
+    for {
+      size      <- List(0, 1, 15, 16, 17, 33, 100, 4096, 4097, 8192, 10000)
+      chunkSize <- List(2, 16, 17, 100, 4096)
+    } yield (size, chunkSize)
+
+  /**
+   * The sizes of the chunks of a stream of `size` elements emitted in chunks of
+   * at most `chunkSize` elements.
+   */
+  def expectedChunkSizes(size: Int, chunkSize: Int): Chunk[Int] = {
+    val rest = size % chunkSize
+    Chunk.fill(size / chunkSize)(chunkSize) ++ (if (rest > 0) Chunk(rest) else Chunk.empty)
+  }
 
   sealed trait Animal
   case class Dog(name: String) extends Animal
