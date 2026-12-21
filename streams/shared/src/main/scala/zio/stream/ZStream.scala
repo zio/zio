@@ -5139,6 +5139,10 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     ZStream.suspend {
       as match {
         case chunk: Chunk[O] => ZStream.fromChunk(chunk)
+        // The `length` of a range of more than `Int.MaxValue` elements throws,
+        // so ranges are read through their iterator.
+        case range @ (_: Range | _: scala.collection.immutable.NumericRange[_]) =>
+          ZStream.fromIteratorSucceed(range.iterator, chunkSize)
         case seq: scala.collection.IndexedSeq[O] =>
           val chunkSize0     = chunkSize
           val fitsInOneChunk = seq.length <= chunkSize0

@@ -5792,6 +5792,9 @@ object ZStreamSpec extends ZIOBaseSpec {
             _ <- ZStream.fromIterable(1 to 5000000).runDrain
           } yield assertCompletes
         },
+        test("fromIterable streams a Range of more than Int.MaxValue elements") {
+          assertZIO(ZStream.fromIterable(0 to Int.MaxValue).take(3).runCollect)(equalTo(Chunk(0, 1, 2)))
+        },
         test("fromIterable emits a collection that fits in one chunk as one chunk") {
           assertZIO(ZStream(1, 2, 3).chunks.runCollect)(equalTo(Chunk(Chunk(1, 2, 3))))
         },
