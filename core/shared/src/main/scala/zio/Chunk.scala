@@ -16,6 +16,8 @@
 
 package zio
 
+import zio.internal.NoValue
+
 import java.nio._
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicInteger
@@ -1719,6 +1721,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
   private val UpdateBufferSize: Int =
     256
 
+  /**
+   * The default of `applyOrElse` in `collectZIO` and `collectWhileZIO` of array
+   * chunks, which marks an element at which their partial function is not
+   * defined.
+   */
+  private val noValueFn: Any => Any = _ => NoValue
+
   private final case class AppendN[A](start: Chunk[A], buffer: Array[AnyRef], bufferUsed: Int, chain: AtomicInteger)
       extends Chunk[A] { self =>
 
@@ -1873,16 +1882,27 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val builder = ChunkBuilder.make[B]()
       builder.sizeHint(length)
 
-      val orElse = (_: A) => ZIO.succeed(null.asInstanceOf[B])
+      // Takes the value as a parameter: reading the `var` from here would box it.
+      def isNoMatch(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
 
-      def loop(index: Int): ZIO[R, E, Chunk[B]] =
-        if (index < length) {
-          val a = self(index)
-          pf.applyOrElse(a, orElse).flatMap { b =>
+      def loop(index: Int): ZIO[R, E, Chunk[B]] = {
+        // `effect` is what `pf` returns for the first element from `index` on at which it is defined, or `NoValue`
+        // while there is none: the elements at which `pf` is not defined are skipped without building an effect.
+        var effect: Any = NoValue
+        var next        = index
+        while (isNoMatch(effect) && next < length) {
+          effect = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
+          next += 1
+        }
+        if (isNoMatch(effect)) ZIO.succeed(builder.result())
+        else {
+          val index1 = next
+          effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
             if (b != null) builder += b
-            loop(index + 1)
+            loop(index1)
           }
-        } else ZIO.succeed(builder.result())
+        }
+      }
 
       loop(0)
     }
@@ -1917,19 +1937,20 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val builder = ChunkBuilder.make[B]()
         builder.sizeHint(length)
 
-        val orElse = (_: A) => ZIO.succeed(null.asInstanceOf[B])
-
         def loop(index: Int): ZIO[R, E, Chunk[B]] =
           if (index < length) {
-            val a = self(index)
-            pf.applyOrElse(a, orElse).flatMap { b =>
-              if (b != null) {
-                builder += b
-                loop(index + 1)
-              } else {
-                ZIO.succeed(builder.result())
+            val effect    = pf.applyOrElse[A, Any](self(index), Chunk.noValueFn)
+            val isDefined = effect.asInstanceOf[AnyRef] ne NoValue
+            if (isDefined)
+              effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+                if (b != null) {
+                  builder += b
+                  loop(index + 1)
+                } else {
+                  ZIO.succeed(builder.result())
+                }
               }
-            }
+            else ZIO.succeed(builder.result())
           } else ZIO.succeed(builder.result())
 
         loop(0)
