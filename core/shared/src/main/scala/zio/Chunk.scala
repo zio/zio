@@ -1882,38 +1882,33 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val builder = ChunkBuilder.make[B]()
       builder.sizeHint(length)
 
-      // Takes the value as a parameter: reading the `var` from here would box it.
-      def isNoValue(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
+      def add(b: Any): Unit =
+        if (b != null) builder += b.asInstanceOf[B]
 
-      def loop(index: Int): ZIO[R, E, Chunk[B]] = {
-        // `pending` is the first effect from `index` on that has not completed yet, or `NoValue` while there is none.
-        // The elements at which `pf` is not defined are skipped without building an effect, and the value of an
-        // effect that has already succeeded (an `Exit`) is added here: neither recurses on the stack.
-        var pending: Any = NoValue
-        var next         = index
-        while (isNoValue(pending) && next < length) {
-          val result = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
-          next += 1
-          result match {
+      // Called by the run loop once an effect has completed: `scan` can't call itself from there and stay @tailrec.
+      def continueFrom(index: Int): ZIO[R, E, Chunk[B]] =
+        scan(index)
+
+      // An element at which `pf` is not defined, and an effect that has already succeeded (an `Exit`), are handled
+      // in this loop, without recursing on the stack. Any other effect continues the scan once it has completed.
+      @tailrec
+      def scan(index: Int): ZIO[R, E, Chunk[B]] =
+        if (index < length)
+          pf.applyOrElse[A, Any](self(index), Chunk.noValueFn) match {
             case success: Exit.Success[?] =>
-              val b = success.value.asInstanceOf[B]
-              if (b != null) builder += b
-            case _ =>
-              // `NoValue` when `pf` is not defined at the element, which keeps the scan going
-              pending = result
+              add(success.value)
+              scan(index + 1)
+            case _: NoValue.type =>
+              scan(index + 1)
+            case effect =>
+              effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+                add(b)
+                continueFrom(index + 1)
+              }
           }
-        }
-        if (isNoValue(pending)) ZIO.succeed(builder.result())
-        else {
-          val index1 = next
-          pending.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
-            if (b != null) builder += b
-            loop(index1)
-          }
-        }
-      }
+        else ZIO.succeed(builder.result())
 
-      loop(0)
+      scan(0)
     }
 
     override def collectWhile[B](pf: PartialFunction[A, B]): Chunk[B] = {
@@ -1946,45 +1941,35 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val builder = ChunkBuilder.make[B]()
         builder.sizeHint(length)
 
-        // Takes the value as a parameter: reading the `var` from here would box it.
-        def isNoValue(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
+        // Called by the run loop once an effect has completed: `scan` can't call itself from there and stay @tailrec.
+        def continueFrom(index: Int): ZIO[R, E, Chunk[B]] =
+          scan(index)
 
-        def loop(index: Int): ZIO[R, E, Chunk[B]] = {
-          // `pending` is the effect of the element at which the scan stopped, if it has not completed yet, or
-          // `NoValue`. The value of an effect that has already succeeded (an `Exit`) is added here, so that it doesn't
-          // recurse on the stack.
-          var pending: Any = NoValue
-          var next         = index
-          var collecting   = true
-          while (collecting && next < length) {
-            val result = pf.applyOrElse[A, Any](self(next), Chunk.noValueFn)
-            next += 1
-            result match {
+        // The element at which `pf` is not defined, and an effect that has already succeeded (an `Exit`), are handled
+        // in this loop, without recursing on the stack. Any other effect continues the scan once it has completed.
+        @tailrec
+        def scan(index: Int): ZIO[R, E, Chunk[B]] =
+          if (index < length)
+            pf.applyOrElse[A, Any](self(index), Chunk.noValueFn) match {
               case success: Exit.Success[?] =>
                 val b = success.value.asInstanceOf[B]
-                if (b != null) builder += b
-                else collecting = false
-              case _ =>
-                // `NoValue` when `pf` is not defined at the element, which ends the collection
-                pending = result
-                collecting = false
-            }
-          }
-          if (isNoValue(pending)) ZIO.succeed(builder.result())
-          else {
-            val index1 = next
-            pending.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
-              if (b != null) {
-                builder += b
-                loop(index1)
-              } else {
+                if (b != null) {
+                  builder += b
+                  scan(index + 1)
+                } else ZIO.succeed(builder.result())
+              case _: NoValue.type =>
                 ZIO.succeed(builder.result())
-              }
+              case effect =>
+                effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+                  if (b != null) {
+                    builder += b
+                    continueFrom(index + 1)
+                  } else ZIO.succeed(builder.result())
+                }
             }
-          }
-        }
+          else ZIO.succeed(builder.result())
 
-        loop(0)
+        scan(0)
       }
 
     override def dropWhile(f: A => Boolean): Chunk[A] = {
