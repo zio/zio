@@ -276,7 +276,7 @@ object ZPool {
               if (size <= range.start || free < 0)
                 allocate -> State(size, free + 1)
               else
-                ZIO.unit -> State(size - 1, free)
+                getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
             }.flatten
 
         ZIO.acquireRelease(acquire)(release).flatMap(_.result).disconnect
@@ -311,7 +311,8 @@ object ZPool {
               items.take.flatMap { attempted =>
                 attempted.forEach(a => allocated.update(_ - a)) *>
                   attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1))
+                  state.update(state => state.copy(size = state.size - 1)) *>
+                  getAndShutdown.whenZIO(isShuttingDown.get)
               },
               State(size, free - 1)
             )
