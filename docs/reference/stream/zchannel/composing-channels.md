@@ -3,9 +3,274 @@ id: composing-channels
 title: "Composing Channels"
 ---
 
-We can write more complex channels by using `read` operators and composing them recursively. 
+We can write more complex channels by connecting channels together and by composing `ZChannel.read*` operators recursively. Most examples on this page connect a producer channel to a consumer channel with `>>>`, so the page starts with the two operators that connect channels: `ZChannel#pipeTo` and `ZChannel#pipeToOrFail`.
 
-Let's try some examples:
+## Piping Channels With `ZChannel#pipeTo`
+
+`ZChannel#pipeTo` connects two channels: everything the first channel writes to its output port becomes the input of the second channel. We call the first channel the upstream and the second channel the downstream. `ZChannel#>>>` is the symbolic alias of `ZChannel#pipeTo`:
+
+```scala
+sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone] {
+  def pipeTo[Env1 <: Env, OutErr2, OutElem2, OutDone2](
+    that: => ZChannel[Env1, OutErr, OutElem, OutDone, OutErr2, OutElem2, OutDone2]
+  ): ZChannel[Env1, InErr, InElem, InDone, OutErr2, OutElem2, OutDone2]
+
+  def >>>[Env1 <: Env, OutErr2, OutElem2, OutDone2](
+    that: => ZChannel[Env1, OutErr, OutElem, OutDone, OutErr2, OutElem2, OutDone2]
+  ): ZChannel[Env1, InErr, InElem, InDone, OutErr2, OutElem2, OutDone2]
+}
+```
+
+The upstream's three output types become the downstream's three input types: its error type `OutErr` becomes the downstream's `InErr`, its element type `OutElem` becomes `InElem`, and its done type `OutDone` becomes `InDone`. The piped channel keeps the input side of the upstream and the output side of the downstream, so it writes what the downstream writes and ends the way the downstream ends.
+
+Piping moves three kinds of values from the upstream to the downstream: elements, the done value, and errors. The next sections look at each of them.
+
+### Elements and Done Values
+
+The downstream reads the upstream's elements one at a time, for example with `ZChannel.readWith` or `ZChannel.readWithCause`. When the upstream finishes, the downstream's done handler receives the upstream's done value. The piped channel ends with the downstream's done value, so the upstream's done value reaches the result only when the downstream returns it.
+
+In the following example, `times10` writes each input multiplied by ten and ends with the sum of its inputs together with the upstream's done value:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val producer: ZChannel[Any, Any, Any, Any, Nothing, Int, String] =
+    ZChannel.writeAll(1, 2, 3).as("upstream done")
+
+  def times10(sum: Int): ZChannel[Any, ZNothing, Int, String, Nothing, Int, (Int, String)] =
+    ZChannel.readWithCause(
+      (i: Int) => ZChannel.write(i * 10) *> times10(sum + i),
+      (cause: Cause[ZNothing]) => ZChannel.refailCause(cause),
+      (done: String) => ZChannel.succeed((sum, done))
+    )
+
+  def run = (producer >>> times10(0)).runCollect.debug
+}
+// Output:
+// (Chunk(10,20,30),(6,upstream done))
+```
+
+The input error type of `times10` is `ZNothing`, the same input error type that the channels of `ZSink` and `ZPipeline` use: the channel never receives a typed error, and `ZChannel.refailCause` passes any other cause on. With `Nothing` in that position instead, Scala 2 cannot infer the types of `ZChannel.write(i * 10) *> times10(sum + i)`.
+
+### When the Downstream Stops Early
+
+The downstream drives the piped channel: the upstream runs only when the downstream reads from it. When the downstream finishes before it has read everything, the upstream does not produce its remaining elements. The downstream's finalizers run first, then the upstream's finalizers.
+
+In the following example, `numbers` can produce five elements, but `firstTwo` reads only two of them. `ZChannel.read` reads one element, and fails with `None` when the upstream ends first:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val numbers: ZChannel[Any, Any, Any, Any, Nothing, Int, Unit] =
+    ZChannel
+      .writeAll(1, 2, 3, 4, 5)
+      .mapOutZIO(i => Console.printLine(s"producing $i").orDie.as(i))
+      .ensuring(Console.printLine("producer finalizer").orDie)
+
+  val firstTwo: ZChannel[Any, Any, Int, Any, None.type, Nothing, (Int, Int)] =
+    (ZChannel.read[Int] <*> ZChannel.read[Int])
+      .ensuring(Console.printLine("consumer finalizer").orDie)
+
+  def run = (numbers >>> firstTwo).runCollect.debug
+}
+// Output:
+// producing 1
+// producing 2
+// consumer finalizer
+// producer finalizer
+// (Chunk(),(1,2))
+```
+
+The upstream produces only the two elements that the downstream reads. The downstream writes nothing, so the collected output is empty, and the piped channel ends with the downstream's done value `(1,2)`.
+
+### Upstream Failures
+
+With `ZChannel#pipeTo`, an upstream failure is a typed input error for the downstream. `ZChannel.readWith` passes it to its error handler, and the downstream decides what happens next: it can recover, fail with another error, or fail with the same error.
+
+In the following example, `sumOrRecover` adds up its inputs and recovers when the upstream fails:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val failing: ZChannel[Any, Any, Any, Any, String, Int, Unit] =
+    ZChannel.writeAll(1, 2) *> ZChannel.fail("boom")
+
+  def sumOrRecover(sum: Int): ZChannel[Any, String, Int, Any, Nothing, Nothing, String] =
+    ZChannel.readWith(
+      (i: Int) => sumOrRecover(sum + i),
+      (e: String) => ZChannel.succeed(s"recovered from $e after summing $sum"),
+      (_: Any) => ZChannel.succeed(s"sum is $sum")
+    )
+
+  def run = (failing pipeTo sumOrRecover(0)).run.exit.debug
+}
+// Output:
+// Success(recovered from boom after summing 3)
+```
+
+Defects and interruptions are not typed errors. `ZChannel.readWith` does not call its error handler for them, so the downstream fails with the same cause. A downstream that needs to see them reads with `ZChannel.readWithCause`, whose handler receives the whole `Cause`.
+
+## Piping Channels With `ZChannel#pipeToOrFail`
+
+The channels inside `ZSink` and `ZPipeline` have the input error type `ZNothing`, so they never receive a typed error from their upstream. `ZChannel#pipeTo` cannot connect an upstream that can fail to such a channel, because the upstream's error type must be the downstream's input error type, and the code does not compile. `ZChannel#pipeToOrFail` connects them, and the upstream's failure bypasses the downstream's error handling and becomes the failure of the piped channel:
+
+```scala
+sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone] {
+  def pipeToOrFail[Env1 <: Env, OutErr1 >: OutErr, OutElem2, OutDone2](
+    that: => ZChannel[Env1, Nothing, OutElem, OutDone, OutErr1, OutElem2, OutDone2]
+  ): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone2]
+}
+```
+
+The downstream's input error type is `Nothing`, and every channel fits there, whatever its own input error type. The error type `OutErr1` of the piped channel is a supertype of the upstream's error type, because the piped channel can fail with an error of either channel. Elements, done values and early stops work the same way as with `ZChannel#pipeTo`.
+
+This is the operator that ZIO Streams uses to run a stream into a sink: `ZStream#run` pipes the stream's channel into the sink's channel with `ZChannel#pipeToOrFail`. A stream that fails makes the run fail with the stream's own error, and the sink's finalizers still run.
+
+### How the Downstream Sees an Upstream Failure
+
+With `ZChannel#pipeToOrFail`, the downstream never receives the upstream's typed error. It receives a defect (`Cause.Die`) instead, which wraps the upstream's cause. `ZChannel.readWith` does not call its error handler for a defect, so the downstream fails with that defect, and `ZChannel#pipeToOrFail` turns it back into the upstream's original cause.
+
+The `sumOrRecover` channel from the previous section recovers under `ZChannel#pipeTo`, but not under `ZChannel#pipeToOrFail`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val failing: ZChannel[Any, Any, Any, Any, String, Int, Unit] =
+    ZChannel.writeAll(1, 2) *> ZChannel.fail("boom")
+
+  def sumOrRecover(sum: Int): ZChannel[Any, String, Int, Any, Nothing, Nothing, String] =
+    ZChannel.readWith(
+      (i: Int) => sumOrRecover(sum + i),
+      (e: String) => ZChannel.succeed(s"recovered from $e after summing $sum"),
+      (_: Any) => ZChannel.succeed(s"sum is $sum")
+    )
+
+  def run =
+    for {
+      a <- (failing pipeTo sumOrRecover(0)).run.exit
+      _ <- Console.printLine(s"pipeTo:       $a")
+      b <- (failing pipeToOrFail sumOrRecover(0)).run.exit
+      _ <- Console.printLine(s"pipeToOrFail: $b")
+    } yield ()
+}
+// Output:
+// pipeTo:       Success(recovered from boom after summing 3)
+// pipeToOrFail: Failure(Fail(boom,StackTrace.none))
+```
+
+A downstream that reads with `ZChannel.readWithCause` receives the defect in its handler. In the following example, `inspect` prints what it receives and then fails with the same cause:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val failing: ZChannel[Any, Any, Any, Any, String, Int, Unit] =
+    ZChannel.writeAll(1, 2) *> ZChannel.fail("boom")
+
+  lazy val inspect: ZChannel[Any, ZNothing, Int, Any, String, Nothing, Unit] =
+    ZChannel.readWithCause(
+      (_: Int) => inspect,
+      (cause: Cause[ZNothing]) =>
+        ZChannel.fromZIO(
+          Console.printLine(s"isDie = ${cause.isDie}, failureOption = ${cause.failureOption}").orDie
+        ) *> ZChannel.refailCause(cause),
+      (_: Any) => ZChannel.unit
+    )
+
+  def run = (failing pipeToOrFail inspect).run.exit.debug
+}
+// Output:
+// isDie = true, failureOption = None
+// Failure(Fail(boom,StackTrace.none))
+```
+
+The result of the piped channel depends on what the downstream does with that cause:
+
+- If the downstream fails with the cause it received, as `ZChannel.readWith` and `ZChannel.refailCause` do, the piped channel fails with the upstream's original cause.
+- If the downstream combines the cause with failures of its own, the piped channel fails with the combined cause, in which the upstream's original cause replaces the defect.
+- If the downstream fails with a cause of its own, or recovers and succeeds, the piped channel ends the way the downstream ends.
+
+Sinks behave the same way. A sink that inspects its error cause, for example with `ZSink#mapErrorCause`, sees an upstream failure as a defect.
+
+### Finalizers When the Upstream Fails
+
+Because an upstream failure ends the downstream too, both channels release their resources. The downstream's finalizers run first, then the upstream's finalizers, and the piped channel fails after both:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val failing: ZChannel[Any, Any, Any, Any, String, Int, Unit] =
+    (ZChannel.writeAll(1, 2) *> ZChannel.fail("boom"))
+      .ensuring(Console.printLine("producer finalizer").orDie)
+
+  lazy val drain: ZChannel[Any, ZNothing, Int, Any, Nothing, Nothing, Unit] =
+    ZChannel.readWithCause(
+      (i: Int) => ZChannel.fromZIO(Console.printLine(s"read $i").orDie) *> drain,
+      (cause: Cause[ZNothing]) => ZChannel.refailCause(cause),
+      (_: Any) => ZChannel.unit
+    )
+
+  def run =
+    (failing pipeToOrFail drain.ensuring(Console.printLine("consumer finalizer").orDie)).run.exit.debug
+}
+// Output:
+// read 1
+// read 2
+// consumer finalizer
+// producer finalizer
+// Failure(Fail(boom,StackTrace.none))
+```
+
+## Choosing Between `ZChannel#pipeTo` and `ZChannel#pipeToOrFail`
+
+Both operators connect the same two channels; they differ only in who handles an upstream failure. ZIO Streams uses both, and its own methods show when each one fits:
+
+| The downstream                                                       | Operator                          | Used by                                                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| handles the upstream's typed errors                                  | `ZChannel#pipeTo`, `ZChannel#>>>` | `ZStream#pipeThroughChannel`                                                                                                               |
+| has the input error type `ZNothing`, like a sink or pipeline channel | `ZChannel#pipeToOrFail`           | `ZStream#run`, `ZStream#runScoped`, `ZStream#pipeThrough`, `ZStream#pipeThroughChannelOrFail`, `ZPipeline#>>>`, `ZSink#contramapChunksZIO` |
+
+Use `ZChannel#pipeTo` when the downstream is written to react to the upstream's errors, for example to recover from them or to translate them. Use `ZChannel#pipeToOrFail` when the downstream should only process elements, and an upstream failure should end the piped channel with the upstream's own error.
+
+`ZStream#pipeThroughChannel` and `ZStream#pipeThroughChannelOrFail` show the difference at the stream level. The `recovering` channel converts its inputs to strings and, when its upstream fails, writes a last element and ends:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+object MainApp extends ZIOAppDefault {
+  val stream: ZStream[Any, String, Int] = ZStream(1, 2) ++ ZStream.fail("boom")
+
+  lazy val recovering: ZChannel[Any, String, Chunk[Int], Any, Nothing, Chunk[String], Any] =
+    ZChannel.readWith(
+      (in: Chunk[Int]) => ZChannel.write(in.map(_.toString)) *> recovering,
+      (e: String) => ZChannel.write(Chunk(s"stopped: $e")),
+      (_: Any) => ZChannel.unit
+    )
+
+  def run =
+    for {
+      a <- stream.pipeThroughChannel(recovering).runCollect.exit
+      _ <- Console.printLine(s"pipeThroughChannel:       $a")
+      b <- stream.pipeThroughChannelOrFail(recovering).runCollect.exit
+      _ <- Console.printLine(s"pipeThroughChannelOrFail: $b")
+    } yield ()
+}
+// Output:
+// pipeThroughChannel:       Success(Chunk(1,2,stopped: boom))
+// pipeThroughChannelOrFail: Failure(Fail(boom,StackTrace.none))
+```
 
 ## Simple Echo Channel
 
