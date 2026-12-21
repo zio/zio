@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="440" viewBox="0 0 704 440" role="img" aria-labelledby="title desc">
+<title id="title">What one queue.offer(a) call does, and how a full bounded, dropping or sliding queue handles it</title>
+<desc id="desc">queue.offer(a) checks whether there is room in the queue. If there is, a is added and offer returns true; if a take is waiting on an empty queue, a goes straight to it. If the queue is full, it depends on how the queue was made: Queue.bounded makes the offer wait for space, then returns true; Queue.dropping drops a and returns false; Queue.sliding drops the oldest value, adds a and returns true. Queue.unbounded always has room, so its offer always returns true. An empty queue suspends take until an offer arrives. After shutdown, offer and take are interrupted.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="352" y1="64" x2="352" y2="93" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M352 102 L347 92 L357 92 Z" fill="#b0b0b0"/>
+<line x1="456" y1="152" x2="501" y2="152" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M510 152 L500 147 L500 157 Z" fill="#b0b0b0"/>
+<line x1="352" y1="200" x2="352" y2="240" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<line x1="132" y1="240" x2="572" y2="240" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<line x1="132" y1="240" x2="132" y2="269" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M132 278 L127 268 L137 268 Z" fill="#b0b0b0"/>
+<line x1="352" y1="240" x2="352" y2="269" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M352 278 L347 268 L357 268 Z" fill="#b0b0b0"/>
+<line x1="572" y1="240" x2="572" y2="269" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M572 278 L567 268 L577 268 Z" fill="#b0b0b0"/>
+<rect x="256.5" y="16.5" width="191" height="47" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="352" y="45" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">queue.offer(a)</tspan></text>
+<path d="M352 104 L456 152 L352 200 L248 152 Z" fill="#2a2b30"/>
+<text x="352" y="157" text-anchor="middle">room in the queue?</text>
+<rect x="512.5" y="110.5" width="175" height="83" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="600" y="140" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">a</tspan> is added: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">true</tspan></text>
+<text x="600" y="160" text-anchor="middle" font-size="13" fill="#b0b0b0">or goes straight to</text>
+<text x="600" y="178" text-anchor="middle" font-size="13" fill="#b0b0b0">a waiting <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">take</tspan></text>
+<rect x="32.5" y="280.5" width="199" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="132" y="307" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.bounded</tspan></text>
+<text x="132" y="328" text-anchor="middle" font-size="13" fill="#b0b0b0">waits for space, then <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">true</tspan></text>
+<rect x="252.5" y="280.5" width="199" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="352" y="307" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.dropping</tspan></text>
+<text x="352" y="328" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">a</tspan> is dropped: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">false</tspan></text>
+<rect x="472.5" y="280.5" width="199" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="572" y="307" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.sliding</tspan></text>
+<text x="572" y="328" text-anchor="middle" font-size="13" fill="#b0b0b0">oldest out, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">a</tspan> in: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">true</tspan></text>
+<text x="484" y="142" text-anchor="middle" font-size="13" fill="#b0b0b0">yes</text>
+<text x="364" y="224" font-size="13" fill="#b0b0b0">no, full</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="384"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Queue.unbounded</tspan> always has room, so its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">offer</tspan> always returns <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">true</tspan>.</text>
+<text x="32" y="406">An empty queue suspends <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">take</tspan> until an <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">offer</tspan> arrives.</text>
+<text x="32" y="428">After <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">shutdown</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">offer</tspan> and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">take</tspan> are interrupted.</text>
+</g>
+</g>
+</svg>

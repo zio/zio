@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="448" viewBox="0 0 640 448" role="img" aria-labelledby="title desc">
+<title id="title">How long a child fiber lives, for each way of forking it</title>
+<desc id="desc">Lifetime bars, time going from left to right. The parent fiber's bar ends at the line marked parent ends. A Scope's bar ends later, at the line marked Scope closes. A fork child's bar ends at parent ends. A forkDaemon child's bar runs on past both lines: it runs until it ends or the app ends. A forkScoped or forkIn child's bar ends at Scope closes. When the parent ends, it interrupts its fork children and waits for them. forkScoped uses the Scope in the environment; forkIn(scope) uses scope. A child whose work finishes sooner just ends sooner.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="416" y1="48" x2="416" y2="304" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 6"/>
+<line x1="528" y1="48" x2="528" y2="304" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 6"/>
+<line x1="272" y1="328" x2="599" y2="328" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M608 328 L598 323 L598 333 Z" fill="#b0b0b0"/>
+<rect x="272.5" y="56.5" width="143" height="31" rx="8" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<rect x="272.5" y="104.5" width="255" height="31" rx="8" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="1"/>
+<rect x="304.5" y="168.5" width="111" height="31" rx="8" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="304.5" y="216.5" width="303" height="31" rx="8" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<rect x="304.5" y="264.5" width="223" height="31" rx="8" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="596" y="237" text-anchor="end" font-size="13" fill="#b0b0b0">until it ends or the app ends</text>
+<text x="416" y="31" text-anchor="middle" font-weight="700" fill="#f87171">parent ends</text>
+<text x="528" y="31" text-anchor="middle" font-weight="700" fill="#fbbf24"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Scope</tspan> closes</text>
+<text x="32" y="77">Parent fiber</text>
+<text x="32" y="125">A <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Scope</tspan></text>
+<text x="32" y="189"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fork</tspan> child</text>
+<text x="32" y="237"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">forkDaemon</tspan> child</text>
+<text x="32" y="285"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">forkScoped</tspan> / <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">forkIn</tspan> child</text>
+<text x="608" y="350" text-anchor="end" font-size="13" fill="#b0b0b0">time</text>
+<g fill="#b0b0b0">
+<text x="32" y="384">When the parent ends, it interrupts its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fork</tspan> children and waits for them.</text>
+<text x="32" y="406"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">forkScoped</tspan> uses the <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Scope</tspan> in the environment; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">forkIn(scope)</tspan> uses <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">scope</tspan>.</text>
+<text x="32" y="428">A child whose work finishes sooner just ends sooner.</text>
+</g>
+</g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="432" viewBox="0 0 640 432" role="img" aria-labelledby="title desc">
+<title id="title">What happens when one fiber interrupts another</title>
+<desc id="desc">Two lanes, the caller fiber on the left and the target fiber on the right. The caller's fiber.interrupt sends the interrupt signal to the target and waits. The target signals its children at once, stops before its next step, then runs its finalizers and waits for its children. Then the target's Exit goes back to the caller, and interrupt returns it. Inside an uninterruptible region, the target stops only when the region ends. Error handlers such as catchAll and catchAllCause are skipped; only finalizers run. fiber.interruptFork sends the same signal but does not wait.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#000000" flood-opacity="0.05"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a">
+<line x1="256" y1="96" x2="374" y2="96" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M383 96 L373 91 L373 101 Z" fill="#6b7280"/>
+<line x1="496" y1="128" x2="496" y2="150" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M496 159 L491 149 L501 149 Z" fill="#6b7280"/>
+<line x1="496" y1="224" x2="496" y2="246" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M496 255 L491 245 L501 245 Z" fill="#6b7280"/>
+<line x1="384" y1="288" x2="266" y2="288" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 6"/>
+<path d="M257 288 L267 283 L267 293 Z" fill="#6b7280"/>
+<line x1="144" y1="128" x2="144" y2="256" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 6"/>
+<text x="144" y="31" text-anchor="middle" font-weight="700" fill="#c82020">Caller fiber</text>
+<text x="496" y="31" text-anchor="middle" font-weight="700" fill="#c82020">Target fiber</text>
+<rect x="32.5" y="64.5" width="223" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<rect x="384.5" y="64.5" width="223" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<rect x="384.5" y="160.5" width="223" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<rect x="384.5" y="256.5" width="223" height="63" rx="10" fill="#f59e0b" fill-opacity="0.12" stroke="#f59e0b" stroke-width="1"/>
+<rect x="32.5" y="256.5" width="223" height="63" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="144" y="91" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fiber.interrupt</tspan></text>
+<text x="144" y="111" text-anchor="middle">sends the signal and waits</text>
+<text x="496" y="101" text-anchor="middle">Signals its children at once</text>
+<text x="496" y="197" text-anchor="middle">Stops before its next step</text>
+<text x="496" y="283" text-anchor="middle">Runs its finalizers and</text>
+<text x="496" y="303" text-anchor="middle">waits for its children</text>
+<text x="144" y="283" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">interrupt</tspan> returns</text>
+<text x="144" y="303" text-anchor="middle">the target's <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Exit</tspan></text>
+<text x="320" y="81" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">signal</text>
+<text x="320" y="313" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Exit</tspan></text>
+<text x="156" y="197" font-size="13" fill="#000000" fill-opacity="0.7">waits</text>
+<g fill="#000000" fill-opacity="0.7">
+<text x="32" y="368">Inside an uninterruptible region, the target stops only when the region ends.</text>
+<text x="32" y="390">Error handlers such as <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAll</tspan> and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAllCause</tspan> are skipped; only finalizers run.</text>
+<text x="32" y="412"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fiber.interruptFork</tspan> sends the same signal but does not wait.</text>
+</g>
+</g>
+</svg>
