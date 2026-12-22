@@ -1610,7 +1610,11 @@ sealed trait ZIO[-R, +E, +A]
       fails <- Ref.make[Int](ios.size)
       c <- ZIO.uninterruptibleMask { restore =>
              for {
-               fs <- ZIO.foreach(self :: ios.toList)(io => graft.applyOnExit(ZIO.interruptible(io)).fork)
+               // Each racer is forked inside this uninterruptible region, so it starts uninterruptible, as
+               // `applyOnExitWithUninterruptible` requires
+               fs <- ZIO.foreach(self :: ios.toList)(io =>
+                       graft.applyOnExitWithUninterruptible(ZIO.interruptible(io))(ZIO.unitFn).fork
+                     )
                _ <- fs.foldLeft[ZIO[R1, E1, Any]](ZIO.unit) { case (io, f) =>
                       io *> f.await.flatMap(arbiter(fs, f, done, fails)).fork
                     }

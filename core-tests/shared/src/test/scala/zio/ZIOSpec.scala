@@ -2078,7 +2078,16 @@ object ZIOSpec extends ZIOBaseSpec {
           eff                     = ZIO.acquireRelease(acquire)(_ => release)
           _                      <- eff.raceAll(List(ZIO.never))
         } yield assertCompletes
-      } @@ timeout(10.seconds) @@ zioTag(errors) @@ exceptJS
+      } @@ timeout(10.seconds) @@ zioTag(errors) @@ exceptJS,
+      test("interrupts the losers") {
+        for {
+          started     <- Promise.make[Nothing, Unit]
+          interrupted <- Promise.make[Nothing, Unit]
+          loser        = (started.succeed(()) *> ZIO.never).onInterrupt(interrupted.succeed(()))
+          winner      <- (started.await *> ZIO.succeed(1)).raceAll(List(loser))
+          _           <- interrupted.await
+        } yield assertTrue(winner == 1)
+      } @@ timeout(10.seconds)
     ),
     suite("reduceAllPar")(
       test("return zero element on empty input") {
