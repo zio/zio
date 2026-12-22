@@ -326,23 +326,23 @@ object Hub {
         }
       def take(implicit trace: Trace): UIO[A] =
         ZIO.uninterruptibleMask { restore =>
-          ZIO.fiberIdWith { fiberId =>
-            if (shutdownFlag.get) ZIO.interrupt
-            else {
-              val empty   = null.asInstanceOf[A]
-              val message = if (pollers.isEmpty()) subscription.poll(empty) else empty
-              message match {
-                case null =>
+          if (shutdownFlag.get) ZIO.interrupt
+          else {
+            val empty   = null.asInstanceOf[A]
+            val message = if (pollers.isEmpty()) subscription.poll(empty) else empty
+            message match {
+              case null =>
+                ZIO.fiberIdWith { fiberId =>
                   val poller = new Poller(Promise.unsafe.make[Nothing, A](fiberId)(Unsafe))
                   pollers.offer(poller)
                   subscribers.add(subscription -> pollers)
                   strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
                   val awaitItem = if (shutdownFlag.get) ZIO.interrupt else restore(poller.promise.await)
                   awaitItem.catchAllCause(unsafeGiveUp(pollers, poller, _))
-                case a =>
-                  strategy.unsafeOnHubEmptySpace(hub, subscribers)
-                  Exit.succeed(a)
-              }
+                }
+              case a =>
+                strategy.unsafeOnHubEmptySpace(hub, subscribers)
+                Exit.succeed(a)
             }
           }
         }
