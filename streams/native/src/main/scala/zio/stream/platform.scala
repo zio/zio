@@ -316,26 +316,29 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
     ZStream.blocking {
-      ZStream
-        .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
-        .flatMap { channel =>
-          val reusableBuffer = ByteBuffer.allocate(chunkSize)
-          ZStream.repeatZIOChunkOption(
-            ZIO.suspendSucceed {
-              try {
-                if (channel.read(reusableBuffer) == -1) Exit.failNone
-                else {
-                  reusableBuffer.flip()
-                  val chunk = Chunk.fromByteBuffer(reusableBuffer)
-                  reusableBuffer.clear()
-                  Exit.succeed(chunk)
+      ZStream.fromChannel(
+        ZChannel.acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(channel => ZIO.succeed(channel.close())) {
+          channel =>
+            val reusableBuffer = ByteBuffer.allocate(chunkSize)
+            ZStream
+              .repeatZIOChunkOption(
+                ZIO.suspendSucceed {
+                  try {
+                    if (channel.read(reusableBuffer) == -1) Exit.failNone
+                    else {
+                      reusableBuffer.flip()
+                      val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                      reusableBuffer.clear()
+                      Exit.succeed(chunk)
+                    }
+                  } catch {
+                    case t if nonFatal(t) => Exit.fail(Some(t))
+                  }
                 }
-              } catch {
-                case t if nonFatal(t) => Exit.fail(Some(t))
-              }
-            }
-          )
+              )
+              .channel
         }
+      )
     }
 
   /**
@@ -383,7 +386,9 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     reader: => ZIO[R, IOException, Reader],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Char] =
-    fromReaderScoped[R](ZIO.acquireRelease(reader)(reader => ZIO.succeed(reader.close())), chunkSize)
+    ZStream.fromChannel(
+      ZChannel.acquireReleaseWith(reader)(reader => ZIO.succeed(reader.close()))(fromReader(_, chunkSize).channel)
+    )
 
   /**
    * Creates a stream from a `java.util.stream.Stream`, in chunks of at most

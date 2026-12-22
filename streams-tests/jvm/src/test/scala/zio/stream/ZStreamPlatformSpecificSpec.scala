@@ -294,6 +294,40 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
           expectedOutput = messages.map(Chunk.fromArray)
         } yield assert(readMessages)(hasSameElementsDistinct(expectedOutput))
       },
+      test("read keeps reading full chunks after a short read") {
+        for {
+          sizes <- ZStream
+                     .fromSocketServer(8898)
+                     .zip(ZStream.scoped(socketClient(8898)))
+                     .mapZIO { case (serverChannel, clientChannel) =>
+                       ZIO.scoped {
+                         for {
+                           pull   <- serverChannel.read.toPull
+                           _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](5)(1))))
+                           first  <- pull
+                           _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](100)(2))))
+                           second <- pull
+                         } yield (first.size, second.size)
+                       }
+                     }
+                     .runHead
+                     .some
+        } yield assertTrue(sizes._1 == 5, sizes._2 > 5)
+      },
+      test("read emits an empty chunk and ends when the client closes its output") {
+        for {
+          chunks <- ZStream
+                      .fromSocketServer(8899)
+                      .zip(ZStream.scoped(socketClient(8899)))
+                      .mapZIO { case (serverChannel, clientChannel) =>
+                        ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array[Byte](1, 2, 3)))) *>
+                          ZIO.attempt(clientChannel.shutdownOutput()) *>
+                          serverChannel.read.chunks.runCollect
+                      }
+                      .runHead
+                      .some
+        } yield assertTrue(chunks.flatten == Chunk[Byte](1, 2, 3), chunks.last.isEmpty)
+      } @@ TestAspect.timeout(10.seconds),
       test("write data") {
         for {
           messages <- Gen.listOf1(Gen.byte).map(_.toArray).runCollectN(200)

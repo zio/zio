@@ -17,6 +17,7 @@ import java.nio.file.{
   Paths,
   StandardOpenOption
 }
+import java.util.concurrent.atomic.AtomicBoolean
 
 object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
 
@@ -190,6 +191,26 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .runDrain
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("fromReaderZIO closes the reader when the stream ends") {
+          for {
+            closed <- ZIO.succeed(new AtomicBoolean(false))
+            reader = new StringReader("abc") {
+                       override def close(): Unit = closed.set(true)
+                     }
+            chars    <- ZStream.fromReaderZIO(ZIO.succeed(reader)).runCollect
+            isClosed <- ZIO.succeed(closed.get)
+          } yield assertTrue(chars.mkString == "abc", isClosed)
+        },
+        test("fromReaderZIO closes the reader when the stream stops early") {
+          for {
+            closed <- ZIO.succeed(new AtomicBoolean(false))
+            reader = new StringReader("abc") {
+                       override def close(): Unit = closed.set(true)
+                     }
+            chars    <- ZStream.fromReaderZIO(ZIO.succeed(reader), 1).take(1).runCollect
+            isClosed <- ZIO.succeed(closed.get)
+          } yield assertTrue(chars.mkString == "a", isClosed)
         }
       ),
       suite("async")(

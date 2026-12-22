@@ -256,121 +256,123 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         Ref.make(false) <*>
         Ref.make(false)
 
-    ZStream.unwrap(layer.map { case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
-      lazy val handoffProducer: ZChannel[Any, E1, Chunk[A], Any, Nothing, Nothing, Any] =
-        ZChannel.readWithCause(
-          (in: Chunk[A]) =>
-            if (in.nonEmpty) ZChannel.fromZIO(handoff.offer(Emit(in))) *> handoffProducer
-            else handoffProducer,
-          (cause: Cause[E1]) => ZChannel.fromZIO(handoff.offer(Halt(cause))),
-          (_: Any) => ZChannel.fromZIO(handoff.offer(End(UpstreamEnd)))
-        )
+    ZStream.unwrap {
+      layer.map { case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
+        lazy val handoffProducer: ZChannel[Any, E1, Chunk[A], Any, Nothing, Nothing, Any] =
+          ZChannel.readWithCause(
+            (in: Chunk[A]) =>
+              if (in.nonEmpty) ZChannel.fromZIO(handoff.offer(Emit(in))) *> handoffProducer
+              else handoffProducer,
+            (cause: Cause[E1]) => ZChannel.fromZIO(handoff.offer(Halt(cause))),
+            (_: Any) => ZChannel.fromZIO(handoff.offer(End(UpstreamEnd)))
+          )
 
-      lazy val handoffConsumer: ZChannel[Any, Any, Any, Any, E1, Chunk[A1], Unit] =
-        ZChannel.unwrap(
-          sinkLeftovers.getAndSet(Chunk.empty).flatMap { leftovers =>
-            if (leftovers.nonEmpty) {
-              consumed.set(true) *> ZIO.succeed(ZChannel.write(leftovers) *> handoffConsumer)
-            } else
-              handoff.take.map {
-                case Emit(chunk) =>
-                  ZChannel.fromZIO(consumed.set(true)) *>
-                    ZChannel.write(chunk) *>
-                    ZChannel.fromZIO(endAfterEmit.get).flatMap {
-                      case false => handoffConsumer
-                      case true  => ZChannel.unit
+        lazy val handoffConsumer: ZChannel[Any, Any, Any, Any, E1, Chunk[A1], Unit] =
+          ZChannel.unwrap {
+            sinkLeftovers.getAndSet(Chunk.empty).flatMap { leftovers =>
+              if (leftovers.nonEmpty) {
+                consumed.set(true) *> ZIO.succeed(ZChannel.write(leftovers) *> handoffConsumer)
+              } else
+                handoff.take.map {
+                  case Emit(chunk) =>
+                    ZChannel.fromZIO(consumed.set(true)) *>
+                      ZChannel.write(chunk) *>
+                      ZChannel.fromZIO(endAfterEmit.get).flatMap {
+                        case false => handoffConsumer
+                        case true  => ZChannel.unit
+                      }
+                  case Halt(cause) => ZChannel.refailCause(cause)
+                  case End(ScheduleEnd) =>
+                    ZChannel.unwrap {
+                      consumed.get.map { p =>
+                        if (p) ZChannel.fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true))
+                        else
+                          ZChannel
+                            .fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true)) *> handoffConsumer
+                      }
                     }
-                case Halt(cause) => ZChannel.refailCause(cause)
-                case End(ScheduleEnd) =>
-                  ZChannel.unwrap {
-                    consumed.get.map { p =>
-                      if (p) ZChannel.fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true))
-                      else
-                        ZChannel
-                          .fromZIO(sinkEndReason.set(ScheduleEnd) *> endAfterEmit.set(true)) *> handoffConsumer
-                    }
-                  }
-                case End(reason) => ZChannel.fromZIO(sinkEndReason.set(reason) *> endAfterEmit.set(true))
-              }
+                  case End(reason) => ZChannel.fromZIO(sinkEndReason.set(reason) *> endAfterEmit.set(true))
+                }
+            }
           }
-        )
 
-      def timeout(lastB: Option[B]): ZIO[R1, None.type, C] =
-        scheduleDriver.next(lastB)
+        def timeout(lastB: Option[B]): ZIO[R1, None.type, C] =
+          scheduleDriver.next(lastB)
 
-      def scheduledAggregator(
-        sinkFiber: Fiber.Runtime[E1, (Chunk[Chunk[A1]], B)],
-        scheduleFiber: Fiber.Runtime[None.type, C],
-        scope: Scope
-      ): ZChannel[R1, Any, Any, Any, E1, Chunk[Either[C, B]], Any] = {
+        def scheduledAggregator(
+          sinkFiber: Fiber.Runtime[E1, (Chunk[Chunk[A1]], B)],
+          scheduleFiber: Fiber.Runtime[None.type, C],
+          scope: Scope
+        ): ZChannel[R1, Any, Any, Any, E1, Chunk[Either[C, B]], Any] = {
 
-        val forkSink =
-          consumed.set(false) *> endAfterEmit
-            .set(false) *> (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
+          val forkSink =
+            consumed.set(false) *> endAfterEmit
+              .set(false) *> (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
 
-        def handleSide(leftovers: Chunk[Chunk[A1]], b: B, c: Option[C]) =
-          ZChannel.unwrap(
-            sinkLeftovers.set(leftovers.flatten) *>
-              sinkEndReason.get.map {
-                case ScheduleEnd =>
-                  ZChannel.unwrap {
-                    for {
-                      consumed      <- consumed.get
-                      sinkFiber     <- forkSink
-                      scheduleFiber <- timeout(Some(b)).forkIn(scope)
-                      toWrite        = c.fold[Chunk[Either[C, B]]](Chunk.single(Right(b)))(c => Chunk(Right(b), Left(c)))
-                    } yield
-                      if (consumed)
-                        ZChannel
-                          .write(toWrite) *> scheduledAggregator(sinkFiber, scheduleFiber, scope)
-                      else scheduledAggregator(sinkFiber, scheduleFiber, scope)
-                  }
-                case UpstreamEnd =>
-                  ZChannel.unwrap {
-                    consumed.get.map { p =>
-                      if (p) ZChannel.write(Chunk.single(Right(b)))
-                      else ZChannel.unit
+          def handleSide(leftovers: Chunk[Chunk[A1]], b: B, c: Option[C]) =
+            ZChannel.unwrap(
+              sinkLeftovers.set(leftovers.flatten) *>
+                sinkEndReason.get.map {
+                  case ScheduleEnd =>
+                    ZChannel.unwrap {
+                      for {
+                        consumed      <- consumed.get
+                        sinkFiber     <- forkSink
+                        scheduleFiber <- timeout(Some(b)).forkIn(scope)
+                        toWrite        = c.fold[Chunk[Either[C, B]]](Chunk.single(Right(b)))(c => Chunk(Right(b), Left(c)))
+                      } yield
+                        if (consumed)
+                          ZChannel
+                            .write(toWrite) *> scheduledAggregator(sinkFiber, scheduleFiber, scope)
+                        else scheduledAggregator(sinkFiber, scheduleFiber, scope)
                     }
-                  }
-              }
-          )
+                  case UpstreamEnd =>
+                    ZChannel.unwrap {
+                      consumed.get.map { p =>
+                        if (p) ZChannel.write(Chunk.single(Right(b)))
+                        else ZChannel.unit
+                      }
+                    }
+                }
+            )
 
-        ZChannel.unwrap {
-          sinkFiber.join.raceWith(scheduleFiber.join)(
-            (sinkExit, _) =>
-              scheduleFiber.interrupt *>
-                sinkExit.map { case (leftovers, b) => handleSide(leftovers, b, None) },
-            (scheduleExit, _) =>
-              scheduleExit
-                .foldCauseZIO(
-                  _.failureOrCause match {
-                    case Left(_) =>
-                      handoff.offer(End(ScheduleEnd)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
-                        handleSide(leftovers, b, None)
-                      }
-                    case Right(cause) =>
-                      handoff.offer(Halt(cause)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
-                        handleSide(leftovers, b, None)
-                      }
-                  },
-                  c =>
-                    handoff.offer(End(ScheduleEnd)).forkDaemon *>
-                      sinkFiber.join.map { case (leftovers, b) =>
-                        handleSide(leftovers, b, Some(c))
-                      }
-                )
-          )
+          ZChannel.unwrap {
+            sinkFiber.join.raceWith(scheduleFiber.join)(
+              (sinkExit, _) =>
+                scheduleFiber.interrupt *>
+                  sinkExit.map { case (leftovers, b) => handleSide(leftovers, b, None) },
+              (scheduleExit, _) =>
+                scheduleExit
+                  .foldCauseZIO(
+                    _.failureOrCause match {
+                      case Left(_) =>
+                        handoff.offer(End(ScheduleEnd)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
+                          handleSide(leftovers, b, None)
+                        }
+                      case Right(cause) =>
+                        handoff.offer(Halt(cause)).forkDaemon *> sinkFiber.join.map { case (leftovers, b) =>
+                          handleSide(leftovers, b, None)
+                        }
+                    },
+                    c =>
+                      handoff.offer(End(ScheduleEnd)).forkDaemon *>
+                        sinkFiber.join.map { case (leftovers, b) =>
+                          handleSide(leftovers, b, Some(c))
+                        }
+                  )
+            )
+          }
+        }
+
+        ZStream.unwrapScopedWith { scope =>
+          for {
+            _             <- (self.channel >>> handoffProducer).run.forkIn(scope)
+            sinkFiber     <- (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
+            scheduleFiber <- timeout(None).forkIn(scope)
+          } yield new ZStream(scheduledAggregator(sinkFiber, scheduleFiber, scope))
         }
       }
-
-      ZStream.unwrapScopedWith { scope =>
-        for {
-          _             <- (self.channel >>> handoffProducer).run.forkIn(scope)
-          sinkFiber     <- (handoffConsumer pipeToOrFail sink.channel).collectElements.run.forkIn(scope)
-          scheduleFiber <- timeout(None).forkIn(scope)
-        } yield new ZStream(scheduledAggregator(sinkFiber, scheduleFiber, scope))
-      }
-    })
+    }
   }
 
   /**
@@ -4466,7 +4468,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         left  <- self.toPull.map(pullNonEmpty(_))
         right <- that.toPull.map(pullNonEmpty(_))
         pull <- new ZStream(
-                  ZChannel.unwrap(
+                  ZChannel.unwrap {
                     left
                       .raceWith(right)(
                         (leftDone, rightFiber) => leftDone.zipWith(rightFiber.join)((_, _, true)),
@@ -4499,7 +4501,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                               .flatMap(ZStream.fromChunk(_))).channel
                         }
                       )
-                  )
+                  }
                 ).toPull
 
       } yield pull
@@ -5095,27 +5097,25 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       val chunkSize0 = chunkSize
       val bufArray   = Array.ofDim[Byte](chunkSize0) // Reusable
 
+      def chunkOf(bytesRead: Int): IO[Option[Nothing], Chunk[Byte]] =
+        bytesRead match {
+          case -1        => Exit.failNone
+          case 0         => Exit.emptyChunk
+          case bytesRead => Exit.succeed(Chunk.fromArray(bufArray.take(bytesRead))) // We must make a copy!
+        }
+
       ZStream.repeatZIOChunkOption {
-        ZIO.suspend { // is0.available can throw an IOException, so we need to use `suspend`
-          if (is0.available() > 0) {
-            // Non-blocking read since data is available
-            Exit.succeed(is0.read(bufArray))
-          } else {
-            // No bytes are immediately available, so the read will block
-            ZIO.attemptBlockingInterrupt(is0.read(bufArray))
+        ZIO.suspendSucceed {
+          // `available` and `read` throw an IOException when the input stream fails: it fails the stream. Any other
+          // exception escapes `suspendSucceed`, which makes the stream die.
+          try {
+            if (is0.available() > 0) chunkOf(is0.read(bufArray)) // Data is available: the read doesn't block
+            else
+              ZIO.attemptBlockingInterrupt(is0.read(bufArray)).refineToOrDie[IOException].asSomeError.flatMap(chunkOf)
+          } catch {
+            case error: IOException => Exit.fail(Some(error))
           }
         }
-          .refineToOrDie[IOException]
-          .asSomeError
-          .flatMap {
-            case -1 =>
-              Exit.failNone
-            case 0 =>
-              Exit.emptyChunk
-            case bytesRead =>
-              val arr = bufArray.take(bytesRead) // We must make a copy!
-              Exit.succeed(Chunk.fromArray(arr))
-          }
       }
     }
 
@@ -5127,7 +5127,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     is: => ZIO[R, IOException, InputStream],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Byte] =
-    fromInputStreamScoped[R](ZIO.acquireRelease(is)(is => ZIO.succeed(is.close())), chunkSize)
+    new ZStream(ZChannel.acquireReleaseWith(is)(is => ZIO.succeed(is.close()))(fromInputStream(_, chunkSize).channel))
 
   /**
    * Creates a stream from a scoped `java.io.InputStream` value.
@@ -5878,7 +5878,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * the stream, `Some(e)` fails it with `e`.
    */
   private def failOrEndOnNone[E]: Option[E] => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] = {
-    case None    => Exit.succeed(ZChannel.unit)
+    case None    => ZChannel.unitChannelExit
     case Some(e) => Exit.fail(e)
   }
 
@@ -5901,7 +5901,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             driver
               .next(a)
               .foldZIO(
-                _ => Exit.succeed(ZChannel.unit),
+                _ => ZChannel.unitChannelExit,
                 _ => effect0.map(nextA => ZChannel.write(Chunk.single(nextA)) *> loop(nextA))
               )
           }

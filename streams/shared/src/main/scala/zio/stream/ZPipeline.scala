@@ -1031,7 +1031,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         ZChannel.unwrap {
           val a = chunkIterator.nextAt(index)
           pf.andThen(_.map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1)))
-            .applyOrElse(a, (_: In) => ZIO.succeed(ZChannel.unit))
+            .applyOrElse(a, (_: In) => ZChannel.unitChannelExit)
         }
       else
         ZChannel.readWithCause(
