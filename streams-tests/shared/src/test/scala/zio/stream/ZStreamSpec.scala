@@ -1338,6 +1338,14 @@ object ZStreamSpec extends ZIOBaseSpec {
             assert(exit)(dies(equalTo(boom)))
           }
         },
+        test("orDie after ensuring dies with the error") {
+          val boom = new RuntimeException("boom")
+          for {
+            finalized <- Ref.make(false)
+            exit      <- (ZStream(1) ++ ZStream.fail(boom)).ensuring(finalized.set(true)).orDie.runDrain.exit
+            ran       <- finalized.get
+          } yield assert(exit)(dies(equalTo(boom))) && assertTrue(ran)
+        },
         test("ensuring with a finalizer that dies fails the stream read through ZPipeline.fromFunction") {
           val boom     = new RuntimeException("boom")
           val upstream = (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1)
