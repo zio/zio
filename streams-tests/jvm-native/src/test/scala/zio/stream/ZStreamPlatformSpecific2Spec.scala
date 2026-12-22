@@ -7,8 +7,9 @@ import zio.test.TestAspect._
 import zio.test._
 
 import java.io._
+import java.net.URI
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, NoSuchFileException, Paths}
+import java.nio.file.{FileSystemNotFoundException, Files, InvalidPathException, NoSuchFileException, Paths}
 
 object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
 
@@ -67,7 +68,17 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
         test("fromFile fails the stream when its argument throws") {
           val error = new IOException("boom")
           assertZIO(ZStream.fromFile(throw error).runDrain.exit)(fails(equalTo(error)))
-        }
+        },
+        test("fromFileName fails the stream on an invalid name") {
+          assertZIO(ZStream.fromFileName("invalid\u0000name", 24).runDrain.exit)(
+            fails(isSubtype[InvalidPathException](anything))
+          )
+        } @@ jvmOnly,
+        test("fromFileURI fails the stream on a URI without a file system provider") {
+          assertZIO(ZStream.fromFileURI(new URI("http://localhost/file"), 24).runDrain.exit)(
+            fails(isSubtype[FileSystemNotFoundException](anything))
+          )
+        } @@ jvmOnly
       ),
       suite("from")(
         suite("java.util.stream.Stream")(

@@ -281,7 +281,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFile(file: => File, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream.unwrap(ZIO.attempt(file.toPath).map(path => self.fromPath(path, chunkSize)))
+    self.fromPath(file.toPath, chunkSize)
 
   /**
    * Creates a stream of bytes from the file with the specified name, in chunks
@@ -292,7 +292,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileName(name: => String, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream.unwrap(ZIO.attempt(Paths.get(name)).map(path => self.fromPath(path, chunkSize)))
+    self.fromPath(Paths.get(name), chunkSize)
 
   /**
    * Creates a stream of bytes from the file at the specified URI, in chunks of
@@ -303,7 +303,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileURI(uri: => URI, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    ZStream.unwrap(ZIO.attempt(Paths.get(uri)).map(path => self.fromPath(path, chunkSize)))
+    self.fromPath(Paths.get(uri), chunkSize)
 
   /**
    * Creates a stream of bytes from the file at the specified path, read in
