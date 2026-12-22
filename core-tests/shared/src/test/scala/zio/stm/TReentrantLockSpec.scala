@@ -130,7 +130,7 @@ object TReentrantLockSpec extends ZIOBaseSpec {
     suite("waiting for a lock that another fiber holds can be interrupted")(
       test("withWriteLock") {
         for {
-          lock       <- TReentrantLock.make.commit
+          lock <- TReentrantLock.make.commit
           // Another fiber takes a read lock and keeps it.
           _          <- lock.acquireRead.commit.fork.flatMap(_.join)
           waiter     <- lock.withWriteLock(ZIO.unit).fork
@@ -142,7 +142,7 @@ object TReentrantLockSpec extends ZIOBaseSpec {
       },
       test("withReadLock") {
         for {
-          lock       <- TReentrantLock.make.commit
+          lock <- TReentrantLock.make.commit
           // Another fiber takes a write lock and keeps it.
           _          <- lock.acquireWrite.commit.fork.flatMap(_.join)
           waiter     <- lock.withReadLock(ZIO.unit).fork
@@ -233,15 +233,15 @@ object TReentrantLockSpec extends ZIOBaseSpec {
 
   /**
    * Commits `stm` on the calling thread, without running a fiber, so that a
-   * supervisor can read a lock's state from inside the run loop. `stm` must
-   * not retry.
+   * supervisor can read a lock's state from inside the run loop. `stm` must not
+   * retry.
    */
   def unsafeCommit[A](stm: USTM[A]): A =
     ZSTM.internal.tryCommitSync(FiberId.None, stm, null, ZEnvironment.empty, Runtime.defaultExecutor)(
       Unsafe.unsafe
     ) match {
       case ZSTM.internal.TryCommit.Done(Exit.Success(a), _) => a
-      case other                                             => throw new IllegalStateException(s"Not committed: $other")
+      case other                                            => throw new IllegalStateException(s"Not committed: $other")
     }
 
   /**
