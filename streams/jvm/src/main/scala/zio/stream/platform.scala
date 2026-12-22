@@ -401,7 +401,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
           val bytesRead   = reader0.read(bufArray)
           val readerEnded = bytesRead < 0
           if (readerEnded) Exit.failNone
-          else if (bytesRead == 0) Exit.succeed(Chunk.empty[Char])
+          else if (bytesRead == 0) Exit.emptyChunk
           else if (bytesRead < chunkSize0) Exit.succeed(Chunk.fromArray(bufArray).take(bytesRead))
           else Exit.succeed(Chunk.fromArray(bufArray))
         } catch {
