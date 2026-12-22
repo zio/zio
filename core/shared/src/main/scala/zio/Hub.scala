@@ -324,6 +324,8 @@ object Hub {
           if (shutdownFlag.get) ZIO.interrupt
           else Exit.succeed(subscription.size())
         }
+      // The path that finds an item at once is inside the mask too: with it outside, the test "a take interrupted
+      // while an item is published keeps the item" fails
       def take(implicit trace: Trace): UIO[A] =
         ZIO.uninterruptibleMask { restore =>
           if (shutdownFlag.get) ZIO.interrupt
