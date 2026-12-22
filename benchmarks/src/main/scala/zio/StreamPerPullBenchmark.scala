@@ -4,6 +4,7 @@ import org.openjdk.jmh.annotations.{Scope => JScope, _}
 import zio.BenchmarkUtil._
 import zio.stream._
 
+import java.nio.file.{Files, Path}
 import java.util.concurrent.TimeUnit
 
 @State(JScope.Benchmark)
@@ -20,9 +21,18 @@ class StreamPerPullBenchmark {
 
   var chunk: Chunk[Int] = _
 
+  var file: Path = _
+
   @Setup
-  def setup(): Unit =
+  def setup(): Unit = {
     chunk = Chunk.fill(chunkSize)(1)
+    file = Files.createTempFile("StreamPerPullBenchmark", "fromPath")
+    Files.write(file, Array.fill[Byte](elements)(1))
+  }
+
+  @TearDown
+  def tearDown(): Unit =
+    Files.delete(file)
 
   @Benchmark
   def repeatZIOChunk(): Long =
@@ -31,6 +41,10 @@ class StreamPerPullBenchmark {
   @Benchmark
   def fromIteratorZIO(): Long =
     unsafeRun(ZStream.fromIteratorZIO(ZIO.succeed(Iterator.range(0, elements)), chunkSize).runCount)
+
+  @Benchmark
+  def fromPath(): Long =
+    unsafeRun(ZStream.fromPath(file, chunkSize).runCount)
 
   @Benchmark
   def tapSink(): Long =
