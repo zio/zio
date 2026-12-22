@@ -357,6 +357,73 @@ object ChunkSpec extends ZIOBaseSpec {
       val fn = Gen.function[Any, Int, Boolean](Gen.boolean)
       check(Gen.chunkOf(intGen), fn)((chunk, p) => assert(chunk.filter(p).toList)(equalTo(chunk.toList.filter(p))))
     },
+    suite("filter in every kind of chunk")(
+      test("keeps the elements the predicate accepts") {
+        check(Gen.listOf(Gen.int(0, 20)), Gen.function(Gen.boolean)) { (list, p) =>
+          val (left, right) = list.splitAt(list.length / 2)
+          val ints          = Chunk.fromArray(list.toArray)
+          val concat        = Chunk.fromArray(left.toArray) ++ Chunk.fromArray(right.toArray)
+          val slice         = Chunk.fromArray((0 :: list).toArray).drop(1)
+          val strings       = Chunk.fromArray(list.map(_.toString).toArray)
+          val vector        = Chunk.fromIterable(list.toVector)
+          assertTrue(
+            ints.filter(p).toList == list.filter(p),
+            concat.filter(p).toList == list.filter(p),
+            slice.filter(p).toList == list.filter(p),
+            vector.filter(p).toList == list.filter(p),
+            strings.filter(s => p(s.toInt)).toList == list.filter(p).map(_.toString),
+            Chunk.fromArray(list.map(_.toByte).toArray).filter(b => p(b.toInt)).toList == list.filter(p).map(_.toByte),
+            Chunk.fromArray(list.map(_.toChar).toArray).filter(c => p(c.toInt)).toList == list.filter(p).map(_.toChar),
+            Chunk.fromArray(list.map(_.toLong).toArray).filter(l => p(l.toInt)).toList == list.filter(p).map(_.toLong),
+            Chunk.fromArray(list.map(_.toShort).toArray).filter(s => p(s.toInt)).toList == list
+              .filter(p)
+              .map(_.toShort),
+            Chunk.fromArray(list.map(_.toFloat).toArray).filter(f => p(f.toInt)).toList == list
+              .filter(p)
+              .map(_.toFloat),
+            Chunk.fromArray(list.map(_.toDouble).toArray).filter(d => p(d.toInt)).toList == list
+              .filter(p)
+              .map(_.toDouble)
+          )
+        }
+      },
+      test("keeps the booleans the predicate accepts") {
+        check(Gen.listOf(Gen.boolean), Gen.function(Gen.boolean)) { (list, p) =>
+          assertTrue(Chunk.fromArray(list.toArray).filter(p).toList == list.filter(p))
+        }
+      },
+      test("returns the chunk itself when the predicate accepts every element") {
+        def returnsItself[A](chunk: Chunk[A]): Boolean = chunk.filter(_ => true) eq chunk
+        assertTrue(
+          returnsItself(Chunk.fromArray(Array("a", "b"))),
+          returnsItself(Chunk.fromArray(Array[Byte](1, 2))),
+          returnsItself(Chunk.fromArray(Array('a', 'b'))),
+          returnsItself(Chunk.fromArray(Array(1, 2))),
+          returnsItself(Chunk.fromArray(Array(1L, 2L))),
+          returnsItself(Chunk.fromArray(Array(1.0, 2.0))),
+          returnsItself(Chunk.fromArray(Array(1.0f, 2.0f))),
+          returnsItself(Chunk.fromArray(Array[Short](1, 2))),
+          returnsItself(Chunk.fromArray(Array(true, false))),
+          returnsItself(Chunk(1, 2) ++ Chunk(3)),
+          returnsItself(Chunk.fromIterable(Vector(1, 2)))
+        )
+      },
+      test("calls the predicate once per element, in order") {
+        def calls[A](chunk: Chunk[A], rejected: A): List[A] = {
+          val seen = List.newBuilder[A]
+          chunk.filter { a =>
+            seen += a
+            a != rejected
+          }
+          seen.result()
+        }
+        assertTrue(
+          calls(Chunk.fromArray(Array(1, 2, 3, 4)), 2) == List(1, 2, 3, 4),
+          calls(Chunk.fromArray(Array("a", "b", "c")), "a") == List("a", "b", "c"),
+          calls(Chunk(1, 2) ++ Chunk(3, 4), 3) == List(1, 2, 3, 4)
+        )
+      }
+    ),
     suite("filterZIO")(
       test("filterZIO happy path")(check(Gen.chunkOf(intGen), Gen.function(Gen.boolean)) { (chunk, p) =>
         chunk.filterZIO(s => ZIO.succeed(p(s))).map(assert(_)(equalTo(chunk.filter(p))))
