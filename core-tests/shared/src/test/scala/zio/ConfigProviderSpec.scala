@@ -1100,7 +1100,9 @@ object ConfigProviderSpec extends ZIOBaseSpec {
   }
 
   object Delimited {
-    val delimiters: List[String] = List("|", "\\E", "ab", " ")
+    // Scala Native's `Pattern.quote` wraps `\E` in `\Q...\E` without escaping it, and its regex engine rejects
+    // the result
+    val delimiters: List[String] = List("|", "ab", " ") ++ (if (TestPlatform.isNative) Nil else List("\\E"))
 
     def entries(delim: String): Map[String, String] =
       Map(
