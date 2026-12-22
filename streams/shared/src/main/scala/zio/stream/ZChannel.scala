@@ -2044,11 +2044,18 @@ object ZChannel {
   def writeChunk[Out](
     outs: Chunk[Out]
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
-    def writer(idx: Int, len: Int): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
-      if (idx == len) ZChannel.unit
-      else ZChannel.write(outs(idx)) *> writer(idx + 1, len)
+    val len = outs.length
 
-    writer(0, outs.size)
+    // Each element is an `Emit` followed by the rest, built when the `Emit` is done. `flatMap` rather than `*>`,
+    // whose by-name argument would be one more allocation per element.
+    def writer(idx: Int): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
+      if (idx == len) ZChannel.unit
+      else ZChannel.write(outs(idx)).flatMap(_ => writer(idx + 1))
+
+    // A single element needs no continuation: writing it ends with `Unit`, as the end of the chunk does
+    val isSingleton = len == 1
+    if (isSingleton) ZChannel.write(outs(0))
+    else writer(0)
   }
 
   /**
