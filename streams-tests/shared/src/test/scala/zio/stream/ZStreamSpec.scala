@@ -5792,9 +5792,10 @@ object ZStreamSpec extends ZIOBaseSpec {
             _ <- ZStream.fromIterable(1 to 5000000).runDrain
           } yield assertCompletes
         },
+        // On Scala 2.12, the iterator of such a range calls its `length`, which throws
         test("fromIterable streams a Range of more than Int.MaxValue elements") {
           assertZIO(ZStream.fromIterable(0 to Int.MaxValue).take(3).runCollect)(equalTo(Chunk(0, 1, 2)))
-        },
+        } @@ exceptScala212,
         test("fromIterable emits a collection that fits in one chunk as one chunk") {
           assertZIO(ZStream(1, 2, 3).chunks.runCollect)(equalTo(Chunk(Chunk(1, 2, 3))))
         },
