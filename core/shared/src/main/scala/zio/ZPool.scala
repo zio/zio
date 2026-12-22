@@ -276,6 +276,8 @@ object ZPool {
               if (size <= range.start || free < 0)
                 allocate -> State(size, free + 1)
               else
+                // Must run after the size update: `shutdown` sets the flag before it
+                // reads the state, so one of the two always sees the other.
                 getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
             }.flatten
 
@@ -312,6 +314,7 @@ object ZPool {
                 attempted.forEach(a => allocated.update(_ - a)) *>
                   attempted.finalizer *>
                   state.update(state => state.copy(size = state.size - 1)) *>
+                  // Must run after the size update, as in `finalizeInvalid`.
                   getAndShutdown.whenZIO(isShuttingDown.get)
               },
               State(size, free - 1)
