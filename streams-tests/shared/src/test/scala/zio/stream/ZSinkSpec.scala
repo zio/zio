@@ -505,6 +505,12 @@ object ZSinkSpec extends ZIOBaseSpec {
           equalTo(Chunk(Chunk(3, 4, 5), Chunk(6), Chunk(7), Chunk(2, 3, 4, 5), Chunk(6), Chunk(5), Chunk(4, 3, 2)))
         )
       },
+      test("collectAllUntil and collectAllUntilZIO give an empty chunk for an empty stream") {
+        for {
+          plain     <- ZStream.empty.run(ZSink.collectAllUntil[Int](_ > 4))
+          effectful <- ZStream.empty.run(ZSink.collectAllUntilZIO[Any, Nothing, Int](i => ZIO.succeed(i > 4)))
+        } yield assertTrue(plain.isEmpty, effectful.isEmpty)
+      },
       test("collectAllWhile") {
         val sink   = ZSink.collectAllWhile[Int](_ < 5) <* ZSink.collectAllWhile[Int](_ >= 5)
         val input  = List(Chunk(3, 4, 5, 6, 7, 2), Chunk.empty, Chunk(3, 4, 5, 6, 5, 4, 3, 2), Chunk.empty)
