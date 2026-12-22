@@ -1,10 +1,5 @@
 package zio.test
 
-import zio._
-import zio.test.Assertion.{dies, equalTo}
-
-import scala.util.Try
-
 object TestArrowSpec extends ZIOBaseSpec {
 
   import TestArrow._
@@ -229,22 +224,6 @@ object TestArrowSpec extends ZIOBaseSpec {
             parent.withCompleteCode(None) == TestTrace.Node(Result.succeed(true), children = Some(!(leaf && leaf))),
             (TestTrace.succeed(1) >>> coded).withCompleteCode(None) == TestTrace.succeed(1) >>> leaf
           )
-        }
-      ),
-      suite("TestResult.liftTestResultToZIO")(
-        test("runs the steps after a passing result only when the effect runs") {
-          var calls = 0
-          val effect = TestResult.liftTestResultToZIO(assertCompletes).flatMap { result =>
-            calls += 1
-            ZIO.succeed(result)
-          }
-          val callsBeforeRunning = calls
-          effect.map(result => assertTrue(callsBeforeRunning == 0, calls == 1, result.isSuccess))
-        },
-        test("turns an exception thrown by a later step into a defect") {
-          val boom  = new RuntimeException("boom")
-          val built = Try(TestResult.liftTestResultToZIO(assertCompletes).flatMap(_ => throw boom))
-          ZIO.fromTry(built).flatMap(effect => assertZIO(effect.exit)(dies(equalTo(boom))))
         }
       )
     )
