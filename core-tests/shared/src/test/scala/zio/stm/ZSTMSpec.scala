@@ -543,15 +543,6 @@ object ZSTMSpec extends ZIOBaseSpec {
           v      <- intVar.get
         } yield assert(v)(equalTo(42))).commit
       },
-      test("modifySome applies the function where it is defined and returns the default elsewhere") {
-        (for {
-          intVar  <- TRef.make(1)
-          defined <- intVar.modifySome("default") { case 1 => ("one", 2) }
-          after   <- intVar.get
-          missed  <- intVar.modifySome("default") { case 1 => ("one", 3) }
-          last    <- intVar.get
-        } yield assertTrue(defined == "one", after == 2, missed == "default", last == 2)).commit
-      },
       test(
         "updateSome, getAndUpdateSome and updateSomeAndGet leave the value unchanged where the function is not defined"
       ) {

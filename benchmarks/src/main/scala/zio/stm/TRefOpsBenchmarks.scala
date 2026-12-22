@@ -20,9 +20,7 @@ class TRefOpsBenchmarks {
   // compared to benchmarked operations
   private val calls = List.fill(500)(false)
 
-  private val increment: PartialFunction[Int, Int]                    = { case n => n + 1 }
-  private val incrementReturningOld: PartialFunction[Int, (Int, Int)] = { case n => (n, n + 1) }
-  private val undefined: PartialFunction[Int, (Int, Int)]             = PartialFunction.empty
+  private val increment: PartialFunction[Int, Int] = { case n => n + 1 }
 
   @Setup(Level.Trial)
   def setup(): Unit =
@@ -31,12 +29,4 @@ class TRefOpsBenchmarks {
   @Benchmark
   def updateSome(): Unit =
     unsafeRun(ZIO.foreachDiscard(calls)(_ => ref.updateSome(increment).commit))
-
-  @Benchmark
-  def modifySome(): Unit =
-    unsafeRun(ZIO.foreachDiscard(calls)(_ => ref.modifySome(-1)(incrementReturningOld).commit))
-
-  @Benchmark
-  def modifySomeDefault(): Unit =
-    unsafeRun(ZIO.foreachDiscard(calls)(_ => ref.modifySome(-1)(undefined).commit))
 }
