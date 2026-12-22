@@ -1204,6 +1204,22 @@ object ZStreamSpec extends ZIOBaseSpec {
               first  <- stream.runCollect
               second <- stream.runCollect
             } yield assert(first)(equalTo(Chunk(1))) && assert(second)(equalTo(Chunk(2)))
+          },
+          test("a failure of the background stream does not carry over to the next run") {
+            for {
+              mainRuns       <- Ref.make(0)
+              backgroundRuns <- Ref.make(0)
+              stream = ZStream
+                         .fromZIO(mainRuns.getAndUpdate(_ + 1))
+                         .flatMap(run => if (run == 0) ZStream.never else ZStream(run))
+                         .drainFork(
+                           ZStream
+                             .fromZIO(backgroundRuns.getAndUpdate(_ + 1))
+                             .flatMap(run => if (run == 0) ZStream.fail("Boom") else ZStream.empty)
+                         )
+              first  <- stream.runCollect.exit
+              second <- stream.runCollect
+            } yield assert(first)(fails(equalTo("Boom"))) && assert(second)(equalTo(Chunk(1)))
           }
         ),
         suite("drop")(
@@ -4362,7 +4378,17 @@ object ZStreamSpec extends ZIOBaseSpec {
               _      <- stream.tapSink(sink).take(3).runDrain
               result <- ref.get
             } yield assertTrue(result == 6)
-          } @@ TestAspect.flaky
+          } @@ TestAspect.flaky,
+          test("sends the elements of every run to the sink") {
+            for {
+              ref    <- Ref.make(Chunk.empty[Int])
+              sink    = ZSink.foreach((n: Int) => ref.update(_ :+ n))
+              stream  = ZStream(1, 2, 3).tapSink(sink)
+              first  <- stream.runCollect
+              second <- stream.runCollect
+              tapped <- ref.get
+            } yield assertTrue(first == Chunk(1, 2, 3), second == Chunk(1, 2, 3), tapped == Chunk(1, 2, 3, 1, 2, 3))
+          }
         ),
         suite("throttleEnforce")(
           test("free elements") {

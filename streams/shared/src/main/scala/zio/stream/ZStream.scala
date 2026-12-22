@@ -1311,11 +1311,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def drainFork[R1 <: R, E1 >: E](
     other: => ZStream[R1, E1, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
-    ZStream.unwrap(Promise.make[E1, Nothing].map { bgDied =>
+    ZStream.suspend {
+      // `Promise.make` would record the fiber that runs the stream, which is also the fiber that waits on `bgDied`.
+      val bgDied = Promise.unsafe.make[E1, Nothing](FiberId.None)(Unsafe.unsafe)
       ZStream
         .scopedWith(scope => other.channel.drain.runIn(scope).catchAllCause(bgDied.failCause(_)).forkIn(scope)) *>
         self.interruptWhen(bgDied)
-    })
+    }
 
   /**
    * Returns a stream without the first `n` elements of this stream. With `n` of
@@ -3859,8 +3861,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def tapSink[R1 <: R, E1 >: E](
     sink: => ZSink[R1, E1, A, Any, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
-    ZStream.unwrap((Queue.bounded[Take[E1, A]](1) <*> Promise.make[Nothing, Unit]).map { case (queue, promise) =>
-      val right = ZStream.fromQueue(queue, 1).flattenTake
+    ZStream.suspend {
+      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream. The promise's id would only
+      // show in a fiber dump, and the queue's id is the interruptor of the `offer` that its shutdown interrupts, whose
+      // cause the loop below ignores.
+      val queue   = Queue.unsafe.bounded[Take[E1, A]](1, FiberId.None)(Unsafe.unsafe)
+      val promise = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe.unsafe)
+      val right   = ZStream.fromQueue(queue, 1).flattenTake
       lazy val loop: ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A], Any] =
         ZChannel.readWithCause(
           chunk =>
@@ -3891,7 +3898,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           .ensuring(queue.offer(Take.end).forkDaemon *> queue.awaitShutdown)
       )
         .merge(ZStream.execute((promise.succeedUnit *> right.run(sink)).ensuring(queue.shutdown)), HaltStrategy.Both)
-    })
+    }
 
   /**
    * Throttles the chunks of this stream according to the given bandwidth
