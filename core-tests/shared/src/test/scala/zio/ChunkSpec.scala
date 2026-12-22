@@ -1,7 +1,7 @@
 package zio
 
 import zio.test.Assertion._
-import zio.test.TestAspect.jvmOnly
+import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
 import scala.reflect.ClassTag
@@ -1036,6 +1036,7 @@ object ChunkSpec extends ZIOBaseSpec {
           Chunk.classTagOf(Chunk.fromArray(Array(true, false))) == ClassTag.Boolean
         )
       },
+      // On Scala Native, every array of references has the component type `Object`
       test("gives the component type of the array for an array chunk of references") {
         val boxed: Array[java.lang.Integer] = Array(Integer.valueOf(1), Integer.valueOf(2))
         assertTrue(
@@ -1044,7 +1045,7 @@ object ChunkSpec extends ZIOBaseSpec {
           Chunk.classTagOf(Chunk.AnyRefArray(Array.empty[String], 0, 0)) == ClassTag[String](classOf[String]),
           Chunk.classTagOf(Chunk.AnyRefArray(Array[AnyRef](boxed(0), "a"), 1, 1)) == ClassTag.AnyRef
         )
-      },
+      } @@ exceptNative,
       test("gives the ClassTag of the packed type for a packed chunk of booleans") {
         val bits = Chunk(true, false, true)
         assertTrue(
