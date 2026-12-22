@@ -334,26 +334,31 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
     ZStream.blocking {
-      ZStream
-        .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
-        .flatMap { channel =>
-          ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(chunkSize))).flatMap { reusableBuffer =>
-            ZStream.repeatZIOChunkOption(
-              for {
-                bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
-                _         <- Exit.failNone.whenDiscard(bytesRead == -1)
-                chunk <- ZIO.succeed {
-                           reusableBuffer.flip()
-                           val chunk = Chunk.fromByteBuffer(reusableBuffer)
-                           // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
-                           // bytes just read: without `clear`, every later read would stop at that size.
-                           reusableBuffer.clear()
-                           chunk
-                         }
-              } yield chunk
-            )
-          }
+      ZStream.fromChannel(
+        ZChannel.acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(channel => ZIO.succeed(channel.close())) {
+          channel =>
+            val reusableBuffer = ByteBuffer.allocate(chunkSize)
+            ZStream
+              .repeatZIOChunkOption(
+                ZIO.suspendSucceed {
+                  try {
+                    if (channel.read(reusableBuffer) == -1) Exit.failNone
+                    else {
+                      reusableBuffer.flip()
+                      val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                      // `fromByteBuffer` restores the position but not the limit, which `flip` set to the bytes just
+                      // read: without `clear`, every later read would stop at that size.
+                      reusableBuffer.clear()
+                      Exit.succeed(chunk)
+                    }
+                  } catch {
+                    case t if nonFatal(t) => Exit.fail(Some(t))
+                  }
+                }
+              )
+              .channel
         }
+      )
     }
 
   /**
@@ -369,18 +374,16 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     path: => String,
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[Any, IOException, Byte] =
-    ZStream.scoped {
-      ZIO.fromAutoCloseable {
-        ZIO.succeed(path).flatMap { path =>
-          ZIO.attemptBlockingIO(getClass.getClassLoader.getResourceAsStream(path.replace('\\', '/'))).flatMap { x =>
-            if (x == null)
-              ZIO.fail(new FileNotFoundException(s"No such resource: '$path'"))
-            else
-              ZIO.succeed(x)
-          }
+    ZStream.fromChannel(
+      ZChannel.acquireReleaseWith(
+        ZIO.attemptBlockingIO {
+          val path0  = path
+          val stream = getClass.getClassLoader.getResourceAsStream(path0.replace('\\', '/'))
+          if (stream eq null) throw new FileNotFoundException(s"No such resource: '$path0'")
+          stream
         }
-      }
-    }.flatMap(is => fromInputStream(is, chunkSize = chunkSize))
+      )(stream => ZIO.succeed(stream.close()))(stream => fromInputStream(stream, chunkSize).channel)
+    )
 
   /**
    * Creates a stream of characters from a `java.io.Reader`, in chunks of at
@@ -427,7 +430,9 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     reader: => ZIO[R, IOException, Reader],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Char] =
-    fromReaderScoped[R](ZIO.acquireRelease(reader)(reader => ZIO.succeed(reader.close())), chunkSize)
+    ZStream.fromChannel(
+      ZChannel.acquireReleaseWith(reader)(reader => ZIO.succeed(reader.close()))(fromReader(_, chunkSize).channel)
+    )
 
   /**
    * Creates a stream of bytes from a callback that writes to a
@@ -449,12 +454,17 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
         }) ++ fromZIO(done.fail(None))
       )
 
-    for {
-      out    <- fromZIO(ZIO.attempt(new PipedOutputStream()))
-      in     <- scoped(ZIO.fromAutoCloseable(ZIO.attempt(new PipedInputStream(out))))
-      done   <- fromZIO(Promise.make[None.type, Nothing])
-      result <- from(in, out, done)
-    } yield result
+    ZStream.suspend {
+      val out = new PipedOutputStream()
+      // `Promise.make` would record the id of the fiber that runs the stream, which is also the fiber that waits on
+      // `done`: a fiber dump would show it blocked on itself. `FiberId.None` saves the effect that reads the id.
+      val done = Promise.unsafe.make[None.type, Nothing](FiberId.None)(Unsafe.unsafe)
+      ZStream.fromChannel(
+        ZChannel.acquireReleaseWith(ZIO.attempt(new PipedInputStream(out)))(in => ZIO.succeed(in.close()))(
+          from(_, out, done).channel
+        )
+      )
+    }
   }
 
   /**
@@ -639,29 +649,38 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
      * empty chunk, then ends.
      */
     def read(implicit trace: Trace): ZStream[Any, Throwable, Byte] =
-      ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(ZStream.DefaultChunkSize))).flatMap { reusableBuffer =>
-        ZStream.unfoldChunkZIO(0) {
-          case -1 => ZIO.succeed(Option.empty)
-          case _ =>
-            ZIO.async[Any, Throwable, Option[(Chunk[Byte], Int)]] { callback =>
-              socket.read(
-                reusableBuffer,
-                null,
-                new CompletionHandler[Integer, Void] {
-                  override def completed(bytesRead: Integer, attachment: Void): Unit = {
-                    (reusableBuffer: Buffer).flip()
-                    val chunk = Chunk.fromByteBuffer(reusableBuffer)
-                    // As in `fromPath`: without `clear`, every later read would stop at the size of this one.
-                    (reusableBuffer: Buffer).clear()
-                    callback(ZIO.succeed(Option(chunk -> bytesRead.toInt)))
-                  }
+      ZStream.fromChannel(
+        ZChannel.suspend {
+          type Read = ZChannel[Any, Any, Any, Any, Throwable, Chunk[Byte], Any]
 
-                  override def failed(error: Throwable, attachment: Void): Unit = callback(ZIO.fail(error))
+          val reusableBuffer = ByteBuffer.allocate(ZStream.DefaultChunkSize)
+          val endOfInput     = Exit.succeed(ZChannel.write(Chunk.empty))
+
+          // One handler and one read effect for the whole run: the callback of each read is the attachment.
+          lazy val handler: CompletionHandler[Integer, ZIO[Any, Throwable, Read] => Unit] =
+            new CompletionHandler[Integer, ZIO[Any, Throwable, Read] => Unit] {
+              override def completed(bytesRead: Integer, callback: ZIO[Any, Throwable, Read] => Unit): Unit =
+                if (bytesRead.intValue < 0) callback(endOfInput)
+                else {
+                  (reusableBuffer: Buffer).flip()
+                  val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                  // As in `fromPath`: without `clear`, every later read would stop at the size of this one.
+                  (reusableBuffer: Buffer).clear()
+                  callback(Exit.succeed(ZChannel.write(chunk) *> loop))
                 }
-              )
+
+              override def failed(error: Throwable, callback: ZIO[Any, Throwable, Read] => Unit): Unit =
+                callback(Exit.fail(error))
             }
+
+          lazy val readOnce: ZIO[Any, Throwable, Read] =
+            ZIO.async[Any, Throwable, Read](callback => socket.read(reusableBuffer, callback, handler))
+
+          lazy val loop: Read = ZChannel.unwrap(readOnce)
+
+          loop
         }
-      }
+      )
 
     /**
      * Returns a sink that writes the bytes it receives to this connection and

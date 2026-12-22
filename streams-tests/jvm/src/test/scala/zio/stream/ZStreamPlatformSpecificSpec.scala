@@ -259,6 +259,14 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
         val latch = new CountDownLatch(1)
         val write = (out: OutputStream) => { latch.await(); out.write(42); }
         ZStream.fromOutputStreamWriter(write).runDrain.fork.flatMap(_.interrupt).map(assert(_)(isInterrupted))
+      },
+      test("writes again on each run") {
+        val data   = Array.tabulate[Byte](100)(_.toByte)
+        val stream = ZStream.fromOutputStreamWriter(_.write(data))
+        for {
+          first  <- stream.runCollect
+          second <- stream.runCollect
+        } yield assert(first)(equalTo(Chunk.fromArray(data))) && assert(second)(equalTo(Chunk.fromArray(data)))
       }
     ),
     suite("fromSocketServer")(
@@ -306,6 +314,20 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
                      .some
         } yield assertTrue(sizes._1 == 5, sizes._2 > 5)
       },
+      test("read emits an empty chunk and ends when the client closes its output") {
+        for {
+          chunks <- ZStream
+                      .fromSocketServer(8899)
+                      .zip(ZStream.scoped(socketClient(8899)))
+                      .mapZIO { case (serverChannel, clientChannel) =>
+                        ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array[Byte](1, 2, 3)))) *>
+                          ZIO.attempt(clientChannel.shutdownOutput()) *>
+                          serverChannel.read.chunks.runCollect
+                      }
+                      .runHead
+                      .some
+        } yield assertTrue(chunks.flatten == Chunk[Byte](1, 2, 3), chunks.last.isEmpty)
+      } @@ TestAspect.timeout(10.seconds),
       test("write data") {
         for {
           messages <- Gen.listOf1(Gen.byte).map(_.toArray).runCollectN(200)
