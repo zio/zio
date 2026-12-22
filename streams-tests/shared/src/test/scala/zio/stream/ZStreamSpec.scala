@@ -1317,6 +1317,27 @@ object ZStreamSpec extends ZIOBaseSpec {
             assert(exit)(dies(equalTo(boom)))
           }
         },
+        test("ensuring with a finalizer that dies fails the stream read through flatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.flatMap(ZStream.succeed(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through zip") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.zip(ZStream(10, 20)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through merge") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.merge(ZStream(100)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
         test("ensuring with a finalizer that dies fails the stream read through ZPipeline.fromFunction") {
           val boom     = new RuntimeException("boom")
           val upstream = (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1)
