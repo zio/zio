@@ -9,7 +9,14 @@ import zio.test._
 import java.io._
 import java.net.URI
 import java.nio.charset.StandardCharsets
-import java.nio.file.{FileSystemNotFoundException, Files, InvalidPathException, NoSuchFileException, Paths}
+import java.nio.file.{
+  FileSystemNotFoundException,
+  Files,
+  InvalidPathException,
+  NoSuchFileException,
+  Paths,
+  StandardOpenOption
+}
 
 object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
 
@@ -60,6 +67,35 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
                 .map(results => assert(results)(forall(equalTo((data, data)))))
           }
         },
+        test("fromPath reads full chunks after a short read") {
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromPath"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            // The first read reaches the end of the 10 bytes written so far; 30 more bytes are appended before the
+            // second read, which then fills the whole chunk.
+            ZIO.scoped {
+              for {
+                _      <- ZIO.attempt(Files.write(path, Array.fill[Byte](10)(1)))
+                pull   <- ZStream.fromPath(path, 24).toPull
+                first  <- pull
+                _      <- ZIO.attempt(Files.write(path, Array.fill[Byte](30)(2), StandardOpenOption.APPEND))
+                second <- pull
+              } yield assertTrue(first.size == 10, second.size == 24)
+            }
+          }
+        },
+        test("fromPath fails the stream when a read fails") {
+          // Opening a directory succeeds, and reading it throws an IOException.
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempDirectory("fromPath"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            assertZIO(ZStream.fromPath(path, 24).runDrain.exit)(fails(isSubtype[IOException](anything)))
+          }
+        } @@ jvmOnly,
         test("fromFileName fails on a nonexistent file") {
           assertZIO(ZStream.fromFileName("nonexistent", 24).runDrain.exit)(
             fails(isSubtype[NoSuchFileException](anything))

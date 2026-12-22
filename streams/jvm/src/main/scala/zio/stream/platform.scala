@@ -281,7 +281,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFile(file: => File, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    self.fromPath(file.toPath, chunkSize)
+    fromPath(file.toPath, chunkSize)
 
   /**
    * Creates a stream of bytes from the file with the specified name, in chunks
@@ -292,7 +292,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileName(name: => String, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    self.fromPath(Paths.get(name), chunkSize)
+    fromPath(Paths.get(name), chunkSize)
 
   /**
    * Creates a stream of bytes from the file at the specified URI, in chunks of
@@ -303,7 +303,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   final def fromFileURI(uri: => URI, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
-    self.fromPath(Paths.get(uri), chunkSize)
+    fromPath(Paths.get(uri), chunkSize)
 
   /**
    * Creates a stream of bytes from the file at the specified path, read in
@@ -331,19 +331,22 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       ZStream
         .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
         .flatMap { channel =>
-          ZStream.suspend {
-            val reusableBuffer = ByteBuffer.allocate(chunkSize)
-            ZStream.repeatZIOChunkOption(
-              for {
-                bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
-                _         <- Exit.failNone.whenDiscard(bytesRead == -1)
-                chunk <- ZIO.succeed {
-                           reusableBuffer.flip()
-                           Chunk.fromByteBuffer(reusableBuffer)
-                         }
-              } yield chunk
-            )
-          }
+          val reusableBuffer = ByteBuffer.allocate(chunkSize)
+          ZStream.repeatZIOChunkOption(
+            ZIO.suspendSucceed {
+              try {
+                if (channel.read(reusableBuffer) == -1) Exit.failNone
+                else {
+                  reusableBuffer.flip()
+                  val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                  reusableBuffer.clear()
+                  Exit.succeed(chunk)
+                }
+              } catch {
+                case t if nonFatal(t) => Exit.fail(Some(t))
+              }
+            }
+          )
         }
     }
 
