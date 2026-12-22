@@ -316,7 +316,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   def collectWhileZIO[R, E, B](pf: PartialFunction[A, ZIO[R, E, B]])(implicit
     trace: Trace
   ): ZIO[R, E, Chunk[B]] =
-    if (isEmpty) ZIO.succeed(Chunk.empty) else self.materialize.collectWhileZIO(pf)
+    if (isEmpty) Exit.emptyChunk else self.materialize.collectWhileZIO(pf)
 
   /**
    * Runs the effect that `pf` returns for each element where `pf` is defined,
@@ -325,7 +325,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    * nothing to the result. Fails with the first failure.
    */
   def collectZIO[R, E, B](pf: PartialFunction[A, ZIO[R, E, B]])(implicit trace: Trace): ZIO[R, E, Chunk[B]] =
-    if (isEmpty) ZIO.succeed(Chunk.empty) else self.materialize.collectZIO(pf)
+    if (isEmpty) Exit.emptyChunk else self.materialize.collectZIO(pf)
 
   /**
    * Determines whether this chunk and the specified chunk have the same length

@@ -1847,7 +1847,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     ZPipeline.fromPush[Any, Nothing, Byte, Char](
       ZIO.succeed((inChunkOpt: Option[Chunk[Byte]]) =>
         inChunkOpt match {
-          case None => ZIO.succeed(Chunk.empty[Char])
+          case None => Exit.emptyChunk
           case Some(bs) =>
             ZIO.succeed {
               val out = ChunkBuilder.make[Char](bs.size * 2)
