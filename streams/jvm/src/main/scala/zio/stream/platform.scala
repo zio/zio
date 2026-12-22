@@ -440,11 +440,13 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
         }) ++ fromZIO(done.fail(None))
       )
 
-    unwrap(ZIO.attempt(new PipedOutputStream()).map { out =>
-      scoped(ZIO.fromAutoCloseable(ZIO.attempt(new PipedInputStream(out)))).flatMap { in =>
-        unwrap(Promise.make[None.type, Nothing].map(done => from(in, out, done)))
-      }
-    })
+    ZStream.suspend {
+      val out = new PipedOutputStream()
+      // `Promise.make` would record the id of the fiber that runs the stream, which is also the fiber that waits on
+      // `done`: a fiber dump would show it blocked on itself. `FiberId.None` saves the effect that reads the id.
+      val done = Promise.unsafe.make[None.type, Nothing](FiberId.None)(Unsafe.unsafe)
+      scoped(ZIO.fromAutoCloseable(ZIO.attempt(new PipedInputStream(out)))).flatMap(from(_, out, done))
+    }
   }
 
   /**
