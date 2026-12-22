@@ -112,6 +112,29 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .runDrain
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("fromReaderScoped closes the reader when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            reader =
+              ZIO.acquireRelease(log.update(_ :+ "open").as(new StringReader("ab")))(_ => log.update(_ :+ "close"))
+            stream  = ZStream.fromReaderScoped[Any](reader).mapChunksZIO(c => log.update(_ :+ c.mkString).as(c))
+            _      <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "ab", "close", "next"))
+        }
+      ),
+      suite("fromJavaStreamScoped")(
+        test("closes the Java stream when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            stream = ZIO.acquireRelease(log.update(_ :+ "open").as(java.util.stream.Stream.of(1, 2)))(_ =>
+                       log.update(_ :+ "close")
+                     )
+            _ <- (ZStream.fromJavaStreamScoped[Any, Int](stream).tap(i => log.update(_ :+ s"emit $i")) ++
+                   ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
         }
       ),
       suite("async")(

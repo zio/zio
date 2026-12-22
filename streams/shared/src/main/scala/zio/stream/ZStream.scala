@@ -5117,7 +5117,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     is: => ZIO[Scope with R, IOException, InputStream],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Byte] =
-    ZStream.scoped[R](is).flatMap(fromInputStream(_, chunkSize))
+    ZStream.unwrapScoped[R](is.map(fromInputStream(_, chunkSize)))
 
   /**
    * Creates a stream from an iterable collection of values, emitted in
@@ -5227,7 +5227,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   )(implicit
     trace: Trace
   ): ZStream[R, Throwable, A] =
-    scoped[R](iterator).flatMap(fromIterator(_, maxChunkSize))
+    unwrapScoped[R](iterator.map(fromIterator(_, maxChunkSize)))
 
   /**
    * Creates a stream from an iterator that does not throw, reading at most
@@ -5333,7 +5333,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   )(implicit
     trace: Trace
   ): ZStream[R, Throwable, A] =
-    scoped[R](iterator).flatMap(fromJavaIterator(_, chunkSize))
+    unwrapScoped[R](iterator.map(fromJavaIterator(_, chunkSize)))
 
   /**
    * Creates a stream from a Java iterator

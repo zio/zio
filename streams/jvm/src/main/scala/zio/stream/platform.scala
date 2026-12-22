@@ -413,7 +413,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     reader: => ZIO[Scope with R, IOException, Reader],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Char] =
-    ZStream.scoped[R](reader).flatMap(fromReader(_, chunkSize))
+    ZStream.unwrapScoped[R](reader.map(fromReader(_, chunkSize)))
 
   /**
    * Creates a stream of characters from an effect producing a `java.io.Reader`,
@@ -506,7 +506,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     stream: => ZIO[Scope with R, Throwable, java.util.stream.Stream[A]],
     chunkSize: Int
   )(implicit trace: Trace): ZStream[R, Throwable, A] =
-    ZStream.scoped[R](stream).flatMap(ZStream.fromJavaStream(_, chunkSize))
+    ZStream.unwrapScoped[R](stream.map(ZStream.fromJavaStream(_, chunkSize)))
 
   /**
    * Creates a stream from a `java.util.stream.Stream` that is not expected to

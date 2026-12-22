@@ -5944,8 +5944,40 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(fin)(isTrue) && assert(pulls)(
               equalTo(List(Right(Chunk(1)), Right(Chunk(2)), Left(None), Left(None)))
             )
+          },
+          test("releases the iterator when the stream ends, before what follows runs") {
+            for {
+              log     <- Ref.make(Chunk.empty[String])
+              iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(Iterator(1, 2)))(_ => log.update(_ :+ "close"))
+              stream   = ZStream.fromIteratorScoped[Any, Int](iterator).tap(i => log.update(_ :+ s"emit $i"))
+              _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+              events  <- log.get
+            } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
           }
         ),
+        test("fromJavaIteratorScoped releases the iterator when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(java.util.Arrays.asList(1, 2).iterator()))(_ =>
+                         log.update(_ :+ "close")
+                       )
+            stream  = ZStream.fromJavaIteratorScoped[Any, Int](iterator).tap(i => log.update(_ :+ s"emit $i"))
+            _      <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
+        },
+        test("fromInputStreamScoped closes the input stream when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            is =
+              ZIO.acquireRelease(log.update(_ :+ "open").as(new java.io.ByteArrayInputStream(Array[Byte](1, 2))))(_ =>
+                log.update(_ :+ "close")
+              )
+            stream  = ZStream.fromInputStreamScoped[Any](is).mapChunksZIO(c => log.update(_ :+ c.mkString(",")).as(c))
+            _      <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "1,2", "close", "next"))
+        },
         test("fromSchedule") {
           val schedule = Schedule.exponential(1.second) <* Schedule.recurs(5)
           val stream   = ZStream.fromSchedule(schedule)
