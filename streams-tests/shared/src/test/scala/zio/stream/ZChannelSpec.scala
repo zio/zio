@@ -85,6 +85,30 @@ object ZChannelSpec extends ZIOBaseSpec {
         }
       },
       suite("ZChannel#ensuring")(
+        test("a finalizer that dies fails the channel, which stops") {
+          val boom = new RuntimeException("boom")
+          (ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("a finalizer that dies fails the channel read through mapOut") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          (upstream >>> ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("the other finalizers run after a finalizer that dies") {
+          val boom = new RuntimeException("boom")
+          for {
+            outerRan <- Ref.make(false)
+            exit <- (ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2))
+                      .ensuring(outerRan.set(true))
+                      .runCollect
+                      .exit
+            ran <- outerRan.get
+          } yield assert(exit)(dies(equalTo(boom))) && assertTrue(ran)
+        },
         test("prompt closure between continuations") {
           Ref.make(Chunk[String]()).flatMap { events =>
             (ZChannel
