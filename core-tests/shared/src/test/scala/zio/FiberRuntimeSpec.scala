@@ -6,6 +6,7 @@ import zio.metrics.Metric
 import zio.test.TestAspect.{nonFlaky, timeout}
 import zio.test._
 
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 
 object FiberRuntimeSpec extends ZIOBaseSpec {
@@ -82,6 +83,35 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
           _      <- p.await
           called <- observerCalled.get
         } yield assertTrue(!called)
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("notified in the order they subscribed") {
+        for {
+          latch <- Promise.make[Nothing, Unit]
+          done  <- Promise.make[Nothing, Unit]
+          fiber <- latch.await.fork
+          calls  = new ConcurrentLinkedQueue[Int]()
+          // `unsafe.addObserver` goes through the fiber's inbox, so the four observers subscribe in this order before
+          // the latch lets the fiber end. The last one completes `done`, so `calls` is complete when `done` is.
+          _ <- ZIO.succeed {
+                 (1 to 3).foreach { i =>
+                   val record: Exit[Nothing, Unit] => Unit = { _ => calls.add(i); () }
+                   fiber.unsafe.addObserver(record)
+                 }
+                 fiber.unsafe.addObserver(_ => done.unsafe.done(Exit.unit))
+               }
+          _ <- latch.succeedUnit
+          _ <- done.await
+        } yield assertTrue(Chunk.fromJavaIterable(calls) == Chunk(1, 2, 3))
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("a single observer is notified") {
+        for {
+          latch    <- Promise.make[Nothing, Unit]
+          observed <- Promise.make[Nothing, Exit[Nothing, Int]]
+          fiber    <- latch.await.as(42).fork
+          _        <- ZIO.succeed(fiber.unsafe.addObserver(exit => observed.unsafe.done(Exit.succeed(exit))))
+          _        <- latch.succeedUnit
+          exit     <- observed.await
+        } yield assertTrue(exit == Exit.succeed(42))
       } @@ nonFlaky(100) @@ timeout(10.seconds)
     ),
     suite("async")(
