@@ -1941,6 +1941,12 @@ object ZIOSpec extends ZIOBaseSpec {
           res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
       } @@ zioTag(errors),
+      test("keeps the order of the elements of a chunk") {
+        val in = Chunk.range(0, 10)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
+        } yield assertTrue(res._1 == List(0, 2, 4, 6, 8), res._2 == List(1, 3, 5, 7, 9))
+      } @@ zioTag(errors),
       test("evaluates effects in correct order") {
         implicit val canFail = CanFail
         val as               = List(2, 4, 6, 3, 5, 6)

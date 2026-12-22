@@ -6154,13 +6154,18 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
   private[zio] def partitionMap[A, A1, A2](
     iterable: Iterable[A]
-  )(f: A => Either[A1, A2]): (Iterable[A1], Iterable[A2]) =
-    iterable.foldRight((List.empty[A1], List.empty[A2])) { case (a, (es, bs)) =>
-      f(a).fold(
-        e => (e :: es, bs),
-        b => (es, b :: bs)
-      )
+  )(f: A => Either[A1, A2]): (Iterable[A1], Iterable[A2]) = {
+    val lefts    = new ListBuffer[A1]
+    val rights   = new ListBuffer[A2]
+    val iterator = iterable.iterator
+    while (iterator.hasNext) {
+      f(iterator.next()) match {
+        case Left(a1)  => lefts += a1
+        case Right(a2) => rights += a2
+      }
     }
+    (lefts.result(), rights.result())
+  }
 
   private[zio] val unitFn: Any => Unit         = (_: Any) => ()
   private[zio] val unitZIOFn: Any => UIO[Unit] = (_: Any) => Exit.unit
