@@ -40,15 +40,32 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
    * The values of the scalar `nextX` methods that `Drawn` leaves out, drawn
    * from a `TestRandom` of their own. A `nextInt` between two Gaussians checks
    * that advancing the seed keeps the second Gaussian of the pair.
+   *
+   * `nextGaussian` uses `math.log`, which may differ in the last bit from one
+   * platform to another, so the Gaussians are compared with a tolerance; every
+   * other value is compared exactly.
    */
   final case class DrawnMore(
-    gaussians: List[Double],
+    gaussians: Gaussians,
     intBetweenGaussians: Int,
     doublesBetween: List[Double],
     floatsBetween: List[Float],
     longsBounded: List[Long],
     uuids: List[String]
   )
+
+  final case class Gaussians(values: List[Double]) {
+    override def equals(that: Any): Boolean =
+      that match {
+        case Gaussians(thoseValues) =>
+          values.length == thoseValues.length && values.zip(thoseValues).forall { case (value, thatValue) =>
+            math.abs(value - thatValue) <= 1e-12
+          }
+        case _ => false
+      }
+
+    override def hashCode: Int = values.length
+  }
 
   def drawMore(seed: Option[Long]): DrawnMore =
     Unsafe.unsafe { implicit unsafe =>
@@ -58,7 +75,7 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
       val intBetweenGaussians = random.nextInt()
       val secondGaussian      = random.nextGaussian()
       DrawnMore(
-        gaussians = List(firstGaussian, secondGaussian, random.nextGaussian()),
+        gaussians = Gaussians(List(firstGaussian, secondGaussian, random.nextGaussian())),
         intBetweenGaussians = intBetweenGaussians,
         doublesBetween = List.fill(3)(random.nextDoubleBetween(-2.5, 7.5)),
         floatsBetween = List.fill(3)(random.nextFloatBetween(-2.5f, 7.5f)),
@@ -104,7 +121,7 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
       test("draws known values from the default seed with the other methods") {
         assertTrue(
           drawMore(None) == DrawnMore(
-            gaussians = List(1.5751904636894847, 0.8437949122064818, -0.1549481484061555),
+            gaussians = Gaussians(List(1.5751904636894847, 0.8437949122064818, -0.1549481484061555)),
             intBetweenGaussians = 21640766,
             doublesBetween = List(-2.110198169972267, 4.377527244645139, 2.100365124259195),
             floatsBetween = List(3.704441f, -1.3897222f, -0.09373307f),
@@ -116,7 +133,7 @@ object TestRandomValuesSpec extends ZIOBaseSpec {
       test("draws known values from a set seed with the other methods") {
         assertTrue(
           drawMore(Some(42L)) == DrawnMore(
-            gaussians = List(1.1419053154730547, 0.9194079489827879, 0.27686040089698144),
+            gaussians = Gaussians(List(1.1419053154730547, 0.9194079489827879, 0.27686040089698144)),
             intBetweenGaussians = 1325939940,
             doublesBetween = List(-1.5867538894158206, 2.012572194454507, 1.3164309078079564),
             floatsBetween = List(4.404258f, 2.1365356f, 5.1209016f),
