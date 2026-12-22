@@ -881,6 +881,19 @@ object ZChannelSpec extends ZIOBaseSpec {
           value <- ref.get
         } yield assertTrue(value == 0)
       } @@ jvmOnly,
+      test("unwrapScoped runs a channel that reads its input, and closes the scope once it is done") {
+        for {
+          log     <- Ref.make(Chunk.empty[String])
+          resource = ZIO.acquireRelease(log.update(_ :+ "acquire"))(_ => log.update(_ :+ "release"))
+          reader = ZChannel
+                     .unwrapScoped[Any]
+                     .apply[Nothing, Int, Any, Nothing, Int, Any](
+                       resource.as(ZChannel.identity[Nothing, Int, Any].mapOut(_ * 10))
+                     )
+          result <- (ZChannel.writeAll(1, 2, 3) >>> reader).runCollect
+          events <- log.get
+        } yield assertTrue(result._1 == Chunk(10, 20, 30), events == Chunk("acquire", "release"))
+      },
       test("runScoped in uninterruptible region") {
         for {
           _ <- ZChannel.unit.run.uninterruptible

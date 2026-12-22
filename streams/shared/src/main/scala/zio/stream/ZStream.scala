@@ -6025,7 +6025,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * Creates a stream produced from a scoped [[ZIO]]
    */
   def unwrapScopedWith[R, E, A](f: Scope => ZIO[R, E, ZStream[R, E, A]])(implicit trace: Trace): ZStream[R, E, A] =
-    scopedWith(scope => f(scope)).flatten
+    new ZStream(ZChannel.unwrapScopedWith(scope => f(scope).map(_.channel)))
 
   /**
    * Returns the specified stream if the given condition is satisfied, otherwise
@@ -6196,7 +6196,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[E, A](fa: => ZIO[Scope with R, E, ZStream[R, E, A]])(implicit
       trace: Trace
     ): ZStream[R, E, A] =
-      scoped[R](fa).flatten
+      new ZStream(ZChannel.unwrapScoped[R](fa.map(_.channel)))
   }
 
   /**

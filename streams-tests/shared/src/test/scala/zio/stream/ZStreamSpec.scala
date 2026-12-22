@@ -6228,6 +6228,24 @@ object ZStreamSpec extends ZIOBaseSpec {
             _       <- fiber.interrupt
             output  <- TestConsole.output
           } yield assertTrue(output == Vector("acquire outer", "release outer"))
+        },
+        test("unwrapScoped closes the scope when the stream ends, before what follows runs") {
+          for {
+            log     <- Ref.make(Chunk.empty[String])
+            resource = ZIO.acquireRelease(log.update(_ :+ "acquire"))(_ => log.update(_ :+ "release"))
+            stream   = ZStream.unwrapScoped[Any](resource.as(ZStream(1, 2).tap(i => log.update(_ :+ s"emit $i"))))
+            _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events  <- log.get
+          } yield assertTrue(events == Chunk("acquire", "emit 1", "emit 2", "release", "next"))
+        },
+        test("unwrapScoped closes the scope with the failure of the stream") {
+          for {
+            closedWith <- Promise.make[Nothing, Exit[Any, Any]]
+            resource    = ZIO.acquireReleaseExit(ZIO.unit)((_, exit) => closedWith.succeed(exit))
+            exit       <- ZStream.unwrapScoped[Any](resource.as(ZStream.fail("boom"))).runDrain.exit
+            closeExit  <- closedWith.await
+          } yield assert(exit)(fails(equalTo("boom"))) &&
+            assertTrue(closeExit.causeOption.flatMap(_.failureOption).contains("boom"))
         }
       )
     ) @@ TestAspect.timed @@ TestAspect.parallelN(2)
