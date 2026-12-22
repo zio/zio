@@ -2968,6 +2968,13 @@ object ZChannel {
       self.provideSomeEnvironment(_.updateAt(key)(f))
   }
 
+  /**
+   * `ZChannel.unit` as a successful `Exit`, shared by the effects that end a
+   * channel built with `ZChannel.unwrap`.
+   */
+  private[stream] val unitChannelExit: Exit[Nothing, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Unit]] =
+    Exit.succeed(unit)
+
   private[stream] val unitChannelFn: Any => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Unit] = (_: Any) => unit
   private val unitFn2: (Any, Any) => Unit                                                        = (_, _) => ()
   private val failCauseFn: Cause[Any] => ZChannel[Any, Any, Any, Any, Any, Any, Any]             = cause => Fail(() => cause)
