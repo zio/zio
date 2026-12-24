@@ -111,6 +111,12 @@ val dumpOnDemand: ZIO[Any, Nothing, Unit] =
   Fiber.dumpAllWith(dump => dump.prettyPrint.flatMap(text => ZIO.logInfo(text)))
 ```
 
+A running [`ZIOApp`](../core/zioapp.md) can be dumped without any change to its code. On the JVM, except on Windows, it calls `Fiber.dumpAll` when the process receives the SIGUSR1 signal, or SIGINFO on systems that have it, such as macOS (Ctrl+T). The application keeps running after the dump. To send the signal, we pass the process id to `kill`:
+
+```bash
+kill -USR1 <pid>
+```
+
 `Fiber.Runtime#dump` makes the dump of one fiber. The following program prints the dump of a fiber that waits for another one:
 
 ```scala mdoc:compile-only
