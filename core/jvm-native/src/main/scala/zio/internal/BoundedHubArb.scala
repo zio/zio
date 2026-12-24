@@ -101,13 +101,20 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
     val iterator     = as.iterator
     var loop         = true
     var remaining    = as.size
+    var discard      = false
     while (loop) {
       var currentPublisherIndex   = currentState.publisherIndex
       val currentSubscribersIndex = subscribersIndex.get
       val size                    = (currentPublisherIndex - currentSubscribersIndex).toInt
       val available               = capacity - size
       val forHub                  = math.min(remaining, available)
-      if (forHub == 0) {
+      if (currentState.subscriberCount == 0) {
+        // Without subscribers there is nobody to publish to, as in `publish`.
+        // We must not wait for a slot here: a slot that the last subscribers
+        // left behind may never become free.
+        loop = false
+        discard = true
+      } else if (forHub == 0) {
         loop = false
       } else {
         var continue        = true
@@ -151,7 +158,7 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
         }
       }
     }
-    Chunk.fromIterator(iterator)
+    if (discard) Chunk.empty else Chunk.fromIterator(iterator)
   }
 
   def size(): Int = {

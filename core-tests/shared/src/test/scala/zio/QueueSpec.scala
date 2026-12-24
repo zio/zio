@@ -2,6 +2,7 @@ package zio
 
 import zio.QueueSpecUtil._
 import zio.concurrent.CountdownLatch
+import zio.internal.MutableConcurrentQueue
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, jvm, nonFlaky, samples, sequential}
 import zio.test._
@@ -984,11 +985,183 @@ object QueueSpec extends ZIOBaseSpec {
           } yield assertTrue(total == 5)
         )
         .map(_.foldLeft(assertTrue(true))(_ && _))
-    } @@ exceptJS(nonFlaky)
+    } @@ exceptJS(nonFlaky),
+    suite("sliding strategy loses the offer race (i10885)")(
+      test("retries the unplaced values rather than dropping them") {
+        // Simulates a competing producer that claims the space freed by the
+        // drop inside `unsafeSlidingOffer`: the first `failures` bulk offers
+        // come back entirely unplaced. The loop must retry with exactly those
+        // values, or they are silently dropped.
+        val failures = 1000
+        val queue    = new FlakyOfferQueue[Int](failures)
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk(1, 2, 3), queue)
+        assertTrue(
+          // capacity is 2, so 1 cannot survive the slide
+          queue.accepted == List(2, 3),
+          queue.offerAllCalls == failures + 1,
+          // the queue reports one free slot and two values are in hand, so
+          // each round drops exactly the one slot it is short
+          queue.pollCalls == failures + 1
+        )
+      },
+      test("terminates when the first bulk offer succeeds") {
+        val queue = new FlakyOfferQueue[Int](0)
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk(1, 2, 3), queue)
+        assertTrue(
+          queue.accepted == List(2, 3),
+          queue.offerAllCalls == 1
+        )
+      },
+      test("retries a single value without dropping when there is room") {
+        // A single value goes through `offer`, not `offerAll`. The first
+        // `failures` offers are rejected, and the loop must keep the value. The
+        // queue always reports a free slot, so no round may drop anything.
+        val failures = 1000
+        val queue    = new FlakyOfferQueue[Int](failures)
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk.single(1), queue)
+        assertTrue(
+          queue.accepted == List(1),
+          queue.offerCalls == failures + 1,
+          queue.pollCalls == 0
+        )
+      },
+      test("places every value against a producer that keeps stealing the space") {
+        // The queue starts full of another producer's values, and that producer
+        // refills every slot we free for the first two rounds.
+        // `Enqueue.offerAll` documents that a sliding queue returns no
+        // leftovers, so the loop must keep displacing until our values are in.
+        // The number of values it displaces to get there is not bounded.
+        var next  = 0
+        val queue = new EvictionWitnessQueue[Int](4, List(4, 4), () => { next -= 1; next })
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk(1, 2, 3, 4), queue)
+        assertTrue(
+          queue.contents == List(1, 2, 3, 4),
+          queue.evicted == (-1 to -12 by -1).toList
+        )
+      },
+      test("retries the rest of a batch that was placed in part") {
+        // The other producer takes two of the four slots we free in the first
+        // round, so only 1 and 2 fit. The next round must drop the two stolen
+        // values and place 3 and 4 behind 1 and 2.
+        var next  = 0
+        val queue = new EvictionWitnessQueue[Int](4, List(2), () => { next -= 1; next })
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk(1, 2, 3, 4), queue)
+        assertTrue(
+          queue.contents == List(1, 2, 3, 4),
+          queue.evicted == (-1 to -6 by -1).toList
+        )
+      }
+    ) @@ TestAspect.timeout(30.seconds)
   )
 }
 
 object QueueSpecUtil {
+
+  /**
+   * A queue that rejects the first `failures` attempts to `offer` or
+   * `offerAll`, placing nothing, simulating a competing producer that claims
+   * the space freed by a concurrent drop.
+   *
+   * It reports one free slot, so a drop sized by the shortfall and one sized by
+   * the whole batch differ, and `pollCalls` tells them apart.
+   *
+   * Only the members `unsafeSlidingOffer` calls are implemented.
+   */
+  final class FlakyOfferQueue[A](failures: Int) extends MutableConcurrentQueue[A] {
+    private[this] var remaining: Int   = failures
+    private[this] var acceptedReversed = List.empty[A]
+
+    var offerCalls: Int    = 0
+    var offerAllCalls: Int = 0
+    var pollCalls: Int     = 0
+
+    def accepted: List[A] = acceptedReversed.reverse
+
+    override val capacity: Int = 2
+
+    override def offerAll[A1 <: A](as: Iterable[A1]): Chunk[A1] = {
+      offerAllCalls += 1
+      if (remaining > 0) {
+        remaining -= 1
+        Chunk.fromIterable(as)
+      } else {
+        acceptedReversed = as.toList.reverse ::: acceptedReversed
+        Chunk.empty
+      }
+    }
+
+    override def offer(a: A): Boolean = {
+      offerCalls += 1
+      if (remaining > 0) {
+        remaining -= 1
+        false
+      } else {
+        acceptedReversed = a :: acceptedReversed
+        true
+      }
+    }
+
+    override def poll(default: A): A = {
+      pollCalls += 1
+      default
+    }
+
+    // one slot free, so the shortfall for the two values in hand is one, not
+    // two: a drop sized by `remaining.length` instead would poll twice
+    override def size(): Int = capacity - 1
+
+    override def pollUpTo(n: Int): Chunk[A] = ???
+    override def enqueuedCount(): Long      = ???
+    override def dequeuedCount(): Long      = ???
+    override def isEmpty(): Boolean         = ???
+    override def isFull(): Boolean          = ???
+  }
+
+  /**
+   * A full queue in which a concurrent producer takes some of the slots we free
+   * before we can use them. `steals` holds the number of slots it takes in each
+   * round, and `stolen` makes the values it puts there. It takes none after the
+   * last of `steals`.
+   *
+   * `evicted` records the values our drops remove, in order.
+   */
+  final class EvictionWitnessQueue[A](override val capacity: Int, steals: List[Int], stolen: () => A)
+      extends MutableConcurrentQueue[A] {
+    private[this] var remainingSteals = steals
+
+    var contents: List[A] = Nil
+    var evicted: List[A]  = Nil
+
+    // start full of values belonging to someone else
+    contents = List.fill(capacity)(stolen())
+
+    override def poll(default: A): A =
+      contents match {
+        case Nil => default
+        case head :: rest =>
+          contents = rest
+          evicted = evicted :+ head
+          head
+      }
+
+    override def offerAll[A1 <: A](as: Iterable[A1]): Chunk[A1] = {
+      contents = contents ::: List.fill(remainingSteals.headOption.getOrElse(0))(stolen())
+      remainingSteals = remainingSteals.drop(1)
+      val (placed, unplaced) = as.toList.splitAt(capacity - contents.length)
+      contents = contents ::: placed
+      Chunk.fromIterable(unplaced)
+    }
+
+    override def size(): Int = contents.length
+
+    override def offer(a: A): Boolean       = ???
+    override def pollUpTo(n: Int): Chunk[A] = ???
+    override def enqueuedCount(): Long      = ???
+    override def dequeuedCount(): Long      = ???
+    override def isEmpty(): Boolean         = ???
+    override def isFull(): Boolean          = ???
+  }
+
   def waitForValue[T](ref: UIO[T], value: T): UIO[T] =
     Live.live((ref <* Clock.sleep(10.millis)).repeatUntil(_ == value))
 

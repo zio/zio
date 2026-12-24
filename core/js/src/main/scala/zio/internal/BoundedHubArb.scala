@@ -55,7 +55,9 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
     val size      = (publisherIndex - subscribersIndex).toInt
     val available = capacity - size
     val forHub    = math.min(n, available)
-    if (forHub == 0) Chunk.fromIterable(as)
+    // Without subscribers there is nobody to publish to, as in `publish`.
+    if (subscriberCount == 0) Chunk.empty
+    else if (forHub == 0) Chunk.fromIterable(as)
     else {
       val iterator        = as.iterator
       val publishAllIndex = publisherIndex + forHub
