@@ -572,9 +572,9 @@ object Queue extends QueuePlatformSpecific {
        * for the new ones.
        *
        * Only the last `capacity` values can survive, so we take those and move
-       * them in bulk: on a `RingBuffer` each of `pollUpTo` and `offerAll`
-       * reserves its space with a single compare-and-set, rather than racing
-       * for one slot per value.
+       * them in bulk: on a `RingBuffer`, `offerAll` reserves its space with a
+       * single compare-and-set, rather than racing for one slot per value.
+       * Dropping is still one `poll` per value, see `unsafeDrop`.
        *
        * We drop only the shortfall, the room the queue lacks, rather than one
        * slot per value we still hold. Dropping `remaining.length` every round
@@ -583,6 +583,11 @@ object Queue extends QueuePlatformSpecific {
        * accepted. `size` is approximate under concurrency, so the shortfall is
        * a hint: too low costs another round, while too high destroys someone
        * else's values, and we bias to the former.
+       *
+       * The drop finishes before any new value goes in. With a batch as large
+       * as the capacity, other fibers can briefly see an empty queue: `size`
+       * can report zero, and `poll` and `takeAll` can return nothing. No new
+       * value is lost by this.
        *
        * `offerAll` returns the values it could not place, which is what we
        * retry with, never fewer, so a value is not dropped without being

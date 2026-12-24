@@ -983,6 +983,19 @@ object QueueSpec extends ZIOBaseSpec {
           queue.offerAllCalls == 1
         )
       },
+      test("retries a single value without dropping when there is room") {
+        // A single value goes through `offer`, not `offerAll`. The first
+        // `failures` offers are rejected, and the loop must keep the value. The
+        // queue always reports a free slot, so no round may drop anything.
+        val failures = 1000
+        val queue    = new FlakyOfferQueue[Int](failures)
+        Queue.Strategy.Sliding[Int]().unsafeSlidingOffer(Chunk.single(1), queue)
+        assertTrue(
+          queue.accepted == List(1),
+          queue.offerCalls == failures + 1,
+          queue.pollCalls == 0
+        )
+      },
       test("places every value against a producer that keeps stealing the space") {
         // The queue starts full of another producer's values and refills every
         // slot we free, for the first two rounds. `Enqueue.offerAll` documents
@@ -1002,8 +1015,8 @@ object QueueSpec extends ZIOBaseSpec {
 object QueueSpecUtil {
 
   /**
-   * A queue whose bulk `offerAll` rejects its first `failures` attempts,
-   * returning every value unplaced, simulating a competing producer that claims
+   * A queue that rejects the first `failures` attempts to `offer` or
+   * `offerAll`, placing nothing, simulating a competing producer that claims
    * the space freed by a concurrent drop.
    *
    * It reports one free slot, so a drop sized by the shortfall and one sized by
@@ -1015,6 +1028,7 @@ object QueueSpecUtil {
     private[this] var remaining: Int   = failures
     private[this] var acceptedReversed = List.empty[A]
 
+    var offerCalls: Int    = 0
     var offerAllCalls: Int = 0
     var pollCalls: Int     = 0
 
@@ -1033,6 +1047,17 @@ object QueueSpecUtil {
       }
     }
 
+    override def offer(a: A): Boolean = {
+      offerCalls += 1
+      if (remaining > 0) {
+        remaining -= 1
+        false
+      } else {
+        acceptedReversed = a :: acceptedReversed
+        true
+      }
+    }
+
     override def poll(default: A): A = {
       pollCalls += 1
       default
@@ -1042,7 +1067,6 @@ object QueueSpecUtil {
     // two: a drop sized by `remaining.length` instead would poll twice
     override def size(): Int = capacity - 1
 
-    override def offer(a: A): Boolean       = ???
     override def pollUpTo(n: Int): Chunk[A] = ???
     override def enqueuedCount(): Long      = ???
     override def dequeuedCount(): Long      = ???

@@ -6,9 +6,9 @@ import zio.test.Assertion._
 object HubSpec extends ZIOBaseSpec {
 
   /**
-   * A hub whose bulk `publishAll` rejects its first `failures` attempts,
-   * returning every value unplaced, simulating a competing publisher that
-   * claims the space freed by a concurrent `slide`.
+   * A hub that rejects the first `failures` attempts to `publish` or
+   * `publishAll`, placing nothing, simulating a competing publisher that claims
+   * the space freed by a concurrent `slide`.
    *
    * Only the members `unsafeSlidingPublish` actually calls are implemented.
    */
@@ -16,6 +16,7 @@ object HubSpec extends ZIOBaseSpec {
     private[this] var remaining: Int   = failures
     private[this] var acceptedReversed = List.empty[A]
 
+    var publishCalls: Int    = 0
     var publishAllCalls: Int = 0
     var slideCalls: Int      = 0
 
@@ -34,12 +35,22 @@ object HubSpec extends ZIOBaseSpec {
       }
     }
 
+    def publish(a: A): Boolean = {
+      publishCalls += 1
+      if (remaining > 0) {
+        remaining -= 1
+        false
+      } else {
+        acceptedReversed = a :: acceptedReversed
+        true
+      }
+    }
+
     def slide(): Unit = slideCalls += 1
 
     // the stub never actually holds values, so it always has room
     def size(): Int = 0
 
-    def publish(a: A): Boolean                        = ???
     def isEmpty(): Boolean                            = ???
     def isFull(): Boolean                             = ???
     def subscribe(): zio.internal.Hub.Subscription[A] = ???
@@ -329,6 +340,27 @@ object HubSpec extends ZIOBaseSpec {
       }
     ),
     suite("sliding")(
+      test("publishAll drops only the values that do not fit") {
+        // The waiting `take` receives 1 and frees its slot before the surplus,
+        // 5 and 6, is handled. Only one more slot is needed, so 3 must survive.
+        ZIO.scoped {
+          for {
+            hub          <- Hub.sliding[Int](4)
+            subscription <- hub.subscribe
+            taker        <- subscription.take.fork
+            _ <- QueueSpecUtil.waitForValue(
+                   taker.status.map {
+                     case _: Fiber.Status.Suspended => true
+                     case _                         => false
+                   },
+                   true
+                 )
+            _     <- hub.publishAll(1 to 6)
+            taken <- taker.join
+            rest  <- subscription.takeAll
+          } yield assertTrue(taken == 1, rest == Chunk(3, 4, 5, 6))
+        }
+      },
       test("one to one") {
         check(smallInt, Gen.listOf(smallInt)) { (n, as) =>
           for {
@@ -504,6 +536,19 @@ object HubSpec extends ZIOBaseSpec {
         assertTrue(
           hub.accepted == List(2, 3),
           hub.publishAllCalls == 1
+        )
+      },
+      test("retries a single value without sliding when there is room") {
+        // A single value goes through `publish`, not `publishAll`. The first
+        // `failures` publishes are rejected, and the loop must keep the value.
+        // The hub always reports room, so no round may slide anything out.
+        val failures = 1000
+        val hub      = new FlakyPublishHub[Int](failures)
+        Hub.Strategy.Sliding[Int]().unsafeSlidingPublish(Chunk.single(1), hub)
+        assertTrue(
+          hub.accepted == List(1),
+          hub.publishCalls == failures + 1,
+          hub.slideCalls == 0
         )
       }
     ) @@ TestAspect.timeout(30.seconds)

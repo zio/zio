@@ -588,6 +588,11 @@ object Hub {
        * a hint: too low costs another round, while too high destroys someone
        * else's values, and we bias to the former.
        *
+       * The slide finishes before any new value goes in. With a batch as large
+       * as the capacity, other fibers can briefly see an empty hub: `size` can
+       * report zero, and `poll` and `takeAll` on a subscription can return
+       * nothing. No new value is lost by this.
+       *
        * `publishAll` returns the values it could not place, which is what we
        * retry with, never fewer, so a value is not dropped without being
        * published. If a whole round places nothing then a concurrent publisher
