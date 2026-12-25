@@ -3304,7 +3304,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   )(
     f: A => ZIO[R, Option[E], B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
-    foreach[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(_.flatten).map(bf.fromSpecific(in))
+    foreach[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(bs => bf.fromSpecific(in)(bs.flatten))
 
   /**
    * Applies `f` to each entry of the map from left to right, keeping the
@@ -3445,7 +3445,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     bf: BuildFrom[Collection[ZIO[R, E, A]], B, Collection[B]],
     trace: Trace
   ): ZIO[R, E, Collection[B]] =
-    ZIO.collectAll[R, E, A, Iterable](in).map(_.collect(f)).map(bf.fromSpecific(in))
+    ZIO.collectAll[R, E, A, Iterable](in).map(as => bf.fromSpecific(in)(as.collect(f)))
 
   /**
    * Evaluate each effect in the structure with `collectAllPar`, and collect the
@@ -3457,7 +3457,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     bf: BuildFrom[Collection[ZIO[R, E, A]], U, Collection[U]],
     trace: Trace
   ): ZIO[R, E, Collection[U]] =
-    ZIO.collectAllPar[R, E, A, Iterable](in).map(_.collect(f)).map(bf.fromSpecific(in))
+    ZIO.collectAllPar[R, E, A, Iterable](in).map(as => bf.fromSpecific(in)(as.collect(f)))
 
   /**
    * Collects the first element of the `Iterable[A]` for which the effectual
@@ -3484,7 +3484,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   )(
     f: A => ZIO[R, Option[E], B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
-    foreachPar[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(_.flatten).map(bf.fromSpecific(in))
+    foreachPar[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(bs => bf.fromSpecific(in)(bs.flatten))
 
   /**
    * Applies `f` to each entry of the map in parallel, keeping the entries of
@@ -7415,7 +7415,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       ZIO.suspendSucceed {
         val array = Array.ofDim[AnyRef](size)
         val zioFunction: ((A, Int)) => ZIO[R, E, Any] = { case (a, i) =>
-          fn(a).flatMap { b => array(i) = b.asInstanceOf[AnyRef]; Exit.unit }
+          fn(a).map(b => array(i) = b.asInstanceOf[AnyRef])
         }
         foreachParDiscard(parallelism)(as.zipWithIndex, size)(zioFunction)
           .as(bf.fromSpecific(as)(array.asInstanceOf[Array[B]]))
@@ -7453,7 +7453,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     ZIO.suspendSucceed {
       val array = Array.ofDim[AnyRef](size)
       val zioFunction: ((A, Int)) => ZIO[R, E, Any] = { case (a, i) =>
-        f(a).flatMap(b => ZIO.succeed(array(i) = b.asInstanceOf[AnyRef]))
+        f(a).map(b => array(i) = b.asInstanceOf[AnyRef])
       }
       foreachParUnboundedDiscard(as.zipWithIndex, size)(zioFunction) *>
         ZIO.succeed(bf.fromSpecific(as)(array.asInstanceOf[Array[B]]))

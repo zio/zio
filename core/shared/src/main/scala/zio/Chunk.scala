@@ -272,10 +272,12 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   /**
    * Decodes this chunk of bytes into a string with the given charset.
    */
-  final def asString(charset: Charset)(implicit ev: A <:< Byte): String = {
-    implicit val cls: ClassTag[A] = classTag[Byte].asInstanceOf[ClassTag[A]]
-    new String(self.toArray.asInstanceOf[Array[Byte]], charset)
-  }
+  final def asString(charset: Charset)(implicit ev: A <:< Byte): String =
+    self.asInstanceOf[Chunk[Byte]] match {
+      case Chunk.ByteArray(array, offset, length)                  => new String(array, offset, length, charset)
+      case Chunk.Slice(Chunk.ByteArray(array, offset, _), from, l) => new String(array, offset + from, l, charset)
+      case bytes                                                   => new String(bytes.toArray, charset)
+    }
 
   /**
    * Returns the element at the specified index as a `Boolean`. On a chunk
@@ -1686,13 +1688,27 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      * Decodes a chunk of bytes with the platform's default charset.
      */
     implicit val byteIsText: IsText[Byte] =
-      new IsText[Byte] { def convert(chunk: Chunk[Byte]): String = new String(chunk.toArray) }
+      new IsText[Byte] {
+        def convert(chunk: Chunk[Byte]): String =
+          chunk match {
+            case ByteArray(array, offset, length)            => new String(array, offset, length)
+            case Slice(ByteArray(array, offset, _), from, l) => new String(array, offset + from, l)
+            case _                                           => new String(chunk.toArray)
+          }
+      }
 
     /**
      * Returns the string made of the chars of the chunk.
      */
     implicit val charIsText: IsText[Char] =
-      new IsText[Char] { def convert(chunk: Chunk[Char]): String = new String(chunk.toArray) }
+      new IsText[Char] {
+        def convert(chunk: Chunk[Char]): String =
+          chunk match {
+            case CharArray(array, offset, length)            => new String(array, offset, length)
+            case Slice(CharArray(array, offset, _), from, l) => new String(array, offset + from, l)
+            case _                                           => new String(chunk.toArray)
+          }
+      }
 
     /**
      * Concatenates the strings of the chunk.
