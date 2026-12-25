@@ -2597,7 +2597,10 @@ object ZChannel {
   def unwrapScopedWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     f: Scope => ZIO[Env, OutErr, ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]]
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
-    ZChannel.concatAllWith(ZChannel.scopedWith(f))((d, _) => d, (d, _) => d)
+    // The channel continues as the one `f` produces, with no concat layer around it: its elements go straight through
+    ZChannel.fromZIO(Scope.make).flatMap { scope =>
+      ZChannel.unwrap(f(scope)).ensuringWith(exit => scope.close(exit))
+    }
 
   /**
    * Creates a channel that publishes every element it reads to the hub as a
@@ -2923,7 +2926,7 @@ object ZChannel {
     )(implicit
       trace: Trace
     ): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
-      ZChannel.concatAllWith(scoped[Env](channel))((d, _) => d, (d, _) => d)
+      unwrapScopedWith(scope => scope.extend[Env](channel))
   }
 
   /**

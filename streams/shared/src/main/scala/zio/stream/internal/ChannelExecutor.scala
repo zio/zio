@@ -727,12 +727,17 @@ private[stream] object ChannelExecutor {
           case ChannelState.Effect(zio) =>
             current
               .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-              .catchAllCause { cause =>
-                val doneEffect = current.onDone(Exit.failCause(cause))
-                if (doneEffect eq null) Exit.unit
-                else doneEffect
-              }
-              .foldCauseZIO(onFailure, _ => readAux(current))
+              .foldCauseZIO(
+                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
+                // it is done
+                cause =>
+                  ZIO.suspendSucceed {
+                    val doneEffect = current.onDone(Exit.failCause(cause))
+                    if (doneEffect eq null) Exit.unit
+                    else doneEffect
+                  }.foldCauseZIO(onFailure, _ => if (readStack.isEmpty) onSuccess() else readAux(readStack.pop())),
+                _ => readAux(current)
+              )
           case r2: ChannelState.Read[Any, Any] =>
             readStack.push(current)
             read(opsTillYield - 1, r2)
@@ -808,15 +813,19 @@ private[stream] object ChannelExecutor {
               else ZChannel.fromZIO(doneEffect) *> readChAux0(next, readStack)
             }
           case ChannelState.Effect(zio) =>
-            ZChannel.fromZIO(
-              current
-                .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-                .catchAllCause { cause =>
-                  val doneEffect = current.onDone(Exit.failCause(cause))
-                  if (doneEffect eq null) Exit.unit
-                  else doneEffect
-                }
-            ) *> readChAux0(current, readStack)
+            ZChannel.fromZIO(current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]]).exit).flatMap {
+              case _: Exit.Success[?] => readChAux0(current, readStack)
+              // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when it
+              // is done
+              case Exit.Failure(cause) =>
+                ZChannel
+                  .fromZIO(ZIO.suspendSucceed {
+                    val doneEffect = current.onDone(Exit.failCause(cause))
+                    if (doneEffect eq null) Exit.unit
+                    else doneEffect
+                  })
+                  .flatMap(_ => if (readStack.isEmpty) ZChannel.unit else readChAux0(readStack.pop(), readStack))
+            }
           case r2: ChannelState.Read[Env, Any] =>
             readStack.push(current)
             readCh(r2, readStack, opsTillYield - 1)
