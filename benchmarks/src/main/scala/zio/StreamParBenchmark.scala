@@ -25,9 +25,6 @@ class StreamParBenchmark {
   @Param(Array("10000"))
   var chunkCount: Int = _
 
-  @Param(Array("5000"))
-  var chunkSize: Int = _
-
   @Param(Array("50"))
   var parChunkSize: Int = _
 
