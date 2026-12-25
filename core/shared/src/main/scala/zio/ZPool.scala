@@ -276,10 +276,22 @@ object ZPool {
               if (size <= range.start || free < 0)
                 allocate -> State(size, free + 1)
               else
-                ZIO.unit -> State(size - 1, free)
+                // Must run after the size update: `shutdown` sets the flag before it
+                // reads the state, so one of the two always sees the other.
+                getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
             }.flatten
 
-        ZIO.acquireRelease(acquire)(release).flatMap(_.result).disconnect
+        // `acquire` is uninterruptible, so it runs in its own fiber and an interrupted
+        // caller returns at once. An item that fiber still gets goes straight back, as
+        // the scope of the caller may stay open for long.
+        def acquireOrReturn: UIO[Attempted[E, A]] =
+          ZIO.fiberIdWith { fiberId =>
+            acquire.forkDaemon.flatMap { fiber =>
+              restore(fiber.join).onInterrupt(fiber.interruptAs(fiberId).flatMap(_.foreach(release)).forkDaemon)
+            }
+          }
+
+        ZIO.acquireRelease(acquireOrReturn)(release).flatMap(_.result)
       }
 
     /**
@@ -311,7 +323,9 @@ object ZPool {
               items.take.flatMap { attempted =>
                 attempted.forEach(a => allocated.update(_ - a)) *>
                   attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1))
+                  state.update(state => state.copy(size = state.size - 1)) *>
+                  // Must run after the size update, as in `finalizeInvalid`.
+                  getAndShutdown.whenZIO(isShuttingDown.get)
               },
               State(size, free - 1)
             )

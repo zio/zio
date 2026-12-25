@@ -814,81 +814,88 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    */
   final def mapOutZIOParUnordered[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int, bufferSize: Int = 16)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
-  )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] =
+  )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] = {
+    import ZChannel.UnorderedResult
+
     ZChannel.unwrapScopedWith { scope =>
-      for {
-        input       <- SingleProducerAsyncInput.make[InErr, InElem, InDone]
-        queueReader  = ZChannel.fromInput(input)
-        outgoing    <- Queue.bounded[Exit[Either[Unit, OutDone], OutElem2]](bufferSize)
-        _           <- scope.addFinalizer(outgoing.shutdown)
-        errorSignal <- Promise.make[Nothing, Unit]
-        permits     <- Semaphore.make(n.toLong)
-        failure      = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
-        pull        <- (queueReader >>> self).toPullInAlt(scope)
-        childScope  <- scope.fork
-        fiberId     <- ZIO.fiberId
-        _ <-
-          pull.flatMap { outElem =>
-            val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-            for {
-              _ <- permits
-                     .withPermit(
-                       latch.succeedUnit *> f(outElem)
-                         .foldCauseZIO(
-                           cause => {
-                             val continue =
-                               errorSignal.succeedUnit *>
-                                 outgoing.offer(ZChannel.failLeftUnit)
+      ZIO.fiberIdWith { fiberId =>
+        val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
+        val queueReader = ZChannel.fromInput(input)
+        val n0          = n.toLong
+        val bufferSize0 = bufferSize
+        val outgoing    = Queue.unsafe.bounded[UnorderedResult[OutElem2, OutDone]](bufferSize0, fiberId)(Unsafe)
+        val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        val permits     = Semaphore.unsafe.make(n0)(Unsafe)
+        val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-                             if (cause.isInterruptedOnly) continue
-                             else failure.update(_ && cause) *> continue
-                           },
-                           elem => outgoing.offer(Exit.succeed(elem))
-                         )
-                     )
-                     .interruptible
-                     .forkIn(childScope)
-              _ <- latch.await
-            } yield ()
-          }.forever.interruptible
-            .onError(_.failureOrCause match {
-              case Left(x: Left[OutErr, OutDone]) =>
-                failure.update(_ && Cause.fail(x.value)) *>
-                  outgoing.offer(ZChannel.failLeftUnit)
-              case Left(x: Right[OutErr, OutDone]) =>
-                permits.withPermits(n.toLong)(ZIO.unit).interruptible *>
-                  outgoing.offer(Exit.fail(x.asInstanceOf[Either[Unit, OutDone]]))
-              case Right(cause) =>
-                val continue = outgoing.offer(ZChannel.failLeftUnit)
-
-                if (cause.isInterruptedOnly) continue
-                else failure.update(_ && cause) *> continue
-            })
-            .ignore
-            .raceFirst(ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal))
-            .forkIn(scope)
-      } yield {
-        lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
-          ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
-            outgoing.take.flatMap {
-              case s: Exit.Success[OutElem2] => Exit.succeed(ZChannel.write(s.value) *> writer)
-              case f: Exit.Failure[Either[Unit, OutDone]] =>
-                val failure0 = failure.unsafe.get(Unsafe)
-                val out = f.cause.failureOrCause match {
-                  case Left(_: Left[Unit, OutDone]) => ZChannel.refailCause(failure0)
-                  case Left(x: Right[Unit, OutDone]) =>
-                    if (failure0 eq Cause.empty) ZChannel.succeedNow(x.value)
-                    else ZChannel.refailCause(failure0)
-                  case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(failure0)
-                  case Right(cause)                    => ZChannel.refailCause(cause)
-                }
-                outgoing.shutdown.as(out)
-            }
+        val setFinalizer: UIO[Unit] =
+          ZIO.uninterruptible {
+            scope.addFinalizer(outgoing.shutdown)
           }
 
-        writer.embedInput(input).ensuring(outgoing.shutdown)
+        for {
+          _          <- setFinalizer
+          pull       <- (queueReader >>> self).toPullInAlt(scope)
+          childScope <- scope.fork
+          processElems = pull.flatMap { outElem =>
+                           val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+
+                           permits
+                             .withPermit(
+                               latch.succeedUnit *> f(outElem)
+                                 .foldCauseZIO(
+                                   cause => {
+                                     val continue =
+                                       errorSignal.succeedUnit *>
+                                         outgoing.offer(UnorderedResult.Failure)
+
+                                     if (cause.isInterruptedOnly) continue
+                                     else failure.update(_ && cause) *> continue
+                                   },
+                                   elem => outgoing.offer(UnorderedResult.Value(elem))
+                                 )
+                             )
+                             .interruptible
+                             .forkIn(childScope) *> latch.await
+                         }.forever.interruptible
+                           .onError(_.failureOrCause match {
+                             case Left(x: Left[OutErr, OutDone]) =>
+                               failure.update(_ && Cause.fail(x.value)) *>
+                                 outgoing.offer(UnorderedResult.Failure)
+                             case Left(x: Right[OutErr, OutDone]) =>
+                               permits.withPermits(n0)(ZIO.unit).interruptible *>
+                                 outgoing.offer(UnorderedResult.Done(x.value))
+                             case Right(cause) =>
+                               val continue = outgoing.offer(UnorderedResult.Failure)
+
+                               if (cause.isInterruptedOnly) continue
+                               else failure.update(_ && cause) *> continue
+                           })
+                           .ignore
+
+          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+        } yield {
+          lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
+            ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
+              outgoing.take.flatMap {
+                case s: UnorderedResult.Value[OutElem2] => Exit.succeed(ZChannel.write(s.value) *> writer)
+                case d: UnorderedResult.Done[OutDone] =>
+                  val failure0 = failure.unsafe.get(Unsafe)
+                  val out =
+                    if (failure0 eq Cause.empty) ZChannel.succeedNow(d.done)
+                    else ZChannel.refailCause(failure0)
+                  outgoing.shutdown.as(out)
+                case _: UnorderedResult.Failure.type => // the cause, if any, is in `failure`
+                  val failure0 = failure.unsafe.get(Unsafe)
+                  outgoing.shutdown.as(ZChannel.refailCause(failure0))
+              }
+            }
+
+          writer.embedInput(input).ensuring(outgoing.shutdown)
+        }
       }
     }
+  }
 
   /**
    * Returns a new channel which creates a new channel for each emitted element
@@ -1163,64 +1170,79 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       } else if (that0 eq ZChannel.identityAny) {
         self.asInstanceOf[ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone2]]
       } else {
-        class ChannelFailure(val err: Cause[OutErr1]) extends Throwable(null, null, true, false) {
-          override def getMessage: String = err.unified.headOption.fold("<unknown>")(_.message)
-
-          override def getStackTrace(): Array[StackTraceElement] =
-            err.unified.headOption.fold[Chunk[StackTraceElement]](Chunk.empty)(_.trace).toArray
-
-          override def getCause(): Throwable =
-            err.find { case Cause.Die(throwable, _) => throwable }
-              .orElse(err.find { case Cause.Fail(value: Throwable, _) => value })
-              .orNull
-
-          def fillSuppressed()(implicit unsafe: Unsafe): Unit =
-            if (getSuppressed().length == 0) {
-              err.unified.iterator.drop(1).foreach(unified => addSuppressed(unified.toThrowable))
-            }
-
-          override def toString =
-            err.prettyPrint
-        }
-        var channelFailure: ChannelFailure = null
-
-        lazy val reader: ZChannel[Env, OutErr, OutElem, OutDone, Nothing, OutElem, OutDone] =
-          ZChannel.readWithCause(
-            elem => ZChannel.writeThen(elem, thenReader),
-            err => {
-              channelFailure = new ChannelFailure(err)
-              ZChannel.refailCause(Cause.die(channelFailure))
-            },
-            done => ZChannel.succeedNow(done)
-          )
-        lazy val thenReader = ZChannel.Fold.flatMapK((_: Unit) => reader)
-
-        lazy val writer: ZChannel[Env1, OutErr1, OutElem2, OutDone2, OutErr1, OutElem2, OutDone2] =
-          ZChannel.readWithCause(
-            elem => ZChannel.writeThen(elem, thenWriter),
-            cause =>
-              ZChannel.refailCause(
-                if (channelFailure eq null)
-                  cause
-                else
-                  cause.fold[Cause[OutErr1]](
-                    Cause.empty,
-                    (e, st) => Cause.fail(e, st),
-                    (t, st) =>
-                      t match {
-                        case t: ChannelFailure if t == channelFailure =>
-                          t.err
-                        case t => Cause.die(t, st)
-                      },
-                    (fid, st) => Cause.interrupt(fid, st)
-                  )(_ ++ _, _ && _, (cause, _) => cause)
-              ),
-            done => ZChannel.succeedNow(done)
-          )
-        lazy val thenWriter = ZChannel.Fold.flatMapK((_: Unit) => writer)
-
-        self >>> reader >>> that0 >>> writer
+        self >>> that0.failOnInputError[OutErr1]
       }
+    }
+
+  /**
+   * Returns a new channel that accepts input failures and fails with them.
+   *
+   * This channel sees an input failure as a defect. When this channel
+   * propagates that cause, the returned channel fails with the original input
+   * failure. This is useful for running the channel of a [[ZSink]] as part of a
+   * channel that receives input failures.
+   */
+  private[stream] final def failOnInputError[OutErr1 >: OutErr](implicit
+    trace: Trace
+  ): ZChannel[Env, OutErr1, InElem, InDone, OutErr1, OutElem, OutDone] =
+    ZChannel.suspend {
+      class ChannelFailure(val err: Cause[OutErr1]) extends Throwable(null, null, true, false) {
+        override def getMessage: String = err.unified.headOption.fold("<unknown>")(_.message)
+
+        override def getStackTrace(): Array[StackTraceElement] =
+          err.unified.headOption.fold[Chunk[StackTraceElement]](Chunk.empty)(_.trace).toArray
+
+        override def getCause(): Throwable =
+          err.find { case Cause.Die(throwable, _) => throwable }
+            .orElse(err.find { case Cause.Fail(value: Throwable, _) => value })
+            .orNull
+
+        def fillSuppressed()(implicit unsafe: Unsafe): Unit =
+          if (getSuppressed().length == 0) {
+            err.unified.iterator.drop(1).foreach(unified => addSuppressed(unified.toThrowable))
+          }
+
+        override def toString =
+          err.prettyPrint
+      }
+      var channelFailure: ChannelFailure = null
+
+      lazy val reader: ZChannel[Env, OutErr1, InElem, InDone, Nothing, InElem, InDone] =
+        ZChannel.readWithCause(
+          elem => ZChannel.writeThen(elem, thenReader),
+          err => {
+            channelFailure = new ChannelFailure(err)
+            ZChannel.refailCause(Cause.die(channelFailure))
+          },
+          done => ZChannel.succeedNow(done)
+        )
+      lazy val thenReader = ZChannel.Fold.flatMapK((_: Unit) => reader)
+
+      lazy val writer: ZChannel[Env, OutErr1, OutElem, OutDone, OutErr1, OutElem, OutDone] =
+        ZChannel.readWithCause(
+          elem => ZChannel.writeThen(elem, thenWriter),
+          cause =>
+            ZChannel.refailCause(
+              if (channelFailure eq null)
+                cause
+              else
+                cause.fold[Cause[OutErr1]](
+                  Cause.empty,
+                  (e, st) => Cause.fail(e, st),
+                  (t, st) =>
+                    t match {
+                      case t: ChannelFailure if t == channelFailure =>
+                        t.err
+                      case t => Cause.die(t, st)
+                    },
+                  (fid, st) => Cause.interrupt(fid, st)
+                )(_ ++ _, _ && _, (cause, _) => cause)
+            ),
+          done => ZChannel.succeedNow(done)
+        )
+      lazy val thenWriter = ZChannel.Fold.flatMapK((_: Unit) => writer)
+
+      reader >>> self >>> writer
     }
 
   /**
@@ -1680,6 +1702,18 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 object ZChannel {
   private val failLeftUnit = Exit.fail(Left(()))
   private val failUnit     = Exit.failCause(Cause.unit)
+
+  /**
+   * What `mapOutZIOParUnordered` passes from its producer to its writer: an
+   * element, the done value of the upstream channel, or the end of the stream
+   * after a failure, whose cause the writer reads from its `Ref`.
+   */
+  private sealed trait UnorderedResult[+OutElem, +OutDone]
+  private object UnorderedResult {
+    final case class Value[+OutElem](value: OutElem) extends UnorderedResult[OutElem, Nothing]
+    final case class Done[+OutDone](done: OutDone)   extends UnorderedResult[Nothing, OutDone]
+    case object Failure                              extends UnorderedResult[Nothing, Nothing]
+  }
 
   private[zio] final case class PipeTo[
     Env,

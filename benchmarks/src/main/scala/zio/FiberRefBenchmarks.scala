@@ -36,6 +36,10 @@ class FiberRefBenchmarks {
     createUpdateAndRead(BenchmarkUtil)
 
   @Benchmark
+  def updateRepeatedly(): Unit =
+    updateRepeatedly(BenchmarkUtil)
+
+  @Benchmark
   def justYield(): Unit =
     justYield(BenchmarkUtil)
 
@@ -97,6 +101,20 @@ class FiberRefBenchmarks {
             _ <- verify(values1.forall(_ < 0) && values1.size == values2.size)(
                    s"Got \nvalues1: $values1, \nvalues2: $values2"
                  )
+          } yield ()
+        }
+      }.getOrThrowFiberFailure()
+    }
+
+  private def updateRepeatedly(runtime: Runtime[Any]) =
+    Unsafe.unsafe { implicit unsafe =>
+      runtime.unsafe.run {
+        ZIO.scoped {
+          for {
+            fiberRef <- FiberRef.make(0)
+            _        <- ZIO.foreachDiscard(1.to(m))(_ => fiberRef.update(_ + 1))
+            value    <- fiberRef.get
+            _        <- verify(value == m)(s"Got $value")
           } yield ()
         }
       }.getOrThrowFiberFailure()

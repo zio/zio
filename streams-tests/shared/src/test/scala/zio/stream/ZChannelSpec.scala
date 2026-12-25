@@ -361,6 +361,51 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assertCompletes
         } @@ timeout(5.seconds)
       ),
+      suite("ZChannel#mapOutZIOParUnordered")(
+        test("mapOutZIOParUnordered in uninterruptible region") {
+          for {
+            _ <- ZChannel.unit.mapOutZIOParUnordered(4)(_ => ZIO.unit).runDrain.uninterruptible
+          } yield assertCompletes
+        } @@ timeout(5.seconds),
+        test("returns the done value of the channel when every effect succeeds") {
+          val channel = ZChannel.writeAll(1, 2, 3).as("done").mapOutZIOParUnordered(2)(i => ZIO.succeed(i * 10))
+          for {
+            first  <- channel.runCollect
+            second <- channel.runCollect
+          } yield assertTrue(
+            first._1.toSet == Set(10, 20, 30),
+            first._2 == "done",
+            second._1.toSet == Set(10, 20, 30),
+            second._2 == "done"
+          )
+        },
+        test("fails with the failure of an effect instead of returning the done value") {
+          val channel = ZChannel
+            .writeAll(1, 2, 3)
+            .as("done")
+            .mapOutZIOParUnordered(2)(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(i))
+          assertZIO(channel.runCollect.exit)(fails(equalTo("boom")))
+        },
+        test("dies with the defect of an effect") {
+          val exception = new RuntimeException("boom")
+          val channel = ZChannel
+            .writeAll(1, 2, 3)
+            .as("done")
+            .mapOutZIOParUnordered(2)(i => if (i == 2) ZIO.die(exception) else ZIO.succeed(i))
+          assertZIO(channel.runCollect.exit)(dies(equalTo(exception)))
+        },
+        test("fails with the failure of the channel") {
+          val channel = (ZChannel.writeAll(1, 2) *> ZChannel.fail("boom")).mapOutZIOParUnordered(2)(ZIO.succeed(_))
+          assertZIO(channel.runCollect.exit)(fails(equalTo("boom")))
+        },
+        test("dies with the defect of the channel") {
+          val exception = new RuntimeException("boom")
+          val channel =
+            (ZChannel.writeAll(1, 2) *> ZChannel.failCause(Cause.die(exception)))
+              .mapOutZIOParUnordered(2)(ZIO.succeed(_))
+          assertZIO(channel.runCollect.exit)(dies(equalTo(exception)))
+        }
+      ),
       suite("ZChannel.concatMap")(
         test("plain") {
           ZChannel.writeAll(1, 2, 3).concatMap(i => ZChannel.writeAll(i, i)).runCollect.map { case (chunk, _) =>
