@@ -37,7 +37,7 @@ Before continuing, make sure you are comfortable with:
 
 `FiberRef` gives each fiber its own copy of a value — that's the point. But when a forked fiber rejoins its parent, ZIO must answer a hard question: *whose value wins?*
 
-The default `FiberRef.make` answers that question by making the **parent's value win**, discarding the child's update entirely. Alternatively, the fiber-local value can flow back via a custom `join` function, but that function still takes only two values — old parent, child result — and must return one answer. If two child fibers both update the ref and both join, only one update can survive.
+The default `FiberRef.make` answers that question by making the **child's value win**: the join replaces the parent's value, discarding any update the parent made after the fork. Alternatively, we can pass a custom `join` function, but that function still takes only two values — the parent's and the child's — and must return one answer. With the default, if two child fibers both update the ref and both join, only the update of the last one to join survives.
 
 Let's see this in action with `Differ.update[A]`, which is ZIO's built-in "last-write-wins" differ:
 
@@ -60,13 +60,13 @@ ZIO.scoped {
     _      <- right.join
     result <- ref.get
     _      <- Console.printLine(s"Result: $result")
-    // Prints either 10 or 5 — never 15
-    // Whichever fiber's patch is combined last "wins"
+    // Prints 5 — never 15
+    // The fiber joined last "wins"; swapping the two joins prints 10
   } yield ()
 }
 ```
 
-The two fibers each read the initial value `0`, compute their new value, and record their change as an `Int => Int` function. When they join, ZIO calls `combine` on the two patches. With `Differ.update`, `combine(f, g) = f.andThen(g)` — so the result of the second patch overwrites the first. Neither fiber's change is truly preserved alongside the other.
+The two fibers each read the initial value `0`, compute their new value, and record their change as an `Int => Int` function. Each join applies the child's patch to the parent's current value. With `Differ.update`, a patch ignores the value it is applied to — so the second patch overwrites the result of the first. Neither fiber's change is truly preserved alongside the other.
 
 The root cause is conceptual: an `Int => Int` function doesn't carry enough information to let two independent updates coexist. We only know *what the new value is* — not *what change was made*.
 
@@ -93,10 +93,10 @@ Each method has a precise role:
 | ---------------- | ----------------------------------------------------------- |
 | `Differ#diff`    | Records what changed between two `Value`s as a `Patch`      |
 | `Differ#patch`   | Applies a `Patch` to a `Value` to produce the updated value |
-| `Differ#combine` | Merges two `Patch`es so both changes are preserved          |
+| `Differ#combine` | Merges two `Patch`es into one that makes both changes       |
 | `Differ#empty`   | The no-op `Patch` that leaves the value unchanged           |
 
-`combine` is the key: if fiber 1 produces `patch1` and fiber 2 produces `patch2`, ZIO calls `combine(patch1, patch2)` on join and applies the result to the base value. As long as `combine` is associative and both fibers' intents can coexist, no update is lost.
+`diff` and `patch` do the work of a join: ZIO calls `diff` with the value that both fibers had at the fork and the child's current value, then applies the resulting patch to the parent's current value with `patch`. If fiber 1 produces `patch1` and fiber 2 produces `patch2`, joining both applies `patch1` and then `patch2`. `combine` describes the same thing as a single patch: applying `combine(patch1, patch2)` gives the same value as applying the two patches one after the other. As long as both fibers' intents can coexist, no update is lost.
 
 ### Building a custom Differ
 
@@ -115,7 +115,7 @@ val addDiffer: Differ[Int, Int] = new Differ[Int, Int] {
 }
 ```
 
-Because `combine` is addition — commutative and associative — concurrent fiber patches always merge correctly regardless of join order. Let's verify the four operations in isolation before wiring the `Differ` into a `FiberRef`:
+Because applying a patch is addition — commutative and associative — concurrent fiber patches always merge correctly regardless of join order. Let's verify the four operations in isolation before wiring the `Differ` into a `FiberRef`:
 
 ```scala mdoc
 val delta1  = addDiffer.diff(0, 10)            // records: +10
@@ -140,7 +140,7 @@ ZIO.scoped {
 }
 ```
 
-Both fibers' deltas were combined into a single patch (+15) and applied to the initial value. The result is always 15, never 10 or 5.
+The first join applies +10 to the parent's value and the second applies +5. The result is always 15, never 10 or 5.
 
 ### FiberRef.makePatch signatures
 
@@ -551,7 +551,7 @@ Unsafe.unsafely {
 </TabItem>
 </Tabs>
 
-Both services are present after the join. ZIO achieves this by using `Differ.environment` internally, which tracks key-level additions and removals as a `Patch` ADT. When the two fibers join, ZIO calls `combine` on their patches — the same `combine` you implement when writing your own `Differ`.
+Both services are present after the join. ZIO achieves this by using `Differ.environment` internally, which tracks key-level additions and removals as a `Patch` ADT. Each join computes the child's patch with `diff` and applies it to the parent's environment with `patch` — the same two methods you implement when writing your own `Differ`.
 
 This is the unifying insight: `withEnvironment`, `ZLayer`, `ZIO.withRuntimeFlags`, and logger installation are all compositional across concurrent fibers *because* every one of them is backed by a `Differ` that knows how to merge patches.
 
@@ -600,7 +600,7 @@ object CompleteExample extends ZIOAppDefault {
       f4a <- envRef.update(_.add(ServiceA("auth"))).fork
       f4b <- envRef.update(_.add(ServiceB(8080))).fork
 
-      // Join all — ZIO calls Differ#combine on every pair of patches
+      // Join all — each join applies the child's patch to the parent's value
       _ <- f1a.join
       _ <- f1b.join
       _ <- f2a.join
@@ -640,7 +640,7 @@ cd zio/zio-examples
 
 ### LastWriteWinsVsCompositionalMergingExample — Last-Write-Wins vs. Compositional Merging
 
-Runs two fibers concurrently against a `Differ.update[Int]` FiberRef (non-deterministic) and then against a custom `addDiffer` FiberRef (always 15), making the difference between the two strategies concrete.
+Runs two fibers concurrently against a `Differ.update[Int]` FiberRef (the fiber joined last wins) and then against a custom `addDiffer` FiberRef (always 15), making the difference between the two strategies concrete.
 
 <details>
   <summary>zio-examples/differ-compositional-updates/src/main/scala/differcompositionalupdates/LastWriteWinsVsCompositionalMergingExample.scala</summary>
@@ -759,7 +759,7 @@ sbt "differ-compositional-updates/compile"
 Here is a summary of what you now understand:
 
 - **The core problem** — a plain `FiberRef.make` uses last-write-wins because its patch type is `A => A` (recording only the new value, not the delta). When two fibers join, only one update survives.
-- **The Differ contract** — four methods (`diff`, `patch`, `combine`, `empty`) form an algebra that reifies "what changed" as a composable, associative `Patch`. `combine` is the key: it merges two independent patches so both fibers' intents are preserved.
+- **The Differ contract** — four methods (`diff`, `patch`, `combine`, `empty`) form an algebra that reifies "what changed" as a composable, associative `Patch`. `diff` and `patch` do the work of a join: the child's change is applied to the parent's current value, so both fibers' intents are preserved.
 - **Built-in Differs** — `Differ.set`, `Differ.map`, `Differ.chunk`, and `Differ.update` cover the common collection types, each using a sealed patch ADT (`SetPatch`, `MapPatch`, `ChunkPatch`) that records element-level deltas.
 - **Composition** — `zip` (`<*>`) composes two `Differ`s for product types field by field; `orElseEither` (`<+>`) handles `Either` values including side switches; `transform` adapts a `Differ` to a structurally isomorphic type.
 - **The five laws** — associativity, identity, self-diff-is-empty, round-trip, and empty-patch-identity. A `Differ` that violates any law will silently corrupt `FiberRef` state on join.
@@ -770,5 +770,5 @@ Here is a summary of what you now understand:
 ## Where to Go Next
 
 - **FiberRef reference** — the [FiberRef documentation](../reference/fiber/fiber-local-state/fiberref.md) covers the complete `FiberRef` API including `locally`, `getWith`, and the `join` function used by plain `FiberRef.make`. Understanding `FiberRef.make`'s `join` parameter alongside `FiberRef.makePatch`'s `Differ` gives you the full picture of fiber-local state merging strategies.
-- **Fiber reference** — the [Fiber documentation](../reference/fiber/index.md) explains the fiber lifecycle and how ZIO's runtime calls `combine` at join time.
+- **Fiber reference** — the [Fiber documentation](../reference/fiber/index.md) explains the fiber lifecycle, including forking and joining.
 - **ZIO test for property-based law testing** — run `sbt "coreTestsJVM/testOnly *DifferSpec"` to see how ZIO's `diffLaws` helper checks each built-in `Differ` against random inputs. The same pattern works for custom `Differ`s in your own test suites.

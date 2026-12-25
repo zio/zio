@@ -5,6 +5,7 @@ module.exports = {
   overview_sidebar:
     [
       "overview/getting-started",
+      "overview/coding-agents",
       "overview/summary",
       "overview/concepts",
       "overview/creating-effects",
@@ -42,6 +43,7 @@ module.exports = {
         },
         "reference/core/zioapp",
         "reference/core/runtime",
+        "reference/core/unsafe",
         "reference/core/exit",
         "reference/core/cause",
         "reference/core/duration"

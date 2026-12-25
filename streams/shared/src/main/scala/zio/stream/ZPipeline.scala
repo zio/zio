@@ -1165,7 +1165,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           val result = decoder.decode(byteBuffer, charBuffer, false)
           val chars  = handleCoderResult(result)
           val out    = acc ++ chars
-          if (remainingBytes.isEmpty) out
+          if (remainingBytes.isEmpty && !result.isOverflow) out
           else loop(remainingBytes, out)
         }
         loop(inBytes, Chunk.empty)
@@ -1383,7 +1383,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           val bytes  = handleCoderResult(result)
           val out    = acc ++ bytes
 
-          if (remainingChars.isEmpty) out
+          if (remainingChars.isEmpty && !result.isOverflow) out
           else loop(remainingChars, out)
         }
 
@@ -1781,7 +1781,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
         val toProcess = spare ++ in
         if (toProcess.isEmpty) {
-          ZChannel.unit
+          decodeChannel(spare)
         } else {
           val l = toProcess.size
           val (cs, newSpare) = if (l % 2 == 0) {
