@@ -30,7 +30,9 @@ class LeftBindBenchmark {
     Await.result(Future(0).flatMap(loop), Inf)
   }
 
+  // Not stack-safe: at this size it overflows the default thread stack.
   @Benchmark
+  @Fork(jvmArgsAppend = Array("-Xss16m"))
   def completableFutureLeftBindBenchmark(): Int = {
     import java.util.concurrent.CompletableFuture
 
@@ -45,7 +47,9 @@ class LeftBindBenchmark {
       .get()
   }
 
+  // Not stack-safe: at this size it overflows the default thread stack.
   @Benchmark
+  @Fork(jvmArgsAppend = Array("-Xss16m"))
   def monoLeftBindBenchmark(): Int = {
     import reactor.core.publisher.Mono
 
@@ -60,7 +64,9 @@ class LeftBindBenchmark {
       .block()
   }
 
+  // Not stack-safe: at this size it overflows the default thread stack.
   @Benchmark
+  @Fork(jvmArgsAppend = Array("-Xss16m"))
   def rxSingleLeftBindBenchmark(): Int = {
     import io.reactivex.Single
 

@@ -47,11 +47,14 @@ class SemaphoreBenchmark {
     import cats.effect.std.Semaphore
     import cats.effect.unsafe.implicits.global
     import cats.effect.{Concurrent, IO => CIO}
+    import cats.syntax.parallel._
 
-    (for {
-      sem   <- Semaphore(fibers / 2L)(Concurrent[CIO])
-      fiber <- catsForkAll(List.fill(fibers)(catsRepeat(ops)(sem.permit.use(_ => CIO(1)))))
-      _     <- fiber.join
-    } yield ()).unsafeRunSync()
+    (1 to nSTM).toList.parTraverse_ { _ =>
+      for {
+        sem   <- Semaphore(math.max(1, fibers / 2L))(Concurrent[CIO])
+        fiber <- catsForkAll(List.fill(fibers)(catsRepeat(ops)(sem.permit.use(_ => CIO(1)))))
+        _     <- fiber.joinWithNever
+      } yield ()
+    }.unsafeRunSync()
   }
 }
