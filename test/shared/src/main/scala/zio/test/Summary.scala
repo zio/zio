@@ -53,11 +53,8 @@ sealed case class Summary(
       self.success + that.success,
       self.fail + that.fail,
       self.ignore + that.ignore,
-      self.failureDetails +
-        (if (that.failureDetails.trim.isEmpty)
-           ""
-         else
-           "\n" + that.failureDetails),
+      if (that.failureDetails.isBlank) self.failureDetails
+      else self.failureDetails + "\n" + that.failureDetails,
       self.interval <> that.interval
     )
 
@@ -73,7 +70,7 @@ sealed case class Summary(
    * `Summary.Success` otherwise. The counts are not consulted.
    */
   final def status: Summary.Status =
-    if (failureDetails.trim.isEmpty)
+    if (failureDetails.isBlank)
       Summary.Success
     else
       Summary.Failure
