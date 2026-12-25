@@ -44,6 +44,12 @@ object RandomSpec extends ZIOBaseSpec {
           assert(n)(isLessThan(max))
       }
     },
+    test("nextLongBounded accepts the upper bound for large non-power-of-two n") {
+      val n      = 3L << 61
+      val values = Iterator((n - 1) << 1, 5L << 1)
+      val actual = Random.nextLongBoundedWith(n)(() => values.next())
+      assert(actual)(equalTo(n - 1))
+    },
     test("nextUUID generates universally unique identifiers") {
       check(Gen.fromZIO(Live.live(Random.nextUUID))) { uuid =>
         assert(uuid.variant)(equalTo(2))
