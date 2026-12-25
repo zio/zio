@@ -25,7 +25,7 @@ private[this] class ProducerConsumerBenchmark {
   @Param(Array("65536"))
   var qCapacity: Int = _
 
-  @Param(Array("RingBufferPow2", "RingBufferArb", "JCTools", "LinkedQueue", "JucBlocking"))
+  @Param(Array("RingBufferPow2", "RingBufferArb", "JCTools", "LinkedQueueNoMetric", "JucBlocking"))
   var qType: String = _
 
   var q: MutableConcurrentQueue[QueueElement] = _
