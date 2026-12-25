@@ -552,6 +552,27 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             .runCollect
             .map(out => assertTrue(out == Chunk(stringToByteChunkOf(StandardCharsets.UTF_8, text), Chunk.empty)))
         },
+        test("utf8Encode emits all the bytes of an input chunk longer than its character buffer") {
+          val text = "a" * 10000
+          ZStream(text)
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(stringToByteChunkOf(StandardCharsets.UTF_8, text), Chunk.empty)))
+        },
+        test("utf8Encode fails on an input chunk that ends with invalid input without emitting its valid start") {
+          ZStream("\u4e2d" * 1400 + "\udc00")
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .either
+            .runCollect
+            .map { out =>
+              assertTrue(
+                out.length == 1,
+                out(0).swap.exists(_.isInstanceOf[MalformedInputException])
+              )
+            }
+        },
         test("utf32BEDecode emits all the characters of an input chunk with that chunk") {
           val text = "\ud83d\ude00" * 1024
           ZStream
