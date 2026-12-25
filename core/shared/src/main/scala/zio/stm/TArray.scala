@@ -16,7 +16,7 @@
 
 package zio.stm
 
-import zio.{Chunk, Unsafe}
+import zio.{Chunk, ChunkBuilder, Unsafe}
 import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
@@ -364,13 +364,33 @@ final class TArray[A] private[stm] (private[stm] val array: Array[TRef[A]]) exte
    * Collects all elements into a list.
    */
   def toList: USTM[List[A]] =
-    STM.foreach(array.toList)(_.get)
+    ZSTM.Effect { (journal, _, _) =>
+      val builder = List.newBuilder[A]
+      var i       = 0
+
+      while (i < array.length) {
+        builder += array(i).unsafeGet(journal)
+        i += 1
+      }
+
+      builder.result()
+    }
 
   /**
    * Collects all elements into a chunk.
    */
   def toChunk: USTM[Chunk[A]] =
-    STM.foreach(Chunk.fromArray(array))(_.get)
+    ZSTM.Effect { (journal, _, _) =>
+      val builder = ChunkBuilder.make[A](array.length)
+      var i       = 0
+
+      while (i < array.length) {
+        builder += array(i).unsafeGet(journal)
+        i += 1
+      }
+
+      builder.result()
+    }
 
   /**
    * Replaces every element with `f` applied to it.

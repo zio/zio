@@ -910,6 +910,24 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.make(1, 2, 3, 4).commit
           result <- tArray.toChunk.commit
         } yield assert(result)(equalTo(Chunk(1, 2, 3, 4)))
+      },
+      test("toList and toChunk return nothing for an empty array") {
+        for {
+          tArray <- TArray.empty[Int].commit
+          list   <- tArray.toList.commit
+          chunk  <- tArray.toChunk.commit
+        } yield assertTrue(list.isEmpty, chunk.isEmpty)
+      },
+      test("toList and toChunk keep the order of the elements and see the updates of the transaction") {
+        for {
+          tArray  <- TArray.fromIterable(0 until 100).commit
+          result  <- (tArray.update(42, _ => -1) *> tArray.toList.zip(tArray.toChunk)).commit
+          after   <- tArray.toList.zip(tArray.toChunk).commit
+          expected = (0 until 100).map(i => if (i == 42) -1 else i)
+        } yield assertTrue(
+          result == ((expected.toList, Chunk.fromIterable(expected))),
+          after == ((expected.toList, Chunk.fromIterable(expected)))
+        )
       }
     ),
     suite("size") {

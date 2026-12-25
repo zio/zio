@@ -4,6 +4,22 @@ import zio.test.TestAspect._
 import zio.test._
 
 object ZPoolSpec extends ZIOBaseSpec {
+  private def checkShutdownDuringFinalization(startFinalizer: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
+    for {
+      entered <- Promise.make[Nothing, Unit]
+      resume  <- Promise.make[Nothing, Unit]
+      scope   <- Scope.make
+      item     = ZIO.acquireRelease(ZIO.unit)(_ => entered.succeed(()) *> resume.await)
+      pool    <- scope.extend(ZPool.make(item, 0 to 1, 1.hour))
+      _       <- startFinalizer(pool)
+      _       <- entered.await
+      closing <- scope.close(Exit.unit).forkDaemon
+      // The last item is still counted, so shutdown must wait for its finalizer.
+      status <- closing.status.repeatUntil(s => s.isSuspended || s.isDone)
+      _      <- resume.succeed(())
+      result <- Live.live(closing.await.timeout(5.seconds))
+    } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
+
   def spec =
     suite("ZPoolSpec") {
       test("preallocates pool items") {
@@ -133,6 +149,16 @@ object ZPoolSpec extends ZIOBaseSpec {
             min     <- count.get
           } yield assertTrue(min == 10 && max == 15)
         } @@ exceptJS(nonFlaky(10)) +
+        test("shutdown completes when the last invalidated item finishes finalizing") {
+          checkShutdownDuringFinalization { pool =>
+            ZIO.scoped(pool.get.flatMap(pool.invalidate)).fork
+          }
+        } +
+        test("shutdown completes when the last expired item finishes finalizing") {
+          checkShutdownDuringFinalization { pool =>
+            ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
+          }
+        } +
         test("shutdown robustness") {
           for {
             count <- Ref.make(0)
