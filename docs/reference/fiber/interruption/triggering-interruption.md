@@ -200,6 +200,62 @@ pending interrupt: true
 
 On the result side, `Cause#interruptOption` returns the `FiberId` of the first interruption in a cause, and `Exit#isInterrupted` and `Exit#isInterruptedOnly` answer the same questions as their `Cause` counterparts directly on an `Exit`. For tests, `Exit.interrupt(fiberId)` builds an interrupted `Exit`, and `Fiber.interruptAs(fiberId)` builds a fiber that has already ended with that interruption.
 
+## Interrupting on Behalf of Another Fiber
+
+`Fiber#interrupt` names the fiber that runs it, which is not always the fiber that decided to interrupt. Suppose a request handler cancels a slow database query and does not want to wait for the cleanup, so it forks the call. The forked fiber now runs `Fiber#interrupt`, so logs and `ZIO#onInterrupt` handlers show the id of a short-lived fiber instead of the id of the request handler.
+
+`Fiber#interruptAs` fixes this. Read the id of the current fiber before forking, and pass it on:
+
+```scala mdoc:compile-only
+import zio._
+
+def stopInBackground[E, A](fiber: Fiber[E, A])(cleanUp: Exit[E, A] => UIO[Any]): UIO[Any] =
+  ZIO.fiberIdWith { callerId =>
+    fiber.interruptAs(callerId).flatMap(cleanUp).forkDaemon
+  }
+```
+
+The program below cancels the query in three ways, and the query reports whether it was cancelled by the request handler:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  // Stands in for a slow database query that reports who cancelled it
+  def query(name: String, handler: FiberId, started: Promise[Nothing, Unit]): UIO[Nothing] =
+    (started.succeed(()) *> ZIO.never).onInterrupt { (interruptors: Set[FiberId]) =>
+      ZIO.debug(s"$name: cancelled by the request handler: ${interruptors.contains(handler)}")
+    }
+
+  def cancel(name: String)(stop: (Fiber[Nothing, Nothing], FiberId) => UIO[Any]): UIO[Unit] =
+    for {
+      handler <- ZIO.fiberId
+      started <- Promise.make[Nothing, Unit]
+      fiber   <- query(name, handler, started).fork
+      _       <- started.await
+      _       <- stop(fiber, handler)
+      _       <- fiber.await
+    } yield ()
+
+  val cleanUp: UIO[Unit] = ZIO.unit
+
+  def run =
+    cancel("interrupt, forked  ")((fiber, _) => (fiber.interrupt *> cleanUp).forkDaemon) *>
+      cancel("interruptAs, forked")((fiber, handler) => (fiber.interruptAs(handler) *> cleanUp).forkDaemon) *>
+      cancel("interruptFork      ")((fiber, _) => fiber.interruptFork)
+}
+```
+
+Only the forked `Fiber#interrupt` loses the id of the request handler:
+
+```
+interrupt, forked  : cancelled by the request handler: false
+interruptAs, forked: cancelled by the request handler: true
+interruptFork      : cancelled by the request handler: true
+```
+
+`Fiber#interruptFork` keeps the id of its caller, so prefer it when there is nothing to do after the fiber ends. Use `Fiber#interruptAs` in a forked fiber when there is.
+
 ## Interrupting a Fiber That Has Already Finished
 
 Interrupting a fiber that has already completed is a no-op, not an error. The fiber already holds its `Exit` value, so `Fiber#interrupt` returns that value immediately and does not turn a success into an interruption:
