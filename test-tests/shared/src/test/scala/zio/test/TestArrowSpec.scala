@@ -192,6 +192,39 @@ object TestArrowSpec extends ZIOBaseSpec {
           val testTrace = TestArrow.run(arrow, Right(()))
           assertTrue(testTrace.result == Result.Die(ex))
         }
+      ),
+      suite("TestTrace")(
+        test("withGenFailureDetails(None) and withCompleteCode(None) return the trace itself when nothing is set") {
+          val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
+          val coded                    = leaf.withCompleteCode(Some("code"))
+          val details                  = GenFailureDetails(1, 1, 1L)
+          val parent: TestTrace[Boolean] =
+            TestTrace.Node(Result.succeed(true), children = Some(!(leaf && coded)))
+          val uncoded =
+            List[TestTrace[Boolean]](
+              leaf,
+              leaf && !leaf,
+              leaf || leaf,
+              TestTrace.Node(Result.succeed(true), children = Some(leaf)),
+              TestTrace.succeed(1) >>> leaf
+            )
+          val all = uncoded ++ List(coded, parent, coded.withGenFailureDetails(Some(details)))
+          assertTrue(
+            all.forall(trace => trace.withGenFailureDetails(None) eq trace),
+            uncoded.forall(trace => trace.withCompleteCode(None) eq trace)
+          )
+        },
+        test("withCompleteCode(None) clears a complete code set on any node") {
+          val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
+          val coded                    = leaf.withCompleteCode(Some("code"))
+          val parent: TestTrace[Boolean] =
+            TestTrace.Node(Result.succeed(true), children = Some(!(leaf && coded)))
+          assertTrue(
+            coded.withCompleteCode(None) == leaf,
+            parent.withCompleteCode(None) == TestTrace.Node(Result.succeed(true), children = Some(!(leaf && leaf))),
+            (TestTrace.succeed(1) >>> coded).withCompleteCode(None) == TestTrace.succeed(1) >>> leaf
+          )
+        }
       )
     )
 
