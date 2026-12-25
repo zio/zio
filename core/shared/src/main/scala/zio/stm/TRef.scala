@@ -106,7 +106,7 @@ final class TRef[A] private (
    * at the value, and leaves it unchanged otherwise. Returns the old value.
    */
   def getAndUpdateSome(f: PartialFunction[A, A]): USTM[A] =
-    getAndUpdate(f orElse { case a => a })
+    getAndUpdate(f.applyOrElse(_, ZIO.identityFn[A]))
 
   /**
    * Applies `f` to the value of the `TRef`, stores the second element of the
@@ -167,7 +167,7 @@ final class TRef[A] private (
    * at the value, and leaves it unchanged otherwise.
    */
   def updateSome(f: PartialFunction[A, A]): USTM[Unit] =
-    update(f orElse { case a => a })
+    update(f.applyOrElse(_, ZIO.identityFn[A]))
 
   /**
    * Replaces the value of the `TRef` with `f` applied to it when `f` is defined
@@ -175,7 +175,7 @@ final class TRef[A] private (
    * `TRef` holds afterwards.
    */
   def updateSomeAndGet(f: PartialFunction[A, A]): USTM[A] =
-    updateAndGet(f orElse { case a => a })
+    updateAndGet(f.applyOrElse(_, ZIO.identityFn[A]))
 
   private[stm] def getOrMakeEntry(journal: Journal): Entry =
     journal.getOrElseUpdate(self, newEntry())
