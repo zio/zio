@@ -100,6 +100,80 @@ object ZPipelineSpec extends ZIOBaseSpec {
           }
         }
       ),
+      suite("mapAccum")(
+        test("carries the state across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <- ZStream
+                          .fromChunks(chunks: _*)
+                          .via(ZPipeline.mapAccum(0L)((sum: Long, i: Int) => (sum + i, sum + i)))
+                          .runCollect
+            } yield assertTrue(result == chunks.flatten.mapAccum(0L)((sum, i) => (sum + i, sum + i))._2)
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline   = ZPipeline.mapAccum[Int, Int, Int]({ evaluated.incrementAndGet(); 10 })((s, i) => (s + i, s + i))
+            first     <- ZStream(1, 2).via(pipeline).runCollect
+            second    <- ZStream(3).via(pipeline).runCollect
+            count     <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(11, 13), second == Chunk(13), count == 2)
+        },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            exit <- ZStream(1, 2, 3).via(ZPipeline.mapAccum(0)((_: Int, _: Int) => throw boom)).runCollect.exit
+          } yield assertTrue(exit.causeOption.flatMap(_.dieOption).contains(boom))
+        }
+      ),
+      suite("scan")(
+        test("emits the initial state, then each running result, across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <-
+                ZStream.fromChunks(chunks: _*).via(ZPipeline.scan(0L)((sum: Long, i: Int) => sum + i)).runCollect
+            } yield assertTrue(result == chunks.flatten.scanLeft(0L)(_ + _))
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline =
+              ZPipeline.scan[Int, Int]({ evaluated.incrementAndGet(); 10 })(_ + _)
+            result <- ZStream(1, 2).via(pipeline).runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(result == Chunk(10, 11, 13), count == 1)
+        }
+      ),
+      suite("scanZIO")(
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            stream =
+              ZStream(10, 20).via(ZPipeline.scanZIO(evaluated.incrementAndGet())((s, i: Int) => ZIO.succeed(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(1, 11, 31), second == Chunk(2, 12, 32), count == 2)
+        },
+        test("runs the function once per element") {
+          for {
+            calls  <- Ref.make(0)
+            stream  = ZStream(1, 2, 3).via(ZPipeline.scanZIO(0)((s, i: Int) => calls.update(_ + 1).as(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- calls.get
+          } yield assertTrue(first == Chunk(0, 1, 3, 6), second == first, count == 6)
+        }
+      ),
+      test("zipWithIndex") {
+        check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+          for {
+            result <- ZStream.fromChunks(chunks: _*).via(ZPipeline.zipWithIndex[Int]).runCollect
+          } yield assertTrue(result == chunks.flatten.zipWithIndex.map { case (a, i) => (a, i.toLong) })
+        }
+      },
       suite("mapChunksZIO")(
         test("maps chunks with effect") {
           val pipeline = ZPipeline.mapChunksZIO[Any, Nothing, Int, String] { chunk =>

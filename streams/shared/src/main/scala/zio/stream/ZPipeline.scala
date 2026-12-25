@@ -1936,7 +1936,19 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def mapAccum[In, State, Out](
     s: => State
   )(f: (State, In) => (State, Out))(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    mapAccumZIO(s)((s, in) => ZIO.succeed(f(s, in)))
+    ZPipeline.suspend {
+      def accumulator(currS: State): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[Out], Any] =
+        ZChannel.readWithCause(
+          (in: Chunk[In]) => {
+            val (nextS, outs) = in.mapAccum(currS)(f)
+            ZChannel.write(outs) *> accumulator(nextS)
+          },
+          ZChannel.refailCause,
+          ZChannel.unitChannelFn
+        )
+
+      new ZPipeline(accumulator(s))
+    }
 
   /**
    * Creates a pipeline that statefully maps elements with the specified effect.
@@ -2256,7 +2268,16 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emits the initial state `s` first, then the state after each element.
    */
   def scan[In, Out](s: => Out)(f: (Out, In) => Out)(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    scanZIO(s)((out, in) => ZIO.succeed(f(out, in)))
+    ZPipeline.suspend {
+      val s0 = s
+      new ZPipeline(
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccum[In, Out, Out](s0) { (s, a) =>
+            val s1 = f(s, a)
+            (s1, s1)
+          }.channel
+      )
+    }
 
   /**
    * Creates a pipeline that scans elements with the specified effectful
@@ -2267,9 +2288,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     s: => Out
   )(f: (Out, In) => ZIO[Env, Err, Out])(implicit trace: Trace): ZPipeline[Env, Err, In, Out] =
     ZPipeline.suspend {
+      val s0 = s
       new ZPipeline(
-        ZChannel.write(Chunk.single(s)) *>
-          mapAccumZIO[Env, Err, In, Out, Out](s)((s, a) => f(s, a).map(s => (s, s))).channel
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccumZIO[Env, Err, In, Out, Out](s0)((s, a) => f(s, a).map(s => (s, s))).channel
       )
     }
 
