@@ -236,14 +236,20 @@ object Config {
         case that: Secret => {
           val selfLength = self.raw.length
           val thatLength = that.raw.length
-          var isEqual    = if (selfLength == thatLength) 0 else 1
-          var i          = 0
-          while (i < selfLength) {
-            val char = if (i >= thatLength) 'a' else that.raw(i)
-            isEqual = isEqual | (self.raw(i) ^ char)
-            i += 1
+          // An empty array has no index 0, which the loop below reads
+          if (thatLength == 0) selfLength == 0
+          else {
+            var isEqual = selfLength ^ thatLength
+            var i       = 0
+            while (i < selfLength) {
+              // As in `java.security.MessageDigest.isEqual`: `i` while `i < thatLength`, 0 after, so that every
+              // iteration reads `that.raw` (never empty here), with no branch on the lengths
+              val index = ((i - thatLength) >>> 31) * i
+              isEqual = isEqual | (self.raw(i) ^ that.raw(index))
+              i += 1
+            }
+            isEqual == 0
           }
-          isEqual == 0
         }
         case _ => false
       }
