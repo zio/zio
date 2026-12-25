@@ -143,6 +143,47 @@ object ZPipelineSpec extends ZIOBaseSpec {
           assertZIO(
             ZStream("abc<", ">abc").via(ZPipeline.splitOn("<>")).runCollect
           )(equalTo(Chunk("abc", "abc")))
+        },
+        test("evaluates the delimiter once per run") {
+          val count    = new java.util.concurrent.atomic.AtomicInteger(0)
+          val pipeline = ZPipeline.splitOn { count.incrementAndGet(); "<>" }
+          val stream   = ZStream.fromChunks(Chunk("a<>b<", ">c"), Chunk("<>d"))
+          for {
+            r1 <- stream.via(pipeline).runCollect
+            n1 <- ZIO.succeed(count.get)
+            r2 <- stream.via(pipeline).runCollect
+            n2 <- ZIO.succeed(count.get)
+          } yield assertTrue(r1 == Chunk("a", "b", "c", "d"), r2 == r1, n1 == 1, n2 == 2)
+        },
+        test("splitOnChunk evaluates the delimiter once per run") {
+          val count    = new java.util.concurrent.atomic.AtomicInteger(0)
+          val pipeline = ZPipeline.splitOnChunk { count.incrementAndGet(); Chunk(0) }
+          val stream   = ZStream.fromChunks(Chunk(1, 0, 2, 0), Chunk(3, 0, 4))
+          for {
+            r1 <- stream.via(pipeline).chunks.runCollect
+            n1 <- ZIO.succeed(count.get)
+            r2 <- stream.via(pipeline).chunks.runCollect
+            n2 <- ZIO.succeed(count.get)
+          } yield assertTrue(r1 == Chunk(Chunk(1), Chunk(2), Chunk(3), Chunk(4)), r2 == r1, n1 == 1, n2 == 2)
+        },
+        test("does not evaluate the delimiter on an empty stream") {
+          val count = new java.util.concurrent.atomic.AtomicInteger(0)
+          for {
+            r <- ZStream.empty.via(ZPipeline.splitOn { count.incrementAndGet(); "<>" }).runCollect
+          } yield assertTrue(r.isEmpty, count.get == 0)
+        },
+        test("splitOnChunk evaluates the delimiter once on a stream of empty chunks") {
+          val count  = new java.util.concurrent.atomic.AtomicInteger(0)
+          val stream = ZStream.fromChannel(ZChannel.write(Chunk.empty[Int]) *> ZChannel.write(Chunk.empty[Int]))
+          for {
+            r <- stream.via(ZPipeline.splitOnChunk { count.incrementAndGet(); Chunk(0) }).runCollect
+          } yield assertTrue(r.isEmpty, count.get == 1)
+        },
+        test("evaluates the delimiter once on a stream of empty strings") {
+          val count = new java.util.concurrent.atomic.AtomicInteger(0)
+          for {
+            r <- ZStream("", "").via(ZPipeline.splitOn { count.incrementAndGet(); "<>" }).runCollect
+          } yield assertTrue(r.isEmpty, count.get == 1)
         }
       ),
       suite("take")(
