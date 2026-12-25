@@ -1450,29 +1450,11 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         observer(e)
         observers = Nil
       case prepended =>
-        notifyInSubscriptionOrder(prepended, e)
+        val it = prepended.reverseIterator
+        while (it.hasNext) {
+          it.next().apply(e)
+        }
         observers = Nil
-    }
-  }
-
-  /**
-   * Calls the observers of `prepended`, a list built by prepending, from the
-   * last one to the first. Fills an array from the end rather than reversing
-   * the list, which would copy it.
-   */
-  private def notifyInSubscriptionOrder(prepended: List[Exit[E, A] => Unit], e: Exit[E, A]): Unit = {
-    val inOrder = new Array[Exit[E, A] => Unit](prepended.length)
-    var i       = inOrder.length - 1
-    var rest    = prepended
-    while (i >= 0) {
-      inOrder(i) = rest.head
-      rest = rest.tail
-      i -= 1
-    }
-    i = 0
-    while (i < inOrder.length) {
-      inOrder(i)(e)
-      i += 1
     }
   }
 
