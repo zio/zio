@@ -127,7 +127,7 @@ trait ConsoleRenderer extends TestRenderer {
           Message(result.streamingLines)
       }
 
-      renderToStringLines(output).mkString
+      renderToString(output)
     }
 
   private def renderOutput(output: List[ConsoleIO]): Message =
@@ -169,7 +169,7 @@ trait ConsoleRenderer extends TestRenderer {
           Message(result.streamingLines)
       }
 
-      renderToStringLines(output).mkString
+      renderToString(output)
     }
 
   private def renderFailure(
@@ -202,25 +202,45 @@ trait ConsoleRenderer extends TestRenderer {
    * Turns `message` into one string per line, indented by the line's offset and
    * with the style of each fragment applied.
    */
-  def renderToStringLines(message: Message): Seq[String] = {
-    def renderFragment(f: Fragment): String =
-      f.style match {
-        case Style.Default             => f.text
-        case Style.Primary             => ConsoleUtils.blue(f.text)
-        case Style.Warning             => ConsoleUtils.yellow(f.text)
-        case Style.Error               => ConsoleUtils.red(f.text)
-        case Style.Info                => ConsoleUtils.green(f.text)
-        case Style.Detail              => ConsoleUtils.cyan(f.text)
-        case Style.Dimmed              => ConsoleUtils.dim(f.text)
-        case Style.Bold(fr)            => ConsoleUtils.bold(renderFragment(fr))
-        case Style.Underlined(fr)      => ConsoleUtils.underlined(renderFragment(fr))
-        case Style.Ansi(fr, ansiColor) => ConsoleUtils.ansi(ansiColor, renderFragment(fr))
-      }
-
+  def renderToStringLines(message: Message): Seq[String] =
     message.lines.map { line =>
-      renderOffset(line.offset)(line.optimized.fragments.foldLeft("")((str, f) => str + renderFragment(f)))
+      val builder = new java.lang.StringBuilder
+      appendLine(builder, line)
+      builder.toString
     }
+
+  /**
+   * Renders all the lines of `message` into one string, with no separator
+   * between them; the same as `renderToStringLines(message).mkString`.
+   */
+  private def renderToString(message: Message): String = {
+    val builder = new java.lang.StringBuilder
+    message.lines.foreach(appendLine(builder, _))
+    builder.toString
   }
+
+  private def appendLine(builder: java.lang.StringBuilder, line: Line): Unit = {
+    var spaces = line.offset * tabSize
+    while (spaces > 0) {
+      builder.append(' ')
+      spaces -= 1
+    }
+    line.optimized.fragments.foreach(fragment => builder.append(renderFragment(fragment)))
+  }
+
+  private def renderFragment(f: Fragment): String =
+    f.style match {
+      case Style.Default             => f.text
+      case Style.Primary             => ConsoleUtils.blue(f.text)
+      case Style.Warning             => ConsoleUtils.yellow(f.text)
+      case Style.Error               => ConsoleUtils.red(f.text)
+      case Style.Info                => ConsoleUtils.green(f.text)
+      case Style.Detail              => ConsoleUtils.cyan(f.text)
+      case Style.Dimmed              => ConsoleUtils.dim(f.text)
+      case Style.Bold(fr)            => ConsoleUtils.bold(renderFragment(fr))
+      case Style.Underlined(fr)      => ConsoleUtils.underlined(renderFragment(fr))
+      case Style.Ansi(fr, ansiColor) => ConsoleUtils.ansi(ansiColor, renderFragment(fr))
+    }
 
   private def renderAnnotations(
     annotations: List[TestAnnotationMap],
@@ -236,9 +256,6 @@ trait ConsoleRenderer extends TestRenderer {
       case Nil =>
         Message.empty
     }
-
-  private def renderOffset(n: Int)(s: String) =
-    " " * (n * tabSize) + s
 
   import zio.duration2DurationOps
 
