@@ -5,7 +5,7 @@ import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
 import zio.{Chunk, ZIO, ZIOBaseSpec}
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 object TArraySpec extends ZIOBaseSpec {
 
@@ -896,6 +896,32 @@ object TArraySpec extends ZIOBaseSpec {
           result == ((expected.toList, Chunk.fromIterable(expected))),
           after == ((expected.toList, Chunk.fromIterable(expected)))
         )
+      },
+      test("toList is run again when an element changes") {
+        for {
+          tArray <- TArray.make(0, 0, 0).commit
+          read    = new AtomicBoolean(false)
+          fiber <- tArray.toList.flatMap { list =>
+                     read.set(true)
+                     if (list.contains(1)) STM.succeed(list) else STM.retry
+                   }.commit.fork
+          _    <- ZIO.succeed(read.get).repeatUntil(identity)
+          _    <- tArray.update(1, _ => 1).commit
+          list <- fiber.join
+        } yield assertTrue(list == List(0, 1, 0))
+      },
+      test("toChunk is run again when an element changes") {
+        for {
+          tArray <- TArray.make(0, 0, 0).commit
+          read    = new AtomicBoolean(false)
+          fiber <- tArray.toChunk.flatMap { chunk =>
+                     read.set(true)
+                     if (chunk.contains(1)) STM.succeed(chunk) else STM.retry
+                   }.commit.fork
+          _     <- ZIO.succeed(read.get).repeatUntil(identity)
+          _     <- tArray.update(1, _ => 1).commit
+          chunk <- fiber.join
+        } yield assertTrue(chunk == Chunk(0, 1, 0))
       }
     ),
     suite("size") {
