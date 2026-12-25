@@ -79,7 +79,7 @@ test("&&") {
 }
 ```
 
-2. **`||`** - This is the logical or operator to make sure that at least one of the assertions is true:
+2. **`||`** - This is the logical or operator to make sure that at least one of the assertions is true. When the left assertion is true, the right one is not evaluated:
 
 ```scala mdoc:compile-only
 import zio.test._
@@ -208,7 +208,7 @@ test("at least one of them") {
 }
 ```
 
-When the test body is an effect, we can combine two effects that produce a `TestResult` with the `&&` and `||` operators of `ZIO`. They run the first effect, then the second one, and combine the two results with the logical operator:
+When the test body is an effect, we can combine two effects that produce a `TestResult` with the `&&` and `||` operators of `ZIO`. They run the first effect, then the second one, even when the first result already decides the outcome, and combine the two results with the logical operator:
 
 ```scala mdoc:compile-only
 import zio.{UIO, ZIO}
@@ -493,6 +493,19 @@ test("every expression is evaluated") {
 ```
 
 The output shows `evaluated first` and then `evaluated second`, before the report of the failed assertion. If an expression throws an exception, the exception does not escape the test: `assertTrue` turns it into a failed result, which reports the exception. For example, `assertTrue(1 / zero == 1)`, where `zero` is `0`, fails with a `java.lang.ArithmeticException: / by zero`.
+
+The `||` operator is different: as in plain Scala, its right side is not evaluated when its left side is true. So we can put a guard on the left side, and the right side runs only when it is safe:
+
+```scala mdoc:compile-only
+import zio.test._
+
+test("the name is missing or short") {
+  val name: String = null
+  assertTrue(name == null || name.length < 10) // this will pass
+}
+```
+
+The `&&` operator evaluates both of its sides, even when the left one is false, so that the report can show every failure. With `val name: String = null`, `assertTrue(name != null && name.length < 10)` fails and reports two problems: the `false` left side and the `NullPointerException` of the right side.
 
 ## More Examples
 

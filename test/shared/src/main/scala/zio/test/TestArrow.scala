@@ -64,11 +64,11 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
 
   /**
    * Combines this result with `that` by logical or: the combined result
-   * succeeds when at least one succeeds. When either side is an `assertTrue`
-   * whose expression threw an exception, the combined result fails, even if the
-   * other side succeeds. A thrown exception inside `&&` that is then negated is
-   * dropped when the other side of that `&&` fails, so `!(a && b) || c` can
-   * succeed even though `a` threw.
+   * succeeds when at least one succeeds. When this result is `true`, `that` is
+   * not evaluated. When an expression that is evaluated throws an exception,
+   * the combined result fails, even if the other side succeeds. A thrown
+   * exception inside `&&` that is then negated is dropped when the other side
+   * of that `&&` fails, so `!(a && b) || c` can succeed even though `a` threw.
    */
   def ||(that: TestResult): TestResult = TestResult(arrow || that.arrow)
 
@@ -83,10 +83,11 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
 
   /**
    * Logical implication: the combined result succeeds when this result fails or
-   * `that` succeeds, the same as `!this || that`. When either side is an
-   * `assertTrue` whose expression threw an exception, the result fails. An
-   * exception inside a negated `&&` on the right-hand side follows the rules of
-   * `!`, so `a ==> !(b && c)` can succeed even though `b` threw.
+   * `that` succeeds, the same as `!this || that`. When this result is `false`,
+   * `that` is not evaluated. When an expression that is evaluated throws an
+   * exception, the result fails. An exception inside a negated `&&` on the
+   * right-hand side follows the rules of `!`, so `a ==> !(b && c)` can succeed
+   * even though `b` threw.
    */
   def implies(that: TestResult): TestResult = !self || that
 
@@ -379,7 +380,8 @@ sealed trait TestArrow[-A, +B] { self =>
     And(self.asInstanceOf[TestArrow[A1, Boolean]], that)
 
   /**
-   * Combines two Boolean arrows by logical or. Both arrows run on the input.
+   * Combines two Boolean arrows by logical or. When this arrow gives `true`,
+   * `that` does not run.
    */
   def ||[A1 <: A](that: TestArrow[A1, Boolean])(implicit ev: B <:< Boolean): TestArrow[A1, Boolean] =
     Or(self.asInstanceOf[TestArrow[A1, Boolean]], that)
