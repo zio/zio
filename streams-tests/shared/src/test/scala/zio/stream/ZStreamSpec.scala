@@ -3465,6 +3465,55 @@ object ZStreamSpec extends ZIOBaseSpec {
               exit <- stream.peel(sink).exit
             } yield assert(exit)(fails(equalTo("fail")))
           },
+          test("propagates errors to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1, 2, 3) ++ ZStream.fail("fail")).peel(ZSink.take[Int](1)).flatMap { case (_, rest) =>
+                rest.runCollect.exit.map(exit => assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("propagates defects to the remainder of the stream") {
+            val boom = new RuntimeException("boom")
+            ZIO.scoped {
+              ZStream.die(boom).peel(ZSink.succeed(())).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(dies(equalTo(boom))))
+              }
+            }
+          },
+          test("propagates interruption to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fromZIO(ZIO.interrupt)).peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(isInterrupted))
+              }
+            }
+          },
+          test("propagates composite causes to the remainder of the stream unchanged") {
+            val boom   = new RuntimeException("boom")
+            val stream = ZStream(1) ++ ZStream.fromChannel(ZChannel.refailCause(Cause.fail("a") ++ Cause.die(boom)))
+            ZIO.scoped {
+              stream.peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(fails(equalTo("a")) && dies(equalTo(boom))))
+              }
+            }
+          },
+          test("a sink that handles the failure of the stream decides the result") {
+            val sink = ZSink.collectAll[Int].foldCauseSink(_ => ZSink.succeed(Chunk(-1)), ZSink.succeed(_))
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fail("fail")).peel(sink).flatMap { case (chunk, rest) =>
+                rest.runCollect.exit
+                  .map(exit => assert(chunk)(equalTo(Chunk(-1))) && assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("orDie on the remainder of the stream dies with the error") {
+            val boom = new RuntimeException("boom")
+            ZStream
+              .unwrapScoped((ZStream(1) ++ ZStream.fail(boom)).peel(ZSink.succeed(())).map(_._2))
+              .orDie
+              .runDrain
+              .exit
+              .map(exit => assert(exit)(dies(equalTo(boom))))
+          },
           test("preserves the scope") {
             for {
               ref     <- Ref.make[Chunk[String]](Chunk.empty)
@@ -5692,6 +5741,44 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamEnv    <- streamEnv.get
               finalizerEnv <- finalizerEnv.get
             } yield assertTrue(streamEnv == "env", finalizerEnv == "env")
+          },
+          test("a finalizer outside a provideEnvironment sees the outer environment") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream
+                     .service[Int]
+                     .provideEnvironment(ZEnvironment(101))
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
+          test("a finalizer outside a provideEnvironment runs when the inner environment lacks its service") {
+            for {
+              ran <- Ref.make(false)
+              exit <- ZStream
+                        .service[String]
+                        .provideEnvironment(ZEnvironment("inner"))
+                        .ensuring(ZIO.service[Int] *> ran.set(true))
+                        .runCollect
+                        .provideEnvironment(ZEnvironment(1))
+                        .exit
+              ran <- ran.get
+            } yield assertTrue(ran, exit == Exit.succeed(Chunk("inner")))
+          },
+          test("nested finalizers each see the environment provided around them") {
+            for {
+              seen <- Ref.make(List.empty[Int])
+              _ <- ZStream
+                     .service[Int]
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(2))
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(1))
+                     .runDrain
+              seen <- seen.get
+            } yield assertTrue(seen.reverse == List(2, 1))
           }
         ),
         suite("from")(

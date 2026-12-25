@@ -37,6 +37,36 @@ object ReentrantLockSpec extends ZIOSpecDefault {
           count2  <- reader2.join
         } yield assert(count2)(equalTo(1))
       },
+      test("lock and unlock keep count of reentrant acquisitions") {
+        for {
+          lock   <- ReentrantLock.make()
+          _      <- lock.lock *> lock.lock
+          twice  <- lock.holdCount
+          _      <- lock.unlock
+          once   <- lock.holdCount
+          _      <- lock.unlock
+          locked <- lock.locked
+        } yield assert(twice)(equalTo(2)) && assert(once)(equalTo(1)) && assert(locked)(isFalse)
+      },
+      test("unlock by a fiber that does not hold the lock does nothing") {
+        for {
+          lock   <- ReentrantLock.make()
+          _      <- lock.lock
+          _      <- lock.unlock.fork.flatMap(_.join)
+          count  <- lock.holdCount
+          locked <- lock.locked
+        } yield assert(count)(equalTo(1)) && assert(locked)(isTrue)
+      },
+      test("a waiting fiber gets the lock when it is released") {
+        for {
+          lock    <- ReentrantLock.make()
+          _       <- lock.lock
+          waiter  <- (lock.lock *> lock.isHeldByCurrentFiber).fork
+          _       <- lock.queueLength.repeatUntil(_ == 1)
+          _       <- lock.unlock
+          holding <- waiter.join
+        } yield assert(holding)(isTrue)
+      },
       test("Cleans up interrupted waiters") {
         for {
           lock    <- ReentrantLock.make()
