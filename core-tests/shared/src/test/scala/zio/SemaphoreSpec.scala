@@ -229,6 +229,21 @@ object SemaphoreSpec extends ZIOBaseSpec {
           inScope <- ZIO.scoped(sem.withPermitScoped *> sem.available)
           after   <- sem.available
         } yield assertTrue(exit.isInterrupted, inScope == 0L, after == 1L)
+      },
+      test("withPermitsScoped that waited for its permits releases them when the scope closes") {
+        for {
+          sem      <- Semaphore.make(1L)
+          holder   <- hold(sem, 1L)
+          acquired <- Promise.make[Nothing, Unit]
+          close    <- Promise.make[Nothing, Unit]
+          waiter   <- ZIO.scoped(sem.withPermitsScoped(1L) *> acquired.succeed(()) *> close.await).fork
+          _        <- suspended(waiter)
+          _        <- holder.release
+          _        <- acquired.await
+          inScope  <- sem.available
+          _        <- close.succeed(()) *> waiter.join
+          after    <- sem.available
+        } yield assertTrue(inScope == 0L, after == 1L)
       }
     ),
     test("awaiting returns the count of waiting fibers") {

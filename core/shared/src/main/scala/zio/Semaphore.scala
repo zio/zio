@@ -127,6 +127,11 @@ object Semaphore {
    * an implicit `Unsafe` value.
    */
   object unsafe {
+
+    /**
+     * Creates a new `Semaphore` with the specified number of permits, outside
+     * of a ZIO effect.
+     */
     def make(permits: Long)(implicit unsafe: Unsafe): Semaphore =
       new Fair(permits)
   }
@@ -177,6 +182,10 @@ object Semaphore {
 
     override def awaiting(implicit trace: Trace): UIO[Long] =
       ZIO.succeed(waiters)
+
+    // The one of `AtomicLong` is the raw number, which is negative while fibers wait.
+    override def toString: String =
+      s"Semaphore@${Integer.toHexString(hashCode)}"
 
     def withPermit[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
       withPermits(1L)(zio)
