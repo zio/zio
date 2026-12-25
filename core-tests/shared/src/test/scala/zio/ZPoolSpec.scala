@@ -180,6 +180,30 @@ object ZPoolSpec extends ZIOBaseSpec {
             _     <- fiber.interrupt
           } yield assertCompletes
         } @@ exceptJS(nonFlaky) +
+        test("get that times out does not keep an item that is returned later") {
+          for {
+            pool     <- ZPool.make(ZIO.unit, 1)
+            holder   <- Scope.make
+            _        <- holder.extend(pool.get)
+            timedOut <- Live.live(pool.get.timeout(20.millis))
+            _        <- holder.close(Exit.unit)
+            // The scope of the `get` that timed out is still open here.
+            next <- Live.live(ZIO.scoped(pool.get).timeout(5.seconds))
+          } yield assertTrue(timedOut.isEmpty, next.isDefined)
+        } @@ exceptJS(nonFlaky(10)) +
+        test("interrupted get does not keep an item whose creation completes later") {
+          for {
+            creating <- Promise.make[Nothing, Unit]
+            created  <- Promise.make[Nothing, Unit]
+            pool     <- ZPool.make((creating.succeed(()) *> created.await).uninterruptible, 0 to 1, 1.hour)
+            getter   <- pool.get.fork
+            _        <- creating.await
+            _        <- getter.interrupt
+            _        <- created.succeed(())
+            // The scope of the interrupted `get` is still open here.
+            next <- Live.live(ZIO.scoped(pool.get).timeout(5.seconds))
+          } yield assertTrue(next.isDefined)
+        } @@ exceptJS(nonFlaky(10)) +
         test("make in uninterruptible region") {
           for {
             _ <- ZIO.scoped(ZPool.make(ZIO.unit, 10 to 15, 60.seconds).uninterruptible)

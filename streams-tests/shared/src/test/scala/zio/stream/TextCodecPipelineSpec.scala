@@ -5,7 +5,14 @@ import zio.stream.internal.CharacterSet._
 import zio.test.TestAspect.{ignore, jvmOnly, nondeterministic}
 import zio.test._
 
-import java.nio.charset.{CharacterCodingException, Charset, StandardCharsets}
+import java.nio.charset.{
+  CharacterCodingException,
+  Charset,
+  CodingErrorAction,
+  MalformedInputException,
+  StandardCharsets,
+  UnmappableCharacterException
+}
 
 object TextCodecPipelineSpec extends ZIOBaseSpec {
 
@@ -42,7 +49,16 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
           case _ =>
             generated
         }
+      else if (bom == BOM.Utf16LE)
+        // The UTF-16LE BOM (FF FE) followed by a NUL char (00 00) is byte-for-byte
+        // the UTF-32LE BOM (FF FE 00 00), so `utfDecode` rightfully detects UTF-32LE.
+        // Drop leading NUL chars from the generated data to keep the input unambiguous.
+        dropLeadingUtf16Nuls(generated)
       else generated
+
+    def dropLeadingUtf16Nuls(bytes: Chunk[Byte]): Chunk[Byte] =
+      if (bytes.take(2) == Chunk[Byte](0, 0)) dropLeadingUtf16Nuls(bytes.drop(2))
+      else bytes
 
     check(byteGenerator, Gen.int(1, 1024)) { (generatedBytes, chunkSize) =>
       val originalBytes = fixIfGeneratedBytesBeginWithBom(generatedBytes)
@@ -122,6 +138,61 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
       stringGenerator.map(stringToByteChunkOf(sourceCharset, _)),
       bom
     )
+
+  private def bytes(values: Int*): Chunk[Byte] =
+    Chunk.fromIterable(values.map(_.toByte))
+
+  private def decodeAtEverySplit(
+    decodingPipeline: UtfDecodingPipeline,
+    charset: Charset,
+    text: String
+  ): ZIO[Any, CharacterCodingException, TestResult] = {
+    val encoded = stringToByteChunkOf(charset, text)
+    ZIO
+      .foreach(Chunk.fromIterable(0 to encoded.length)) { split =>
+        val (left, right) = encoded.splitAt(split)
+        ZStream.fromChunks(left, right).via(decodingPipeline).mkString
+      }
+      .zipWith(ZStream.fromChunk(encoded).rechunk(1).via(decodingPipeline).mkString) { (atSplits, byteByByte) =>
+        assertTrue(atSplits.forall(_ == text), byteByByte == text)
+      }
+  }
+
+  private def encodeAtEverySplit(
+    encodingPipeline: UtfEncodingPipeline,
+    charset: Charset,
+    text: String
+  ): ZIO[Any, CharacterCodingException, TestResult] = {
+    val expected = stringToByteChunkOf(charset, text)
+    ZIO
+      .foreach(Chunk.fromIterable(0 to text.length)) { split =>
+        val (left, right) = text.splitAt(split)
+        ZStream
+          .fromChunk(Chunk(left, right))
+          .via(encodingPipeline)
+          .runCollect
+          .zip(ZStream.fromChunks(Chunk(left), Chunk(right)).via(encodingPipeline).runCollect)
+      }
+      .map(results =>
+        assertTrue(results.forall { case (sameChunk, twoChunks) => sameChunk == expected && twoChunks == expected })
+      )
+  }
+
+  private def isMalformed[A](exit: Exit[CharacterCodingException, A]): Boolean =
+    exit match {
+      case Exit.Failure(cause) => cause.failureOption.exists(_.isInstanceOf[MalformedInputException])
+      case _                   => false
+    }
+
+  private def isUnmappable[A](exit: Exit[CharacterCodingException, A]): Boolean =
+    exit match {
+      case Exit.Failure(cause) => cause.failureOption.exists(_.isInstanceOf[UnmappableCharacterException])
+      case _                   => false
+    }
+
+  // `ZStream.fromChunks` drops empty chunks: this stream emits every chunk given, the empty ones too
+  private def withEmptyChunks[A](chunks: Chunk[A]*): ZStream[Any, Nothing, A] =
+    ZStream.fromChannel(ZChannel.writeAll(chunks: _*))
 
   private def runOnlyIfSupporting(charset: String) =
     if (Charset.isSupported(charset)) jvmOnly
@@ -402,6 +473,267 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             )
           }
         ) @@ runOnlyIfSupporting("UTF-32")
+      ),
+      suite("Output shape")(
+        test("utf8Decode emits one string per input chunk and one at the end") {
+          ZStream
+            .fromChunks(bytes(0x61, 0x62, 0x63), bytes(0xc3), bytes(0xa9, 0x64))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("abc", "", "\u00e9d", "")))
+        },
+        test("utf8Decode emits nothing for an empty stream") {
+          ZStream.empty.via(ZPipeline.utf8Decode).runCollect.map(out => assertTrue(out.isEmpty))
+        },
+        test("utf8Decode decodes a stream shorter than the BOM") {
+          ZStream(0x61.toByte).via(ZPipeline.utf8Decode).runCollect.map(out => assertTrue(out == Chunk("a", "")))
+        },
+        test("utf8Decode emits an empty string for a chunk holding only the BOM") {
+          ZStream
+            .fromChunks(BOM.Utf8, bytes(0x61))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("", "a", "")))
+        },
+        test("utf8Decode emits the strings decoded before malformed input, then fails") {
+          ZStream
+            .fromChunks(bytes(0x61, 0x62, 0x63), bytes(0x64, 0xff))
+            .via(ZPipeline.utf8Decode)
+            .either
+            .runCollect
+            .map { out =>
+              assertTrue(
+                out.length == 2,
+                out(0) == Right("abc"),
+                out(1).swap.exists(_.isInstanceOf[MalformedInputException])
+              )
+            }
+        },
+        test("utfDecode decodes a stream shorter than the BOM as UTF-8") {
+          ZStream(0x61.toByte, 0x62.toByte).via(ZPipeline.utfDecode).runCollect.map { out =>
+            assertTrue(out == Chunk("ab", ""))
+          }
+        },
+        test("utf16Decode drops the BOM") {
+          ZStream
+            .fromChunks(bytes(0xfe, 0xff, 0x00, 0x61), bytes(0x00, 0x62))
+            .via(ZPipeline.utf16Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("a", "b", "")))
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16BE.name),
+        test("decodeCharsWith emits one chunk per input chunk and one at the end") {
+          ZStream
+            .fromChunks(bytes(0x61, 0xc3), bytes(0xa9))
+            .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8))
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(Chunk('a'), Chunk('\u00e9'), Chunk.empty)))
+        },
+        test("utf8Encode emits one chunk per input chunk and one at the end") {
+          ZStream
+            .fromChunks(Chunk("a", "b"), Chunk("c"))
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(bytes(0x61, 0x62), bytes(0x63), Chunk.empty)))
+        },
+        test("utf8WithBomEncode emits the BOM for an empty stream") {
+          ZStream.empty
+            .via(ZPipeline.utf8WithBomEncode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(BOM.Utf8, Chunk.empty)))
+        },
+        test("utf8Encode emits all the bytes of an input chunk with that chunk") {
+          val text = "\u4e2d" * 2000
+          ZStream(text)
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(stringToByteChunkOf(StandardCharsets.UTF_8, text), Chunk.empty)))
+        },
+        test("utf32BEDecode emits all the characters of an input chunk with that chunk") {
+          val text = "\ud83d\ude00" * 1024
+          ZStream
+            .fromChunk(stringToByteChunkOf(CharsetUtf32BE, text))
+            .via(ZPipeline.utf32BEDecode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk(text, "")))
+        } @@ runOnlyIfSupporting("UTF-32BE"),
+        test("encodeCharsWith emits one chunk per input chunk and one at the end") {
+          ZStream
+            .fromChunks(Chunk('a', '\u00e9'), Chunk('b'))
+            .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(bytes(0x61, 0xc3, 0xa9), bytes(0x62), Chunk.empty)))
+        }
+      ),
+      suite("Chunk boundaries")(
+        test("utf8Decode decodes 2-, 3- and 4-byte characters split at every byte") {
+          decodeAtEverySplit(ZPipeline.utf8Decode, StandardCharsets.UTF_8, "a\u00e9b\u20acc\ud83d\ude00d")
+        },
+        test("decodeStringWith decodes ISO-8859-1 split at every byte") {
+          decodeAtEverySplit(ZPipeline.iso_8859_1Decode, StandardCharsets.ISO_8859_1, "a\u00e9b\u00ff")
+        },
+        test("utf16BEDecode decodes a surrogate pair split at every byte") {
+          decodeAtEverySplit(ZPipeline.utf16BEDecode, StandardCharsets.UTF_16BE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16BE.name),
+        test("utf16LEDecode decodes a surrogate pair split at every byte") {
+          decodeAtEverySplit(ZPipeline.utf16LEDecode, StandardCharsets.UTF_16LE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16LE.name),
+        test("utf32BEDecode decodes a code point split at every byte") {
+          decodeAtEverySplit(ZPipeline.utf32BEDecode, CharsetUtf32BE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting("UTF-32BE"),
+        test("utf32LEDecode decodes a code point split at every byte") {
+          decodeAtEverySplit(ZPipeline.utf32LEDecode, CharsetUtf32LE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting("UTF-32LE"),
+        test("utfDecode decodes UTF-16LE with BOM split at every byte") {
+          val text    = "a\ud83d\ude00b"
+          val encoded = BOM.Utf16LE ++ stringToByteChunkOf(StandardCharsets.UTF_16LE, text)
+          ZIO
+            .foreach(Chunk.fromIterable(0 to encoded.length)) { split =>
+              val (left, right) = encoded.splitAt(split)
+              ZStream.fromChunks(left, right).via(ZPipeline.utfDecode).mkString
+            }
+            .map(decoded => assertTrue(decoded.forall(_ == text)))
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16LE.name),
+        test("utf8Decode fails on a stream that ends in the middle of a character") {
+          ZStream
+            .fromChunks(bytes(0x61), bytes(0xe2, 0x82))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .exit
+            .map(exit => assertTrue(isMalformed(exit)))
+        },
+        test("utf16BEDecode fails on a stream that ends in the middle of a surrogate pair") {
+          ZStream
+            .fromChunks(bytes(0x00, 0x61), bytes(0xd8, 0x3d))
+            .via(ZPipeline.utf16BEDecode)
+            .runCollect
+            .exit
+            .map(exit => assertTrue(isMalformed(exit)))
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16BE.name),
+        test("utf8Encode encodes a surrogate pair split across strings and chunks") {
+          encodeAtEverySplit(ZPipeline.utf8Encode, StandardCharsets.UTF_8, "a\u00e9\ud83d\ude00b")
+        },
+        test("utf16LEEncode encodes a surrogate pair split across strings and chunks") {
+          encodeAtEverySplit(ZPipeline.utf16LEEncode, StandardCharsets.UTF_16LE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16LE.name),
+        test("utf32BEEncode encodes a surrogate pair split across strings and chunks") {
+          encodeAtEverySplit(ZPipeline.utf32BEEncode, CharsetUtf32BE, "a\ud83d\ude00b")
+        } @@ runOnlyIfSupporting("UTF-32BE"),
+        test("encodeCharsWith encodes a surrogate pair split across chunks") {
+          ZStream
+            .fromChunks(Chunk('a', '\ud83d'), Chunk('\ude00', 'b'))
+            .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+            .runCollect
+            .map(out => assertTrue(out == stringToByteChunkOf(StandardCharsets.UTF_8, "a\ud83d\ude00b")))
+        },
+        test("utf8Encode fails on a lone high surrogate at the end of the stream") {
+          ZStream("a", "\ud83d")
+            .via(ZPipeline.utf8Encode)
+            .runCollect
+            .exit
+            .map(exit => assertTrue(isMalformed(exit)))
+        },
+        test("utf8Encode encodes many small strings in large chunks") {
+          val strings = Chunk.fromIterable((1 to 5000).map(i => s"line $i \u00e9\u4e2d\ud83d\ude00\n"))
+          val text    = strings.mkString
+          ZStream
+            .fromChunk(strings)
+            .rechunk(1000)
+            .via(ZPipeline.utf8Encode)
+            .runCollect
+            .map(out => assertTrue(out == stringToByteChunkOf(StandardCharsets.UTF_8, text)))
+        },
+        test("utf8Decode decodes chunks larger than its buffer") {
+          val text = (1 to 5000).map(i => s"line $i \u00e9\u4e2d\ud83d\ude00\n").mkString
+          ZStream
+            .fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text))
+            .rechunk(10000)
+            .via(ZPipeline.utf8Decode)
+            .mkString
+            .map(out => assertTrue(out == text))
+        }
+      ),
+      suite("Empty chunks")(
+        test("utf8Decode decodes a character split by an empty chunk") {
+          withEmptyChunks(bytes(0x61, 0x62, 0x63, 0xc3), Chunk.empty, bytes(0xa9))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("abc", "", "\u00e9", "")))
+        },
+        test("utf8Decode decodes a character split by an empty chunk before the BOM is detected") {
+          withEmptyChunks(bytes(0xc3), Chunk.empty, bytes(0xa9))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("\u00e9", "")))
+        },
+        test("utf8Decode drops a BOM split by an empty chunk") {
+          withEmptyChunks(bytes(0xef), Chunk.empty, bytes(0xbb, 0xbf, 0x61))
+            .via(ZPipeline.utf8Decode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("a", "")))
+        },
+        test("utfDecode detects a UTF-16LE BOM split by an empty chunk") {
+          withEmptyChunks(bytes(0xff), Chunk.empty, bytes(0xfe, 0x61, 0x00))
+            .via(ZPipeline.utfDecode)
+            .runCollect
+            .map(out => assertTrue(out == Chunk("a", "")))
+        } @@ runOnlyIfSupporting(StandardCharsets.UTF_16LE.name),
+        test("decodeCharsWith decodes a character split by an empty chunk") {
+          withEmptyChunks(bytes(0x61, 0xc3), Chunk.empty, bytes(0xa9))
+            .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8))
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(Chunk('a'), Chunk.empty, Chunk('\u00e9'), Chunk.empty)))
+        },
+        test("utf8Encode emits an empty chunk for an empty chunk") {
+          withEmptyChunks(Chunk("a"), Chunk.empty, Chunk("b"))
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out => assertTrue(out == Chunk(bytes(0x61), Chunk.empty, bytes(0x62), Chunk.empty)))
+        },
+        test("utf8Encode encodes a surrogate pair split by an empty chunk") {
+          withEmptyChunks(Chunk("a\ud83d"), Chunk.empty, Chunk("\ude00b"))
+            .via(ZPipeline.utf8Encode)
+            .chunks
+            .runCollect
+            .map(out =>
+              assertTrue(out == Chunk(bytes(0x61), Chunk.empty, bytes(0xf0, 0x9f, 0x98, 0x80, 0x62), Chunk.empty))
+            )
+        },
+        test("encodeCharsWith encodes a surrogate pair split by an empty chunk") {
+          withEmptyChunks(Chunk('a', '\ud83d'), Chunk.empty, Chunk('\ude00', 'b'))
+            .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+            .chunks
+            .runCollect
+            .map(out =>
+              assertTrue(out == Chunk(bytes(0x61), Chunk.empty, bytes(0xf0, 0x9f, 0x98, 0x80, 0x62), Chunk.empty))
+            )
+        }
+      ),
+      suite("Coding errors")(
+        test("decodeCharsWithDecoder replaces malformed input when the decoder is set to REPLACE") {
+          ZStream
+            .fromChunks(bytes(0x61, 0xff, 0x62, 0xc3), bytes(0x63, 0xe2, 0x82))
+            .via(
+              ZPipeline.decodeCharsWithDecoder(
+                StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE)
+              )
+            )
+            .runCollect
+            .map(out => assertTrue(out.mkString == "a\ufffdb\ufffdc\ufffd"))
+        },
+        test("usASCIIEncode fails on a character that US-ASCII cannot encode") {
+          ZStream("a\u00e9")
+            .via(ZPipeline.usASCIIEncode)
+            .runCollect
+            .exit
+            .map(exit => assertTrue(isUnmappable(exit)))
+        }
       ),
       suite("Text Encoders")(
         test("iso_8859_1Encode") {
