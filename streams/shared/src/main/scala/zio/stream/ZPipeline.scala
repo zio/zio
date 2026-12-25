@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.SingleThreadedRingBuffer
+import zio.internal.{NoValue, SingleThreadedRingBuffer}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.encoding.EncodingException
 import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
@@ -873,22 +873,54 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emitted.
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`.
+    def writer(previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
-          val (newLast, newChunk) =
-            chunk.foldLeft[(Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) if (f(o, o1)) => (Some(o1), os)
-              case ((_, os), o1)                     => (Some(o1), os :+ o1)
+          val iterator = chunk.chunkIterator
+          var prev     = previous
+          var index    = 0
+          // Until the first repeated element, every element is kept: if there is none, the chunk is written as it
+          // is, without copying it.
+          var isKept = true
+          while (isKept && iterator.hasNextAt(index)) {
+            val in             = iterator.nextAt(index)
+            val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+            isKept = isFirstElement || !f(prev, in)
+            prev = in
+            index += 1
+          }
+
+          val out =
+            if (isKept) chunk
+            else {
+              // The element at `index - 1` is the first repeated one: the elements before it are kept.
+              val builder = ChunkBuilder.make[In]()
+              var kept    = 0
+              while (kept < index - 1) {
+                builder += iterator.nextAt(kept)
+                kept += 1
+              }
+              // `prev` is an element of this chunk from here on.
+              while (iterator.hasNextAt(index)) {
+                val in = iterator.nextAt(index)
+                if (!f(prev, in)) builder += in
+                prev = in
+                index += 1
+              }
+              builder.result()
             }
 
-          ZChannel.write(newChunk) *> writer(newLast)
+          // `*>` takes its argument by name: passing the `var` itself would box it.
+          val last = prev
+          ZChannel.write(out) *> writer(last)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -900,24 +932,61 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    type Channel = ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]
+
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`.
+    def writer(previous: In): Channel =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
-          ZChannel.fromZIO {
-            chunk.foldZIO[Env, Err, (Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) =>
-                f(o, o1).map(b => if (b) (Some(o1), os) else (Some(o1), os :+ o1))
-              case ((_, os), o1) =>
-                ZIO.succeed((Some(o1), os :+ o1))
+          ZChannel.unwrap {
+            val iterator = chunk.chunkIterator
+            val builder  = ChunkBuilder.make[In]()
+
+            // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+            // cannot overflow the stack. Any other effect ends the `while` loop: the rest of the chunk
+            // runs in its `flatMap`, which the fiber runs without growing the stack.
+            def loop(start: Int, previous: In): ZIO[Env, Err, Channel] = {
+              var index                        = start
+              var prev                         = previous
+              var next: ZIO[Env, Err, Channel] = null
+              while (next eq null) {
+                if (iterator.hasNextAt(index)) {
+                  val in             = iterator.nextAt(index)
+                  val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+                  if (isFirstElement) {
+                    builder += in
+                    prev = in
+                    index += 1
+                  } else
+                    f(prev, in) match {
+                      case Exit.Success(equal) =>
+                        if (!equal) builder += in
+                        prev = in
+                        index += 1
+                      case effect =>
+                        val i = index
+                        next = effect.flatMap { equal =>
+                          if (!equal) builder += in
+                          loop(i + 1, in)
+                        }
+                    }
+                } else {
+                  // `*>` takes its argument by name: passing the `var` itself would box it.
+                  val last = prev
+                  next = Exit.succeed(ZChannel.write(builder.result()) *> writer(last))
+                }
+              }
+              next
             }
-          }.flatMap { case (newLast, newChunk) =>
-            ZChannel.write(newChunk) *> writer(newLast)
+
+            loop(0, previous)
           },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -1029,9 +1098,13 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     ): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[Out], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          val a = chunkIterator.nextAt(index)
-          pf.andThen(_.map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1)))
-            .applyOrElse(a, (_: In) => ZIO.succeed(ZChannel.unit))
+          val result    = pf.applyOrElse[In, Any](chunkIterator.nextAt(index), ZStream.noValueFn)
+          val isDefined = result.asInstanceOf[AnyRef] ne NoValue
+          if (isDefined)
+            result
+              .asInstanceOf[ZIO[Env, Err, Out]]
+              .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1))
+          else Exit.succeed(ZChannel.unit)
         }
       else
         ZChannel.readWithCause(
@@ -2566,7 +2639,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Adds an effect to consumption of every element of the pipeline.
    */
   def tap[Env, Err, In](f: In => ZIO[Env, Err, Any])(implicit trace: Trace): ZPipeline[Env, Err, In, In] =
-    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(_.mapZIO(in => f(in).as(in))))
+    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(chunk => chunk.mapZIODiscard(f).as(chunk)))
 
   /**
    * Throttles the chunks of this pipeline according to the given bandwidth

@@ -2,7 +2,7 @@ package zio.stream
 
 import zio._
 import zio.stream.encoding.EncodingException
-import zio.test.Assertion.{equalTo, fails, isEmpty}
+import zio.test.Assertion.{dies, equalTo, fails, hasMessage, isEmpty}
 import zio.test._
 
 import java.nio.charset.Charset
@@ -405,6 +405,182 @@ object ZPipelineSpec extends ZIOBaseSpec {
                         .via(ZPipeline.mapChunksEither(chunk => Right(chunk.map(_ * 10))))
                         .run(ZSink.collectAll)
           } yield assert(result)(equalTo(Chunk(10, 20, 30, 40, 50, 60, 70, 80, 90, 100)))
+        }
+      ),
+      suite("changesWith")(
+        test("emits the first element, also after an empty chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2), Chunk(3)))
+              .via(ZPipeline.changesWith[Nothing, Int]((_, _) => true))
+              .runCollect
+          )(equalTo(Chunk(1)))
+        },
+        test("compares each element with its input predecessor across chunks") {
+          assertZIO(
+            ZStream
+              .fromChunks(Chunk(10, 30), Chunk(20, 25), Chunk(5))
+              .via(ZPipeline.changesWith[Nothing, Int]((prev, cur) => cur < prev))
+              .runCollect
+          )(equalTo(Chunk(10, 30, 25)))
+        },
+        test("writes one chunk per input chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk(1, 1, 2), Chunk.empty, Chunk(2, 2), Chunk(2, 3)))
+              .via(ZPipeline.changes[Nothing, Int])
+              .chunks
+              .runCollect
+          )(equalTo(Chunk(Chunk(1, 2), Chunk.empty, Chunk.empty, Chunk(3))))
+        },
+        test("drops a repeated element at any position of a chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk(1, 2, 3), Chunk(3, 4, 5), Chunk(6, 6, 7), Chunk(8, 9, 9)))
+              .via(ZPipeline.changes[Nothing, Int])
+              .chunks
+              .runCollect
+          )(equalTo(Chunk(Chunk(1, 2, 3), Chunk(4, 5), Chunk(6, 7), Chunk(8, 9))))
+        },
+        test("handles null elements") {
+          assertZIO(
+            ZStream[String](null, null, "a", null).via(ZPipeline.changes[Nothing, String]).runCollect
+          )(equalTo(Chunk[String](null, "a", null)))
+        }
+      ),
+      suite("changesWithZIO")(
+        test("is stack safe on a large chunk when the function returns exits") {
+          assertZIO(
+            ZStream
+              .fromChunk(Chunk.fromIterable(0 until 100000))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((prev, cur) => Exit.succeed(cur % 2 == prev % 2)))
+              .runCount
+          )(equalTo(100000L))
+        },
+        test("emits the first element, also after an empty chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2), Chunk(3)))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((_, _) => ZIO.succeed(true)))
+              .runCollect
+          )(equalTo(Chunk(1)))
+        },
+        test("compares each element with its input predecessor across chunks") {
+          assertZIO(
+            ZStream
+              .fromChunks(Chunk(10, 30), Chunk(20, 25), Chunk(5))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((prev, cur) => ZIO.succeed(cur < prev)))
+              .runCollect
+          )(equalTo(Chunk(10, 30, 25)))
+        },
+        test("writes one chunk per input chunk") {
+          assertZIO(
+            ZStream
+              .fromChannel(ZChannel.writeAll(Chunk(1, 1, 2), Chunk.empty, Chunk(2, 2), Chunk(2, 3)))
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((l, r) => ZIO.succeed(l == r)))
+              .chunks
+              .runCollect
+          )(equalTo(Chunk(Chunk(1, 2), Chunk.empty, Chunk.empty, Chunk(3))))
+        },
+        test("does not compare the first element") {
+          for {
+            calls <- Ref.make(Chunk.empty[(Int, Int)])
+            res <- ZStream
+                     .fromChunks(Chunk(1), Chunk(2, 2))
+                     .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((l, r) => calls.update(_ :+ (l -> r)).as(l == r)))
+                     .runCollect
+            compared <- calls.get
+          } yield assert(res)(equalTo(Chunk(1, 2))) && assert(compared)(equalTo(Chunk(1 -> 2, 2 -> 2)))
+        },
+        test("handles null elements") {
+          // `effectful` returns `ZIO.succeed`, which is not an `Exit`, so it runs the comparisons in `flatMap`
+          // rather than in the loop.
+          val pure      = ZPipeline.changesWithZIO[Any, Nothing, String]((l, r) => Exit.succeed(l == r))
+          val effectful = ZPipeline.changesWithZIO[Any, Nothing, String]((l, r) => ZIO.succeed(l == r))
+          val stream    = ZStream.fromChunks(Chunk[String](null, null), Chunk.empty, Chunk[String]("a", null, null))
+          for {
+            fromExits   <- stream.via(pure).runCollect
+            fromEffects <- stream.via(effectful).runCollect
+          } yield assert(fromExits)(equalTo(Chunk[String](null, "a", null))) &&
+            assert(fromEffects)(equalTo(Chunk[String](null, "a", null)))
+        },
+        test("emits nothing from a chunk whose comparison fails") {
+          for {
+            seen <- Ref.make(Chunk.empty[Int])
+            exit <- ZStream
+                      .fromChunks(Chunk(1, 2), Chunk(3, 4, 5))
+                      .via(
+                        ZPipeline.changesWithZIO[Any, String, Int]((_, r) =>
+                          if (r == 4) ZIO.fail("boom") else ZIO.succeed(false)
+                        )
+                      )
+                      .runForeach(i => seen.update(_ :+ i))
+                      .exit
+            res <- seen.get
+          } yield assert(exit)(fails(equalTo("boom"))) && assert(res)(equalTo(Chunk(1, 2)))
+        }
+      ),
+      suite("tap")(
+        test("keeps the chunk structure, including empty chunks") {
+          for {
+            seen <- Ref.make(Chunk.empty[Int])
+            res <- ZStream
+                     .fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3)))
+                     .via(ZPipeline.tap[Any, Nothing, Int](i => seen.update(_ :+ i)))
+                     .chunks
+                     .runCollect
+            tapped <- seen.get
+          } yield assert(res)(equalTo(Chunk(Chunk(1, 2), Chunk.empty, Chunk(3)))) &&
+            assert(tapped)(equalTo(Chunk(1, 2, 3)))
+        },
+        test("emits nothing from a chunk whose effect fails") {
+          for {
+            tapped <- Ref.make(Chunk.empty[Int])
+            seen   <- Ref.make(Chunk.empty[Int])
+            exit <-
+              ZStream
+                .fromChunks(Chunk(1), Chunk(2, 3, 4))
+                .via(ZPipeline.tap[Any, String, Int](i => if (i == 3) ZIO.fail("boom") else tapped.update(_ :+ i)))
+                .runForeach(i => seen.update(_ :+ i))
+                .exit
+            t <- tapped.get
+            s <- seen.get
+          } yield assert(exit)(fails(equalTo("boom"))) && assert(t)(equalTo(Chunk(1, 2))) &&
+            assert(s)(equalTo(Chunk(1)))
+        }
+      ),
+      suite("collectWhileZIO")(
+        test("emits one chunk per element until the partial function is not defined") {
+          assertZIO(
+            ZStream
+              .fromChunks(Chunk(2, 4), Chunk(6, 7, 8))
+              .via(ZPipeline.collectWhileZIO[Any, Nothing, Int, Int] { case i if i % 2 == 0 => ZIO.succeed(i * 10) })
+              .chunks
+              .runCollect
+          )(equalTo(Chunk(Chunk(20), Chunk(40), Chunk(60))))
+        },
+        test("evaluates the guard once per element") {
+          val evaluations = new java.util.concurrent.atomic.AtomicInteger(0)
+          ZStream
+            .fromChunks(Chunk(2, 4), Chunk(5, 6))
+            .via(ZPipeline.collectWhileZIO[Any, Nothing, Int, Int] {
+              case i if { evaluations.incrementAndGet(); i % 2 == 0 } => ZIO.succeed(i)
+            })
+            .runCollect
+            .map(res => assert(res)(equalTo(Chunk(2, 4))) && assert(evaluations.get)(equalTo(3)))
+        },
+        test("dies when the partial function throws") {
+          for {
+            seen <- Ref.make(Chunk.empty[Int])
+            exit <- ZStream
+                      .fromChunks(Chunk(1, 2, 3))
+                      .via(ZPipeline.collectWhileZIO[Any, Nothing, Int, Int] {
+                        case i if { if (i == 2) throw new RuntimeException("boom"); true } => ZIO.succeed(i)
+                      })
+                      .runForeach(i => seen.update(_ :+ i))
+                      .exit
+            res <- seen.get
+          } yield assert(exit)(dies(hasMessage(equalTo("boom")))) && assert(res)(equalTo(Chunk(1)))
         }
       )
     )
