@@ -138,6 +138,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * one exists.
    */
   final def dieOption: Option[Throwable] =
+    // Not `firstLeaf`, which `isDie` uses: it measured slower here
     find { case Die(t, _) => t }
 
   override def equals(that: Any): Boolean =
@@ -518,7 +519,8 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
         case node: Both[_] =>
-          // As for `Then`.
+          // As for `Then`. The two cases are not merged: reading the children of either type through a helper tests the
+          // type of the node twice, which measured slower.
           val left  = node.left
           val right = node.right
           if (Cause.hasSubCauses(left)) {
@@ -1349,7 +1351,8 @@ object Cause extends Serializable {
           else if (isLeafOf(left)) left
           else loop(node.right, stack)
         case node: Both[?] =>
-          // As for `Then`: `Cause#find` visits `left` before `right` in both.
+          // As for `Then`: `Cause#find` visits `left` before `right` in both. The two cases are not merged: reading the
+          // children of either type through a helper tests the type of the node twice, which measured slower.
           val left = node.left
           if (hasSubCauses(left)) loop(left, stackFor(node.right, stack))
           else if (isLeafOf(left)) left
