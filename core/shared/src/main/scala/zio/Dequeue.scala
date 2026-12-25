@@ -114,14 +114,13 @@ sealed trait Dequeue[+A] extends Serializable {
           val remaining = min - bs.length
 
           if (remaining <= 0) Exit.succeed(acc ++ bs)
-          else if (remaining == 1)
-            take.map { b =>
-              val taken = acc ++ bs
-              // `:+` on an empty chunk allocates a 64-slot append buffer for one element
-              if (taken.isEmpty) Chunk.single(b) else taken :+ b
-            }
-          else take.flatMap(b => takeRemainder(remaining - 1, max - bs.length - 1, acc ++ bs :+ b))
+          else if (remaining == 1) take.map(appendTaken(acc ++ bs, _))
+          else take.flatMap(b => takeRemainder(remaining - 1, max - bs.length - 1, appendTaken(acc ++ bs, b)))
         }
+
+    // `:+` on an empty chunk allocates a 64-slot append buffer for one element
+    def appendTaken(taken: Chunk[A], b: A): Chunk[A] =
+      if (taken.isEmpty) Chunk.single(b) else taken :+ b
 
     takeRemainder(min, max, Chunk.empty)
   }

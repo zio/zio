@@ -24,7 +24,8 @@ class QueueTakeBetweenBenchmark {
 
   val totalSize = 1000
 
-  @Param(Array("1", "16", "4096"))
+  // The queue never holds more than one element, so a larger `maxChunkSize` changes nothing
+  @Param(Array("16"))
   var maxChunkSize: Int = _
 
   @Benchmark
@@ -52,6 +53,37 @@ class QueueTakeBetweenBenchmark {
                     .fork
       _ <- repeat(totalSize)(data.offer(0) *> acks.take)
       _ <- consumer.join
+    } yield 0
+
+    unsafeRun(io)
+  }
+}
+
+/**
+ * This benchmark calls `takeN(n)` on a queue that holds one element at most,
+ * while a producer offers the elements one at a time: `takeBetween` takes the
+ * first element it finds, then waits for the others one at a time.
+ */
+@State(JScope.Thread)
+@BenchmarkMode(Array(Mode.Throughput))
+@OutputTimeUnit(TimeUnit.SECONDS)
+@Measurement(iterations = 5, timeUnit = TimeUnit.SECONDS, time = 3)
+@Warmup(iterations = 5, timeUnit = TimeUnit.SECONDS, time = 3)
+@Fork(3)
+class QueueTakeNWaitingBenchmark {
+
+  val totalSize = 1024
+
+  @Param(Array("2", "16"))
+  var n: Int = _
+
+  @Benchmark
+  def takeN(): Int = {
+    val io = for {
+      data     <- Queue.bounded[Int](1)
+      consumer <- repeat(totalSize / n)(data.takeN(n)).fork
+      _        <- repeat(totalSize)(data.offer(0))
+      _        <- consumer.join
     } yield 0
 
     unsafeRun(io)
