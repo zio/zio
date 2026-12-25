@@ -16,6 +16,8 @@
 
 package zio
 
+import zio.internal.NoValue
+
 import java.nio._
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicInteger
@@ -1719,6 +1721,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
   private val UpdateBufferSize: Int =
     256
 
+  /**
+   * The default of `applyOrElse` in `collectZIO` and `collectWhileZIO` of array
+   * chunks, which marks an element at which their partial function is not
+   * defined.
+   */
+  private val noValueFn: Any => Any = _ => NoValue
+
   private final case class AppendN[A](start: Chunk[A], buffer: Array[AnyRef], bufferUsed: Int, chain: AtomicInteger)
       extends Chunk[A] { self =>
 
@@ -1879,18 +1888,33 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val builder = ChunkBuilder.make[B]()
       builder.sizeHint(length)
 
-      val orElse = (_: A) => ZIO.succeed(null.asInstanceOf[B])
+      def add(b: Any): Unit =
+        if (b != null) builder += b.asInstanceOf[B]
 
-      def loop(index: Int): ZIO[R, E, Chunk[B]] =
-        if (index < length) {
-          val a = self(index)
-          pf.applyOrElse(a, orElse).flatMap { b =>
-            if (b != null) builder += b
-            loop(index + 1)
+      // Called by the run loop once an effect has completed: `scan` can't call itself from there and stay @tailrec.
+      def continueFrom(index: Int): ZIO[R, E, Chunk[B]] =
+        scan(index)
+
+      // An element at which `pf` is not defined, and an effect that has already succeeded (an `Exit`), are handled
+      // in this loop, without recursing on the stack. Any other effect continues the scan once it has completed.
+      @tailrec
+      def scan(index: Int): ZIO[R, E, Chunk[B]] =
+        if (index < length)
+          pf.applyOrElse[A, Any](self(index), Chunk.noValueFn) match {
+            case success: Exit.Success[?] =>
+              add(success.value)
+              scan(index + 1)
+            case _: NoValue.type =>
+              scan(index + 1)
+            case effect =>
+              effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+                add(b)
+                continueFrom(index + 1)
+              }
           }
-        } else ZIO.succeed(builder.result())
+        else ZIO.succeed(builder.result())
 
-      loop(0)
+      scan(0)
     }
 
     override def collectWhile[B](pf: PartialFunction[A, B]): Chunk[B] = {
@@ -1923,22 +1947,35 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val builder = ChunkBuilder.make[B]()
         builder.sizeHint(length)
 
-        val orElse = (_: A) => ZIO.succeed(null.asInstanceOf[B])
+        // Called by the run loop once an effect has completed: `scan` can't call itself from there and stay @tailrec.
+        def continueFrom(index: Int): ZIO[R, E, Chunk[B]] =
+          scan(index)
 
-        def loop(index: Int): ZIO[R, E, Chunk[B]] =
-          if (index < length) {
-            val a = self(index)
-            pf.applyOrElse(a, orElse).flatMap { b =>
-              if (b != null) {
-                builder += b
-                loop(index + 1)
-              } else {
+        // The element at which `pf` is not defined, and an effect that has already succeeded (an `Exit`), are handled
+        // in this loop, without recursing on the stack. Any other effect continues the scan once it has completed.
+        @tailrec
+        def scan(index: Int): ZIO[R, E, Chunk[B]] =
+          if (index < length)
+            pf.applyOrElse[A, Any](self(index), Chunk.noValueFn) match {
+              case success: Exit.Success[?] =>
+                val b = success.value.asInstanceOf[B]
+                if (b != null) {
+                  builder += b
+                  scan(index + 1)
+                } else ZIO.succeed(builder.result())
+              case _: NoValue.type =>
                 ZIO.succeed(builder.result())
-              }
+              case effect =>
+                effect.asInstanceOf[ZIO[R, E, B]].flatMap { b =>
+                  if (b != null) {
+                    builder += b
+                    continueFrom(index + 1)
+                  } else ZIO.succeed(builder.result())
+                }
             }
-          } else ZIO.succeed(builder.result())
+          else ZIO.succeed(builder.result())
 
-        loop(0)
+        scan(0)
       }
 
     override def dropWhile(f: A => Boolean): Chunk[A] = {

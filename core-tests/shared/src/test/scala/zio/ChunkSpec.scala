@@ -462,6 +462,69 @@ object ChunkSpec extends ZIOBaseSpec {
       },
       test("collectZIO chunk that fails") {
         Chunk(1, 2).collectZIO { case 2 => ZIO.fail("Ouch") }.either.map(assert(_)(isLeft(equalTo("Ouch"))))
+      } @@ zioTag(errors),
+      test("collectZIO applies pf and runs its effects one element at a time, in order, on every run") {
+        val log = scala.collection.mutable.ArrayBuffer.empty[String]
+        val pf: PartialFunction[Int, UIO[Int]] = {
+          case i if { log += s"pf $i"; i % 2 == 0 } => ZIO.succeed { log += s"effect $i"; i * 10 }
+        }
+        val effect     = Chunk.fromArray(Array(1, 2, 3, 4, 5)).collectZIO(pf)
+        val logOfBuild = log.toList
+        for {
+          first  <- effect
+          second <- effect
+        } yield assertTrue(
+          logOfBuild.isEmpty,
+          first == Chunk(20, 40),
+          second == Chunk(20, 40),
+          log.toList == List.fill(2)(List("pf 1", "pf 2", "effect 2", "pf 3", "pf 4", "effect 4", "pf 5")).flatten
+        )
+      },
+      test("collectZIO stops at the first failure") {
+        val log = scala.collection.mutable.ArrayBuffer.empty[Int]
+        val pf: PartialFunction[Int, IO[String, Int]] = {
+          case i if { log += i; i != 1 } => if (i == 3) ZIO.fail("Ouch") else ZIO.succeed(i)
+        }
+        for {
+          exit <- Chunk.fromArray(Array(1, 2, 3, 4, 5)).collectZIO(pf).exit
+        } yield assert(exit)(fails(equalTo("Ouch"))) && assertTrue(log.toList == List(1, 2, 3))
+      } @@ zioTag(errors),
+      test("collectZIO drops the elements whose effect succeeds with null") {
+        val chunk = Chunk.fromArray(Array[String]("a", null, "b", "c"))
+        assertZIO(chunk.collectZIO { case s if s != "c" => ZIO.succeed(s) })(equalTo(Chunk("a", "b")))
+      },
+      test("collectZIO on a large chunk where pf is defined at few elements") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i if i % 1000 == 0 => ZIO.succeed(i) })(
+          equalTo(Chunk.fromArray(Array.range(0, 100000, 1000)))
+        )
+      },
+      test("collectZIO on a large chunk where pf is defined at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i => ZIO.succeed(i) })(equalTo(chunk))
+      },
+      test("collectZIO on a large chunk where pf returns an Exit at every other element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i if i % 2 == 0 => Exit.succeed(i) })(
+          equalTo(Chunk.fromArray(Array.range(0, 100000, 2)))
+        )
+      },
+      test("collectZIO on a large chunk where pf returns an Exit at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectZIO { case i => Exit.succeed(i) })(equalTo(chunk))
+      },
+      test("collectZIO with Exit results drops null values and stops at the first failure") {
+        val log   = scala.collection.mutable.ArrayBuffer.empty[String]
+        val chunk = Chunk.fromArray(Array[String]("a", null, "b", "fail", "c"))
+        val pf: PartialFunction[String, IO[String, String]] = {
+          case s if { log += s; true } => if (s == "fail") Exit.fail("Ouch") else Exit.succeed(s)
+        }
+        for {
+          success <- chunk.take(3).collectZIO(pf)
+          failure <- chunk.collectZIO(pf).exit
+        } yield assertTrue(success == Chunk("a", "b")) &&
+          assert(failure)(fails(equalTo("Ouch"))) &&
+          assertTrue(log.toList == List("a", null, "b", "a", null, "b", "fail"))
       } @@ zioTag(errors)
     ),
     suite("collectWhile")(
@@ -490,6 +553,45 @@ object ChunkSpec extends ZIOBaseSpec {
       },
       test("collectWhileZIO chunk that fails") {
         Chunk(1, 2).collectWhileZIO { case _ => ZIO.fail("Ouch") }.either.map(assert(_)(isLeft(equalTo("Ouch"))))
+      } @@ zioTag(errors),
+      test("collectWhileZIO applies pf and runs its effects one element at a time, until pf is not defined") {
+        val log = scala.collection.mutable.ArrayBuffer.empty[String]
+        val pf: PartialFunction[Int, UIO[Int]] = {
+          case i if { log += s"pf $i"; i < 3 } => ZIO.succeed { log += s"effect $i"; i * 10 }
+        }
+        val effect     = Chunk.fromArray(Array(1, 2, 3, 4, 5)).collectWhileZIO(pf)
+        val logOfBuild = log.toList
+        for {
+          first  <- effect
+          second <- effect
+        } yield assertTrue(
+          logOfBuild.isEmpty,
+          first == Chunk(10, 20),
+          second == Chunk(10, 20),
+          log.toList == List.fill(2)(List("pf 1", "effect 1", "pf 2", "effect 2", "pf 3")).flatten
+        )
+      },
+      test("collectWhileZIO stops at the first effect that succeeds with null") {
+        val chunk = Chunk.fromArray(Array[String]("a", "b", null, "c"))
+        assertZIO(chunk.collectWhileZIO { case s => ZIO.succeed(s) })(equalTo(Chunk("a", "b")))
+      },
+      test("collectWhileZIO on a large chunk where pf is defined at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectWhileZIO { case i => ZIO.succeed(i) })(equalTo(chunk))
+      },
+      test("collectWhileZIO on a large chunk where pf returns an Exit at every element") {
+        val chunk = Chunk.fromArray(Array.range(0, 100000))
+        assertZIO(chunk.collectWhileZIO { case i => Exit.succeed(i) })(equalTo(chunk))
+      },
+      test("collectWhileZIO with Exit results stops at the first null value and at the first failure") {
+        val chunk = Chunk.fromArray(Array[String]("a", "b", null, "fail", "c"))
+        val pf: PartialFunction[String, IO[String, String]] = { case s =>
+          if (s == "fail") Exit.fail("Ouch") else Exit.succeed(s)
+        }
+        for {
+          success <- chunk.collectWhileZIO(pf)
+          failure <- chunk.drop(3).collectWhileZIO(pf).exit
+        } yield assertTrue(success == Chunk("a", "b")) && assert(failure)(fails(equalTo("Ouch")))
       } @@ zioTag(errors)
     ),
     test("foreach") {
