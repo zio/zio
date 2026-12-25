@@ -1172,7 +1172,7 @@ For large files, the streaming constructors `ZStream.fromFile`, `ZStream.fromPat
 
 ### Effects That Need Unsafe
 
-A few constructors pass an implicit `Unsafe` value to the code they wrap, so it can call unsafe APIs such as `Runtime#unsafe` or `FiberRef#asThreadLocal`. They behave like the constructors they are named after: `ZIO.attemptUnsafe`, `ZIO.succeedUnsafe`, `ZIO.suspendSucceedUnsafe`, `ZIO.succeedBlockingUnsafe` and `ZIO.attemptBlockingIOUnsafe`.
+A few constructors pass an implicit `Unsafe` value to the code they wrap, so it can call unsafe APIs such as `Runtime#unsafe` or `FiberRef#asThreadLocal`. They behave like the constructors they are named after: `ZIO.attemptUnsafe`, `ZIO.succeedUnsafe`, `ZIO.suspendSucceedUnsafe`, `ZIO.succeedBlockingUnsafe` and `ZIO.attemptBlockingIOUnsafe`. See [Unsafe](../unsafe.md) for when to use unsafe APIs, and how.
 
 ### Other Operators
 
