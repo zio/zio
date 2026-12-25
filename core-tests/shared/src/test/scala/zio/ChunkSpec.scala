@@ -29,6 +29,91 @@ object ChunkSpec extends ZIOBaseSpec {
       idx   <- Gen.int(0, chunk.length - 1)
     } yield (chunk, idx)
 
+  /**
+   * Generates an array chunk built with `make` over a window of an array of
+   * distinct values, together with the elements of that window.
+   */
+  def offsetArrayChunks[A](elem: Int => A)(make: (Array[A], Int, Int) => Chunk[A])(implicit
+    tag: scala.reflect.ClassTag[A]
+  ): Gen[Any, (Chunk[A], List[A])] =
+    for {
+      size   <- Gen.int(0, 40)
+      offset <- Gen.int(0, size)
+      length <- Gen.int(0, size - offset)
+    } yield {
+      val array = Array.tabulate(size)(elem)
+      (make(array, offset, length), array.slice(offset, offset + length).toList)
+    }
+
+  def elements[A](chunk: Chunk[A]): List[A] =
+    (0 until chunk.length).map(chunk(_)).toList
+
+  def chunkIteratorElements[A](chunk: Chunk[A]): List[A] = {
+    val iterator = chunk.chunkIterator
+    val builder  = List.newBuilder[A]
+    var i        = 0
+    while (iterator.hasNextAt(i)) {
+      builder += iterator.nextAt(i)
+      i += 1
+    }
+    builder.result()
+  }
+
+  /**
+   * Checks that every way of reading `chunk`, and of the chunks built from it,
+   * sees exactly the elements of `expected`. Returns the names of the
+   * operations that do not.
+   */
+  def offsetArrayChunkMismatches[A](chunk: Chunk[A], expected: List[A], extra: A)(implicit
+    tag: scala.reflect.ClassTag[A]
+  ): List[String] = {
+    def visited(f: (A => Unit) => Any): List[A] = {
+      val builder = List.newBuilder[A]
+      f(a => builder += a)
+      builder.result()
+    }
+    val copied = Array.ofDim[A](expected.length)
+    chunk.copyToArray(copied, 0, expected.length)
+    val updated         = if (expected.isEmpty) Chunk.empty[A] else chunk.updated(0, extra)
+    val updatedExpected = if (expected.isEmpty) Nil else extra :: expected.tail
+    val checks: List[(String, Any, Any)] = List(
+      ("apply", elements(chunk), expected),
+      ("toArray", chunk.toArray.toList, expected),
+      ("iterator", chunk.iterator.toList, expected),
+      ("toList", chunk.toList, expected),
+      ("chunkIterator", chunkIteratorElements(chunk), expected),
+      ("foreach", visited(f => chunk.foreach(f)), expected),
+      ("foldLeft", chunk.foldLeft(List.empty[A])((s, a) => a :: s).reverse, expected),
+      ("foldRight", chunk.foldRight(List.empty[A])(_ :: _), expected),
+      ("copyToArray", copied.toList, expected),
+      ("materialize", chunk.materialize.toArray.toList, expected),
+      ("map", elements(chunk.map(identity)), expected),
+      ("filter", elements(chunk.filter(_ => true)), expected),
+      ("collect", elements(chunk.collect { case a => a }), expected),
+      ("collectWhile", elements(chunk.collectWhile { case a => a }), expected),
+      ("takeWhile", elements(chunk.takeWhile(_ => true)), expected),
+      ("takeWhile (visited)", visited(f => chunk.takeWhile { a => f(a); true }), expected),
+      ("dropWhile (visited)", visited(f => chunk.dropWhile { a => f(a); true }), expected),
+      ("dropWhile", elements(chunk.dropWhile(_ => false)), expected),
+      ("drop", chunk.drop(1).toArray.toList, expected.drop(1)),
+      ("take", chunk.take(expected.length - 1).toArray.toList, expected.take(expected.length - 1)),
+      ("slice", chunk.slice(1, expected.length - 1).toArray.toList, expected.slice(1, expected.length - 1)),
+      ("append toArray", (chunk :+ extra).toArray.toList, expected :+ extra),
+      ("append chunkIterator", chunkIteratorElements(chunk :+ extra), expected :+ extra),
+      ("prepend toArray", (extra +: chunk).toArray.toList, extra :: expected),
+      ("prepend chunkIterator", chunkIteratorElements(extra +: chunk), extra :: expected),
+      ("concat toArray", (chunk ++ chunk).toArray.toList, expected ++ expected),
+      ("concat iterator", (chunk ++ chunk).iterator.toList, expected ++ expected),
+      ("concat chunkIterator", chunkIteratorElements(chunk ++ chunk), expected ++ expected),
+      ("updated toArray", updated.toArray.toList, updatedExpected),
+      ("updated iterator", updated.iterator.toList, updatedExpected),
+      ("updated chunkIterator", chunkIteratorElements(updated), updatedExpected),
+      ("equals", chunk == Chunk.fromIterable(expected), true),
+      ("hashCode", chunk.hashCode, Chunk.fromIterable(expected).hashCode)
+    )
+    checks.collect { case (name, actual, wanted) if actual != wanted => name }
+  }
+
   override def spec: Spec[TestEnvironment with Scope, Any] = suite("ChunkSpec")(
     suite("size/length")(
       test("concatenated size must match length") {
@@ -1001,6 +1086,109 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk1 = Chunk.fromArray(arr1).flatMap(_ => Chunk.fromArray(arr2))
         val chunk2 = Chunk.fill(10000)(1L)
         assertTrue(chunk1 == chunk2)
+      }
+    ),
+    suite("array chunks with an offset")(
+      test("AnyRefArray") {
+        check(offsetArrayChunks(_.toString)(Chunk.AnyRefArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, "extra").isEmpty)
+        }
+      },
+      test("ByteArray") {
+        check(offsetArrayChunks(_.toByte)(Chunk.ByteArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, (-1).toByte).isEmpty)
+        }
+      },
+      test("CharArray") {
+        check(offsetArrayChunks(i => ('a' + i).toChar)(Chunk.CharArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, '!').isEmpty)
+        }
+      },
+      test("IntArray") {
+        check(offsetArrayChunks(identity)(Chunk.IntArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, -1).isEmpty)
+        }
+      },
+      test("LongArray") {
+        check(offsetArrayChunks(_.toLong)(Chunk.LongArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, -1L).isEmpty)
+        }
+      },
+      test("DoubleArray") {
+        check(offsetArrayChunks(_.toDouble)(Chunk.DoubleArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, -1.0).isEmpty)
+        }
+      },
+      test("FloatArray") {
+        check(offsetArrayChunks(_.toFloat)(Chunk.FloatArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, -1.0f).isEmpty)
+        }
+      },
+      test("ShortArray") {
+        check(offsetArrayChunks(_.toShort)(Chunk.ShortArray(_, _, _))) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, (-1).toShort).isEmpty)
+        }
+      },
+      test("BooleanArray") {
+        val gen =
+          for {
+            size   <- Gen.int(0, 40)
+            offset <- Gen.int(0, size)
+            length <- Gen.int(0, size - offset)
+            array  <- Gen.listOfN(size)(Gen.boolean).map(_.toArray)
+          } yield (Chunk.BooleanArray(array, offset, length), array.slice(offset, offset + length).toList)
+        check(gen) { case (chunk, expected) =>
+          assertTrue(offsetArrayChunkMismatches(chunk, expected, true).isEmpty)
+        }
+      },
+      test("BooleanArray whose elements differ from the rest of the array") {
+        val array = Array.tabulate(10)(i => i >= 3 && i < 7)
+        val chunk = Chunk.BooleanArray(array, 3, 4)
+        assertTrue(offsetArrayChunkMismatches(chunk, List(true, true, true, true), false).isEmpty)
+      },
+      test("toArray reads from the offset") {
+        val chunk: Chunk[Int] = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.toArray.toList == List(2, 3, 4))
+      },
+      test("foreach, iterator and foldRight stay within the window") {
+        val chunk   = Chunk.ByteArray(Array[Byte](0, 1, 2, 3, 4, 5), 1, 2)
+        val builder = List.newBuilder[Byte]
+        chunk.foreach(builder += _)
+        assertTrue(
+          builder.result() == List[Byte](1, 2),
+          chunk.iterator.toList == List[Byte](1, 2),
+          chunk.foldRight(List.empty[Byte])(_ :: _) == List[Byte](1, 2)
+        )
+      },
+      test("map, takeWhile and dropWhile stay within the window") {
+        val chunk = Chunk.LongArray(Array(0L, 1L, 2L, 3L, 4L, 5L), 2, 2)
+        assertTrue(
+          chunk.map(_ * 10) == Chunk(20L, 30L),
+          chunk.takeWhile(_ < 3L) == Chunk(2L),
+          chunk.dropWhile(_ < 3L) == Chunk(3L)
+        )
+      },
+      test("updated reads the elements from the offset") {
+        val chunk   = Chunk.IntArray(Array.tabulate(100)(identity), 30, 40).updated(5, -1)
+        val buffer  = chunk.chunkIterator
+        val updated = (0 until 40).map(i => if (i == 5) -1 else 30 + i).toList
+        assertTrue(
+          buffer.nextAt(0) == 30,
+          chunkIteratorElements(chunk) == updated,
+          chunk.toArray.toList == updated
+        )
+      },
+      test("asBitsByte reads the bytes from the offset") {
+        val chunk = Chunk.ByteArray(Array[Byte](0, -1, 0), 1, 1)
+        assertTrue(chunk.asBitsByte == Chunk.fill(8)(true))
+      },
+      test("chunks taken from sliceIterator") {
+        val iterator = Chunk.fromArray(Array.tabulate(10)(identity)).chunkIterator.sliceIterator(3, 4)
+        iterator match {
+          case chunk: Chunk.IntArray =>
+            assertTrue(offsetArrayChunkMismatches(chunk, List(3, 4, 5, 6), -1).isEmpty)
+          case _ => assertNever("Expected Chunk.IntArray")
+        }
       }
     ),
     suite("fromIterable array")(
