@@ -652,7 +652,239 @@ object ScheduleSpec extends ZIOBaseSpec {
       for {
         chunk <- ZIO.unit.repeat(schedule)
       } yield assertTrue(chunk == Chunk(0L, 1L, 2L, 3L, 4L, 5L))
-    }
+    },
+    suite("combinators of pure functions")(
+      test("repeat and retry with recurs(n) run n + 1 times") {
+        for {
+          repeated <- Ref.make(0)
+          _        <- repeated.update(_ + 1).repeat(Schedule.recurs(7))
+          retried  <- Ref.make(0)
+          _        <- (retried.update(_ + 1) *> ZIO.fail("error")).retry(Schedule.recurs(7)).ignore
+          r1       <- repeated.get
+          r2       <- retried.get
+        } yield assertTrue(r1 == 8, r2 == 8)
+      },
+      test("match their effectful counterparts") {
+        val base = Schedule.exponential(1.second) && Schedule.recurs(6)
+        val pairs = List(
+          base.map(_._2 * 10)                       -> base.mapZIO(o => ZIO.succeed(o._2 * 10)),
+          base.check((in: Int, o) => o._2 + in < 6) -> base.checkZIO((in: Int, o) => ZIO.succeed(o._2 + in < 6)),
+          base.addDelay(_._1 * 2).map(_._2)         -> base.addDelayZIO(o => ZIO.succeed(o._1 * 2)).map(_._2),
+          base.delayed(_ * 0.5).map(_._2)           -> base.delayedZIO(d => ZIO.succeed(d * 0.5)).map(_._2),
+          base.whileOutput(_._2 < 3).map(_._2)      -> base.checkZIO((_: Any, o) => ZIO.succeed(o._2 < 3)).map(_._2),
+          base.untilInput[Int](_ == 4).map(_._2)    -> base.checkZIO((in: Int, _) => ZIO.succeed(in != 4)).map(_._2)
+        )
+        val collected = List(
+          base.map(_._2).collectWhile(_ < 4)  -> base.map(_._2).collectWhileZIO(o => ZIO.succeed(o < 4)),
+          base.map(_._2).collectUntil(_ == 4) -> base.map(_._2).collectUntilZIO(o => ZIO.succeed(o == 4)),
+          base.map(_._2).collectAll[Long]     -> base.map(_._2).collectWhileZIO(_ => ZIO.succeed(true))
+        )
+        val now = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        val in  = Chunk(1, 2, 3, 4, 5, 6, 7, 8)
+        def same[O](pair: (Schedule[Any, Int, O], Schedule[Any, Int, O])) =
+          for {
+            o1 <- pair._1.run(now, in)
+            o2 <- pair._2.run(now, in)
+            d1 <- pair._1.delays.run(now, in)
+            d2 <- pair._2.delays.run(now, in)
+          } yield o1 == o2 && d1 == d2 && o1.nonEmpty
+        for {
+          results <- ZIO.foreach(pairs)(same(_))
+          chunks  <- ZIO.foreach(collected)(same(_))
+        } yield assertTrue(!results.contains(false), !chunks.contains(false))
+      },
+      test("keep the delays of spaced, exponential, linear and fibonacci") {
+        val now = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        val in  = Chunk.fill(5)(())
+        for {
+          spaced      <- Schedule.spaced(1.second).delays.run(now, in)
+          exponential <- Schedule.exponential(1.second).delays.run(now, in)
+          linear      <- Schedule.linear(1.second).delays.run(now, in)
+          fibonacci   <- Schedule.fibonacci(1.second).delays.run(now, in)
+          added       <- Schedule.spaced(1.second).addDelay(n => (n + 1).seconds).delays.run(now, in)
+          halved      <- Schedule.exponential(2.seconds).delayed(_ * 0.5).delays.run(now, in)
+        } yield assertTrue(
+          spaced == Chunk.fill(5)(1.second),
+          exponential == Chunk(1, 2, 4, 8, 16).map(_.seconds),
+          linear == Chunk(1, 2, 3, 4, 5).map(_.seconds),
+          fibonacci == Chunk(1, 1, 2, 3, 5).map(_.seconds),
+          added == Chunk(2, 3, 4, 5, 6).map(_.seconds),
+          halved == Chunk(1, 2, 4, 8, 16).map(_.seconds)
+        )
+      },
+      test("sleep the same delays under the TestClock") {
+        def times(schedule: Schedule[Any, Any, Any]) =
+          for {
+            ref   <- Ref.make(Chunk.empty[Long])
+            start <- Clock.currentTime(TimeUnit.SECONDS)
+            fiber <-
+              Clock.currentTime(TimeUnit.SECONDS).flatMap(t => ref.update(_ :+ (t - start))).repeat(schedule).fork
+            _     <- TestClock.adjust(1.minute)
+            _     <- fiber.join
+            times <- ref.get
+          } yield times
+        for {
+          spaced      <- times(Schedule.spaced(2.seconds) && Schedule.recurs(3))
+          exponential <- times(Schedule.exponential(1.second) && Schedule.recurs(4))
+          delayed     <- times(Schedule.spaced(1.second).addDelay(_ => 1.second).delayed(_ * 2) && Schedule.recurs(2))
+        } yield assertTrue(
+          spaced == Chunk(0L, 2L, 4L, 6L),
+          exponential == Chunk(0L, 1L, 3L, 7L, 15L),
+          delayed == Chunk(0L, 4L, 8L)
+        )
+      },
+      test("keep the outputs, the last output and the state of the driver") {
+        val schedule = Schedule.recurs(3).map(_ * 10).whileOutput(_ < 100)
+        for {
+          driver <- schedule.driver
+          o1     <- driver.next(())
+          o2     <- driver.next(())
+          o3     <- driver.next(())
+          s3     <- driver.state
+          o4     <- driver.next(()).either
+          last   <- driver.last
+          s4     <- driver.state
+        } yield assertTrue(o1 == 0L, o2 == 10L, o3 == 20L, s3 == 3L, o4 == Left(None), last == 30L, s4 == 4L)
+      },
+      test("die with the exception that the function throws") {
+        val error = new RuntimeException("boom")
+        val base  = Schedule.recurs(3)
+        val schedules = List[Schedule[Any, Any, Any]](
+          base.map(_ => throw error),
+          base.check((_, _) => throw error),
+          base.whileOutput(_ => throw error),
+          base.addDelay(_ => throw error),
+          base.delayed(_ => throw error),
+          base.modifyDelay((_, _) => throw error),
+          Schedule.spaced(1.second).delayed(_ => throw error),
+          base.collectWhile(_ => throw error),
+          base.collectUntil(_ => throw error)
+        )
+        val now  = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        val runs = schedules.map(_.run(now, List(1, 2)))
+        for {
+          repeated <- ZIO.foreach(schedules)(schedule => ZIO.unit.repeat(schedule).exit)
+          ran      <- ZIO.foreach(runs)(_.exit)
+        } yield assertTrue(
+          repeated.forall(_.causeOption.flatMap(_.dieOption).contains(error)),
+          ran.forall(_.causeOption.flatMap(_.dieOption).contains(error))
+        )
+      },
+      test("run the function when a step that is an Exit runs, not when it is built") {
+        val error = new RuntimeException("boom")
+        val leaf: Schedule.WithState[Long, Any, Any, Long] = new Schedule[Any, Any, Long] {
+          type State = Long
+          val initial: Long = 0L
+          def step(now: OffsetDateTime, in: Any, state: Long)(implicit
+            trace: Trace
+          ): ZIO[Any, Nothing, (Long, Long, Schedule.Decision)] =
+            Exit.succeed(
+              (
+                state + 1,
+                state,
+                if (state < 2) Schedule.Decision.Continue(Schedule.Interval.after(now)) else Schedule.Decision.Done
+              )
+            )
+        }
+        val now   = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        var calls = 0
+        val schedules = List[Schedule[Any, Any, Any]](
+          leaf.map { n => calls += 1; n },
+          leaf.check { (_, _) => calls += 1; true },
+          leaf.addDelay { _ => calls += 1; Duration.Zero },
+          leaf.delayed { d => calls += 1; d },
+          leaf.modifyDelay { (_, d) => calls += 1; d },
+          leaf.collectWhile { _ => calls += 1; true }
+        )
+        val throwing = List[Schedule[Any, Any, Any]](
+          leaf.map(_ => throw error),
+          leaf.check((_, _) => throw error),
+          leaf.addDelay(_ => throw error),
+          leaf.delayed(_ => throw error),
+          leaf.modifyDelay((_, _) => throw error),
+          leaf.collectWhile(_ => throw error)
+        )
+        val steps   = schedules.map(schedule => schedule.step(now, (), schedule.initial))
+        val runs    = throwing.map(schedule => schedule.run(now, List(1, 2, 3)))
+        val counted = calls
+        for {
+          _    <- ZIO.collectAll(steps)
+          ran  <- ZIO.collectAll(steps)
+          died <- ZIO.foreach(runs)(_.exit)
+        } yield assertTrue(
+          counted == 0,
+          calls == 12,
+          ran.map(_._2) == List(0L, 0L, 0L, 0L, 0L, Chunk(0L)),
+          died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
+        )
+      },
+      test("run effectful functions on top of combined steps that are Exits when the steps run") {
+        val error = new RuntimeException("boom")
+        val leaf: Schedule.WithState[Long, Any, Any, Long] = new Schedule[Any, Any, Long] {
+          type State = Long
+          val initial: Long = 0L
+          def step(now: OffsetDateTime, in: Any, state: Long)(implicit
+            trace: Trace
+          ): ZIO[Any, Nothing, (Long, Long, Schedule.Decision)] =
+            Exit.succeed((state + 1, state, Schedule.Decision.Continue(Schedule.Interval.after(now))))
+        }
+        val now                    = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+        var calls                  = 0
+        def count[A](a: A): UIO[A] = { calls += 1; ZIO.succeed(a) }
+        val fail: Any => UIO[Any]  = _ => throw error
+        def combined(f: Any => UIO[Any]) = List[Schedule[Any, Any, Any]](
+          (leaf && leaf).mapZIO(f),
+          leaf.andThenEither(leaf).mapZIO(f),
+          leaf.forever.mapZIO(f),
+          leaf.ensuring(ZIO.unit).mapZIO(f),
+          leaf.delays.mapZIO(f),
+          leaf.checkZIO[Any, Any]((_, _) => ZIO.succeed(true)).mapZIO(f),
+          leaf.modifyDelayZIO((_, delay) => ZIO.succeed(delay)).mapZIO(f),
+          (leaf && leaf).foldZIO(0)((z, _) => f(z).as(z + 1))
+        )
+        val schedules = combined(count(_))
+        val steps     = schedules.map(schedule => schedule.step(now, (), schedule.initial))
+        val runs      = combined(fail).map(schedule => schedule.run(now, List(1, 2, 3)))
+        val counted   = calls
+        for {
+          _    <- ZIO.collectAll(steps)
+          _    <- ZIO.collectAll(steps)
+          died <- ZIO.foreach(runs)(_.exit)
+        } yield assertTrue(
+          counted == 0,
+          calls == 2 * schedules.length,
+          died.forall(_.causeOption.flatMap(_.dieOption).contains(error))
+        )
+      },
+      test("stay stack safe when chained thousands of times") {
+        // Building and running a step goes through every level of the chain. On Scala.js the stack is too small for
+        // 3,000 levels of `&&` or `andThen`, on `series/2.x` as well.
+        val depth = if (TestPlatform.isJS) 1000 else 3000
+        def chain(f: Schedule[Any, Any, Long] => Schedule[Any, Any, Long]): Schedule[Any, Any, Long] =
+          (1 to depth).foldLeft[Schedule[Any, Any, Long]](Schedule.recurs(3))((schedule, _) => f(schedule))
+        val chains = List(
+          chain(_.map(identity)),
+          chain(_.whileOutput(_ => true)),
+          chain(_.untilInput(_ => false)),
+          chain(_.addDelay(_ => Duration.Zero)),
+          chain(_.delayed(identity)),
+          chain(_.modifyDelay((_, delay) => delay)),
+          chain(_.collectWhile(_ => true).map(_.last)),
+          chain(_.collectUntil(_ => false).map(_.last)),
+          chain(schedule => (schedule && Schedule.forever).map(_._1)),
+          chain(_.andThen(Schedule.recurs(0))),
+          chain(_.checkZIO((_, _) => ZIO.succeed(true))),
+          chain(_.delays.map(_.toMillis)),
+          chain(_.ensuring(ZIO.unit)),
+          chain(_.foldZIO(0L)((_, out) => ZIO.succeed(out))),
+          chain(_.modifyDelayZIO((_, delay) => ZIO.succeed(delay)))
+        )
+        for {
+          runs <-
+            ZIO.foreach(chains)(schedule => Ref.make(0).flatMap(ref => ref.update(_ + 1).repeat(schedule) *> ref.get))
+        } yield assertTrue(runs.forall(_ == 4))
+      }
+    )
   )
 
   def checkDelays[Env](schedule: Schedule[Env, Any, Duration]): URIO[Env, TestResult] =
