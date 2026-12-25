@@ -22,7 +22,7 @@ object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
 
   // ===== Demo 1: Differ.update — last-write-wins =====
   // Two fibers both update the ref; the last one to join wins.
-  // The result is either 10 or 5 — never 15.
+  // Here right joins last, so the result is 5 — never 15.
   val lastWriteWinsDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
       _      <- Console.printLine("--- Differ.update (last-write-wins) ---").orDie
@@ -32,7 +32,7 @@ object LastWriteWinsVsCompositionalMergingExample extends ZIOAppDefault {
       _      <- left.join
       _      <- right.join
       result <- ref.get
-      _      <- Console.printLine(s"Last-write-wins result: $result  (10 or 5, never 15)").orDie
+      _      <- Console.printLine(s"Last-write-wins result: $result  (right joined last; never 15)").orDie
     } yield ()
   }
 
