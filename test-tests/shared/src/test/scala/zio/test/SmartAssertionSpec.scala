@@ -81,6 +81,10 @@ object SmartAssertionSpec extends ZIOBaseSpec {
       val myString = "something"
       assertTrue(myString.contains("aoseunoth") && myString == "coool")
     } @@ failing,
+    test("short-circuits ||") {
+      val string: String = null
+      assertTrue(string == null || string.length == 1)
+    },
     suite("referencing literals")(
       test("List") {
         val list = List(10, 23, 8, 8)
