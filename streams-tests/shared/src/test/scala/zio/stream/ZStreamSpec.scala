@@ -4771,6 +4771,72 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
             }
           },
+          test("reads chunks of every shape with various buffer sizes") {
+            val array  = Array.tabulate[Byte](64)(i => (i * 7 + 3).toByte)
+            val array2 = Array.tabulate[Byte](10)(i => (100 + i).toByte)
+            val chunks = List(
+              Chunk.fromArray(array),
+              Chunk.fromArray(array).slice(5, 40),
+              Chunk.fromArray(array).drop(3).take(11),
+              Chunk.fromArray(array2) ++ Chunk.fromArray(array).slice(10, 20),
+              Chunk.fromArray(array2) :+ 42.toByte,
+              17.toByte +: Chunk.fromArray(array2),
+              Chunk.fromArray(array2).updated(2, 0.toByte),
+              Chunk.single((-1).toByte),
+              Chunk.empty,
+              Chunk.fromIterable(array.toVector.take(9)),
+              Chunk.ByteArray(array, 13, 9),
+              Chunk.ByteArray(array, 30, 6).updated(1, 0.toByte),
+              (Chunk.ByteArray(array, 20, 5): Chunk[Byte]) ++ Chunk.ByteArray(array2, 4, 3),
+              Chunk.fromArray(array).take(50),
+              Chunk.ByteArray(array, 13, 20).drop(2),
+              Chunk.ByteArray(array, 13, 20).slice(1, 15).slice(2, 9),
+              Chunk.ByteArray(array, 30, 6).updated(1, 0.toByte).drop(1)
+            )
+            val content = chunks.flatMap(c => (0 until c.length).map(c(_)))
+            ZIO
+              .foreach(List(1, 3, 7, 64, 1000)) { size =>
+                ZIO.scoped {
+                  ZStream.fromChunks(chunks: _*).toInputStream.map { is =>
+                    val buf    = new Array[Byte](size + 3)
+                    val result = List.newBuilder[Byte]
+                    var n      = 0
+                    while (n != -1) {
+                      // alternate between single byte and bulk reads at an offset in the buffer
+                      val b = is.read()
+                      if (b != -1) {
+                        result += b.toByte
+                        n = is.read(buf, 2, size)
+                        if (n > 0) result ++= buf.slice(2, 2 + n)
+                      } else n = -1
+                    }
+                    assert(result.result())(equalTo(content))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
+          test("throws IndexOutOfBoundsException for a range outside the buffer, before reading") {
+            val chunks = List(Chunk.fromArray(Array[Byte](1, 2, 3)), Chunk.fromIterable(Vector[Byte](1, 2, 3)))
+            ZIO
+              .foreach(chunks) { chunk =>
+                ZIO.scoped {
+                  ZStream.fromChunk(chunk).toInputStream.map { is =>
+                    val buf    = new Array[Byte](4)
+                    val ranges = List((0, -1), (-1, 2), (3, 2), (0, 5))
+                    val thrown = ranges.map { case (off, len) =>
+                      try { is.read(buf, off, len); false }
+                      catch { case _: IndexOutOfBoundsException => true }
+                    }
+                    val empty = is.read(buf, 4, 0)
+                    val n     = is.read(buf, 0, 4)
+                    assert(thrown)(forall(isTrue)) && assert(empty)(equalTo(0)) && assert(n)(equalTo(3)) &&
+                    assert(buf.take(3).toList)(equalTo(List[Byte](1, 2, 3)))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
           test("`available` returns the size of chunk's leftover") {
             ZIO.scoped {
               ZStream
@@ -4987,6 +5053,72 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("toReader")(
+          test("reads chunks of every shape with various buffer sizes") {
+            val array  = Array.tabulate[Char](64)(i => ('a' + i).toChar)
+            val array2 = "0123456789".toArray
+            val chunks = List(
+              Chunk.fromArray(array),
+              Chunk.fromArray(array).slice(5, 40),
+              Chunk.fromArray(array).drop(3).take(11),
+              Chunk.fromArray(array2) ++ Chunk.fromArray(array).slice(10, 20),
+              Chunk.fromArray(array2) :+ '!',
+              '?' +: Chunk.fromArray(array2),
+              Chunk.fromArray(array2).updated(2, '#'),
+              Chunk.single('$'),
+              Chunk.empty,
+              Chunk.fromIterable(array.toVector.take(9)),
+              Chunk.CharArray(array, 13, 9),
+              Chunk.CharArray(array, 30, 6).updated(1, '#'),
+              (Chunk.CharArray(array, 20, 5): Chunk[Char]) ++ Chunk.CharArray(array2, 4, 3),
+              Chunk.fromArray(array).take(50),
+              Chunk.CharArray(array, 13, 20).drop(2),
+              Chunk.CharArray(array, 13, 20).slice(1, 15).slice(2, 9),
+              Chunk.CharArray(array, 30, 6).updated(1, '#').drop(1)
+            )
+            val content = chunks.flatMap(c => (0 until c.length).map(c(_)))
+            ZIO
+              .foreach(List(1, 3, 7, 64, 1000)) { size =>
+                ZIO.scoped {
+                  ZStream.fromChunks(chunks: _*).toReader.map { reader =>
+                    val buf    = new Array[Char](size + 3)
+                    val result = List.newBuilder[Char]
+                    var n      = 0
+                    while (n != -1) {
+                      // alternate between single char and bulk reads at an offset in the buffer
+                      val c = reader.read()
+                      if (c != -1) {
+                        result += c.toChar
+                        n = reader.read(buf, 2, size)
+                        if (n > 0) result ++= buf.slice(2, 2 + n)
+                      } else n = -1
+                    }
+                    assert(result.result())(equalTo(content))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
+          test("throws IndexOutOfBoundsException for a range outside the buffer, before reading") {
+            val chunks = List(Chunk.fromArray(Array('a', 'b', 'c')), Chunk.fromIterable(Vector('a', 'b', 'c')))
+            ZIO
+              .foreach(chunks) { chunk =>
+                ZIO.scoped {
+                  ZStream.fromChunk(chunk).toReader.map { reader =>
+                    val buf    = new Array[Char](4)
+                    val ranges = List((0, -1), (-1, 2), (3, 2), (0, 5))
+                    val thrown = ranges.map { case (off, len) =>
+                      try { reader.read(buf, off, len); false }
+                      catch { case _: IndexOutOfBoundsException => true }
+                    }
+                    val empty = reader.read(buf, 4, 0)
+                    val n     = reader.read(buf, 0, 4)
+                    assert(thrown)(forall(isTrue)) && assert(empty)(equalTo(0)) && assert(n)(equalTo(3)) &&
+                    assert(buf.take(3).toList)(equalTo(List('a', 'b', 'c')))
+                  }
+                }
+              }
+              .map(_.reduce(_ && _))
+          },
           test("read one-by-one") {
             check(tinyListOf(Gen.chunkOf(Gen.char))) { chunks =>
               val content = chunks.flatMap(_.toList)

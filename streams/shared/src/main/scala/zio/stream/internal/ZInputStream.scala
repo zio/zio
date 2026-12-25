@@ -27,7 +27,14 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
   private var currentChunkLen: Int = 0
   private var done: Boolean        = false
 
+  // The array backing `current` and the index in it of the first element of `current`, when
+  // `current` is a `Chunk.ByteArray` or a slice of one; `currentArray` is `null` otherwise.
+  private var currentArray: Array[Byte] = null
+  private var currentOffset: Int        = 0
+
   @inline private def availableInCurrentChunk: Int = currentChunkLen - currentPos
+
+  @inline private def currentIsArrayBacked: Boolean = currentArray ne null
 
   @inline
   private def readOne(): Byte = {
@@ -41,8 +48,24 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
       current = chunks.next()
       currentChunkLen = current.length
       currentPos = 0
+      setArrayWindow(current, 0)
     } else {
       done = true
+    }
+
+  // Element `i` of a `Chunk.ByteArray` is `array(offset + i)`, and element `i` of a slice is element `from + i` of
+  // the chunk it slices: `readFromCurrentChunk` copies such a chunk with one `arraycopy`. Other chunks are read
+  // element by element through `apply`.
+  @tailrec
+  private def setArrayWindow(chunk: Chunk[Byte], from: Int): Unit =
+    chunk match {
+      case array: Chunk.ByteArray =>
+        currentArray = array.array
+        currentOffset = array.offset + from
+      case Chunk.Slice(sliced, offset, _) =>
+        setArrayWindow(sliced, from + offset)
+      case _ =>
+        currentArray = null
     }
 
   override def read(): Int = {
@@ -62,8 +85,11 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
     go()
   }
 
-  override def read(bytes: Array[Byte], off: Int, len: Int): Int =
-    if (done) {
+  override def read(bytes: Array[Byte], off: Int, len: Int): Int = {
+    val isOutsideBuffer = off < 0 || len < 0 || len > bytes.length - off
+    if (isOutsideBuffer) {
+      throw new IndexOutOfBoundsException(s"off $off, len $len, buffer length ${bytes.length}")
+    } else if (done) {
       -1
     } else {
       // cater to InputStream specification
@@ -74,6 +100,7 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
         0
       }
     }
+  }
 
   @tailrec
   private def doRead(bytes: Array[Byte], off: Int, len: Int, written: Int): Int =
@@ -91,13 +118,17 @@ private[zio] class ZInputStream(private var chunks: Iterator[Chunk[Byte]]) exten
       }
     }
 
-  private def readFromCurrentChunk(bytes: Array[Byte], off: Int, len: Int): Unit = {
-    var i: Int = 0
-    while (i < len) {
-      bytes.update(off + i, readOne())
-      i += 1
+  private def readFromCurrentChunk(bytes: Array[Byte], off: Int, len: Int): Unit =
+    if (currentIsArrayBacked) {
+      java.lang.System.arraycopy(currentArray, currentOffset + currentPos, bytes, off, len)
+      currentPos += len
+    } else {
+      var i: Int = 0
+      while (i < len) {
+        bytes.update(off + i, readOne())
+        i += 1
+      }
     }
-  }
 
   override def available(): Int = availableInCurrentChunk
 
