@@ -3597,6 +3597,18 @@ object ZStreamSpec extends ZIOBaseSpec {
               .chunks
               .runCollect
               .map(chunks => assertTrue(chunks == Chunk(Chunk(1, 2), Chunk.empty, Chunk(3))))
+          },
+          test("a finalizer outside it sees the outer environment") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream
+                     .service[Int]
+                     .updateService[Int](_ + 100)
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
           }
         ),
         suite("repeat")(
