@@ -16,6 +16,8 @@
 
 package zio
 
+import zio.internal.NoValue
+
 import java.nio._
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicInteger
@@ -350,16 +352,19 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Removes adjacent duplicates, compared with `==`, keeping the first element
-   * of each run: `Chunk(1, 1, 2, 2, 1).dedupe` is `Chunk(1, 2, 1)`. `null`
-   * elements at the start of the chunk are removed as well.
+   * of each run: `Chunk(1, 1, 2, 2, 1).dedupe` is `Chunk(1, 2, 1)`. A run of
+   * `null` elements keeps its first `null`, like any other run.
    */
   def dedupe: Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
 
-    var lastA = null.asInstanceOf[A]
+    // `lastA` is `NoValue` before the first element, because an element can
+    // be `null`.
+    var lastA: A = NoValue.asInstanceOf[A]
 
     foreach { a =>
-      if (a != lastA) builder += a
+      val isFirstElement = lastA.asInstanceOf[AnyRef] eq NoValue
+      if (isFirstElement || a != lastA) builder += a
 
       lastA = a
     }
@@ -1818,17 +1823,18 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     def length: Int = chunk.length
 
     def apply(i: Int): A = {
-      var j = used - 1
-      var a = null.asInstanceOf[A]
+      var j         = used - 1
+      var a: AnyRef = NoValue
       while (j >= 0) {
         if (bufferIndices(j) == i) {
-          a = bufferValues(j).asInstanceOf[A]
+          a = bufferValues(j)
           j = -1
         } else {
           j -= 1
         }
       }
-      if (a != null) a else chunk(i)
+      val isUpdated = a ne NoValue
+      if (isUpdated) a.asInstanceOf[A] else chunk(i)
     }
 
     override protected def update[A1 >: A](i: Int, a: A1): Chunk[A1] =

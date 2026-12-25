@@ -768,6 +768,18 @@ object ChunkSpec extends ZIOBaseSpec {
           as.updated(i % 256, as(i % 256) + a)
         }
         assertTrue(chunk.sum == 257)
+      },
+      test("apply returns a null value set by updated") {
+        val chunk = Chunk("a", "b", "c").updated(1, "x").updated(1, null)
+        assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
+      }
+    ),
+    suite("dedupe")(
+      test("keeps the first element of each run") {
+        assertTrue(Chunk(1, 1, 2, 2, 1).dedupe == Chunk(1, 2, 1))
+      },
+      test("keeps the first of the null elements at the start") {
+        assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {
