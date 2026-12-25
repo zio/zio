@@ -872,13 +872,13 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
   import SingleProducerAsyncInput.State
 
   def emit(el: Elem)(implicit trace: Trace): UIO[Any] =
-    Promise.make[Nothing, Unit].flatMap { p =>
+    ZIO.fiberIdWith { fiberId =>
       ref.modify {
         case s @ State.Emit(notifyConsumers) =>
           val (notifyConsumer, notifyConsumers) = s.notifyConsumers.dequeue
           (
             notifyConsumer.succeed(Right(el)),
-            if (notifyConsumers.isEmpty) State.Empty(p)
+            if (notifyConsumers.isEmpty) State.Empty(Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe))
             else State.Emit(notifyConsumers)
           )
         case s @ State.Error(_)              => (ZIO.interrupt, s)
@@ -908,14 +908,16 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
     onElement: Elem => A,
     onDone: Done => A
   )(implicit trace: Trace): UIO[A] =
-    Promise.make[Err, Either[Done, Elem]].flatMap { p =>
+    ZIO.fiberIdWith { fiberId =>
       ref.modify {
         case State.Emit(notifyConsumers) =>
+          val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
           (p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
         case s @ State.Error(a) => (ZIO.succeed(onError(a)), s)
         case s @ State.Done(a)  => (ZIO.succeed(onDone(a)), s)
         case s @ State.Empty(notifyProducer) =>
-          (notifyProducer.succeed(()) *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
+          val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
+          (notifyProducer.succeedUnit *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
       }.flatten
     }
 
