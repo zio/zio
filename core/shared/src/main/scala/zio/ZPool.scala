@@ -239,19 +239,23 @@ object ZPool {
                             else finalizeInvalid(attempted) *> acquire
                           }
                         case Exit.Failure(cause) =>
-                          state.modify { case State(size, free) =>
-                            if (size <= range.start)
-                              attempted.finalizer *> allocate -> State(size, free + 1)
+                          ZIO.descriptorWith { descriptor =>
+                            // Drop another fiber's interruption and refill on demand. Retrying our
+                            // own would loop forever when the creator interrupts itself.
+                            if (
+                              cause.isInterruptedOnly && attempted.allocatedBy != descriptor.id && descriptor.interrupters.isEmpty
+                            )
+                              attempted.finalizer *>
+                                state.update(state => state.copy(size = state.size - 1)) *>
+                                getAndShutdown.whenZIO(isShuttingDown.get) *>
+                                acquire
                             else
-                              attempted.finalizer -> State(size - 1, free)
-                          }.flatten.flatMap { _ =>
-                            if (cause.isInterruptedOnly)
-                              ZIO.descriptorWith { descriptor =>
-                                if (attempted.allocatedBy != descriptor.id && descriptor.interrupters.isEmpty) acquire
-                                else Exit.succeed(attempted)
-                              }
-                            else
-                              Exit.succeed(attempted)
+                              state.modify { case State(size, free) =>
+                                if (size <= range.start)
+                                  attempted.finalizer *> allocate -> State(size, free + 1)
+                                else
+                                  attempted.finalizer -> State(size - 1, free)
+                              }.flatten *> Exit.succeed(attempted)
                           }
                       }
                     },

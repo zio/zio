@@ -108,6 +108,33 @@ object ZPoolSpec extends ZIOBaseSpec {
             error <- Live.live(ZIO.scoped(pool.get.retryN(5)).timeoutFail(new Exception("timeout"))(1.second).flip)
           } yield assertTrue(error.getMessage == "err")
         } @@ exceptJS(nonFlaky) +
+        test("one get does not replace every interrupted preallocation") {
+          for {
+            count <- Ref.make(0)
+            create = count.updateAndGet(_ + 1).flatMap(n => if (n <= 3) ZIO.interrupt else ZIO.succeed(n))
+            pool  <- ZPool.make(create, 3)
+            _     <- count.get.repeatUntil(_ == 3)
+            item  <- ZIO.scoped(pool.get)
+            total <- count.get
+          } yield assertTrue(item == 4 && total == 4)
+        } @@ exceptJS(nonFlaky) +
+        test("a waiting get does not inherit an interruption in a pool with minimum zero") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            count   <- Ref.make(0)
+            create = count.updateAndGet(_ + 1).flatMap {
+                       case 1 => started.succeed(()) *> ZIO.never
+                       case n => ZIO.succeed(n)
+                     }
+            pool   <- ZPool.make(create, 0 to 1, Duration.Infinity)
+            first  <- ZIO.scoped(pool.get).fork
+            _      <- started.await
+            waiter <- ZIO.scoped(pool.get).fork
+            _      <- waiter.status.repeatUntil(_.isSuspended)
+            _      <- first.interrupt
+            item   <- waiter.join
+          } yield assertTrue(item == 2)
+        } @@ exceptJS(nonFlaky) +
         test("self-interrupted acquisition does not retry indefinitely") {
           for {
             pool   <- ZPool.make(ZIO.interrupt.as(1), 0 to 1, Duration.Infinity)
