@@ -8,7 +8,8 @@ import zio.test._
 
 import java.io._
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, NoSuchFileException, Paths}
+import java.nio.file.{Files, NoSuchFileException, Paths, StandardOpenOption}
+import java.util.concurrent.atomic.AtomicBoolean
 
 object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
 
@@ -36,7 +37,36 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           assertZIO(ZStream.fromPath(Paths.get("nonexistent"), 24).runDrain.exit)(
             fails(isSubtype[NoSuchFileException](anything))
           )
-        }
+        },
+        test("fromPath reads full chunks after a short read") {
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromPath"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            // The first read reaches the end of the 10 bytes written so far; 30 more bytes are appended before the
+            // second read, which then fills the whole chunk.
+            ZIO.scoped {
+              for {
+                _      <- ZIO.attempt(Files.write(path, Array.fill[Byte](10)(1)))
+                pull   <- ZStream.fromPath(path, 24).toPull
+                first  <- pull
+                _      <- ZIO.attempt(Files.write(path, Array.fill[Byte](30)(2), StandardOpenOption.APPEND))
+                second <- pull
+              } yield assertTrue(first.size == 10, second.size == 24)
+            }
+          }
+        },
+        test("fromPath fails the stream when a read fails") {
+          // Opening a directory succeeds, and reading it throws an IOException.
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempDirectory("fromPath"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            assertZIO(ZStream.fromPath(path, 24).runDrain.exit)(fails(isSubtype[IOException](anything)))
+          }
+        } @@ jvmOnly
       ),
       suite("from")(
         suite("java.util.stream.Stream")(
@@ -112,6 +142,26 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .runDrain
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("fromReaderZIO closes the reader when the stream ends") {
+          for {
+            closed <- ZIO.succeed(new AtomicBoolean(false))
+            reader = new StringReader("abc") {
+                       override def close(): Unit = closed.set(true)
+                     }
+            chars    <- ZStream.fromReaderZIO(ZIO.succeed(reader)).runCollect
+            isClosed <- ZIO.succeed(closed.get)
+          } yield assertTrue(chars.mkString == "abc", isClosed)
+        },
+        test("fromReaderZIO closes the reader when the stream stops early") {
+          for {
+            closed <- ZIO.succeed(new AtomicBoolean(false))
+            reader = new StringReader("abc") {
+                       override def close(): Unit = closed.set(true)
+                     }
+            chars    <- ZStream.fromReaderZIO(ZIO.succeed(reader), 1).take(1).runCollect
+            isClosed <- ZIO.succeed(closed.get)
+          } yield assertTrue(chars.mkString == "a", isClosed)
         }
       ),
       suite("async")(
