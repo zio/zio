@@ -35,4 +35,16 @@ class StreamScanBenchmark {
   @Benchmark
   def scanReduce(): Long =
     unsafeRun(ZStream.range(0, elements, chunkSize).scanReduce(_ + _).runCount)
+
+  @Benchmark
+  def zipWithNext(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).zipWithNext.runCount)
+
+  @Benchmark
+  def zipWithPreviousAndNext(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).zipWithPreviousAndNext.runCount)
+
+  @Benchmark
+  def runLast(): Option[Int] =
+    unsafeRun(ZStream.range(0, elements, chunkSize).runLast)
 }
