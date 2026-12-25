@@ -27,7 +27,7 @@ object ComposingDiffersExample extends ZIOAppDefault {
   }
 
   // ===== orElseEither (<+>) — Either type merging =====
-  // When two fibers both update the same side, their patches are combined.
+  // When two fibers both update the same side, both patches are applied in join order.
   // When one switches sides, SetLeft / SetRight describes the transition.
   val orElseEitherDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {

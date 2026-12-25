@@ -55,7 +55,7 @@ So we can say that:
 
 Channels compose in a variety of ways:
 
-- **Piping**— One channel can be piped to another channel, assuming the input type of the second is the same as the output type of the first. Piping sends what the first channel writes to its output port into the input port of the second channel. We use the `ZChannel#pipeTo` or `>>>` operator for it.
+- **Piping**— One channel can be piped to another channel, assuming the input type of the second is the same as the output type of the first. Piping sends what the first channel writes to its output port into the input port of the second channel. We use the `ZChannel#pipeTo` or `>>>` operator for it. `ZChannel#pipeToOrFail` pipes into a channel that never receives typed input errors, such as the channel of a `ZSink`, and the first channel's failure becomes the failure of the result. [Composing Channels](composing-channels.md#piping-channels-with-zchannelpipeto) covers both operators.
 
 - **Sequencing**— The terminal value of one channel can be used to create another channel, and both the first channel and the function that makes the second channel can be composed into a channel. We use the `ZChannel#flatMap` to sequence the channels.
 

@@ -27,7 +27,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@tailwindcss/postcss": "4.3.5",
     "@zio.dev/interop-cats": "2026.11.10-cbe9deb96597",
-    "@zio.dev/izumi-reflect": "2026.12.7-a4283cc69284",
+    "@zio.dev/izumi-reflect": "2026.12.8-9c8c76c7d83e",
     "@zio.dev/zio-amqp": "1.0.3",
     "@zio.dev/zio-aws": "2026.12.4-75670e3dba24",
     "@zio.dev/zio-bson": "1.0.12",
@@ -260,6 +260,6 @@
     "@types/react-router-dom": "5.3.3",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

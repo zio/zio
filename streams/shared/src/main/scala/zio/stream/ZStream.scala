@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.{SingleThreadedRingBuffer, UniqueKey}
+import zio.internal.{NoValue, SingleThreadedRingBuffer, UniqueKey}
 import zio.metrics.MetricLabel
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm._
@@ -2727,21 +2727,19 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       p       <- Promise.make[E1, Z]
       handoff <- ZStream.Handoff.make[Signal]
     } yield {
-      val consumer: ZSink[R1, E1, A1, A1, Unit] = sink.collectLeftover
-        .foldCauseSink(
-          c => ZSink.fromZIO(p.failCause(c)) *> ZSink.failCause(c),
+      // Only the sink is shielded from upstream failures, so that `loop` can
+      // observe them and forward them to the remainder of the stream as is.
+      val consumer: ZChannel[R1, E, Chunk[A1], Any, E1, Chunk[Nothing], Unit] = sink.collectLeftover.channel
+        .failOnInputError[E1]
+        .foldCauseChannel(
+          c => ZChannel.fromZIO(p.failCause(c)) *> ZChannel.refailCause(c),
           { case (z1, leftovers) =>
-            lazy val loop: ZChannel[Any, E, Chunk[A1], Any, E1, Chunk[A1], Unit] = ZChannel.readWithCause(
+            lazy val loop: ZChannel[Any, E, Chunk[A1], Any, E, Nothing, Unit] = ZChannel.readWithCause(
               (in: Chunk[A1]) => ZChannel.fromZIO(handoff.offer(Signal.Emit(in))) *> loop,
               (e: Cause[E]) => ZChannel.fromZIO(handoff.offer(Signal.Halt(e))) *> ZChannel.refailCause(e),
               (_: Any) => ZChannel.fromZIO(handoff.offer(Signal.End))
             )
-
-            ZSink.fromChannel(
-              ZChannel.fromZIO(p.succeed(z1)) *>
-                ZChannel.fromZIO(handoff.offer(Signal.Emit(leftovers))) *>
-                loop
-            )
+            ZChannel.fromZIO(p.succeed(z1) *> handoff.offer(Signal.Emit(leftovers))) *> loop
           }
         )
 
@@ -2754,7 +2752,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       )
 
       for {
-        _ <- self.tapErrorCause(cause => p.failCause(cause)).run(consumer).forkScoped
+        _ <- (self.channel >>> consumer).runDrain.forkScoped
         z <- p.await
       } yield (z, new ZStream(producer))
     }).flatten
@@ -3419,7 +3417,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def scan[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZStream[R, E, S] =
-    scanZIO(s)((s, a) => ZIO.succeed(f(s, a)))
+    self >>> ZPipeline.scan(s)(f)
 
   /**
    * Statefully maps over the elements of this stream to produce all
@@ -3429,7 +3427,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    scanReduceZIO[R, E, A1]((curr, next) => ZIO.succeed(f(curr, next)))
+    mapAccum[A1, A1](NoValue.asInstanceOf[A1]) { (s, a) =>
+      val isFirstElement = s.asInstanceOf[AnyRef] eq NoValue
+      val a1             = if (isFirstElement) a else f(s, a)
+      (a1, a1)
+    }
 
   /**
    * Statefully and effectfully maps over the elements of this stream to produce

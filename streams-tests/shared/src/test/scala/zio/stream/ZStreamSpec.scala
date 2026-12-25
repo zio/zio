@@ -3432,6 +3432,55 @@ object ZStreamSpec extends ZIOBaseSpec {
               exit <- stream.peel(sink).exit
             } yield assert(exit)(fails(equalTo("fail")))
           },
+          test("propagates errors to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1, 2, 3) ++ ZStream.fail("fail")).peel(ZSink.take[Int](1)).flatMap { case (_, rest) =>
+                rest.runCollect.exit.map(exit => assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("propagates defects to the remainder of the stream") {
+            val boom = new RuntimeException("boom")
+            ZIO.scoped {
+              ZStream.die(boom).peel(ZSink.succeed(())).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(dies(equalTo(boom))))
+              }
+            }
+          },
+          test("propagates interruption to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fromZIO(ZIO.interrupt)).peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(isInterrupted))
+              }
+            }
+          },
+          test("propagates composite causes to the remainder of the stream unchanged") {
+            val boom   = new RuntimeException("boom")
+            val stream = ZStream(1) ++ ZStream.fromChannel(ZChannel.refailCause(Cause.fail("a") ++ Cause.die(boom)))
+            ZIO.scoped {
+              stream.peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(fails(equalTo("a")) && dies(equalTo(boom))))
+              }
+            }
+          },
+          test("a sink that handles the failure of the stream decides the result") {
+            val sink = ZSink.collectAll[Int].foldCauseSink(_ => ZSink.succeed(Chunk(-1)), ZSink.succeed(_))
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fail("fail")).peel(sink).flatMap { case (chunk, rest) =>
+                rest.runCollect.exit
+                  .map(exit => assert(chunk)(equalTo(Chunk(-1))) && assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("orDie on the remainder of the stream dies with the error") {
+            val boom = new RuntimeException("boom")
+            ZStream
+              .unwrapScoped((ZStream(1) ++ ZStream.fail(boom)).peel(ZSink.succeed(())).map(_._2))
+              .orDie
+              .runDrain
+              .exit
+              .map(exit => assert(exit)(dies(equalTo(boom))))
+          },
           test("preserves the scope") {
             for {
               ref     <- Ref.make[Chunk[String]](Chunk.empty)
@@ -3685,7 +3734,32 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamResult <- s.scanReduce(_ + _).runCollect
               chunkResult  <- s.runCollect.map(_.scan(0)(_ + _).tail)
             } yield assert(streamResult)(equalTo(chunkResult))
-          })
+          }),
+          test("passes a null first element to the function") {
+            assertZIO(
+              ZStream[String](null, "a", "b").scanReduce((acc, s) => s"$acc+$s").runCollect
+            )(equalTo(Chunk[String](null, "null+a", "null+a+b")))
+          }
+        ),
+        suite("scanZIO")(
+          test("evaluates the initial state once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream     = ZStream(10, 20).scanZIO(evaluated.incrementAndGet())((s, i) => ZIO.succeed(s + i))
+              first     <- stream.runCollect
+              second    <- stream.runCollect
+              count     <- ZIO.succeed(evaluated.get)
+            } yield assert((first, second, count))(equalTo((Chunk(1, 11, 31), Chunk(2, 12, 32), 2)))
+          },
+          test("runs the function once per element") {
+            for {
+              calls  <- Ref.make(0)
+              stream  = ZStream(1, 2, 3).scanZIO(0)((s, i) => calls.update(_ + 1).as(s + i))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+              count  <- calls.get
+            } yield assert((first, second, count))(equalTo((Chunk(0, 1, 3, 6), Chunk(0, 1, 3, 6), 6)))
+          }
         ),
         suite("schedule")(
           test("schedule") {
