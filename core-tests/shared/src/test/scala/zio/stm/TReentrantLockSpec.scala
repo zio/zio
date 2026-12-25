@@ -7,7 +7,7 @@ import zio.test._
 import zio.test.Assertion._
 import zio.test.TestAspect._
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 object TReentrantLockSpec extends ZIOBaseSpec {
   def pollSchedule[E, A]: Schedule[Any, Option[Exit[E, A]], Option[Exit[E, A]]] =
@@ -255,6 +255,31 @@ object TReentrantLockSpec extends ZIOBaseSpec {
           } @@ nonFlaky(200) @@ timeout(60.seconds)
         }: _*
       ),
+      suite("a writer interrupted right after it gets the lock it waited for releases it")(
+        List[(String, TReentrantLock => UIO[Any])](
+          "withWriteLock" -> (lock => lock.withWriteLock(ZIO.unit)(commitTrace)),
+          "writeLock"     -> (lock => ZIO.scoped(lock.writeLock(commitTrace)))
+        ).map { case (name, write) =>
+          test(name) {
+            for {
+              lock <- TReentrantLock.makeWithWriterPriority.commit
+              // The read lock the writer waits for, held by `FiberId.None` so that the supervisor can release it.
+              _ <- ZIO.succeed(unsafeCommit(lock.acquireRead))
+              // The writer's first commit registers it as a waiting writer. The supervisor then releases the read
+              // lock, so the second commit takes the write lock without suspending, and the writer is interrupted
+              // right after it.
+              result             <- interruptedAfterSecondCommit(commitTrace, lock.releaseRead, lock.writeLocks)(write(lock))
+              locked             <- lock.locked.commit
+              keepsOutNewReaders <- if (locked) ZIO.succeed(false) else writerKeepsOutNewReaders(lock)
+            } yield assertTrue(
+              result.locksHeldWhenSent.contains(1),
+              isInterruptedOnly(result.exit),
+              !locked,
+              keepsOutNewReaders
+            )
+          }
+        }: _*
+      ) @@ nonFlaky @@ timeout(60.seconds),
       test("a writer makes progress while readers keep overlapping") {
         for {
           lock    <- TReentrantLock.makeWithWriterPriority.commit
@@ -366,6 +391,63 @@ object TReentrantLockSpec extends ZIOBaseSpec {
       exit              <- fiber.await
       locksHeldWhenSent <- supervisor.value
     } yield Interruption(exit, locksHeldWhenSent)
+  }
+
+  /**
+   * Runs `effect` on a new fiber. Right after the first transaction committed
+   * with `commitTrace`, commits `between`; right after the second one, sends
+   * the fiber an interrupt signal, and reads `locksHeld`.
+   */
+  def interruptedAfterSecondCommit[A](commitTrace: Trace, between: USTM[Any], locksHeld: USTM[Int])(
+    effect: UIO[A]
+  ): UIO[Interruption[A]] = {
+    val supervisor = new InterruptAfterSecondCommit(commitTrace, between, locksHeld)
+    for {
+      fiber             <- effect.withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision)).fork.supervised(supervisor)
+      exit              <- fiber.await
+      locksHeldWhenSent <- supervisor.value
+    } yield Interruption(exit, locksHeldWhenSent)
+  }
+
+  /**
+   * Like `InterruptAfterCommit`, but commits `between` in the step that follows
+   * the first `ZIO.Stateful` traced `commitTrace`, and sends the interrupt
+   * signal in the step that follows the second one.
+   */
+  final class InterruptAfterSecondCommit(commitTrace: Trace, between: USTM[Any], locksHeld: USTM[Int])
+      extends Supervisor[Option[Int]] {
+    private val commitsSeen       = new AtomicInteger(0)
+    private val afterCommit       = new AtomicBoolean(false)
+    private val locksHeldWhenSent = new AtomicReference[Option[Int]](None)
+
+    def value(implicit trace: Trace): UIO[Option[Int]] = ZIO.succeed(locksHeldWhenSent.get)
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit =
+      if (afterCommit.compareAndSet(true, false)) {
+        if (commitsSeen.get == 1) { val _ = unsafeCommit(between) }
+        else {
+          locksHeldWhenSent.set(Some(unsafeCommit(locksHeld)))
+          fiber.asInstanceOf[FiberRuntime[E, A]].tellInterrupt(Cause.interrupt(FiberId.None))
+        }
+      } else {
+        val isCommit = effect match {
+          case stateful: ZIO.Stateful[_, _, _] => stateful.trace == commitTrace
+          case _                               => false
+        }
+        if (isCommit && commitsSeen.get < 2) {
+          commitsSeen.incrementAndGet()
+          afterCommit.set(true)
+        }
+      }
   }
 
   /**
