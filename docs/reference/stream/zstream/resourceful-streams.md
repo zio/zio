@@ -94,3 +94,31 @@ ZStream
 // Finalizing the stream
 // Doing some other works after stream's finalization
 ```
+
+## Returning a Stream from a Scoped Effect
+
+A finalizer attached to a stream, with `ZStream#ensuring` or `ZStream.finalizer`, runs only if the stream runs. This matters when we write an effect of type `ZIO[Scope, E, ZStream[R, E, A]]`, because the caller might never run the stream it gets back. Cleanup that must always happen belongs to the scope, so we register it with `ZIO.addFinalizer` or `ZIO.acquireRelease`.
+
+In the following example, `numbers` registers one finalizer on the scope and one on the stream, so we can compare them:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+val numbers: ZIO[Scope, Nothing, ZStream[Any, Nothing, Int]] =
+  ZIO
+    .addFinalizer(ZIO.debug("Scope closed"))
+    .as(ZStream(1, 2, 3).ensuring(ZIO.debug("Stream ended")))
+
+val streamRuns: UIO[Unit] =
+  ZIO.scoped(numbers.flatMap(_.runDrain))
+
+val streamNeverRuns: UIO[Unit] =
+  ZIO.scoped(numbers.unit)
+```
+
+Running `streamRuns` prints "Stream ended" and then "Scope closed". Running `streamNeverRuns` prints only "Scope closed".
+
+If a resource should be released as soon as the stream ends, even when the scope stays open for longer, we can register the cleanup in both places. The cleanup can then run twice, so it must be safe to repeat, as `Queue#shutdown` and `Hub#shutdown` are.
+
+To learn more about scopes and the order in which their finalizers run, see [Scope](../../resource/scope.md).
