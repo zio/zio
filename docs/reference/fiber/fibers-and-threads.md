@@ -22,7 +22,67 @@ A running fiber keeps its thread until it suspends, for example in `ZIO.sleep`, 
 
 ## Yielding With `ZIO.yieldNow`
 
-While the `CooperativeYielding` runtime flag is on, which it is by default, the runtime makes a running fiber yield after it has run a fixed number of steps. `ZIO.yieldNow` yields at once: the runtime submits the fiber to its executor again, so fibers that are waiting for a thread run before it continues; if none are waiting, it continues at once. A loop whose steps each do a lot of work holds its thread for a long time before it reaches that number of steps, so it can yield after each step:
+To yield is to give up the thread for a moment so that other fibers can use it. `ZIO.yieldNow` is an effect that does this at a point we choose, and it is the right tool when a fiber does a lot of CPU work in steps while other fibers need quick answers.
+
+### The Shared Desk
+
+Picture an office with a few desks and many workers. The desks are threads and the workers are fibers: a worker needs a desk to get anything done, and only one worker can sit at a desk at a time.
+
+A worker who has to wait for something, such as a phone call, leaves the desk, and the next worker sits down. This is a fiber that suspends, for example in `ZIO.sleep`. A worker with a tall stack of paperwork never has to wait, and so has no reason to get up. If every desk is taken by such a worker, a colleague who needs a desk for only a second is stuck in the queue.
+
+The office has a manager for this: the runtime. When a worker finishes a fixed number of tasks, the manager asks them to go to the back of the queue. This is cooperative yielding, which the [`CooperativeYielding` runtime flag](../core/runtime.md#runtime-flags) controls and which is on by default. The manager only steps in between two tasks, though, and counts tasks, not minutes: a worker whose tasks are all long keeps the desk for a long time.
+
+`ZIO.yieldNow` is a worker who gets up without being asked. The fiber goes to the back of the queue, and the fibers that are already waiting for a thread run first. If none are waiting, it continues at once.
+
+### Keeping a Service Responsive
+
+Suppose that a service answers health checks and also prices thousands of invoices for a monthly report. Pricing one invoice takes a few milliseconds of CPU time, but the runtime counts it as only a few steps. It makes a fiber yield after more than 10,000 steps, so a report can hold its thread for several seconds. With as many reports as threads, the health checks get no thread during that time, and a load balancer may decide that the service is down.
+
+The fix is to yield after each invoice. The following program runs two reports per processor next to a health check, and prints the longest time that a health check takes:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  // Stands for pricing one invoice: a few milliseconds of pure CPU work
+  def price(invoice: Int): Long =
+    (1 to 100000).foldLeft(invoice.toLong)((acc, n) => acc * 31 + n)
+
+  def report(invoices: Range): UIO[Long] =
+    ZIO.foldLeft(invoices)(0L) { (total, invoice) =>
+      ZIO.succeed(total + price(invoice)) <* ZIO.yieldNow
+    }
+
+  // Stands for answering a health check: a short wait, then a reply
+  def healthCheck(slowest: Ref[Duration]): UIO[Unit] =
+    ZIO.sleep(10.millis).timed.flatMap { case (elapsed, _) => slowest.update(_ max elapsed) }
+
+  val run =
+    for {
+      slowest <- Ref.make(Duration.Zero)
+      cores    = java.lang.Runtime.getRuntime.availableProcessors
+      checks  <- healthCheck(slowest).forever.fork
+      _       <- ZIO.foreachParDiscard(1 to cores * 2)(_ => report(1 to 2000))
+      _       <- checks.interrupt
+      _       <- slowest.get.debug("Slowest health check")
+    } yield ()
+}
+```
+
+A health check needs at least 10 milliseconds. On a 16-core machine with Java 21, the slowest one takes about 30 milliseconds. Without `ZIO.yieldNow`, the slowest one takes between 3 and 7 seconds. Yielding does not make the reports faster; it lets the health checks run in between.
+
+### How Often to Yield
+
+Each yield sends the fiber to the back of the queue, so on a busy executor it may wait for many other fibers before it continues. A yield pays off after a step that holds the thread for a while, and wastes time after a step that takes almost none. The size of the steps tells us what to do:
+
+| The work consists of                                                        | What to do                                                                            |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Many cheap ZIO operations                                                   | Nothing: the runtime makes the fiber yield                                            |
+| Steps that each take a millisecond or more of CPU time                      | Use `ZIO.yieldNow` after each step                                                    |
+| Many tiny computations                                                      | Group them into larger steps, and use `ZIO.yieldNow` after each group                 |
+| One long computation that we cannot split, or a call that blocks its thread | Run it on the blocking executor with `ZIO.attemptBlocking`; see [CPU Work](#cpu-work) |
+
+For example, adding one byte to a checksum is far too little work for a yield of its own. Here one step adds up a whole chunk of bytes, and the fiber yields between chunks:
 
 ```scala mdoc:compile-only
 import zio._
@@ -33,7 +93,7 @@ def checksum(chunks: List[Array[Byte]]): UIO[Long] =
   }
 ```
 
-Each yield has a cost, so it pays off only around work that holds the thread for a long time. Work that does not use ZIO operators at all cannot yield in the middle; the [CPU Work](#cpu-work) section below covers where to run it.
+To find out whether fibers in a running application wait too long for a thread, see [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md).
 
 ## Types of Workloads
 
