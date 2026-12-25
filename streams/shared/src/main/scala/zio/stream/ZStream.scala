@@ -5136,7 +5136,26 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromIterable[O](as: => Iterable[O], chunkSize: => Int)(implicit trace: Trace): ZStream[Any, Nothing, O] =
     ZStream.suspend {
       as match {
-        case chunk: Chunk[O]       => ZStream.fromChunk(chunk)
+        case chunk: Chunk[O] => ZStream.fromChunk(chunk)
+        // The `length` of a range of more than `Int.MaxValue` elements throws,
+        // so ranges are read through their iterator.
+        case range @ (_: Range | _: scala.collection.immutable.NumericRange[_]) =>
+          ZStream.fromIteratorSucceed(range.iterator, chunkSize)
+        case seq: scala.collection.IndexedSeq[O] =>
+          val chunkSize0     = chunkSize
+          val fitsInOneChunk = seq.length <= chunkSize0
+          // A chunk size of 1 is left to `fromIteratorSucceed`, which emits
+          // single-element chunks.
+          if (fitsInOneChunk && chunkSize0 > 1) {
+            // Sized to the collection, the builder's array is exactly full,
+            // and `result()` wraps it without a copy.
+            val builder = ChunkBuilder.make[O](seq.length)
+            builder ++= seq
+            val chunk = builder.result()
+            ZStream.fromChunk(chunk)
+          } else {
+            ZStream.fromIteratorSucceed(seq.iterator, chunkSize0)
+          }
         case iterable: Iterable[O] => ZStream.fromIteratorSucceed(iterable.iterator, chunkSize)
       }
     }
@@ -5244,7 +5263,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
         ZChannel.unit
 
     def writeChunks(iterator: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
-      val builder = ChunkBuilder.make[A](maxChunkSize0)
+      // The builder grows with each chunk from its default capacity, so an
+      // iterator of a few elements allocates only what they need.
+      val builder = ChunkBuilder.make[A]()
 
       def loop(iterator: Iterator[A]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
         builder.clear()
