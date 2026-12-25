@@ -99,8 +99,13 @@ object MavenJunitSpec extends ZIOSpecDefault {
       Live.live(attempt.retry(Schedule.exponential(20.seconds) && Schedule.recurs(3)))
     }
 
+    /**
+     * Runs Maven with `-U`. Maven records a download that failed, for example
+     * on HTTP 429, and by default does not try it again for a day: without
+     * `-U`, the attempts of `cleanTest` after the first would fail at once.
+     */
     def run(command: String*): Task[Int] = ZIO.attemptBlocking(
-      cli.doMain(command.toArray, mvnRoot, System.out, System.err)
+      cli.doMain(("-U" +: command).toArray, mvnRoot, System.out, System.err)
     )
 
     def parseSurefireReport(testFQN: String): Task[immutable.Seq[TestCase]] =
