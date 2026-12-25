@@ -82,8 +82,8 @@ object SmartAssertionSpec extends ZIOBaseSpec {
       assertTrue(myString.contains("aoseunoth") && myString == "coool")
     } @@ failing,
     test("short-circuits ||") {
-      val option: Option[Int] = None
-      assertTrue(option.isEmpty || option.get == 1)
+      val string: String = null
+      assertTrue(string == null || string.length == 1)
     },
     suite("referencing literals")(
       test("List") {
