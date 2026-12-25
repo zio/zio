@@ -548,57 +548,87 @@ object TestRandom extends Serializable {
     )(implicit bf: BuildFrom[Collection[A], A, Collection[A]], trace: Trace): UIO[Collection[A]] =
       ZIO.succeed(unsafe.shuffle(list)(bf, Unsafe.unsafe))
 
+    /**
+     * Advances the seed by one step of the linear congruential generator of
+     * `java.util.Random`; the next random bits are read from the new seed.
+     */
+    private[this] val advanceSeed: Data => Data = { data =>
+      val multiplier  = 0x5deece66dL
+      val multiplier1 = (multiplier >>> 24).toInt
+      val multiplier2 = multiplier.toInt & ((1 << 24) - 1)
+      val product1    = data.seed2.toDouble * multiplier1.toDouble + data.seed1.toDouble * multiplier2.toDouble
+      val product2    = data.seed2.toDouble * multiplier2.toDouble + 0xb
+      val newSeed1    = (mostSignificantBits(product2) + leastSignificantBits(product1)) & ((1 << 24) - 1)
+      val newSeed2    = leastSignificantBits(product2)
+      Data(newSeed1, newSeed2, data.nextNextGaussians)
+    }
+
     override val unsafe: UnsafeAPI =
       new UnsafeAPI {
         override def nextBoolean()(implicit unsafe: Unsafe): Boolean =
-          getOrElse(bufferedBoolean)(randomBoolean)
+          if (bufferedValues.booleans.isEmpty) randomBoolean
+          else getOrElse(bufferedBoolean)(randomBoolean)
 
         override def nextBytes(length: RuntimeFlags)(implicit unsafe: Unsafe): Chunk[Byte] =
           getOrElseChunk(length)(bufferedBytes)(randomBytes)
 
         override def nextDouble()(implicit unsafe: Unsafe): Double =
-          getOrElse(bufferedDouble)(randomDouble)
+          if (bufferedValues.doubles.isEmpty) randomDouble
+          else getOrElse(bufferedDouble)(randomDouble)
 
         override def nextDoubleBetween(minInclusive: Double, maxExclusive: Double)(implicit unsafe: Unsafe): Double =
-          getOrElse(bufferedDouble)(randomDoubleBetween(minInclusive, maxExclusive))
+          if (bufferedValues.doubles.isEmpty) randomDoubleBetween(minInclusive, maxExclusive)
+          else getOrElse(bufferedDouble)(randomDoubleBetween(minInclusive, maxExclusive))
 
         override def nextFloat()(implicit unsafe: Unsafe): Float =
-          getOrElse(bufferedFloat)(randomFloat)
+          if (bufferedValues.floats.isEmpty) randomFloat
+          else getOrElse(bufferedFloat)(randomFloat)
 
         override def nextFloatBetween(minInclusive: Float, maxExclusive: Float)(implicit unsafe: Unsafe): Float =
-          getOrElse(bufferedFloat)(randomFloatBetween(minInclusive, maxExclusive))
+          if (bufferedValues.floats.isEmpty) randomFloatBetween(minInclusive, maxExclusive)
+          else getOrElse(bufferedFloat)(randomFloatBetween(minInclusive, maxExclusive))
 
         override def nextGaussian()(implicit unsafe: Unsafe): Double =
-          getOrElse(bufferedDouble)(randomGaussian)
+          if (bufferedValues.doubles.isEmpty) randomGaussian
+          else getOrElse(bufferedDouble)(randomGaussian)
 
         override def nextInt()(implicit unsafe: Unsafe): RuntimeFlags =
-          getOrElse(bufferedInt)(randomInt)
+          if (bufferedValues.integers.isEmpty) randomInt
+          else getOrElse(bufferedInt)(randomInt)
 
         override def nextIntBetween(minInclusive: RuntimeFlags, maxExclusive: RuntimeFlags)(implicit
           unsafe: Unsafe
         ): RuntimeFlags =
-          getOrElse(bufferedInt)(randomIntBetween(minInclusive, maxExclusive))
+          if (bufferedValues.integers.isEmpty) randomIntBetween(minInclusive, maxExclusive)
+          else getOrElse(bufferedInt)(randomIntBetween(minInclusive, maxExclusive))
 
         override def nextIntBounded(n: RuntimeFlags)(implicit unsafe: Unsafe): RuntimeFlags =
-          getOrElse(bufferedInt)(randomIntBounded(n))
+          if (bufferedValues.integers.isEmpty) randomIntBounded(n)
+          else getOrElse(bufferedInt)(randomIntBounded(n))
 
         override def nextLong()(implicit unsafe: Unsafe): Long =
-          getOrElse(bufferedLong)(randomLong)
+          if (bufferedValues.longs.isEmpty) randomLong
+          else getOrElse(bufferedLong)(randomLong)
 
         override def nextLongBetween(minInclusive: Long, maxExclusive: Long)(implicit unsafe: Unsafe): Long =
-          getOrElse(bufferedLong)(randomLongBetween(minInclusive, maxExclusive))
+          if (bufferedValues.longs.isEmpty) randomLongBetween(minInclusive, maxExclusive)
+          else getOrElse(bufferedLong)(randomLongBetween(minInclusive, maxExclusive))
 
         override def nextLongBounded(n: Long)(implicit unsafe: Unsafe): Long =
-          getOrElse(bufferedLong)(randomLongBounded(n))
+          if (bufferedValues.longs.isEmpty) randomLongBounded(n)
+          else getOrElse(bufferedLong)(randomLongBounded(n))
 
         override def nextPrintableChar()(implicit unsafe: Unsafe): Char =
-          getOrElse(bufferedChar)(randomPrintableChar)
+          if (bufferedValues.chars.isEmpty) randomPrintableChar
+          else getOrElse(bufferedChar)(randomPrintableChar)
 
         override def nextString(length: RuntimeFlags)(implicit unsafe: Unsafe): String =
-          getOrElse(bufferedString)(randomString(length))
+          if (bufferedValues.strings.isEmpty) randomString(length)
+          else getOrElse(bufferedString)(randomString(length))
 
         override def nextUUID()(implicit unsafe: Unsafe): UUID =
-          getOrElse(bufferedUUID)(Random.nextUUIDWith(() => nextLong()))
+          if (bufferedValues.uuids.isEmpty) Random.nextUUIDWith(() => nextLong())
+          else getOrElse(bufferedUUID)(Random.nextUUIDWith(() => nextLong()))
 
         override def setSeed(seed: Long)(implicit unsafe: Unsafe): Unit =
           randomState.unsafe.set {
@@ -613,6 +643,18 @@ object TestRandom extends Serializable {
         )(implicit bf: zio.BuildFrom[Collection[A], A, Collection[A]], unsafe: Unsafe): Collection[A] =
           Random.shuffleWith(randomIntBounded, collection)
 
+        /**
+         * The values fed to this `TestRandom` and not drawn yet. Each scalar
+         * `nextX` reads it first, and draws from the seed when its buffer is
+         * empty, the case of almost every test. Only when its buffer holds
+         * values does it call `getOrElse`, which copies the buffer, and whose
+         * by-name `random` allocates a function on every call. `getOrElse`
+         * checks the buffer again inside `modify`, since another fiber may have
+         * taken the last value in the meantime, and only then draws from the
+         * seed.
+         */
+        private def bufferedValues(implicit unsafe: Unsafe): Buffer = bufferState.unsafe.get
+
         private def getOrElse[A](buffer: Buffer => (Option[A], Buffer))(random: => A)(implicit unsafe: Unsafe): A =
           bufferState.unsafe.modify(buffer).getOrElse(random)
 
@@ -624,18 +666,11 @@ object TestRandom extends Serializable {
           else buffered ++ random(length - buffered.length)
         }
 
-        private def randomBits(bits: Int)(implicit unsafe: Unsafe): Int =
-          randomState.unsafe.modify { data =>
-            val multiplier  = 0x5deece66dL
-            val multiplier1 = (multiplier >>> 24).toInt
-            val multiplier2 = multiplier.toInt & ((1 << 24) - 1)
-            val product1    = data.seed2.toDouble * multiplier1.toDouble + data.seed1.toDouble * multiplier2.toDouble
-            val product2    = data.seed2.toDouble * multiplier2.toDouble + 0xb
-            val newSeed1    = (mostSignificantBits(product2) + leastSignificantBits(product1)) & ((1 << 24) - 1)
-            val newSeed2    = leastSignificantBits(product2)
-            val result      = (newSeed1 << 8) | (newSeed2 >> 16)
-            (result >>> (32 - bits), Data(newSeed1, newSeed2, data.nextNextGaussians))
-          }
+        private def randomBits(bits: Int)(implicit unsafe: Unsafe): Int = {
+          val data   = randomState.unsafe.updateAndGet(advanceSeed)
+          val result = (data.seed1 << 8) | (data.seed2 >> 16)
+          result >>> (32 - bits)
+        }
 
         private def randomBoolean(implicit unsafe: Unsafe): Boolean =
           randomBits(1) != 0
