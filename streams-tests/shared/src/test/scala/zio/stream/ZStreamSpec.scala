@@ -2117,6 +2117,52 @@ object ZStreamSpec extends ZIOBaseSpec {
               } yield assert(sum)(equalTo(expected))
             }
           ),
+          suite("runForeach and runForeachChunk")(
+            test("runForeach stops at the first failure") {
+              for {
+                seen <- Ref.make(Chunk.empty[Int])
+                exit <- ZStream
+                          .range(1, 5, 1)
+                          .runForeach(n => seen.update(_ :+ n) *> ZIO.fail("boom").when(n == 2))
+                          .exit
+                elements <- seen.get
+              } yield assertTrue(exit == Exit.fail("boom"), elements == Chunk(1, 2))
+            },
+            test("runForeachChunk stops at the first failure") {
+              for {
+                seen <- Ref.make(Chunk.empty[Chunk[Int]])
+                exit <- ZStream
+                          .range(1, 7, 2)
+                          .runForeachChunk(chunk => seen.update(_ :+ chunk) *> ZIO.fail("boom").when(chunk.head == 3))
+                          .exit
+                chunks <- seen.get
+              } yield assertTrue(exit == Exit.fail("boom"), chunks == Chunk(Chunk(1, 2), Chunk(3, 4)))
+            },
+            test("runForeach and runForeachChunk over a long stream of single-element chunks") {
+              val n = 100000
+              for {
+                sum     <- Ref.make(0L)
+                chunks  <- Ref.make(0)
+                _       <- ZStream.range(0, n, 1).runForeach(i => sum.update(_ + i))
+                _       <- ZStream.range(0, n, 1).runForeachChunk(_ => chunks.update(_ + 1))
+                total   <- sum.get
+                counted <- chunks.get
+              } yield assertTrue(total == (0L until n.toLong).sum, counted == n)
+            } @@ TestAspect.jvmOnly,
+            test("runForeach runs the finalizers when interrupted inside the callback") {
+              for {
+                started   <- Promise.make[Nothing, Unit]
+                finalized <- Promise.make[Nothing, Unit]
+                fiber <- ZStream(1, 2, 3)
+                           .ensuring(finalized.succeed(()))
+                           .runForeach(_ => started.succeed(()) *> ZIO.never)
+                           .fork
+                _    <- started.await
+                exit <- fiber.interrupt
+                _    <- finalized.await
+              } yield assertTrue(exit.isInterrupted)
+            }
+          ),
           test("foreachWhile short circuits") {
             for {
               flag <- Ref.make(true)

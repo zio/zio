@@ -668,10 +668,11 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem2, OutDone] = {
     lazy val reader: ZChannel[Env, OutErr, OutElem, OutDone, OutErr, OutElem2, OutDone] =
       ZChannel.readWithCause(
-        out => ZChannel.write(f(out)) *> reader,
+        out => ZChannel.writeThen(f(out), thenReader),
         (e: Cause[OutErr]) => ZChannel.refailCause(e),
         (z: OutDone) => ZChannel.succeedNow(z)
       )
+    lazy val thenReader = ZChannel.Fold.flatMapK((_: Unit) => reader)
 
     self >>> reader
   }
@@ -685,10 +686,13 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] = {
     lazy val reader: ZChannel[Env1, OutErr, OutElem, OutDone, OutErr1, OutElem2, OutDone] =
       ZChannel.readWithCause(
-        (out: OutElem) => ZChannel.fromZIO(f(out)).flatMap(ZChannel.write(_)) *> reader,
+        (out: OutElem) => ZChannel.Fold(ZChannel.FromZIO(() => f(out)), writeThenReader),
         (e: Cause[OutErr1]) => ZChannel.refailCause(e),
         (z: OutDone) => ZChannel.succeedNow(z)
       )
+    lazy val writeThenReader =
+      ZChannel.Fold.flatMapK((out2: OutElem2) => ZChannel.writeThen(out2, thenReader))
+    lazy val thenReader = ZChannel.Fold.flatMapK((_: Unit) => reader)
 
     self >>> reader
   }
@@ -1205,17 +1209,18 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
       lazy val reader: ZChannel[Env, OutErr1, InElem, InDone, Nothing, InElem, InDone] =
         ZChannel.readWithCause(
-          elem => ZChannel.write(elem) *> reader,
+          elem => ZChannel.writeThen(elem, thenReader),
           err => {
             channelFailure = new ChannelFailure(err)
             ZChannel.refailCause(Cause.die(channelFailure))
           },
           done => ZChannel.succeedNow(done)
         )
+      lazy val thenReader = ZChannel.Fold.flatMapK((_: Unit) => reader)
 
       lazy val writer: ZChannel[Env, OutErr1, OutElem, OutDone, OutErr1, OutElem, OutDone] =
         ZChannel.readWithCause(
-          elem => ZChannel.write(elem) *> writer,
+          elem => ZChannel.writeThen(elem, thenWriter),
           cause =>
             ZChannel.refailCause(
               if (channelFailure eq null)
@@ -1235,6 +1240,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
             ),
           done => ZChannel.succeedNow(done)
         )
+      lazy val thenWriter = ZChannel.Fold.flatMapK((_: Unit) => writer)
 
       reader >>> self >>> writer
     }
@@ -1805,6 +1811,16 @@ object ZChannel {
     ): Cause[E] => ZChannel[Any, Any, Any, Any, E, Nothing, Nothing] =
       FailCauseIdentity.asInstanceOf[Cause[E] => ZChannel[Any, Any, Any, Any, E, Nothing, Nothing]]
 
+    /**
+     * The continuation that `flatMap(f)` builds. A channel that writes and then
+     * reads again builds it once and uses it after every write, where
+     * `write(out) *> loop` builds a new one for each element.
+     */
+    private[stream] def flatMapK[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone, OutDone2](
+      f: OutDone => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone2]
+    )(implicit trace: Trace): K[Env, InErr, InElem, InDone, OutErr, OutErr, OutElem, OutDone, OutDone2] =
+      new K(f, failCauseIdentity[OutErr])
+
     private[this] val FoldKIdentity =
       new Fold.K[Any, Any, Any, Any, Any, Any, Any, Any, Any](
         v => v.asInstanceOf[ZChannel[Any, Any, Any, Any, Any, Any, Any]],
@@ -2029,6 +2045,17 @@ object ZChannel {
    */
   def write[Out](out: Out)(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
     Emit(out)
+
+  /**
+   * Writes `out`, then continues with `next`: the same channel as
+   * `write(out).flatMap(...)`, with a continuation that the caller builds once
+   * and passes to every call.
+   */
+  private def writeThen[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
+    out: OutElem,
+    next: Fold.K[Env, InErr, InElem, InDone, OutErr, OutErr, OutElem, Unit, OutDone]
+  ): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
+    Fold(Emit(out), next)
 
   /**
    * Creates a channel that writes the given elements one by one, in order, and
@@ -2973,10 +3000,12 @@ object ZChannel {
   private val failCauseFn: Cause[Any] => ZChannel[Any, Any, Any, Any, Any, Any, Any]             = cause => Fail(() => cause)
   private val identityAny: ZChannel[Any, Any, Any, Any, Any, Any, Any] =
     Read(
-      (in: Any) => ZChannel.Fold(Emit(in), new ZChannel.Fold.K((_: Any) => identityAny, failCauseFn)),
+      (in: Any) => ZChannel.Fold(Emit(in), thenIdentityAny),
       new Fold.K[Any, Any, Any, Any, Any, Any, Any, Any, Any](
         (done: Any) => SucceedNow(done),
         failCauseFn
       )
     )
+  private val thenIdentityAny: Fold.K[Any, Any, Any, Any, Any, Any, Any, Any, Any] =
+    new Fold.K((_: Any) => identityAny, failCauseFn)
 }
