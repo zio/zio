@@ -78,6 +78,159 @@ object SemaphoreSpec extends ZIOBaseSpec {
         result == Exit.fail("exception")
       )
     },
+    suite("fairness")(
+      test("a waiter that needs more permits than are free keeps later requests out") {
+        for {
+          sem       <- Semaphore.make(3L)
+          holder    <- hold(sem, 2L)
+          first     <- sem.withPermits(2L)(ZIO.unit).fork
+          _         <- suspended(first)
+          second    <- sem.withPermit(ZIO.unit).fork
+          _         <- suspended(second)
+          available <- sem.available
+          tried     <- sem.tryWithPermit(ZIO.unit)
+          awaiting  <- sem.awaiting
+          _         <- holder.release
+          _         <- first.join *> second.join
+          after     <- sem.available
+        } yield assertTrue(available == 0L, tried.isEmpty, awaiting == 2L, after == 3L)
+      },
+      test("a request for more permits than the semaphore has keeps later requests out") {
+        for {
+          sem    <- Semaphore.make(2L)
+          first  <- sem.withPermits(3L)(ZIO.unit).fork
+          _      <- suspended(first)
+          second <- sem.withPermit(ZIO.unit).fork
+          _      <- suspended(second)
+          _      <- first.interrupt
+          _      <- second.join
+          after  <- sem.available
+        } yield assertTrue(after == 2L)
+      }
+    ),
+    suite("interruption")(
+      test("interrupting a waiter gives back the permits it was waiting for") {
+        for {
+          sem      <- Semaphore.make(3L)
+          holder   <- hold(sem, 2L)
+          waiter   <- sem.withPermits(2L)(ZIO.unit).fork
+          _        <- suspended(waiter)
+          exit     <- waiter.interrupt
+          during   <- sem.available
+          awaiting <- sem.awaiting
+          _        <- holder.release
+          after    <- sem.available
+        } yield assertTrue(exit.isInterrupted, during == 1L, awaiting == 0L, after == 3L)
+      },
+      test("interrupting the first waiter lets the next one in") {
+        for {
+          sem    <- Semaphore.make(3L)
+          holder <- hold(sem, 2L)
+          first  <- sem.withPermits(2L)(ZIO.unit).fork
+          _      <- suspended(first)
+          second <- sem.withPermit(ZIO.unit).fork
+          _      <- suspended(second)
+          _      <- first.interrupt
+          _      <- second.join
+          _      <- holder.release
+          after  <- sem.available
+        } yield assertTrue(after == 3L)
+      },
+      test("a waiter interrupted as it gets its permits gives them back") {
+        for {
+          sem    <- Semaphore.make(1L)
+          holder <- hold(sem, 1L)
+          ran    <- Ref.make(false)
+          // Interrupts the waiter when it resumes, which is when it has been given the permit.
+          supervisor = new InterruptOnSecondResume
+          waiter    <- sem.withPermit(ran.set(true)).fork.supervised(supervisor)
+          _         <- suspended(waiter)
+          _         <- holder.release
+          exit      <- waiter.await
+          ranZIO    <- ran.get
+          after     <- sem.available
+          awaiting  <- sem.awaiting
+        } yield assertTrue(exit.isInterrupted, !ranZIO, after == 1L, awaiting == 0L)
+      },
+      test("no permit is lost when waiters are interrupted at random") {
+        for {
+          sem     <- Semaphore.make(3L)
+          fibers  <- ZIO.foreach(1 to 30)(i => sem.withPermits((i % 3 + 1).toLong)(ZIO.yieldNow).fork)
+          _       <- ZIO.foreachParDiscard(fibers.zipWithIndex.filter(_._2 % 2 == 0))(_._1.interrupt)
+          _       <- ZIO.foreachDiscard(fibers)(_.await)
+          after   <- sem.available
+          waiting <- sem.awaiting
+        } yield assertTrue(after == 3L, waiting == 0L)
+      }
+    ),
+    test("no more permits are held at the same time than the semaphore has") {
+      for {
+        sem     <- Semaphore.make(3L)
+        held    <- Ref.make(0L)
+        maxHeld <- Ref.make(0L)
+        _ <- ZIO.foreachParDiscard(1 to 40) { i =>
+               val n = (i % 3 + 1).toLong
+               sem.withPermits(n) {
+                 held.updateAndGet(_ + n).flatMap(now => maxHeld.update(_ max now)) *>
+                   ZIO.yieldNow *> held.update(_ - n)
+               }
+             }
+        most  <- maxHeld.get
+        after <- sem.available
+      } yield assertTrue(most <= 3L, after == 3L)
+    },
+    suite("edge cases")(
+      test("with a negative number of permits, available returns it and withPermit waits") {
+        for {
+          sem       <- Semaphore.make(-1L)
+          available <- sem.available
+          waiter    <- sem.withPermit(ZIO.unit).fork
+          _         <- suspended(waiter)
+          exit      <- waiter.interrupt
+          after     <- sem.available
+        } yield assertTrue(available == -1L, exit.isInterrupted, after == -1L)
+      },
+      test("Long.MaxValue permits can be held, waited for and released") {
+        for {
+          sem    <- Semaphore.make(Long.MaxValue)
+          holder <- hold(sem, Long.MaxValue)
+          waiter <- sem.withPermits(Long.MaxValue)(sem.available).fork
+          _      <- suspended(waiter)
+          _      <- holder.release
+          inside <- waiter.join
+          after  <- sem.available
+        } yield assertTrue(inside == 0L, after == Long.MaxValue)
+      },
+      test("withPermits(0) runs without waiting when no permit is free") {
+        for {
+          sem    <- Semaphore.make(0L)
+          result <- sem.withPermits(0L)(ZIO.succeed(1))
+          scoped <- ZIO.scoped(sem.withPermitsScoped(0L).as(2))
+        } yield assertTrue(result == 1, scoped == 2)
+      },
+      test("withPermits and withPermitsScoped die when asked for a negative number of permits") {
+        for {
+          sem    <- Semaphore.make(3L)
+          plain  <- sem.withPermits(-1L)(ZIO.unit).exit
+          scoped <- ZIO.scoped(sem.withPermitsScoped(-1L)).exit
+          after  <- sem.available
+        } yield assert(plain)(dies(isSubtype[IllegalArgumentException](anything))) &&
+          assert(scoped)(dies(isSubtype[IllegalArgumentException](anything))) &&
+          assertTrue(after == 3L)
+      },
+      test("withPermitsScoped waits, can be interrupted, and releases when the scope closes") {
+        for {
+          sem     <- Semaphore.make(1L)
+          holder  <- hold(sem, 1L)
+          waiter  <- ZIO.scoped(sem.withPermitsScoped(1L)).fork
+          _       <- suspended(waiter)
+          exit    <- waiter.interrupt
+          _       <- holder.release
+          inScope <- ZIO.scoped(sem.withPermitScoped *> sem.available)
+          after   <- sem.available
+        } yield assertTrue(exit.isInterrupted, inScope == 0L, after == 1L)
+      }
+    ),
     test("awaiting returns the count of waiting fibers") {
       for {
         semaphore    <- Semaphore.make(1)
@@ -89,4 +242,42 @@ object SemaphoreSpec extends ZIOBaseSpec {
       } yield assertTrue(waitingStart == 10, waitingEnd == 0)
     } @@ timeout(10.seconds)
   ) @@ exceptJS(nonFlaky)
+
+  final case class Holder(release: UIO[Unit])
+
+  // Holds `n` permits of `sem` on another fiber until `release` runs.
+  def hold(sem: Semaphore, n: Long): UIO[Holder] =
+    for {
+      held    <- Promise.make[Nothing, Unit]
+      release <- Promise.make[Nothing, Unit]
+      fiber   <- sem.withPermits(n)(held.succeed(()) *> release.await).fork
+      _       <- held.await
+    } yield Holder(release.succeed(()) *> fiber.join)
+
+  // Waits until `fiber` is suspended, waiting for permits.
+  def suspended(fiber: Fiber.Runtime[Any, Any]): UIO[Unit] =
+    fiber.status.repeatUntil(_.isSuspended).unit
+
+  // Sends an interrupt signal to a fiber when it resumes for the second time: the first is when it starts, the
+  // second when it is woken up after waiting.
+  final class InterruptOnSecondResume extends Supervisor[Unit] {
+    private val resumes = new java.util.concurrent.ConcurrentHashMap[FiberId, java.lang.Integer]()
+
+    def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onResume[E, A](fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = {
+      val count = resumes.merge(fiber.id, 1, (a: java.lang.Integer, b: java.lang.Integer) => a + b)
+      if (count == 2)
+        fiber.asInstanceOf[zio.internal.FiberRuntime[E, A]].tellInterrupt(Cause.interrupt(FiberId.None))
+    }
+  }
 }
