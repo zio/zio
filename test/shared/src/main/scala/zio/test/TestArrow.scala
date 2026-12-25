@@ -251,12 +251,10 @@ object TestArrow {
         }
 
       case And(lhs, rhs) =>
-        runLoop(lhs, in).flatMap { l =>
-          l.result match {
-            case Result.Succeed(false) => TailCalls.done(l)
-            case _                     => runLoop(rhs, in).map(l && _)
-          }
-        }
+        for {
+          l <- runLoop(lhs, in)
+          r <- runLoop(rhs, in)
+        } yield l && r
 
       case Or(lhs, rhs) =>
         runLoop(lhs, in).flatMap { l =>
