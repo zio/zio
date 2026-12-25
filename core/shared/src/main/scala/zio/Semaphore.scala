@@ -19,8 +19,8 @@ package zio
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm.TSemaphore
 
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import scala.annotation.tailrec
-import scala.collection.immutable.{Queue => ScalaQueue}
 
 /**
  * An asynchronous semaphore, which is a generalization of a mutex. Semaphores
@@ -127,116 +127,306 @@ object Semaphore {
    * an implicit `Unsafe` value.
    */
   object unsafe {
+    def make(permits: Long)(implicit unsafe: Unsafe): Semaphore =
+      new Fair(permits)
+  }
+
+  /**
+   * A first-in, first-out semaphore.
+   *
+   * It is an `AtomicLong`: the number of free permits while no fiber waits, and
+   * a negative number, `Waiting` plus the permits released since and not handed
+   * out yet, while some do. The waiting fibers are in a doubly linked list that
+   * only the holder of this object's lock reads or changes. The number becomes
+   * negative, and stops being negative, only under the lock.
+   *
+   *   - When no fiber waits, acquiring permits is one CAS and releasing them
+   *     one atomic addition, without the lock and without allocating a waiter.
+   *   - A fiber that finds too few permits takes the lock, takes the permits
+   *     that are free, and joins the end of the list with the number it still
+   *     misses. Only the fiber at the head of the list ever has some of its
+   *     permits.
+   *   - A release always adds its permits to the number. If the number was
+   *     negative, it then takes the lock and hands out the permits added so far
+   *     to the fibers at the head of the list, in order. Permits become free
+   *     only when the list is empty: while a fiber waits, `available` returns 0
+   *     and no new fiber gets ahead of the waiting ones.
+   *   - An interrupted waiter takes itself out of the list in constant time and
+   *     hands out the permits it had. Whether it still is in the list, read
+   *     under the lock, says whether it already owns all its permits.
+   */
+  private final class Fair(permits: Long) extends AtomicLong(math.max(permits, 0L)) with Semaphore {
+    import Fair._
+
+    // Guarded by the lock on `this`.
+    private[this] var head: Waiter = null
+    private[this] var tail: Waiter = null
+
+    // Negative when the semaphore was made with a negative number of permits: then no permit is ever free, and
+    // `available` returns that number.
+    private[this] val shortage: Long = math.min(permits, 0L)
+
+    // Written under the lock, read without it by `awaiting`.
+    @volatile private[this] var waiters: Long = 0L
+
+    def available(implicit trace: Trace): UIO[Long] =
+      ZIO.succeed {
+        val state = get()
+        if (state < 0L) 0L else state + shortage
+      }
+
+    override def awaiting(implicit trace: Trace): UIO[Long] =
+      ZIO.succeed(waiters)
+
+    def withPermit[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+      withPermits(1L)(zio)
+
+    def withPermitScoped(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
+      withPermitsScoped(1L)
+
+    def withPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+      if (n > 0L)
+        ZIO.uninterruptibleMask { restore =>
+          if (tryAcquire(n)) runThenRelease(n, restore(zio))
+          else {
+            val waiter = acquireOrWait(n)
+            if (waiter eq Acquired) runThenRelease(n, restore(zio))
+            else
+              restore(await(waiter)).foldCauseZIO(
+                cause => {
+                  leave(waiter)
+                  Exit.failCause(cause)
+                },
+                _ => runThenRelease(n, restore(zio))
+              )
+          }
+        }
+      else if (n == 0L) zio
+      else ZIO.die(negativePermits(n))
+
+    def withPermitsScoped(n: Long)(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
+      if (n > 0L)
+        ZIO
+          .acquireRelease(ZIO.succeed(if (tryAcquire(n)) Acquired else acquireOrWait(n))) { waiter =>
+            ZIO.succeed(if (waiter eq Acquired) release(n) else leave(waiter))
+          }
+          .flatMap(waiter => if (waiter eq Acquired) Exit.unit else await(waiter))
+      else if (n == 0L) ZIO.unit
+      else ZIO.die(negativePermits(n))
+
+    override def tryWithPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, Option[A]] =
+      if (n > 0L)
+        ZIO.uninterruptibleMask { restore =>
+          if (tryAcquire(n)) runThenRelease(n, restore(zio.asSome))
+          else Exit.none
+        }
+      else if (n == 0L) zio.asSome
+      else ZIO.die(negativePermits(n))
 
     /**
-     * Creates a new `Semaphore` with the specified number of permits, outside
-     * of a ZIO effect.
+     * Runs `zio`, then releases `n` permits whether it succeeds, fails or is
+     * interrupted. It must run where interruption is disabled.
      */
-    def make(permits: Long)(implicit unsafe: Unsafe): Semaphore =
-      new Semaphore {
-        val ref = Ref.unsafe.make[Either[ScalaQueue[(Promise[Nothing, Unit], Long)], Long]](Right(permits))
-
-        def available(implicit trace: Trace): UIO[Long] =
-          ref.get.map {
-            case Left(_)        => 0L
-            case Right(permits) => permits
+    private def runThenRelease[R, E, A](n: Long, zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+      if (n == 1L)
+        zio.foldCauseZIO(
+          releaseOneAfterFailure.asInstanceOf[Cause[E] => ZIO[R, E, A]],
+          releaseOneAfterSuccess.asInstanceOf[A => ZIO[R, E, A]]
+        )
+      else
+        zio.foldCauseZIO(
+          cause => {
+            release(n)
+            Exit.failCause(cause)
+          },
+          a => {
+            release(n)
+            Exit.succeed(a)
           }
+        )
 
-        override def awaiting(implicit trace: Trace): UIO[Long] =
-          ref.get.map {
-            case Left(queue) => queue.size.toLong
-            case Right(_)    => 0L
-          }
+    // `withPermit` releases one permit: these do it without allocating a closure on each call.
+    private[this] val releaseOneAfterFailure: Cause[Any] => Exit[Any, Nothing] = { cause =>
+      release(1L)
+      Exit.failCause(cause)
+    }
+    private[this] val releaseOneAfterSuccess: Any => Exit[Nothing, Any] = { a =>
+      release(1L)
+      Exit.succeed(a)
+    }
 
-        def withPermit[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-          withPermits(1L)(zio)
+    /**
+     * Takes `n` permits if they are free and no fiber waits, without the lock.
+     */
+    @tailrec
+    private def tryAcquire(n: Long): Boolean = {
+      val state = get()
+      if (state < n) false
+      else if (compareAndSet(state, state - n)) true
+      else tryAcquire(n)
+    }
 
-        def withPermitScoped(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-          withPermitsScoped(1L)
-
-        def withPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-          ZIO.acquireReleaseWith(reserve(n))(_.release)(_.acquire *> zio)
-
-        def withPermitsScoped(n: Long)(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-          ZIO.acquireRelease(reserve(n))(_.release).flatMap(_.acquire)
-
-        override def tryWithPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, Option[A]] =
-          ZIO.acquireReleaseWith(tryReserve(n)) {
-            case Some(reservation) => reservation.release
-            case _                 => Exit.unit
-          } {
-            case _: Some[?] => zio.asSome
-            case _          => Exit.none
-          }
-
-        case class Reservation(acquire: UIO[Unit], release: UIO[Any])
-        object Reservation {
-          private[zio] val zero = Reservation(ZIO.unit, ZIO.unit)
+    /**
+     * Takes `n` permits, returning `Acquired`, or the free ones and a place at
+     * the end of the list, returning the new waiter.
+     */
+    private def acquireOrWait(n: Long): Waiter =
+      synchronized {
+        var waiter: Waiter = null
+        while (waiter eq null) {
+          val state = get()
+          if (state < 0L) waiter = append(n, n)
+          // No fiber waits: releases and other acquisitions change the number without the lock, hence the CAS.
+          else if (state >= n) { if (compareAndSet(state, state - n)) waiter = Acquired }
+          else if (compareAndSet(state, Waiting)) waiter = append(n, n - state)
         }
+        waiter
+      }
 
-        def tryReserve(n: Long)(implicit trace: Trace): UIO[Option[Reservation]] =
-          if (n < 0) ZIO.die(new IllegalArgumentException(s"Unexpected negative `$n` permits requested."))
-          else if (n == 0L) ZIO.succeed(Some(Reservation.zero))
-          else
-            ref.modify {
-              case Right(permits) if permits >= n =>
-                Some(Reservation(ZIO.unit, releaseN(n))) -> Right(permits - n)
-              case other => None -> other
-            }
+    private def append(requested: Long, missing: Long): Waiter = {
+      val waiter = new Waiter(requested, missing)
+      if (tail eq null) head = waiter
+      else {
+        tail.next = waiter
+        waiter.prev = tail
+      }
+      tail = waiter
+      waiters += 1
+      waiter
+    }
 
-        def reserve(n: Long)(implicit trace: Trace): UIO[Reservation] =
-          if (n < 0)
-            ZIO.die(new IllegalArgumentException(s"Unexpected negative `$n` permits requested."))
-          else if (n == 0L)
-            ZIO.succeed(Reservation.zero)
-          else
-            Promise.make[Nothing, Unit].flatMap { promise =>
-              ref.modify {
-                case Right(permits) if permits >= n =>
-                  Reservation(ZIO.unit, releaseN(n)) -> Right(permits - n)
-                case Right(permits) =>
-                  Reservation(promise.await, restore(promise, n)) -> Left(ScalaQueue(promise -> (n - permits)))
-                case Left(queue) =>
-                  Reservation(promise.await, restore(promise, n)) -> Left(queue.enqueue(promise -> n))
-              }
-            }
+    private def unlink(waiter: Waiter): Unit = {
+      val prev = waiter.prev
+      val next = waiter.next
+      if (prev eq null) head = next else prev.next = next
+      if (next eq null) tail = prev else next.prev = prev
+      waiter.prev = null
+      waiter.next = null
+      waiter.queued = false
+      waiters -= 1
+    }
 
-        def restore(promise: Promise[Nothing, Unit], n: Long)(implicit trace: Trace): UIO[Any] =
-          ref.modify {
-            case Left(queue) =>
-              queue
-                .find(_._1 == promise)
-                .fold(releaseN(n) -> Left(queue)) { case (_, permits) =>
-                  releaseN(n - permits) -> Left(queue.filter(_._1 != promise))
-                }
-            case Right(permits) => ZIO.unit -> Right(permits + n)
-          }.flatten
+    private def release(n: Long): Unit =
+      if (getAndAdd(n) < 0L) wake(synchronized(handOutReleased()))
 
-        def releaseN(n: Long)(implicit trace: Trace): UIO[Any] = {
+    /**
+     * Hands out the permits released while fibers wait. Returns what `handOut`
+     * returns. It must run under the lock.
+     */
+    private def handOutReleased(): Waiter = {
+      val state = get()
+      // The number is no longer negative when another fiber emptied the list first: the permits are free then.
+      if (state < 0L) {
+        val released = state - Waiting
+        getAndAdd(-released)
+        handOut(released)
+      } else null
+    }
 
-          @tailrec
-          def loop(
-            n: Long,
-            state: Either[ScalaQueue[(Promise[Nothing, Unit], Long)], Long],
-            acc: UIO[Any]
-          ): (UIO[Any], Either[ScalaQueue[(Promise[Nothing, Unit], Long)], Long]) =
-            state match {
-              case Right(permits) => acc -> Right(permits + n)
-              case Left(queue) =>
-                queue.dequeueOption match {
-                  case None => acc -> Right(n)
-                  case Some(((promise, permits), queue)) =>
-                    if (n > permits)
-                      loop(n - permits, Left(queue), acc *> promise.succeedUnit)
-                    else if (n == permits)
-                      (acc *> promise.succeedUnit) -> Left(queue)
-                    else
-                      acc -> Left((promise -> (permits - n)) +: queue)
-                }
-            }
-
-          ref.modify(loop(n, _, ZIO.unit)).flatten
+    /**
+     * Gives `n` permits to the waiters at the head of the list, and makes the
+     * rest free if the list is then empty. Returns the waiters that now have
+     * all their permits, linked by `next`, for `wake` to resume once the lock
+     * is released. It must run under the lock, while the number is negative.
+     */
+    private def handOut(n: Long): Waiter = {
+      var left              = n
+      var woken: Waiter     = null
+      var lastWoken: Waiter = null
+      while (left > 0L && (head ne null)) {
+        val waiter = head
+        if (waiter.missing <= left) {
+          left -= waiter.missing
+          waiter.missing = 0L
+          unlink(waiter)
+          if (woken eq null) woken = waiter else lastWoken.next = waiter
+          lastWoken = waiter
+        } else {
+          waiter.missing -= left
+          left = 0L
         }
       }
+      // An addition, not a `set`: releases add to the number without the lock.
+      if (head eq null) getAndAdd(left - Waiting)
+      woken
+    }
+
+    /**
+     * Takes an interrupted waiter out of the list and hands out the permits it
+     * got. If it is no longer in the list it got all of them, and releases
+     * them.
+     */
+    private def leave(waiter: Waiter): Unit =
+      wake(synchronized {
+        if (waiter.queued) {
+          unlink(waiter)
+          handOut(waiter.requested - waiter.missing)
+        } else {
+          getAndAdd(waiter.requested)
+          handOutReleased()
+        }
+      })
+
+    /**
+     * Resumes the fibers of the waiters linked by `next`.
+     */
+    private def wake(woken: Waiter): Unit = {
+      var waiter = woken
+      while (waiter ne null) {
+        val next = waiter.next
+        waiter.next = null
+        waiter.getAndSet(Granted) match {
+          case null     => // The fiber has not suspended yet: `await` sees `Granted` and goes on.
+          case callback => callback.asInstanceOf[UIO[Unit] => Unit](Exit.unit)
+        }
+        waiter = next
+      }
+    }
+
+    /**
+     * Suspends the fiber until the waiter has all its permits.
+     */
+    private def await(waiter: Waiter)(implicit trace: Trace): UIO[Unit] =
+      ZIO.Async[Any, Nothing, Unit](
+        trace,
+        callback => if (waiter.compareAndSet(null, callback)) null else RightExitUnit,
+        blockingOnNone
+      )
+  }
+
+  private object Fair {
+
+    /**
+     * The number of the semaphore when fibers wait and no permit was released
+     * since the last ones were handed out. Even `Long.MaxValue` more permits
+     * leave it negative.
+     */
+    final val Waiting = Long.MinValue
+
+    /**
+     * A fiber waiting for permits. Its value is `null` until the fiber
+     * suspends, then the fiber's callback, then `Granted` once it has all its
+     * permits. `missing`, `prev`, `next` and `queued` are guarded by the
+     * semaphore's lock.
+     */
+    final class Waiter(val requested: Long, var missing: Long) extends AtomicReference[AnyRef](null) {
+      var prev: Waiter    = null
+      var next: Waiter    = null
+      var queued: Boolean = true
+    }
+
+    /**
+     * What `acquireOrWait` returns when the fiber got all its permits.
+     */
+    val Acquired: Waiter = new Waiter(0L, 0L)
+
+    val Granted: AnyRef = new AnyRef
+
+    val RightExitUnit: Right[Nothing, UIO[Unit]] = Right(Exit.unit)
+
+    val blockingOnNone: () => FiberId = () => FiberId.None
+
+    def negativePermits(n: Long): IllegalArgumentException =
+      new IllegalArgumentException(s"Unexpected negative `$n` permits requested.")
   }
 }
