@@ -430,8 +430,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     if ((providedEnv eq null) || (zio eq ZIO.unit)) zio
     else zio.provideEnvironment(providedEnv.asInstanceOf[ZEnvironment[Env]])
 
-  private[this] def runEnsuring(ensuring: ZChannel.Ensuring[Env, Any, Any, Any, Any, Any, Any]) = {
-    addFinalizer(ensuring.finalizer)
+  private[this] def runEnsuring(ensuring: ZChannel.Ensuring[Env, Any, Any, Any, Any, Any, Any])(implicit
+    trace: Trace
+  ) = {
+    // The finalizer needs the environment of here, and `providedEnv` can have changed when it runs
+    val env = providedEnv.asInstanceOf[ZEnvironment[Env]]
+    addFinalizer(if (env eq null) ensuring.finalizer else exit => ensuring.finalizer(exit).provideEnvironment(env))
     currentChannel = ensuring.channel
   }
 
@@ -444,10 +448,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): URIO[Env, Any] =
     if (finalizers.isEmpty) null
     else
-      // `provide` reads `providedEnv` as each finalizer starts: the finalizer of a `Provide` restores the environment
-      // outside it, so the finalizers added outside that `Provide`, which run after it, see the outer environment
       ZIO
-        .foreach(finalizers)(finalizer => provide(finalizer.finalizer.apply(ex)).exit)
+        .foreach(finalizers)(_.finalizer.apply(ex).exit)
         .map(results => Exit.collectAllDiscard(results))
         .unexit
 
