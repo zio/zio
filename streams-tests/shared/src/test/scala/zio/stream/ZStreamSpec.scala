@@ -1311,6 +1311,48 @@ object ZStreamSpec extends ZIOBaseSpec {
             execution <- log.get
           } yield assert(execution)(equalTo(List("Ensuring", "Release", "Use", "Acquire")))
         },
+        test("ensuring with a finalizer that dies fails the stream") {
+          val boom = new RuntimeException("boom")
+          (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through flatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.flatMap(ZStream.succeed(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through zip") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.zip(ZStream(10, 20)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through merge") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.merge(ZStream(100)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("orDie after ensuring dies with the error") {
+          val boom = new RuntimeException("boom")
+          for {
+            finalized <- Ref.make(false)
+            exit      <- (ZStream(1) ++ ZStream.fail(boom)).ensuring(finalized.set(true)).orDie.runDrain.exit
+            ran       <- finalized.get
+          } yield assert(exit)(dies(equalTo(boom))) && assertTrue(ran)
+        },
+        test("ensuring with a finalizer that dies fails the stream read through ZPipeline.fromFunction") {
+          val boom     = new RuntimeException("boom")
+          val upstream = (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1)
+          upstream.via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
         test("environmentWith") {
           for {
             result <- ZStream.service[String].provideEnvironment(ZEnvironment("test")).runHead.some
@@ -5902,8 +5944,40 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(fin)(isTrue) && assert(pulls)(
               equalTo(List(Right(Chunk(1)), Right(Chunk(2)), Left(None), Left(None)))
             )
+          },
+          test("releases the iterator when the stream ends, before what follows runs") {
+            for {
+              log     <- Ref.make(Chunk.empty[String])
+              iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(Iterator(1, 2)))(_ => log.update(_ :+ "close"))
+              stream   = ZStream.fromIteratorScoped[Any, Int](iterator).tap(i => log.update(_ :+ s"emit $i"))
+              _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+              events  <- log.get
+            } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
           }
         ),
+        test("fromJavaIteratorScoped releases the iterator when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(java.util.Arrays.asList(1, 2).iterator()))(_ =>
+                         log.update(_ :+ "close")
+                       )
+            stream  = ZStream.fromJavaIteratorScoped[Any, Int](iterator).tap(i => log.update(_ :+ s"emit $i"))
+            _      <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
+        },
+        test("fromInputStreamScoped closes the input stream when the stream ends, before what follows runs") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            is =
+              ZIO.acquireRelease(log.update(_ :+ "open").as(new java.io.ByteArrayInputStream(Array[Byte](1, 2))))(_ =>
+                log.update(_ :+ "close")
+              )
+            stream  = ZStream.fromInputStreamScoped[Any](is).mapChunksZIO(c => log.update(_ :+ c.mkString(",")).as(c))
+            _      <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "1,2", "close", "next"))
+        },
         test("fromSchedule") {
           val schedule = Schedule.exponential(1.second) <* Schedule.recurs(5)
           val stream   = ZStream.fromSchedule(schedule)
@@ -6186,6 +6260,24 @@ object ZStreamSpec extends ZIOBaseSpec {
             _       <- fiber.interrupt
             output  <- TestConsole.output
           } yield assertTrue(output == Vector("acquire outer", "release outer"))
+        },
+        test("unwrapScoped closes the scope when the stream ends, before what follows runs") {
+          for {
+            log     <- Ref.make(Chunk.empty[String])
+            resource = ZIO.acquireRelease(log.update(_ :+ "acquire"))(_ => log.update(_ :+ "release"))
+            stream   = ZStream.unwrapScoped[Any](resource.as(ZStream(1, 2).tap(i => log.update(_ :+ s"emit $i"))))
+            _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
+            events  <- log.get
+          } yield assertTrue(events == Chunk("acquire", "emit 1", "emit 2", "release", "next"))
+        },
+        test("unwrapScoped closes the scope with the failure of the stream") {
+          for {
+            closedWith <- Promise.make[Nothing, Exit[Any, Any]]
+            resource    = ZIO.acquireReleaseExit(ZIO.unit)((_, exit) => closedWith.succeed(exit))
+            exit       <- ZStream.unwrapScoped[Any](resource.as(ZStream.fail("boom"))).runDrain.exit
+            closeExit  <- closedWith.await
+          } yield assert(exit)(fails(equalTo("boom"))) &&
+            assertTrue(closeExit.causeOption.flatMap(_.failureOption).contains("boom"))
         }
       )
     ) @@ TestAspect.timed @@ TestAspect.parallelN(2)

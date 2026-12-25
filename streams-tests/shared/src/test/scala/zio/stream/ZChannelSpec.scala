@@ -85,6 +85,39 @@ object ZChannelSpec extends ZIOBaseSpec {
         }
       },
       suite("ZChannel#ensuring")(
+        test("a finalizer that dies fails the channel, which stops") {
+          val boom = new RuntimeException("boom")
+          (ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("a finalizer that dies fails the channel read through mapOut") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          (upstream >>> ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("the other finalizers run after a finalizer that dies, which runs once") {
+          val boom = new RuntimeException("boom")
+          for {
+            dyingRuns <- Ref.make(0)
+            outerRan  <- Ref.make(false)
+            exit <- (ZChannel.write(1).ensuring(dyingRuns.update(_ + 1) *> ZIO.die(boom)) *> ZChannel.write(2))
+                      .ensuring(outerRan.set(true))
+                      .runCollect
+                      .exit
+            runs <- dyingRuns.get
+            ran  <- outerRan.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), runs == 1, ran)
+        },
+        test("a finalizer that dies fails the channel read through concatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          upstream.concatMap(ZChannel.write(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
         test("prompt closure between continuations") {
           Ref.make(Chunk[String]()).flatMap { events =>
             (ZChannel
@@ -848,6 +881,19 @@ object ZChannelSpec extends ZIOBaseSpec {
           value <- ref.get
         } yield assertTrue(value == 0)
       } @@ jvmOnly,
+      test("unwrapScoped runs a channel that reads its input, and closes the scope once it is done") {
+        for {
+          log     <- Ref.make(Chunk.empty[String])
+          resource = ZIO.acquireRelease(log.update(_ :+ "acquire"))(_ => log.update(_ :+ "release"))
+          reader = ZChannel
+                     .unwrapScoped[Any]
+                     .apply[Nothing, Int, Any, Nothing, Int, Any](
+                       resource.as(ZChannel.identity[Nothing, Int, Any].mapOut(_ * 10))
+                     )
+          result <- (ZChannel.writeAll(1, 2, 3) >>> reader).runCollect
+          events <- log.get
+        } yield assertTrue(result._1 == Chunk(10, 20, 30), events == Chunk("acquire", "release"))
+      },
       test("runScoped in uninterruptible region") {
         for {
           _ <- ZChannel.unit.run.uninterruptible
