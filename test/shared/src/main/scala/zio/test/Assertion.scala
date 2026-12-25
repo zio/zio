@@ -225,7 +225,7 @@ object Assertion extends AssertionVariants {
    * least `reference - tolerance` and at most `reference + tolerance`.
    *
    * {{{
-   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.3, 0.0001))
+   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.16, 0.0001))
    * // result.isSuccess == true
    * }}}
    */

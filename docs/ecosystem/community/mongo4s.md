@@ -22,8 +22,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "mongo4s-zio"          % "6.3.0",
-  "now.sendline" %% "mongo4s-repositories" % "6.3.0"
+  "now.sendline" %% "mongo4s-zio"          % "7.2.1",
+  "now.sendline" %% "mongo4s-repositories" % "7.2.1"
 )
 ```
 

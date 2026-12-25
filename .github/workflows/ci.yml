@@ -241,6 +241,16 @@ jobs:
       uses: sbt/setup-sbt@v1
     - name: Cache scala dependencies
       uses: coursier/cache-action@v9
+    - name: Cache Maven dependencies
+      # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
+      # The ZIO snapshots that sbt publishes there for the spec are not cached.
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/dev/zio/zio*
+        key: maven-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+        restore-keys: maven-${{ matrix.scala }}-
     - name: Run tests
       run: sbt -v ++${{ matrix.scala }} test${{ matrix.platform }}
     - name: Upload Test Results 2.12
@@ -305,6 +315,16 @@ jobs:
         uses: sbt/setup-sbt@v1
       - name: Cache scala dependencies
         uses: coursier/cache-action@v9
+      - name: Cache Maven dependencies
+        # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
+        # The ZIO snapshots that sbt publishes there for the spec are not cached.
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/dev/zio/zio*
+          key: maven-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+          restore-keys: maven-default-
       - name: Test on different JVM versions
         run: sbt -v testJVM
 

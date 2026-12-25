@@ -173,7 +173,7 @@ object TestExecutor {
                   }).foldCauseZIO(
                     { e =>
                       val event = ExecutionEvent.RuntimeFailure(sectionId, labels, TestFailure.Runtime(e), ancestors)
-                      ConsoleRenderer.render(e, labels).foreach(cr => println("CR: " + cr))
+                      ConsoleRenderer.render(e, labels).foreach(println)
                       processEvent(event)
                     },
                     processEvent
