@@ -6506,7 +6506,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    * has elapsed: a timeout waits for the interrupted effect and its finalizers
    * anyway. The end of the child also cancels the deadline, so nothing stays on
    * the scheduler, and an interrupted caller needs no canceler: interrupting
-   * the caller interrupts its child.
+   * the caller interrupts its child. The exception is a child forked in another
+   * scope, as with `ZIO#daemonChildren`: it outlives the caller, until its
+   * deadline at the latest.
    */
   private final class TimeoutRace[R, E, A, B](
     effect: ZIO[R, E, A],
@@ -6524,15 +6526,21 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
     @volatile private[this] var deadlineHasElapsed = false
 
+    private[this] var executor: Executor = null
+
     val blockingOn: () => FiberId = () => child.id
 
     // The child is created here, not before: an interruption of the caller in between would leave it a child that never
     // starts, and that the caller awaits before it ends.
     val start: (ZIO[R, E, B] => Unit) => Either[URIO[R, Any], ZIO[R, E, B]] = { resumeCaller =>
+      // Read here, on the caller's fiber, because they come from its `FiberRef`s.
+      val graft = ZIO.Grafter(caller)
+      executor = caller.getCurrentExecutor()
+
       val childEffect =
         ZIO.withFiberRuntime[R, E, A] { (_, _) =>
           cancelDeadline = Clock.globalScheduler.schedule(this, duration)(Unsafe)
-          ZIO.Grafter(caller).applyOnExit(effect)
+          graft.applyOnExit(effect)
         }
 
       child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, null)(Unsafe)
@@ -6542,7 +6550,17 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       null // no canceler
     }
 
+    /**
+     * Goes through the executor, as waking up a sleeping fiber would. When all
+     * its threads are busy, an effect that was ready to go on before the
+     * deadline then goes on first, and its result isn't lost.
+     */
     def run(): Unit = {
+      val elapsed: Runnable = () => elapse()
+      executor.submitOrThrow(elapsed)(Unsafe)
+    }
+
+    private def elapse(): Unit = {
       deadlineHasElapsed = true
       if (child.isAlive())
         child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))

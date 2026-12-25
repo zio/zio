@@ -59,6 +59,20 @@ object TimeoutSpec extends ZIOBaseSpec {
             value  <- ref.get
           } yield assertTrue(result.isEmpty, value == 1)
         },
+        test("the FiberRef changes of the effect are kept when it completes before the deadline") {
+          for {
+            ref    <- FiberRef.make(0)
+            result <- ref.set(1).as("done").timeout(1.hour)
+            value  <- ref.get
+          } yield assertTrue(result.contains("done"), value == 1)
+        },
+        test("a fiber forked by the effect is a child of the caller, so it outlives the effect") {
+          for {
+            forked <- ZIO.never.fork.timeout(1.hour).someOrFailException
+            exit   <- forked.poll
+            _      <- forked.interrupt
+          } yield assertTrue(exit.isEmpty)
+        },
         test("an uninterruptible effect runs to its end even when the deadline elapses at once") {
           val runs = new AtomicInteger
           for {

@@ -1544,7 +1544,8 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
   /**
    * Same as [[tell]], for a caller that is itself a fiber about to suspend or
-   * to end: see [[zio.Executor#submitAndYield]].
+   * to end: see [[zio.Executor#submitAndYield]]. No other thread is woken up,
+   * so this fiber waits for as long as the caller then keeps its thread.
    */
   private def tellAndYield(message: FiberMessage): Unit = {
     inbox.add(message)

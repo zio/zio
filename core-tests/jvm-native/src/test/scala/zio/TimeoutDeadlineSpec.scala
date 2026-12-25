@@ -4,7 +4,7 @@ import zio.test.TestAspect.{timeout, withLiveClock}
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{Delayed, ScheduledThreadPoolExecutor, TimeUnit}
+import java.util.concurrent.{Delayed, Executors, ScheduledThreadPoolExecutor, TimeUnit}
 
 object TimeoutDeadlineSpec extends ZIOBaseSpec {
 
@@ -47,6 +47,37 @@ object TimeoutDeadlineSpec extends ZIOBaseSpec {
           _       <- fiber.interrupt
           _       <- awaitCancelled(deadline)
         } yield assertTrue(before)
+      },
+      test("the deadline is cancelled on another executor than the default one") {
+        val completed   = 7007.days
+        val interrupted = 7013.days
+        ZIO.blocking {
+          for {
+            pending <- (ZIO.yieldNow *> ZIO.succeed(isPending(completed))).timeout(completed)
+            _       <- awaitCancelled(completed)
+            started <- Promise.make[Nothing, Boolean]
+            fiber   <- (ZIO.succeed(isPending(interrupted)).intoPromise(started) *> ZIO.never).timeout(interrupted).fork
+            before  <- started.await
+            _       <- fiber.interrupt
+            _       <- awaitCancelled(interrupted)
+          } yield assertTrue(pending.contains(true), before)
+        }
+      },
+      test("an effect that was ready to go on before its deadline has not timed out, even when no thread was free") {
+        ZIO.scoped {
+          for {
+            threads <-
+              ZIO.acquireRelease(ZIO.succeed(Executors.newSingleThreadExecutor()))(t => ZIO.succeed(t.shutdown()))
+            executor = Executor.fromJavaExecutor(threads)
+            started <- Promise.make[Nothing, Unit]
+            ready   <- Promise.make[Nothing, Unit]
+            fiber   <- (started.succeed(()) *> ready.await.as(1)).timeout(500.millis).onExecutor(executor).fork
+            _       <- started.await
+            // Makes the effect ready, then keeps the only thread until the deadline has elapsed.
+            _      <- (ready.succeed(()) *> ZIO.succeed(Thread.sleep(700))).onExecutor(executor)
+            result <- fiber.join
+          } yield assertTrue(result.contains(1))
+        }
       },
       test("an effect that ends after its deadline without suspending has timed out") {
         for {
