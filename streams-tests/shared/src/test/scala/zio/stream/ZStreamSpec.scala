@@ -1020,6 +1020,58 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(actual)(equalTo(expected))
           }
         },
+        suite("combine")(
+          test("combines the elements of both streams") {
+            ZStream(1, 2, 3)
+              .combine[Any, Nothing, Unit, Int, Int](ZStream(4, 5, 6))(()) { (s, left, right) =>
+                left.zipWith(right)((l, r) => (l + r, s)).exit
+              }
+              .runCollect
+              .map(result => assertTrue(result == Chunk(5, 7, 9)))
+          },
+          test("ends when f returns a failure with None") {
+            ZStream(1)
+              .combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.fail(None)))
+              .runCollect
+              .map(result => assertTrue(result.isEmpty))
+          },
+          test("fails when f returns a failure with Some") {
+            val stream =
+              ZStream(1).combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.fail(Some("boom")))
+              )
+            assertZIO(stream.runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("dies when f returns a defect") {
+            val error = new RuntimeException("boom")
+            val stream =
+              ZStream(1).combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.die(error)))
+            assertZIO(stream.runCollect.exit)(dies(equalTo(error)))
+          }
+        ),
+        suite("combineChunks")(
+          test("ends when f returns a failure with None") {
+            ZStream(1)
+              .combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.fail(None)))
+              .runCollect
+              .map(result => assertTrue(result.isEmpty))
+          },
+          test("fails when f returns a failure with Some") {
+            val stream =
+              ZStream(1).combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.fail(Some("boom")))
+              )
+            assertZIO(stream.runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("dies when f returns a defect") {
+            val error = new RuntimeException("boom")
+            val stream =
+              ZStream(1).combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.die(error))
+              )
+            assertZIO(stream.runCollect.exit)(dies(equalTo(error)))
+          }
+        ),
         suite("collectZIO")(
           test("collectZIO") {
             assertZIO(
@@ -6077,6 +6129,118 @@ object ZStreamSpec extends ZIOBaseSpec {
                    }
               result <- ref.get
             } yield assert(result)(equalTo(1))
+          },
+          test("fails when the effect fails with Some") {
+            val fa: IO[Option[String], Int] = ZIO.fail(Some("boom"))
+            assertZIO(ZStream.repeatZIOOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(n))
+              res <- ZStream.repeatZIOOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOOption { evaluated.incrementAndGet(); ZIO.succeed(1) }.take(3)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          }
+        ),
+        suite("repeatZIO")(
+          test("evaluates the effect on each pull") {
+            for {
+              ref <- Ref.make(0)
+              res <- ZStream.repeatZIO(ref.updateAndGet(_ + 1)).take(3).runCollect
+              n   <- ref.get
+            } yield assert(res)(equalTo(Chunk(1, 2, 3))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIO { evaluated.incrementAndGet(); ZIO.succeed(1) }.take(3)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          },
+          test("fails with the first error of the effect and stops evaluating it") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail("boom") else ZIO.succeed(n))
+              res <- ZStream.repeatZIO(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("does not catch defects") {
+            val ex = new RuntimeException("boom")
+            assertZIO(ZStream.repeatZIO(ZIO.die(ex)).runCollect.exit)(dies(equalTo(ex)))
+          }
+        ),
+        suite("repeatZIOChunk")(
+          test("emits each chunk of the effect, including empty ones") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).map(n => if (n % 2 == 0) Chunk.empty else Chunk(n, n))
+              res <- ZStream.repeatZIOChunk(fa).chunks.take(4).runCollect
+            } yield assert(res)(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3), Chunk.empty)))
+          },
+          test("fails with the first error of the effect") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail("boom") else ZIO.succeed(Chunk(n)))
+              res <- ZStream.repeatZIOChunk(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOChunk { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          }
+        ),
+        suite("repeatZIOChunkOption")(
+          test("emits chunks until the effect fails with None") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail(None) else ZIO.succeed(Chunk(n, n)))
+              res <- ZStream.repeatZIOChunkOption(fa).runCollect
+              n   <- ref.get
+            } yield assert(res)(equalTo(Chunk(1, 1, 2, 2))) && assert(n)(equalTo(3))
+          },
+          test("fails when the effect fails with Some") {
+            val fa: IO[Option[String], Chunk[Int]] = ZIO.fail(Some("boom"))
+            assertZIO(ZStream.repeatZIOChunkOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa = ref
+                     .updateAndGet(_ + 1)
+                     .flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(Chunk(n)))
+              res <- ZStream.repeatZIOChunkOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream =
+              ZStream.repeatZIOChunkOption { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          },
+          test("does not catch defects") {
+            val ex                                 = new RuntimeException("boom")
+            val fa: IO[Option[String], Chunk[Int]] = ZIO.die(ex)
+            assertZIO(ZStream.repeatZIOChunkOption(fa).runCollect.exit)(dies(equalTo(ex)))
           }
         ),
         suite("repeatZIOWithSchedule")(
