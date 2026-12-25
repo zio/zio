@@ -1311,6 +1311,48 @@ object ZStreamSpec extends ZIOBaseSpec {
             execution <- log.get
           } yield assert(execution)(equalTo(List("Ensuring", "Release", "Use", "Acquire")))
         },
+        test("ensuring with a finalizer that dies fails the stream") {
+          val boom = new RuntimeException("boom")
+          (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through flatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.flatMap(ZStream.succeed(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through zip") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.zip(ZStream(10, 20)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through merge") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.merge(ZStream(100)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("orDie after ensuring dies with the error") {
+          val boom = new RuntimeException("boom")
+          for {
+            finalized <- Ref.make(false)
+            exit      <- (ZStream(1) ++ ZStream.fail(boom)).ensuring(finalized.set(true)).orDie.runDrain.exit
+            ran       <- finalized.get
+          } yield assert(exit)(dies(equalTo(boom))) && assertTrue(ran)
+        },
+        test("ensuring with a finalizer that dies fails the stream read through ZPipeline.fromFunction") {
+          val boom     = new RuntimeException("boom")
+          val upstream = (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1)
+          upstream.via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
         test("environmentWith") {
           for {
             result <- ZStream.service[String].provideEnvironment(ZEnvironment("test")).runHead.some
