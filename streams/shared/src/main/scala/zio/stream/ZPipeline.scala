@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.SingleThreadedRingBuffer
+import zio.internal.{NoValue, SingleThreadedRingBuffer}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.encoding.EncodingException
 import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
@@ -2065,12 +2065,15 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
               case l: Left[Err, ?]  => ZChannel.refailCause(Cause.fail(l.value))
             }
           } else {
+            // `error` is `NoValue` until a `Left`, because its value can be `null`.
             val builder: ChunkBuilder[Out] = ChunkBuilder.make[Out](size)
             val iterator                   = chunk.chunkIterator
             var index: Int                 = 0
-            var error: Err                 = null.asInstanceOf[Err]
+            var error: Err                 = NoValue.asInstanceOf[Err]
+            // Takes `error` as a parameter: reading the `var` from here would box it.
+            def isNoError(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
 
-            while (index < size && error == null) {
+            while (index < size && isNoError(error)) {
               val in = iterator.nextAt(index)
               index += 1
               f(in) match {
@@ -2080,7 +2083,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             }
 
             val values = builder.result()
-            val next   = if (error == null) reader else ZChannel.refailCause(Cause.fail(error))
+            val next =
+              if (isNoError(error)) reader
+              else ZChannel.refailCause(Cause.fail(error))
             if (values.nonEmpty) ZChannel.write(values) *> next else next
           }
         },

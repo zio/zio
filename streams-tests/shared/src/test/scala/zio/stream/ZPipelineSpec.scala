@@ -503,6 +503,28 @@ object ZPipelineSpec extends ZIOBaseSpec {
                         .exit
             collected <- collector.takeAll
           } yield assert(result)(fails(equalTo(5))) && assert(collected)(equalTo(Chunk(1, 2, 3, 4)))
+        },
+        test("stops at a Left holding null") {
+          for {
+            collector <- Queue.unbounded[Int]
+            result <- ZStream
+                        .fromChunk(Chunk(1, 2, 3))
+                        .via(ZPipeline.mapEitherChunked(i => if (i == 2) Left(null: String) else Right(i)))
+                        .run(ZSink.fromQueue(collector))
+                        .exit
+            collected <- collector.takeAll
+          } yield assert(result)(fails(Assertion.isNull)) && assert(collected)(equalTo(Chunk(1)))
+        },
+        test("stops at a Left in a later chunk, after an empty chunk") {
+          val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3, 4)))
+          for {
+            collector <- Queue.unbounded[Int]
+            result <- stream
+                        .via(ZPipeline.mapEitherChunked(i => if (i == 3) Left(null: String) else Right(i)))
+                        .run(ZSink.fromQueue(collector))
+                        .exit
+            collected <- collector.takeAll
+          } yield assert(result)(fails(Assertion.isNull)) && assert(collected)(equalTo(Chunk(1, 2)))
         }
       ),
       suite("mapChunksEither")(
