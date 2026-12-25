@@ -35,6 +35,14 @@
       "enabled": true
     },
     {
+      "description": "Semver compares RC9 and RC27 as text, so RC9 looks newer and the docs get downgraded. Once a package is on RC10 or later, skip single-digit RCs and old date-stamped snapshots.",
+      "matchPackageNames": [
+        "@zio.dev/**"
+      ],
+      "matchCurrentVersion": "/-RC\\d{2,}$/",
+      "allowedVersions": "!/(-RC\\d$|^202[0-5]\\.)/"
+    },
+    {
       "description": "Visual effects use the Effect v3 API (Context.GenericTag); v4 removed it and crashes the homepage",
       "matchPackageNames": [
         "effect"

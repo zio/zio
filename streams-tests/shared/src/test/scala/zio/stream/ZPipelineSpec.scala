@@ -372,6 +372,71 @@ object ZPipelineSpec extends ZIOBaseSpec {
                 .run(ZSink.collectAll[Byte])
                 .exit
           } yield assert(result)(fails(equalTo(EncodingException("Not a valid hex digit: 'g'"))))
+        },
+        test("Digit pairs split across chunks are decoded") {
+          ZStream
+            .fromChunks(Chunk('a'), Chunk('b', 'C'), Chunk('d', '0', '1'), Chunk('f'), Chunk('F'))
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte, 0x01.toByte, 0xff.toByte)))
+        },
+        test("A chunk with a non-hex digit emits none of its bytes") {
+          ZStream
+            .fromChunks(Chunk('a', 'b'), Chunk('c', 'd', 'e', 'g'))
+            .via(ZPipeline.hexDecode)
+            .either
+            .runCollect
+            .map { result =>
+              assertTrue(
+                result == Chunk(Right(0xab.toByte), Left(EncodingException("Not a valid hex digit: 'g'")))
+              )
+            }
+        },
+        test("The first non-hex digit of a pair is reported") {
+          for {
+            result <- ZStream.fromChunks(Chunk('x'), Chunk('y')).via(ZPipeline.hexDecode).runCollect.exit
+          } yield assert(result)(fails(equalTo(EncodingException("Not a valid hex digit: 'x'"))))
+        },
+        test("A trailing odd character is reported as extra input even if it is not a hex digit") {
+          for {
+            result <- ZStream.fromChunks(Chunk('a', 'b', 'g')).via(ZPipeline.hexDecode).runCollect.exit
+          } yield assert(result)(fails(equalTo(EncodingException("Extra input at end after last fully encoded byte"))))
+        },
+        test("Round-trips random bytes") {
+          check(Gen.chunkOf(Gen.byte), Gen.int(1, 64)) { (bytes, chunkSize) =>
+            ZStream
+              .fromChunk(bytes)
+              .rechunk(chunkSize)
+              .via(ZPipeline.hexEncode)
+              .rechunk(chunkSize + 1)
+              .via(ZPipeline.hexDecode)
+              .runCollect
+              .map(result => assertTrue(result == bytes))
+          }
+        },
+        test("An empty chunk does not end the decoding") {
+          ZStream
+            .fromChunks(Chunk('a', 'b'), Chunk(' '), Chunk('c', 'd'))
+            .filter(_ != ' ')
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte)))
+        },
+        test("A digit left over from the previous chunk is kept across an empty chunk") {
+          ZStream
+            .fromChunks(Chunk('a'), Chunk(' '), Chunk('b'))
+            .filter(_ != ' ')
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte)))
+        },
+        test("hexEncode emits one chunk per input chunk and one at the end") {
+          ZStream
+            .fromChunks(Chunk(0x01.toByte, 0xab.toByte), Chunk(0xff.toByte))
+            .via(ZPipeline.hexEncode)
+            .chunks
+            .runCollect
+            .map(result => assertTrue(result == Chunk(Chunk('0', '1', 'a', 'b'), Chunk('f', 'f'), Chunk.empty)))
         }
       ),
       test("fromFunction") {

@@ -118,9 +118,28 @@ object Main extends ZIOApp.Proxy(MyApp1 <> MyApp2)
 
 The `<>` operator combines the layers of the two applications and then runs the two applications in parallel.
 
+## Exit Codes and Signals
+
+The way a ZIO application ends decides the exit code of its process. A signal is a request that comes from outside the process, such as **SIGINT** when we press Ctrl+C, or **SIGTERM**, which `kill`, `docker stop` and Kubernetes send by default. On the JVM, `ZIOApp` treats both the same way: it interrupts `run` and waits for its finalizers (cleanup logic). The following table shows the exit codes on the JVM, with the signals on Linux or macOS:
+
+| How the application ends       | Finalizers of `run` | Exit code |
+| ------------------------------ | ------------------- | --------- |
+| `run` succeeds with any value  | Run                 | 0         |
+| `run` fails or dies            | Run                 | 1         |
+| `ZIOApp#exit(code)` is called  | Skipped             | `code`    |
+| SIGINT (Ctrl+C)                | Run                 | 130       |
+| SIGTERM                        | Run                 | 143       |
+| SIGKILL (`kill -9`)            | Skipped             | 137       |
+
+After SIGINT or SIGTERM the exit code is not 0, even when every finalizer completes. It is 128 plus the number of the signal, as for any JVM process.
+
+A `ZIOApp` also prints a dump of its fibers when it receives the SIGUSR1 signal, see [Dumping Fibers](../fiber/observing.md#dumping-fibers).
+
 ## Graceful Shutdown Timeout
 
-When a ZIO application (e.g. one extending `ZIOAppDefault`) receives an external interruption signal such as **SIGINT** when pressing **Ctrl+C**, the runtime will attempt to run all finalizers (cleanup logic) before exiting. By default, `gracefulShutdownTimeout` set to `Duration.Infinity`, which means ZIO will wait indefinitely for finalizers unless you override it.
+When SIGINT or SIGTERM stops a ZIO application, `gracefulShutdownTimeout` limits how long the process waits for the finalizers. The default is `Duration.Infinity`, so ZIO waits until they finish unless we override it. A zero or negative duration does not wait at all.
+
+A container platform has a time limit of its own: it sends SIGKILL when the process is still running some time after SIGTERM, by default 10 seconds for `docker stop` and 30 seconds for Kubernetes. If finalizers can take that long, we can raise the limit of the platform, or set `gracefulShutdownTimeout` below it so that the application prints a warning before it exits.
 
 Below are two examples: one where cleanup finishes within the timeout and one where cleanup deliberately exceeds it.
 
@@ -168,17 +187,17 @@ object MyAppTimeout extends ZIOAppDefault {
     }
 }
 ```
-Here, `MyAppTimeout` starts and logs `Acquiring resource...`. If you press Ctrl+C after a few seconds, ZIO interrupts the main fiber and starts running the finalizer, logging `Releasing resource (20s) ...` before sleeping for twenty seconds. However, `gracefulShutdownTimeout` is set to just five seconds, ZIO waits those five seconds and then prints exactly:
+Here, `MyAppTimeout` starts and logs `Acquiring resource...`. If you press Ctrl+C after a few seconds, ZIO interrupts the main fiber and starts running the finalizer, logging `Releasing resource (20s) ...` before sleeping for twenty seconds. However, `gracefulShutdownTimeout` is set to just five seconds, ZIO waits those five seconds and then prints the following warning, which refers to `gracefulShutdownTimeout` as `shutdownTimeout`:
 
 ```bash
 **** WARNING ****
-Timed out waiting for ZIO application to shut down after 5 seconds. You can adjust your application's shutdown timeout by overriding the `shutdownTimeout` method
+Timed out waiting for ZIO application to shut down after 5 s. You can adjust your application's shutdown timeout by overriding the `shutdownTimeout` method
 ```
 
 At that point, the JVM process exits immediately even though the 20-second finalizer has not yet finished.
 
 :::note
-Currently, `gracefulShutdownTimeout` is implemented for the **JVM** and **Scala Native** only
+`gracefulShutdownTimeout` works on the **JVM** only. On Scala.js and Scala Native, `ZIOApp` installs no shutdown hook, so the value has no effect and a signal does not run the finalizers.
 :::
 
 **See also:** [How to Build and Run a ZIO Application on Scala Native](../../guides/scala-native.md) — a step-by-step guide to cross-compiling a `ZIOApp` as a Scala Native binary.

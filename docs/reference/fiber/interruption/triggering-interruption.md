@@ -200,6 +200,126 @@ pending interrupt: true
 
 On the result side, `Cause#interruptOption` returns the `FiberId` of the first interruption in a cause, and `Exit#isInterrupted` and `Exit#isInterruptedOnly` answer the same questions as their `Cause` counterparts directly on an `Exit`. For tests, `Exit.interrupt(fiberId)` builds an interrupted `Exit`, and `Fiber.interruptAs(fiberId)` builds a fiber that has already ended with that interruption.
 
+## Interrupting on Behalf of Another Fiber
+
+`Fiber#interrupt` names the fiber that runs it, which is not always the fiber that decided to interrupt. Suppose a request handler cancels a slow database query and does not want to wait for the cleanup, so it forks the call. The forked fiber now runs `Fiber#interrupt`, so logs and `ZIO#onInterrupt` handlers show the id of a short-lived fiber instead of the id of the request handler.
+
+`Fiber#interruptAs` fixes this. Read the id of the current fiber before forking, and pass it on:
+
+```scala mdoc:compile-only
+import zio._
+
+def stopInBackground[E, A](fiber: Fiber[E, A])(cleanUp: Exit[E, A] => UIO[Any]): UIO[Any] =
+  ZIO.fiberIdWith { callerId =>
+    fiber.interruptAs(callerId).flatMap(cleanUp).forkDaemon
+  }
+```
+
+The program below cancels the query in three ways, and the query reports whether it was cancelled by the request handler:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  // Stands in for a slow database query that reports who cancelled it
+  def query(name: String, handler: FiberId, started: Promise[Nothing, Unit]): UIO[Nothing] =
+    (started.succeed(()) *> ZIO.never).onInterrupt { (interruptors: Set[FiberId]) =>
+      ZIO.debug(s"$name: cancelled by the request handler: ${interruptors.contains(handler)}")
+    }
+
+  def cancel(name: String)(stop: (Fiber[Nothing, Nothing], FiberId) => UIO[Any]): UIO[Unit] =
+    for {
+      handler <- ZIO.fiberId
+      started <- Promise.make[Nothing, Unit]
+      fiber   <- query(name, handler, started).fork
+      _       <- started.await
+      _       <- stop(fiber, handler)
+      _       <- fiber.await
+    } yield ()
+
+  val cleanUp: UIO[Unit] = ZIO.unit
+
+  def run =
+    cancel("interrupt, forked  ")((fiber, _) => (fiber.interrupt *> cleanUp).forkDaemon) *>
+      cancel("interruptAs, forked")((fiber, handler) => (fiber.interruptAs(handler) *> cleanUp).forkDaemon) *>
+      cancel("interruptFork      ")((fiber, _) => fiber.interruptFork)
+}
+```
+
+Only the forked `Fiber#interrupt` loses the id of the request handler:
+
+```
+interrupt, forked  : cancelled by the request handler: false
+interruptAs, forked: cancelled by the request handler: true
+interruptFork      : cancelled by the request handler: true
+```
+
+`Fiber#interruptFork` keeps the id of its caller, so prefer it when there is nothing to do after the fiber ends. Use `Fiber#interruptAs` in a forked fiber when there is.
+
+In a web server, the id tells us which request cancelled a query. The handler below must answer within one second. When the query is too slow, the handler answers `504 Gateway Timeout` at once, while the query closes its cursor and gives back its slot in the background. The query runs in a daemon fiber, because a handler that forks it with `ZIO#fork` completes only after the query has ended:
+
+```scala mdoc:compile-only
+import zio._
+
+object MainApp extends ZIOAppDefault {
+  // A slow report query. When it is cancelled, it logs by whom, and closes its cursor
+  def query(report: Int): UIO[String] =
+    ZIO.sleep(5.seconds).as(s"rows of report $report").onInterrupt { (interruptors: Set[FiberId]) =>
+      ZIO.debug(s"query $report: cancelled by ${interruptors.map(_.threadName).mkString(", ")}") *>
+        ZIO.sleep(500.millis) *>
+        ZIO.debug(s"query $report: cursor closed")
+    }
+
+  def cancelInBackground(fiber: Fiber[Nothing, String], report: Int): UIO[Any] =
+    ZIO.fiberIdWith { handlerId =>
+      (fiber.interruptAs(handlerId) *> ZIO.debug(s"query $report: slot is free again")).forkDaemon
+    }
+
+  // Answers within one second, with the report or with an error
+  def handle(report: Int): UIO[String] =
+    for {
+      handlerId <- ZIO.fiberId
+      _         <- ZIO.debug(s"GET /reports/$report: handled by ${handlerId.threadName}")
+      fiber     <- query(report).forkDaemon
+      result    <- fiber.join.timeout(1.second)
+      response <- result match {
+                    case Some(rows) => ZIO.succeed(s"200 OK, $rows")
+                    case None       => cancelInBackground(fiber, report).as("504 Gateway Timeout")
+                  }
+      _ <- ZIO.debug(s"GET /reports/$report: $response")
+    } yield response
+
+  def run =
+    ZIO.foreachPar(1 to 2)(handle) *> ZIO.sleep(1.second)
+}
+```
+
+Two requests arrive at the same time, and both queries are too slow. Each query names the fiber that handled its request:
+
+```
+GET /reports/1: handled by zio-fiber-293078687
+GET /reports/2: handled by zio-fiber-1186860297
+GET /reports/1: 504 Gateway Timeout
+GET /reports/2: 504 Gateway Timeout
+query 2: cancelled by zio-fiber-1186860297
+query 1: cancelled by zio-fiber-293078687
+query 1: cursor closed
+query 2: cursor closed
+query 2: slot is free again
+query 1: slot is free again
+```
+
+With `fiber.interrupt` instead of `fiber.interruptAs(handlerId)`, the server answers the same, but the ids in the `cancelled by` lines belong to no request:
+
+```
+GET /reports/1: handled by zio-fiber-1988400168
+GET /reports/2: handled by zio-fiber-800490924
+query 1: cancelled by zio-fiber-2136475012
+query 2: cancelled by zio-fiber-1564566523
+```
+
+This example leaves out one case: a production handler also has to cancel the query when the handler itself is interrupted, for example because the client disconnects.
+
 ## Interrupting a Fiber That Has Already Finished
 
 Interrupting a fiber that has already completed is a no-op, not an error. The fiber already holds its `Exit` value, so `Fiber#interrupt` returns that value immediately and does not turn a success into an interruption:

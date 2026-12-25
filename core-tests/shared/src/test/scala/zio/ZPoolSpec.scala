@@ -4,6 +4,22 @@ import zio.test.TestAspect._
 import zio.test._
 
 object ZPoolSpec extends ZIOBaseSpec {
+  private def checkShutdownDuringFinalization(startFinalizer: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
+    for {
+      entered <- Promise.make[Nothing, Unit]
+      resume  <- Promise.make[Nothing, Unit]
+      scope   <- Scope.make
+      item     = ZIO.acquireRelease(ZIO.unit)(_ => entered.succeed(()) *> resume.await)
+      pool    <- scope.extend(ZPool.make(item, 0 to 1, 1.hour))
+      _       <- startFinalizer(pool)
+      _       <- entered.await
+      closing <- scope.close(Exit.unit).forkDaemon
+      // The last item is still counted, so shutdown must wait for its finalizer.
+      status <- closing.status.repeatUntil(s => s.isSuspended || s.isDone)
+      _      <- resume.succeed(())
+      result <- Live.live(closing.await.timeout(5.seconds))
+    } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
+
   def spec =
     suite("ZPoolSpec") {
       test("preallocates pool items") {
@@ -133,6 +149,16 @@ object ZPoolSpec extends ZIOBaseSpec {
             min     <- count.get
           } yield assertTrue(min == 10 && max == 15)
         } @@ exceptJS(nonFlaky(10)) +
+        test("shutdown completes when the last invalidated item finishes finalizing") {
+          checkShutdownDuringFinalization { pool =>
+            ZIO.scoped(pool.get.flatMap(pool.invalidate)).fork
+          }
+        } +
+        test("shutdown completes when the last expired item finishes finalizing") {
+          checkShutdownDuringFinalization { pool =>
+            ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
+          }
+        } +
         test("shutdown robustness") {
           for {
             count <- Ref.make(0)
@@ -154,6 +180,30 @@ object ZPoolSpec extends ZIOBaseSpec {
             _     <- fiber.interrupt
           } yield assertCompletes
         } @@ exceptJS(nonFlaky) +
+        test("get that times out does not keep an item that is returned later") {
+          for {
+            pool     <- ZPool.make(ZIO.unit, 1)
+            holder   <- Scope.make
+            _        <- holder.extend(pool.get)
+            timedOut <- Live.live(pool.get.timeout(20.millis))
+            _        <- holder.close(Exit.unit)
+            // The scope of the `get` that timed out is still open here.
+            next <- Live.live(ZIO.scoped(pool.get).timeout(5.seconds))
+          } yield assertTrue(timedOut.isEmpty, next.isDefined)
+        } @@ exceptJS(nonFlaky(10)) +
+        test("interrupted get does not keep an item whose creation completes later") {
+          for {
+            creating <- Promise.make[Nothing, Unit]
+            created  <- Promise.make[Nothing, Unit]
+            pool     <- ZPool.make((creating.succeed(()) *> created.await).uninterruptible, 0 to 1, 1.hour)
+            getter   <- pool.get.fork
+            _        <- creating.await
+            _        <- getter.interrupt
+            _        <- created.succeed(())
+            // The scope of the interrupted `get` is still open here.
+            next <- Live.live(ZIO.scoped(pool.get).timeout(5.seconds))
+          } yield assertTrue(next.isDefined)
+        } @@ exceptJS(nonFlaky(10)) +
         test("make in uninterruptible region") {
           for {
             _ <- ZIO.scoped(ZPool.make(ZIO.unit, 10 to 15, 60.seconds).uninterruptible)
