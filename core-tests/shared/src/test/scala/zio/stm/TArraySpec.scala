@@ -790,7 +790,13 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.empty[Int].commit
           result <- tArray.maxOption.commit
         } yield assert(result)(isNone)
-      }
+      },
+      test("passes a leading null to the Ordering") {
+        for {
+          tArray <- TArray.make[String](null, "b").commit
+          result <- tArray.maxOption.commit.exit
+        } yield assert(result)(dies(isSubtype[NullPointerException](anything)))
+      } @@ exceptJS
     ),
     suite("minOption")(
       test("computes correct minimum") {
@@ -825,6 +831,18 @@ object TArraySpec extends ZIOBaseSpec {
           result <- tArray.reduceOption(_ + _).commit
         } yield assert(result)(isNone)
       },
+      test("returns Some(null) for an array holding a single null") {
+        for {
+          tArray <- TArray.make[String](null).commit
+          result <- tArray.reduceOption(_ + _).commit
+        } yield assert(result)(isSome(isNull))
+      },
+      test("passes null elements and null results to op") {
+        for {
+          tArray <- TArray.make[String](null, "a", "b", "c").commit
+          result <- tArray.reduceOption((acc, a) => if (a == "b") null else s"$acc+$a").commit
+        } yield assert(result)(isSome(equalTo("null+c")))
+      },
       test("is atomic") {
         for {
           tArray    <- makeStair(N).commit
@@ -852,6 +870,20 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.empty[Int].commit
           result <- tArray.reduceOptionSTM(sumSucceed).commit
         } yield assert(result)(isNone)
+      },
+      test("returns Some(null) for an array holding a single null") {
+        for {
+          tArray <- TArray.make[String](null).commit
+          result <- tArray.reduceOptionSTM((acc: String, a: String) => STM.succeed(acc + a)).commit
+        } yield assert(result)(isSome(isNull))
+      },
+      test("passes null elements and null results to op") {
+        for {
+          tArray <- TArray.make[String](null, "a", "b", "c").commit
+          result <- tArray
+                      .reduceOptionSTM((acc: String, a: String) => STM.succeed(if (a == "b") null else s"$acc+$a"))
+                      .commit
+        } yield assert(result)(isSome(equalTo("null+c")))
       },
       test("is atomic") {
         for {
