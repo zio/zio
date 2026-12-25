@@ -5633,6 +5633,44 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamEnv    <- streamEnv.get
               finalizerEnv <- finalizerEnv.get
             } yield assertTrue(streamEnv == "env", finalizerEnv == "env")
+          },
+          test("a finalizer outside a provideEnvironment sees the outer environment") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream
+                     .service[Int]
+                     .provideEnvironment(ZEnvironment(101))
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
+          test("a finalizer outside a provideEnvironment runs when the inner environment lacks its service") {
+            for {
+              ran <- Ref.make(false)
+              exit <- ZStream
+                        .service[String]
+                        .provideEnvironment(ZEnvironment("inner"))
+                        .ensuring(ZIO.service[Int] *> ran.set(true))
+                        .runCollect
+                        .provideEnvironment(ZEnvironment(1))
+                        .exit
+              ran <- ran.get
+            } yield assertTrue(ran, exit == Exit.succeed(Chunk("inner")))
+          },
+          test("nested finalizers each see the environment provided around them") {
+            for {
+              seen <- Ref.make(List.empty[Int])
+              _ <- ZStream
+                     .service[Int]
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(2))
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(1))
+                     .runDrain
+              seen <- seen.get
+            } yield assertTrue(seen.reverse == List(2, 1))
           }
         ),
         suite("from")(
