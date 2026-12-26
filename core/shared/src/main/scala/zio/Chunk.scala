@@ -355,22 +355,26 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    * of each run: `Chunk(1, 1, 2, 2, 1).dedupe` is `Chunk(1, 2, 1)`. A run of
    * `null` elements keeps its first `null`, like any other run.
    */
-  def dedupe: Chunk[A] = {
-    val builder = ChunkBuilder.make[A]()
+  def dedupe: Chunk[A] =
+    if (isEmpty) Chunk.empty
+    else {
+      // Starts from the first element, not from `null`, because an element can be `null`.
+      val iterator = chunkIterator
+      val builder  = ChunkBuilder.make[A]()
+      var lastA    = iterator.nextAt(0)
+      builder += lastA
 
-    // `lastA` is `NoValue` before the first element, because an element can
-    // be `null`.
-    var lastA: A = NoValue.asInstanceOf[A]
+      var index = 1
+      while (iterator.hasNextAt(index)) {
+        val a = iterator.nextAt(index)
+        if (a != lastA) builder += a
 
-    foreach { a =>
-      val isFirstElement = lastA.asInstanceOf[AnyRef] eq NoValue
-      if (isFirstElement || a != lastA) builder += a
+        lastA = a
+        index += 1
+      }
 
-      lastA = a
+      builder.result()
     }
-
-    builder.result()
-  }
 
   /**
    * Returns the element at the specified index as a `Double`. On a chunk backed

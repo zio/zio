@@ -780,6 +780,9 @@ object ChunkSpec extends ZIOBaseSpec {
       },
       test("keeps the first of the null elements at the start") {
         assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
+      },
+      test("returns an empty chunk for an empty chunk") {
+        assertTrue(Chunk.empty[Int].dedupe.isEmpty)
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {
