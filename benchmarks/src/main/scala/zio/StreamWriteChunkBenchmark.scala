@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Operators that write each element of a chunk with `ZChannel.writeChunk`:
  * `flattenChunks` on every upstream chunk, and `mapZIOPar` on every chunk of
- * results. 100,000 elements, in upstream chunks of 1, 16 and 4,096 elements.
+ * results. 100,000 elements, in upstream chunks of 1, 2, 16 and 4,096 elements.
  */
 @State(JScope.Benchmark)
 @BenchmarkMode(Array(Mode.Throughput))
@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 @Measurement(iterations = 6, time = 2)
 @Fork(1)
 class StreamWriteChunkBenchmark {
-  @Param(Array("1", "16", "4096"))
+  @Param(Array("1", "2", "16", "4096"))
   var chunkSize: Int = _
 
   val elements = 100000

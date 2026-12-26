@@ -2046,16 +2046,39 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
     val len = outs.length
 
-    // Each element is an `Emit` followed by the rest, built when the `Emit` is done. `flatMap` rather than `*>`,
-    // whose by-name argument would be one more allocation per element.
-    def writer(idx: Int): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
-      if (idx == len) ZChannel.unit
-      else ZChannel.write(outs(idx)).flatMap(_ => writer(idx + 1))
+    if (len == 0) ZChannel.unit
+    else if (len == 1) ZChannel.write(outs(0))
+    else
+      // Suspended, so that each run of the channel has its own `ChunkWriter`, and so its own index
+      ZChannel.suspend(new ChunkWriter(outs).writeNext())
+  }
 
-    // A single element needs no continuation: writing it ends with `Unit`, as the end of the chunk does
-    val isSingleton = len == 1
-    if (isSingleton) ZChannel.write(outs(0))
-    else writer(0)
+  /**
+   * Writes the elements of `outs`, which has at least one, for one run of
+   * `writeChunk`. It is itself the function that continues after each element,
+   * so all the elements share one continuation. `flatMap` would build one for
+   * each.
+   */
+  private final class ChunkWriter[Out](outs: Chunk[Out])(implicit trace: Trace)
+      extends (Unit => ZChannel[Any, Any, Any, Any, Nothing, Out, Unit]) {
+    private[this] val lastIdx = outs.length - 1
+    private[this] var idx     = 0
+
+    private[this] val thenWriteNext =
+      new Fold.K[Any, Any, Any, Any, Nothing, Nothing, Out, Unit, Unit](this, Fold.failCauseIdentity)
+
+    def apply(unit: Unit): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
+      writeNext()
+
+    def writeNext(): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
+      val emit   = ZChannel.write(outs(idx))
+      val isLast = idx == lastIdx
+      idx += 1
+
+      // The last element needs no continuation: writing it ends with `Unit`, as the channel does
+      if (isLast) emit
+      else Fold[Any, Any, Any, Any, Nothing, Nothing, Out, Unit, Unit](emit, thenWriteNext)
+    }
   }
 
   /**
