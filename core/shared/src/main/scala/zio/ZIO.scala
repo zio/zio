@@ -6461,7 +6461,15 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         if (clock eq Clock.ClockLive) {
           val limit = duration
           if (limit > Duration.Zero) {
-            val race = new TimeoutRace[R, E, A, B1](self, limit, f, b, caller, status.runtimeFlags)
+            val race =
+              new TimeoutRace[R, E, A, B1](
+                effect = self,
+                duration = limit,
+                onSuccess = f,
+                onTimeout = b,
+                caller = caller,
+                callerFlags = status.runtimeFlags
+              )
             ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
           } else {
             // A deadline that has already elapsed would interrupt the effect before it starts.
@@ -6543,7 +6551,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           graft.applyOnExit(effect)
         }
 
-      child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, null)(Unsafe)
+      child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, overrideScope = null)(Unsafe)
       child.addObserver(exit => internal.FiberRuntime.resumeAndYield(resumeCaller, result(exit)))(Unsafe)
       child.startAndYield(childEffect)
 
