@@ -1514,6 +1514,15 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
   private[zio] def startConcurrently(effect: ZIO[_, E, A]): Unit =
     tell(FiberMessage.Resume(effect))
 
+  /**
+   * Same as [[startConcurrently]], for a caller that is itself a fiber about to
+   * suspend. On the default executor of the JVM and Scala Native, this fiber
+   * can then start on the thread that the caller leaves, instead of waking up
+   * another one.
+   */
+  private[zio] def startAndYield(effect: ZIO[_, E, A]): Unit =
+    tellAndYield(FiberMessage.Resume(effect))
+
   private[zio] def startSuspended()(implicit unsafe: Unsafe): ZIO[_, E, A] => Any = {
     val callback = new AsyncContWith.Callback(self)
 
@@ -1531,6 +1540,17 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
     // Attempt to spin up fiber, if it's not already running:
     if (running.compareAndSet(false, true)) drainQueueLaterOnExecutor(false)
+  }
+
+  /**
+   * Same as [[tell]], for a caller that is itself a fiber about to suspend or
+   * to end: see [[zio.Executor#submitAndYield]]. No other thread is woken up,
+   * so this fiber waits for as long as the caller then keeps its thread.
+   */
+  private def tellAndYield(message: FiberMessage): Unit = {
+    inbox.add(message)
+
+    if (running.compareAndSet(false, true)) drainQueueLaterOnExecutor(true)
   }
 
   private[zio] def tellAddChild(child: Fiber.Runtime[_, _]): Unit =
@@ -1637,6 +1657,14 @@ object FiberRuntime {
   def apply[E, A](fiberId: FiberId.Runtime, fiberRefs: FiberRefs, runtimeFlags: RuntimeFlags): FiberRuntime[E, A] =
     new FiberRuntime(fiberId, fiberRefs, runtimeFlags)
 
+  /**
+   * Same as calling `callback`, the function that `ZIO.Async` passes to its
+   * `registerCallback`, for a caller that is itself a fiber about to suspend or
+   * to end: see [[zio.Executor#submitAndYield]].
+   */
+  private[zio] def resumeAndYield[R, E, A](callback: ZIO[R, E, A] => Unit, effect: ZIO[R, E, A]): Unit =
+    callback.asInstanceOf[AsyncContWith.Callback].completeAndYield(effect.asInstanceOf[ZIO.Erased])
+
   private[zio] val catastrophicFailure: AtomicBoolean = new AtomicBoolean(false)
 
   private val fiberFailureTracker: Cause.Folder[Set[MetricLabel], Any, Unit] =
@@ -1738,6 +1766,9 @@ object FiberRuntime {
         } else {
           false
         }
+
+      def completeAndYield(effect: ZIO.Erased): Unit =
+        if (compareAndSet(false, true)) fiber.tellAndYield(FiberMessage.Resume(effect))
 
       def completeCause(cause: Cause[Nothing]): Boolean =
         if (compareAndSet(false, true)) {
