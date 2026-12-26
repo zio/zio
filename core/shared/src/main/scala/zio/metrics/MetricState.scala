@@ -65,7 +65,12 @@ object MetricState {
     min: Double,
     max: Double,
     sum: Double
-  ) extends MetricState[MetricKeyType.Histogram]
+  ) extends MetricState[MetricKeyType.Histogram] {
+
+    // `count` and `sum` tell two states apart well enough. Hashing `buckets` would box each of its numbers, for each
+    // metric of a snapshot.
+    override def hashCode(): Int = 31 * count.## + sum.##
+  }
 
   /**
    * The state of a summary. `quantiles` pairs each requested quantile, in
@@ -81,5 +86,10 @@ object MetricState {
     min: Double,
     max: Double,
     sum: Double
-  ) extends MetricState[MetricKeyType.Summary]
+  ) extends MetricState[MetricKeyType.Summary] {
+
+    // `count` and `sum` tell two states apart well enough. Hashing `quantiles` would box each of its numbers, for each
+    // metric of a snapshot.
+    override def hashCode(): Int = 31 * count.## + sum.##
+  }
 }
