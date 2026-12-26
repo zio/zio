@@ -204,8 +204,6 @@ lazy val root3 = project
     ) *
   )
 
-lazy val zioExamples = RootProject(file("zio-examples"))
-
 lazy val root = project
   .in(file("."))
   .settings(
@@ -218,7 +216,7 @@ lazy val root = project
     ),
     welcomeMessage
   )
-  .aggregate(root213, zioExamples)
+  .aggregate(root213)
   .enablePlugins(ScalaJSPlugin)
 
 lazy val core = crossProject(JSPlatform, JVMPlatform, NativePlatform)
@@ -551,11 +549,11 @@ lazy val commonJunitTestSettings = Seq(
   libraryDependencies ++= Seq(
     "junit"                     % "junit"                          % "4.13.2" % Test,
     "org.scala-lang.modules"   %% "scala-xml"                      % "2.5.0"  % Test,
-    "org.apache.maven"          % "maven-embedder"                 % "3.9.16" % Test,
-    "org.apache.maven"          % "maven-compat"                   % "3.9.16" % Test,
+    "org.apache.maven"          % "maven-embedder"                 % "3.10.3" % Test,
+    "org.apache.maven"          % "maven-compat"                   % "3.10.3" % Test,
     "com.google.inject"         % "guice"                          % "6.0.0"  % Test,
-    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.1"  % Test,
-    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "1.9.27" % Test,
+    "org.eclipse.sisu"          % "org.eclipse.sisu.inject"        % "1.1.2"  % Test,
+    "org.apache.maven.resolver" % "maven-resolver-connector-basic" % "2.0.27" % Test,
     "org.apache.maven.resolver" % "maven-resolver-transport-http"  % "1.9.27" % Test,
     "org.codehaus.plexus"       % "plexus-component-annotations"   % "2.2.0"  % Test,
     "org.slf4j"                 % "slf4j-simple"                   % "2.0.20" % Test
@@ -664,14 +662,14 @@ lazy val benchmarks = project.module
         "com.twitter"               %% "util-core"     % "24.2.0",
         "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
         "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
-        "io.projectreactor"          % "reactor-core"  % "3.8.8",
+        "io.projectreactor"          % "reactor-core"  % "3.9.1",
         "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
         "org.jctools"                % "jctools-core"  % "4.0.7",
         "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
         "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
-        "qa.hedgehog"               %% "hedgehog-core" % "0.15.1",
+        "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
         "com.github.japgolly.nyaya" %% "nyaya-gen"     % nyanaVersion,
-        "org.springframework"        % "spring-core"   % "7.0.10"
+        "org.springframework"        % "spring-core"   % "7.1.1"
       )
     },
     excludeDependencies ++= {

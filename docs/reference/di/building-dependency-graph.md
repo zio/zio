@@ -11,6 +11,8 @@ keywords:
   - "Compile-time Dependency Validation"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 We have two options to build a dependency graph:
 
 1. [Manual layer construction](manual-layer-construction.md)— This method uses ZIO's composition operators such as horizontal (`++`) and vertical (`>>>`) compositions.
@@ -18,14 +20,15 @@ We have two options to build a dependency graph:
 
 Assume we have the following dependency graph with two top-level dependencies:
 
-```
-           DocRepo                ++          UserRepo
-      ____/   |   \____                       /     \
-     /        |        \                     /       \
- Logging  Database  BlobStorage          Logging   Database
-                         |                  
-                      Logging            
-```
+<ThemedImage
+  alt="DocRepo needs Logging, Database and BlobStorage. UserRepo needs Logging and Database. BlobStorage needs Logging. Each arrow points from a layer to a service it needs. Logging is built once and shared by DocRepo, UserRepo and BlobStorage. Database is shared by DocRepo and UserRepo."
+  sources={{
+    light: '/img/docrepo-shared-graph-light.svg',
+    dark: '/img/docrepo-shared-graph-dark.svg',
+  }}
+/>
+
+The picture shows the two top-level dependencies, and which services they share.
 
 ```scala mdoc:invisible:nest
 import zio._

@@ -746,7 +746,7 @@ We deprecated the `Fiber.ID` and moved it to the `zio` package and called it the
 
 | ZIO 1.0        | ZIO 2.x       |
 |----------------|---------------|
-| `zio.Fiber.ID` | `zio.FiberID` |
+| `zio.Fiber.ID` | `zio.FiberId` |
 
 ## Runtime, Platform and Executor
 
@@ -822,7 +822,7 @@ object MainApp {
 }
 ```
 
-This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. 
+This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. The [Unsafe](../../reference/core/unsafe.md) page explains when to use the unsafe ones, and how.
 
 To run an unsafe operator, we need implicit value of `Unsafe` in scope. This works particularly well in Scala 3 due to its support for implicit function types championed by Martin Odersky. In Scala 3 we can use the `Unsafe.unsafely` operator to create a block of code in which we can freely call unsafe operators:
 
@@ -2686,7 +2686,7 @@ for {
 } yield ()
 ```
 
-Visit the [Hub](../../reference/concurrency/hub.md) page to learn more about it.
+Visit the [Hub](../../reference/concurrency/primitives/hub.md) page to learn more about it.
 
 ### ZIO Aspects
 

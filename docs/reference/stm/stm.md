@@ -76,7 +76,7 @@ There are many other variants of the `STM.retry` combinator like `STM.check` so 
 
 STM transactions compose sequentially so that both STM effects are executed. However, STM transactions can also compose transactions as alternatives so that only one STM effect is executed by making use of `orTry` on STM effects. 
 
-Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sA` is abandoned with no effect and then `sB` runs. Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
+Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sB` runs; a failure of `sA` is not caught, and any writes `sA` made before it retried are not discarded (use `orElse` to discard them first). Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
 
 Using `orTry` is an elegant technique that can be used to determine whether or not an STM transaction needs to block. For example, we can take `transferMoneyNoMatterWhat` and turn it into an STM transaction that will fail immediately if the sender does not have enough of money instead of retrying by doing:
 
@@ -102,7 +102,7 @@ def run[E, A](effect: IO[E, A]): Either[E, A] =
 
 ### Running a Workflow After the Commit
 
-A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once the transaction has committed, which suits side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered. When the transaction retries, its body runs again from the start, and only the workflows registered by the final run are kept:
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs after the transaction ends, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered:
 
 ```scala mdoc
 run(for {
@@ -112,6 +112,25 @@ run(for {
   events <- log.get
   left   <- stock.get.commit
 } yield (events, left))
+```
+
+Whether the registered workflows run depends on how the transaction ran, not only on whether it committed:
+
+- When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
+- When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
+- A workflow registered in the first transaction of `ZSTM#orElse` still runs when that transaction fails or retries and the second one runs instead, although `ZSTM#orElse` throws away the first transaction's writes
+
+To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
+
+```scala mdoc
+run(for {
+  log    <- Ref.make(List.empty[String])
+  ready  <- TRef.make(false).commit
+  waiter <- (ready.get.flatMap(STM.check(_)).commit *> log.update("ready" :: _)).fork
+  _      <- ready.set(true).commit
+  _      <- waiter.join
+  events <- log.get
+} yield events)
 ```
 
 ### Conditional Transactions
@@ -128,7 +147,7 @@ run((for {
 } yield value).commit)
 ```
 
-To wait for a condition instead of skipping the work, `ZSTM#retryUntil` and `ZSTM#retryWhile` retry the transaction until its result passes a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
+To wait for a condition instead of skipping the work, `ZSTM#retryUntil` retries the transaction until its result satisfies a predicate, `ZSTM#retryWhile` retries it while its result satisfies a predicate, and `ZSTM#collectSTM` retries until a partial function is defined for the result. Like `STM.check`, they wait for a `TRef` that the transaction read to change before running it again.
 
 ### Repeating and Folding
 

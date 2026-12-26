@@ -32,7 +32,11 @@ lazy val rateLimit = RootProject(file("rate-limit"))
 
 lazy val batchDebounce = RootProject(file("batch-debounce"))
 
+lazy val zpool = RootProject(file("zpool"))
+
 lazy val handleErrors = RootProject(file("handle-errors"))
+
+lazy val stm = RootProject(file("stm"))
 
 lazy val root = project
   .in(file("."))
@@ -45,6 +49,7 @@ lazy val root = project
     backgroundJob,
     rateLimit,
     batchDebounce,
+    zpool,
     differCompositionalUpdates,
     scalaNative,
     migrateCatsEffect,
@@ -55,5 +60,6 @@ lazy val root = project
     streamsLargeFile,
     servicesAndLayers,
     handleErrors,
+    stm,
     testAZioApplication
   )

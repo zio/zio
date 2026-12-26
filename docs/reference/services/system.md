@@ -11,7 +11,7 @@ keywords:
   - "Configuration Access"
 ---
 
-System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./anatomy.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `System` for part of a program, install it with `ZIO.withSystem`, as [Replacing a Built-in Service](anatomy.md#replacing-a-built-in-service) shows.
+System service contains several useful functions related to system environments and properties. Both of **system environments** and **system properties** are key/value pairs. They are used to pass user-defined information to our application. It follows the shared [service pattern](./index.md) common to all of ZIO's built-in services: a `System` trait, a `Live` implementation, and a synchronous `UnsafeAPI` for interop. To use a different `System` for part of a program, install it with `ZIO.withSystem`, as [Replacing a Built-in Service](index.md#replacing-a-built-in-service) shows.
 
 Environment variables are key/value pairs that a process receives from its parent when it starts (on Scala.js, Node's `process.env`), while system properties are set inside the JVM, for example with `-Dkey=value`. The two kinds of access fail differently: environment variable methods fail with `SecurityException` if a security manager denies access, and any other error becomes a defect, while system property methods fail with the broader, unrefined `Throwable`. `lineSeparator` cannot fail at all (`UIO`).
 
@@ -114,7 +114,7 @@ val separator: UIO[String] = System.lineSeparator
 
 ## Synchronous Access (`unsafe`)
 
-`System` also exposes a synchronous `UnsafeAPI`, following the pattern described in [Anatomy of a Built-in Service](./anatomy.md#synchronous-access-the-unsafeapi). `SystemLive`'s `unsafe` implementation delegates directly to `java.lang.System.getenv`/`getenv()` for `env`/`envs`, `java.lang.System.getProperty`/`getProperties()` for `property`/`properties`, and `java.lang.System.lineSeparator` for `lineSeparator`, without running an effect:
+`System` also exposes a synchronous `UnsafeAPI`, following the pattern described in [shared design](./index.md#synchronous-access-the-unsafeapi). `SystemLive`'s `unsafe` implementation delegates directly to `java.lang.System.getenv`/`getenv()` for `env`/`envs`, `java.lang.System.getProperty`/`getProperties()` for `property`/`properties`, and `java.lang.System.lineSeparator` for `lineSeparator`, without running an effect:
 
 ```scala mdoc:compile-only
 import zio._

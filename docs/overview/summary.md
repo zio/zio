@@ -62,4 +62,6 @@ Finally, if you are an experienced functional programmer, then direct use of the
 
 ## Next Steps
 
+The [Concepts](concepts.md) page defines the words that the rest of the documentation uses, such as fiber, concurrent and interruption.
+
 If you are comfortable with the `ZIO` data type, and its family of type aliases, the next step is learning how to [create effects](creating-effects.md).

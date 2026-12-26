@@ -1,6 +1,13 @@
 ---
 id: tpriorityqueue
 title: "TPriorityQueue"
+description: "Transactional priority queue whose take returns the highest-priority value by Ordering, with offer, take, peek and snapshot operations."
+keywords:
+  - "Priority Queue"
+  - "STM Transactions"
+  - "Custom Ordering"
+  - "Queue Snapshot"
+  - "TPriorityQueue"
 ---
 
 A `TPriorityQueue[A]` is a mutable queue that can participate in STM transactions. A `TPriorityQueue` contains values of type `A` for which an `Ordering` is defined. Unlike a `TQueue`, `take` returns the highest priority value (the value that is first in the specified ordering) as opposed to the first value offered to the queue. The ordering of elements sharing the same priority when taken from the queue is not guaranteed.
@@ -24,7 +31,7 @@ val maxQueue: STM[Nothing, TPriorityQueue[Int]] =
   TPriorityQueue.empty(Ordering[Int].reverse)
 ```
 
-You can also create a `TPriorityQueue` initialized with specified elements using the `fromIterable` or `make` constructors". The `fromIterable` constructor takes a `Iterable` while the `make` constructor takes a variable arguments sequence of elements.
+You can also create a `TPriorityQueue` initialized with specified elements using the `fromIterable` or `make` constructors. The `fromIterable` constructor takes a `Iterable` while the `make` constructor takes a variable arguments sequence of elements.
 
 ## Offering elements to a TPriorityQueue
 

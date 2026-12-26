@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="392" viewBox="0 0 768 392" role="img" aria-labelledby="title desc">
+<title id="title">Layer instances with provide and provideShared</title>
+<desc id="desc">In suite(test1, test2).provide(dbLayer), each test gets its own instance of the layer: test1 uses Db 1 and test2 uses Db 2. In suite(test1, test2).provideShared(dbLayer), the suite builds one instance, Db 1, and both tests use it; it is released after the last test. provideShared on an outer suite shares one instance with every suite and test inside it. On a single test, provideShared builds the layer for that test, the same as provide. To share one instance between spec files, use bootstrap; see Sharing Layers Between Multiple Files.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
+<text x="196" y="24" text-anchor="middle" font-size="13" fill="#f3f4f6"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">suite(test1, test2).provide(dbLayer)</tspan></text>
+<rect x="16.5" y="40.5" width="359" height="227" rx="16" fill="none" stroke="#6b7280" stroke-width="1" stroke-dasharray="5 5"/>
+<text x="32" y="62" text-anchor="start" font-size="13" fill="#9ca3af">suite</text>
+<rect x="40.5" y="76.5" width="143" height="167" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="112" y="165" text-anchor="middle" font-weight="500"></text>
+<text x="112" y="104" text-anchor="middle" font-weight="500">test1</text>
+<rect x="56.5" y="168.5" width="111" height="43" rx="10" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="112" y="195" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">Db 1</tspan></text>
+<text x="112" y="156" text-anchor="middle" font-size="12.5" fill="#9ca3af">its own</text>
+<rect x="208.5" y="76.5" width="143" height="167" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="280" y="165" text-anchor="middle" font-weight="500"></text>
+<text x="280" y="104" text-anchor="middle" font-weight="500">test2</text>
+<rect x="224.5" y="168.5" width="111" height="43" rx="10" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="280" y="195" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">Db 2</tspan></text>
+<text x="280" y="156" text-anchor="middle" font-size="12.5" fill="#9ca3af">its own</text>
+<text x="196" y="292" text-anchor="middle" font-size="13" fill="#a5b4fc" font-weight="500">a new instance for each test</text>
+<text x="572" y="24" text-anchor="middle" font-size="13" fill="#f3f4f6"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">suite(test1, test2).provideShared(dbLayer)</tspan></text>
+<rect x="392.5" y="40.5" width="359" height="227" rx="16" fill="none" stroke="#6b7280" stroke-width="1" stroke-dasharray="5 5"/>
+<text x="408" y="62" text-anchor="start" font-size="13" fill="#9ca3af">suite</text>
+<rect x="496.5" y="76.5" width="151" height="43" rx="10" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="572" y="103" text-anchor="middle" fill="#a5b4fc"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">Db 1</tspan></text>
+<path d="M572 120 V136 H488 V158" fill="none" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M488 167 L483.5 158 L492.5 158 Z" fill="#a5b4fc"/>
+<path d="M572 120 V136 H656 V158" fill="none" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M656 167 L651.5 158 L660.5 158 Z" fill="#a5b4fc"/>
+<rect x="416.5" y="168.5" width="143" height="75" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="488" y="203" text-anchor="middle" font-weight="500">test1</text>
+<text x="488" y="221" text-anchor="middle" font-size="13" fill="#9ca3af">uses Db 1</text>
+<rect x="584.5" y="168.5" width="143" height="75" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="656" y="203" text-anchor="middle" font-weight="500">test2</text>
+<text x="656" y="221" text-anchor="middle" font-size="13" fill="#9ca3af">uses Db 1</text>
+<text x="572" y="292" text-anchor="middle" font-size="13" fill="#a5b4fc" font-weight="500">one instance, released after the last test</text>
+<g font-size="13" fill="#9ca3af">
+<text x="24" y="328"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">provideShared</tspan> on an outer suite shares one instance with every suite and test inside it.</text>
+<text x="24" y="350">On a single test, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">provideShared</tspan> builds the layer for that test, the same as <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">provide</tspan>.</text>
+<text x="24" y="372">To share one instance between spec files, use <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">bootstrap</tspan>; see Sharing Layers Between Multiple Files.</text>
+</g>
+</g>
+</svg>

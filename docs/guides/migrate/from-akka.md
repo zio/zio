@@ -1205,7 +1205,7 @@ There is also a work-in-progress implementation of the Raft protocol called [ZIO
 [8]: https://doc.akka.io/docs/akka/current/persistence.html
 [9]: https://edomata.ir/
 [10]: https://doc.akka.io/docs/akka/2.5.32/scheduler.html
-[11]: ../../reference/schedule.md
+[11]: ../../reference/schedule/index.md
 [12]: https://github.com/enragedginger/akka-quartz-scheduler
 [13]: https://doc.akka.io/docs/akka/current/common/circuitbreaker.html
 [14]: https://www.vroste.nl/rezilience/
@@ -1274,7 +1274,7 @@ There is also a work-in-progress implementation of the Raft protocol called [ZIO
 [77]: ../../reference/state-management/zstate.md
 [78]: https://doc.akka.io/docs/akka/current/typed/mailboxes.html
 [79]: ../../reference/concurrency/queue.md
-[80]: ../../reference/fiber/fiber.md
+[80]: ../../reference/fiber/index.md
 [81]: ../../reference/sync/index.md
 [82]: ../../reference/concurrency/ref.md
 [83]: ../../reference/concurrency/refsynchronized.md

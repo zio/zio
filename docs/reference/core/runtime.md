@@ -9,6 +9,8 @@ keywords:
   - "Fiber"
   - "ZIO Effect Execution"
 ---
+import ThemedImage from '@theme/ThemedImage';
+
 ```scala mdoc:invisible
 import zio.{FiberRefs, Runtime, RuntimeFlags, Task, UIO, Unsafe, URIO, ZEnvironment, ZIO}
 ```
@@ -28,7 +30,15 @@ So how can ZIO run these workflows? This is where the ZIO Runtime System comes i
 To simplify everything, we can think of a Runtime System like a black box that takes both the ZIO effect (`ZIO[R, E, A]`) and its environment (`R`). It will run this effect and return its result as an [`Exit[E, A]`](exit.md) value.
 
 
-![ZIO Runtime System](/img/zio-runtime-system.svg)
+<ThemedImage
+  alt="A box labelled ZIO Runtime System. The input on the left is an effect with its environment, (R, ZIO[R, E, A]), and the output on the right is an Exit[E, A]."
+  sources={{
+    light: '/img/runtime-system-light.svg',
+    dark: '/img/runtime-system-dark.svg',
+  }}
+/>
+
+A Runtime System takes an effect with its environment `R`, runs it, and returns an `Exit`.
 
 ## Responsibilities of the Runtime System
 
@@ -70,7 +80,7 @@ object RunZIOEffectUsingUnsafeRun extends scala.App {
 }
 ```
 
-We don't usually use this method to run our effects. One of the use cases of this method is when we are integrating legacy (non-effectful) code with the ZIO effect. It helps us to refactor a large legacy code base into a ZIO effect gradually: assume we have decided to refactor a component in the middle of an application and rewrite that with ZIO. We can start rewriting that component with the ZIO effect and then integrate that component with the existing code base using the `unsafe.run` function.
+We don't usually use this method to run our effects. One of the use cases of this method is when we are integrating legacy (non-effectful) code with the ZIO effect. It helps us to refactor a large legacy code base into a ZIO effect gradually: assume we have decided to refactor a component in the middle of an application and rewrite that with ZIO. We can start rewriting that component with the ZIO effect and then integrate that component with the existing code base using the `unsafe.run` function. [Unsafe](unsafe.md#best-practices) lists the rules to follow when we do so.
 
 ## Default Runtime
 
@@ -285,6 +295,8 @@ object MainApp extends ZIOAppDefault {
 ```
 
 ## Executors
+
+To find out why fibers wait for a thread and what to change, see [Diagnose a Slow or Stalled ZIO Application](../../guides/how-to/diagnose-a-slow-application.md).
 
 An `Executor` runs the steps of fibers: the runtime hands it `Runnable`s and it runs them on its threads. Each fiber runs on one of two executors. The default executor runs ordinary effects, and the blocking executor runs `ZIO.attemptBlocking`, `ZIO.succeedBlocking` and the other blocking effects.
 

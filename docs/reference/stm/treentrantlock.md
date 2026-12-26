@@ -1,6 +1,13 @@
 ---
 id: treentrantlock
 title: "TReentrantLock"
+description: "A reentrant read/write lock built on STM that lets many fibers read shared state while only one fiber at a time modifies it."
+keywords:
+  - "Read Write Lock"
+  - "Reentrant Lock"
+  - "Lock Upgrade and Downgrade"
+  - "Scoped Locking"
+  - "TReentrantLock"
 ---
 
 A `TReentrantLock` allows safe concurrent access to some mutable state efficiently, allowing multiple fibers to read the 
@@ -16,8 +23,7 @@ causing a deadlock.
 
 ## Semantics 
 
-This lock allows both readers and writers to reacquire read or write locks with reentrancy guarantees. Readers are not 
-allowed until all write locks held by the writing fiber have been released. Writers are not allowed unless there are no 
+This lock allows both readers and writers to reacquire read or write locks with reentrancy guarantees. Other fibers cannot acquire a read lock until the fiber holding the write lock has released all its write locks; the writing fiber itself may still acquire read locks. Writers are not allowed unless there are no 
 other locks or the fiber wanting to hold a write lock already has a read lock and there are no other fibers holding a 
 read lock. 
 
@@ -70,9 +76,9 @@ import zio.stm._
 val multipleReadLocksProgram: UIO[(Int, Int)] = for {
   lock          <- TReentrantLock.make.commit
   fiber0        <- lock.acquireRead.commit.fork // fiber0 acquires a read-lock
-  currentState1 <- fiber0.join                  // 1 read lock held
+  currentState1 <- fiber0.join                  // fiber0 holds 1 read lock
   fiber1        <- lock.acquireRead.commit.fork // fiber1 acquires a read-lock
-  currentState2 <- fiber1.join                  // 2 read locks held 
+  currentState2 <- fiber1.join                  // fiber1 holds 1 read lock; the lock has 2 in total (see readLocks)
 } yield (currentState1, currentState2)
 ```
 
@@ -98,11 +104,12 @@ val upgradeDowngradeProgram: UIO[(Boolean, Boolean, Boolean, Boolean)] = for {
 
 ## Acquiring a write lock in a contentious scenario
 
-A write lock can be acquired immediately only if one of the following conditions are satisfied:
+A write lock can be acquired immediately only if one of the following conditions is satisfied:
 1. There are no other holders of the lock
 2. The current fiber is already holding a read lock and there are no other parties holding a read lock
+3. The current fiber already holds the write lock (reentrancy)
 
-If either of the above scenarios are untrue then attempting to acquire a write lock will semantically block the fiber.
+If none of the above scenarios is true then attempting to acquire a write lock will semantically block the fiber.
 Here is an example which demonstrates that a write lock can only be obtained by the fiber once all other readers (except 
 the fiber attempting to acquire the write lock) have released their hold on the (read or write) lock.
 
@@ -125,7 +132,7 @@ lock and immediately tries to acquire a write lock. However, `f2` will have to s
 seconds to obtain a write lock because `f1` will release its hold on the lock and only then can `f2` acquire a hold for
 the write lock. 
 
-## Safer methods  (`readLock` and `writeLock`)
+## Safer methods (`readLock` and `writeLock`)
 
 Using `acquireRead`, `acquireWrite`, `releaseRead` and `releaseWrite` should be avoided for simple use cases relying on
 methods like `readLock` and `writeLock` instead. `readLock` and `writeLock` automatically acquire and release the lock

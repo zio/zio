@@ -13,7 +13,7 @@ keywords:
 
 When we are building applications we want to be resilient in the face of a transient failure. This is where we need to retry to overcome these failures.
 
-Retrying acts on typed failures. The retry operators are built on [`ZIO#catchAll`](catching.md), so they retry when the cause holds a typed failure, even alongside a defect. A cause with no typed failure, such as a defect or an interruption on its own, is not retried: the effect ends with that cause after the first attempt. The retry policies are [`Schedule`](../../schedule.md) values, which control how many times and how often to retry.
+Retrying acts on typed failures. The retry operators are built on [`ZIO#catchAll`](catching.md), so they retry when the cause holds a typed failure, even alongside a defect. A cause with no typed failure, such as a defect or an interruption on its own, is not retried: the effect ends with that cause after the first attempt. The retry policies are [`Schedule`](../../schedule/index.md) values, which control how many times and how often to retry.
 
 There are a number of useful methods on the ZIO data type for retrying failed effects:
 

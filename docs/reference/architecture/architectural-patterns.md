@@ -3,6 +3,8 @@ id: architectural-patterns
 title: "Architectural Patterns"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 In this section, we are going to talk about the design elements of a ZIO application and the ZIO idiomatic way of structuring codes to write ZIO applications.
 
 ## Onion Architecture
@@ -112,6 +114,16 @@ object Metrics extends ZIOAppDefault {
 
 object MainApp extends ZIOApp.Proxy(UserApp <> DocumentApp <> Metrics)
 ```
+
+<ThemedImage
+  alt="MainApp combines UserApp on port 8080, DocumentApp on port 8081 and the Metrics app on port 8082 with the <> operator, so the three run in parallel in one process. If one app fails, the other two are interrupted. The Metrics app serves /metrics for Prometheus to scrape."
+  sources={{
+    light: '/img/sidecar-fanout-light.svg',
+    dark: '/img/sidecar-fanout-dark.svg',
+  }}
+/>
+
+`MainApp` combines the three apps with `<>`, so they run in parallel in one process, and the Metrics app serves `/metrics` on its own port for Prometheus to scrape.
 
 ### Bootstrap Layer
 
