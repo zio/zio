@@ -5949,13 +5949,15 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assertTrue(shutdown)
           },
           test("shuts the hub down when the stream is run to the end") {
-            for {
-              hub <- Hub.bounded[Int](16)
-              _ <- ZIO.scoped {
-                     ZStream.fromHubScopedWithShutdown(hub).flatMap(stream => hub.publish(1) *> stream.take(1).runDrain)
-                   }
-              shutdown <- hub.isShutdown
-            } yield assertTrue(shutdown)
+            ZIO.scoped {
+              for {
+                hub      <- Hub.bounded[Int](16)
+                stream   <- ZStream.fromHubScopedWithShutdown(hub)
+                _        <- hub.publish(1)
+                _        <- stream.take(1).runDrain
+                shutdown <- hub.isShutdown
+              } yield assertTrue(shutdown)
+            }
           },
           test("keeps the hub open while the scope is open") {
             ZIO.scoped {
