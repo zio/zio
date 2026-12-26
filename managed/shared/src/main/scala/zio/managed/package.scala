@@ -448,7 +448,9 @@ package object managed extends ZManagedCompatPlatformSpecific {
      * effect. The managed effect describes subscribing to receive messages from
      * the hub while the stream describes taking messages from the hub.
      *
-     * The hub will be shut down once the stream is closed.
+     * The hub will be shut down once the stream is closed, or when the scope
+     * closes, whichever happens first. It is shut down even when the stream is
+     * never run.
      */
     def fromChunkHubManagedWithShutdown[O](
       hub: => Hub[Chunk[O]]
@@ -471,7 +473,9 @@ package object managed extends ZManagedCompatPlatformSpecific {
      * effect. The managed effect describes subscribing to receive messages from
      * the hub while the stream describes taking messages from the hub.
      *
-     * The hub will be shut down once the stream is closed.
+     * The hub will be shut down once the stream is closed, or when the scope
+     * closes, whichever happens first. It is shut down even when the stream is
+     * never run.
      */
     def fromHubManagedWithShutdown[A](
       hub: => Hub[A],

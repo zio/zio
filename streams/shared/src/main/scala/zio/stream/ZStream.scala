@@ -4963,14 +4963,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * effect. The scoped effect describes subscribing to receive messages from
    * the hub while the stream describes taking messages from the hub.
    *
-   * The hub will be shut down once the stream is closed.
+   * The hub will be shut down once the stream is closed, or when the scope
+   * closes, whichever happens first. It is shut down even when the stream is
+   * never run.
    */
   def fromChunkHubScopedWithShutdown[O](
     hub: => Hub[Chunk[O]]
   )(implicit trace: Trace): ZIO[Scope, Nothing, ZStream[Any, Nothing, O]] =
     ZIO.suspendSucceed {
       val hub0 = hub
-      fromChunkHubScoped(hub0).map(_.ensuring(hub0.shutdown))
+      // Added before subscribing, so the hub is shut down after the subscription is released
+      ZIO.addFinalizer(hub0.shutdown) *> fromChunkHubScoped(hub0).map(_.ensuring(hub0.shutdown))
     }
 
   /**
@@ -5055,7 +5058,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * effect. The scoped effect describes subscribing to receive messages from
    * the hub while the stream describes taking messages from the hub.
    *
-   * The hub will be shut down once the stream is closed.
+   * The hub will be shut down once the stream is closed, or when the scope
+   * closes, whichever happens first. It is shut down even when the stream is
+   * never run.
    */
   def fromHubScopedWithShutdown[A](
     hub: => Hub[A],
@@ -5063,7 +5068,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   )(implicit trace: Trace): ZIO[Scope, Nothing, ZStream[Any, Nothing, A]] =
     ZIO.suspendSucceed {
       val hub0 = hub
-      fromHubScoped(hub0, maxChunkSize).map(_.ensuring(hub0.shutdown))
+      // Added before subscribing, so the hub is shut down after the subscription is released
+      ZIO.addFinalizer(hub0.shutdown) *> fromHubScoped(hub0, maxChunkSize).map(_.ensuring(hub0.shutdown))
     }
 
   /**
