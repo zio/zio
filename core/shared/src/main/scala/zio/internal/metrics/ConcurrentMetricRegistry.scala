@@ -18,14 +18,14 @@ private[zio] class ConcurrentMetricRegistry {
 
   def snapshot()(implicit unsafe: Unsafe): Set[MetricPair.Untyped] = {
     val iterator = map.entrySet().iterator()
-    val result   = scala.collection.mutable.Set[MetricPair.Untyped]()
+    val result   = Set.newBuilder[MetricPair.Untyped]
     while (iterator.hasNext) {
       val value = iterator.next()
       val key   = value.getKey()
       val hook  = value.getValue()
-      result.add(MetricPair.make(key, hook.get()))
+      result += MetricPair.make(key, hook.get())
     }
-    result.toSet
+    result.result()
   }
 
   def get[Type <: MetricKeyType](

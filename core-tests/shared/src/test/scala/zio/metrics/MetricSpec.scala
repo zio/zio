@@ -605,6 +605,23 @@ object MetricSpec extends ZIOBaseSpec {
         pair3.metricKey.description.contains("description2")
       )
     },
+    test("equal histogram and summary states have the same hash code") {
+      def histogram(count: Long) =
+        MetricState.Histogram(Chunk((1.0, 1L), (2.0, count)), count, min = 0.5, max = 1.5, sum = 2.0)
+      def summary(sum: Double) =
+        MetricState.Summary(0.1, Chunk((0.5, Some(1.0)), (0.9, None)), count = 2L, min = 0.5, max = 1.5, sum)
+
+      assertTrue(
+        histogram(2L) == histogram(2L),
+        histogram(2L).hashCode == histogram(2L).hashCode,
+        histogram(2L).hashCode != histogram(3L).hashCode,
+        summary(2.0) == summary(2.0),
+        summary(2.0).hashCode == summary(2.0).hashCode,
+        summary(0.0) == summary(-0.0),
+        summary(0.0).hashCode == summary(-0.0).hashCode,
+        summary(2.0).hashCode != summary(3.0).hashCode
+      )
+    },
     test("trackDurationWith propagates regional tags") {
       val metric = Metric.timer("timer", ChronoUnit.MILLIS)
       val aspect = metric.trackDuration
