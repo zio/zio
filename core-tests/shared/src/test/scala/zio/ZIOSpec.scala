@@ -8,7 +8,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, flaky, forked, jvmOnly, nonFlaky, scala2Only, timeout, withLiveClock}
 import zio.test._
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.annotation.{nowarn, tailrec}
 import scala.util.{Failure, Success, Try}
 
@@ -2527,6 +2527,39 @@ object ZIOSpec extends ZIOBaseSpec {
         val io = (Clock.sleep(5.seconds) *> ZIO.succeed(true)).timeout(10.millis)
         assertZIO(Live.live(io))(isNone)
       },
+      test("live timeout starts only one child fiber") {
+        val starts = new AtomicInteger(0)
+        val supervisor = new Supervisor[Int] {
+          def value(implicit trace: Trace): UIO[Int] = ZIO.succeed(starts.get())
+
+          def onStart[R, E, A](
+            environment: ZEnvironment[R],
+            effect: ZIO[R, E, A],
+            parent: Option[Fiber.Runtime[Any, Any]],
+            fiber: Fiber.Runtime[E, A]
+          )(implicit unsafe: Unsafe): Unit = {
+            val _ = starts.incrementAndGet()
+          }
+
+          def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+        }
+
+        for {
+          result <- Live.live(ZIO.yieldNow.as(42).timeout(1.hour).supervised(supervisor))
+          count  <- supervisor.value
+        } yield assertTrue(result.contains(42), count == 1)
+      },
+      test("live timeout inherits FiberRefs after the interrupted effect finalizes") {
+        for {
+          ref     <- FiberRef.make(0)
+          started <- Promise.make[Nothing, Unit]
+          effect   = (started.succeed(()) *> ZIO.never).ensuring(ref.set(42))
+          fiber   <- Live.live(effect.timeout(1.second)).fork
+          _       <- started.await
+          result  <- fiber.join
+          value   <- ref.get
+        } yield assertTrue(result.isEmpty, value == 42)
+      } @@ timeout(10.seconds),
       test("timeout a long computation with an error") {
         val io = (Clock.sleep(5.seconds) *> ZIO.succeed(true)).timeoutFail(false)(10.millis)
         assertZIO(Live.live(io.exit))(fails(equalTo(false)))
