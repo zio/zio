@@ -6472,7 +6472,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
               )
             ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
           } else {
-            // A deadline that has already elapsed would interrupt the effect before it starts.
+            // When the deadline has already elapsed, an effect wins less often with `TimeoutRace` than with this race.
             raceSleep(f, limit)
           }
         } else {
