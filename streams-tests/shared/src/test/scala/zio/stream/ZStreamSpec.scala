@@ -3734,7 +3734,32 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamResult <- s.scanReduce(_ + _).runCollect
               chunkResult  <- s.runCollect.map(_.scan(0)(_ + _).tail)
             } yield assert(streamResult)(equalTo(chunkResult))
-          })
+          }),
+          test("passes a null first element to the function") {
+            assertZIO(
+              ZStream[String](null, "a", "b").scanReduce((acc, s) => s"$acc+$s").runCollect
+            )(equalTo(Chunk[String](null, "null+a", "null+a+b")))
+          }
+        ),
+        suite("scanZIO")(
+          test("evaluates the initial state once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream     = ZStream(10, 20).scanZIO(evaluated.incrementAndGet())((s, i) => ZIO.succeed(s + i))
+              first     <- stream.runCollect
+              second    <- stream.runCollect
+              count     <- ZIO.succeed(evaluated.get)
+            } yield assert((first, second, count))(equalTo((Chunk(1, 11, 31), Chunk(2, 12, 32), 2)))
+          },
+          test("runs the function once per element") {
+            for {
+              calls  <- Ref.make(0)
+              stream  = ZStream(1, 2, 3).scanZIO(0)((s, i) => calls.update(_ + 1).as(s + i))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+              count  <- calls.get
+            } yield assert((first, second, count))(equalTo((Chunk(0, 1, 3, 6), Chunk(0, 1, 3, 6), 6)))
+          }
         ),
         suite("schedule")(
           test("schedule") {

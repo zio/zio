@@ -289,7 +289,17 @@ object ZPool {
               Exit.unit // Handled during acquire
           }
 
-        ZIO.acquireRelease(acquire)(release).flatMap(_.result).disconnect
+        // `acquire` is uninterruptible, so it runs in its own fiber and an interrupted
+        // caller returns at once. An item that fiber still gets goes straight back, as
+        // the scope of the caller may stay open for long.
+        def acquireOrReturn: UIO[Attempted[E, A]] =
+          ZIO.fiberIdWith { fiberId =>
+            acquire.forkDaemon.flatMap { fiber =>
+              restore(fiber.join).onInterrupt(fiber.interruptAs(fiberId).flatMap(_.foreach(release)).forkDaemon)
+            }
+          }
+
+        ZIO.acquireRelease(acquireOrReturn)(release).flatMap(_.result)
       }
 
     /**
