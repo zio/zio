@@ -130,12 +130,15 @@ private[zio] abstract class RingBuffer[A](override final val capacity: Int)
     var state = STATE_LOOP
 
     while (state == STATE_LOOP) {
-      curHead = aHead.get
+      // Read `tail` before `head`. With the opposite order, `head` can be older
+      // than `tail`, and the queue then looks fuller than it is. If `tail` is
+      // old, the checks below fail and we try again.
       curTail = aTail.get
+      curHead = aHead.get
       val size      = curTail - curHead
       val available = aCapacity - size
       val forQueue  = math.min(offers, available)
-      if (forQueue == 0) {
+      if (forQueue <= 0) {
         state = STATE_FULL
       } else {
         enqHead = curTail
