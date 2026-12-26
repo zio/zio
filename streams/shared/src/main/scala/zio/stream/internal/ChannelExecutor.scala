@@ -444,7 +444,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): URIO[Env, Any] =
     if (finalizers.isEmpty) null
     else
-      provide(ZIO.foreach(finalizers)(_.finalizer.apply(ex).exit))
+      // `provide` reads `providedEnv` as each finalizer starts: the finalizer of a `Provide` restores the environment
+      // outside it, so the finalizers added outside that `Provide`, which run after it, see the outer environment
+      ZIO
+        .foreach(finalizers)(finalizer => provide(finalizer.finalizer.apply(ex)).exit)
         .map(results => Exit.collectAllDiscard(results))
         .unexit
 
