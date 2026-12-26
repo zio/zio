@@ -1063,6 +1063,67 @@ object ConfigProviderSpec extends ZIOBaseSpec {
         for {
           result <- configProvider.load(config)
         } yield assertTrue(result == List(Nil, List(1), List(1, 2)))
-      }
+      } +
+      suite("non-default delimiters")(
+        test("fromMap splits paths and sequences at each delimiter") {
+          ZIO
+            .foreach(Delimited.delimiters) { delim =>
+              ConfigProvider
+                .fromMap(Delimited.entries(delim), pathDelim = delim, seqDelim = delim)
+                .load(Delimited.config)
+            }
+            .map(results => assertTrue(results.forall(_ == Delimited.expected)))
+        },
+        test("fromProps splits paths and sequences at each delimiter") {
+          ZIO
+            .foreach(Delimited.delimiters) { delim =>
+              ZIO.foreachDiscard(Delimited.entries(delim)) { case (key, value) =>
+                TestSystem.putProperty(key, value)
+              } *>
+                ConfigProvider.fromProps(pathDelim = delim, seqDelim = delim).load(Delimited.config)
+            }
+            .map(results => assertTrue(results.forall(_ == Delimited.expected)))
+        },
+        test("fromEnv splits paths and sequences at each delimiter") {
+          // The environment variable names are upper-cased before they are split, so a delimiter made of
+          // lower-case letters, such as `ab`, does not split them.
+          ZIO
+            .foreach(Delimited.delimiters.filterNot(_ == "ab")) { delim =>
+              ZIO.foreachDiscard(Delimited.entries(delim)) { case (key, value) =>
+                TestSystem.putEnv(key.toUpperCase, value)
+              } *>
+                ConfigProvider.fromEnv(pathDelim = delim, seqDelim = delim).load(Delimited.config)
+            }
+            .map(results => assertTrue(results.forall(_ == Delimited.expected)))
+        },
+        test("fromAppArgs splits paths and sequences at each delimiter") {
+          ZIO
+            .foreach(Delimited.delimiters) { delim =>
+              val args = Chunk.fromIterable(Delimited.entries(delim).map { case (key, value) => s"--$key=$value" })
+              ConfigProvider
+                .fromAppArgs(ZIOAppArgs(args), pathDelim = delim, seqDelim = Some(delim))
+                .load(Delimited.config)
+            }
+            .map(results => assertTrue(results.forall(_ == Delimited.expected)))
+        }
+      )
+  }
+
+  object Delimited {
+    // Scala Native's `Pattern.quote` wraps `\E` in `\Q...\E` without escaping it, and its regex engine rejects
+    // the result
+    val delimiters: List[String] = List("|", "ab", " ") ++ (if (TestPlatform.isNative) Nil else List("\\E"))
+
+    def entries(delim: String): Map[String, String] =
+      Map(
+        s"app${delim}ports"         -> s"1${delim}2${delim}3",
+        s"app${delim}tags${delim}1" -> "v1",
+        s"app${delim}tags${delim}2" -> "v2"
+      )
+
+    val config: Config[(Chunk[Int], Map[String, String])] =
+      (Config.chunkOf("ports", Config.int) ++ Config.table("tags", Config.string)).nested("app")
+
+    val expected: (Chunk[Int], Map[String, String]) = (Chunk(1, 2, 3), Map("1" -> "v1", "2" -> "v2"))
   }
 }
