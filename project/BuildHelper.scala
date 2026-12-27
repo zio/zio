@@ -4,7 +4,6 @@ import sbt.*
 import sbt.Keys.*
 import sbtbuildinfo.*
 import sbtbuildinfo.BuildInfoKeys.*
-import sbtcrossproject.CrossPlugin.autoImport.*
 
 import scala.scalanative.build.{GC, Mode}
 import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
@@ -151,44 +150,6 @@ object BuildHelper {
         ) ++ std2xOptions ++ optimizerOptions(optimize, ScalaVersion.`2.13`, projectName = projectName)
       case _ => Seq.empty
     }
-
-  def platformSpecificSources(platform: String, conf: String, baseDirectory: File)(versions: String*) = for {
-    platform <- List("shared", platform)
-    version  <- "scala" :: versions.toList.map("scala-" + _)
-    result    = baseDirectory.getParentFile / platform.toLowerCase / "src" / conf / version
-    if result.exists
-  } yield result
-
-  def crossPlatformSources(scalaVer: String, platform: String, conf: String, baseDir: File) = {
-    val versions = CrossVersion.partialVersion(scalaVer) match {
-      case Some((2, 13)) =>
-        List("2.13+")
-      case Some((3, _)) =>
-        List("2.13+", "3")
-      case _ =>
-        List()
-    }
-    platformSpecificSources(platform, conf, baseDir)(versions: _*)
-  }
-
-  lazy val crossProjectSettings = Seq(
-    Compile / unmanagedSourceDirectories ++= {
-      crossPlatformSources(
-        scalaVersion.value,
-        crossProjectPlatform.value.identifier,
-        "main",
-        baseDirectory.value
-      )
-    },
-    Test / unmanagedSourceDirectories ++= {
-      crossPlatformSources(
-        scalaVersion.value,
-        crossProjectPlatform.value.identifier,
-        "test",
-        baseDirectory.value
-      )
-    }
-  )
 
   def stdSettings(prjName: String) = Seq(
     name                     := s"$prjName",

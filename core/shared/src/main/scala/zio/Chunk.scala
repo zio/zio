@@ -1394,8 +1394,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    *
    * '''WARNING''': The array must not be mutated after creating the chunk. If
    * you're unsure whether the array will be mutated, prefer
-   * `Chunk.fromIterable`, or `Chunk.from` on Scala 2.13 and 3, which create a
-   * copy of the provided array.
+   * `Chunk.fromIterable` or `Chunk.from`, which create a copy of the provided
+   * array.
    */
   def fromArray[A](array: Array[A]): Chunk[A] =
     (if (array.isEmpty) Empty
