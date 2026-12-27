@@ -5,7 +5,7 @@ import monix.execution.schedulers.TestScheduler
 import scala.concurrent.duration._
 import scala.util.Success
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Testing — TestScheduler → TestClock
  *

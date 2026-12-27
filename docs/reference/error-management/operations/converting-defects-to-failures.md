@@ -46,7 +46,7 @@ val effect2 =
 
 So what is the difference between `ZIO#absorb` and `ZIO#resurrect` operators?
 
-The `ZIO#absorb` can recover from both `Die` and `Interruption` causes. Using this operator we can absorb failures, defects and interruptions using `ZIO#absorb` operation. It attempts to convert all causes into a failure, throwing away all information about the cause of the error:
+The `ZIO#absorb` can recover from both `Die` and `Interrupt` causes, as long as the interruption comes from the effect itself (for example `ZIO.interrupt`); when the fiber is interrupted from outside, there is nothing to absorb and the fiber ends with the interruption. Using this operator we can absorb failures, defects and interruptions using `ZIO#absorb` operation. It attempts to convert all causes into a failure, throwing away all information about the cause of the error:
 
 ```scala mdoc:compile-only
 import zio._
@@ -98,10 +98,17 @@ object MainApp extends ZIOAppDefault {
 And, here is the output:
 
 ```scala
-timestamp=2022-02-18T14:21:52.559872464Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.InterruptedException: Interrupted by thread "zio-fiber-"
+<FAIL> couldn't recover from fiber interruption: Interrupt(Runtime(158410124,1796146976128,),Stack trace for thread "zio-fiber-158410124":
 	at <empty>.MainApp.effect2(MainApp.scala:10)
 	at <empty>.MainApp.effect2(MainApp.scala:11)
 	at <empty>.MainApp.effect2(MainApp.scala:12)
 	at <empty>.MainApp.run(MainApp.scala:15)
-	at <empty>.MainApp.run(MainApp.scala:16)"
+	at <empty>.MainApp.run(MainApp.scala:16))
+timestamp=2026-12-01T17:42:56.212833650Z level=ERROR thread=#zio-fiber-501539086 message="" cause="java.lang.InterruptedException: Interrupted by thread "zio-fiber-158410124"
+	at <empty>.MainApp.effect2(MainApp.scala:10)
+	at <empty>.MainApp.effect2(MainApp.scala:11)
+	at <empty>.MainApp.effect2(MainApp.scala:12)
+	at <empty>.MainApp.run(MainApp.scala:15)
+	at <empty>.MainApp.run(MainApp.scala:16)
+"
 ```

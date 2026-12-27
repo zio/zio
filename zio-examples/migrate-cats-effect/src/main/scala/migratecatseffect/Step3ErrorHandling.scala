@@ -2,7 +2,7 @@ package migratecatseffect
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Typing Your Error Channel
  *
@@ -17,7 +17,7 @@ import zio._
  */
 object Step3ErrorHandling extends ZIOAppDefault {
 
-  sealed trait AppError extends Throwable
+  sealed trait AppError                extends Throwable
   case class DbError(msg: String)      extends AppError
   case class TimeoutError(msg: String) extends AppError
 

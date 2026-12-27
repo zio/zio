@@ -3,7 +3,7 @@ package migratecatseffect.catseffect
 import cats.effect.{IO, IOApp}
 import cats.syntax.all._
 
-/**
+/*
  * Guide: Migrate from Cats Effect to ZIO
  * Section: Forking Fibers and Running Effects in Parallel
  *

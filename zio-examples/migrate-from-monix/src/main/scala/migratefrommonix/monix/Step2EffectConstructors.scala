@@ -5,7 +5,7 @@ import monix.eval.{Coeval, Task, TaskApp}
 
 import scala.concurrent.duration._
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Translating Effect Constructors + Coeval
  *

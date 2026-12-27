@@ -1,7 +1,7 @@
 package zio
 
 import zio.test.Assertion.isNull
-import zio.test.TestAspect.{blocking, nonFlaky, sequential, withLiveClock}
+import zio.test.TestAspect.{blocking, nonFlaky, sequential}
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicBoolean
@@ -70,15 +70,19 @@ object ZIOSpecJVM extends ZIOBaseSpec {
         p1.acquire()
         p2.acquire()
         for {
-          f <- f1.race(f2).fork
+          interrupted <- Promise.make[Nothing, Unit]
+          // `race` interrupts its fibers through the racing fiber, which passes
+          // the interruption on to them before running any finalizer: once
+          // this one has run, both fibers will stop before their next step.
+          f <- f1.race(f2).onInterrupt(interrupted.succeed(())).fork
           _  = latch.await()
           _ <- f.interruptFork
-          _ <- ZIO.sleep(2.millis) // No better way to do this, unfortunately
+          _ <- interrupted.await
           _  = p1.release()
           _  = p2.release()
           _ <- f.await
         } yield assertTrue(!p1Called.get(), !p2Called.get())
-      } @@ nonFlaky(100) @@ blocking @@ withLiveClock
+      } @@ nonFlaky(100) @@ blocking
     )
   ) @@ sequential
 }

@@ -39,17 +39,14 @@ object MainApp extends ZIOAppDefault {
 Now let's try to enter the zero for the second number and see what happens:
 
 ```scala
-Please enter the first number  (a): 5
-Please enter the second number (b): 0
-timestamp=2022-02-14T09:39:53.981143209Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.ArithmeticException: divide by zero
-at MainApp$.$anonfun$divide$1(MainApp.scala:16)
-at zio.ZIO$.$anonfun$die$1(ZIO.scala:3384)
-at zio.internal.FiberContext.runUntil(FiberContext.scala:255)
-at zio.internal.FiberContext.run(FiberContext.scala:115)
-at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1130)
-at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:630)
-at java.base/java.lang.Thread.run(Thread.java:831)
-at <empty>.MainApp.divide(MainApp.scala:16)"
+Enter the first number  (a): 5
+Enter the second number (b): 0
+timestamp=2026-12-01T17:45:52.504771630Z level=ERROR thread=#zio-fiber-416382519 message="" cause="java.lang.ArithmeticException: divide by zero
+	at MainApp$.$anonfun$divide$1(MainApp.scala:18)
+	...
+	at <empty>.MainApp.divide(MainApp.scala:18)
+	at <empty>.MainApp.run(MainApp.scala:9)
+"
 ```
 
 As we see, because we entered the zero for the denominator, the `ArithmeticException` defect, makes the application crash.
@@ -82,15 +79,13 @@ Another note about defects is that they are invisible, and they are not typed. W
 
 ```scala
 Enter the first number  (a): five
-timestamp=2022-02-18T06:36:25.984665171Z level=ERROR thread=#zio-fiber-0 message="Exception in thread "zio-fiber-2" java.lang.NumberFormatException: For input string: "five"
-	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
-	at java.base/java.lang.Integer.parseInt(Integer.java:660)
-	at java.base/java.lang.Integer.parseInt(Integer.java:778)
-	at scala.collection.StringOps$.toInt$extension(StringOps.scala:910)
-	at MainApp$.$anonfun$readNumber$3(MainApp.scala:16)
-	at MainApp$.$anonfun$readNumber$3$adapted(MainApp.scala:16)
-  ...
-	at <empty>.MainApp.run(MainApp.scala:9)"
+timestamp=2026-12-01T17:46:10.479270065Z level=ERROR thread=#zio-fiber-1437401665 message="" cause="java.lang.NumberFormatException: For input string: "five"
+	...
+	at MainApp$.$anonfun$readNumber$3(MainApp.scala:14)
+	at MainApp$.$anonfun$readNumber$3$adapted(MainApp.scala:14)
+	at <empty>.MainApp.readNumber(MainApp.scala:14)
+	at <empty>.MainApp.run(MainApp.scala:7)
+"
 ```
 
 The cause of this defect is also a programming error, which means we haven't validated input when parsing it. So let's try to validate the input, and make sure that it is a number. We know that if the entered input does not contain a parsable `Int` the `String#toInt` throws the `NumberFormatException` exception. As we want this exception to be typed, we import the `String#toInt` function using the `ZIO.attempt` constructor. Using this constructor the function signature would be as follows:

@@ -10,7 +10,7 @@ In the [motivation](motivation.md) section, we find out that the ordinary Scala 
 
 We can think of `ZLayer` as an alternative to constructors but with the following powerful features:
 - Composable with a nice ergonomic API
-- Asynchronous so it doesn't block the thread
+- Built from ZIO effects, so slow or blocking setup can run asynchronously or on the blocking thread pool (`ZIO.attemptBlocking`)
 - Effectful and resourceful
 - Support for concurrency and parallelism
 
@@ -35,7 +35,7 @@ We can say that each constructor is a function that takes some arguments as depe
 - `() => Compiler`
 - `(Formatter, Compiler) => Editor`
 
-The `ZLayer` reifies the conceptual idea of scala constructor and turned it into typed value which is equipped with lots of compositional operators and also supporting asynchronous operations.
+The `ZLayer` reifies the conceptual idea of scala constructor and turns it into a typed value which is equipped with lots of compositional operators and also supporting asynchronous operations.
 
 So in other words, `ZLayer` is a type-safe data type that describes the asynchronous, effectful and resourceful process of building the dependency graph. We can say that a `ZLayer[Input, E, Output]` is a recipe that takes some services as input and returns some services as output.
 
@@ -80,9 +80,11 @@ While Scala constructors are a type of Scala function. Composable functions in S
 With ZLayer we can compose them using operators like `++` and `>>>`:
 
 ```scala mdoc:compile-only
-val editor: ZLayer[Formatter with Compiler, Nothing, Editor] = 
+val editor: ZLayer[Any, Nothing, Editor] = 
   (Formatter.layer ++ Compiler.layer) >>> Editor.layer
 ```
+
+The result needs nothing: `++` builds `Formatter` and `Compiler`, and `>>>` feeds them to `Editor.layer`.
 
 Also, we can compose `Formatter` and `Editor` layers to create a new layer that takes the `Compiler` service and returns the` Editor` service:
 
@@ -256,7 +258,7 @@ object A {
     }
 }
 
-object ZIOApp extends ZIOAppDefault {
+object MainApp extends ZIOAppDefault {
   val myApp: ZIO[A, Nothing, Int] =
     for {
       a <- ZIO.serviceWith[A](_.a)
@@ -277,7 +279,7 @@ result: 25
 Releasing A
 ```
 
-We can see that the `A` service is initialized and carefull released when the application is shut down.
+We can see that the `A` service is initialized and carefully released when the application is shut down.
 
 Here is another example that uses auto closeable resources:
 
@@ -297,8 +299,6 @@ Finally, let's see a real-world example of creating a layer from scoped resource
 
 ```scala mdoc:silent
 import zio._
-import scala.io.Source._
-import java.io.{FileInputStream, FileOutputStream, Closeable}
 
 trait DBConfig
 trait Transactor
@@ -330,8 +330,8 @@ def scoped: ZIO[Scope, Throwable, UserRepository] =
 
 We can convert that to `ZLayer` with `ZLayer.scoped`:
 
-```scala mdoc:nest
-object UserRepositoyLive {
+```scala mdoc:silent:nest
+object UserRepositoryLive {
   val layer : ZLayer[Any, Throwable, UserRepository] =
     ZLayer.scoped(scoped)
 }
@@ -384,7 +384,7 @@ object KafkaProducer {
 
 ## Parallel Constructors
 
-With `Zlayer` all layers in the dependency graph are executed in parallel:
+With `ZLayer`, layers that do not depend on each other are built in parallel. Here `A` and `B` are independent, so `provide` builds them at the same time:
 
 ```scala mdoc:compile-only
 import zio._
@@ -413,7 +413,7 @@ object B {
     }
 }
 
-object ZIOApp extends ZIOAppDefault {
+object MainApp extends ZIOAppDefault {
   val myApp: ZIO[A with B, Nothing, Int] =
     for {
       a <- ZIO.serviceWith[A](_.a)
@@ -437,3 +437,10 @@ Initialized A
 result: 3
 ```
 
+## See Also
+
+- [Converting a Layer to a Scoped Value](../contextual/zlayer.md#converting-a-layer-to-a-scoped-value) — build a layer inside a scope with `ZLayer#build`.
+- [Converting a Layer to a ZIO Application](../contextual/zlayer.md#converting-a-layer-to-a-zio-application) — `ZLayer#launch`.
+- [Falling Back to an Alternate Layer](../contextual/zlayer.md#falling-back-to-an-alternate-layer) — `orElse` and `<>`.
+- [Retrying](../contextual/zlayer.md#retrying) — retry building a layer when it fails.
+- [Reloadable Services](../service-pattern/reloadable-services.md) — services that can be reloaded while the application runs.

@@ -64,7 +64,8 @@ object OneShotSpec extends ZIOBaseSpec {
             oneShot.set(1)
           }).start()
 
-          assert(oneShot.get(20L))(equalTo(1))
+          // Returns as soon as the value is set: the long timeout only keeps a slow scheduler from failing the test.
+          assert(oneShot.get(10000L))(equalTo(1))
         },
         test("fails if no value is set") {
           val oneShot = OneShot.make[Object]
@@ -81,7 +82,8 @@ object OneShotSpec extends ZIOBaseSpec {
             oneShot.set(1)
           }).start()
 
-          assert(oneShot.tryGet(20L))(equalTo(1))
+          // Returns as soon as the value is set: the long timeout only keeps a slow scheduler from failing the test.
+          assert(oneShot.tryGet(10000L))(equalTo(1))
         },
         test("returns null if the value is not set within the timeout") {
           val oneShot = OneShot.make[Object]

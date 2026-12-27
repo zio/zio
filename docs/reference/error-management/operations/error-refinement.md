@@ -12,12 +12,36 @@ keywords:
   - "Throwable"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ZIO has some operators useful for converting defects into failures. So we can take part in non-recoverable errors and convert them into the typed error channel and vice versa.
 
 Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior, but only change the error model. That is to say, if an effect fails or die, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still fail or die; and if an effect succeeds, then after `ZIO#refine*` or `ZIO#unrefine*`, it will still succeed; only the manner in which it signals the error will be altered by these two methods:
 
-1. The `ZIO#refine*` pinches off a piece of _failure_ of type `E`, and converts it into a _defect_.
-2. The `ZIO#unrefine*` pinches off a piece of a _defect_, and converts it into a _failure_ of type `E`.
+1. The `ZIO#refine*` keeps the _failures_ its partial function matches, and converts the rest into _defects_.
+2. The `ZIO#unrefine*` converts the first _defect_ its partial function matches into a typed _failure_.
+
+<ThemedImage
+  alt="ZIO.fail(e), or an exception thrown inside ZIO.attempt, gives a typed failure: Cause.Fail, shown in the error type E. ZIO.die(t), or an exception thrown inside ZIO.succeed, gives a defect: Cause.Die, not in the type. refineOrDie, refineToOrDie and refineOrDieWith turn the failures that the partial function does not match into defects; matched failures stay failures. unrefine, unrefineTo and unrefineWith turn the first defect that the partial function matches into the failure. orDie and orDieWith turn every failure into a defect; resurrect turns any defect into a failure. unrefine, unrefineTo and unrefineWith fail with the first matching defect and drop the rest of the cause. With no matching defect, unrefineWith maps each failure with f and keeps the defects."
+  sources={{
+    light: '/img/error-refinement-light.svg',
+    dark: '/img/error-refinement-dark.svg',
+  }}
+/>
+
+`refine*` turns the failures its partial function does not match into defects, and `unrefine*` turns the first defect it matches back into a failure.
+
+Here is what each one does to a cause that holds more than one error:
+
+<ThemedImage
+  alt="refineOrDie with case e: Foo => e turns the cause Fail(Foo) and Fail(Baz) into Fail(Foo) and Die(Baz): a failure the partial function does not match becomes a defect. unrefine with case e: Bar => e turns the cause Fail(Foo), Die(Bar) and Die(Baz) into Fail(Bar): the first matching defect becomes the failure and the rest of the cause is dropped. A throw inside ZIO.attempt becomes a failure; a throw inside ZIO.succeed becomes a defect. refineToOrDie[Foo] and unrefineTo[Bar] match by type and give the same results. An interruption in the cause stays with refineOrDie; when a defect matches, unrefine drops it."
+  sources={{
+    light: '/img/error-refinement-example-light.svg',
+    dark: '/img/error-refinement-example-dark.svg',
+  }}
+/>
+
+`refineOrDie` keeps the failures it matches and turns the rest into defects; `unrefine` keeps only the first defect it matches, as a failure.
 
 ## Refining
 
@@ -26,7 +50,7 @@ Note that both `ZIO#refine*` and `ZIO#unrefine*` do not alter the error behavior
 This operator **narrows** down the type of the error channel from `E` to the `E1`. It leaves the rest errors untyped, so everything that doesn't fit is turned into a defect. So it makes the error space **smaller**.
 
 ```scala
-ZIO[-R, +E, +A] {
+trait ZIO[-R, +E, +A] {
   def refineToOrDie[E1 <: E]: ZIO[R, E1, A]
 }
 ```
@@ -47,7 +71,7 @@ In this example, if the `input.toInt` throws any other exceptions other than `Nu
 
 It is the more powerful version of the previous operator. Instead of refining to one specific error type, we can refine to multiple error types using a partial function:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def refineOrDie[E1](pf: PartialFunction[E, E1]): ZIO[R, E1, A]
 }
@@ -84,7 +108,7 @@ object MainApp extends ZIOAppDefault {
 
 In the two previous refine combinators, we were dealing with exceptional effects whose error channel type was `Throwable` or a subtype of that. The `ZIO#refineOrDieWith` operator is a more powerful version of refining operators. It can work with any exceptional effect whether they are `Throwable` or not. When we narrow down the failure space, some failures become defects. To convert those failures to defects, it takes a function from `E` to `Throwable`:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def refineOrDieWith[E1](pf: PartialFunction[E, E1])(f: E => Throwable): ZIO[R, E1, A]
 }
@@ -117,7 +141,7 @@ object MainApp extends ZIOAppDefault {
 
 This operator **broadens** the type of the error channel from `E` to the `E1` and embeds some defects into it. So it is going from some fiber failures back to errors and thus making the error type **larger**:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def unrefineTo[E1 >: E]: ZIO[R, E1, A]
 }
@@ -137,7 +161,7 @@ def parseInt(input: String): ZIO[Any, NumberFormatException, Int] =
 
 It is a more powerful version of the previous operator. It takes a partial function from `Throwable` to `E1` and converts those defects to recoverable errors:
 
-```scala mdoc:compile-only
+```scala
 trait ZIO[-R, +E, +A] {
   def unrefine[E1 >: E](pf: PartialFunction[Throwable, E1]): ZIO[R, E1, A]
 }
@@ -194,7 +218,7 @@ val unrefined: ZIO[Any, Throwable, String] =
 
 ### `ZIO#unrefineWith`
 
-This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If it doesn't find any defect, it will apply the `f` which is a function from `E` to `E1`, and map all typed errors using this function:
+This is the most powerful version of unrefine operators. It takes a partial function, as the previous operator, and then tries to broaden the failure space by converting some of the defects to typed recoverable errors. If no defect matches the partial function, it keeps the defects and applies `f`, a function from `E` to `E1`, to every typed error:
 
 ```scala
 trait ZIO[-R, +E, +A] {

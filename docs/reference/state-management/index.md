@@ -29,6 +29,17 @@ From the aspect of concurrency, we have two general approaches to maintaining th
 
    1. **[Global Shared State](global-shared-state.md)**- ZIO has a powerful data type called `Ref`, which is the description of a mutable reference. We can use `Ref` to share the state between multiple fibers, e.g. producer and consumer components.
 
-   2. **[Fiber-local State](fiber-local-state.md)**— ZIO provides two data types called `FiberRef` and `ZState` that can be used to maintain the state in a concurrent environment, but each fiber has its own state. Their states are not shared between other fibers. This prevents them from clobbering each other's state.
+   2. **[Fiber-local State](../fiber/fiber-local-state/index.md)**— ZIO provides two data types called `FiberRef` and `ZState` that can be used to maintain the state in a concurrent environment, but each fiber has its own state. Their states are not shared between other fibers. This prevents them from clobbering each other's state.
 
-In this section, we will talk about these approaches.
+## Which Tool to Use
+
+Each tool keeps state for a different audience. The fiber-local tools are documented with the other fiber pages, under [Fiber-local State](../fiber/fiber-local-state/index.md):
+
+| Tool                                                                    | Who sees the state                                                       | Use it for                                                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [Recursion](state-management-using-recursion.md)                        | the computation that passes it along                                     | state that one computation threads through its own steps                                            |
+| [`Ref`](../concurrency/primitives/ref.md)                               | every fiber that holds the `Ref`                                         | state that many fibers read and update, such as a counter                                           |
+| [`Ref.Synchronized`](../concurrency/primitives/refsynchronized.md)      | every fiber that holds the `Ref.Synchronized`                            | shared state whose updates run effects                                                              |
+| [`FiberRef`](../fiber/fiber-local-state/fiberref.md)                    | one fiber; a forked fiber starts with a copy, and joining merges it back | context that follows a fiber, such as a request id or log annotations                               |
+| [`ZState`](../fiber/fiber-local-state/zstate.md)                        | one fiber, like `FiberRef`                                               | state that effects read and write through the environment with `ZIO.getState` and `ZIO.updateState` |
+| [`ThreadLocalBridge`](../fiber/fiber-local-state/threadlocal-bridge.md) | one fiber, copied into a Java `ThreadLocal`                              | fiber-local values that Java code reads from a `ThreadLocal`                                        |
