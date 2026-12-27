@@ -22,7 +22,7 @@ import zio.metrics.MetricLabel
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm._
 import zio.stream.ZStream.{DebounceState, HandoffSignal, zipChunks}
-import zio.stream.internal.{ZInputStream, ZReader}
+import zio.stream.internal.{Size, ZInputStream, ZReader}
 
 import java.io.{IOException, InputStream}
 import scala.collection.mutable
@@ -806,6 +806,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * arrive in the same chunk count as one burst: only the last element of each
    * chunk is held.
    *
+   * With a zero or negative duration nothing is held: the last element of every
+   * chunk is emitted.
+   *
    * This operator is useful if you have a stream of "bursty" events which
    * eventually settle down and you only need the final event of the burst.
    *
@@ -813,13 +816,19 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *   A search engine may only want to initiate a search after a user has
    *   paused typing so as to not prematurely recommend results.
    */
-  def debounce(d: => Duration)(implicit trace: Trace): ZStream[R, E, A] = {
+  def debounce(d: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
+    ZStream.suspend {
+      val holdFor = d
+      if (holdFor > Duration.Zero) debounceFor(holdFor)
+      else self.mapChunks(chunk => if (chunk.isEmpty) chunk else Chunk.single(chunk.last))
+    }
+
+  private def debounceFor(d: Duration)(implicit trace: Trace): ZStream[R, E, A] = {
     import DebounceState._
     import HandoffSignal._
 
     ZStream.unwrapScopedWith { scope =>
       for {
-        d       <- ZIO.succeed(d)
         handoff <- ZStream.Handoff.make[HandoffSignal[E, A]]
       } yield {
         def enqueue(last: Chunk[A]) =
@@ -1320,7 +1329,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Returns a stream without the first `n` elements of this stream. With `n` of
    * 0 or less, every element is kept.
    */
-  def drop(n: => Int)(implicit trace: Trace): ZStream[R, E, A] =
+  def drop(n: => Long)(implicit trace: Trace): ZStream[R, E, A] =
     self >>> ZPipeline.drop(n)
 
   /**
@@ -1521,9 +1530,14 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     f: A => ZStream[R1, E1, B]
   )(implicit trace: Trace): ZStream[R1, E1, B] =
     new ZStream[R1, E1, B](
-      channel.concatMap(ZChannel.writeChunk(_)).mergeMap[R1, Any, Any, Any, E1, Chunk[B]](n, bufferSize) {
-        f(_).channel
-      }
+      channel
+        .concatMap(ZChannel.writeChunk(_))
+        .mergeMap[R1, Any, Any, Any, E1, Chunk[B]](
+          Size.atLeastOne("flatMapPar", "n", n),
+          Size.atLeastOne("flatMapPar", "bufferSize", bufferSize)
+        ) {
+          f(_).channel
+        }
     )
 
   /**
@@ -1541,7 +1555,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream[R1, E1, B](
       channel
         .concatMap(ZChannel.writeChunk(_))
-        .mergeMap[R1, Any, Any, Any, E1, Chunk[B]](n, bufferSize, ZChannel.MergeStrategy.BufferSliding) {
+        .mergeMap[R1, Any, Any, Any, E1, Chunk[B]](
+          Size.atLeastOne("flatMapParSwitch", "n", n),
+          Size.atLeastOne("flatMapParSwitch", "bufferSize", bufferSize),
+          ZChannel.MergeStrategy.BufferSliding
+        ) {
           f(_).channel
         }
     )
@@ -1648,7 +1666,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     ev: A <:< ZStream[R1, E1, A1],
     trace: Trace
   ): ZStream[R1, E1, A1] =
-    flatMapPar[R1, E1, A1](n, outputBuffer)(ev(_))
+    flatMapPar[R1, E1, A1](
+      Size.atLeastOne("flattenPar", "n", n),
+      Size.atLeastOne("flattenPar", "outputBuffer", outputBuffer)
+    )(ev(_))
 
   /**
    * Like [[flattenPar]], but executes all streams concurrently.
@@ -1704,7 +1725,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           for {
             decider <- Promise.make[Nothing, (K, V) => UIO[UniqueKey => Boolean]]
             out <-
-              ZIO.acquireRelease(Queue.bounded[Exit[Option[E1], (K, Dequeue[Take[E1, V]])]](buffer))(_.shutdown)
+              ZIO.acquireRelease(
+                Queue.bounded[Exit[Option[E1], (K, Dequeue[Take[E1, V]])]](Size.atLeastOne("groupBy", "buffer", buffer))
+              )(_.shutdown)
             ref <- Ref.make[Map[K, UniqueKey]](Map())
             add <- self
                      .mapZIO(f)
@@ -1769,7 +1792,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
         def groupByKey(
           map: mutable.Map[K, Queue[Take[E, A]]],
-          outerQueue: Queue[Take[E, (K, Queue[Take[E, A]])]]
+          outerQueue: Queue[Take[E, (K, Queue[Take[E, A]])]],
+          capacity: Int
         ): ZChannel[R, E, Chunk[A], Any, E, Any, Any] =
           ZChannel.readWithCause(
             in =>
@@ -1781,7 +1805,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                         case cause if cause.isInterruptedOnly => ZIO.unit
                       }
                     case None =>
-                      Queue.bounded[Take[E, A]](buffer).flatMap { innerQueue =>
+                      Queue.bounded[Take[E, A]](capacity).flatMap { innerQueue =>
                         ZIO.succeed(map += key -> innerQueue) *>
                           outerQueue.offer(Take.single(key -> innerQueue)) *>
                           innerQueue.offer(Take.chunk(values)).catchSomeCause {
@@ -1790,7 +1814,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                       }
                   }
                 }
-              } *> groupByKey(map, outerQueue),
+              } *> groupByKey(map, outerQueue, capacity),
             e => ZChannel.fromZIO(outerQueue.offer(Take.failCause(e))),
             _ =>
               ZChannel.fromZIO {
@@ -1802,10 +1826,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
         ZStream.unwrapScopedWith { scope =>
           for {
-            map   <- ZIO.succeed(mutable.Map.empty[K, Queue[Take[E, A]]])
-            queue <- Queue.unbounded[Take[E, (K, Queue[Take[E, A]])]]
-            _     <- scope.addFinalizer(queue.shutdown)
-            _     <- (self.channel >>> groupByKey(map, queue)).drain.runIn(scope).forkIn(scope)
+            capacity <- ZIO.succeed(Size.atLeastOne("groupByKey", "buffer", buffer))
+            map      <- ZIO.succeed(mutable.Map.empty[K, Queue[Take[E, A]]])
+            queue    <- Queue.unbounded[Take[E, (K, Queue[Take[E, A]])]]
+            _        <- scope.addFinalizer(queue.shutdown)
+            _        <- (self.channel >>> groupByKey(map, queue, capacity)).drain.runIn(scope).forkIn(scope)
           } yield ZStream.fromQueueWithShutdown(queue).flattenTake
         }
       }
@@ -1824,7 +1849,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    *
    * @param chunkSize
-   *   size of the chunk
+   *   size of the chunk. The stream dies with an `IllegalArgumentException` if
+   *   it's below 1.
    */
   def grouped(chunkSize: => Int)(implicit trace: Trace): ZStream[R, E, Chunk[A]] =
     self >>> ZPipeline.grouped(chunkSize)
@@ -1836,7 +1862,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def groupedWithin(chunkSize: => Int, within: => Duration)(implicit
     trace: Trace
   ): ZStream[R, E, Chunk[A]] =
-    aggregateAsyncWithin(ZSink.collectAllN[A](chunkSize), Schedule.spaced(within))
+    ZStream.suspend {
+      val chunkSize0 = Size.atLeastOne("groupedWithin", "chunkSize", chunkSize)
+      aggregateAsyncWithin(ZSink.collectAllN[A](chunkSize0), Schedule.spaced(within))
+    }
 
   /**
    * Halts the evaluation of this stream when the provided IO completes. The
@@ -1879,9 +1908,15 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *
    * An element in the process of being pulled will not be interrupted when the
    * given duration completes. See `interruptAfter` for this behavior.
+   *
+   * A zero or negative duration has already elapsed: the result is empty, and
+   * this stream is not run.
    */
   def haltAfter(duration: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
-    haltWhen(Clock.sleep(duration))
+    ZStream.suspend {
+      val limit = duration
+      if (limit > Duration.Zero) haltWhen(Clock.sleep(limit)) else ZStream.empty
+    }
 
   /**
    * Halts the evaluation of this stream when the provided promise resolves. The
@@ -2032,9 +2067,15 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Specialized version of interruptWhen which interrupts the evaluation of
    * this stream after the given duration.
+   *
+   * A zero or negative duration has already elapsed: the result is empty, and
+   * this stream is not run.
    */
   def interruptAfter(duration: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
-    interruptWhen(Clock.sleep(duration))
+    ZStream.suspend {
+      val limit = duration
+      if (limit > Duration.Zero) interruptWhen(Clock.sleep(limit)) else ZStream.empty
+    }
 
   /**
    * Runs the stream and returns a combined string resulting from concatenating
@@ -2885,8 +2926,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
   /**
    * Re-chunks the elements of the stream into chunks of `n` elements each. The
-   * last chunk might contain less than `n` elements. A value of `n` below 1 is
-   * treated as 1.
+   * last chunk might contain less than `n` elements. The stream dies with an
+   * `IllegalArgumentException` if `n` is below 1.
    */
   def rechunk(n: => Int)(implicit trace: Trace): ZStream[R, E, A] =
     self >>> ZPipeline.rechunk(n)
@@ -3570,14 +3611,6 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     self.mapError(Some(_)).someOrFail(None)
 
   /**
-   * Extracts the optional value, or returns the given 'default'. Superseded by
-   * `someOrElse` with better type inference. This method was left for binary
-   * compatibility.
-   */
-  protected def someOrElse[A2](default: => A2)(implicit ev: A <:< Option[A2], trace: Trace): ZStream[R, E, A2] =
-    map(_.getOrElse(default))
-
-  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   def someOrElse[A2, C](default: => C)(implicit ev0: A <:< Option[A2], ev1: C <:< A2, trace: Trace): ZStream[R, E, A2] =
@@ -3611,8 +3644,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    */
   def sliding(chunkSize0: => Int, stepSize0: Int = 1)(implicit trace: Trace): ZStream[R, E, Chunk[A]] =
     ZStream.suspend {
-      val chunkSize = chunkSize0
-      val stepSize  = stepSize0
+      val chunkSize = Size.atLeastOne("sliding", "chunkSize", chunkSize0)
+      val stepSize  = Size.atLeastOne("sliding", "stepSize", stepSize0)
 
       def slidingChunk(chunk: Chunk[A], in: Chunk[A]): (Chunk[A], Chunk[Chunk[A]]) = {
         val updatedChunk = chunk ++ in
@@ -4662,23 +4695,6 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     mapAccum(0L)((index, a) => (index + 1, (a, index)))
 
   /**
-   * Zips the two streams so that when a value is emitted by either of the two
-   * streams, it is combined with the latest value from the other stream to
-   * produce a result.
-   *
-   * Deprecated: use `zipLatestWith`, which this method calls.
-   *
-   * Note: tracking the latest value is done on a per-chunk basis. Only the last
-   * element of a chunk becomes the latest value of its stream, so the other
-   * elements are never paired with later values of the other stream.
-   */
-  @deprecated("use zipLatestWith", "2.0.3")
-  def zipWithLatest[R1 <: R, E1 >: E, A2, A3](
-    that: => ZStream[R1, E1, A2]
-  )(f: (A, A2) => A3)(implicit trace: Trace): ZStream[R1, E1, A3] =
-    zipLatestWith(that)(f)
-
-  /**
    * Zips each element with the next element if present. The last element is
    * paired with `None`, so it is emitted only when the stream ends.
    */
@@ -4850,14 +4866,6 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def dieMessage(msg: => String)(implicit trace: Trace): ZStream[Any, Nothing, Nothing] =
     fromZIO(ZIO.dieMessage(msg))
-
-  /**
-   * The stream that emits the success value of the [[zio.Exit]] value `exit` as
-   * its only element, or fails with the cause of `exit`.
-   */
-  @deprecated("use `ZStream.fromZIO` instead", "2.1.14")
-  def done[E, A](exit: => Exit[E, A])(implicit trace: Trace): ZStream[Any, E, A] =
-    fromZIO(exit)
 
   /**
    * The empty stream
@@ -5109,7 +5117,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   )(implicit trace: Trace): ZStream[Any, IOException, Byte] =
     ZStream.suspend {
       val is0        = is
-      val chunkSize0 = chunkSize
+      val chunkSize0 = Size.atLeastOne("fromInputStream", "chunkSize", chunkSize)
       val bufArray   = Array.ofDim[Byte](chunkSize0) // Reusable
 
       ZStream.repeatZIOChunkOption {
@@ -5171,9 +5179,10 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def fromIterable[O](as: => Iterable[O], chunkSize: => Int)(implicit trace: Trace): ZStream[Any, Nothing, O] =
     ZStream.suspend {
+      val chunkSize0 = Size.atLeastOne("fromIterable", "chunkSize", chunkSize)
       as match {
         case chunk: Chunk[O]       => ZStream.fromChunk(chunk)
-        case iterable: Iterable[O] => ZStream.fromIteratorSucceed(iterable.iterator, chunkSize)
+        case iterable: Iterable[O] => ZStream.fromIteratorSucceed(iterable.iterator, chunkSize0)
       }
     }
 
@@ -5203,7 +5212,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromIterator[A](iterator: => Iterator[A], maxChunkSize: => Int = DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, Throwable, A] =
-    ZStream.succeed(maxChunkSize).flatMap { maxChunkSize =>
+    ZStream.succeed(Size.atLeastOne("fromIterator", "maxChunkSize", maxChunkSize)).flatMap { maxChunkSize =>
       if (maxChunkSize == 1) fromIteratorSingle(iterator)
       else {
         object StreamEnd extends Throwable
@@ -5301,7 +5310,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
     ZStream.fromChannel {
       ZChannel.suspend {
-        val maxChunkSize0 = maxChunkSize
+        val maxChunkSize0 = Size.atLeastOne("fromIteratorSucceed", "maxChunkSize", maxChunkSize)
 
         if (maxChunkSize0 == 1)
           writeOneByOne(iterator)
@@ -5349,7 +5358,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
           def hasNext: Boolean = it.hasNext
         }
       },
-      chunkSize
+      Size.atLeastOne("fromJavaIterator", "chunkSize", chunkSize)
     )
 
   /**
@@ -5392,7 +5401,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
           def hasNext: Boolean = it.hasNext
         }
       },
-      chunkSize
+      Size.atLeastOne("fromJavaIteratorSucceed", "chunkSize", chunkSize)
     )
 
   /**
@@ -5450,7 +5459,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     repeatZIOChunkOption {
       val queue0 = queue
       queue0
-        .takeBetween(1, maxChunkSize)
+        .takeBetween(1, Size.atLeastOne("fromQueue", "maxChunkSize", maxChunkSize))
         .catchAllCause(c =>
           queue0.isShutdown.flatMap { down =>
             if (down && c.isInterrupted) Pull.end
@@ -5683,7 +5692,10 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def mergeAll[R, E, O](n: => Int, outputBuffer: => Int = 16)(
     streams: ZStream[R, E, O]*
   )(implicit trace: Trace): ZStream[R, E, O] =
-    fromIterable(streams).flattenPar(n, outputBuffer)
+    fromIterable(streams).flattenPar(
+      Size.atLeastOne("mergeAll", "n", n),
+      Size.atLeastOne("mergeAll", "outputBuffer", outputBuffer)
+    )
 
   /**
    * Like [[mergeAll]], but runs all streams concurrently.
@@ -5792,7 +5804,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
         }
       }
 
-      new ZStream(go(min, max, chunkSize))
+      new ZStream(go(min, max, Size.atLeastOne("range", "chunkSize", chunkSize)))
     }
 
   /**
