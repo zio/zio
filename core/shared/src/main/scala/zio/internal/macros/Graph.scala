@@ -40,32 +40,23 @@ final case class Graph[Key, A](
     nodes.find(_.outputs.exists(keyEquals(_, output))).orElse(unknownLayerFactory(output))
 
   /**
-   * Assigns each node a stable id the first time it is built, so that a node
-   * reachable by many distinct paths through the dependency DAG contributes a
-   * single `Shared` sub-tree plus a `Ref` at every other use site, rather than
-   * a fresh copy of its whole sub-graph per path.
+   * The id of the shared sub-graph of each node that has already been built. A
+   * node reachable by many paths through the dependency DAG is defined once,
+   * and every use of it is a `Ref`.
    *
    * Without this the emitted `LayerTree` has one leaf per distinct path through
    * the graph, which is exponential in the number of layers.
+   *
+   * Keyed by identity because `nodes` holds one instance per provided layer.
    */
-  // Keyed by identity, not by `Node`'s structural equality. Two distinct nodes
-  // can compare equal when their types and layer expressions look alike (an
-  // abstract type member such as `spec.Environment` is one way this happens),
-  // and sharing them would substitute one layer for another at runtime.
-  // `nodes` holds one instance per provided layer, so identity is the right
-  // notion here.
   private val treeCache  = new java.util.IdentityHashMap[Node[Key, A], Integer]
   private var nextTreeId = 0
 
   /**
    * Definitions of the shared sub-graphs, in the order they were built: a
-   * sub-graph is always preceded by every sub-graph it references.
-   *
-   * These are kept here rather than inline in the tree because the tree is
-   * still de-duplicated and recombined after it is built (see `distinct` below
-   * and `buildComplete`/`buildNodes`), which can drop a `Shared` node while
-   * leaving `Ref`s to it elsewhere. Holding the definitions separately means a
-   * `Ref` can never outlive its definition.
+   * sub-graph is always preceded by every sub-graph it references. A tree built
+   * by this graph holds only `Ref`s to them, so attach them to it with
+   * `LayerTree.withSharedDefs`.
    */
   private val sharedDefs = mutable.ListBuffer.empty[(Int, LayerTree[A])]
 
@@ -85,18 +76,19 @@ final case class Graph[Key, A](
           } yield result
         }.map { children =>
           val body = children.distinct.combineHorizontally >>> LayerTree.succeed(node.value)
-          // A node with no inputs contributes a single leaf, so sharing it buys
-          // nothing and only risks conflating nodes that must stay distinct:
-          // `getNodeWithOutput` matches by subtyping, so one node can be
-          // returned for several different requested types (an abstract type
-          // member such as a spec's `Environment` is one way this arises).
+          // Leaves stay inline. An emitter must be able to tell a layer written by
+          // the user, whose output it prunes to its static type, from a composed
+          // sub-graph, whose output it does not prune. A `Ref` hides which one it
+          // is, so a shared leaf would lose its pruning.
           if (node.inputs.isEmpty) body
           else {
             val id = nextTreeId
             nextTreeId += 1
             treeCache.put(node, id)
             sharedDefs += (id -> body)
-            LayerTree.Shared(id, body)
+            // The first use is a `Ref` like every later one, so that `distinct`
+            // merges two uses of the same node.
+            LayerTree.Ref(id)
           }
         }
       case id => Right(LayerTree.Ref(id.intValue))

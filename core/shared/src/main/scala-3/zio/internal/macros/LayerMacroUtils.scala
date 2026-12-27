@@ -85,14 +85,19 @@ private[zio] object LayerMacroUtils {
         def typeToNode(tpe: TypeRepr): Node[TypeRepr, LayerExpr[E]] =
           Node(Nil, List(tpe), tpe.asType match { case '[t] => '{ ZLayer.environment[t](trace) } })
 
+        // The vals bound to the layers written by the user. Only their output is
+        // pruned to its static type, with `++`. That needs a `Tag`, which may not
+        // exist for a composed sub-graph, so vals of shared sub-graphs are not here.
+        val userLayers = collection.mutable.Set.empty[Symbol]
+
         def composeH(lhs: LayerExpr[E], rhs: LayerExpr[E]): LayerExpr[E] =
           lhs match {
             case '{ $lhs: ZLayer[i, E, o] } =>
               rhs match {
                 case '{ $rhs: ZLayer[i2, E, o2] } =>
                   rhs.asTerm match {
-                    case _: Ident => '{ $lhs.++($rhs)(summonInline) }
-                    case _        => '{ $lhs +!+ $rhs }
+                    case ident: Ident if userLayers(ident.symbol) => '{ $lhs.++($rhs)(summonInline) }
+                    case _                                        => '{ $lhs +!+ $rhs }
                   }
               }
           }
@@ -112,32 +117,21 @@ private[zio] object LayerMacroUtils {
             .let(Symbol.spliceOwner, layerExprs.map(_.asTerm)) { idents =>
               val exprMap = layerExprs.zip(idents.map(_.asExprOf[ZLayer[_, E, _]])).toMap
 
-              // Bind every shared sub-graph to its own val, so that a sub-graph
-              // reachable by many paths through the dependency graph is built as
-              // a single ZLayer *instance*. ZLayer's MemoMap is keyed on
-              // identity, so this collapses what would otherwise be one copy of
-              // the sub-graph per path (see issue #11053).
+              userLayers ++= idents.map(_.symbol)
+
+              // Each shared sub-graph is bound to one val, so it is a single ZLayer
+              // *instance*. ZLayer's MemoMap is keyed on identity, so it sees one
+              // entry per sub-graph instead of one per path through the dependency
+              // graph (see issue #11053).
               val sharedRefs = collection.mutable.Map.empty[Int, Expr[ZLayer[_, E, _]]]
 
               def fold(t: LayerTree[LayerExpr[E]]): LayerExpr[E] =
-                t.foldShared[LayerExpr[E]](
-                  '{ ZLayer.unit },
-                  exprMap,
-                  composeH,
-                  composeV,
-                  // Sub-trees are pre-bound by `bindAll` below, so by the time
-                  // the outer tree is folded every id already has an `Ident`.
-                  (id, _) => sharedRefs(id),
-                  id => sharedRefs(id)
-                )
+                t.foldRefs[LayerExpr[E]]('{ ZLayer.unit }, exprMap, composeH, composeV, sharedRefs)
 
-              // `sharedDefs` lists the sub-graphs in the order they were built,
-              // so each body only references ids bound before it. They become
-              // nested `ValDef.let`s, so every `Ident` exists before its first
-              // use. This is the same dependency ordering the Scala 2 emitter
-              // relies on for its `val` definitions.
-              def bindAll(ids: List[(Int, LayerTree[LayerExpr[E]])]): Term =
-                ids match {
+              // Each definition refers only to earlier ones, so nesting the
+              // `ValDef.let`s in order binds every name before its first use.
+              def bindAll(defs: List[(Int, LayerTree[LayerExpr[E]])]): Term =
+                defs match {
                   case Nil => fold(tree).asTerm
                   case (id, body) :: rest =>
                     ValDef.let(Symbol.spliceOwner, fold(body).asTerm) { ident =>
