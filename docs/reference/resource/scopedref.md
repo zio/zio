@@ -99,4 +99,4 @@ Because the acquisition is uninterruptible, a `Fiber` that we manage with a `Sco
 ## See Also
 
 - [Reloadable Services](../service-pattern/reloadable-services.md) — `Reloadable` keeps a service in a `ScopedRef` and reloads it with `set`.
-- [Cached](cached.md) — a value refreshed manually or on a schedule, built on `ScopedRef`.
+- [Cached](cached.md) — a value refreshed manually or on a schedule.
