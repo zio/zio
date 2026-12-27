@@ -46,7 +46,10 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: `TPromise.ref` and `TSemaphore.permits` are private
+        exclude[DirectMissingMethodProblem]("zio.stm.TPromise.ref()zio.stm.TRef"),
+        exclude[DirectMissingMethodProblem]("zio.stm.TSemaphore.permits()zio.stm.TRef")
       ),
       mimaFailOnProblem := failOnProblem
     )
