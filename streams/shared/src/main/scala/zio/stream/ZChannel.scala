@@ -4,7 +4,7 @@ import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel.unitFn2
 import zio.stream.internal.ChannelExecutor.ChannelState
-import zio.stream.internal.{AsyncInputConsumer, AsyncInputProducer, ChannelExecutor, SingleProducerAsyncInput}
+import zio.stream.internal.{AsyncInputConsumer, AsyncInputProducer, ChannelExecutor, SingleProducerAsyncInput, Size}
 
 import java.util.concurrent.atomic.AtomicReference
 
@@ -722,8 +722,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       ZIO.fiberIdWith { fiberId =>
         val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val queueReader = ZChannel.fromInput(input)
-        val n0          = n.toLong
-        val bufferSize0 = bufferSize
+        val n0          = Size.atLeastOne("mapOutZIOPar", "n", n).toLong
+        val bufferSize0 = Size.atLeastOne("mapOutZIOPar", "bufferSize", bufferSize)
         val outgoing    = Queue.unsafe.bounded[Fiber[Either[Unit, OutDone], OutElem2]](bufferSize0, fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
@@ -817,8 +817,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       ZIO.fiberIdWith { fiberId =>
         val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val queueReader = ZChannel.fromInput(input)
-        val n0          = n.toLong
-        val bufferSize0 = bufferSize
+        val n0          = Size.atLeastOne("mapOutZIOParUnordered", "n", n).toLong
+        val bufferSize0 = Size.atLeastOne("mapOutZIOParUnordered", "bufferSize", bufferSize)
         val outgoing    = Queue.unsafe.bounded[UnorderedResult[OutElem2, OutDone]](bufferSize0, fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
@@ -1107,11 +1107,6 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
     ZChannel.unwrapScopedWith(m)
   }
-
-  /** Returns a channel that never completes */
-  @deprecated("use ZChannel.never", "3.0.0")
-  final def never(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =
-    ZChannel.fromZIO(ZIO.never)
 
   /**
    * Translates channel failure into death of the fiber, making all failures
@@ -2304,8 +2299,8 @@ object ZChannel {
       ZIO.fiberIdWith { fiberId =>
         val input          = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val incoming       = ZChannel.fromInput(input)
-        val n0             = n.toLong
-        val bufferSize0    = bufferSize
+        val n0             = Size.atLeastOne("mergeAll", "n", n).toLong
+        val bufferSize0    = Size.atLeastOne("mergeAll", "bufferSize", bufferSize)
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
         val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
@@ -2424,32 +2419,6 @@ object ZChannel {
       }
     }
   }
-
-  /**
-   * Creates a channel that runs the channels written by `channels`, up to `n`
-   * of them at the same time, with the back pressure merge strategy, like the
-   * other `mergeAllWith` overload. Passing `MergeStrategy.BackPressure` as the
-   * argument selects this overload. To call the other one, omit the argument or
-   * pass a value typed as `MergeStrategy`.
-   */
-  @deprecated("use mergeAllWith with `MergeStrategy`", "2.1.7")
-  def mergeAllWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
-    channels: ZChannel[
-      Env,
-      InErr,
-      InElem,
-      InDone,
-      OutErr,
-      ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
-      OutDone
-    ],
-    n: => Int,
-    bufferSize: => Int /* = 16*/,
-    mergeStrategy: MergeStrategy.BackPressure.type
-  )(
-    f: (OutDone, OutDone) => OutDone
-  )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
-    mergeAllWith(channels, n, bufferSize, mergeStrategy: MergeStrategy)(f)
 
   /** Returns a channel that never completes */
   final def never(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =

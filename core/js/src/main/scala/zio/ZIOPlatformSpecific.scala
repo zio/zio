@@ -81,13 +81,13 @@ private[zio] trait ZIOCompanionPlatformSpecific { self: ZIO.type =>
 
   /**
    * Writes `content` to the file at the given path, on the blocking executor,
-   * replacing what the file held and creating it when it does not exist. On the
-   * JVM and Scala Native it encodes the text with the platform's default
-   * charset and fails with an `IOException` when the file cannot be written. On
-   * Scala.js it needs Node.js: it writes the file with `fs.writeFileSync` as
-   * UTF-8, and fails with a `js.JavaScriptException` that wraps the error
-   * Node.js throws. It loads the `fs` module with `require` when the method is
-   * called, before the effect runs.
+   * replacing what the file held and creating it when it does not exist. The
+   * text is encoded as UTF-8. On the JVM and Scala Native it fails with an
+   * `IOException` when the file cannot be written. On Scala.js it needs
+   * Node.js: it writes the file with `fs.writeFileSync`, and fails with a
+   * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
+   * `fs` module with `require` when the method is called, before the effect
+   * runs.
    */
   def writeFile(file: => String, content: => String)(implicit trace: Trace): ZIO[Any, Throwable, Unit] = {
     import scalajs.js.Dynamic.{global => g}
@@ -97,10 +97,10 @@ private[zio] trait ZIOCompanionPlatformSpecific { self: ZIO.type =>
 
   /**
    * Reads the whole file at the given path into a `String`, on the blocking
-   * executor. On the JVM and Scala Native it decodes the bytes with the
-   * platform's default charset and fails with an `IOException` when the file
-   * cannot be read. On Scala.js it needs Node.js: it reads the file with
-   * `fs.readFileSync`, decodes it as UTF-8, and fails with a
+   * executor, decoding it as UTF-8. On the JVM and Scala Native it fails with
+   * an `IOException` when the file cannot be read or isn't valid UTF-8. On
+   * Scala.js it needs Node.js: it reads the file with `fs.readFileSync`,
+   * replaces invalid bytes with U+FFFD, and fails with a
    * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
    * `fs` module with `require` when the method is called, before the effect
    * runs.

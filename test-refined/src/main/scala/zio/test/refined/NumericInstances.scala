@@ -132,7 +132,7 @@ trait NumericInstances {
    */
   implicit def intGreaterThan[N](implicit
     wn: WitnessAs[N, Int]
-  ): DeriveGen[Int Refined Greater[N]] = DeriveGen.instance(intGreaterThanGen)
+  ): DeriveGen[Refined[Int, Greater[N]]] = DeriveGen.instance(intGreaterThanGen)
 
   /**
    * The implicit `DeriveGen` for `Long Refined Greater[N]`; it wraps
@@ -140,7 +140,7 @@ trait NumericInstances {
    */
   implicit def longGreaterThan[N](implicit
     wn: WitnessAs[N, Long]
-  ): DeriveGen[Long Refined Greater[N]] =
+  ): DeriveGen[Refined[Long, Greater[N]]] =
     DeriveGen.instance(longGreaterThanGen)
 
   /**
@@ -149,7 +149,7 @@ trait NumericInstances {
    */
   implicit def shortGreaterThan[N](implicit
     wn: WitnessAs[N, Short]
-  ): DeriveGen[Short Refined Greater[N]] =
+  ): DeriveGen[Refined[Short, Greater[N]]] =
     DeriveGen.instance(shortGreaterThanGen)
 
   /**
@@ -158,7 +158,7 @@ trait NumericInstances {
    */
   implicit def byteGreaterThan[N](implicit
     wn: WitnessAs[N, Byte]
-  ): DeriveGen[Byte Refined Greater[N]] =
+  ): DeriveGen[Refined[Byte, Greater[N]]] =
     DeriveGen.instance(byteGreaterThanGen)
 
   /**
@@ -167,7 +167,7 @@ trait NumericInstances {
    */
   implicit def doubleGreaterThan[N](implicit
     wn: WitnessAs[N, Double]
-  ): DeriveGen[Double Refined Greater[N]] =
+  ): DeriveGen[Refined[Double, Greater[N]]] =
     DeriveGen.instance(doubleGreaterThanGen)
 
   /**
@@ -176,7 +176,7 @@ trait NumericInstances {
    */
   implicit def intLessThan[N](implicit
     wn: WitnessAs[N, Int]
-  ): DeriveGen[Int Refined Less[N]] =
+  ): DeriveGen[Refined[Int, Less[N]]] =
     DeriveGen.instance(intLessThanGen)
 
   /**
@@ -185,7 +185,7 @@ trait NumericInstances {
    */
   implicit def longLessThan[N](implicit
     wn: WitnessAs[N, Long]
-  ): DeriveGen[Long Refined Less[N]] =
+  ): DeriveGen[Refined[Long, Less[N]]] =
     DeriveGen.instance(longLessThanGen)
 
   /**
@@ -194,7 +194,7 @@ trait NumericInstances {
    */
   implicit def shortLessThan[N](implicit
     wn: WitnessAs[N, Short]
-  ): DeriveGen[Short Refined Less[N]] =
+  ): DeriveGen[Refined[Short, Less[N]]] =
     DeriveGen.instance(shortLessThanGen)
 
   /**
@@ -203,7 +203,7 @@ trait NumericInstances {
    */
   implicit def byteLessThan[N](implicit
     wn: WitnessAs[N, Byte]
-  ): DeriveGen[Byte Refined Less[N]] =
+  ): DeriveGen[Refined[Byte, Less[N]]] =
     DeriveGen.instance(byteLessThanGen)
 
   /**
@@ -212,7 +212,7 @@ trait NumericInstances {
    */
   implicit def doubleLessThan[N](implicit
     wn: WitnessAs[N, Double]
-  ): DeriveGen[Double Refined Less[N]] =
+  ): DeriveGen[Refined[Double, Less[N]]] =
     DeriveGen.instance(doubleLessThanGen)
 
 }

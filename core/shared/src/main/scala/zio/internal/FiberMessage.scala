@@ -30,8 +30,5 @@ private[zio] object FiberMessage {
   final case class Stateful(onFiber: FiberRuntime[_, _] => Unit) extends FiberMessage
   final case class Resume(effect: ZIO[_, _, _])                  extends FiberMessage
 
-  @deprecated("We no longer use a message to propagate yielding", "2.1.7")
-  case object YieldNow extends FiberMessage
-
   val resumeUnit: FiberMessage = Resume(ZIO.unit)
 }
