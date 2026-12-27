@@ -98,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scala: ['2.12.x', '2.13.x', '3.x']
+        scala: ['2.13.x', '3.x']
     steps:
       - name: Checkout current branch
         uses: actions/checkout@v7.0.1
@@ -115,9 +115,6 @@ jobs:
         uses: sbt/setup-sbt@v1
       - name: Cache scala dependencies
         uses: coursier/cache-action@v9
-      - name: publishLocal 2.12
-        if: ${{ startsWith(matrix.scala, '2.12.') }}
-        run: sbt --client -v "++${{ matrix.scala }}; root212/compile; root212/publishLocal"
       - name: publishLocal 2.13
         if: ${{ startsWith(matrix.scala, '2.13.') }}
         run: sbt --client -v "++${{ matrix.scala }}; root213/compile; root213/publishLocal"
@@ -223,7 +220,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scala: ['2.12.x', '2.13.x', '3.x']
+        scala: ['2.13.x', '3.x']
         java: ['21']
         platform: ['JVM']
     steps:
@@ -253,26 +250,12 @@ jobs:
         restore-keys: maven-${{ matrix.scala }}-
     - name: Run tests
       run: sbt -v ++${{ matrix.scala }} test${{ matrix.platform }}
-    - name: Upload Test Results 2.12
-      if: ${{ startsWith(matrix.scala, '2.12.') }}
-      uses: actions/upload-artifact@v7
-      with:
-        name: zio-test-output-2.12
-        path: ./**/test-reports-zio/output.json
-        overwrite: true
     - name: Upload Test Results 3
       if: ${{ startsWith(matrix.scala, '3.') }}
       uses: actions/upload-artifact@v7
       with:
         name: zio-test-output-3
         path: ./**/test-reports-zio/output.json
-        overwrite: true
-    - name: Report Test Death 2.12
-      if: ${{ failure() &&  startsWith(matrix.scala, '2.12.') }}
-      uses: actions/upload-artifact@v7
-      with:
-        name: zio-test-debug-2.12
-        path: ./**/test-reports-zio/**_debug.txt
         overwrite: true
     - name: Report Test Death 2.13
       if: ${{ failure() &&  startsWith(matrix.scala, '2.13.') }}

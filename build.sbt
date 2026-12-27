@@ -89,8 +89,6 @@ lazy val projectsCommon = List(
 
 lazy val rootJVM = project.in(file("target/rootJVM")).settings(publish / skip := true).aggregate(rootJVM213)
 
-lazy val rootJVM212 = project.in(file("target/rootJVM212")).settings(publish / skip := true).aggregate(rootJVM213)
-
 lazy val rootJVM213 = project
   .in(file("target/rootJVM213"))
   .settings(publish / skip := true)
@@ -149,8 +147,6 @@ lazy val rootNative = project
       testScalaCheck.native
     ) *
   )
-
-lazy val root212 = project.in(file("target/root212")).settings(publish / skip := true).aggregate(root213)
 
 lazy val root213 = project
   .in(file("target/root213"))
@@ -655,23 +651,20 @@ lazy val benchmarks = project.module
   .settings(replSettings)
   .settings(
     publish / skip := true,
-    libraryDependencies ++= {
-      val nyanaVersion = if (scalaVersion.value == Scala212) "0.10.0" else "1.1.0"
-      Seq(
-        "co.fs2"                    %% "fs2-core"      % Fs2Version,
-        "com.twitter"               %% "util-core"     % "24.2.0",
-        "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
-        "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
-        "io.projectreactor"          % "reactor-core"  % "3.9.1",
-        "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
-        "org.jctools"                % "jctools-core"  % "4.0.7",
-        "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
-        "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
-        "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
-        "com.github.japgolly.nyaya" %% "nyaya-gen"     % nyanaVersion,
-        "org.springframework"        % "spring-core"   % "7.1.1"
-      )
-    },
+    libraryDependencies ++= Seq(
+      "co.fs2"                    %% "fs2-core"      % Fs2Version,
+      "com.twitter"               %% "util-core"     % "24.2.0",
+      "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
+      "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
+      "io.projectreactor"          % "reactor-core"  % "3.9.1",
+      "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
+      "org.jctools"                % "jctools-core"  % "4.0.7",
+      "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
+      "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
+      "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
+      "com.github.japgolly.nyaya" %% "nyaya-gen"     % "1.1.0",
+      "org.springframework"        % "spring-core"   % "7.1.1"
+    ),
     excludeDependencies ++= {
       if (scalaVersion.value == Scala3) List(ExclusionRule("org.scala-lang.modules", "scala-collection-compat_2.13"))
       else Nil
@@ -702,7 +695,7 @@ lazy val scalafixSettings = List(
   scalaVersion   := Scala213,
   ideSkipProject := true,
   addCompilerPlugin(scalafixSemanticdb),
-  crossScalaVersions --= List(Scala212, Scala3),
+  crossScalaVersions --= List(Scala3),
   scalacOptions ++= List(
     "-Yrangepos",
     "-P:semanticdb:synthetics:on"
@@ -772,7 +765,7 @@ lazy val docs_make_zio_app_configurable =
       scalacOptions += "-Wconf:any:s",
       Compile / fork := false,
       scalacOptions ~= { _.filterNot(_.startsWith("-Ywarn")).filterNot(_.startsWith("-Xlint")) },
-      crossScalaVersions --= List(Scala212, Scala3),
+      crossScalaVersions --= List(Scala3),
       libraryDependencies ++= Seq(
         `zio-json`,
         `zio-http`,
@@ -804,7 +797,7 @@ lazy val docs = project.module
     scalacOptions += "-Wconf:any:s",
     scalacOptions ~= { _ filterNot (_ startsWith "-Ywarn") },
     scalacOptions ~= { _ filterNot (_ startsWith "-Xlint") },
-    crossScalaVersions --= List(Scala212, Scala3),
+    crossScalaVersions --= List(Scala3),
     mdocIn  := (LocalRootProject / baseDirectory).value / "docs",
     mdocOut := (LocalRootProject / baseDirectory).value / "website" / "docs",
     resolvers += Resolver.sonatypeCentralSnapshots,
