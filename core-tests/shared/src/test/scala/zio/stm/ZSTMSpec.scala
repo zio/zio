@@ -1186,6 +1186,28 @@ object ZSTMSpec extends ZIOBaseSpec {
             assertZIO(env.ref.get.commit)(equalTo(1))
         }
       },
+      test("restore the environment when a transaction retries or fails") {
+        def left(end: STM[String, Nothing]): STM[String, Int] =
+          (ZSTM.service[Int] *> end).provideEnvironment(ZEnvironment(1))
+
+        val right = ZSTM.service[Int]
+        val all = for {
+          orElseRetry <- left(STM.retry) orElse right
+          orTryRetry  <- left(STM.retry) orTry right
+          orElseFail  <- left(STM.fail("left")) orElse right
+          after       <- right
+        } yield List(orElseRetry, orTryRetry, orElseFail, after)
+
+        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 2)))
+      },
+      test("run an onCommit workflow with the environment it was registered in") {
+        for {
+          seen    <- Ref.make(List.empty[Int])
+          register = ZSTM.onCommit(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+          _       <- (register.provideEnvironment(ZEnvironment(1)) *> register).commit.provideEnvironment(ZEnvironment(2))
+          result  <- seen.get
+        } yield assertTrue(result == List(2, 1))
+      },
       test("access environment and provide it inside transaction") {
         STMEnv.make(0).flatMap { env =>
           ZSTM.serviceWithSTM[STMEnv](_.ref.update(_ + 1)).provideEnvironment(ZEnvironment(env)).commit *>

@@ -901,7 +901,8 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
 
               val cleanup = ZSTM.succeed({ env = oldEnv })
 
-              curr = provide.effect.ensuring(cleanup)
+              // `ensuring` doesn't run its finalizer on a retry
+              curr = OnRetry(provide.effect.ensuring(cleanup), cleanup *> ZSTM.retry)
 
             case succeedNow0: SucceedNow[Any] =>
               val a = succeedNow0.a
@@ -922,7 +923,9 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
               }
 
             case onCommit: OnCommit[Any] =>
-              onCommitStack ::= onCommit.zio.provideEnvironment(env)(onCommit.trace)
+              // `provideEnvironment` takes its argument by name, and `env` can change before the workflow runs
+              val currentEnv = env
+              onCommitStack ::= onCommit.zio.provideEnvironment(currentEnv)(onCommit.trace)
               if (contStack eq Nil) exit = TExit.Succeed((), onCommitStack)
               else {
                 curr = contStack.head(())
