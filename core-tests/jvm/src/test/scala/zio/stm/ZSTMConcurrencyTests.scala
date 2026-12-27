@@ -48,7 +48,7 @@ object ZSTMConcurrencyTests {
     @Arbiter
     def arbiter(r: I_Result): Unit =
       Unsafe.unsafe { implicit unsafe =>
-        val zio     = semaphore.permits.get.commit
+        val zio     = semaphore.available.commit
         val permits = runtime.unsafe.run(zio).getOrThrowFiberFailure()
         r.r1 = permits.toInt
       }
@@ -94,7 +94,7 @@ object ZSTMConcurrencyTests {
     @Arbiter
     def arbiter(r: I_Result): Unit =
       Unsafe.unsafe { implicit unsafe =>
-        val zio     = semaphore.permits.get.commit
+        val zio     = semaphore.available.commit
         val permits = runtime.unsafe.run(zio).getOrThrowFiberFailure()
         r.r1 = permits.toInt
       }
