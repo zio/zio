@@ -1155,7 +1155,6 @@ object ZSTM {
   def collectFirst[R, E, A, B](as: Iterable[A])(f: A => ZSTM[R, E, Option[B]]): ZSTM[R, E, Option[B]] =
     ZSTM.suspend {
       val iterator = as.iterator
-
       def loop: ZSTM[R, E, Option[B]] =
         if (iterator.hasNext) f(iterator.next()).flatMap(_.fold(loop)(some(_)))
         else none
@@ -1220,7 +1219,6 @@ object ZSTM {
   def exists[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
     ZSTM.suspend {
       val iterator = as.iterator
-
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) succeedNow(b) else loop)
         else succeedNow(false)
@@ -1331,7 +1329,6 @@ object ZSTM {
   def forall[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
     ZSTM.suspend {
       val iterator = as.iterator
-
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) loop else succeedNow(b))
         else succeedNow(true)
@@ -1379,7 +1376,6 @@ object ZSTM {
   def foreachDiscard[R, E, A](in: Iterable[A])(f: A => ZSTM[R, E, Any]): ZSTM[R, E, Unit] =
     ZSTM.suspend {
       val it = in.iterator
-
       def loop: ZSTM[R, E, Unit] =
         if (it.hasNext) f(it.next()) *> loop
         else ZSTM.unit

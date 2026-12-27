@@ -1,8 +1,10 @@
 package zio
 
 import zio.test.Assertion._
-import zio.test.TestAspect.jvmOnly
+import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
+
+import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
 
@@ -1020,6 +1022,53 @@ object ChunkSpec extends ZIOBaseSpec {
           case _                       => assertNever("Expected Chunk.AnyRefArray")
         }
       }
+    ),
+    suite("classTagOf")(
+      test("gives the ClassTag of the primitive for an array chunk of primitives") {
+        assertTrue(
+          Chunk.classTagOf(Chunk.fromArray(Array[Byte](1, 2))) == ClassTag.Byte,
+          Chunk.classTagOf(Chunk.fromArray(Array('a', 'b'))) == ClassTag.Char,
+          Chunk.classTagOf(Chunk.fromArray(Array(1, 2))) == ClassTag.Int,
+          Chunk.classTagOf(Chunk.fromArray(Array(1L, 2L))) == ClassTag.Long,
+          Chunk.classTagOf(Chunk.fromArray(Array(1.0, 2.0))) == ClassTag.Double,
+          Chunk.classTagOf(Chunk.fromArray(Array(1.0f, 2.0f))) == ClassTag.Float,
+          Chunk.classTagOf(Chunk.fromArray(Array[Short](1, 2))) == ClassTag.Short,
+          Chunk.classTagOf(Chunk.fromArray(Array(true, false))) == ClassTag.Boolean
+        )
+      },
+      // On Scala Native, every array of references has the component type `Object`
+      test("gives the component type of the array for an array chunk of references") {
+        val boxed: Array[java.lang.Integer] = Array(Integer.valueOf(1), Integer.valueOf(2))
+        assertTrue(
+          Chunk.classTagOf(Chunk.fromArray(Array("a", "b"))) == ClassTag[String](classOf[String]),
+          Chunk.classTagOf(Chunk.fromArray(boxed)) == ClassTag[java.lang.Integer](classOf[java.lang.Integer]),
+          Chunk.classTagOf(Chunk.AnyRefArray(Array.empty[String], 0, 0)) == ClassTag[String](classOf[String]),
+          Chunk.classTagOf(Chunk.AnyRefArray(Array[AnyRef](boxed(0), "a"), 1, 1)) == ClassTag.AnyRef
+        )
+      } @@ exceptNative,
+      test("gives the ClassTag of the packed type for a packed chunk of booleans") {
+        val bits = Chunk(true, false, true)
+        assertTrue(
+          Chunk.classTagOf(bits.toPackedByte) == ClassTag.Byte,
+          Chunk.classTagOf(bits.toPackedInt(Chunk.BitChunk.Endianness.BigEndian)) == ClassTag.Int,
+          Chunk.classTagOf(bits.toPackedLong(Chunk.BitChunk.Endianness.BigEndian)) == ClassTag.Long
+        )
+      },
+      test("materialize keeps the element type of the arrays") {
+        val strings = Chunk.fromArray(Array("a", "b")) ++ Chunk.fromArray(Array("c"))
+        val bytes   = Chunk.fromArray(Array[Byte](1, 2)) ++ Chunk.fromArray(Array[Byte](3))
+        assertTrue(
+          arrayClassOf(strings.materialize).contains(classOf[Array[String]]),
+          bytes.materialize.isInstanceOf[Chunk.ByteArray],
+          bytes.materialize == Chunk[Byte](1, 2, 3)
+        )
+      }
     )
   )
+
+  private def arrayClassOf(chunk: Chunk[Any]): Option[Class[?]] =
+    chunk match {
+      case arr: Chunk.Arr[?] => Some(arr.array.getClass)
+      case _                 => None
+    }
 }

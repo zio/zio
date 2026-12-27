@@ -1654,7 +1654,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       case x: AppendN[_]            => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Arr[_]                => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Concat[_]             => x.classTag.asInstanceOf[ClassTag[A]]
-      case Empty                    => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
+      case _: Empty.type            => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
       case x: PrependN[_]           => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Singleton[_]          => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Slice[_]              => x.classTag.asInstanceOf[ClassTag[A]]
@@ -1864,7 +1864,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     val array: Array[A]
 
-    implicit val classTag: ClassTag[A] =
+    /**
+     * The `ClassTag` of the elements of `array`, from its component type. Every
+     * array chunk overrides it: the arrays of primitives with a constant, which
+     * needs no field, and `AnyRefArray` with a `val`. It is concrete here,
+     * rather than abstract, to keep `Arr` binary compatible.
+     */
+    implicit def classTag: ClassTag[A] =
       ClassTag(array.getClass.getComponentType)
 
     override def collectZIO[R, E, B](
@@ -2758,7 +2764,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     override def chunkIterator: ChunkIterator[T] =
       self
 
-    implicit val classTag: ClassTag[T] =
+    implicit def classTag: ClassTag[T] =
       ops.classTag
 
     def hasNextAt(index: Int): Boolean =
@@ -2827,6 +2833,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     def chunkIterator: ChunkIterator[A] =
       self
 
+    override implicit val classTag: ClassTag[A] =
+      ClassTag(array.getClass.getComponentType)
+
     /**
      * Returns `true` when `index` is less than `length`.
      */
@@ -2877,6 +2886,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Byte] =
       self
+
+    override implicit def classTag: ClassTag[Byte] =
+      ClassTag.Byte
+
     override def filter(f: Byte => Boolean): Chunk[Byte] = {
       val len     = self.length
       val builder = new ChunkBuilder.Byte
@@ -2986,6 +2999,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Char] =
       self
+
+    override implicit def classTag: ClassTag[Char] =
+      ClassTag.Char
+
     override def filter(f: Char => Boolean): Chunk[Char] = {
       val len     = self.length
       val builder = new ChunkBuilder.Char
@@ -3093,6 +3110,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Int] =
       self
+
+    override implicit def classTag: ClassTag[Int] =
+      ClassTag.Int
+
     override def filter(f: Int => Boolean): Chunk[Int] = {
       val len     = self.length
       val builder = new ChunkBuilder.Int
@@ -3202,6 +3223,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Long] =
       self
+
+    override implicit def classTag: ClassTag[Long] =
+      ClassTag.Long
+
     override def filter(f: Long => Boolean): Chunk[Long] = {
       val len     = self.length
       val builder = new ChunkBuilder.Long
@@ -3311,6 +3336,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Double] =
       self
+
+    override implicit def classTag: ClassTag[Double] =
+      ClassTag.Double
+
     override def double(index: Int)(implicit ev: Double <:< Double): Double =
       array(index + offset)
     override def filter(f: Double => Boolean): Chunk[Double] = {
@@ -3420,6 +3449,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Float] =
       self
+
+    override implicit def classTag: ClassTag[Float] =
+      ClassTag.Float
+
     override def filter(f: Float => Boolean): Chunk[Float] = {
       val len     = self.length
       val builder = new ChunkBuilder.Float
@@ -3529,6 +3562,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Short] =
       self
+
+    override implicit def classTag: ClassTag[Short] =
+      ClassTag.Short
+
     override def filter(f: Short => Boolean): Chunk[Short] = {
       val len     = self.length
       val builder = new ChunkBuilder.Short
@@ -3640,6 +3677,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Boolean] =
       self
+
+    override implicit def classTag: ClassTag[Boolean] =
+      ClassTag.Boolean
+
     override def filter(f: Boolean => Boolean): Chunk[Boolean] = {
       val len     = self.length
       val builder = new ChunkBuilder.Boolean
