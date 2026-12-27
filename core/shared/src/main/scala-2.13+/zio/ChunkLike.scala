@@ -42,10 +42,6 @@ trait ChunkLike[+A]
     with StrictOptimizedSeqOps[A, Chunk, Chunk[A]]
     with IterableFactoryDefaults[A, Chunk] { self: Chunk[A] =>
 
-  // this weird () is there to trigger the create of synthetic method $init$ and maintain binary compatibility
-  // removing it should trigger a mima failure
-  ()
-
   /**
    * Returns a chunk with `a1` added at the end.
    */

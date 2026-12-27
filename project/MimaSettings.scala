@@ -100,7 +100,50 @@ object MimaSettings {
         exclude[DirectMissingMethodProblem]("zio.RuntimePlatformSpecific.defaultFatal"),
         exclude[MissingClassProblem]("zio.RuntimeFlag$WorkStealing$"),
         exclude[DirectMissingMethodProblem]("zio.RuntimeFlags.workStealing"),
-        exclude[DirectMissingMethodProblem]("zio.Unsafe.unsafeCompat")
+        exclude[DirectMissingMethodProblem]("zio.Unsafe.unsafeCompat"),
+        // https://github.com/zio/zio/issues/11886: internal members kept for binary compatibility
+        exclude[DirectMissingMethodProblem]("zio.CanFail.canFail(scala.util.NotGiven)zio.CanFail"),
+        exclude[DirectAbstractMethodProblem]("zio.Chunk#Arr.classTag"),
+        exclude[DirectMissingMethodProblem]("zio.ChunkLike.$init$"),
+        exclude[DirectMissingMethodProblem]("zio.ZEnvironment.<init>$default$3"),
+        exclude[DirectMissingMethodProblem](
+          "zio.ZIOCompanionVersionSpecific.succeed(scala.Function1,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.ZIOCompanionVersionSpecific.succeedBlocking(scala.Function1,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.ZIO.someOrElse(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.Exit#Failure.someOrElse(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.Exit#Success.someOrElse(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.ZIO.someOrElseZIO(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.Exit#Failure.someOrElseZIO(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.Exit#Success.someOrElseZIO(scala.Function0,zio.IsSubtypeOfOutput,java.lang.Object)zio.ZIO"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.stm.TRef.this(zio.stm.ZSTM#internal#Versioned,java.util.concurrent.atomic.AtomicReference)Unit"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.someOrElse(scala.Function0,scala.<:<)zio.stm.ZSTM"),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.someOrElse(scala.Function0,scala.Predef#<:<)zio.stm.ZSTM"),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.someOrElseSTM(zio.stm.ZSTM,scala.<:<)zio.stm.ZSTM"),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.someOrElseSTM(zio.stm.ZSTM,scala.Predef#<:<)zio.stm.ZSTM"),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.tag"),
+        exclude[DirectMissingMethodProblem](
+          "zio.stream.ZStream.someOrElse(scala.Function0,scala.<:<,java.lang.Object)zio.stream.ZStream"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.stream.ZStream.someOrElse(scala.Function0,scala.Predef#<:<,java.lang.Object)zio.stream.ZStream"
+        )
       ),
       mimaFailOnProblem := failOnProblem
     )

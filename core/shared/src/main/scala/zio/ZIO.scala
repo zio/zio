@@ -2120,35 +2120,12 @@ sealed trait ZIO[-R, +E, +A]
     f(self.some).unsome
 
   /**
-   * Extracts the optional value, or returns the given 'default'. Superseded by
-   * `someOrElse` with better type inference. This method was left for binary
-   * compatibility.
-   */
-  protected final def someOrElse[B](
-    default: => B
-  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZIO[R, E, B] =
-    map(a => ev(a).getOrElse(default))
-
-  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   final def someOrElse[B, C](
     default: => C
   )(implicit ev0: A IsSubtypeOfOutput Option[B], ev1: C <:< B, trace: Trace): ZIO[R, E, B] =
     map(a => ev0(a).getOrElse(default))
-
-  /**
-   * Extracts the optional value, or executes the effect 'default'. Superseded
-   * by someOrElseZIO with better type inference. This method was left for
-   * binary compatibility.
-   */
-  protected final def someOrElseZIO[B, R1 <: R, E1 >: E](
-    default: => ZIO[R1, E1, B]
-  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZIO[R1, E1, B] =
-    self.flatMap(ev(_) match {
-      case Some(value) => Exit.succeed(value)
-      case None        => default
-    })
 
   /**
    * Extracts the optional value, or executes the effect 'default'.
@@ -7078,7 +7055,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     /** Returns the inner effect, given the flags from before the patch. */
     def scope(oldRuntimeFlags: RuntimeFlags): ZIO[R, E, A]
   }
-  private[zio] object UpdateRuntimeFlagsWithin extends UpdateRuntimeFlagsWithinPlatformSpecific {
+  private[zio] object UpdateRuntimeFlagsWithin {
     def apply[R, E, A](trace: Trace, update: RuntimeFlags.Patch, f: IntFunction[ZIO[R, E, A]]): DynamicNoBox[R, E, A] =
       DynamicNoBox(trace, update, f)
 
@@ -7295,10 +7272,6 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   private[zio] val someInfo    = Some(LogLevel.Info)
   private[zio] val someDebug   = Some(LogLevel.Debug)
   private[zio] val someTrace   = Some(LogLevel.Trace)
-
-  @deprecated("use succeed", "2.0.9")
-  private[zio] def succeedNow[A](a: A): UIO[A] =
-    succeed(a)(Trace.empty)
 
   private def collectAllParUnboundedDiscard[R, E, A](as: Iterable[ZIO[R, E, A]], size: Int)(implicit
     trace: Trace

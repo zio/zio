@@ -1865,13 +1865,11 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     val array: Array[A]
 
     /**
-     * The `ClassTag` of the elements of `array`, from its component type. Every
-     * array chunk overrides it: the arrays of primitives with a constant, which
-     * needs no field, and `AnyRefArray` with a `val`. It is concrete here,
-     * rather than abstract, to keep `Arr` binary compatible.
+     * The `ClassTag` of the elements of `array`. The arrays of primitives
+     * implement it with a constant, which needs no field, and `AnyRefArray`
+     * with a `val`.
      */
-    implicit def classTag: ClassTag[A] =
-      ClassTag(array.getClass.getComponentType)
+    implicit def classTag: ClassTag[A]
 
     override def collectZIO[R, E, B](
       pf: PartialFunction[A, ZIO[R, E, B]]
