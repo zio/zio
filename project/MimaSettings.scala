@@ -64,7 +64,10 @@ object MimaSettings {
         exclude[DirectMissingMethodProblem]("zio.test.TestAspect.sized"),
         exclude[DirectMissingMethodProblem]("zio.test.TestResult.all"),
         exclude[DirectMissingMethodProblem]("zio.test.TestResult.any"),
-        exclude[MethodNoLongerCheckedProblem]("zio.test.TestAspect.fibers")
+        exclude[MethodNoLongerCheckedProblem]("zio.test.TestAspect.fibers"),
+        // https://github.com/zio/zio/issues/11886: ConfigProvider
+        exclude[DirectMissingMethodProblem]("zio.ConfigProvider.kebabCaseLegacy"),
+        exclude[DirectMissingMethodProblem]("zio.ConfigProvider.snakeCaseLegacy")
       ),
       mimaFailOnProblem := failOnProblem
     )
