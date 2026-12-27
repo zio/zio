@@ -661,28 +661,34 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * applied to each emitted output element, taking `n` elements at once and
    * mapping them in parallel
    * @param n
-   *   The maximum number of elements to map in parallel. Up to `n + bufferSize`
-   *   elements can be in flight at once, so a very large `n` with a slow
-   *   consumer will read ahead through the stream.
+   *   The maximum number of elements to map in parallel. The internal buffer
+   *   holds up to `n + bufferSize` in-flight elements (unbounded when `n +
+   *   bufferSize > 65536`), so a very large `n` with a slow consumer will read
+   *   ahead through the stream.
    * @param bufferSize
    *   Number of completed elements that can be buffered downstream in addition
-   *   to the `n` elements being mapped concurrently (up to `n + bufferSize`
-   *   elements in flight). Values less than 1 are treated as 1.
+   *   to the `n` elements being mapped concurrently (queue capacity `n +
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
+   *   than 1 are treated as 1.
    */
   final def mapOutZIOPar[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int, bufferSize: Int = 16)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
   )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] =
     ZChannel.unwrapScopedWith { scope =>
       ZIO.fiberIdWith { fiberId =>
-        val input         = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
-        val queueReader   = ZChannel.fromInput(input)
-        val n0            = n.toLong
-        val bufferSize0   = math.max(1L, bufferSize.toLong)
-        val outgoing      = Queue.unsafe.unbounded[UIO[Exit[Either[Unit, OutDone], OutElem2]]](fiberId)(Unsafe)
-        val errorSignal   = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-        val permits       = Semaphore.unsafe.make(n0)(Unsafe)
-        val bufferPermits = Semaphore.unsafe.make(n0 + bufferSize0)(Unsafe)
-        val failureRef    = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
+        val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
+        val queueReader = ZChannel.fromInput(input)
+        val n0          = n.toLong
+        val inFlight    = math.max(0L, n0) + math.max(1, bufferSize).toLong
+        // A bounded queue allocates its whole array, so a very large `n` gets an unbounded one
+        val outgoing =
+          if (inFlight <= 65536L)
+            Queue.unsafe.bounded[Fiber[Either[Unit, OutDone], OutElem2]](inFlight.toInt, fiberId)(Unsafe)
+          else
+            Queue.unsafe.unbounded[Fiber[Either[Unit, OutDone], OutElem2]](fiberId)(Unsafe)
+        val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        val permits     = Semaphore.unsafe.make(n0)(Unsafe)
+        val failureRef  = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
         val setFinalizer: UIO[Unit] =
           ZIO.uninterruptible {
@@ -694,42 +700,33 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
           processElems = pull.flatMap { outElem =>
-                           val latch    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-                           val p        = Promise.unsafe.make[Either[Unit, OutDone], OutElem2](fiberId)(Unsafe)
-                           val consumed = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+                           val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
 
-                           bufferPermits
+                           permits
                              .withPermit(
-                               permits
-                                 .withPermit(
-                                   ZIO.uninterruptibleMask { restore =>
-                                     latch.succeedUnit *>
-                                       restore(ZIO.suspendSucceed(f(outElem))).foldCauseZIO(
-                                         cause => {
-                                           val continue = errorSignal.succeedUnit *> p.done(ZChannel.failLeftUnit)
+                               latch.succeedUnit *>
+                                 f(outElem).catchAllCause { cause =>
+                                   val continue =
+                                     errorSignal.succeedUnit *>
+                                       ZChannel.failLeftUnit
 
-                                           if (cause.isInterruptedOnly) continue
-                                           else failureRef.update(_ && cause) *> continue
-                                         },
-                                         elem => p.succeed(elem)
-                                       )
-                                   }
-                                 ) *> consumed.await
+                                   if (cause.isInterruptedOnly) continue
+                                   else failureRef.update(_ && cause) *> continue
+                                 }
                              )
                              .interruptible
-                             .forkIn(childScope) *>
-                             latch.await *>
-                             outgoing.offer(p.await.exit <* consumed.succeedUnit)
+                             .forkIn(childScope)
+                             .flatMap(fiber => latch.await *> outgoing.offer(fiber))
                          }.forever.interruptible
                            .onError(_.failureOrCause match {
                              case Left(x: Left[OutErr, ?]) =>
                                failureRef.update(_ && Cause.fail(x.value)) *>
-                                 outgoing.offer(Exit.succeed(ZChannel.failLeftUnit))
+                                 outgoing.offer(Fiber.done(ZChannel.failLeftUnit))
                              case Left(x: Right[?, OutDone]) =>
                                permits.withPermits(n0)(ZIO.unit).interruptible *>
-                                 outgoing.offer(Exit.succeed(Exit.fail(x.asInstanceOf[Either[Unit, OutDone]])))
+                                 outgoing.offer(Fiber.fail(x.asInstanceOf[Either[Unit, OutDone]]))
                              case Right(cause) =>
-                               val continue = outgoing.offer(Exit.succeed(ZChannel.failLeftUnit))
+                               val continue = outgoing.offer(Fiber.done(ZChannel.failLeftUnit))
 
                                if (cause.isInterruptedOnly) continue
                                else failureRef.update(_ && cause) *> continue
@@ -740,7 +737,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         } yield {
           lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
             ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
-              outgoing.take.flatten.flatMap {
+              outgoing.take.flatMap(_.await).flatMap {
                 case s: Exit.Success[OutElem2] => Exit.succeed(ZChannel.write(s.value) *> writer)
                 case f: Exit.Failure[Either[Unit, OutDone]] =>
                   val failure0 = failureRef.unsafe.get(Unsafe)

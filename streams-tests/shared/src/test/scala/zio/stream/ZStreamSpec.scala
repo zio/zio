@@ -3070,6 +3070,22 @@ object ZStreamSpec extends ZIOBaseSpec {
                         }
             } yield assertTrue(during == 0)
           },
+          test("fibers forked by f stop when f is done, not when its result is consumed") {
+            for {
+              stopped <- Promise.make[Nothing, Unit]
+              result <- ZStream(1, 2)
+                          .mapZIOPar(2) { i =>
+                            for {
+                              started <- Promise.make[Nothing, Unit]
+                              _ <-
+                                (started.succeed(()) *> ZIO.never).onInterrupt(stopped.succeed(()).when(i == 2)).fork
+                              _ <- started.await
+                            } yield i
+                          }
+                          .tap(i => stopped.await.when(i == 1))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
           test("accumulates parallel errors") {
             sealed abstract class DbError extends Product with Serializable
             case object Missing           extends DbError
