@@ -7696,10 +7696,10 @@ sealed trait Exit[+E, +A] extends ZIO[Any, E, A] { self =>
   /**
    * Returns the value of a success. For a failure, throws one `Throwable`
    * chosen from the cause (`Cause#squashTrace`): the first typed failure if
-   * there is one, otherwise a `java.lang.InterruptedException` if the fiber was
-   * interrupted, otherwise the first defect. The pretty-printed cause,
-   * including the stack trace of the caller, is added to the thrown `Throwable`
-   * as a suppressed exception.
+   * there is one, otherwise the first defect, otherwise a
+   * `java.lang.InterruptedException`. The pretty-printed cause, including the
+   * stack trace of the caller, is added to the thrown `Throwable` as a
+   * suppressed exception.
    */
   final def getOrThrow()(implicit ev: E <:< Throwable, unsafe: Unsafe): A =
     getOrElse(cause => throw cause.traced(externalStackTrace).squashTrace)
@@ -7809,8 +7809,8 @@ sealed trait Exit[+E, +A] extends ZIO[Any, E, A] { self =>
   /**
    * Converts the `Exit` to a `scala.util.Try`: `Success` with the value, or
    * `Failure` with one `Throwable` chosen from the cause (`Cause#squash`): the
-   * first typed failure, otherwise a `java.lang.InterruptedException` for an
-   * interruption, otherwise the first defect.
+   * first typed failure, otherwise the first defect, otherwise a
+   * `java.lang.InterruptedException` for an interruption.
    */
   final def toTry(implicit ev: E <:< Throwable): scala.util.Try[A] =
     self match {
