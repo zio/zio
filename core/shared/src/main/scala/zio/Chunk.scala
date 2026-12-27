@@ -500,7 +500,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   override def equals(that: Any): Boolean =
     (self eq that.asInstanceOf[AnyRef]) || (that match {
-      case that: Seq[_] => self.corresponds(that)(_ == _)
+      case that: Seq[?] => self.corresponds(that)(_ == _)
       case _            => false
     })
 
@@ -1316,7 +1316,10 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   private final def toArrayOrNull[A1 >: A]: Array[A1] =
     if (self eq Chunk.Empty) null
-    else self.toArray(Chunk.classTagOf(self))
+    else {
+      implicit val ct: ClassTag[A1] = Chunk.classTagOf(self)
+      self.toArray[A1]
+    }
 }
 
 /**
@@ -1332,6 +1335,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    */
   override def apply[A](as: A*): Chunk[A] =
     if (as.size == 1) single(as.head) else fromIterable(as)
+
+  /**
+   * Helper method to allow us passing the classtag as an argument since this
+   * doesn't work with context bounds on Scala 3.9
+   */
+  @inline private def arrayOfDim[A](len: Int)(implicit ct: ClassTag[A]): Array[A] =
+    new Array(len)
 
   /*
    * Performs bitwise operations on boolean chunks returning a Chunk.BitChunk
@@ -1384,8 +1394,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    *
    * '''WARNING''': The array must not be mutated after creating the chunk. If
    * you're unsure whether the array will be mutated, prefer
-   * `Chunk.fromIterable`, or `Chunk.from` on Scala 2.13 and 3, which create a
-   * copy of the provided array.
+   * `Chunk.fromIterable` or `Chunk.from`, which create a copy of the provided
+   * array.
    */
   def fromArray[A](array: Array[A]): Chunk[A] =
     (if (array.isEmpty) Empty
@@ -1528,8 +1538,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    */
   def fromJavaIterable[A](iterable: java.lang.Iterable[A]): Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
-    if (iterable.isInstanceOf[java.util.Collection[_]]) {
-      builder.sizeHint(iterable.asInstanceOf[java.util.Collection[_]].size())
+    if (iterable.isInstanceOf[java.util.Collection[?]]) {
+      builder.sizeHint(iterable.asInstanceOf[java.util.Collection[?]].size())
     }
     val iterator = iterable.iterator()
     while (iterator.hasNext()) {
@@ -1651,17 +1661,17 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    */
   private[zio] def classTagOf[A](chunk: Chunk[A]): ClassTag[A] =
     chunk match {
-      case x: AppendN[_]            => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Arr[_]                => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Concat[_]             => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: AppendN[?]            => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Arr[?]                => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Concat[?]             => x.classTag.asInstanceOf[ClassTag[A]]
       case _: Empty.type            => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
-      case x: PrependN[_]           => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Singleton[_]          => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Slice[_]              => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Update[_]             => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: VectorChunk[_]        => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: ChunkPackedBoolean[_] => x.classTag.asInstanceOf[ClassTag[A]]
-      case _: BitChunk[_]           => ClassTag.Boolean.asInstanceOf[ClassTag[A]]
+      case x: PrependN[?]           => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Singleton[?]          => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Slice[?]              => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Update[?]             => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: VectorChunk[?]        => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: ChunkPackedBoolean[?] => x.classTag.asInstanceOf[ClassTag[A]]
+      case _: BitChunk[?]           => ClassTag.Boolean.asInstanceOf[ClassTag[A]]
     }
 
   /**
@@ -1865,13 +1875,11 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     val array: Array[A]
 
     /**
-     * The `ClassTag` of the elements of `array`, from its component type. Every
-     * array chunk overrides it: the arrays of primitives with a constant, which
-     * needs no field, and `AnyRefArray` with a `val`. It is concrete here,
-     * rather than abstract, to keep `Arr` binary compatible.
+     * The `ClassTag` of the elements of `array`. The arrays of primitives
+     * implement it with a constant, which needs no field, and `AnyRefArray`
+     * with a `val`.
      */
-    implicit def classTag: ClassTag[A] =
-      ClassTag(array.getClass.getComponentType)
+    implicit def classTag: ClassTag[A]
 
     override def collectZIO[R, E, B](
       pf: PartialFunction[A, ZIO[R, E, B]]
@@ -2920,7 +2928,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3033,7 +3041,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3146,7 +3154,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3259,7 +3267,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3372,7 +3380,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3485,7 +3493,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3596,7 +3604,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3711,7 +3719,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(0))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
