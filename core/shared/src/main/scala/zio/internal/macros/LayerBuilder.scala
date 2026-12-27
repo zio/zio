@@ -33,8 +33,8 @@ import scala.collection.{immutable, mutable}
  * @param foldTree
  *   A method for folding a tree of layers into the final layer.
  * @param method
- *   The sort of method that is being called: `provide`, `provideSome`, or
- *   `provideCustom`. This is used to provide improved compilation warnings.
+ *   The sort of method that is being called: `provide` or `provideSome`. This
+ *   is used to provide improved compilation warnings.
  * @param exprToNode
  *   A method for converting an Expr into a Node for use in the graph traversal.
  * @param typeToNode
@@ -171,7 +171,7 @@ final case class LayerBuilder[Type, Expr](
   /**
    * Given a LayerTree, this will warn about all provided layers that are not
    * used. This will also warn about any specified remainders that aren't
-   * actually required, in the case of provideSome/provideCustom.
+   * actually required, in the case of provideSome.
    */
   private def warnUnused(tree: LayerTree[Expr]): Unit = {
     val usedLayers =
@@ -199,11 +199,6 @@ final case class LayerBuilder[Type, Expr](
 
         if (remainder == RemainderMethod.Provided[Type](List.empty)) {
           val message = "\n" + TerminalRendering.provideSomeNothingEnvError
-          reportWarn(message)
-        }
-      case ProvideMethod.ProvideCustom =>
-        if (unusedRemainderLayers.length == remainderNodes.length) {
-          val message = "\n" + TerminalRendering.superfluousProvideCustomError
           reportWarn(message)
         }
     }
@@ -407,7 +402,6 @@ object ProvideMethod {
   case object Provide           extends ProvideMethod
   case object ProvideSome       extends ProvideMethod
   case object ProvideSomeShared extends ProvideMethod
-  case object ProvideCustom     extends ProvideMethod
 }
 
 sealed trait RemainderMethod[+T] extends Product with Serializable {

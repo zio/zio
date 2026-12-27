@@ -56,7 +56,15 @@ object MimaSettings {
         exclude[DirectMissingMethodProblem]("zio.stream.ZChannel.never"),
         exclude[VirtualStaticMemberProblem]("zio.stream.ZChannel#Fold.never"),
         exclude[DirectMissingMethodProblem]("zio.stream.ZStream.done"),
-        exclude[DirectMissingMethodProblem]("zio.stream.ZStream.zipWithLatest")
+        exclude[DirectMissingMethodProblem]("zio.stream.ZStream.zipWithLatest"),
+        // https://github.com/zio/zio/issues/11886: zio-test
+        exclude[DirectMissingMethodProblem]("zio.test.Spec.provideCustomLayer"),
+        exclude[DirectMissingMethodProblem]("zio.test.Spec.provideCustomLayerShared"),
+        exclude[DirectMissingMethodProblem]("zio.test.SpecLayerMacros.provideCustomSharedImpl"),
+        exclude[DirectMissingMethodProblem]("zio.test.TestAspect.sized"),
+        exclude[DirectMissingMethodProblem]("zio.test.TestResult.all"),
+        exclude[DirectMissingMethodProblem]("zio.test.TestResult.any"),
+        exclude[MethodNoLongerCheckedProblem]("zio.test.TestAspect.fibers")
       ),
       mimaFailOnProblem := failOnProblem
     )
