@@ -50,10 +50,6 @@ private[zio] object javaz {
     case e if nonFatal(e)                                     => ZIO.fail(e)
   }
 
-  @deprecated("unwrapDone requiring isFatal is deprecated, kept only for binary compatability.", "2.1.23")
-  private[this] def unwrapDone[A](isFatal: Throwable => Boolean)(f: Future[A])(implicit trace: Trace): Task[A] =
-    unwrapDone(f)
-
   def unwrapDone[A](f: Future[A])(implicit trace: Trace): Task[A] =
     try {
       Exit.succeed(f.get())

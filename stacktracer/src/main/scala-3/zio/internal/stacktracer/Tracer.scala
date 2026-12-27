@@ -49,8 +49,8 @@ object Tracer {
 
     private[zio] def parseOrNull(trace: Type): ParsedTrace = TracerUtils.parse(trace)
 
-    def apply(location: String, file: String, line: Int): Type with Traced =
-      createTrace(location, file, line).asInstanceOf[Type with Traced]
+    def apply(location: String, file: String, line: Int): Type & Traced =
+      createTrace(location, file, line).asInstanceOf[Type & Traced]
   }
 
   private[internal] def createTrace(location: String, file: String, line: Int): String =
@@ -82,5 +82,5 @@ sealed trait Tracer {
   private[zio] def parseOrNull(trace: Type): ParsedTrace
 
   /** Creates the trace `location(file:line)`. */
-  def apply(location: String, file: String, line: Int): Type with Tracer.Traced
+  def apply(location: String, file: String, line: Int): Type & Tracer.Traced
 }

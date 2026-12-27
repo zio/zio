@@ -18,7 +18,7 @@ package zio
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import scala.annotation.{implicitNotFound, targetName}
+import scala.annotation.implicitNotFound
 import scala.util.NotGiven
 
 /**
@@ -48,10 +48,6 @@ object CanFail extends CanFail[Any] with CanFailLowPriority {
    * that `E` is not `Nothing`.
    */
   inline given canFail[E](using inline ev: NotGiven[E =:= Nothing]): CanFail[E] = CanFail
-
-  @targetName("canFail")
-  @deprecated("Kept for binary compatibility only, do not use", "2.1.16")
-  private[zio] def _canFailCompat[E](implicit ev: NotGiven[E =:= Nothing]): CanFail[E] = CanFail
 }
 
 private[zio] transparent trait CanFailLowPriority { self: CanFail.type =>
