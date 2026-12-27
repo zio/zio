@@ -1186,7 +1186,7 @@ object ZSTMSpec extends ZIOBaseSpec {
             assertZIO(env.ref.get.commit)(equalTo(1))
         }
       },
-      test("restore the environment when a transaction retries or fails") {
+      test("restore the environment when a transaction succeeds, fails or retries") {
         def left(end: STM[String, Nothing]): STM[String, Int] =
           (ZSTM.service[Int] *> end).provideEnvironment(ZEnvironment(1))
 
@@ -1195,10 +1195,11 @@ object ZSTMSpec extends ZIOBaseSpec {
           orElseRetry <- left(STM.retry) orElse right
           orTryRetry  <- left(STM.retry) orTry right
           orElseFail  <- left(STM.fail("left")) orElse right
+          success     <- right.provideEnvironment(ZEnvironment(1))
           after       <- right
-        } yield List(orElseRetry, orTryRetry, orElseFail, after)
+        } yield List(orElseRetry, orTryRetry, orElseFail, success, after)
 
-        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 2)))
+        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 1, 2)))
       },
       test("run an onCommit workflow with the environment it was registered in") {
         for {
