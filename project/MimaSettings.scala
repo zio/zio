@@ -78,7 +78,10 @@ object MimaSettings {
         exclude[DirectMissingMethodProblem](
           "zio.test.Assertion.startsWith(scala.collection.immutable.Seq)zio.test.Assertion"
         ),
-        exclude[DirectMissingMethodProblem]("zio.test.AssertionVariants.equalTo(java.lang.Object)zio.test.Assertion")
+        exclude[DirectMissingMethodProblem]("zio.test.AssertionVariants.equalTo(java.lang.Object)zio.test.Assertion"),
+        // `Seq` is `scala.collection.Seq` on Scala 2.12
+        exclude[DirectMissingMethodProblem]("zio.test.Assertion.endsWith(scala.collection.Seq)zio.test.Assertion"),
+        exclude[DirectMissingMethodProblem]("zio.test.Assertion.startsWith(scala.collection.Seq)zio.test.Assertion")
       ),
       mimaFailOnProblem := failOnProblem
     )
