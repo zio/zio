@@ -11,7 +11,7 @@
     <properties>
         <encoding>UTF-8</encoding>
         <scala.version>2.13.13</scala.version>
-        <scala.compat.version>2.12</scala.compat.version>
+        <scala.compat.version>2.13</scala.compat.version>
         <zio.version>2.0.22</zio.version>
         <surefire.version>3.5.2</surefire.version>
     </properties>

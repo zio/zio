@@ -9,7 +9,7 @@ import zio.test.TestAspect.{exceptJS, flaky, forked, jvmOnly, nonFlaky, scala2On
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicBoolean
-import scala.annotation.{nowarn, tailrec}
+import scala.annotation.tailrec
 import scala.util.{Failure, Success, Try}
 
 object ZIOSpec extends ZIOBaseSpec {
@@ -275,13 +275,6 @@ object ZIOSpec extends ZIOBaseSpec {
           res2   <- effect.exit
         } yield assertTrue(res1.isSuccess, !res1.isInterrupted, res2.isSuccess, !res2.isInterrupted)
       } @@ TestAspect.withLiveClock
-    ),
-    suite("catchNonFatalOrDie")(
-      test("recovers from errors") {
-        @nowarn("cat=deprecation")
-        val zio = ZIO.fail(new Exception).as(false).catchNonFatalOrDie(_ => ZIO.succeed(true))
-        zio.map(assert(_)(isTrue))
-      }
     ),
     suite("catchAllDefect")(
       test("recovers from all defects") {
@@ -2025,7 +2018,79 @@ object ZIOSpec extends ZIOBaseSpec {
           eff                     = ZIO.acquireRelease(acquire)(_ => release)
           _                      <- eff.raceAll(List(ZIO.never))
         } yield assertCompletes
-      } @@ timeout(10.seconds) @@ zioTag(errors) @@ exceptJS
+      } @@ timeout(10.seconds) @@ zioTag(errors) @@ exceptJS,
+      suite("waits for the finalizers of the losers") {
+        def finalizedLosers(
+          winner: Exit[String, Int]
+        )(race: (IO[String, Int], List[IO[String, Int]]) => IO[String, Int]): UIO[(Exit[String, Int], Int)] =
+          for {
+            started   <- ZIO.replicateZIO(3)(Promise.make[Nothing, Unit])
+            finalized <- Ref.make(0)
+            losers = started.toList.map { loserStarted =>
+                       (loserStarted.succeed(()) *> ZIO.never)
+                         .ensuring(Live.live(ZIO.sleep(50.millis)) *> finalized.update(_ + 1))
+                     }
+            exit  <- race(ZIO.foreachDiscard(started)(_.await) *> winner, losers).exit
+            count <- finalized.get
+          } yield (exit, count)
+
+        List(
+          test("ZIO#raceAll") {
+            finalizedLosers(Exit.succeed(1))(_ raceAll _).map(result => assertTrue(result == ((Exit.succeed(1), 3))))
+          },
+          test("ZIO.raceAll") {
+            finalizedLosers(Exit.succeed(1))(ZIO.raceAll(_, _))
+              .map(result => assertTrue(result == ((Exit.succeed(1), 3))))
+          },
+          test("ZIO.raceFirst, on success") {
+            finalizedLosers(Exit.succeed(1))(ZIO.raceFirst(_, _))
+              .map(result => assertTrue(result == ((Exit.succeed(1), 3))))
+          },
+          test("ZIO.raceFirst, on failure") {
+            finalizedLosers(Exit.fail("error"))(ZIO.raceFirst(_, _)).map { case (exit, count) =>
+              assert(exit)(fails(equalTo("error"))) && assertTrue(count == 3)
+            }
+          }
+        )
+      } @@ zioTag(interruption),
+      test("interrupts the losers concurrently") {
+        for {
+          started1   <- Promise.make[Nothing, Unit]
+          started2   <- Promise.make[Nothing, Unit]
+          finalized1 <- Promise.make[Nothing, Unit]
+          finalized2 <- Promise.make[Nothing, Unit]
+          // The finalizer of each loser waits for the finalizer of the other one
+          loser1  = (started1.succeed(()) *> ZIO.never).ensuring(finalized1.succeed(()) *> finalized2.await)
+          loser2  = (started2.succeed(()) *> ZIO.never).ensuring(finalized2.succeed(()) *> finalized1.await)
+          result <- (started1.await *> started2.await).as(1).raceAll(List(loser1, loser2))
+        } yield assertTrue(result == 1)
+      } @@ timeout(10.seconds) @@ zioTag(interruption),
+      test("returns early when the losers are disconnected") {
+        for {
+          started   <- Promise.make[Nothing, Unit]
+          raceEnded <- Promise.make[Nothing, Unit]
+          finalized <- Promise.make[Nothing, Unit]
+          loser      = (started.succeed(()) *> ZIO.never).ensuring(raceEnded.await *> finalized.succeed(()))
+          result    <- started.await.as(1).raceAll(List(loser.disconnect))
+          _         <- raceEnded.succeed(())
+          _         <- finalized.await
+        } yield assertTrue(result == 1)
+      } @@ timeout(10.seconds) @@ zioTag(interruption),
+      test("interrupts the losers inside an uninterruptible region") {
+        assertZIO(ZIO.succeed(1).raceAll(List(ZIO.never)).uninterruptible)(equalTo(1))
+      } @@ timeout(10.seconds) @@ zioTag(interruption),
+      test("doesn't hold back the finalizers of a caller interrupted while it waits for a loser") {
+        for {
+          started         <- Promise.make[Nothing, Unit]
+          loserFinalizing <- Promise.make[Nothing, Unit]
+          callerFinalized <- Promise.make[Nothing, Unit]
+          loser = (started.succeed(()) *> ZIO.never)
+                    .ensuring(loserFinalizing.succeed(()) *> callerFinalized.await)
+          caller <- started.await.raceAll(List(loser)).ensuring(callerFinalized.succeed(())).fork
+          _      <- loserFinalizing.await
+          exit   <- caller.interrupt
+        } yield assertTrue(exit.isInterrupted)
+      } @@ timeout(10.seconds) @@ zioTag(interruption)
     ),
     suite("reduceAllPar")(
       test("return zero element on empty input") {
@@ -2581,6 +2646,46 @@ object ZIOSpec extends ZIOBaseSpec {
           .flatMap(_.interrupt)
           .as(assertCompletes)
       } @@ TestAspect.withLiveClock @@ nonFlaky(10000),
+      suite("timeout with a zero or negative duration")(
+        test("never starts an interruptible effect") {
+          val effects = (runs: Ref[Int]) => List(runs.update(_ + 1), ZIO.yieldNow *> runs.update(_ + 1))
+          for {
+            runs <- Ref.make(0)
+            results <- ZIO.foreach(effects(runs)) { effect =>
+                         effect.timeout(Duration.Zero).zip(effect.timeout((-1).second)).replicateZIO(100)
+                       }
+            count <- runs.get
+          } yield assertTrue(results.flatten.forall(_ == ((None, None))), count == 0)
+        },
+        test("returns the value, the error or the cause of the timeout") {
+          val defect = new Error("BOOM")
+          for {
+            value <- ZIO.succeed(1).timeoutTo(42)(identity)(Duration.Zero)
+            error <- ZIO.succeed(1).timeoutFail("timeout")(Duration.Zero).exit
+            cause <- ZIO.succeed(1).timeoutFailCause(Cause.die(defect))(Duration.Zero).exit
+          } yield assertTrue(value == 42, error == Exit.fail("timeout"), cause == Exit.die(defect))
+        },
+        test("runs the effect to its end in an uninterruptible region, and still times out") {
+          for {
+            ref     <- FiberRef.make(0)
+            result  <- (ZIO.yieldNow *> ref.set(1).as("done")).timeout(Duration.Zero).uninterruptible
+            failure <- (ref.update(_ + 1) *> ZIO.fail("failure")).timeout(Duration.Zero).uninterruptible.exit
+            value   <- ref.get
+          } yield assertTrue(result.isEmpty, failure == Exit.none, value == 2)
+        },
+        test("interrupts the interruptible parts of the effect in an uninterruptible region") {
+          for {
+            caller       <- ZIO.fiberId
+            runs         <- Ref.make(0)
+            interruptors <- Promise.make[Nothing, Set[FiberId]]
+            effect = (runs.update(_ + 1) *> ZIO.never).interruptible
+                       .onInterrupt(ids => interruptors.succeed(ids))
+            result <- effect.timeout(Duration.Zero).uninterruptible
+            ids    <- interruptors.await
+            count  <- runs.get
+          } yield assertTrue(result.isEmpty, ids == Set[FiberId](caller), count == 0)
+        } @@ zioTag(interruption)
+      ) @@ exceptJS(nonFlaky),
       test("catchAllCause") {
         val io =
           for {
@@ -6594,6 +6699,12 @@ object ZIOSpec extends ZIOBaseSpec {
           future <- ZIO.fail(new Throwable(new IllegalArgumentException)).toFuture
           result <- ZIO.fromFuture(_ => future).either
         } yield assert(result)(isLeft(hasSuppressed(exists(hasMessage(containsString("IllegalArgumentException"))))))
+      },
+      test("fails with the defect of a side of `&>` rather than with the interruption of the other side") {
+        for {
+          future <- (ZIO.die(ExampleError) &> ZIO.never).toFuture
+          result <- ZIO.fromFuture(_ => future).either
+        } yield assert(result)(isLeft(equalTo(ExampleError)))
       }
     ) @@ zioTag(future),
     suite("resurrect")(
