@@ -1894,10 +1894,9 @@ object Schedule {
 
     /**
       * The union of this set of intervals and the specified set of intervals.
-      * Overlapping and touching intervals are merged into one. When an
-      * interval lies inside another one, the merged interval ends where the
-      * inner interval ends: the union of the 0 to 10 second interval and the 2
-      * to 5 second interval is the 0 to 5 second interval.
+      * Overlapping and touching intervals are merged into one, which ends at the
+      * later of their ends: the union of the 0 to 10 second interval and the 2
+      * to 5 second interval is the 0 to 10 second interval.
       */
     def union(that: Intervals): Intervals = {
 
@@ -1908,16 +1907,16 @@ object Schedule {
             Intervals((interval :: acc).reverse)
           case (Nil, right :: rights)   =>
             if (interval.end.isBefore(right.start)) loop(Nil, rights, right, interval :: acc)
-            else loop(Nil, rights, Interval(interval.start, right.end), acc)
+            else loop(Nil, rights, Interval(interval.start, maxOffsetDateTime(interval.end, right.end)), acc)
           case (left :: lefts, Nil)   =>
             if (interval.end.isBefore(left.start)) loop(lefts, Nil, left, interval :: acc)
-            else loop(lefts, Nil, Interval(interval.start, left.end), acc)
+            else loop(lefts, Nil, Interval(interval.start, maxOffsetDateTime(interval.end, left.end)), acc)
           case (left :: lefts, right :: rights) if left.start.isBefore(right.start) =>
             if (interval.end.isBefore(left.start)) loop(lefts, right :: rights, left, interval :: acc)
-            else loop(lefts, right :: rights, Interval(interval.start, left.end), acc)
+            else loop(lefts, right :: rights, Interval(interval.start, maxOffsetDateTime(interval.end, left.end)), acc)
           case (left :: lefts, right :: rights) =>
             if (interval.end.isBefore(right.start)) loop(left :: lefts, rights, right, interval :: acc)
-            else loop(left :: lefts, rights, Interval(interval.start, right.end), acc)
+            else loop(left :: lefts, rights, Interval(interval.start, maxOffsetDateTime(interval.end, right.end)), acc)
         }
 
       (self.intervals, that.intervals) match {

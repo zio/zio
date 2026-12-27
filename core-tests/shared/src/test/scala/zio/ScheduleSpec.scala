@@ -621,6 +621,40 @@ object ScheduleSpec extends ZIOBaseSpec {
         expected <- wednesday.delays.run(now, in)
       } yield assert(actual)(equalTo(expected))
     },
+    suite("union of intervals")(
+      test("ends at the later end when one interval lies inside the other") {
+        val outer = intervals((0, 10))
+        val inner = intervals((2, 5))
+        assertTrue(
+          bounds(outer.union(inner)) == List((0, 10)),
+          bounds(inner.union(outer)) == List((0, 10)),
+          bounds(intervals((0, 10), (2, 5))) == List((0, 10))
+        )
+      },
+      test("ends at the later end when there are several intervals") {
+        val left     = intervals((0, 10), (40, 50))
+        val right    = intervals((2, 5), (20, 30))
+        val expected = List((0, 10), (20, 30), (40, 50))
+        assertTrue(
+          bounds(left.union(right)) == expected,
+          bounds(right.union(left)) == expected,
+          bounds(intervals((0, 10)).union(intervals((2, 5), (7, 12)))) == List((0, 12))
+        )
+      },
+      test("merges touching intervals and keeps separate ones apart") {
+        assertTrue(
+          bounds(intervals((0, 5)).union(intervals((5, 10)))) == List((0, 10)),
+          bounds(intervals((0, 5)).union(intervals((6, 10)))) == List((0, 5), (6, 10))
+        )
+      },
+      test("recurs anywhere in the merged interval when combined with another schedule") {
+        val now      = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val schedule = (Schedule.hourOfDay(9) || Schedule.minuteOfHour(30)) && Schedule.spaced(45.minutes)
+        for {
+          result <- runManually(schedule, List((now, ())))
+        } yield assertTrue(result._1.map(_._1) == List(now.plusMinutes(45)))
+      }
+    ),
     test("chooses") {
       val s1: Schedule[Any, Int, (Duration, Long)]    = Schedule.exponential(1.second) && Schedule.recurs(3)
       val s2: Schedule[Any, String, (Duration, Long)] = Schedule.exponential(8.second) && Schedule.recurs(3)
@@ -733,6 +767,22 @@ object ScheduleSpec extends ZIOBaseSpec {
 
     loop(schedule.initial, inputs, Nil)
   }
+
+  /**
+   * Builds a set of intervals from pairs of start and end seconds (0 to 59).
+   */
+  def intervals(seconds: (Int, Int)*): Schedule.Intervals = {
+    def at(second: Int) = OffsetDateTime.ofInstant(Instant.ofEpochSecond(second.toLong), ZoneId.of("GMT"))
+
+    val values = seconds.map { case (start, end) => Schedule.Interval(at(start), at(end)) }
+    Schedule.Intervals(values: _*)
+  }
+
+  /**
+   * The start and end seconds of each interval in the set.
+   */
+  def bounds(intervals: Schedule.Intervals): List[(Int, Int)] =
+    intervals.intervals.map(interval => (interval.start.getSecond, interval.end.getSecond))
 
   def checkRepeat[B](schedule: Schedule[Any, Int, B], expected: B): ZIO[Any, Nothing, TestResult] =
     assertZIO(repeat(schedule))(equalTo(expected))
