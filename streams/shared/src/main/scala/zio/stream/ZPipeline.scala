@@ -21,6 +21,7 @@ import zio.internal.SingleThreadedRingBuffer
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.encoding.EncodingException
 import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
+import zio.stream.internal.Size
 
 import java.nio.charset._
 import java.nio.{ByteBuffer, CharBuffer}
@@ -977,7 +978,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     charset: => Charset,
     bufSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, Char] =
-    decodeCharsWithDecoder(charset.newDecoder(), bufSize)
+    decodeCharsWithDecoder(charset.newDecoder(), Size.atLeastOne("decodeCharsWith", "bufSize", bufSize))
 
   /**
    * Creates a pipeline that decodes a stream of bytes into a stream of
@@ -989,8 +990,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, Char] =
     ZPipeline.suspend {
       val decoder    = charsetDecoder
-      val byteBuffer = ByteBuffer.allocate(bufSize)
-      val charBuffer = CharBuffer.allocate((bufSize.toFloat * decoder.averageCharsPerByte).round)
+      val bufSize0   = Size.atLeastOne("decodeCharsWithDecoder", "bufSize", bufSize)
+      val byteBuffer = ByteBuffer.allocate(bufSize0)
+      val charBuffer = CharBuffer.allocate((bufSize0.toFloat * decoder.averageCharsPerByte).round)
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Char] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
@@ -1202,9 +1204,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     bufferSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Char, Byte] =
     ZPipeline.suspend {
-      val encoder    = charset.newEncoder()
-      val charBuffer = CharBuffer.allocate((bufferSize.toFloat / encoder.averageBytesPerChar).round)
-      val byteBuffer = ByteBuffer.allocate(bufferSize)
+      val encoder     = charset.newEncoder()
+      val bufferSize0 = Size.atLeastOne("encodeCharsWith", "bufferSize", bufferSize)
+      val charBuffer  = CharBuffer.allocate((bufferSize0.toFloat / encoder.averageBytesPerChar).round)
+      val byteBuffer  = ByteBuffer.allocate(bufferSize0)
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Byte] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
@@ -1352,7 +1355,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       ZChannel
         .identity[Nothing, Chunk[ZStream[Env, Err, Out]], Any]
         .concatMap(ZChannel.writeChunk(_))
-        .mergeMap(n, outputBuffer)(_.channel)
+        .mergeMap(
+          Size.atLeastOne("flattenStreamsPar", "n", n),
+          Size.atLeastOne("flattenStreamsPar", "outputBuffer", outputBuffer)
+        )(_.channel)
     )
 
   /**
@@ -1483,7 +1489,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   }
 
   def grouped[In](chunkSize: => Int)(implicit trace: Trace): ZPipeline[Any, Nothing, In, Chunk[In]] =
-    rechunk(chunkSize).chunks
+    rechunk(Size.atLeastOne("grouped", "chunkSize", chunkSize)).chunks
 
   /**
    * Partitions the stream with the specified chunkSize or until the specified
@@ -1997,13 +2003,18 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def mapZIOPar[Env, Err, In, Out](n: => Int, bufferSize: => Int = 16)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace
   ): ZPipeline[Env, Err, In, Out] =
-    new ZPipeline(
-      ZChannel
-        .identity[Nothing, Chunk[In], Any]
-        .concatMap(ZChannel.writeChunk(_))
-        .mapOutZIOPar(n, bufferSize)(f)
-        .mapOut(Chunk.single)
-    )
+    ZPipeline.suspend {
+      new ZPipeline(
+        ZChannel
+          .identity[Nothing, Chunk[In], Any]
+          .concatMap(ZChannel.writeChunk(_))
+          .mapOutZIOPar(
+            Size.atLeastOne("mapZIOPar", "n", n),
+            Size.atLeastOne("mapZIOPar", "bufferSize", bufferSize)
+          )(f)
+          .mapOut(Chunk.single)
+      )
+    }
 
   /**
    * Maps over elements of the stream with the specified effectful function,
@@ -2023,13 +2034,18 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def mapZIOParUnordered[Env, Err, In, Out](n: => Int, bufferSize: => Int = 16)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace
   ): ZPipeline[Env, Err, In, Out] =
-    new ZPipeline(
-      ZChannel
-        .identity[Nothing, Chunk[In], Any]
-        .concatMap(ZChannel.writeChunk(_))
-        .mapOutZIOParUnordered(n, bufferSize)(f)
-        .mapOut(Chunk.single)
-    )
+    ZPipeline.suspend {
+      new ZPipeline(
+        ZChannel
+          .identity[Nothing, Chunk[In], Any]
+          .concatMap(ZChannel.writeChunk(_))
+          .mapOutZIOParUnordered(
+            Size.atLeastOne("mapZIOParUnordered", "n", n),
+            Size.atLeastOne("mapZIOParUnordered", "bufferSize", bufferSize)
+          )(f)
+          .mapOut(Chunk.single)
+      )
+    }
 
   /**
    * Emits the provided chunk before emitting any other value.
@@ -2038,10 +2054,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     new ZPipeline(ZChannel.write(values) *> ZChannel.identity)
 
   /**
-   * A pipeline that rechunks the stream into chunks of the specified size.
+   * A pipeline that rechunks the stream into chunks of the specified size. The
+   * stream dies with an `IllegalArgumentException` if `n` is below 1.
    */
   def rechunk[In](n: => Int)(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
-    new ZPipeline(ZChannel.succeed(new ZStream.Rechunker[In](scala.math.max(n, 1))).flatMap { rechunker =>
+    new ZPipeline(ZChannel.succeed(new ZStream.Rechunker[In](Size.atLeastOne("rechunk", "n", n))).flatMap { rechunker =>
       lazy val loop: ZChannel[Any, ZNothing, Chunk[In], Any, ZNothing, Chunk[In], Any] =
         ZChannel.readWithCause(
           (in: Chunk[In]) => {
