@@ -6,6 +6,7 @@ import zio.test.TestAspect.samples
 import zio.test._
 
 import scala.annotation.tailrec
+import scala.util.Try
 
 object CauseSpec extends ZIOBaseSpec {
 
@@ -128,6 +129,45 @@ object CauseSpec extends ZIOBaseSpec {
         }
       }
     ),
+    suite("squash, squashWith, squashTrace and squashTraceWith") {
+      val failure      = new RuntimeException("failure")
+      val defect       = new RuntimeException("defect")
+      val fail         = Cause.fail(failure)
+      val die          = Cause.die(defect)
+      val interruption = Cause.interrupt(FiberId.None)
+
+      def squashed(cause: Cause[Throwable]): List[Throwable] =
+        List(cause.squash, cause.squashWith(identity), cause.squashTrace, cause.squashTraceWith(identity))
+
+      // Every order of the causes, combined sequentially and in parallel
+      def combinations(causes: Cause[Throwable]*): List[Cause[Throwable]] =
+        causes.toList.permutations.toList.flatMap(ordered => List(ordered.reduce(_ ++ _), ordered.reduce(_ && _)))
+
+      List(
+        test("prefer a typed failure to a defect and an interruption") {
+          val throwables = combinations(fail, die, interruption).flatMap(squashed)
+          assertTrue(throwables.forall(_ eq failure))
+        },
+        test("prefer a defect to an interruption") {
+          val throwables = combinations(die, interruption).flatMap(squashed)
+          assertTrue(throwables.forall(_ eq defect))
+        },
+        test("make `Exit#toTry` and `Exit#getOrThrow` prefer a defect to an interruption") {
+          val exit   = Exit.failCause(interruption && die)
+          val thrown = Try(Unsafe.unsafe(implicit unsafe => exit.getOrThrow()))
+          assertTrue(exit.toTry.failed.get eq defect, thrown.failed.get eq defect)
+        },
+        test("return an `InterruptedException` naming the fibers for an interruption") {
+          val throwables = squashed(Cause.interrupt(FiberId.Runtime(1, 0L, Trace.empty)))
+          assert(throwables)(
+            forall(isSubtype[InterruptedException](hasMessage(equalTo("Interrupted by fibers: #1"))))
+          )
+        },
+        test("return an `InterruptedException` for an empty cause") {
+          assert(squashed(Cause.empty))(forall(isSubtype[InterruptedException](anything)))
+        }
+      )
+    },
     suite("squashTraceWith")(
       test("converts Cause to original exception with ZTraces in root cause") {
         val throwable = (Gen.alphaNumericString <*> Gen.alphaNumericString).flatMap { case (msg1, msg2) =>

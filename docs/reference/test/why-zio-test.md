@@ -116,7 +116,7 @@ test("another zio test")(???) @@ timeout(60.seconds) @@ jvmOnly
 
 ## Cross-Platform
 
-ZIO Test is available on the JVM, Scala.js and Scala Native, and for Scala 2.12, 2.13 and 3. So we can write our tests once and make sure that our code works correctly across all platforms that we support.
+ZIO Test is available on the JVM, Scala.js and Scala Native, and for Scala 2.13 and 3. So we can write our tests once and make sure that our code works correctly across all platforms that we support.
 
 ## Build tools other than SBT
 

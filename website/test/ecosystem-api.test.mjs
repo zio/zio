@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   CORE_ARTIFACTS,
   apiLibraries,
@@ -13,6 +16,7 @@ import {
   stdlibMapping,
 } from '../scripts/lib/ecosystem-api.mjs';
 import { UX_JS_PATCHES, patchUxJs } from '../scripts/lib/scaladoc-patches.mjs';
+import { parseSideMenu, readSideMenu, renderSideMenu } from '../scripts/lib/side-menu.mjs';
 import {
   breadcrumbsHtml,
   checkSideMenu,
@@ -179,6 +183,31 @@ test('the ux.js patches apply, and fail loudly once their target is gone', () =>
     if (!fixed.includes(broken)) assert.ok(!patched.includes(broken));
   }
   assert.throws(() => patchUxJs(js.replace('$.get(href', '$.ajax(href')), /no longer contains `\$\.get/);
+});
+
+test('a ux.js that no longer loads pages in place only gets the patches it needs', () => {
+  const needed = UX_JS_PATCHES.filter((p) => !p.inPlaceLoading);
+  assert.equal(needed.length, 1);
+  const js = `const menu = dynamicSideMenuData;\n${needed[0].broken}`;
+  assert.equal(patchUxJs(js), `const menu = dynamicSideMenuData;\n${needed[0].fixed}`);
+  assert.throws(() => patchUxJs('const menu = dynamicSideMenuData;'), /no longer contains `btn/);
+});
+
+test('the side menu is read from the JSON or the script Scaladoc writes, and written back the same way', async () => {
+  const menu = { docs: null, api: { name: 'ZIO', location: ['index'], kind: null, children: [] } };
+  const dir = await mkdtemp(join(tmpdir(), 'side-menu-'));
+  try {
+    await assert.rejects(readSideMenu(dir), /neither/);
+    await writeFile(join(dir, 'dynamicSideMenu.json'), JSON.stringify(menu));
+    assert.deepEqual(await readSideMenu(dir), { file: 'dynamicSideMenu.json', menu });
+    await mkdir(join(dir, 'scripts'));
+    const file = join('scripts', 'dynamicSideMenu.js');
+    await writeFile(join(dir, file), renderSideMenu(file, menu));
+    assert.deepEqual(await readSideMenu(dir), { file, menu });
+    assert.throws(() => parseSideMenu(file, JSON.stringify(menu)), /dynamicSideMenuData/);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 });
 
 // A library's API: the trail Scaladoc writes for zio-json's zio/json/JsonCodec.html.

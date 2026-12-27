@@ -30,7 +30,8 @@ object TestVersion {
   val isScala2: Boolean = false
 
   /**
-   * Returns whether the current Scala version is Scala 2.12.
+   * Returns whether the current Scala version is Scala 2.12, which is always
+   * `false`: ZIO no longer supports Scala 2.12.
    */
   val isScala212: Boolean = false
 
