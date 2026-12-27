@@ -200,14 +200,16 @@ object Semaphore {
           else {
             val waiter = acquireOrWait(n)
             if (waiter eq Acquired) runThenRelease(n, restore(zio))
-            else
-              restore(await(waiter)).foldCauseZIO(
+            else {
+              // One fold covers the wait and `zio`: `leave` releases the permits when the fiber already had them all.
+              restore(await(waiter).flatMap(_ => zio)).foldCauseZIO(
                 cause => {
                   leave(waiter)
                   Exit.failCause(cause)
                 },
-                _ => runThenRelease(n, restore(zio))
+                releaseAfterSuccess[A](n)
               )
+            }
           }
         }
       else if (n == 0L) zio
@@ -243,22 +245,21 @@ object Semaphore {
      * interrupted. It must run where interruption is disabled.
      */
     private def runThenRelease[R, E, A](n: Long, zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-      if (n == 1L)
-        zio.foldCauseZIO(
-          releaseOneAfterFailure.asInstanceOf[Cause[E] => ZIO[R, E, A]],
-          releaseOneAfterSuccess.asInstanceOf[A => ZIO[R, E, A]]
-        )
-      else
-        zio.foldCauseZIO(
-          cause => {
-            release(n)
-            Exit.failCause(cause)
-          },
-          a => {
-            release(n)
-            Exit.succeed(a)
-          }
-        )
+      zio.foldCauseZIO(releaseAfterFailure[E](n), releaseAfterSuccess[A](n))
+
+    private def releaseAfterFailure[E](n: Long): Cause[E] => Exit[E, Nothing] =
+      if (n == 1L) releaseOneAfterFailure.asInstanceOf[Cause[E] => Exit[E, Nothing]]
+      else { cause =>
+        release(n)
+        Exit.failCause(cause)
+      }
+
+    private def releaseAfterSuccess[A](n: Long): A => Exit[Nothing, A] =
+      if (n == 1L) releaseOneAfterSuccess.asInstanceOf[A => Exit[Nothing, A]]
+      else { a =>
+        release(n)
+        Exit.succeed(a)
+      }
 
     // `withPermit` releases one permit: these do it without allocating a closure on each call.
     private[this] val releaseOneAfterFailure: Cause[Any] => Exit[Any, Nothing] = { cause =>
