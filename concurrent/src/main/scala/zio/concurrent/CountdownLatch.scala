@@ -1,6 +1,7 @@
 package zio.concurrent
 
 import zio._
+import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 /**
  * A synchronization aid that allows one or more fibers to wait until a set of
@@ -50,20 +51,20 @@ final class CountdownLatch private (_count: Ref[Int], _waiters: Promise[Nothing,
    * Causes the current fiber to wait until the latch has counted down to zero.
    * Returns immediately once the count is zero.
    */
-  val await: UIO[Unit] = _waiters.await
+  def await(implicit trace: Trace): UIO[Unit] = _waiters.await
 
   /**
    * Decrements the count of the latch, releasing all waiting fibers if the
    * count reaches zero. Does nothing when the count is already zero.
    */
-  val countDown: UIO[Unit] = _count.modify {
+  def countDown(implicit trace: Trace): UIO[Unit] = _count.modify {
     case 0 => Exit.unit            -> 0
     case 1 => _waiters.succeedUnit -> 0
     case n => Exit.unit            -> (n - 1)
   }.flatten.unit
 
   /** Returns the current count */
-  val count: UIO[Int] = _count.get
+  def count(implicit trace: Trace): UIO[Int] = _count.get
 }
 
 /** Constructors for [[CountdownLatch]]. */
@@ -74,7 +75,7 @@ object CountdownLatch {
    * `java.lang.IllegalArgumentException` ("n must be positive") when `n` is
    * zero or negative.
    */
-  def make(n: Int): UIO[CountdownLatch] =
+  def make(n: Int)(implicit trace: Trace): UIO[CountdownLatch] =
     if (n <= 0)
       ZIO.die(new IllegalArgumentException("n must be positive"))
     else

@@ -16,7 +16,7 @@ The first three sections describe behaviours that follow from rules that are ind
 
 ## Timeouts and Races Do Not Work Inside Uninterruptible Regions
 
-`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result (for `ZIO#race`, the first success), interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable. `ZIO#raceAll` differs on both points: it runs every input interruptibly, and it returns without waiting for the losers to finish.
+`ZIO#timeout`, `ZIO#race` and `ZIO#raceFirst` all work the same way: run two workflows, take the first result (for `ZIO#race`, the first success), interrupt the other one, and do not complete until the interrupted one has finished executing. None of them changes the interruptibility of the workflows they run — racing a workflow is not a request to make it cancellable. `ZIO#raceAll`, `ZIO.raceAll` and `ZIO.raceFirst` wait for the losers too, but they run every input interruptibly.
 
 So when the race itself sits inside an uninterruptible region, the losing side inherits that region, the interrupt cannot be delivered to it, and the operator waits forever for a workflow that will never stop:
 
@@ -84,7 +84,7 @@ isInterruptedOnly: false
 defects:           List(boom)
 ```
 
-Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into an `InterruptedException` whose message lists the interrupting fibers (`Interrupted by fibers: #…`) and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
+Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable`. It prefers a defect to an interruption, so it returns the real `RuntimeException` for the example above, but when several branches fail, it keeps only the first failure and throws away the others. Inspect the full `Cause` instead.
 
 A finalizer installed in several branches of a parallel operator can therefore run concurrently on several fibers. Data structures that are not safe for concurrent access need their own protection inside such a finalizer.
 

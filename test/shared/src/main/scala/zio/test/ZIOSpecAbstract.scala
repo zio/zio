@@ -22,8 +22,6 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.ThreadLocalRandom
 
-import scala.annotation.nowarn
-
 /**
  * The base type of the specs that ZIO Test runs as applications.
  * `ZIOSpecDefault` and `ZIOSpec` extend it. It holds the spec to run, the
@@ -153,28 +151,10 @@ abstract class ZIOSpecAbstract extends ZIOApp with ZIOSpecAbstractVersionSpecifi
       val randomId = "test_case_" + ThreadLocalRandom.current().nextInt()
       runner.run(
         randomId,
-        aspects.foldLeft(filteredSpec)(_ @@ _) @@ TestAspect.fibers: @nowarn("cat=deprecation")
+        aspects.foldLeft(filteredSpec)(_ @@ _) @@ TestAspect.fibers
       )
     }
   }
-
-  @deprecated("use the overload that does not take Console parameter")
-  private[zio] def runSpecWithSharedRuntimeLayer(
-    fullyQualifiedName: String,
-    spec: Spec[Environment with TestEnvironment with Scope, Any],
-    testArgs: TestArgs,
-    runtime: Runtime[_],
-    testEventHandler: ZTestEventHandler,
-    console: Console
-  )(implicit
-    trace: Trace
-  ): UIO[Summary] = runSpecWithSharedRuntimeLayer(
-    fullyQualifiedName,
-    spec,
-    testArgs,
-    runtime,
-    testEventHandler
-  )
 
   private[zio] def runSpecWithSharedRuntimeLayer(
     fullyQualifiedName: String,
@@ -200,7 +180,7 @@ abstract class ZIOSpecAbstract extends ZIOApp with ZIOSpecAbstractVersionSpecifi
         )
     ).run(
       fullyQualifiedName,
-      aspects.foldLeft(filteredSpec)(_ @@ _) @@ TestAspect.fibers: @nowarn("cat=deprecation")
+      aspects.foldLeft(filteredSpec)(_ @@ _) @@ TestAspect.fibers
     )
   }
 }
