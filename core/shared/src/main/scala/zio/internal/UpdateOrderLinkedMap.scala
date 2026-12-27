@@ -189,8 +189,6 @@ private[zio] object UpdateOrderLinkedMap {
 
   def empty[K, V]: UpdateOrderLinkedMap[K, V] = EmptyMap.asInstanceOf[UpdateOrderLinkedMap[K, V]]
 
-  def fromMap[K, V](map: Map[K, V]): UpdateOrderLinkedMap[K, V] = fromUnsafe(map.iterator)
-
   def single[K, V](key: K, value: V): UpdateOrderLinkedMap[K, V] =
     new UpdateOrderLinkedMap(
       Vector.empty[K] :+ key, // More efficient than `Vector(key)`

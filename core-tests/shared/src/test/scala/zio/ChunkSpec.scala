@@ -4,6 +4,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
+import scala.collection.Factory
 import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
@@ -722,6 +723,13 @@ object ChunkSpec extends ZIOBaseSpec {
         override def iterator: Iterator[Int] = it
       }
       assert(Chunk.fromIterable(traversableOnceIterable))(equalTo(Chunk(2, 1, 0)))
+    },
+    test("List#to(Chunk)") {
+      assertTrue(List(1, 2, 3).to(Chunk) == Chunk(1, 2, 3))
+    },
+    test("Factory#fromSpecific") {
+      val factory = implicitly[Factory[Int, Chunk[Int]]]
+      assertTrue(factory.fromSpecific(List(1, 2, 3)) == Chunk(1, 2, 3))
     },
     suite("unapplySeq")(
       test("matches a nonempty chunk") {

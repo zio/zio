@@ -424,7 +424,7 @@ Loading it from kebab-case keys:
 run(ConfigProvider.fromMap(Map("max-connections" -> "16", "idle-timeout" -> "30")).kebabCase.load(pool))
 ```
 
-`ConfigProvider#contramapPath` takes any `String => String` function. `kebabCaseLegacy` and `snakeCaseLegacy` keep the ZIO 2.0 behaviour, which does not put a separator before digits (`max-connections2`); both are deprecated.
+`ConfigProvider#contramapPath` takes any `String => String` function.
 
 The provider can also move the whole tree. `ConfigProvider#nested` puts a name in front of every path it looks up, so a provider whose keys all start with `app.` can serve configs that do not mention `app`. `ConfigProvider#unnested` does the reverse: it removes a leading name from each path, and a path that does not start with that name is missing:
 

@@ -76,9 +76,7 @@ trait ConfigProvider {
    * `Config.int`, `Config.long`, `Config.double`, `Config.logLevel` and
    * `Config.uri` (which convert a primitive with `map` or `mapOrFail`), a
    * `zip`, `Config.string("host")` or `Config.listOf(Config.string)`. With
-   * `optional` values, a renamed key that is not found reads as `None`. On a
-   * provider that does not override `flatten`, the result dies when it loads a
-   * value (see `flatten`).
+   * `optional` values, a renamed key that is not found reads as `None`.
    */
   final def contramapPath(f: String => String): ConfigProvider =
     ConfigProvider.fromFlat(self.flatten.contramapPath(f))
@@ -89,20 +87,11 @@ trait ConfigProvider {
    *
    * A provider built with `ConfigProvider.fromFlat`, such as those of
    * `fromMap`, `fromEnv`, `fromProps`, `fromAppArgs` and `consoleProvider`,
-   * returns its `Flat`. This default implementation returns a `Flat` whose
-   * methods die with `NotImplementedError("ConfigProvider#flatten")`, so on a
-   * provider that does not override `flatten`, the providers returned by
-   * `contramapPath`, `nested`, `unnested`, `orElse`, `within` and the case
-   * conversions die when they load a value, such as `Config.int("port")`.
+   * returns its `Flat`. The providers returned by `contramapPath`, `nested`,
+   * `unnested`, `orElse`, `within` and the case conversions load their values
+   * from it, not with `load`.
    */
-  def flatten: ConfigProvider.Flat =
-    new ConfigProvider.Flat {
-      def load[A](path: Chunk[String], config: Config.Primitive[A])(implicit trace: Trace): IO[Config.Error, Chunk[A]] =
-        ZIO.die(new NotImplementedError("ConfigProvider#flatten"))
-
-      def enumerateChildren(path: Chunk[String])(implicit trace: Trace): IO[Config.Error, Set[String]] =
-        ZIO.die(new NotImplementedError("ConfigProvider#flatten"))
-    }
+  def flatten: ConfigProvider.Flat
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -110,9 +99,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my-value-123"). For backward compatibility with the
-   * legacy behavior, use [[kebabCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my-value-123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -131,20 +120,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1-$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of kebab case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my-value123").
-   *
-   * Consider migrating to [[kebabCase]] for better handling of numbers.
-   *
-   * @deprecated
-   *   Use [[kebabCase]] for improved number handling
-   */
-  @deprecated("Use kebabCase for improved number handling", "2.1.20")
-  final def kebabCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -187,9 +162,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my_value_123"). For backward compatibility with the
-   * legacy behavior, use [[snakeCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my_value_123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -208,20 +183,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of snake case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my_value123").
-   *
-   * Consider migrating to [[snakeCase]] for improved number handling.
-   *
-   * @deprecated
-   *   Use [[snakeCase]] for improved number handling
-   */
-  @deprecated("Use snakeCase for improved number handling", "2.1.0")
-  final def snakeCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically unnest all

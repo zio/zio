@@ -7,6 +7,9 @@ import zio.test._
 
 object TSemaphoreSpec extends ZIOBaseSpec {
   override def spec = suite("TSemaphore")(
+    test("permits is private") {
+      assertZIO(typeCheck("(semaphore: TSemaphore) => semaphore.permits"))(isLeft(containsString("cannot be accessed")))
+    },
     suite("factories")(
       test("make") {
         check(Gen.long(1L, Int.MaxValue)) { expected =>

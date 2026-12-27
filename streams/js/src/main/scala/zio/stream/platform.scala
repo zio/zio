@@ -18,6 +18,7 @@ package zio.stream
 
 import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
+import zio.stream.internal.Size
 
 import scala.scalajs.js.typedarray._
 import scala.concurrent.Future
@@ -258,13 +259,13 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
    */
   def fromFile(file: => String, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
-  ): ZStream[Any, Throwable, Byte] = {
+  ): ZStream[Any, Throwable, Byte] = ZStream.suspend {
     import scalajs.js.Dynamic.{global => g}
     val fs = g.require("fs")
     val reader = fs.createReadStream(
       file,
       new js.Object {
-        val highWaterMark = chunkSize
+        val highWaterMark = Size.atLeastOne("fromFile", "chunkSize", chunkSize)
       }
     )
     ZStream.async[Any, Throwable, Byte] { cb =>
