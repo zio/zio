@@ -71,7 +71,36 @@ object MimaSettings {
         // https://github.com/zio/zio/issues/11886: JVM metrics
         exclude[DirectMissingMethodProblem]("zio.metrics.jvm.DefaultJvmMetrics.app"),
         exclude[DirectMissingMethodProblem]("zio.metrics.jvm.DefaultJvmMetrics.live"),
-        exclude[DirectMissingMethodProblem]("zio.metrics.jvm.MemoryPools.live")
+        exclude[DirectMissingMethodProblem]("zio.metrics.jvm.MemoryPools.live"),
+        // https://github.com/zio/zio/issues/11886: ZIO and Runtime
+        exclude[DirectMissingMethodProblem]("zio.ZIO.catchNonFatalOrDie"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.catchNonFatalOrDie"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.catchNonFatalOrDie"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.exitCode"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.exitCode"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.exitCode"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.raceAwait"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.raceAwait"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.raceAwait"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.raceFirstAwait"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.raceFirstAwait"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.raceFirstAwait"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.unary_!"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.unary_!"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.unary_!"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.Parallelism"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.done"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.infinity"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.isFatal"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.isFatalWith"),
+        exclude[DirectMissingMethodProblem]("zio.Differ.isFatal"),
+        exclude[DirectMissingMethodProblem]("zio.Runtime.addFatal"),
+        exclude[DirectMissingMethodProblem]("zio.Runtime.defaultFatal"),
+        exclude[DirectMissingMethodProblem]("zio.Runtime.enableWorkStealing"),
+        exclude[DirectMissingMethodProblem]("zio.RuntimePlatformSpecific.defaultFatal"),
+        exclude[MissingClassProblem]("zio.RuntimeFlag$WorkStealing$"),
+        exclude[DirectMissingMethodProblem]("zio.RuntimeFlags.workStealing"),
+        exclude[DirectMissingMethodProblem]("zio.Unsafe.unsafeCompat")
       ),
       mimaFailOnProblem := failOnProblem
     )

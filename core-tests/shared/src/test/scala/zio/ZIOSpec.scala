@@ -9,7 +9,7 @@ import zio.test.TestAspect.{exceptJS, flaky, forked, jvmOnly, nonFlaky, scala2On
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicBoolean
-import scala.annotation.{nowarn, tailrec}
+import scala.annotation.tailrec
 import scala.util.{Failure, Success, Try}
 
 object ZIOSpec extends ZIOBaseSpec {
@@ -275,13 +275,6 @@ object ZIOSpec extends ZIOBaseSpec {
           res2   <- effect.exit
         } yield assertTrue(res1.isSuccess, !res1.isInterrupted, res2.isSuccess, !res2.isInterrupted)
       } @@ TestAspect.withLiveClock
-    ),
-    suite("catchNonFatalOrDie")(
-      test("recovers from errors") {
-        @nowarn("cat=deprecation")
-        val zio = ZIO.fail(new Exception).as(false).catchNonFatalOrDie(_ => ZIO.succeed(true))
-        zio.map(assert(_)(isTrue))
-      }
     ),
     suite("catchAllDefect")(
       test("recovers from all defects") {
