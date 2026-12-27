@@ -148,10 +148,6 @@ object FiberId {
   def apply(id: Int, startTimeSeconds: Int, location: Trace): FiberId =
     Runtime(id, startTimeSeconds * 1000L, location)
 
-  @deprecated("use `generate` instead", "1.0.0")
-  private[zio] def make(location: Trace)(implicit unsafe: Unsafe): FiberId.Runtime =
-    Gen.Live.make(location)
-
   private[zio] def generate(fiberRefs: FiberRefs)(location: Trace)(implicit unsafe: Unsafe): FiberId.Runtime =
     fiberRefs.getOrDefault(FiberRef.currentFiberIdGenerator).make(location)
 

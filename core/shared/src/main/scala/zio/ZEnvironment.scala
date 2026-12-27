@@ -20,8 +20,7 @@ import zio.internal.UpdateOrderLinkedMap
 
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.tailrec
-import scala.collection.{immutable, mutable}
-import scala.util.control.ControlThrowable
+import scala.collection.mutable
 import scala.util.hashing.MurmurHash3
 
 /**
@@ -39,24 +38,6 @@ final class ZEnvironment[+R] private (
   private val scope: Scope
 ) extends Serializable { self =>
   import ZEnvironment.{ScopeTag, TaggedAny, UnitAny}
-
-  @deprecated("Kept for binary compatibility only. Do not use", "2.1.2")
-  private[ZEnvironment] def this(map: Map[LightTypeTag, Any], index: Int, cache: Map[LightTypeTag, Any] = Map.empty) =
-    this(UpdateOrderLinkedMap.fromMap(map), ZEnvironment.scalaToJucMap(cache), null)
-
-  @deprecated("Kept for binary compatibility only. Do not use", "2.1.5")
-  private[ZEnvironment] def this(
-    map: UpdateOrderLinkedMap[LightTypeTag, Any],
-    cache: immutable.HashMap[LightTypeTag, Any],
-    scope: Scope
-  ) = this(map, ZEnvironment.scalaToJucMap(cache), scope)
-
-  @deprecated("Kept for binary compatibility only. Do not use", "2.1.6")
-  private[ZEnvironment] def this(
-    map: UpdateOrderLinkedMap[LightTypeTag, Any],
-    cache: mutable.HashMap[LightTypeTag, Any],
-    scope: Scope
-  ) = this(map, ZEnvironment.scalaToJucMap(cache), scope)
 
   /**
    * Combines this environment with the specified environment, like `union`:
@@ -537,17 +518,6 @@ object ZEnvironment {
       scope = null
     )
 
-  @deprecated("kept for bin-compat only")
-  private case object MissingService extends ControlThrowable
-
-  // Can't use scala -> java collection conversions because they don't cross compile to Scala 2.12.
-  @deprecated("Marked as deprecated to avoid usage in non-deprecated methods", "2.1.16")
-  private def scalaToJucMap[K, V](map: collection.Map[K, V]): ConcurrentHashMap[K, V] = {
-    val jucMap = new ConcurrentHashMap[K, V]
-    map.foreach { case (k, v) => jucMap.put(k, v) }
-    jucMap
-  }
-
   /**
    * A `Patch[In, Out]` describes an update that transforms a `ZEnvironment[In]`
    * to a `ZEnvironment[Out]` as a data structure. This allows combining updates
@@ -691,12 +661,6 @@ object ZEnvironment {
         extends Patch[Env, Env with Service]
     private final case class AndThen[In, Out, Out2](first: Patch[In, Out], second: Patch[Out, Out2])
         extends Patch[In, Out2]
-
-    @deprecated("Kept for binary compatibility only. Do not use")
-    private final case class RemoveService[Env, Service](tag: LightTypeTag) extends Patch[Env with Service, Env]
-    @deprecated("Kept for binary compatibility only. Do not use")
-    private final case class UpdateService[Env, Service](update: Service => Service, tag: LightTypeTag)
-        extends Patch[Env with Service, Env with Service]
 
     private def erase[In, Out](patch: Patch[In, Out]): Patch[Any, Any] =
       patch.asInstanceOf[Patch[Any, Any]]

@@ -121,6 +121,24 @@ object MainApp extends ZIOAppDefault {
 
 By using this technique, the original effect will be interrupted in the background.
 
+A zero or negative duration has already elapsed when the effect would start, so the result is always `None`. This is useful with a computed duration, such as the time left until a deadline. An interruptible effect doesn't start at all, while an uninterruptible region still runs the effect to its end:
+
+```scala mdoc:compile-only
+object MainApp extends ZIOAppDefault {
+  def run =
+    for {
+      _ <- myApp.timeout(Duration.Zero).debug("output")
+      _ <- myApp.timeout(Duration.Zero).uninterruptible.debug("uninterruptible output")
+    } yield ()
+}
+
+// Output:
+// output: None
+// start doing something.
+// my job is finished!
+// uninterruptible output: None
+```
+
 ## `ZIO#timeoutTo`
 
 This operator is similar to the previous one, but it also allows us to manually create the final result type:
