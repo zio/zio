@@ -168,15 +168,30 @@ export function themeApiPage(html, { prompt }) {
   return replaceOnce(out, '</head>', `${FONT_LINKS}<link rel="stylesheet" href="${STYLESHEET}"></head>`, '</head>');
 }
 
+// Scaladoc writes the side menu as a script that assigns it to a global, so that it also loads from file:// URLs.
+const SIDE_MENU_SCRIPT = /^dynamicSideMenuData = (\{.*\});?\s*$/s;
+
+/** The side menu in Scaladoc's scripts/dynamicSideMenu.js. */
+export function parseSideMenu(js) {
+  const json = SIDE_MENU_SCRIPT.exec(js)?.[1];
+  if (!json) throw new Error('scripts/dynamicSideMenu.js no longer only assigns dynamicSideMenuData; update parseSideMenu');
+  return JSON.parse(json);
+}
+
+/** The script that `parseSideMenu` reads. */
+export function sideMenuScript(menu) {
+  return `dynamicSideMenuData = ${JSON.stringify(menu)};`;
+}
+
 /**
  * Checks the side menu still has the one root the theme expects: the zio package, which Scaladoc labels in full
- * and which theme.js keeps unfolded, as a docs sidebar shows its categories. A new top-level package (a module outside
+ * and shows unfolded, as a docs sidebar shows its categories. A new top-level package (a module outside
  * zio) would appear beside it; fail so the breadcrumbs and the stylesheet are reviewed for it.
  */
 export function checkSideMenu(menu) {
   const roots = menu?.api?.children;
   if (!roots || roots.length !== 1 || roots[0].name !== 'zio' || roots[0].kind !== 'package')
-    throw new Error('dynamicSideMenu.json no longer has zio as its only API root; update checkSideMenu');
+    throw new Error('dynamicSideMenu.js no longer has zio as its only API root; update checkSideMenu');
   return menu;
 }
 
@@ -218,13 +233,13 @@ export function extensionlessSearchData(js, moves = new Map()) {
 }
 
 /**
- * The side menu builds its links in scripts/ux.js (as `docs/generateApiDocs` patched it); make them extensionless too,
- * with the index entry as the API root. Fails if the line changed.
+ * The side menu builds its links in scripts/ux.js; make them extensionless too, with the index entry as the API root
+ * (`./` on the index page, whose path to the root is empty). Fails if the line changed.
  */
 export function extensionlessUxJs(js) {
-  const link = 'return `${baseUrl.join("/")}/${loc.join("/")}.html`;';
+  const link = 'return `${pathToRoot}${loc.join("/")}.html`;';
   if (!js.includes(link)) throw new Error('scripts/ux.js no longer builds side-menu links with `' + link + '`');
-  return js.replace(link, 'return `${baseUrl.join("/")}/${loc.join("/") === "index" ? "" : loc.join("/")}`;');
+  return js.replace(link, () => 'return loc.join("/") === "index" ? pathToRoot || "./" : `${pathToRoot}${loc.join("/")}`;');
 }
 
 // Nested types get folders: Scaladoc files `Cause.Fail` as `Cause$$Fail.html` beside its parent; the site serves it as
@@ -295,7 +310,7 @@ export function relocateSideMenu(menu, moves) {
 
 /**
  * For the API index: send `/api` to `/api/` before anything loads. Without the slash the browser resolves the page's
- * relative paths (scripts/, styles/, dynamicSideMenu.json) against the site root, and the page comes up unstyled. The
+ * relative paths (scripts/, styles/) against the site root, and the page comes up unstyled. The
  * hosts answer both paths with the same index.html, and a redirect rule cannot do this on Netlify (a rule is skipped
  * when a file answers the path, and its matching ignores the trailing slash), so the page does it, first thing in
  * <head>.

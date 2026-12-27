@@ -10,8 +10,10 @@ import {
   extensionlessUxJs,
   folderIndexRedirect,
   nestedTypePaths,
+  parseSideMenu,
   relocatePage,
   relocateSideMenu,
+  sideMenuScript,
   themeApiPage,
 } from './lib/api-theme.mjs';
 import { PROMPT } from '../src/components/ui/OnboardAgentButton/prompt.mjs';
@@ -33,7 +35,7 @@ async function* htmlFiles(dir) {
 if (!(await exists(sourceDir)) || !(await exists(apiDir))) {
   console.log('theme-api: no static/api (run `sbt apiDocs` first to publish the API reference), skipped');
 } else {
-  const menu = checkSideMenu(JSON.parse(await readFile(join(sourceDir, 'dynamicSideMenu.json'), 'utf8')));
+  const menu = checkSideMenu(parseSideMenu(await readFile(join(sourceDir, 'scripts', 'dynamicSideMenu.js'), 'utf8')));
   // Nested types move into folders named after their parents (Cause$$Fail -> Cause/Fail).
   const moves = nestedTypePaths(menu);
   let pages = 0;
@@ -51,7 +53,7 @@ if (!(await exists(sourceDir)) || !(await exists(apiDir))) {
     }
     pages++;
   }
-  await writeFile(join(apiDir, 'dynamicSideMenu.json'), JSON.stringify(relocateSideMenu(menu, moves)));
+  await writeFile(join(apiDir, 'scripts', 'dynamicSideMenu.js'), sideMenuScript(relocateSideMenu(menu, moves)));
   for (const [file, rewrite] of [
     ['scripts/ux.js', extensionlessUxJs],
     ['scripts/searchData.js', (js) => extensionlessSearchData(js, moves)],

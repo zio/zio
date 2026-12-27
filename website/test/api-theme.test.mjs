@@ -18,8 +18,10 @@ import {
   folderIndexRedirect,
   navbarHtml,
   nestedTypePaths,
+  parseSideMenu,
   relocatePage,
   relocateSideMenu,
+  sideMenuScript,
   themeApiPage,
 } from '../scripts/lib/api-theme.mjs';
 
@@ -197,10 +199,12 @@ test('search results and side-menu links are extensionless too', () => {
     ),
     'pages = [{"l":"./","n":"ZIO"},{"l":"zio/Cause","n":"Cause"},' + '{"l":"zio/Cause#map-1","d":"zio.html"}]',
   );
-  const ux = extensionlessUxJs('function linkTo(loc) {\n    return `${baseUrl.join("/")}/${loc.join("/")}.html`;\n  }');
-  const linkTo = new Function('baseUrl', ux.replace(/^function linkTo\(loc\) \{|\}$/g, '').replace('return', 'return (loc) =>'));
-  assert.equal(linkTo(['', 'api'])(['zio', 'Cause']), '/api/zio/Cause');
-  assert.equal(linkTo(['', 'api'])(['index']), '/api/');
+  const ux = extensionlessUxJs('function linkTo(loc) {\n    return `${pathToRoot}${loc.join("/")}.html`;\n  }');
+  const linkTo = new Function('pathToRoot', 'loc', `${ux}; return linkTo(loc);`);
+  assert.equal(linkTo('../../', ['zio', 'Cause']), '../../zio/Cause');
+  assert.equal(linkTo('../../', ['index']), '../../');
+  assert.equal(linkTo('', ['zio']), 'zio');
+  assert.equal(linkTo('', ['index']), './');
   assert.throws(() => extensionlessUxJs('return `${baseUrl}/${loc.join("/")}.html`;'), /side-menu links/);
 });
 
@@ -219,6 +223,12 @@ const NESTED = { docs: null, api: { name: 'ZIO', location: ['index'], kind: null
     ]),
   ]),
 ] } };
+
+test('the side menu is read from, and written to, the script that assigns it', () => {
+  assert.deepEqual(parseSideMenu('dynamicSideMenuData = {"docs":null,"api":null};'), { docs: null, api: null });
+  assert.deepEqual(parseSideMenu(sideMenuScript(NESTED)), NESTED);
+  assert.throws(() => parseSideMenu('{"docs":null,"api":null}'), /dynamicSideMenuData/);
+});
 
 test('nested types move into folders named after the type they are declared in', () => {
   assert.deepEqual(Object.fromEntries(nestedTypePaths(NESTED)), {
