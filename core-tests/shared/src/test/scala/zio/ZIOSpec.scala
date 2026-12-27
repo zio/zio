@@ -2581,6 +2581,46 @@ object ZIOSpec extends ZIOBaseSpec {
           .flatMap(_.interrupt)
           .as(assertCompletes)
       } @@ TestAspect.withLiveClock @@ nonFlaky(10000),
+      suite("timeout with a zero or negative duration")(
+        test("never starts an interruptible effect") {
+          val effects = (runs: Ref[Int]) => List(runs.update(_ + 1), ZIO.yieldNow *> runs.update(_ + 1))
+          for {
+            runs <- Ref.make(0)
+            results <- ZIO.foreach(effects(runs)) { effect =>
+                         effect.timeout(Duration.Zero).zip(effect.timeout((-1).second)).replicateZIO(100)
+                       }
+            count <- runs.get
+          } yield assertTrue(results.flatten.forall(_ == ((None, None))), count == 0)
+        },
+        test("returns the value, the error or the cause of the timeout") {
+          val defect = new Error("BOOM")
+          for {
+            value <- ZIO.succeed(1).timeoutTo(42)(identity)(Duration.Zero)
+            error <- ZIO.succeed(1).timeoutFail("timeout")(Duration.Zero).exit
+            cause <- ZIO.succeed(1).timeoutFailCause(Cause.die(defect))(Duration.Zero).exit
+          } yield assertTrue(value == 42, error == Exit.fail("timeout"), cause == Exit.die(defect))
+        },
+        test("runs the effect to its end in an uninterruptible region, and still times out") {
+          for {
+            ref     <- FiberRef.make(0)
+            result  <- (ZIO.yieldNow *> ref.set(1).as("done")).timeout(Duration.Zero).uninterruptible
+            failure <- (ref.update(_ + 1) *> ZIO.fail("failure")).timeout(Duration.Zero).uninterruptible.exit
+            value   <- ref.get
+          } yield assertTrue(result.isEmpty, failure == Exit.none, value == 2)
+        },
+        test("interrupts the interruptible parts of the effect in an uninterruptible region") {
+          for {
+            caller       <- ZIO.fiberId
+            runs         <- Ref.make(0)
+            interruptors <- Promise.make[Nothing, Set[FiberId]]
+            effect = (runs.update(_ + 1) *> ZIO.never).interruptible
+                       .onInterrupt(ids => interruptors.succeed(ids))
+            result <- effect.timeout(Duration.Zero).uninterruptible
+            ids    <- interruptors.await
+            count  <- runs.get
+          } yield assertTrue(result.isEmpty, ids == Set[FiberId](caller), count == 0)
+        } @@ zioTag(interruption)
+      ) @@ exceptJS(nonFlaky),
       test("catchAllCause") {
         val io =
           for {

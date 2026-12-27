@@ -2169,6 +2169,9 @@ sealed trait ZIO[-R, +E, +A]
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted.
    *
+   * A zero or negative duration has already elapsed, so the result is always
+   * `None`, and the effect only runs in an uninterruptible region.
+   *
    * WARNING: The effect returned by this method will not itself return until
    * the underlying effect is actually interrupted. This leads to more
    * predictable resource utilization. If early return is desired, then instead
@@ -2206,6 +2209,9 @@ sealed trait ZIO[-R, +E, +A]
    *
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted
+   *
+   * A zero or negative duration has already elapsed, as explained in
+   * [[timeout]].
    *
    * {{{
    * ZIO.succeed(1).timeoutTo(None)(Some(_))(1.second)
@@ -5667,23 +5673,49 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     def apply[B1 >: B](f: A => B1)(duration: => Duration)(implicit
       trace: Trace
     ): ZIO[R, E, B1] =
-      ZIO.fiberIdWith { parentFiberId =>
-        self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
-          (winner, loser) =>
-            winner.await.flatMap { exit =>
-              loser.interruptAs(parentFiberId) *> winner.inheritAll *> exit.mapExit(f)
-            },
-          (winner, loser) =>
-            winner.await.flatMap {
-              case e: Exit.Failure[Nothing] =>
-                loser.interruptAs(parentFiberId) *> loser.inheritAll *> e
-              case _ =>
-                loser.interruptAs(parentFiberId) *> loser.inheritAll.as(b())
-            },
-          null,
-          FiberScope.global
-        )
+      ZIO.withFiberRuntime[R, E, B1] { (caller, status) =>
+        val limit = duration
+        if (limit > Duration.Zero) raceSleep(f, limit, caller.id)
+        else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
+        else runInterrupted(caller, status.runtimeFlags).as(b())
       }
+
+    private def raceSleep[B1 >: B](f: A => B1, duration: Duration, callerId: FiberId)(implicit
+      trace: Trace
+    ): ZIO[R, E, B1] =
+      self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
+        (winner, loser) =>
+          winner.await.flatMap { exit =>
+            loser.interruptAs(callerId) *> winner.inheritAll *> exit.mapExit(f)
+          },
+        (winner, loser) =>
+          winner.await.flatMap {
+            case e: Exit.Failure[Nothing] =>
+              loser.interruptAs(callerId) *> loser.inheritAll *> e
+            case _ =>
+              loser.interruptAs(callerId) *> loser.inheritAll.as(b())
+          },
+        null,
+        FiberScope.global
+      )
+
+    /**
+     * Runs the effect in a child fiber that is interrupted before it starts,
+     * and ignores its result. With the flags of an uninterruptible caller, only
+     * the interruptible parts of the effect are skipped.
+     */
+    private def runInterrupted(caller: Fiber.Runtime[?, ?], callerFlags: RuntimeFlags)(implicit
+      trace: Trace
+    ): URIO[R, Unit] = {
+      val effect = ZIO.Grafter(caller).applyOnExit(self)
+      val child  = ZIO.unsafe.makeChildFiber(trace, effect, caller, callerFlags, overrideScope = null)(Unsafe)
+
+      // The child handles its messages in order, so it's interrupted before its first step.
+      child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
+      child.startConcurrently(effect)
+
+      child.await *> child.inheritAll
+    }
   }
 
   final class Acquire[-R, +E, +A](private val acquire: () => ZIO[R, E, A]) extends AnyVal {
