@@ -496,7 +496,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
    */
   def orElse[R1 <: R, E1, A1 >: A](that: => ZSTM[R1, E1, A1]): ZSTM[R1, E1, A1] =
     Effect[Any, Nothing, () => Unit]((journal, _, _) => journal.resetFn()).flatMap { reset =>
-      self.orTry(ZSTM.succeed(reset()) *> that).catchAll(_ => ZSTM.succeed(reset()) *> that)
+      OnRetry[R1, Any, A1](self, ZSTM.succeed(reset()) *> that).catchAll(_ => ZSTM.succeed(reset()) *> that)
     }
 
   /**
@@ -532,14 +532,17 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
     orElse(ZSTM.succeedNow(a1))
 
   /**
-   * Runs this transaction, and runs `that` instead when this one retries. A
-   * failure of this transaction is not caught. When `that` also retries, the
-   * result retries. For example, `(STM.retry orTry
+   * Runs this transaction, and runs `that` instead when this one retries. The
+   * writes this transaction made are discarded first, so `that` starts from the
+   * same state. A failure of this transaction is not caught. When `that` also
+   * retries, the result retries. For example, `(STM.retry orTry
    * STM.succeed("fallback")).commit` returns `"fallback"`. Named alias for
    * `<|>`.
    */
   def orTry[R1 <: R, E1 >: E, A1 >: A](that: => ZSTM[R1, E1, A1]): ZSTM[R1, E1, A1] =
-    OnRetry(self, that)
+    Effect[Any, Nothing, () => Unit]((journal, _, _) => journal.resetFn()).flatMap { reset =>
+      OnRetry[R1, E1, A1](self, ZSTM.succeed(reset()) *> that)
+    }
 
   /**
    * Provides the transaction its required environment, which eliminates its
@@ -1584,9 +1587,8 @@ object ZSTM {
    * read changes, then runs the transaction again. A transaction that read no
    * `TRef` keeps waiting until the fiber is interrupted.
    *
-   * `orElse` and `orElseEither` catch a retry and run their alternative with
-   * the changes of the retried side undone. `orTry` also catches a retry and
-   * runs its alternative.
+   * `orElse`, `orElseEither` and `orTry` catch a retry and run their
+   * alternative with the changes of the retried side undone.
    *
    * {{{
    * def takePositive(ref: TRef[Int]): USTM[Int] =
@@ -2427,7 +2429,7 @@ object ZSTM {
       /**
        * Determines if the variable has been set to a value that is not the same
        * reference as its previous new value since the entry was created. Writes
-       * that `orElse` discarded do not count.
+       * that `orElse` or `orTry` discarded do not count.
        */
       def isChanged: Boolean = _isChanged
 
