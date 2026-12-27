@@ -71,7 +71,7 @@ object ZKeyedPoolSpec extends ZIOBaseSpec {
             .map(v => assertTrue(v == 1)) // Pool's finalizer
         )
       },
-      test("interruption during first get does not fail subsequent gets") {
+      test("after interrupted preallocation, the next get creates only one item") {
         for {
           started     <- Promise.make[Nothing, Unit]
           allocations <- Ref.make(0)
@@ -86,9 +86,11 @@ object ZKeyedPoolSpec extends ZIOBaseSpec {
           first   <- ZIO.scoped(pool.get("key")).fork
           _       <- started.await
           _       <- first.interrupt
+          next    <- ZIO.scoped(pool.get("key"))
+          total   <- allocations.get
           results <- ZIO.foreach(1 to 4)(_ => ZIO.scoped(pool.get("key")).exit)
-        } yield assertTrue(results.forall(_.isSuccess))
-      }
+        } yield assertTrue(next == "item-2", total == 2, results.forall(_.isSuccess))
+      } @@ nonFlaky
     ) @@ exceptJS
 
 }

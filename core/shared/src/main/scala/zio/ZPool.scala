@@ -178,7 +178,7 @@ object ZPool {
       } yield pool
     }
 
-  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any], allocatedBy: FiberId.Runtime) {
+  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any], callerInterrupted: Boolean) {
     def isFailure: Boolean = result.isFailure
 
     def forEach[R, E2](f: A => ZIO[R, E2, Any]): ZIO[R, E2, Any] =
@@ -203,10 +203,12 @@ object ZPool {
 
     private def allocate(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
       for {
-        scope    <- Scope.make
-        exit     <- scope.extend(restore(creator)).exit
-        fiberId  <- ZIO.fiberId
-        attempted = Attempted(exit, scope.close(exit), fiberId)
+        scope <- Scope.make
+        exit  <- scope.extend(restore(creator)).exit
+        // A creator can interrupt itself without the allocating fiber being interrupted.
+        callerInterrupted <- if (exit.isInterruptedOnly) ZIO.descriptorWith(d => Exit.succeed(d.interrupters.nonEmpty))
+                             else Exit.succeed(false)
+        attempted = Attempted(exit, scope.close(exit), callerInterrupted)
         _        <- attempted.forEach(a => allocated.update(_ + a))
         _        <- items.offer(attempted)
         _        <- track(attempted.result)
@@ -214,16 +216,17 @@ object ZPool {
       } yield attempted
 
     /**
-     * Finalizes an item that was taken out of the pool, then replaces it if the
-     * pool is at its minimum size or a `get` is waiting for an item. The state
-     * is updated even if the finalizer dies, as the item is gone either way.
+     * Finalizes an item that was taken out of the pool, then replaces it if a
+     * `get` is waiting or the minimum size needs to be maintained. The state is
+     * updated even if the finalizer dies, as the item is gone either way.
      */
     private def finalizeRemoved(
-      attempted: Attempted[E, A]
+      attempted: Attempted[E, A],
+      maintainMinimum: Boolean = true
     )(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
       attempted.finalizer.ensuring {
         state.modify { case State(size, free) =>
-          if (size <= range.start || free < 0)
+          if (free < 0 || (maintainMinimum && size <= range.start))
             allocate -> State(size, free + 1)
           else
             // Must run after the size update: `shutdown` sets the flag before it
@@ -257,24 +260,13 @@ object ZPool {
                             if (set.contains(item)) Exit.succeed(attempted)
                             else finalizeRemoved(attempted) *> acquire
                           }
-                        case Exit.Failure(cause) =>
+                        case Exit.Failure(_) =>
                           ZIO.descriptorWith { descriptor =>
-                            // Drop another fiber's interruption and refill on demand. Retrying our
-                            // own would loop forever when the creator interrupts itself.
-                            if (
-                              cause.isInterruptedOnly && attempted.allocatedBy != descriptor.id && descriptor.interrupters.isEmpty
-                            )
-                              attempted.finalizer *>
-                                state.update(state => state.copy(size = state.size - 1)) *>
-                                getAndShutdown.whenZIO(isShuttingDown.get) *>
-                                acquire
+                            // Let demand drive the refill after an interrupted preallocation.
+                            if (attempted.callerInterrupted && descriptor.interrupters.isEmpty)
+                              finalizeRemoved(attempted, maintainMinimum = false) *> acquire
                             else
-                              state.modify { case State(size, free) =>
-                                if (size <= range.start)
-                                  attempted.finalizer *> allocate -> State(size, free + 1)
-                                else
-                                  attempted.finalizer -> State(size - 1, free)
-                              }.flatten *> Exit.succeed(attempted)
+                              finalizeRemoved(attempted).as(attempted)
                           }
                       }
                     },
