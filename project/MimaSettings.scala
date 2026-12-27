@@ -67,7 +67,11 @@ object MimaSettings {
         exclude[MethodNoLongerCheckedProblem]("zio.test.TestAspect.fibers"),
         // https://github.com/zio/zio/issues/11886: ConfigProvider
         exclude[DirectMissingMethodProblem]("zio.ConfigProvider.kebabCaseLegacy"),
-        exclude[DirectMissingMethodProblem]("zio.ConfigProvider.snakeCaseLegacy")
+        exclude[DirectMissingMethodProblem]("zio.ConfigProvider.snakeCaseLegacy"),
+        // https://github.com/zio/zio/issues/11886: JVM metrics
+        exclude[DirectMissingMethodProblem]("zio.metrics.jvm.DefaultJvmMetrics.app"),
+        exclude[DirectMissingMethodProblem]("zio.metrics.jvm.DefaultJvmMetrics.live"),
+        exclude[DirectMissingMethodProblem]("zio.metrics.jvm.MemoryPools.live")
       ),
       mimaFailOnProblem := failOnProblem
     )
