@@ -390,11 +390,24 @@ object Semaphore {
       while (waiter ne null) {
         val next = waiter.next
         waiter.next = null
-        waiter.getAndSet(Granted) match {
-          case null     => // The fiber has not suspended yet: `await` sees `Granted` and goes on.
-          case callback => callback.asInstanceOf[UIO[Unit] => Unit](Exit.unit)
-        }
+        grant(waiter)
         waiter = next
+      }
+    }
+
+    /**
+     * Resumes the fiber of a waiter that has all its permits. If its scope was
+     * closed in the meantime, its permits are already released, so the
+     * interruption must stay.
+     */
+    @tailrec
+    private def grant(waiter: Waiter): Unit = {
+      val state         = waiter.get
+      val isInterrupted = state.isInstanceOf[Exit[?, ?]]
+      if (!isInterrupted) {
+        if (!waiter.compareAndSet(state, Granted)) grant(waiter)
+        else if (state ne null) state.asInstanceOf[UIO[Unit] => Unit](Exit.unit)
+        // Otherwise the fiber has not suspended yet: `await` sees `Granted` and goes on.
       }
     }
 

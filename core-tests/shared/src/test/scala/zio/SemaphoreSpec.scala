@@ -273,7 +273,21 @@ object SemaphoreSpec extends ZIOBaseSpec {
           _      <- holder.release
           after  <- sem.available
         } yield assertTrue(exit.isInterrupted, after == 1L)
-      } @@ timeout(10.seconds)
+      } @@ timeout(10.seconds),
+      test("closing the scope of a waiting fiber while a release wakes it and others loses no permit or fiber") {
+        for {
+          sem     <- Semaphore.make(3L)
+          holder  <- hold(sem, 3L)
+          scope   <- Scope.make
+          waiter  <- scope.extend[Any](sem.withPermitScoped).fork
+          _       <- suspended(waiter)
+          behind  <- ZIO.foreach(1 to 2)(_ => sem.withPermit(ZIO.unit).fork.tap(suspended))
+          closing <- scope.close(Exit.unit).fork
+          _       <- holder.release
+          _       <- closing.join *> waiter.await *> ZIO.foreachDiscard(behind)(_.join)
+          after   <- sem.available
+        } yield assertTrue(after == 3L)
+      } @@ exceptJS(nonFlaky(2000)) @@ timeout(30.seconds)
     ),
     test("awaiting returns the count of waiting fibers") {
       for {
