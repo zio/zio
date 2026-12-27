@@ -34,6 +34,7 @@ import {
   stdlibMapping,
 } from './lib/ecosystem-api.mjs';
 import { patchUxJs } from './lib/scaladoc-patches.mjs';
+import { readSideMenu } from './lib/side-menu.mjs';
 
 const execFile = promisify(execFileCb);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -136,7 +137,7 @@ try {
         const pages = await countPages(out);
         if (pages < 2) throw new Error(`Scaladoc wrote ${pages} pages:\n${log}`);
         // The pages as the site serves them, nested types in folders (theme-api.mjs moves them there).
-        const moves = nestedTypePaths(JSON.parse(await readFile(join(out, 'dynamicSideMenu.json'), 'utf8')));
+        const moves = nestedTypePaths((await readSideMenu(out)).menu);
         const served = (await htmlPages(out)).map((p) => moves.get(p) ?? p);
         const clashes = caseClashes(served).map((c) => c.join(' / '));
         if (clashes.length)

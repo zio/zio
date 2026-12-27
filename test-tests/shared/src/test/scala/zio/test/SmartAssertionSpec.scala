@@ -610,7 +610,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("compiles contains with Seq") {
         import zio.test.Assertion._
         val result = typeCheck {
@@ -621,7 +621,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("contains") {
         assertTrue(Seq(Seq[Any](1)).contains(Seq[Int](1)))
       },

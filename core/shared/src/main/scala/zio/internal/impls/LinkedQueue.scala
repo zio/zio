@@ -21,7 +21,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
-import scala.annotation.nowarn
+import scala.jdk.CollectionConverters._
 
 private[zio] final class LinkedQueue[A] private (addMetrics: Boolean)
     extends MutableConcurrentQueue[A]
@@ -60,8 +60,7 @@ private[zio] final class LinkedQueue[A] private (addMetrics: Boolean)
   }
 
   override def offerAll[A1 <: A](as: Iterable[A1]): Chunk[A1] = {
-    import collection.JavaConverters._
-    jucConcurrentQueue.addAll(as.asJavaCollection): @nowarn("msg=JavaConverters")
+    jucConcurrentQueue.addAll(as.asJavaCollection)
     if (enqueuedCounter ne null) enqueuedCounter.addAndGet(as.size.toLong)
     Chunk.empty
   }

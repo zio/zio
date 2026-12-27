@@ -33,7 +33,7 @@ object ZIOTestSource {
    * `TestAnnotation.trace` annotation of `annotations`, or a `ClassSource` for
    * `testClass` when `annotations` is `None` or has no location.
    */
-  def apply(testClass: Class[_], annotations: Option[TestAnnotationMap]): TestSource =
+  def apply(testClass: Class[?], annotations: Option[TestAnnotationMap]): TestSource =
     annotations
       .map(_.get(TestAnnotation.trace))
       .collect { case location :: _ =>
@@ -42,13 +42,13 @@ object ZIOTestSource {
       .getOrElse(ClassSource.from(testClass))
 
   /** Returns a `ClassSource` for `testClass`. */
-  def apply(testClass: Class[_]): TestSource = ZIOTestSource(testClass, None)
+  def apply(testClass: Class[?]): TestSource = ZIOTestSource(testClass, None)
 
   /**
    * Returns a `FileSource` for the file and line of the first location in the
    * `TestAnnotation.trace` annotation of `annotations`, or a `ClassSource` for
    * `testClass` when there is no location.
    */
-  def apply(testClass: Class[_], annotations: TestAnnotationMap): TestSource =
+  def apply(testClass: Class[?], annotations: TestAnnotationMap): TestSource =
     ZIOTestSource(testClass, Some(annotations))
 }
