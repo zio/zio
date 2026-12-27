@@ -1,6 +1,11 @@
 ---
 id: zkeyedpool
 title: "ZKeyedPool"
+description: "ZKeyedPool keeps a separate pool of reusable resources for each key, such as one connection pool per host, created on the first request for that key."
+keywords:
+  - "keyed resource pool"
+  - "connection pool per key"
+  - "resource invalidation"
 ---
 
 The `ZKeyedPool[+Err, -Key, Item]` is a pool of items of type `Item` that are associated with a key of type `Key`. An attempt to get an item from a pool may fail with an error of type `Err`.
@@ -14,13 +19,22 @@ trait ZKeyedPool[+Err, -Key, Item] {
 }
 ```
 
-The two fundamental operators on a `ZPool` is `get` and `invalidate`:
-- The `get` operator retrieves an item associated with the given key from the pool in a scoped effect.
-- The `invalidate` operator invalidates the specified item. This will cause the pool to eventually reallocate the item.
+The two fundamental operators on a `ZKeyedPool` are `get` and `invalidate`:
+- The `get` operator retrieves an item associated with the given key from the pool in a scoped effect. The item goes back to the pool of its key when that scope closes.
+- The `invalidate` operator marks the item as invalid in the pool of every key created so far; each pool that holds an equal item releases it the way [`ZPool#invalidate`](zpool.md#resource-invalidation) does.
 
-There  couple of ways to create a `ZKeyedPool`:
+## How Keys Get Their Pools
 
-Generally there are two ways to create a `ZKeyedPool`:
+A `ZKeyedPool` holds a separate `ZPool` for each key:
+
+- The pool of a key is created by the first `get` for that key, with the size, or the range and time to live, that the constructor gives for that key. Until then, no item is acquired for that key.
+- A `get` waits only for items of its own key: when every item of one key is in use, `get` for another key is not affected.
+- The constructor reads the environment of `get` once, when the keyed pool is created, and every pool uses it.
+- The pool of each key shrinks the way [`ZPool.make`](zpool.md#dynamically-sized-pools) with a range and a time to live does.
+
+## Constructing ZKeyedPools
+
+There are two ways to create a `ZKeyedPool`:
 1. Fixed-size Pools
 2. Dynamic-size Pools
 
@@ -62,12 +76,12 @@ object ZKeyedPoolExample extends ZIOAppDefault {
 Here is an example output of the above code:
 
 ```
-Acquiring the resource with the foo key and the 82ee3cab-7f4c-47f1-b3e6-0cd49035925d id!
-Acquiring the resource with the foo key and the f9cd881f-fa2e-421c-a6ae-c8d16f6b4500 id!
-Acquiring the resource with the foo key and the 09a8f4c9-24ee-411c-b1d0-958479266cb0 id!
-Acquiring the resource with the bar key and the 4d6f9c95-8d72-4560-bc20-0965b547cfb7 id!
-Acquiring the resource with the bar key and the 44bf6641-bb0f-4088-989b-95fb442d93ab id!
-Acquiring the resource with the bar key and the fc2780a7-1717-4027-b201-65441168bfce id!
+Acquiring the resource with the foo key and the 82ee3cab-7f4c-47f1-b3e6-0cd49035925d id
+Acquiring the resource with the foo key and the f9cd881f-fa2e-421c-a6ae-c8d16f6b4500 id
+Acquiring the resource with the foo key and the 09a8f4c9-24ee-411c-b1d0-958479266cb0 id
+Acquiring the resource with the bar key and the 4d6f9c95-8d72-4560-bc20-0965b547cfb7 id
+Acquiring the resource with the bar key and the 44bf6641-bb0f-4088-989b-95fb442d93ab id
+Acquiring the resource with the bar key and the fc2780a7-1717-4027-b201-65441168bfce id
 Item: 4d6f9c95-8d72-4560-bc20-0965b547cfb7
 Releasing the resource with the bar key and the fc2780a7-1717-4027-b201-65441168bfce id!
 Releasing the resource with the bar key and the 44bf6641-bb0f-4088-989b-95fb442d93ab id!
@@ -132,14 +146,14 @@ Releasing the resource with foo1 key and 052778eb-31c2-4eac-806b-46651813b457 id
 
 ### Dynamic-size Pools
 
-1. We can create a pool with the specified minimum and maximum sized and time to live before a pool whose excess items are not being used will be shrunk down to the minimum size:
+1. We can create a pool with the specified minimum and maximum sizes and time to live before a pool whose excess items are not being used will be shrunk down to the minimum size. The same range and time to live apply to the pool of every key:
 
 ```scala
 object ZKeyedPool {
   def make[Key, Env: EnvironmentTag, Err, Item](
     get: Key => ZIO[Env, Err, Item],
-    range: Key => Range,
-    timeToLive: Duration
+    range: => Range,
+    timeToLive: => Duration
   ): ZIO[Env with Scope, Nothing, ZKeyedPool[Err, Key, Item]] = ???
 }
 ```
@@ -147,9 +161,11 @@ object ZKeyedPool {
 2. Similarly, we can create a pool of resources where the minimum and maximum size of the pool is different for each key. Also, the time to live for each key can be different:
 
 ```scala
+object ZKeyedPool {
   def make[Key, Env: EnvironmentTag, Err, Item](
     get: Key => ZIO[Env, Err, Item],
     range: Key => Range,
     timeToLive: Key => Duration
   ): ZIO[Env with Scope, Nothing, ZKeyedPool[Err, Key, Item]] = ???
+}
 ```

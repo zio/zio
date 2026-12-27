@@ -162,6 +162,28 @@ val readLine2: ZIO[Any, IOException, String] =
   ZIO.attempt(StdIn.readLine()).refineToOrDie[IOException]
 ```
 
+### Suspended Effects
+
+Sometimes the code that _builds_ an effect has to run each time the effect runs, not once when it is defined. A recursive function that returns an effect is the most common case. `ZIO.suspendSucceed` takes the effect by name and builds it only when the returned effect runs:
+
+```scala mdoc:silent
+def countdown(n: Int): UIO[Unit] =
+  ZIO.suspendSucceed {
+    if (n <= 0) ZIO.unit
+    else ZIO.succeed(println(n)).flatMap(_ => countdown(n - 1))
+  }
+```
+
+The code passed to `ZIO.suspendSucceed` must not throw. If building the effect may throw, use `ZIO.suspend`, which turns a non-fatal exception thrown while building the effect into a failure of type `Throwable`:
+
+```scala mdoc:silent
+def parsePort(s: String): Task[Int] =
+  ZIO.suspend {
+    val port = s.toInt // may throw NumberFormatException
+    ZIO.succeed(port)
+  }
+```
+
 ### Asynchronous Code
 
 Asynchronous code that exposes a callback-based API can be converted into a ZIO effect using `ZIO.async`:
@@ -218,13 +240,21 @@ val sleeping =
 
 The resulting effect will be executed on ZIO's blocking thread pool.
 
+Blocking IO code usually throws `IOException`. `ZIO.attemptBlockingIO` works like `ZIO.attemptBlocking` but keeps only `IOException` in the error type; any other exception becomes a defect, so the effect dies:
+
+```scala mdoc:silent
+import java.nio.file.{ Files, Paths }
+
+def readBytes(path: String): IO[IOException, Array[Byte]] =
+  ZIO.attemptBlockingIO(Files.readAllBytes(Paths.get(path)))
+```
+
 If you have some synchronous code that will respond to Java's `Thread.interrupt` (such as `Thread.sleep` or lock-based code), then you can convert this code into an interruptible ZIO effect using the `ZIO.attemptBlockingInterrupt` method.
 
-Some synchronous code can only be cancelled by invoking some other code, which is responsible for canceling the running computation. To convert such code into a ZIO effect, you can use the `ZIO.attemptBlockingCancelable` method:
+Some synchronous code can only be cancelled by invoking some other code, which is responsible for canceling the running computation. To convert such code into a ZIO effect, you can use the `ZIO.attemptBlockingCancelable` method. When the effect is interrupted while the code is still running, ZIO runs the cancel effect, which here closes the socket so that `ServerSocket#accept` returns:
 
 ```scala mdoc:silent
 import java.net.ServerSocket
-import zio.UIO
 
 def accept(l: ServerSocket) =
   ZIO.attemptBlockingCancelable(l.accept())(ZIO.succeed(l.close()))

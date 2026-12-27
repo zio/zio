@@ -4,15 +4,13 @@ import sbt.*
 import sbt.Keys.*
 import sbtbuildinfo.*
 import sbtbuildinfo.BuildInfoKeys.*
-import sbtcrossproject.CrossPlugin.autoImport.*
 
 import scala.scalanative.build.{GC, Mode}
 import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
 
 object BuildHelper {
-  val Scala212: String = "2.12.21"
   val Scala213: String = "2.13.18"
-  val Scala3: String   = "3.9.0"
+  val Scala3: String   = "3.9.1-RC1"
 
   val JdkReleaseVersion: String = "17"
 
@@ -65,13 +63,8 @@ object BuildHelper {
             "-opt-inline:scala.**"
           )
         case _ =>
-          val scala213Flags =
-            if (scalaVersion == ScalaVersion.`2.13`)
-              Seq(
-                "-opt-inline-from:scala.**" // We get some weird errors when trying to inline Scala 2.12 std lib
-              )
-            else Nil
-          scala213Flags ++ Seq(
+          Seq(
+            "-opt-inline-from:scala.**",
             "-opt:l:method",
             "-opt:l:inline",
             // To remove calls to `assert` in releases. Assertions are level 2000
@@ -155,69 +148,12 @@ object BuildHelper {
           "-Ywarn-unused:params,-implicits",
           "-Ybackend-parallelism:4"
         ) ++ std2xOptions ++ optimizerOptions(optimize, ScalaVersion.`2.13`, projectName = projectName)
-      case Some((2, 12)) =>
-        Seq(
-          "-opt-warnings",
-          "-Ywarn-extra-implicit",
-          "-Ywarn-unused:_,imports",
-          "-Ywarn-unused:imports",
-          "-Ypartial-unification",
-          "-Yno-adapted-args",
-          "-Ywarn-inaccessible",
-          "-Ywarn-nullary-override",
-          "-Ywarn-nullary-unit",
-          "-Ywarn-unused:params,-implicits",
-          "-Xfuture",
-          "-Xsource:2.13",
-          "-Xmax-classfile-name",
-          "242"
-        ) ++ std2xOptions ++ optimizerOptions(optimize, ScalaVersion.`2.12`, projectName = projectName)
       case _ => Seq.empty
     }
 
-  def platformSpecificSources(platform: String, conf: String, baseDirectory: File)(versions: String*) = for {
-    platform <- List("shared", platform)
-    version  <- "scala" :: versions.toList.map("scala-" + _)
-    result    = baseDirectory.getParentFile / platform.toLowerCase / "src" / conf / version
-    if result.exists
-  } yield result
-
-  def crossPlatformSources(scalaVer: String, platform: String, conf: String, baseDir: File) = {
-    val versions = CrossVersion.partialVersion(scalaVer) match {
-      case Some((2, 12)) =>
-        List("2.12-2.13")
-      case Some((2, 13)) =>
-        List("2.13+", "2.12-2.13")
-      case Some((3, _)) =>
-        List("2.13+", "3")
-      case _ =>
-        List()
-    }
-    platformSpecificSources(platform, conf, baseDir)(versions: _*)
-  }
-
-  lazy val crossProjectSettings = Seq(
-    Compile / unmanagedSourceDirectories ++= {
-      crossPlatformSources(
-        scalaVersion.value,
-        crossProjectPlatform.value.identifier,
-        "main",
-        baseDirectory.value
-      )
-    },
-    Test / unmanagedSourceDirectories ++= {
-      crossPlatformSources(
-        scalaVersion.value,
-        crossProjectPlatform.value.identifier,
-        "test",
-        baseDirectory.value
-      )
-    }
-  )
-
   def stdSettings(prjName: String) = Seq(
     name                     := s"$prjName",
-    crossScalaVersions       := Seq(Scala212, Scala213, Scala3),
+    crossScalaVersions       := Seq(Scala213, Scala3),
     ThisBuild / scalaVersion := Scala213,
     javacOptions ++= Seq("--release", JdkReleaseVersion),
     scalacOptions ++= stdOptions ++ extraOptions(
@@ -250,13 +186,6 @@ object BuildHelper {
       CrossVersion.partialVersion(scalaVersion.value) match {
         case Some((2, 13)) => Seq("-Ymacro-annotations")
         case _             => Seq.empty
-      }
-    },
-    libraryDependencies ++= {
-      CrossVersion.partialVersion(scalaVersion.value) match {
-        case Some((2, x)) if x <= 12 =>
-          Seq(compilerPlugin(("org.scalamacros" % "paradise" % "2.1.1").cross(CrossVersion.full)))
-        case _ => Seq.empty
       }
     }
   )
@@ -325,7 +254,6 @@ object BuildHelper {
 
   private sealed trait ScalaVersion
   private object ScalaVersion {
-    case object `2.12` extends ScalaVersion
     case object `2.13` extends ScalaVersion
     case object `3`    extends ScalaVersion
   }

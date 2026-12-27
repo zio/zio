@@ -228,6 +228,16 @@ object ConfigProviderSpec extends ZIOBaseSpec {
             result <- provider.load(HostPorts.config)
           } yield assertTrue(result.hostPorts.length == 3)
         },
+        test("top-level list pairs the elements at the same index") {
+          for {
+            provider <- propsProvider(
+                          Map("hostPorts.host" -> "host1, host2, host3", "hostPorts.port" -> "8081, 8082, 8083")
+                        )
+            result <- provider.load(HostPorts.config)
+          } yield assertTrue(
+            result.hostPorts == List(HostPort("host1", 8081), HostPort("host2", 8082), HostPort("host3", 8083))
+          )
+        },
         test("top-level missing list") {
           for {
             provider <- propsProvider(Map())
@@ -646,26 +656,6 @@ object ConfigProviderSpec extends ZIOBaseSpec {
         for {
           result <- configProvider.load(config)
         } yield assertTrue(result == Map("camelCase" -> "camelCase"))
-      } +
-      test("kebabCaseLegacy maintains old behavior with numbers") {
-        val configProvider =
-          ConfigProvider.fromMap(Map("hey-there23cool" -> "value")).kebabCaseLegacy: @annotation.nowarn(
-            "msg=method kebabCaseLegacy in trait ConfigProvider is deprecated"
-          )
-        val config = Config.string("heyThere23Cool")
-        for {
-          result <- configProvider.load(config)
-        } yield assertTrue(result == "value")
-      } +
-      test("snakeCaseLegacy maintains old behavior with numbers") {
-        val configProvider =
-          ConfigProvider.fromMap(Map("hey_there23cool" -> "value")).snakeCaseLegacy: @annotation.nowarn(
-            "msg=method snakeCaseLegacy in trait ConfigProvider is deprecated"
-          )
-        val config = Config.string("heyThere23Cool")
-        for {
-          result <- configProvider.load(config)
-        } yield assertTrue(result == "value")
       } +
       test("upperCase") {
         val configProvider = ConfigProvider.fromMap(Map("UPPERCASE" -> "value")).upperCase

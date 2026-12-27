@@ -78,7 +78,30 @@ val groupedFileData: IO[IOException, Unit] =
 
 Like `ensuring`, `acquireReleaseWith` has compositional semantics, so if one `acquireReleaseWith` is nested inside another `acquireReleaseWith`, and the outer resource is acquired, then the outer release will always be called, even if, for example, the inner release fails.
 
-For resources which implement the AutoCloseable interface, the convenience method `fromAutoCloseable` can be used, which can be seen as the ZIO equivalent of try-with-resource.
+## Scoped Resources
+
+`ZIO.acquireReleaseWith` ties a resource to one block of code. When a program opens several resources, or when the code that opens a resource is not the code that uses it, ZIO uses a [`Scope`](../reference/resource/scope.md) instead. A `Scope` collects release actions and runs them all when it closes.
+
+`ZIO.acquireRelease` takes the same acquire and release effects as `ZIO.acquireReleaseWith`, but no use function. It returns an effect of type `ZIO[Scope, E, A]`: the `Scope` in the environment type tells us that the effect opens a resource and registers its release with the current scope. `ZIO.scoped` creates a new scope, runs the effect inside it, and closes the scope when the effect ends, whether it succeeds, fails or is interrupted. Closing the scope releases the resources in the reverse order of acquisition, so `second` is closed before `first` in this example:
+
+```scala mdoc:silent
+def file(name: String): ZIO[Scope, IOException, File] =
+  ZIO.acquireRelease(openFile(name))(closeFile(_))
+
+val decoded: IO[IOException, Unit] =
+  ZIO.scoped {
+    for {
+      first  <- file("first.json")
+      second <- file("second.json")
+      _      <- decodeData(first)
+      _      <- decodeData(second)
+    } yield ()
+  }
+```
+
+Because `file` is an ordinary effect, it can be defined once, passed around and combined with other effects; the resource stays open until the enclosing `ZIO.scoped` block ends.
+
+For resources which implement the `AutoCloseable` interface, `ZIO.fromAutoCloseable` registers a release that calls `close`. It is the ZIO equivalent of Java's try-with-resources:
 
 ```scala mdoc:invisible
 import zio._
@@ -86,12 +109,24 @@ import java.io.FileInputStream
 def openFileInputStream(name: String): IO[Throwable, FileInputStream] = ZIO.attemptBlocking(new FileInputStream(name))
 ```
 
-`ZIO.scoped` runs an effect within a [`Scope`](../reference/resource/scope.md), which manages the lifetime of the resources acquired within it, ensuring they are released once the scope closes:
 
 ```scala mdoc:silent
 val bytesInFile: IO[Throwable, Int] =
   ZIO.scoped {
     for {
+      stream <- ZIO.fromAutoCloseable(openFileInputStream("data.json"))
+      data   <- ZIO.attemptBlockingIO(stream.readAllBytes())
+    } yield data.length
+  }
+```
+
+To run a release action that is not tied to a resource, add it to the current scope with `ZIO.addFinalizer`. It runs when the scope closes, together with the other release actions:
+
+```scala mdoc:silent
+val withCleanup: IO[Throwable, Int] =
+  ZIO.scoped {
+    for {
+      _      <- ZIO.addFinalizer(ZIO.debug("Scope closed"))
       stream <- ZIO.fromAutoCloseable(openFileInputStream("data.json"))
       data   <- ZIO.attemptBlockingIO(stream.readAllBytes())
     } yield data.length

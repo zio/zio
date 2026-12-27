@@ -34,13 +34,13 @@ The `workflow_dispatch` triggers will iterate over all currently open PRs from b
 
 ### Auto-Approve Workflow
 
-1. **Trigger**: `pull_request_target` (new/updated/reopened/ready-for-review bot PRs) or `workflow_dispatch` (manual)
-2. **Condition**: Checks if PR author is `renovate[bot]` or `zio-scala-steward[bot]`
+1. **Trigger**: `pull_request` (new/updated/reopened/ready-for-review bot PRs) or `workflow_dispatch` (manual)
+2. **Condition**: Checks if PR author is `renovate[bot]`, `zio-scala-steward[bot]` or `dependabot[bot]`, or `zio-assistant[bot]` on a branch starting with `zio-sbt/update-docs/` (the "Update @zio.dev/... docs" pin PRs). The manual backfill does not cover the `zio-assistant[bot]` PRs; re-push or reopen such a PR to trigger it
 3. **Action**: Runs `gh pr review --approve` to approve the PR
 
 ### Auto-Merge Workflow
 
-1. **Trigger**: `pull_request_target` (new/updated/reopened/ready-for-review bot PRs) or `workflow_dispatch` (manual)
-2. **Condition**: Checks if PR author is `renovate[bot]` or `zio-scala-steward[bot]`
+1. **Trigger**: `pull_request` (new/updated/reopened/ready-for-review bot PRs) or `workflow_dispatch` (manual)
+2. **Condition**: Checks if PR author is `renovate[bot]`, `zio-scala-steward[bot]` or `dependabot[bot]`, or `zio-assistant[bot]` on a branch starting with `zio-sbt/update-docs/` (the "Update @zio.dev/... docs" pin PRs). The manual backfill does not cover the `zio-assistant[bot]` PRs; re-push or reopen such a PR to trigger it
 3. **Action**: Runs `gh pr merge --auto --squash` to enable squash auto-merge
 

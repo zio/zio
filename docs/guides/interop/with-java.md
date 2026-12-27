@@ -104,7 +104,7 @@ Many Java libraries and frameworks use `ThreadLocal` variables to store context-
 
 When integrating ZIO with such libraries, fibers may execute on different threads as they suspend and resume. This breaks the assumption that a single `ThreadLocal` value is always associated with a single logical task.
 
-ZIO provides [`ThreadLocalBridge`](../../reference/state-management/threadlocal-bridge.md), a service that synchronizes ZIO fiber-local state (`FiberRef`) with Java `ThreadLocal` variables. This enables seamless interoperability with legacy code that relies on thread-local storage:
+ZIO provides [`ThreadLocalBridge`](../../reference/fiber/fiber-local-state/threadlocal-bridge.md), a service that synchronizes ZIO fiber-local state (`FiberRef`) with Java `ThreadLocal` variables. This enables seamless interoperability with legacy code that relies on thread-local storage:
 
 ```scala
 import zio._
@@ -129,6 +129,6 @@ val example = ZIO.scoped {
 }.provide(ThreadLocalBridge.live)
 ```
 
-For detailed information about `ThreadLocalBridge`, including advanced usage patterns, error handling, and integration scenarios, refer to the [ThreadLocalBridge documentation](../../reference/state-management/threadlocal-bridge.md).
+For detailed information about `ThreadLocalBridge`, including advanced usage patterns, error handling, and integration scenarios, refer to the [ThreadLocalBridge documentation](../../reference/fiber/fiber-local-state/threadlocal-bridge.md).
 
 To learn how to use `ThreadLocalBridge` in practice, check out the [Getting Started with ThreadLocalBridge](../tutorials/getting-started-threadlocal-bridge.md) tutorial, which walks through building a complete example with real-world library integration.

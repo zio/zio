@@ -18,9 +18,25 @@ package zio
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
+/**
+ * The exit code of a program: the integer `code` that the process reports to
+ * its caller when it ends. A `ZIOApp` ends with `ExitCode.success` when its
+ * `run` effect succeeds, whatever the value, and with `ExitCode.failure` when
+ * it fails. `ZIOApp#exit` ends the program with the given code. On Scala.js,
+ * `ZIOApp#exit` sets the exit code without stopping the program.
+ *
+ * {{{
+ * val code: ExitCode = ExitCode(2)
+ * }}}
+ */
 final case class ExitCode(code: Int)
 
+/** The predefined exit codes. */
 object ExitCode {
+
+  /** The exit code 0, which stands for success. */
   val success: ExitCode = ExitCode(0)
+
+  /** The exit code 1, which stands for failure. */
   val failure: ExitCode = ExitCode(1)
 }

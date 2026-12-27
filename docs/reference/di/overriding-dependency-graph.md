@@ -12,7 +12,7 @@ keywords:
   - "Layer Override"
 ---
 
-We can create a [ZIO](../core/zio/zio.md) application by providing a local or a global environment, or a combination:
+We can create a [ZIO](../core/zio/zio.md) application by providing a local or a global environment, or a combination.
 
 ## Global Environment
 
@@ -82,7 +82,31 @@ object MainApp extends ZIOAppDefault {
 
 ```
 
-ZIO Test's [Live service](../test/services/live.md) uses this pattern to provide real environment to a single part of an effect.
+ZIO Test's [Live service](../test/services/live.md) uses the same idea for the built-in services: it runs one part of a test with the live `Clock`, `Console`, `System` and `Random`.
+
+## Changing a Service for Part of the Program
+
+To change just one service for one part of the program, without writing a layer, we can use `ZIO#updateService`. It runs the effect with that service replaced by the result of a function of the current service:
+
+```scala mdoc:compile-only
+import zio._
+
+trait A
+trait C
+
+object MainApp extends ZIOAppDefault {
+  def myApp: ZIO[A & C, Throwable, Unit] = {
+    def innerApp1: ZIO[A & C, Throwable, Unit] = ???
+    def innerApp2: ZIO[A & C, Throwable, Unit] = ???
+
+    innerApp1.updateService[C](_ => new C {}) *> innerApp2
+  }
+
+  def run = myApp.provide(ZLayer.succeed[A](new A {}), ZLayer.succeed[C](new C {}))
+}
+```
+
+Only `innerApp1` sees the new `C`. `ZIO#updateServiceAt` does the same for a service stored under a key; see [ZEnvironment](../contextual/zenvironment.md).
 
 ## See Also
 

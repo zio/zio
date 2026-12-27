@@ -15,7 +15,7 @@ One of the common use cases for `Ref` is to manage the state of applications, es
 
 > **Note:**
 >
-> In this section, we will only cover the basic usage of the `Ref` data type. To learn more details about the `Ref`, especially its usage in concurrent programming, please refer to the [`Ref`](../concurrency/ref.md) page on the concurrency section.
+> In this section, we will only cover the basic usage of the `Ref` data type. To learn more details about the `Ref`, especially its usage in concurrent programming, please refer to the [`Ref`](../concurrency/primitives/ref.md) page on the concurrency section.
 
 In the previous page, we have learned how to use recursive functions to manage the state of our application. However, this approach has the following drawbacks:
 - We cannot share the state between multiple fibers.

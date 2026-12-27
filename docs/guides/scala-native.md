@@ -25,7 +25,9 @@ lazy val myApp = project
   .in(file("my-app"))
   .settings(
     scalaVersion := "2.13.18",
+    // ZIO core (JVM, Scala.js, Scala Native)
     libraryDependencies += "dev.zio" %% "zio"        % "@VERSION@",
+    // ZIO Streams
     libraryDependencies += "dev.zio" %% "zio-streams" % "@VERSION@"
   )
 ```
@@ -56,7 +58,9 @@ You also need sbt 1.9 or later. Scala Native supports Scala 2.12, 2.13, and 3; t
 The ZIO dependencies use sbt-crossproject's `%%%` operator rather than `%%`. This operator resolves to `%%` on JVM and appends the `_native0.5` classifier on Scala Native, so the same `build.sbt` line covers both platforms:
 
 ```scala
+// ZIO core (JVM, Scala.js, Scala Native)
 libraryDependencies += "dev.zio" %%% "zio"        % "@VERSION@"
+// ZIO Streams
 libraryDependencies += "dev.zio" %%% "zio-streams" % "@VERSION@"
 ```
 
@@ -95,7 +99,7 @@ Add the following two plugins to `project/plugins.sbt`:
 
 ```scala
 addSbtPlugin("org.portable-scala" % "sbt-scala-native-crossproject" % "1.4.0")
-addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.12")
+addSbtPlugin("org.scala-native"   % "sbt-scala-native"              % "0.5.13")
 ```
 
 `sbt-scala-native-crossproject` provides the `crossProject`, `NativePlatform`, and `nativeSettings(...)` DSL that lets a single `build.sbt` source tree target multiple platforms. `sbt-scala-native` provides the `nativeLink`, `nativeConfig`, and related tasks that compile Scala to LLVM IR and link it into a native binary.
@@ -124,7 +128,9 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
   .settings(
     name         := "my-app",
     scalaVersion := "2.13.18",
+    // ZIO core (JVM, Scala.js, Scala Native)
     libraryDependencies += "dev.zio" %%% "zio"        % "@VERSION@",
+    // ZIO Streams
     libraryDependencies += "dev.zio" %%% "zio-streams" % "@VERSION@"
   )
   .nativeSettings(
@@ -160,57 +166,7 @@ $ ./my-app/.native/target/scala-2.13/my-app-out
 
 A [`ZIOAppDefault`](../reference/core/zioapp.md) compiled for Scala Native works identically to its JVM counterpart. The following program processes a list of jobs through a [`ZStream`](../reference/stream/zstream/index.md), records them via a `ZLayer`-provided `Recorder` service, and prints a completion summary:
 
-```scala mdoc:compile-only
-import zio._
-import zio.stream._
-
-case class Job(id: Int, name: String)
-
-trait Recorder {
-  def record(name: String): UIO[Unit]
-  def total: UIO[Int]
-}
-
-object Recorder {
-  val inMemory: ZLayer[Any, Nothing, Recorder] =
-    ZLayer.fromZIO(
-      Ref.make(0).map(counter =>
-        new Recorder {
-          def record(name: String): UIO[Unit] = counter.update(_ + 1)
-          def total: UIO[Int]                 = counter.get
-        }
-      )
-    )
-}
-
-object Main extends ZIOAppDefault {
-
-  val jobs: List[Job] = List(
-    Job(1, "compile"),
-    Job(2, "test"),
-    Job(3, "package")
-  )
-
-  def processJob(job: Job): ZIO[Recorder, Nothing, Unit] =
-    for {
-      now      <- Clock.currentDateTime
-      _        <- Console.printLine(s"[$now] Processing job ${job.id}: ${job.name}").orDie
-      recorder <- ZIO.service[Recorder]
-      _        <- recorder.record(job.name)
-    } yield ()
-
-  val program: ZIO[Recorder, Nothing, Unit] =
-    ZStream
-      .fromIterable(jobs)
-      .mapZIO(processJob)
-      .runDrain *>
-      ZIO.serviceWithZIO[Recorder](_.total).flatMap(n =>
-        Console.printLine(s"Completed $n jobs").orDie
-      )
-
-  def run: ZIO[Any, Any, Any] =
-    program.provide(Recorder.inMemory)
-}
+```scala mdoc:embed:zio-examples/scala-native/src/main/scala/scalanative/Main.scala:show-line-numbers
 ```
 
 Build and run with `sbt myAppNative/run`. The terminal shows each job with its timestamp, then the total — no JVM startup banner, no classpath:
@@ -238,9 +194,13 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
   .settings(
     name         := "my-app",
     scalaVersion := "2.13.18",
+    // ZIO core (JVM, Scala.js, Scala Native)
     libraryDependencies += "dev.zio" %%% "zio"         % "@VERSION@",
+    // ZIO Streams
     libraryDependencies += "dev.zio" %%% "zio-streams"  % "@VERSION@",
+    // ZIO Test: the test library (test scope)
     libraryDependencies += "dev.zio" %%% "zio-test"     % "@VERSION@" % Test,
+    // ZIO Test sbt integration (test scope)
     libraryDependencies += "dev.zio" %%% "zio-test-sbt" % "@VERSION@" % Test,
     testFrameworks += new TestFramework("zio.test.sbt.ZTestFramework")
   )
@@ -249,8 +209,11 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
     scalacOptions += "-P:scalanative:genStaticForwardersForNonTopLevelObjects",
     Test / fork := false,
     bspEnabled  := false,
+    // java.time API for Scala.js and Scala Native (test scope)
     libraryDependencies += "io.github.cquiroz" %%% "scala-java-time"      % "2.7.0" % Test,
+    // Time zone data for java.time on Scala.js and Scala Native (test scope)
     libraryDependencies += "io.github.cquiroz" %%% "scala-java-time-tzdb" % "2.7.0" % Test,
+    // Crypto support for Scala Native (test scope)
     libraryDependencies += "com.github.lolgab" %%% "scala-native-crypto"  % "0.3.0" % Test
   )
 ```
@@ -259,31 +222,7 @@ lazy val myApp = crossProject(JVMPlatform, NativePlatform)
 
 Write a spec that marks expensive tests with [`TestAspect.exceptNative`](../reference/test/aspects/environment-specific-tests.md) to keep native test runs within reasonable time budgets:
 
-```scala mdoc:compile-only
-import zio._
-import zio.test._
-import zio.test.TestAspect._
-
-case class Job(id: Int, name: String)
-
-object JobQueueSpec extends ZIOSpecDefault {
-  def spec = suite("JobQueueSpec")(
-    test("processes a short job list in order") {
-      val jobs = List(Job(1, "compile"), Job(2, "test"), Job(3, "package"))
-      for {
-        results <- ZIO.foreach(jobs)(job => ZIO.succeed(job.name))
-      } yield assertTrue(results == List("compile", "test", "package"))
-    },
-    test("handles a large workload concurrently") {
-      // Excluded on Scala Native to keep native test runs under the 120-second timeout
-      val jobs = List.fill(500)(Job(1, "work"))
-      for {
-        fibers  <- ZIO.foreach(jobs)(j => ZIO.succeed(j.id).fork)
-        results <- ZIO.foreach(fibers)(_.join)
-      } yield assertTrue(results.length == 500)
-    } @@ exceptNative
-  )
-}
+```scala mdoc:embed:zio-examples/scala-native/src/test/scala/scalanative/JobQueueSpec.scala:show-line-numbers
 ```
 
 ZIO's own test suite runs with `TestAspect.size(10)` and `TestAspect.samples(50)` on Scala Native (down from larger JVM values) to keep the linked-binary test run under 120 seconds. If you write property-based tests, apply the same aspects via `@@ size(10) @@ samples(50)` on Native to match that profile.
@@ -367,7 +306,7 @@ The complete example combining every step — cross-project setup, `ZLayer`-base
 
 ## Running the Examples
 
-The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the Configure the Cross Build step above.
+The companion examples compile against JVM ZIO so that they are runnable without the Scala Native toolchain installed. The source files contain exactly the same ZIO code you would place in a cross-compiled project; copy them into the `shared/` source tree of a `crossProject(JVMPlatform, NativePlatform)` built with the `nativeSettings` block from the [Configure the Cross Build](#configure-the-cross-build) section.
 
 Clone the repository and navigate to the examples module:
 
@@ -378,15 +317,7 @@ cd zio/zio-examples/scala-native
 
 ### Run the ZIO Application
 
-The `Main` object uses `ZIOAppDefault` with `ZStream` and `ZLayer` to process jobs and print a summary:
-
-<details>
-<summary>Main.scala — source with line numbers</summary>
-
-```scala mdoc:embed:zio-examples/scala-native/src/main/scala/scalanative/Main.scala:show-line-numbers
-```
-
-</details>
+The `Main` object is the program from [Write and Run a ZIO Program](#write-and-run-a-zio-program). It uses `ZIOAppDefault` with `ZStream` and `ZLayer` to process jobs and print a summary.
 
 Run the application on the JVM to confirm the logic:
 
@@ -396,15 +327,7 @@ sbt "runMain scalanative.Main"
 
 ### Run the Test Suite
 
-The `JobQueueSpec` demonstrates `TestAspect.exceptNative` excluding the large-concurrency test on Native:
-
-<details>
-<summary>JobQueueSpec.scala — source with line numbers</summary>
-
-```scala mdoc:embed:zio-examples/scala-native/src/test/scala/scalanative/JobQueueSpec.scala:show-line-numbers
-```
-
-</details>
+The `JobQueueSpec` is the spec from [Run Tests on Native](#run-tests-on-native). It uses `TestAspect.exceptNative` to exclude the large-concurrency test on Native.
 
 Execute the test suite:
 
@@ -417,7 +340,7 @@ sbt test
 The following reference pages document the types this guide used:
 
 - [ZIOApp](../reference/core/zioapp.md) — lifecycle hooks, `gracefulShutdownTimeout`, and how the `main` entry point works for `ZIOAppDefault` on all platforms.
-- [Environment-Specific Tests](../reference/test/aspects/environment-specific-tests.md) — full reference for `TestAspect.exceptNative`, `TestAspect.nativeOnly`, and the companion `jsOnly` / `jvmOnly` aspects.
+- [Environment-Specific Tests](../reference/test/aspects/environment-specific-tests.md) — the test aspects that run a test on specific platforms, such as `TestAspect.exceptNative`, `TestAspect.nativeOnly`, and the companion `jsOnly` / `jvmOnly` aspects.
 - [Interop with JavaScript](./interop/with-javascript.md) — the same `crossProject` shape applied to a different platform target; the `nativeSettings` / `jsSettings` split follows an identical pattern.
 
 Two areas this guide deliberately left out:
