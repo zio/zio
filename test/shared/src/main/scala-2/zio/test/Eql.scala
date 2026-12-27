@@ -23,8 +23,9 @@ import scala.annotation.implicitNotFound
 /**
  * A value of type `Eql[A, B]` provides implicit evidence that two values with
  * types `A` and `B` could potentially be equal, that is, that `A` is a subtype
- * of `B` or `B` is a subtype of `A`. `equalTo` asks for one on Scala 2, so
- * comparing values of unrelated types does not compile.
+ * of `B` or `B` is a subtype of `A`. `equalTo` and the assertions that compare
+ * elements, such as `hasSameElements` and `contains`, ask for one, so comparing
+ * values of unrelated types does not compile.
  */
 @implicitNotFound(
   "This operation assumes that values of types ${A} and ${B} could " +

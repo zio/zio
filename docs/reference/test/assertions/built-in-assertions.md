@@ -88,13 +88,21 @@ Assertions that apply to specific values.
 
 | Function                                                              | Result type    | Description                                                                             |
 | --------                                                              | -----------    | -----------                                                                             |
-| `equalTo[A](expected: A)`                                             | `Assertion[A]` | Makes a new assertion that requires a value equal the specified value.                  |
+| `equalTo[A, B](expected: A)`                                          | `Assertion[B]` | Makes a new assertion that requires a value equal the specified value.                  |
 | `hasField[A, B](name: String, proj: A => B, assertion: Assertion[B])` | `Assertion[A]` | Makes a new assertion that focuses in on a field in a case class.                       |
-| `isOneOf[A](values: Iterable[A])`                                     | `Assertion[A]` | Makes a new assertion that requires a value to be equal to one of the specified values. |
+| `isOneOf[A, B](values: Iterable[A])`                                  | `Assertion[B]` | Makes a new assertion that requires a value to be equal to one of the specified values. |
 | `not[A](assertion: Assertion[A])`                                     | `Assertion[A]` | Makes a new assertion that negates the specified assertion.                             |
 | `throws[A](assertion: Assertion[Throwable])`                          | `Assertion[A]` | Makes a new assertion that requires the expression to throw.                            |
 
-The signature of `equalTo` in the table is the Scala 3 one. On Scala 2 it is `equalTo[A, B](expected: A)(implicit eql: Eql[A, B]): Assertion[B]`. The implicit `Eql` evidence requires one of the two types to be a subtype of the other, so comparing unrelated types, such as an `Int` with a `String`, does not compile on Scala 2. On Scala 3 there is no such check. In both versions, `equalTo` compares arrays element by element and two `CharSequence` values by their content, and uses `==` for everything else.
+The functions that compare the checked value, or its elements, with given ones (such as `equalTo`, `contains` and `hasSameElements`) have two type parameters: `A` for the given values and `B` for the checked ones. They also take an implicit `Eql[A, B]`, left out of the tables, which requires one of the two types to be a subtype of the other. So comparing unrelated types, such as an `Int` with a `String`, does not compile:
+
+```scala
+assert(List("a", "b"))(hasSameElements(List(1, 2)))
+// error: This operation assumes that values of types Int and String could potentially be equal.
+// However, Int and String are unrelated types, so they cannot be equal.
+```
+
+`equalTo` compares arrays element by element and two `CharSequence` values by their content, and uses `==` for everything else.
 
 ## Numeric
 
@@ -127,20 +135,20 @@ Assertions on types that extend `Iterable`, like `List`, `Seq`, `Set`, `Map`, an
 
 | Function                                                                    | Result type                | Description                                                                                                                                                                           |
 | --------                                                                    | -----------                | -----------                                                                                                                                                                           |
-| `contains[A](element: A)`                                                   | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain the specified element. See Assertion.exists if you want to require an Iterable to contain an element satisfying an assertion. |
+| `contains[A, B](element: A)`                                                | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable contain the specified element. See Assertion.exists if you want to require an Iterable to contain an element satisfying an assertion. |
 | `exists[A](assertion: Assertion[A])`                                        | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain an element satisfying the given assertion.                                                                                    |
 | `forall[A](assertion: Assertion[A])`                                        | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain only elements satisfying the given assertion.                                                                                 |
 | `hasFirst[A](assertion: Assertion[A])`                                      | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the first element of an Iterable to satisfy the given assertion. An empty Iterable fails. |
-| `hasIntersection[A](other: Iterable[A])(assertion: Assertion[Iterable[A]])` | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the intersection of two Iterables satisfy the given assertion.                                                                                    |
+| `hasIntersection[A, B](other: Iterable[A])(assertion: Assertion[Iterable[A]])` | `Assertion[Iterable[B]]`   | Makes a new assertion that requires the intersection of two Iterables satisfy the given assertion.                                                                                    |
 | `hasLast[A](assertion: Assertion[A])`                                       | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the last element of an Iterable to satisfy the given assertion. An empty Iterable fails. |
 | `hasSize[A](assertion: Assertion[Int])`                                     | `Assertion[Iterable[A]]`   | Makes a new assertion that requires the size of an Iterable be satisfied by the specified assertion.                                                                                  |
-| `hasAtLeastOneOf[A](other: Iterable[A])`                                    | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain at least one of the specified elements.                                                                                       |
-| `hasAtMostOneOf[A](other: Iterable[A])`                                     | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain at most one of the specified elements.                                                                                        |
-| `hasNoneOf[A](other: Iterable[A])`                                          | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain none of the specified elements.                                                                                               |
-| `hasOneOf[A](other: Iterable[A])`                                           | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable contain exactly one of the specified elements.                                                                                        |
-| `hasSameElements[A](other: Iterable[A])`                                    | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order.                                        |
-| `hasSameElementsDistinct[A](other: Iterable[A])`                            | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to have the same distinct elements as the other Iterable, though not necessarily in the same order.                                   |
-| `hasSubset[A](other: Iterable[A])`                                          | `Assertion[Iterable[A]]`   | Makes a new assertion that requires an Iterable to contain every element of `other`, so that `other` is a subset of the checked Iterable. |
+| `hasAtLeastOneOf[A, B](other: Iterable[A])`                                 | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable contain at least one of the specified elements.                                                                                       |
+| `hasAtMostOneOf[A, B](other: Iterable[A])`                                  | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable contain at most one of the specified elements.                                                                                        |
+| `hasNoneOf[A, B](other: Iterable[A])`                                       | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable contain none of the specified elements.                                                                                               |
+| `hasOneOf[A, B](other: Iterable[A])`                                        | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable contain exactly one of the specified elements.                                                                                        |
+| `hasSameElements[A, B](other: Iterable[A])`                                 | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable to have the same elements as the specified Iterable, though not necessarily in the same order.                                        |
+| `hasSameElementsDistinct[A, B](other: Iterable[A])`                         | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable to have the same distinct elements as the other Iterable, though not necessarily in the same order.                                   |
+| `hasSubset[A, B](other: Iterable[A])`                                       | `Assertion[Iterable[B]]`   | Makes a new assertion that requires an Iterable to contain every element of `other`, so that `other` is a subset of the checked Iterable. |
 | `isDistinct`                                                                | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable is distinct.                                                                                                                          |
 | `isEmpty`                                                                   | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable to be empty.                                                                                                                          |
 | `isNonEmpty`                                                                | `Assertion[Iterable[Any]]` | Makes a new assertion that requires an Iterable to be non empty.                                                                                                                      |
@@ -173,9 +181,9 @@ Assertions that operate on sequences (`List`, `Vector`, and many others, but not
 
 | Function                                      | Result type         | Description                                                                                                                |
 | --------                                      | -----------         | -----------                                                                                                                |
-| `endsWith[A](suffix: Seq[A])`                 | `Assertion[Seq[A]]` | Makes a new assertion that requires a given sequence to end with the specified suffix. |
+| `endsWith[A, B](suffix: Seq[A])`              | `Assertion[Seq[B]]` | Makes a new assertion that requires a given sequence to end with the specified suffix. |
 | `hasAt[A](pos: Int)(assertion: Assertion[A])` | `Assertion[Seq[A]]` | Makes a new assertion that requires a sequence to contain an element satisfying the given assertion on the given position. |
-| `startsWith[A](prefix: Seq[A])`               | `Assertion[Seq[A]]` | Makes a new assertion that requires a given sequence to start with the specified prefix.                                   |
+| `startsWith[A, B](prefix: Seq[A])`            | `Assertion[Seq[B]]` | Makes a new assertion that requires a given sequence to start with the specified prefix.                                   |
 
 ## Either
 

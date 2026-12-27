@@ -46,7 +46,39 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: the assertions that compare two types need an implicit `Eql`
+        exclude[DirectMissingMethodProblem]("zio.test.Assertion.contains(java.lang.Object)zio.test.Assertion"),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.endsWith(scala.collection.immutable.Seq)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.test.Assertion.isOneOf(scala.collection.Iterable)zio.test.Assertion"),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasSameElementsDistinct(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasIntersection(scala.collection.Iterable,zio.test.Assertion)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasAtLeastOneOf(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasAtMostOneOf(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasNoneOf(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.test.Assertion.hasOneOf(scala.collection.Iterable)zio.test.Assertion"),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasSameElements(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.hasSubset(scala.collection.Iterable)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.Assertion.startsWith(scala.collection.immutable.Seq)zio.test.Assertion"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.test.AssertionVariants.equalTo(java.lang.Object)zio.test.Assertion")
       ),
       mimaFailOnProblem := failOnProblem
     )
