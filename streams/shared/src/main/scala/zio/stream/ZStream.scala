@@ -1320,7 +1320,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Returns a stream without the first `n` elements of this stream. With `n` of
    * 0 or less, every element is kept.
    */
-  def drop(n: => Int)(implicit trace: Trace): ZStream[R, E, A] =
+  def drop(n: => Long)(implicit trace: Trace): ZStream[R, E, A] =
     self >>> ZPipeline.drop(n)
 
   /**

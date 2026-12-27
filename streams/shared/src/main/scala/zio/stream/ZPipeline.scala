@@ -326,7 +326,7 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
   /**
    * Drops the specified number of elements from this stream.
    */
-  def drop(n: => Int)(implicit trace: Trace): ZPipeline[Env, Err, In, Out] =
+  def drop(n: => Long)(implicit trace: Trace): ZPipeline[Env, Err, In, Out] =
     self >>> ZPipeline.drop(n)
 
   /**
@@ -1230,24 +1230,23 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Creates a pipeline that drops the first `n` elements. A non-positive `n`
    * drops nothing.
    */
-  def drop[In](n: => Int)(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
+  def drop[In](n: => Long)(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
     ZPipeline.suspend {
-      def loop(r: Int): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Any] =
+      def loop(r: Long): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Any] =
         ZChannel
           .readWithCause(
             (in: Chunk[In]) => {
-              val dropped  = in.drop(r)
               val leftover = (r - in.length).max(0)
               val more     = in.isEmpty || leftover > 0
 
               if (more) loop(leftover)
-              else ZChannel.write(dropped) *> ZChannel.identity
+              else ZChannel.write(in.drop(r.toInt)) *> ZChannel.identity // `r` is at most `in.length`
             },
             (e: Cause[ZNothing]) => ZChannel.refailCause(e),
             ZChannel.unitChannelFn
           )
 
-      new ZPipeline(loop(n))
+      new ZPipeline(loop(n.max(0)))
     }
 
   /**
