@@ -179,11 +179,10 @@ The task also fixes the generated output (all in `generateApiDocs`):
 
 - Links to other ZIO types stay on `/api`. sbt-api-mappings would otherwise send them to javadoc.io, which has no page
   for a snapshot; the mappings of the modules at this build's version are dropped, other libraries keep theirs.
-- Scaladoc's `-dynamic-side-menu` (without it, every page repeats the whole package tree) comes with bugs in
-  `scripts/ux.js` that break navigation, patched in place: menu links joined with commas under a sub-path
-  (`,api/zio.html`), link clicks that depend on jQuery from a CDN (`$.get`), Back/Forward leaving the menu highlight on
-  the page you left, and a URL naming a section (`#attributes`) aborting the page setup, which skipped code
-  highlighting. Each patch fails the task when its target text disappears, so a Scaladoc upgrade gets them reviewed.
+- Scaladoc's `-dynamic-side-menu` is on: without it, every page repeats the whole package tree.
+- A URL naming a section (`#attributes`) aborts the page setup in Scaladoc's `scripts/ux.js`, which skips code
+  highlighting. The task patches the script, and fails when the target text disappears, so a Scaladoc upgrade gets the
+  patch reviewed.
 
 Scaladoc is a separate generator with its own HTML, stylesheets and scripts, so after `docusaurus build`
 `scripts/theme-api.mjs` gives every page in `build/api` the site's look (`scripts/lib/api-theme.mjs`, assets in
@@ -214,14 +213,13 @@ Scaladoc is a separate generator with its own HTML, stylesheets and scripts, so 
 - The breadcrumbs become the docs breadcrumbs (home icon, API, the packages as the side menu names them, the page) at
   the top of the text column.
 - The side menu starts at `zio` (`checkSideMenu` fails the build if another top-level package appears), which
-  `theme.js` keeps unfolded across page loads unless the reader folds it. It is drawn as the docs sidebar: Infima's
-  rows, colours and chevron caret, 12px per level, Scaladoc's kind icons, the browser's own scrollbars, no Docs/API
-  switcher.
+  Scaladoc shows unfolded. It is drawn as the docs sidebar: Infima's rows, colours and chevron caret, 12px per level,
+  Scaladoc's kind icons, the browser's own scrollbars, no Docs/API switcher.
 - The columns follow the docs page grid: a 300px sidebar shown down to 997px, a container of at most 1280px, a 75%/25%
   text/contents split with 1rem gutters, and the contents hidden below 997px.
 - `src/api-theme/theme.js` replaces Scaladoc's `scripts/theme.js`: the colour mode is the one Docusaurus keeps in
   `localStorage.theme` (light when nothing is stored, as `colorMode` is left at its defaults), so switching it on either
-  side carries over. It also keeps the navbar's site links out of Scaladoc's in-place page loader.
+  side carries over.
 
 `yarn start` serves `static/api` as generated, without this skin.
 
