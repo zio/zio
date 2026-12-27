@@ -956,35 +956,12 @@ sealed abstract class ZManaged[-R, +E, +A] extends ZManagedVersionSpecific[R, E,
     )
 
   /**
-   * Extracts the optional value, or returns the given 'default'. Superseded by
-   * `someOrElse` with better type inference. This method was left for binary
-   * compatibility.
-   */
-  protected final def someOrElse[B](
-    default: => B
-  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZManaged[R, E, B] =
-    map(a => ev(a).getOrElse(default))
-
-  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   final def someOrElse[B, C](
     default: => C
   )(implicit ev0: A IsSubtypeOfOutput Option[B], ev1: C <:< B, trace: Trace): ZManaged[R, E, B] =
     map(a => ev0(a).getOrElse(default))
-
-  /**
-   * Extracts the optional value, or executes the effect 'default'. Superseded
-   * by `someOrElseManaged` with better type inference. This method was left for
-   * binary compatibility.
-   */
-  protected final def someOrElseManaged[B, R1 <: R, E1 >: E](
-    default: => ZManaged[R1, E1, B]
-  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZManaged[R1, E1, B] =
-    self.flatMap(ev(_) match {
-      case Some(value) => ZManaged.succeed(value)
-      case None        => default
-    })
 
   /**
    * Extracts the optional value, or executes the effect 'default'.
@@ -3475,10 +3452,6 @@ object ZManaged extends ZManagedPlatformSpecific {
           ZManaged.attempt(input)
       }
   }
-
-  @deprecated("use succeed", "2.0.9")
-  private[zio] def succeedNow[A](r: A): ZManaged[Any, Nothing, A] =
-    succeed(r)(Trace.empty)
 
   /**
    * Adds `refineToOrDie` to a [[ZManaged]] whose error type is a `Throwable`.
