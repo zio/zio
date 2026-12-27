@@ -18,6 +18,7 @@ package zio.stream
 
 import zio._
 import zio.stream.compression.{CompressionException, CompressionLevel, CompressionStrategy, FlushMode}
+import zio.stream.internal.Size
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
@@ -325,18 +326,20 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       ZStream
         .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
         .flatMap { channel =>
-          ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(chunkSize))).flatMap { reusableBuffer =>
-            ZStream.repeatZIOChunkOption(
-              for {
-                bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
-                _         <- Exit.failNone.when(bytesRead == -1)
-                chunk <- ZIO.succeed {
-                           reusableBuffer.flip()
-                           Chunk.fromByteBuffer(reusableBuffer)
-                         }
-              } yield chunk
-            )
-          }
+          ZStream
+            .fromZIO(ZIO.succeed(ByteBuffer.allocate(Size.atLeastOne("fromPath", "chunkSize", chunkSize))))
+            .flatMap { reusableBuffer =>
+              ZStream.repeatZIOChunkOption(
+                for {
+                  bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
+                  _         <- Exit.failNone.when(bytesRead == -1)
+                  chunk <- ZIO.succeed {
+                             reusableBuffer.flip()
+                             Chunk.fromByteBuffer(reusableBuffer)
+                           }
+                } yield chunk
+              )
+            }
         }
     }
 
@@ -349,21 +352,22 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   def fromReader(reader: => Reader, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, IOException, Char] =
-    ZStream.succeed((reader, chunkSize)).flatMap { case (reader, chunkSize) =>
-      ZStream.repeatZIOChunkOption {
-        for {
-          bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize))
-          bytesRead <- ZIO.attemptBlockingIO(reader.read(bufArray)).asSomeError
-          chars <- if (bytesRead < 0)
-                     Exit.failNone
-                   else if (bytesRead == 0)
-                     Exit.emptyChunk
-                   else if (bytesRead < chunkSize)
-                     ZIO.succeed(Chunk.fromArray(bufArray).take(bytesRead))
-                   else
-                     ZIO.succeed(Chunk.fromArray(bufArray))
-        } yield chars
-      }
+    ZStream.succeed((reader, Size.atLeastOne("fromReader", "chunkSize", chunkSize))).flatMap {
+      case (reader, chunkSize) =>
+        ZStream.repeatZIOChunkOption {
+          for {
+            bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize))
+            bytesRead <- ZIO.attemptBlockingIO(reader.read(bufArray)).asSomeError
+            chars <- if (bytesRead < 0)
+                       Exit.failNone
+                     else if (bytesRead == 0)
+                       Exit.emptyChunk
+                     else if (bytesRead < chunkSize)
+                       ZIO.succeed(Chunk.fromArray(bufArray).take(bytesRead))
+                     else
+                       ZIO.succeed(Chunk.fromArray(bufArray))
+          } yield chars
+        }
     }
 
   /**

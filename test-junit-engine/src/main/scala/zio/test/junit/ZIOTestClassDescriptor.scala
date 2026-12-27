@@ -47,7 +47,7 @@ import zio.test.junit.ReflectionUtils._
  * @param testClass
  *   the spec class, or the class whose companion object is the spec
  */
-class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val testClass: Class[_])
+class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val testClass: Class[?])
     extends AbstractTestDescriptor(uniqueId, testClass.getName.stripSuffix("$"), ZIOTestSource(testClass)) {
 
   setParent(parent)
@@ -77,7 +77,7 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
     spec: Spec[R, E],
     description: TestDescriptor,
     path: Vector[String] = Vector.empty
-  ): ZIO[R with Scope, Any, Unit] =
+  ): ZIO[R & Scope, Any, Unit] =
     spec.caseValue match {
       case Spec.ExecCase(_, spec: Spec[R, E]) => traverse(spec, description, path)
       case Spec.LabeledCase(label, spec: Spec[R, E]) =>
@@ -110,8 +110,8 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
    * The effect that builds the child descriptors of this descriptor from the
    * spec.
    */
-  lazy val scoped: ZIO[spec.Environment with TestEnvironment, Any, Unit] =
-    ZIO.scoped[spec.Environment with TestEnvironment](
+  lazy val scoped: ZIO[spec.Environment & TestEnvironment, Any, Unit] =
+    ZIO.scoped[spec.Environment & TestEnvironment](
       traverse(spec.spec, this)
     )
 

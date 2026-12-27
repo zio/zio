@@ -1140,8 +1140,8 @@ The `ZIO` companion object has small helpers for files and URLs. They run on the
 
 | Operator                    | Platforms            | What it does                                                                  |
 | --------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| `ZIO.readFile`              | JVM, Native, Node.js | Reads a whole file as a `String`                                              |
-| `ZIO.writeFile`             | JVM, Native, Node.js | Writes a `String` to a file, replacing its content                            |
+| `ZIO.readFile`              | JVM, Native, Node.js | Reads a whole UTF-8 file as a `String`                                        |
+| `ZIO.writeFile`             | JVM, Native, Node.js | Writes a `String` to a file as UTF-8, replacing its content                   |
 | `ZIO.readFileInputStream`   | JVM, Native          | Opens a file as a `ZInputStream`, closed when the `Scope` closes              |
 | `ZIO.readURLInputStream`    | JVM, Native          | Opens a URL as a `ZInputStream`, closed when the `Scope` closes               |
 | `ZIO.readURIInputStream`    | JVM, Native          | Opens a URI (a URL, or a file path when relative) as a `ZInputStream`         |
@@ -1182,13 +1182,10 @@ These operators do not fit a family:
 | ------------------------------ | ---------------------------------------------------------------------------------- |
 | `ZIO#onDone`                   | Runs one callback with the value or another with the error, and succeeds with `()` |
 | `ZIO#timedWith`                | Like `ZIO#timed`, with the effect that reads the current time given as a parameter |
-| `ZIO#raceAwait`                | Another name for `ZIO#race`                                                        |
-| `ZIO#raceFirstAwait`           | Another name for `ZIO#raceFirst`                                                   |
 | `ZIO#toFutureWith`             | Like `ZIO#toFuture`, with a function that turns the error into a `Throwable`       |
 | `ZIO.configProviderWith`       | Passes the current `ConfigProvider` to a function                                  |
 | `ZIO.withConfigProviderScoped` | Sets the `ConfigProvider` until the scope closes                                   |
 | `ZIO.unshift`                  | Lets the fiber leave the current executor; it does not shift back automatically    |
-| `ZIO.infinity`                 | Like `ZIO.never`, and the fiber is not garbage-collected unless it is interrupted  |
 | `ZIO.whileLoop`                | A low-level loop with direct runtime support; use it only for performance          |
 
 ## ZIO Aspect

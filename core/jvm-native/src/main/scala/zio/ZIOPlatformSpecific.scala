@@ -22,10 +22,12 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import java.io
 import java.io.IOException
 import java.net.{URI, URL}
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+import scala.io.Codec
 import scala.runtime.BoxedUnit
 
 private[zio] trait ZIOPlatformSpecific[-R, +E, +A] { self: ZIO[R, E, A] =>
@@ -137,10 +139,10 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
 
   /**
    * Reads the whole file at the given path into a `String`, on the blocking
-   * executor. On the JVM and Scala Native it decodes the bytes with the
-   * platform's default charset and fails with an `IOException` when the file
-   * cannot be read. On Scala.js it needs Node.js: it reads the file with
-   * `fs.readFileSync`, decodes it as UTF-8, and fails with a
+   * executor, decoding it as UTF-8. On the JVM and Scala Native it fails with
+   * an `IOException` when the file cannot be read or isn't valid UTF-8. On
+   * Scala.js it needs Node.js: it reads the file with `fs.readFileSync`,
+   * replaces invalid bytes with U+FFFD, and fails with a
    * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
    * `fs` module with `require` when the method is called, before the effect
    * runs.
@@ -150,16 +152,16 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
 
   /**
    * Reads the whole file at the given path into a `String`, on the blocking
-   * executor. On the JVM and Scala Native it decodes the bytes with the
-   * platform's default charset and fails with an `IOException` when the file
-   * cannot be read. On Scala.js it needs Node.js: it reads the file with
-   * `fs.readFileSync`, decodes it as UTF-8, and fails with a
+   * executor, decoding it as UTF-8. On the JVM and Scala Native it fails with
+   * an `IOException` when the file cannot be read or isn't valid UTF-8. On
+   * Scala.js it needs Node.js: it reads the file with `fs.readFileSync`,
+   * replaces invalid bytes with U+FFFD, and fails with a
    * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
    * `fs` module with `require` when the method is called, before the effect
    * runs.
    */
   def readFile(name: => String)(implicit trace: Trace): ZIO[Any, IOException, String] =
-    ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(scala.io.Source.fromFile(name)))(s =>
+    ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(scala.io.Source.fromFile(name)(Codec.UTF8)))(s =>
       ZIO.attemptBlocking(s.close()).orDie
     ) { s =>
       ZIO.attemptBlockingIO(s.mkString)
@@ -236,16 +238,16 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
 
   /**
    * Writes `content` to the file at the given path, on the blocking executor,
-   * replacing what the file held and creating it when it does not exist. On the
-   * JVM and Scala Native it encodes the text with the platform's default
-   * charset and fails with an `IOException` when the file cannot be written. On
-   * Scala.js it needs Node.js: it writes the file with `fs.writeFileSync` as
-   * UTF-8, and fails with a `js.JavaScriptException` that wraps the error
-   * Node.js throws. It loads the `fs` module with `require` when the method is
-   * called, before the effect runs.
+   * replacing what the file held and creating it when it does not exist. The
+   * text is encoded as UTF-8. On the JVM and Scala Native it fails with an
+   * `IOException` when the file cannot be written. On Scala.js it needs
+   * Node.js: it writes the file with `fs.writeFileSync`, and fails with a
+   * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
+   * `fs` module with `require` when the method is called, before the effect
+   * runs.
    */
   def writeFile(path: => String, content: => String)(implicit trace: Trace): ZIO[Any, IOException, Unit] =
-    ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(new java.io.FileWriter(path)))(f =>
+    ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(new io.FileWriter(path, StandardCharsets.UTF_8)))(f =>
       ZIO.attemptBlocking(f.close()).orDie
     ) { f =>
       ZIO.attemptBlockingIO(f.write(content))
@@ -253,13 +255,13 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
 
   /**
    * Writes `content` to the file at the given path, on the blocking executor,
-   * replacing what the file held and creating it when it does not exist. On the
-   * JVM and Scala Native it encodes the text with the platform's default
-   * charset and fails with an `IOException` when the file cannot be written. On
-   * Scala.js it needs Node.js: it writes the file with `fs.writeFileSync` as
-   * UTF-8, and fails with a `js.JavaScriptException` that wraps the error
-   * Node.js throws. It loads the `fs` module with `require` when the method is
-   * called, before the effect runs.
+   * replacing what the file held and creating it when it does not exist. The
+   * text is encoded as UTF-8. On the JVM and Scala Native it fails with an
+   * `IOException` when the file cannot be written. On Scala.js it needs
+   * Node.js: it writes the file with `fs.writeFileSync`, and fails with a
+   * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
+   * `fs` module with `require` when the method is called, before the effect
+   * runs.
    */
   def writeFile(path: => Path, content: => String)(implicit
     trace: Trace,
