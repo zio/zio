@@ -844,7 +844,10 @@ object QueueSpec extends ZIOBaseSpec {
           exit  <- fiber.await
         } yield exit.isInterrupted
 
-      ZIO.foreach(1 to 10000)(_ => takeDuringShutdown).map(interrupted => assertTrue(interrupted.forall(identity)))
+      for {
+        interrupted   <- ZIO.foreach(1 to 10000)(_ => takeDuringShutdown)
+        allInterrupted = interrupted.forall(identity)
+      } yield assertTrue(allInterrupted)
     },
     suite("back-pressured bounded queue stress testing") {
       val genChunk = Gen.chunkOfBounded(20, 100)(smallInt)
