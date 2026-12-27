@@ -296,16 +296,6 @@ object Runtime extends RuntimePlatformSpecific {
   }
 
   /**
-   * A layer that leaves the runtime unchanged: building it prints a deprecation
-   * message ("Runtime.addFatal is deprecated & inert, kept only for binary
-   * compatibility.") to standard error. Which errors count as fatal is no
-   * longer configurable.
-   */
-  @deprecated("Custom Fatal handling is deprecated, kept only for binary compatibility.", "2.1.22")
-  def addFatal(fatal: Class[_ <: Throwable])(implicit trace: Trace): ZLayer[Any, Nothing, Unit] =
-    ZLayer(Console.printLineError("Runtime.addFatal is deprecated & inert, kept only for binary compatibility.").ignore)
-
-  /**
    * A layer that adds `annotation` to the log annotations of the effects it is
    * provided to, so that loggers receive it with each log entry.
    */
@@ -419,14 +409,6 @@ object Runtime extends RuntimePlatformSpecific {
    */
   def enableRuntimeMetrics(implicit trace: Trace): ZLayer[Any, Nothing, Unit] =
     enableFlags(RuntimeFlag.RuntimeMetrics)
-
-  /**
-   * A layer that enables `RuntimeFlag.WorkStealing`, which the runtime ignores.
-   * `RuntimeFlags.render` and `RuntimeFlags.toSet` do not list this flag.
-   */
-  @deprecated("Unused + unimplemented: using this flag will have no effect", "2.1.19")
-  def enableWorkStealing(implicit trace: Trace): ZLayer[Any, Nothing, Unit] =
-    enableFlags(RuntimeFlag.WorkStealing)
 
   /**
    * A layer that removes `Runtime.defaultLoggers` from the loggers of the

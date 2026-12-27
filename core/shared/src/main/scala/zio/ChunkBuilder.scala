@@ -38,11 +38,11 @@ import scala.{
  * collection library. `result()` returns the elements added so far, and
  * elements added later do not change the returned chunk.
  *
- * On Scala 2.12, a builder stays usable after `result()`. On Scala 2.13 and
- * Scala 3, call `clear()` before using it again: when its internal array is
- * exactly full, `result()` hands that array to the returned chunk, and a later
- * `result()` or addition throws a `java.lang.NullPointerException` or, in a
- * builder of references, gives `null` in place of the earlier elements.
+ * Call `clear()` before using a builder again after `result()`: when its
+ * internal array is exactly full, `result()` hands that array to the returned
+ * chunk, and a later `result()` or addition throws a
+ * `java.lang.NullPointerException` or, in a builder of references, gives `null`
+ * in place of the earlier elements.
  */
 sealed abstract class ChunkBuilder[A] extends Builder[A, Chunk[A]]
 
@@ -199,11 +199,9 @@ object ChunkBuilder {
      * Returns a chunk of the values added so far, packed eight per byte. Values
      * added later do not change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SBoolean] = {
       val bytes: Chunk[SByte] = Chunk.fromArray(arrayBuilder.result() :+ lastByte)
@@ -277,11 +275,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SByte] =
       Chunk.fromArray(arrayBuilder.result())
@@ -351,11 +347,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SChar] =
       Chunk.fromArray(arrayBuilder.result())
@@ -426,11 +420,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SDouble] =
       Chunk.fromArray(arrayBuilder.result())
@@ -500,11 +492,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SFloat] =
       Chunk.fromArray(arrayBuilder.result())
@@ -574,11 +564,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SInt] =
       Chunk.fromArray(arrayBuilder.result())
@@ -648,11 +636,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SLong] =
       Chunk.fromArray(arrayBuilder.result())
@@ -722,11 +708,9 @@ object ChunkBuilder {
      * Returns a chunk of the elements added so far. Elements added later do not
      * change the returned chunk.
      *
-     * On Scala 2.12, the builder stays usable after this call. On Scala 2.13
-     * and Scala 3, call `clear()` before using it again: when its internal
-     * array is exactly full, this call hands that array to the returned chunk,
-     * and a later `result()` or addition throws a
-     * `java.lang.NullPointerException`.
+     * Call `clear()` before using the builder again: when its internal array is
+     * exactly full, this call hands that array to the returned chunk, and a
+     * later `result()` or addition throws a `java.lang.NullPointerException`.
      */
     def result(): Chunk[SShort] =
       Chunk.fromArray(arrayBuilder.result())

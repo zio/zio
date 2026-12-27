@@ -42,8 +42,7 @@ sealed trait RuntimeFlag {
 object RuntimeFlag {
 
   /**
-   * The flags that `RuntimeFlags.toSet` and `RuntimeFlags.render` look for:
-   * every flag except the deprecated `WorkStealing`.
+   * Every flag. `RuntimeFlags.toSet` and `RuntimeFlags.render` look for these.
    */
   val all: Set[RuntimeFlag] =
     Set(
@@ -199,27 +198,6 @@ object RuntimeFlag {
     final val mask = 1 << index
 
     /** Every bit except this flag's: `~128`, which is -129. */
-    final val notMask = ~mask
-  }
-
-  /**
-   * The work stealing flag was meant to determine whether threads running
-   * fibers about to asynchronously suspend first attempt to steal work before
-   * suspending.
-   *
-   * '''Note''': this flag is not implemented: the ZIO runtime does not read it,
-   * and `RuntimeFlag.all` does not contain it.
-   */
-  @deprecated("Unused + unimplemented: using this flag will have no effect", "2.1.19")
-  case object WorkStealing extends RuntimeFlag {
-
-    /** This flag's bit position: 8. */
-    final val index = 8
-
-    /** This flag's bit: `1 << 8`, which is 256. */
-    final val mask = 1 << index
-
-    /** Every bit except this flag's: `~256`, which is -257. */
     final val notMask = ~mask
   }
 

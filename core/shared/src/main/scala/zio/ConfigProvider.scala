@@ -110,9 +110,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my-value-123"). For backward compatibility with the
-   * legacy behavior, use [[kebabCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my-value-123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -131,20 +131,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1-$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of kebab case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my-value123").
-   *
-   * Consider migrating to [[kebabCase]] for better handling of numbers.
-   *
-   * @deprecated
-   *   Use [[kebabCase]] for improved number handling
-   */
-  @deprecated("Use kebabCase for improved number handling", "2.1.20")
-  final def kebabCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -187,9 +173,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my_value_123"). For backward compatibility with the
-   * legacy behavior, use [[snakeCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my_value_123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -208,20 +194,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of snake case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my_value123").
-   *
-   * Consider migrating to [[snakeCase]] for improved number handling.
-   *
-   * @deprecated
-   *   Use [[snakeCase]] for improved number handling
-   */
-  @deprecated("Use snakeCase for improved number handling", "2.1.0")
-  final def snakeCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically unnest all

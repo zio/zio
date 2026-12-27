@@ -274,7 +274,7 @@ export function checkSideMenu(menu, site = CORE_SITE) {
     return menu;
   }
   if (!roots || roots.length !== 1 || roots[0].name !== 'zio' || roots[0].kind !== 'package')
-    throw new Error('dynamicSideMenu.json no longer has zio as its only API root; update checkSideMenu');
+    throw new Error('the side menu no longer has zio as its only API root; update checkSideMenu');
   return menu;
 }
 
@@ -330,13 +330,20 @@ export function extensionlessSearchData(js, moves = new Map()) {
 }
 
 /**
- * The side menu builds its links in scripts/ux.js (as `docs/generateApiDocs` patched it); make them extensionless too,
- * with the index entry as the API root. Fails if the line changed.
+ * The side menu builds its links in scripts/ux.js, in one of two ways: from the site's root up to Scala 3.9.0 (as
+ * lib/scaladoc-patches.mjs patched it), relative to the page since 3.9.1. Make them extensionless too, with the index
+ * entry as the API root (`./` on the index page, whose path to the root is empty). Fails if the line changed.
  */
 export function extensionlessUxJs(js) {
-  const link = 'return `${baseUrl.join("/")}/${loc.join("/")}.html`;';
-  if (!js.includes(link)) throw new Error('scripts/ux.js no longer builds side-menu links with `' + link + '`');
-  return js.replace(link, 'return `${baseUrl.join("/")}/${loc.join("/") === "index" ? "" : loc.join("/")}`;');
+  const links = {
+    'return `${baseUrl.join("/")}/${loc.join("/")}.html`;':
+      'return `${baseUrl.join("/")}/${loc.join("/") === "index" ? "" : loc.join("/")}`;',
+    'return `${pathToRoot}${loc.join("/")}.html`;':
+      'return loc.join("/") === "index" ? pathToRoot || "./" : `${pathToRoot}${loc.join("/")}`;',
+  };
+  const link = Object.keys(links).find((l) => js.includes(l));
+  if (!link) throw new Error(`scripts/ux.js no longer builds side-menu links with one of ${Object.keys(links).join(' ')}`);
+  return js.replace(link, () => links[link]);
 }
 
 // Nested types get folders: Scaladoc files `Cause.Fail` as `Cause$$Fail.html` beside its parent; the site serves it as
@@ -407,7 +414,7 @@ export function relocateSideMenu(menu, moves) {
 
 /**
  * For the API index: send `/api` to `/api/` before anything loads. Without the slash the browser resolves the page's
- * relative paths (scripts/, styles/, dynamicSideMenu.json) against the site root, and the page comes up unstyled. The
+ * relative paths (scripts/, styles/) against the site root, and the page comes up unstyled. The
  * hosts answer both paths with the same index.html, and a redirect rule cannot do this on Netlify (a rule is skipped
  * when a file answers the path, and its matching ignores the trailing slash), so the page does it, first thing in
  * <head>.
