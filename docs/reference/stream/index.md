@@ -3,6 +3,8 @@ id: index
 title: "Introduction to ZIO Streams"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 ```scala mdoc:invisible
 import zio.{ZIO, Task}
 import zio.Queue
@@ -172,7 +174,17 @@ Push-based streams are good at splitting streams because we have one element, an
 
 In ZIO when we merge streams, ZIO uses pull-based streams. They need minimal computation because we pull elements at the end of our data pipeline when needed. When the sink asks for one element, then that ripples all the way back through the very edges of the system. 
 
-A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded buffer; when the buffer is full the producer waits, which gives back-pressure without a separate protocol.
+A sequential pipeline does no work until downstream pulls. Concurrent operators such as `ZStream#buffer`, `ZStream#merge`, and `ZStream#mapZIOPar` run their upstream on separate fibers and let it run ahead by a bounded amount (`buffer` and `mapZIOPar` through a bounded queue, `merge` by at most one chunk per side); when that limit is reached the producer waits, which gives back-pressure without a separate protocol.
+
+<ThemedImage
+  alt="Without buffer, stream.mapZIO(f).run(sink) runs on one fiber: the sink pulls mapZIO, mapZIO pulls the upstream, and one chunk flows back each time. With buffer(16), a producer fiber runs the upstream and calls offerAll to fill Queue.bounded(16), and the sink takes one element at a time. When the queue is full, the producer waits. bufferSliding(n) drops the oldest element and bufferDropping(n) the new one, so neither waits. When the stream is done, the producer fiber is interrupted and the queue is shut down. mapZIOPar also uses a bounded queue of 16; merge runs each side at most one chunk ahead."
+  sources={{
+    light: '/img/stream-buffer-light.svg',
+    dark: '/img/stream-buffer-dark.svg',
+  }}
+/>
+
+Without a buffer the upstream runs only when the sink pulls; with `buffer(16)` it runs ahead on its own fiber until the queue is full.
 
 ### 8. Infinite Data using Finite Memory
 
@@ -255,3 +267,13 @@ Pipelines can be thought of as **element transformers**. They transform elements
 2. Also, we can stack a pipeline onto the front of a sink to change the input element type. If some sink consumes `B`s, and we have a pipeline from `A` to `B` we can take that pipeline stack it onto the front of the sink and get back a new sink that consumes `A`s. 
 
 Assume we are building the data pipeline, the elements come from the far left, and they end up on the far right. Events come from the stream, they end up on the sink, along the way they're transformed by pipelines. **Pipelines are the middle section of the pipe that keep on transforming those elements in a stateful way**. 
+
+<ThemedImage
+  alt="A ZStream[R, E, A] produces elements, a ZPipeline[R, E, A, B] transforms them, and a ZSink[R, E, B, L, Z] consumes them and ends with a Z. Elements flow downstream, left to right, in chunks: Chunk[A], then Chunk[B]. Demand flows upstream, right to left: the sink pulls, and each stage pulls from the one before. What >>> returns: stream >>> pipeline is a ZStream, the same as stream.via(pipeline); pipeline >>> pipeline is a ZPipeline; pipeline >>> sink is a ZSink; stream >>> sink is a ZIO, the same as stream.run(sink). Nothing is pulled until that ZIO runs. buffer, merge and mapZIOPar let upstream run ahead by a bounded amount. All three types wrap a ZChannel, and >>> pipes one channel into the next."
+  sources={{
+    light: '/img/stream-pipe-light.svg',
+    dark: '/img/stream-pipe-dark.svg',
+  }}
+/>
+
+Elements flow from the stream to the sink, while the sink's demand flows back the other way.

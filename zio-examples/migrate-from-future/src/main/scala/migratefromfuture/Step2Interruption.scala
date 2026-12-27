@@ -4,7 +4,7 @@ import zio._
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Interruption
  *
@@ -36,10 +36,10 @@ object Step2Interruption extends ZIOAppDefault {
       _ <- Console.printLine(s"  result: $r, no step starts after the interruption")
       _ <- ZIO.sleep(500.millis)
 
-      _     <- Console.printLine("Fiber.fromFuture, interrupt after 150 ms")
-      fiber  = Fiber.fromFuture(pipeline(scala.concurrent.ExecutionContext.global))
-      _     <- ZIO.sleep(150.millis)
-      _     <- fiber.interrupt
-      _     <- Console.printLine("  interrupt returned only after the Future completed")
+      _    <- Console.printLine("Fiber.fromFuture, interrupt after 150 ms")
+      fiber = Fiber.fromFuture(pipeline(scala.concurrent.ExecutionContext.global))
+      _    <- ZIO.sleep(150.millis)
+      _    <- fiber.interrupt
+      _    <- Console.printLine("  interrupt returned only after the Future completed")
     } yield ()
 }

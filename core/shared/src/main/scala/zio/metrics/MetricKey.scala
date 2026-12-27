@@ -50,8 +50,19 @@ sealed case class MetricKey[+Type] private (
       override def description: Option[String] = self.description
     }
 
-  override def hashCode(): Int =
-    ScalaRunTime._hashCode((name, keyType, tags, description))
+  // Racy single-check cache, as in `String.hashCode`: the hash is deterministic
+  // and `Int` writes are atomic. Computed lazily because subclasses override
+  // `description` with a `val`, which is still `null` in this constructor.
+  @transient private[this] var _hashCode: Int = 0
+
+  override def hashCode(): Int = {
+    var h = _hashCode
+    if (h == 0) {
+      h = ScalaRunTime._hashCode((name, keyType, tags, description))
+      _hashCode = h
+    }
+    h
+  }
 
   override def equals(other: Any): Boolean =
     other match {

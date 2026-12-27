@@ -2,7 +2,7 @@ package migratefromfuture
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Removing the Wrappers
  *

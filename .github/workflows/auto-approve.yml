@@ -1,7 +1,7 @@
 name: Auto-approve bot dependency PRs
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
@@ -15,10 +15,12 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.user.login == 'renovate[bot]' ||
       github.event.pull_request.user.login == 'zio-scala-steward[bot]' ||
-      github.event.pull_request.user.login == 'dependabot[bot]'
+      github.event.pull_request.user.login == 'dependabot[bot]' ||
+      (github.event.pull_request.user.login == 'zio-assistant[bot]' &&
+       startsWith(github.event.pull_request.head.ref, 'zio-sbt/update-docs/'))
     steps:
       - name: Approve PR
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: gh pr review --approve ${{ github.event.number }}
         env:
           GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"

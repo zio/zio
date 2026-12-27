@@ -2,7 +2,7 @@ package schedule
 
 import zio._
 
-/**
+/*
  * Tutorial: Schedule Step by Step — Retry and Repeat Policies in ZIO
  * Concept: Composing two schedules with &&, ||, and ++
  *
@@ -34,23 +34,25 @@ object CompositionExample extends App {
 
       // && demo
       andAndOut <- cappedBackoff.run(now, 1 to 10)
-      _ <- Console.printLine("[&&] Exponential capped at recurs(2):").orDie
+      _         <- Console.printLine("[&&] Exponential capped at recurs(2):").orDie
       _ <- ZIO.foreach(andAndOut) { case (d, n) =>
              Console.printLine(s"  step $n: delay ${d.render}").orDie
            }
 
       // || demo
       orOut <- boundedExp.run(now, List.fill(4)(()))
-      _ <- Console.printLine(s"[||] Union first 4 outputs (expDelay, spacedIdx):").orDie
+      _     <- Console.printLine(s"[||] Union first 4 outputs (expDelay, spacedIdx):").orDie
       _ <- ZIO.foreach(orOut) { case (d, n) =>
              Console.printLine(s"  step $n: delay ${d.render}").orDie
            }
 
       // ++ demo
       seqOut <- twoFastThenThreeSlow.run(now, 1 to 10)
-      _ <- Console.printLine(
-             s"[++] Outputs from recurs(2) ++ recurs(3): $seqOut"
-           ).orDie
+      _ <- Console
+             .printLine(
+               s"[++] Outputs from recurs(2) ++ recurs(3): $seqOut"
+             )
+             .orDie
     } yield ()
 
   Unsafe.unsafe { implicit u =>

@@ -56,14 +56,12 @@ object CompleteExample extends ZIOAppDefault {
 
   // Parse every line; skip the bad ones and count them
   def orders(path: Path, bad: Ref[Long]): ZStream[Any, Throwable, Order] =
-    lines(path)
-      .mapZIO { line =>
-        parse(line) match {
-          case Right(order) => ZIO.some(order)
-          case Left(_)      => bad.update(_ + 1).as(None)
-        }
+    lines(path).mapZIO { line =>
+      parse(line) match {
+        case Right(order) => ZIO.some(order)
+        case Left(_)      => bad.update(_ + 1).as(None)
       }
-      .collectSome
+    }.collectSome
 
   // Stands in for a call to another service; the delay differs per order
   def enrich(order: Order): UIO[EnrichedOrder] =
@@ -93,13 +91,13 @@ object CompleteExample extends ZIOAppDefault {
         _     <- Console.printLine(s"2. first lines: ${first.mkString(" | ")}")
 
         // 4. Aggregate with a sink: only the Totals value stays in memory
-        totals <- orders(input, bad).run(ZSink.foldLeft(Totals(0, 0))((t, o) => Totals(t.count + 1, t.cents + o.cents)))
+        totals  <- orders(input, bad).run(ZSink.foldLeft(Totals(0, 0))((t, o) => Totals(t.count + 1, t.cents + o.cents)))
         skipped <- bad.get
         _       <- Console.printLine(s"4. totals: $totals, skipped bad lines: $skipped")
 
         // 5. Bounded parallelism: ordered and unordered
-        ordered <- orders(input, bad).mapZIOPar(8)(enrich).map(_.order.id).take(12).runCollect
-        _       <- Console.printLine(s"5. mapZIOPar(8) order:          ${ordered.mkString(",")}")
+        ordered   <- orders(input, bad).mapZIOPar(8)(enrich).map(_.order.id).take(12).runCollect
+        _         <- Console.printLine(s"5. mapZIOPar(8) order:          ${ordered.mkString(",")}")
         unordered <- orders(input, bad).mapZIOParUnordered(8)(enrich).map(_.order.id).take(12).runCollect
         _         <- Console.printLine(s"5. mapZIOParUnordered(8) order: ${unordered.mkString(",")}")
 
@@ -113,9 +111,11 @@ object CompleteExample extends ZIOAppDefault {
                    }
                    .via(ZPipeline.utf8Encode)
                    .run(ZSink.fromPath(summary))
-        _     <- Console.printLine(s"7. wrote $bytes bytes to the summary file")
-        rows  <- ZIO.attempt(Files.readAllLines(summary))
-        _     <- Console.printLine(s"7. summary has ${rows.size} rows, first: ${rows.get(0)}, last: ${rows.get(rows.size - 1)}")
+        _    <- Console.printLine(s"7. wrote $bytes bytes to the summary file")
+        rows <- ZIO.attempt(Files.readAllLines(summary))
+        _ <- Console.printLine(
+               s"7. summary has ${rows.size} rows, first: ${rows.get(0)}, last: ${rows.get(rows.size - 1)}"
+             )
       } yield ()
     }
 }

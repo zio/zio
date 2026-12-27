@@ -10,6 +10,8 @@ keywords:
   - "Resource Safety"
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 When we are writing a long-lived application, resource management is very important. Proper resource management is vital to any large-scale application. We need to make sure that our application is resource-safe, and it doesn't leak any resource.
 
 Leaking socket connections, database connections or file descriptors is not acceptable in a web application. ZIO provides several constructs that guarantee resources are released.
@@ -166,6 +168,16 @@ def transfer(from: String, to: String): ZIO[Any, Throwable, Unit] = {
   }
 }
 ```
+
+<ThemedImage
+  alt="Inside the Scope made by ZIO.scoped: open in, then open out, then copy(in, out) runs. When the block ends, the scope closes out, then in. Each acquireRelease opens uninterruptibly, then adds its close to the scope. The block ends when it succeeds, fails or is interrupted. If opening out fails, only in has a close in the scope, so only in is closed."
+  sources={{
+    light: '/img/scoped-resources-light.svg',
+    dark: '/img/scoped-resources-dark.svg',
+  }}
+/>
+
+In the `transfer` example, `ZIO.scoped` closes `out` and then `in` when the block ends, the reverse of the order they were opened in.
 
 Because each resource has its own release, we can also acquire the two files in parallel. When one acquisition fails, the file that the other one opened is still closed when the scope closes:
 

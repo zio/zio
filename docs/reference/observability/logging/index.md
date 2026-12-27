@@ -89,7 +89,7 @@ ZIO passes the span to the loggers with every log entry written inside it. The d
 
 ## Log Annotations
 
-ZIO by default adds some contextual information to the log messages, like the timestamp, log level, [fiber ID](../../fiber/index.md), and source location. Sometimes these default contextual information are not sufficient to understand the circumstances under which they were generated. In such cases, we need to add custom contextual information to the log messages. We can do this using log annotations.
+ZIO by default adds some contextual information to the log messages, like the timestamp, log level, [fiber ID](../../fiber/observing.md#fiberid), and source location. Sometimes these default contextual information are not sufficient to understand the circumstances under which they were generated. In such cases, we need to add custom contextual information to the log messages. We can do this using log annotations.
 
 ### ZIO's Built-in Log Annotation
 

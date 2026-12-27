@@ -200,6 +200,10 @@ const config = {
               label: 'Coding Guidelines',
               href: '/coding-guidelines',
             },
+            {
+              label: 'Contributor License Agreement',
+              href: '/contributor-license-agreement',
+            },
           ],
         },
         {
@@ -239,6 +243,14 @@ const config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: require.resolve('./sidebars.js'),
+          // Keep the agent instructions out of the site; keep Docusaurus's default exclusions.
+          exclude: [
+            '**/_*.{js,jsx,ts,tsx,md,mdx}',
+            '**/_*/**',
+            '**/*.test.{js,jsx,ts,tsx}',
+            '**/__tests__/**',
+            '**/AGENTS.md',
+          ],
           lastVersion: 'current',
           versions: {
             current: {
@@ -299,6 +311,46 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // Anatomy page folded into the services index
+          {
+            from: '/reference/services/anatomy',
+            to: '/reference/services/',
+          },
+          // Fiber reference pages merged into /reference/fiber/
+          {
+            from: '/reference/fiber/fiber',
+            to: '/reference/fiber/',
+          },
+          {
+            from: '/reference/fiber/fiberid',
+            to: '/reference/fiber/observing#fiberid',
+          },
+          {
+            from: '/reference/fiber/fiberstatus',
+            to: '/reference/fiber/observing#fiberstatus',
+          },
+          // Schedule pages from before the single-page rewrite (#11177), now a sub-section again.
+          // Old #anchors of /reference/schedule/ are redirected by AnchorRedirects on that page.
+          {
+            from: '/reference/schedule/repetition',
+            to: '/reference/schedule/repeating-and-retrying#repeating-effects--ziorepeat',
+          },
+          {
+            from: '/reference/schedule/retrying',
+            to: '/reference/schedule/repeating-and-retrying#retrying-effects--zioretry',
+          },
+          {
+            from: '/reference/schedule/built-in-schedules',
+            to: '/reference/schedule/creating-schedules',
+          },
+          {
+            from: '/reference/schedule/combinators',
+            to: '/reference/schedule/combining-schedules',
+          },
+          {
+            from: '/reference/schedule/examples',
+            to: '/reference/schedule/',
+          },
           {
             to: '/contributor-guidelines',
             from: '/about/about_contributing',
@@ -325,6 +377,76 @@ const config = {
           {
             from: '/ecosystem/community/zio-amqp',
             to: '/zio-amqp',
+          },
+          {
+            from: '/reference/concurrency/ref',
+            to: '/reference/concurrency/primitives/ref',
+          },
+          {
+            from: '/reference/concurrency/refsynchronized',
+            to: '/reference/concurrency/primitives/refsynchronized',
+          },
+          {
+            from: '/reference/concurrency/promise',
+            to: '/reference/concurrency/primitives/promise',
+          },
+          {
+            from: '/reference/concurrency/queue',
+            to: '/reference/concurrency/primitives/queue',
+          },
+          {
+            from: '/reference/concurrency/hub',
+            to: '/reference/concurrency/primitives/hub',
+          },
+          {
+            from: '/reference/concurrency/semaphore',
+            to: '/reference/concurrency/primitives/semaphore',
+          },
+          // Concurrency primitive pages moved into the primitives folder
+          // Fiber pages moved under /reference/fiber/ (interruption, fiber-local state, Supervisor)
+          {
+            from: '/reference/interruption',
+            to: '/reference/fiber/interruption/',
+          },
+          {
+            from: '/reference/interruption/interruptible-regions',
+            to: '/reference/fiber/interruption/interruptible-regions',
+          },
+          {
+            from: '/reference/interruption/triggering-interruption',
+            to: '/reference/fiber/interruption/triggering-interruption',
+          },
+          {
+            from: '/reference/interruption/interruption-and-finalizers',
+            to: '/reference/fiber/interruption/interruption-and-finalizers',
+          },
+          {
+            from: '/reference/interruption/blocking-operations',
+            to: '/reference/fiber/interruption/blocking-operations',
+          },
+          {
+            from: '/reference/interruption/common-pitfalls',
+            to: '/reference/fiber/interruption/common-pitfalls',
+          },
+          {
+            from: '/reference/state-management/fiber-local-state',
+            to: '/reference/fiber/fiber-local-state/',
+          },
+          {
+            from: '/reference/state-management/fiberref',
+            to: '/reference/fiber/fiber-local-state/fiberref',
+          },
+          {
+            from: '/reference/state-management/zstate',
+            to: '/reference/fiber/fiber-local-state/zstate',
+          },
+          {
+            from: '/reference/state-management/threadlocal-bridge',
+            to: '/reference/fiber/fiber-local-state/threadlocal-bridge',
+          },
+          {
+            from: '/reference/observability/supervisor',
+            to: '/reference/fiber/supervisor',
           },
           // zio-metrics-connectors: pages moved in the docs restructure (zio-metrics-connectors#301)
           {

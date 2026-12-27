@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="590" viewBox="0 0 760 590" role="img" aria-labelledby="title desc">
+<title id="title">What do the fibers need to do: share one value with Ref, wait for one event with Promise, limit fibers with Semaphore, send to one consumer with Queue, send to all with Hub</title>
+<desc id="desc">Start with the question: what do the fibers need to do? To share one value, use Ref, or Ref.Synchronized if the update runs an effect. To wait for one event, use Promise. To limit how many fibers run at once, use Semaphore. To send each message to one consumer, use Queue. To send every message to all consumers, use Hub. To change several values in one atomic step, use STM (TRef, TQueue, and so on). To keep a value private to each fiber, use FiberRef. To wait for N events, use CountdownLatch from zio-concurrent.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#000000" flood-opacity="0.05"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a">
+<line x1="252" y1="246" x2="296" y2="246" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="296" y1="62" x2="296" y2="430" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<line x1="296" y1="61.5" x2="331" y2="61.5" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 61.5 L330 56.5 L330 66.5 Z" fill="#6b7280"/>
+<rect x="340.5" y="24.5" width="395" height="75" rx="10" fill="#ffffff" stroke="#ececec" stroke-opacity="1" stroke-width="1" filter="url(#shadow)"/>
+<text x="538" y="47" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">Share one value</text>
+<text x="538" y="66" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Ref</tspan></text>
+<text x="538" y="85" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">or <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Ref.Synchronized</tspan> if the update runs an effect</text>
+<line x1="296" y1="153.5" x2="331" y2="153.5" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 153.5 L330 148.5 L330 158.5 Z" fill="#6b7280"/>
+<rect x="340.5" y="116.5" width="395" height="75" rx="10" fill="#ffffff" stroke="#ececec" stroke-opacity="1" stroke-width="1" filter="url(#shadow)"/>
+<text x="538" y="139" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">Wait for one event</text>
+<text x="538" y="160" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Promise</tspan></text>
+<line x1="296" y1="245.5" x2="331" y2="245.5" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 245.5 L330 240.5 L330 250.5 Z" fill="#6b7280"/>
+<rect x="340.5" y="208.5" width="395" height="75" rx="10" fill="#ffffff" stroke="#ececec" stroke-opacity="1" stroke-width="1" filter="url(#shadow)"/>
+<text x="538" y="231" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">Limit how many fibers run at once</text>
+<text x="538" y="252" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Semaphore</tspan></text>
+<line x1="296" y1="337.5" x2="331" y2="337.5" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 337.5 L330 332.5 L330 342.5 Z" fill="#6b7280"/>
+<rect x="340.5" y="300.5" width="395" height="75" rx="10" fill="#ffffff" stroke="#ececec" stroke-opacity="1" stroke-width="1" filter="url(#shadow)"/>
+<text x="538" y="323" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">Send each message to one consumer</text>
+<text x="538" y="344" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Queue</tspan></text>
+<line x1="296" y1="429.5" x2="331" y2="429.5" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 429.5 L330 424.5 L330 434.5 Z" fill="#6b7280"/>
+<rect x="340.5" y="392.5" width="395" height="75" rx="10" fill="#ffffff" stroke="#ececec" stroke-opacity="1" stroke-width="1" filter="url(#shadow)"/>
+<text x="538" y="415" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">Send every message to all consumers</text>
+<text x="538" y="436" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Hub</tspan></text>
+<rect x="32.5" y="214.5" width="219" height="63" rx="10" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1"/>
+<text x="142" y="243" text-anchor="middle" font-weight="600">What do the fibers</text>
+<text x="142" y="263" text-anchor="middle" font-weight="600">need to do?</text>
+<g font-size="13" fill="#000000" fill-opacity="0.7">
+<text x="32" y="520">Change several values in one atomic step: use <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">STM</tspan> (<tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TRef</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">TQueue</tspan>, and so on).</text>
+<text x="32" y="542">Keep a value private to each fiber: use <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">FiberRef</tspan>.</text>
+<text x="32" y="564">Wait for N events: use <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">CountdownLatch</tspan> from <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">zio-concurrent</tspan>.</text>
+</g>
+</g>
+</svg>

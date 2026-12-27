@@ -1,6 +1,12 @@
 ---
 id: thub
 title: "THub"
+description: "Transactional message hub for STM: publish to subscribers with Hub back-pressure strategies and scoped subscriptions."
+keywords:
+  - "Publish Subscribe"
+  - "Transactional Message Hub"
+  - "Back-Pressure Strategies"
+  - "Scoped Subscription"
 ---
 
 A `THub` is a transactional message hub. Publishers can publish messages to the hub and subscribers can subscribe to take messages from the hub.
@@ -10,13 +16,13 @@ A `THub` is an asynchronous message hub like `Hub` but it can participate in STM
 The fundamental operators on a `THub` are `publish` and `subscribe`:
 
 ```scala
-trait THub[A] {
+sealed abstract class THub[A] extends TEnqueue[A] {
   def publish(a: A): USTM[Boolean]
   def subscribe: USTM[TDequeue[A]]
 }
 ```
 
-`THub.bounded`, `THub.dropping`, `THub.sliding` and `THub.unbounded` create hubs with the same back-pressure strategies as [`Hub`](../concurrency/hub.md). `THub#publishAll` publishes several messages in one transaction.
+`THub.bounded`, `THub.dropping`, `THub.sliding` and `THub.unbounded` create hubs with the same back-pressure strategies as [`Hub`](../concurrency/primitives/hub.md). `THub#publishAll` publishes several messages in one transaction.
 
 ## Subscribing in a Scope
 
@@ -39,4 +45,4 @@ val firstMessage: UIO[String] =
   } yield message
 ```
 
-A subscription has the type `TDequeue`, the consumer side of a transactional queue, which can only take, peek and shut down. A `THub` itself is a `TEnqueue`, the producer side, which can only offer. See [Producer and Consumer Views](tqueue.md#producer-and-consumer-views) on the `TQueue` page.
+A subscription has the type `TDequeue`, the consumer side of a transactional queue, which takes and peeks at messages and can also report its size and capacity and be shut down. A `THub` itself is a `TEnqueue`, the producer side, which offers messages and can also report its size and capacity and be shut down; `publish` and `publishAll` are the hub's names for `offer` and `offerAll`. See [Producer and Consumer Views](tqueue.md#producer-and-consumer-views) on the `TQueue` page.

@@ -2,7 +2,7 @@ package migratefromfuture
 
 import zio._
 
-/**
+/*
  * Guide: Migrate from Scala Future to ZIO
  * Section: Turning Callback APIs into Effects
  *

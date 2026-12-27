@@ -5,7 +5,10 @@ import zio.test._
 
 object OrderPropertySpec extends ZIOSpecDefault {
 
-  /** One fresh service stack per call, so that every generated sample starts from an empty repository. */
+  /**
+   * One fresh service stack per call, so that every generated sample starts
+   * from an empty repository.
+   */
   def freshService[A](use: OrderService => ZIO[OrderRepo, OrderError, A]): ZIO[PriceList, OrderError, A] =
     ZIO
       .serviceWithZIO[OrderService](use)

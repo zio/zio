@@ -1,8 +1,10 @@
 package zio
 
 import zio.test.Assertion._
-import zio.test.TestAspect.jvmOnly
+import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
+
+import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
 
@@ -775,6 +777,111 @@ object ChunkSpec extends ZIOBaseSpec {
         assertTrue(actual == expected)
       }
     },
+    suite("toArray on slices of composite chunks (i11513)")(
+      test("slice ending right before a Singleton") {
+        val chunk = (Chunk.fromArray(Array(1, 2, 3)) ++ Chunk.single(4)).slice(0, 2)
+        assertTrue(chunk.toArray.toList == List(1, 2))
+      },
+      test("slice ending exactly at the end of the left side of a Concat") {
+        val chunk = (Chunk.fromArray(Array(1, 2)) ++ Chunk.single(3)).slice(0, 2)
+        assertTrue(chunk.toArray.toList == List(1, 2))
+      },
+      test("collect on a slice ending right before a Singleton") {
+        val chunk = (Chunk.fromArray(Array(1, 2)) ++ Chunk.single(3)).slice(0, 2)
+        assertTrue(chunk.collect { case x => x } == Chunk(1, 2))
+      },
+      test("slice starting at a Singleton") {
+        val chunk = Chunk.fromArray(Array(1, 2)) ++ Chunk.single(3)
+        assertTrue(
+          chunk.slice(2, 3).toArray.toList == List(3),
+          chunk.slice(1, 3).toArray.toList == List(2, 3)
+        )
+      },
+      test("slice with a Singleton on the left") {
+        val chunk = Chunk.single(0) ++ Chunk.fromArray(Array(1, 2))
+        assertTrue(
+          chunk.slice(0, 1).toArray.toList == List(0),
+          chunk.slice(1, 3).toArray.toList == List(1, 2),
+          chunk.slice(0, 2).toArray.toList == List(0, 1)
+        )
+      },
+      test("empty slice of a Concat with a Singleton") {
+        val chunk = Chunk.fromArray(Array(1, 2)) ++ Chunk.single(3)
+        assertTrue(
+          chunk.slice(0, 0).toArray.isEmpty,
+          chunk.slice(2, 2).toArray.isEmpty,
+          chunk.slice(3, 3).toArray.isEmpty
+        )
+      },
+      test("slices of an appended chunk") {
+        val chunk = Chunk.fromArray(Array(1, 2)) :+ 3
+        assertTrue(
+          chunk.slice(0, 2).toArray.toList == List(1, 2),
+          chunk.slice(2, 3).toArray.toList == List(3),
+          chunk.slice(1, 3).toArray.toList == List(2, 3),
+          chunk.slice(2, 2).toArray.isEmpty
+        )
+      },
+      test("slices of a prepended chunk") {
+        val chunk = 0 +: Chunk.fromArray(Array(1, 2))
+        assertTrue(
+          chunk.slice(0, 1).toArray.toList == List(0),
+          chunk.slice(1, 3).toArray.toList == List(1, 2),
+          chunk.slice(0, 2).toArray.toList == List(0, 1),
+          chunk.slice(1, 1).toArray.isEmpty
+        )
+      },
+      test("slices of an updated chunk") {
+        val chunk = Chunk.fromArray(Array(1, 2, 3)).updated(0, 9)
+        assertTrue(
+          chunk.slice(0, 0).toArray.isEmpty,
+          chunk.slice(0, 2).toArray.toList == List(9, 2),
+          chunk.slice(3, 3).toArray.isEmpty
+        )
+      },
+      test("non-zero offset slice of an updated chunk") {
+        val chunk = Chunk.fromArray(Array(1, 2, 3, 4)).updated(2, 99)
+        assertTrue(
+          chunk.drop(1).toArray.toList == List(2, 99, 4),
+          chunk.slice(1, 3).toArray.toList == List(2, 99)
+        )
+      },
+      test("slice of a Concat of a Singleton and an empty slice") {
+        val chunk = Chunk.single(1) ++ Chunk.fromArray(Array(2, 3)).slice(2, 2)
+        assertTrue(chunk.toArray.toList == List(1))
+      },
+      test("nested slices over Singletons") {
+        val chunk = (Chunk.single(1) ++ Chunk.single(2) ++ Chunk.single(3) ++ Chunk.single(4)).slice(1, 3).slice(0, 1)
+        assertTrue(chunk.toArray.toList == List(2))
+      },
+      test("any slice of a chunk built from arbitrary appends, prepends and concats") {
+        val structuredChunks: Gen[Any, Chunk[Int]] =
+          Gen.listOf(Gen.int(0, 3).zip(Gen.int(-10, 10))).map { ops =>
+            ops.foldLeft(Chunk.empty: Chunk[Int]) { case (acc, (op, i)) =>
+              op match {
+                case 0 => acc ++ Chunk.single(i)
+                case 1 => acc ++ Chunk.fromArray(Array(i, i + 1))
+                case 2 => acc :+ i
+                case _ => i +: acc
+              }
+            }
+          }
+        val slicedChunks = for {
+          chunk <- structuredChunks
+          from  <- Gen.int(0, chunk.length)
+          until <- Gen.int(from, chunk.length)
+        } yield (chunk, from, until)
+
+        check(slicedChunks) { case (chunk, from, until) =>
+          val expected = chunk.toList.slice(from, until)
+          val sliced   = chunk.slice(from, until)
+          assertTrue(
+            sliced.toArray.toList == expected,
+            sliced.collect { case x => x }.toList == expected
+          )
+        }
+      }
+    ),
     suite("Concat")(
       test("right only slice of concat converted to vector") {
         val chunk1 = Chunk(1, 2)
@@ -915,6 +1022,53 @@ object ChunkSpec extends ZIOBaseSpec {
           case _                       => assertNever("Expected Chunk.AnyRefArray")
         }
       }
+    ),
+    suite("classTagOf")(
+      test("gives the ClassTag of the primitive for an array chunk of primitives") {
+        assertTrue(
+          Chunk.classTagOf(Chunk.fromArray(Array[Byte](1, 2))) == ClassTag.Byte,
+          Chunk.classTagOf(Chunk.fromArray(Array('a', 'b'))) == ClassTag.Char,
+          Chunk.classTagOf(Chunk.fromArray(Array(1, 2))) == ClassTag.Int,
+          Chunk.classTagOf(Chunk.fromArray(Array(1L, 2L))) == ClassTag.Long,
+          Chunk.classTagOf(Chunk.fromArray(Array(1.0, 2.0))) == ClassTag.Double,
+          Chunk.classTagOf(Chunk.fromArray(Array(1.0f, 2.0f))) == ClassTag.Float,
+          Chunk.classTagOf(Chunk.fromArray(Array[Short](1, 2))) == ClassTag.Short,
+          Chunk.classTagOf(Chunk.fromArray(Array(true, false))) == ClassTag.Boolean
+        )
+      },
+      // On Scala Native, every array of references has the component type `Object`
+      test("gives the component type of the array for an array chunk of references") {
+        val boxed: Array[java.lang.Integer] = Array(Integer.valueOf(1), Integer.valueOf(2))
+        assertTrue(
+          Chunk.classTagOf(Chunk.fromArray(Array("a", "b"))) == ClassTag[String](classOf[String]),
+          Chunk.classTagOf(Chunk.fromArray(boxed)) == ClassTag[java.lang.Integer](classOf[java.lang.Integer]),
+          Chunk.classTagOf(Chunk.AnyRefArray(Array.empty[String], 0, 0)) == ClassTag[String](classOf[String]),
+          Chunk.classTagOf(Chunk.AnyRefArray(Array[AnyRef](boxed(0), "a"), 1, 1)) == ClassTag.AnyRef
+        )
+      } @@ exceptNative,
+      test("gives the ClassTag of the packed type for a packed chunk of booleans") {
+        val bits = Chunk(true, false, true)
+        assertTrue(
+          Chunk.classTagOf(bits.toPackedByte) == ClassTag.Byte,
+          Chunk.classTagOf(bits.toPackedInt(Chunk.BitChunk.Endianness.BigEndian)) == ClassTag.Int,
+          Chunk.classTagOf(bits.toPackedLong(Chunk.BitChunk.Endianness.BigEndian)) == ClassTag.Long
+        )
+      },
+      test("materialize keeps the element type of the arrays") {
+        val strings = Chunk.fromArray(Array("a", "b")) ++ Chunk.fromArray(Array("c"))
+        val bytes   = Chunk.fromArray(Array[Byte](1, 2)) ++ Chunk.fromArray(Array[Byte](3))
+        assertTrue(
+          arrayClassOf(strings.materialize).contains(classOf[Array[String]]),
+          bytes.materialize.isInstanceOf[Chunk.ByteArray],
+          bytes.materialize == Chunk[Byte](1, 2, 3)
+        )
+      }
     )
   )
+
+  private def arrayClassOf(chunk: Chunk[Any]): Option[Class[?]] =
+    chunk match {
+      case arr: Chunk.Arr[?] => Some(arr.array.getClass)
+      case _                 => None
+    }
 }

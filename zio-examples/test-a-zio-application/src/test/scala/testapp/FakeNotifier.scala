@@ -2,10 +2,15 @@ package testapp
 
 import zio._
 
-/** A test double: records every call in a `Ref` and decides what each call does. */
+/**
+ * A test double: records every call in a `Ref` and decides what each call does.
+ */
 final class FakeNotifier(calls: Ref[Vector[OrderId]], behave: Int => IO[NotifyError, Unit]) {
 
-  /** The `Notifier` that the code under test sees. `behave` gets the number of this call, counting from 1. */
+  /**
+   * The `Notifier` that the code under test sees. `behave` gets the number of
+   * this call, counting from 1.
+   */
   val notifier: Notifier = new Notifier {
     def orderPlaced(order: Order): IO[NotifyError, Unit] =
       calls.updateAndGet(_ :+ order.id).flatMap(all => behave(all.size))
@@ -19,7 +24,10 @@ object FakeNotifier {
   /** Every call succeeds at once. */
   val succeeding: Int => IO[NotifyError, Unit] = _ => ZIO.unit
 
-  /** The layer provides the double both as a `Notifier`, for the code under test, and as itself, for the test. */
+  /**
+   * The layer provides the double both as a `Notifier`, for the code under
+   * test, and as itself, for the test.
+   */
   def layer(behave: Int => IO[NotifyError, Unit]): ULayer[Notifier with FakeNotifier] =
     ZLayer.fromZIOEnvironment {
       Ref.make(Vector.empty[OrderId]).map { calls =>

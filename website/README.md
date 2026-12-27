@@ -228,3 +228,62 @@ Scaladoc is a separate generator with its own HTML, stylesheets and scripts, so 
 The navbar and footer link to it with `pathname:///api/`: Scaladoc is plain HTML outside the Docusaurus router, and the
 `pathname://` protocol makes the link a full page load and keeps it out of the broken-link checker. Without a prior
 `sbt apiDocs` the build still succeeds, but `/api/` is a 404.
+
+## Ecosystem docs versions
+
+Each official ZIO library publishes its docs as an npm package, `@zio.dev/<library>`. `package.json` pins one version
+of each, and the build copies every pinned package into `docs/<library>` (`plugins/zio-ecosystem-docusaurus`). So
+zio.dev shows a library's latest docs only when its pin is the latest release and the site has been deployed since
+the pin changed.
+
+How a new release reaches zio.dev today:
+
+1. The library's CI publishes the release to Maven Central, then publishes its docs to npm (job `Release Docs`).
+2. Its job `Notify Docs Release` sends zio/zio an `update-docs` event. The `update-docs` job in `ci.yml` then opens a
+   PR that changes the pin. Renovate also opens PRs for `@zio.dev/*` packages.
+3. Someone merges the pin PR.
+4. Someone deploys the site: `gh workflow run site.yml -R zio/zio`. `site.yml` deploys only on a zio/zio release or
+   when it is started by hand. A merged pin does not go live by itself.
+
+### The daily check
+
+`.github/workflows/docs-version-monitor.yml` runs `scripts/check-docs-versions.sh` every day at 06:17 UTC, and when
+started by hand. It changes nothing but one issue: when a row needs attention, it opens (or updates) the issue
+labelled `docs-version-monitor` and assigns it; when every row is current, it closes the issue. Each run's table is
+also in the run summary.
+
+For each `@zio.dev/*` pin, it compares the pin with the library's latest release (GitHub's latest release, or the
+`<release>` in Maven Central's metadata for a library without GitHub releases, set in the script's `MAVEN` list) and
+with the version that zio.dev shows in the page's install lines. It also checks that the last change to `package.json`
+is deployed, and lists open docs bump PRs.
+
+Run it locally from the repository root (needs `gh`, `jq`, `curl` and `npm`; read access is enough):
+
+```bash
+bash website/scripts/check-docs-versions.sh website/package.json
+```
+
+It prints a Markdown table and exits with 1 when a row needs attention.
+
+### What each note means and what to do
+
+| Note in the Status column | Meaning | What to do |
+|---|---|---|
+| `pin A, release B` | A newer release exists | Bump the pin to B (or merge the open bump PR), then deploy. |
+| `no npm docs for B` | The library released B but its docs package is not on npm | Re-run the failed `Release Docs` job in the library's repository. |
+| `pin built before vB` | A hash pin (`YYYY.M.D-<commit>`) was built from a commit older than the release tag | Pin a docs version built from the release tag's commit or later. |
+| `zio.dev shows C` | The page's install lines show another version | Deploy if the pin changed recently; otherwise the library's docs build writes the wrong version text, fix it there. |
+| `no version on page` | The check found no install line on the page | Nothing breaks; the row is not counted as a failure. |
+| `no release found` | The library has no GitHub release | Add its Maven Central path to the script's `MAVEN` list. |
+| `repo archived` / `repo not found` | The library is no longer maintained | Remove the pin (see below). |
+| `Deploy: … not deployed yet` | A pin change is merged but not live | `gh workflow run site.yml -R zio/zio`. |
+| `(already the pin: can be closed)` | An open bump PR asks for the version that is already pinned | Close the PR. |
+
+`zio2-interop-cats2` is a frozen legacy line: the check lists it but does not compare it.
+
+### Adding or removing a library
+
+- Add: the `@zio.dev/<library>` pin in `package.json`, its one-line description in `ecosystem-descriptions.json`,
+  and its name in a category of `ecosystem-categories.json`. For its API reference at `/<library>/api`, also an entry
+  under `zioApiDocs` in `package.json`. The check picks up the new pin by itself.
+- Remove: the same entries.

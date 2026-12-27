@@ -22,7 +22,10 @@ final case class OrderService(repo: OrderRepo, notifier: Notifier, prices: Price
       .fromOption(prices.priceOf(item.sku))
       .mapBoth(_ => OrderError.UnknownProduct(item.sku), _ * item.quantity)
 
-  /** Tries for at most 2 seconds per attempt and at most 3 attempts, one second apart. A saved order is never lost because the customer could not be told. */
+  /**
+   * Tries for at most 2 seconds per attempt and at most 3 attempts, one second
+   * apart. A saved order is never lost because the customer could not be told.
+   */
   private def notify(order: Order): UIO[Boolean] =
     notifier
       .orderPlaced(order)

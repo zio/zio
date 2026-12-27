@@ -306,11 +306,11 @@ object Queue extends QueuePlatformSpecific {
 
     override def take(implicit trace: Trace): UIO[A] =
       ZIO.uninterruptibleMask { restore =>
-        ZIO.fiberIdWith { fiberId =>
-          if (shutdownFlag.get) ZIO.interrupt
-          else {
-            queue.poll(null.asInstanceOf[A]) match {
-              case null =>
+        if (shutdownFlag.get) ZIO.interrupt
+        else {
+          queue.poll(null.asInstanceOf[A]) match {
+            case null =>
+              ZIO.fiberIdWith { fiberId =>
                 // add the promise to takers, then:
                 // - try take again in case a value was added since
                 // - wait for the promise to be completed
@@ -330,10 +330,10 @@ object Queue extends QueuePlatformSpecific {
                     p.await
                   }
                 }
-              case item =>
-                strategy.unsafeOnQueueEmptySpace(queue, takers)
-                Exit.succeed(item)
-            }
+              }
+            case item =>
+              strategy.unsafeOnQueueEmptySpace(queue, takers)
+              Exit.succeed(item)
           }
         }
       }

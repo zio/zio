@@ -19,6 +19,8 @@ package zio.metrics
 import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
+import scala.runtime.ScalaRunTime
+
 /**
  * The type of a metric: counter, frequency, gauge, histogram or summary, with
  * the settings of the metric (the boundaries of a histogram, the window and
@@ -147,7 +149,19 @@ object MetricKeyType {
      * @see
      *   [[https://zio.dev/reference/observability/metrics/histogram/ Histogram]]
      */
-    final case class Boundaries(values: Chunk[Double])
+    final case class Boundaries(values: Chunk[Double]) {
+      // Cached because `Chunk.hashCode` copies and boxes every value.
+      @transient private[this] var _hashCode: Int = 0
+
+      override def hashCode(): Int = {
+        var h = _hashCode
+        if (h == 0) {
+          h = ScalaRunTime._hashCode(this)
+          _hashCode = h
+        }
+        h
+      }
+    }
 
     /**
      * Constructors for histogram boundaries.
@@ -206,5 +220,17 @@ object MetricKeyType {
      * The state of a summary.
      */
     type Out = MetricState.Summary
+
+    // Cached because `Chunk.hashCode` copies and boxes every quantile.
+    @transient private[this] var _hashCode: Int = 0
+
+    override def hashCode(): Int = {
+      var h = _hashCode
+      if (h == 0) {
+        h = ScalaRunTime._hashCode(this)
+        _hashCode = h
+      }
+      h
+    }
   }
 }

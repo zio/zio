@@ -1227,7 +1227,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     toArray(0, dest, n, length)
 
   protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-    if (isEmpty) () else materialize.toArray(srcPos, dest, destPos, length)
+    if (!isEmpty && length > 0) materialize.toArray(srcPos, dest, destPos, length)
 
   /**
    * Appends an element to the chunk.
@@ -1654,7 +1654,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       case x: AppendN[_]            => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Arr[_]                => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Concat[_]             => x.classTag.asInstanceOf[ClassTag[A]]
-      case Empty                    => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
+      case _: Empty.type            => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
       case x: PrependN[_]           => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Singleton[_]          => x.classTag.asInstanceOf[ClassTag[A]]
       case x: Slice[_]              => x.classTag.asInstanceOf[ClassTag[A]]
@@ -1751,8 +1751,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
       val n = math.max(math.min(math.min(length, start.length - srcPos), dest.length - destPos), 0)
-      start.toArray(math.min(start.length, srcPos), dest, destPos, n)
-      Array.copy(buffer, math.max(srcPos - start.length, 0), dest, destPos + n, length - n)
+      if (n > 0) start.toArray(math.min(start.length, srcPos), dest, destPos, n)
+
+      val n2 = length - n
+      if (n2 > 0) Array.copy(buffer, math.max(srcPos - start.length, 0), dest, destPos + n, n2)
     }
   }
 
@@ -1790,8 +1792,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
       val n = math.max(math.min(math.min(length, bufferUsed - srcPos), dest.length - destPos), 0)
-      Array.copy(buffer, math.min(BufferSize, BufferSize - bufferUsed + srcPos), dest, destPos, n)
-      end.toArray(math.max(srcPos - bufferUsed, 0), dest, destPos + n, length - n)
+      if (n > 0) Array.copy(buffer, math.min(BufferSize, BufferSize - bufferUsed + srcPos), dest, destPos, n)
+
+      val n2 = length - n
+      if (n2 > 0) end.toArray(math.max(srcPos - bufferUsed, 0), dest, destPos + n, n2)
     }
   }
 
@@ -1842,24 +1846,31 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         Update(Chunk.fromArray(array.asInstanceOf[Array[A1]]), bufferIndices, bufferValues, 1, new AtomicInteger(1))
       }
 
-    override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
-      chunk.toArray(srcPos, dest, destPos, length)
-      var i = 0
-      while (i < used) {
-        val index = bufferIndices(i)
-        val value = self.bufferValues(i)
-        if (index >= srcPos && index < srcPos + length)
-          dest(index + destPos) = value.asInstanceOf[A1]
-        i += 1
+    override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
+      if (length > 0) {
+        chunk.toArray(srcPos, dest, destPos, length)
+        var i = 0
+        while (i < used) {
+          val index = bufferIndices(i)
+          val value = self.bufferValues(i)
+          if (index >= srcPos && index < srcPos + length)
+            dest(index - srcPos + destPos) = value.asInstanceOf[A1]
+          i += 1
+        }
       }
-    }
   }
 
   private[zio] sealed abstract class Arr[A] extends Chunk[A] with Serializable { self =>
 
     val array: Array[A]
 
-    implicit val classTag: ClassTag[A] =
+    /**
+     * The `ClassTag` of the elements of `array`, from its component type. Every
+     * array chunk overrides it: the arrays of primitives with a constant, which
+     * needs no field, and `AnyRefArray` with a `val`. It is concrete here,
+     * rather than abstract, to keep `Arr` binary compatible.
+     */
+    implicit def classTag: ClassTag[A] =
       ClassTag(array.getClass.getComponentType)
 
     override def collectZIO[R, E, B](
@@ -2013,7 +2024,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-      Array.copy(array, srcPos, dest, destPos, length)
+      if (length > 0) Array.copy(array, srcPos, dest, destPos, length)
 
     override protected def collectChunk[B](pf: PartialFunction[A, B]): Chunk[B] = {
       val len     = self.length
@@ -2077,8 +2088,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
       val n = math.max(math.min(math.min(length, left.length - srcPos), dest.length - destPos), 0)
-      left.toArray(math.min(left.length, srcPos), dest, destPos, n)
-      right.toArray(math.max(srcPos - left.length, 0), dest, destPos + n, length - n)
+      if (n > 0) left.toArray(math.min(left.length, srcPos), dest, destPos, n)
+
+      val n2 = length - n
+      if (n2 > 0) right.toArray(math.max(srcPos - left.length, 0), dest, destPos + n, n2)
     }
   }
 
@@ -2098,7 +2111,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-      dest(destPos) = a
+      if (length > 0) dest(destPos) = a
 
     override def chunkIterator: ChunkIterator[A] =
       self
@@ -2142,8 +2155,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     override def iterator: Iterator[A] =
       chunk.iterator.slice(offset, offset + l)
 
-    override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-      chunk.toArray(srcPos + offset, dest, destPos, math.min(length, l - srcPos))
+    override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
+      val n = math.min(length, l - srcPos)
+      if (n > 0) chunk.toArray(srcPos + offset, dest, destPos, n)
+    }
   }
 
   private final case class VectorChunk[A](private val vector: Vector[A]) extends Chunk[A] {
@@ -2163,7 +2178,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       vector.foreach(f)
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-      vector.drop(srcPos).copyToArray(dest, destPos, length)
+      if (length > 0) vector.drop(srcPos).copyToArray(dest, destPos, length)
   }
 
   /**
@@ -2749,7 +2764,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     override def chunkIterator: ChunkIterator[T] =
       self
 
-    implicit val classTag: ClassTag[T] =
+    implicit def classTag: ClassTag[T] =
       ops.classTag
 
     def hasNextAt(index: Int): Boolean =
@@ -2818,6 +2833,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     def chunkIterator: ChunkIterator[A] =
       self
 
+    override implicit val classTag: ClassTag[A] =
+      ClassTag(array.getClass.getComponentType)
+
     /**
      * Returns `true` when `index` is less than `length`.
      */
@@ -2868,6 +2886,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Byte] =
       self
+
+    override implicit def classTag: ClassTag[Byte] =
+      ClassTag.Byte
+
     override def filter(f: Byte => Boolean): Chunk[Byte] = {
       val len     = self.length
       val builder = new ChunkBuilder.Byte
@@ -2977,6 +2999,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Char] =
       self
+
+    override implicit def classTag: ClassTag[Char] =
+      ClassTag.Char
+
     override def filter(f: Char => Boolean): Chunk[Char] = {
       val len     = self.length
       val builder = new ChunkBuilder.Char
@@ -3084,6 +3110,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Int] =
       self
+
+    override implicit def classTag: ClassTag[Int] =
+      ClassTag.Int
+
     override def filter(f: Int => Boolean): Chunk[Int] = {
       val len     = self.length
       val builder = new ChunkBuilder.Int
@@ -3193,6 +3223,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Long] =
       self
+
+    override implicit def classTag: ClassTag[Long] =
+      ClassTag.Long
+
     override def filter(f: Long => Boolean): Chunk[Long] = {
       val len     = self.length
       val builder = new ChunkBuilder.Long
@@ -3302,6 +3336,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Double] =
       self
+
+    override implicit def classTag: ClassTag[Double] =
+      ClassTag.Double
+
     override def double(index: Int)(implicit ev: Double <:< Double): Double =
       array(index + offset)
     override def filter(f: Double => Boolean): Chunk[Double] = {
@@ -3411,6 +3449,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Float] =
       self
+
+    override implicit def classTag: ClassTag[Float] =
+      ClassTag.Float
+
     override def filter(f: Float => Boolean): Chunk[Float] = {
       val len     = self.length
       val builder = new ChunkBuilder.Float
@@ -3520,6 +3562,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Short] =
       self
+
+    override implicit def classTag: ClassTag[Short] =
+      ClassTag.Short
+
     override def filter(f: Short => Boolean): Chunk[Short] = {
       val len     = self.length
       val builder = new ChunkBuilder.Short
@@ -3631,6 +3677,10 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      */
     def chunkIterator: ChunkIterator[Boolean] =
       self
+
+    override implicit def classTag: ClassTag[Boolean] =
+      ClassTag.Boolean
+
     override def filter(f: Boolean => Boolean): Chunk[Boolean] = {
       val len     = self.length
       val builder = new ChunkBuilder.Boolean

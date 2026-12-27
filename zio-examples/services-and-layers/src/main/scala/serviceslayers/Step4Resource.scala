@@ -75,8 +75,8 @@ object SignupServiceLive {
 object Step4Resource extends ZIOAppDefault {
   val program: ZIO[SignupService & UserRepo, Throwable, Unit] =
     for {
-      _     <- Console.printLine("Program started")
-      _     <- ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
+      _ <- Console.printLine("Program started")
+      _ <- ZIO.serviceWithZIO[SignupService](_.signUp("ada@example.com", "Ada"))
       _ <- ZIO
              .serviceWithZIO[SignupService](_.signUp("grace@example.com", "Grace Brewster Murray Hopper"))
              .tapError(e => Console.printLine(s"Signup failed: ${e.getMessage}"))
