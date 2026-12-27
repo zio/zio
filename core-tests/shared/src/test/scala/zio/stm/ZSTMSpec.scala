@@ -918,6 +918,16 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- txn2.commit
           result <- fib.join
         } yield assert(result)(equalTo(1))
+      },
+      test("keeps the writes made before a left side that fails or retries") {
+        for {
+          ref1 <- TRef.makeCommit(0)
+          ref2 <- TRef.makeCommit(0)
+          _    <- (ref1.set(1) *> ref2.get *> (STM.fail("left") orElse STM.unit)).commit
+          v1   <- ref1.get.commit
+          _    <- (ref1.set(2) *> ref2.get *> (STM.retry orElse STM.unit)).commit
+          v2   <- ref1.get.commit
+        } yield assertTrue(v1 == 1, v2 == 2)
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
@@ -984,6 +994,31 @@ object ZSTMSpec extends ZIOBaseSpec {
         val left  = STM.retry
         val right = STM.fail("right")
         (left <|> right).commit.exit.map(assert(_)(fails(equalTo("right"))))
+      } @@ zioTag(errors),
+      test("discards the writes of a left side that retries") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          seen  <- ((ref.set(1) *> STM.retry) <|> ref.get).commit
+          value <- ref.get.commit
+        } yield assertTrue(seen == 0, value == 0)
+      },
+      test("keeps the writes made before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          left    = ref1.set(2) *> ref2.set(2) *> STM.retry
+          seen   <- (ref1.set(1) *> (left <|> (ref1.get zip ref2.get))).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(seen == ((1, 0)), value1 == 1, value2 == 0)
+      },
+      test("keeps the writes of a left side that fails") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          left   = ref.set(1) *> STM.fail("left")
+          error <- (left <|> STM.succeed("right")).flip.commit
+          value <- ref.get.commit
+        } yield assertTrue(error == "left", value == 1)
       } @@ zioTag(errors)
     ),
     suite("mergeAll")(
