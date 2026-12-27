@@ -1184,13 +1184,6 @@ object ZSTM {
     die(new RuntimeException(m))
 
   /**
-   * Takes an exit value of the `TExit` type, which is private to the `zio.stm`
-   * package.
-   */
-  def done[R, E, A](exit: => TExit[E, A]): ZSTM[R, E, A] =
-    suspend(done(exit))
-
-  /**
    * Returns a transaction that succeeds with the environment it runs in.
    */
   def environment[R]: URSTM[R, ZEnvironment[R]] = Effect((_, _, r) => r)

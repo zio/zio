@@ -46,7 +46,10 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: `STM.done` and `ZSTM.done` are removed
+        exclude[DirectMissingMethodProblem]("zio.stm.STM.done"),
+        exclude[DirectMissingMethodProblem]("zio.stm.ZSTM.done")
       ),
       mimaFailOnProblem := failOnProblem
     )
