@@ -1082,6 +1082,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * new value is received during the holding period the previous value is
    * discarded and the process is repeated with the new value.
    *
+   * With a zero or negative duration nothing is held: the last element of every
+   * chunk is emitted.
+   *
    * This operator is useful if you have a stream of "bursty" events which
    * eventually settle down and you only need the final event of the burst.
    *
