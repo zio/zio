@@ -228,7 +228,8 @@ object SmartAssertMacros {
         val arrow                 = Inlined(a, b, transform(expr.asExprOf[A]).asTerm).asExprOf[zio.test.TestArrow[Any, A]]
         '{ $arrow.span($preMacroExpansionSpan) }
 
-      case Unseal(tree @ Apply(Select(lhs, op @ (">" | ">=" | "<" | "<=")), List(rhs))) if canRewriteComparison(lhs, rhs) =>
+      case Unseal(tree @ Apply(Select(lhs, op @ (">" | ">=" | "<" | "<=")), List(rhs)))
+          if canRewriteComparison(lhs, rhs) =>
         val span = getSpan(rhs)
         implicitConversionDirection(lhs.tpe.widen, rhs.tpe.widen) match {
           case Some(true) =>
