@@ -5,6 +5,8 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 object ZSTMSpec extends ZIOBaseSpec {
 
   import ZIOTag._
@@ -1286,15 +1288,178 @@ object ZSTMSpec extends ZIOBaseSpec {
         assertZIO(tx.commit)(equalTo((Left("error"), "error")))
       } @@ zioTag(errors)
     ),
-    test("onCommit executes the specified workflow when the transaction is committed") {
-      def transaction(ref: Ref[Int]): STM[Nothing, Unit] =
-        STM.onCommit(ref.update(_ + 2)) *> STM.onCommit(ref.update(_ * 3))
+    suite("onCommit")(
+      test("executes the specified workflow when the transaction is committed") {
+        def transaction(ref: Ref[Int]): STM[Nothing, Unit] =
+          STM.onCommit(ref.update(_ + 2)) *> STM.onCommit(ref.update(_ * 3))
+        for {
+          ref   <- Ref.make(1)
+          _     <- transaction(ref).commit
+          value <- ref.get
+        } yield assertTrue(value == 9)
+      } @@ exceptJS(nonFlaky(10000)),
+      test("does not run the workflow when the transaction fails, dies or is interrupted") {
+        for {
+          log         <- Log.make
+          failed      <- (log.onCommit("failed") *> STM.fail("boom")).commit.exit
+          died        <- (log.onCommit("died") *> STM.dieMessage("boom")).commit.exit
+          interrupted <- (log.onCommit("interrupted") *> ZSTM.interrupt).commit.exit
+          logged      <- log.get
+        } yield assertTrue(failed == Exit.fail("boom"), died.isFailure, interrupted.isInterrupted, logged.isEmpty)
+      } @@ zioTag(errors),
+      test("runs the workflows once when the transaction waited, then committed without a write") {
+        for {
+          log    <- Log.make
+          ready  <- TRef.makeCommit(false)
+          fiber  <- (log.onCommit("a") *> waitFor(ready) *> log.onCommit("b")).commit.fork
+          _      <- awaitWaiting(ready)
+          _      <- ready.set(true).commit
+          _      <- fiber.join
+          logged <- log.get
+        } yield assertTrue(logged == List("a", "b"))
+      },
+      test("runs the workflows once when the transaction waited, then committed a write") {
+        for {
+          log    <- Log.make
+          ready  <- TRef.makeCommit(false)
+          ref    <- TRef.makeCommit(0)
+          fiber  <- (ref.set(1) *> log.onCommit("a") *> waitFor(ready) *> log.onCommit("b")).commit.fork
+          _      <- awaitWaiting(ready)
+          _      <- ready.set(true).commit
+          _      <- fiber.join
+          logged <- log.get
+          value  <- ref.get.commit
+        } yield assertTrue(logged == List("a", "b"), value == 1)
+      },
+      test("does not run the workflow when the transaction waited, then failed") {
+        for {
+          log    <- Log.make
+          ready  <- TRef.makeCommit(false)
+          fiber  <- (log.onCommit("a") *> waitFor(ready) *> STM.fail("boom")).commit.exit.fork
+          _      <- awaitWaiting(ready)
+          _      <- ready.set(true).commit
+          exit   <- fiber.join
+          logged <- log.get
+        } yield assertTrue(exit == Exit.fail("boom"), logged.isEmpty)
+      } @@ zioTag(errors),
+      test("runs only the workflows of the last run after a conflict") {
+        val isFirstRun = new AtomicBoolean(true)
+        for {
+          log <- Log.make
+          ref <- TRef.makeCommit(0)
+          // Changes `ref` behind the back of the first run, which makes it invalid
+          conflict = STM.succeed(if (isFirstRun.getAndSet(false)) ref.versioned.set(1))
+          _       <- ref.get.flatMap(n => log.onCommit(s"saw $n") *> conflict).commit
+          logged  <- log.get
+        } yield assertTrue(logged == List("saw 1"))
+      },
+      test("discards the workflows of the side that orElse and orTry abandon") {
+        for {
+          log    <- Log.make
+          failed  = log.onCommit("failed") *> STM.fail("boom")
+          retried = log.onCommit("retried") *> STM.retry
+          _      <- (log.onCommit("a") *> (failed orElse log.onCommit("b")) *> log.onCommit("c")).commit
+          _      <- (log.onCommit("d") *> (retried orElse log.onCommit("e")) *> log.onCommit("f")).commit
+          _      <- (log.onCommit("g") *> (retried orTry log.onCommit("h")) *> log.onCommit("i")).commit
+          logged <- log.get
+        } yield assertTrue(logged == List("a", "b", "c", "d", "e", "f", "g", "h", "i"))
+      },
+      test("keeps the workflows, like the writes, of a failure that catchAll recovers from") {
+        for {
+          log    <- Log.make
+          ref    <- TRef.makeCommit(0)
+          _      <- (ref.set(1) *> log.onCommit("failed") *> STM.fail("boom")).catchAll(_ => log.onCommit("b")).commit
+          logged <- log.get
+          value  <- ref.get.commit
+        } yield assertTrue(logged == List("failed", "b"), value == 1)
+      } @@ zioTag(errors),
+      test("runs each workflow with the environment it was registered in") {
+        for {
+          log     <- Log.make
+          ready   <- TRef.makeCommit(false)
+          register = ZSTM.onCommit(ZIO.serviceWithZIO[Int](n => log.add(n.toString)))
+          tx       = register.provideEnvironment(ZEnvironment(1)) *> register *> waitFor(ready)
+          fiber   <- tx.commit.provideEnvironment(ZEnvironment(2)).fork
+          _       <- awaitWaiting(ready)
+          _       <- ready.set(true).commit
+          _       <- fiber.join
+          logged  <- log.get
+        } yield assertTrue(logged == List("1", "2"))
+      },
+      test("runs the workflows when the fiber is interrupted right after the commit") {
+        import TReentrantLockSpec.{commitTrace, interruptedAfterCommit}
+        for {
+          log    <- Log.make
+          ref    <- TRef.makeCommit(0)
+          tx      = ref.set(1) *> log.onCommit("a") *> log.onCommit("b")
+          result <- interruptedAfterCommit(commitTrace, ref.get)(tx.commit(commitTrace) *> log.add("after commit"))
+          logged <- log.get
+        } yield assertTrue(
+          result.locksHeldWhenSent == Some(1),
+          result.exit.isInterrupted,
+          logged == List("a", "b")
+        )
+      },
+      test("runs the workflow only if the transaction commits when a waiting fiber is interrupted") {
+        for {
+          log       <- Log.make
+          ready     <- TRef.makeCommit(false)
+          committed <- TRef.makeCommit(false)
+          fiber     <- (waitFor(ready) *> committed.set(true) *> log.onCommit("a")).commit.fork
+          _         <- awaitWaiting(ready)
+          _         <- ready.set(true).commit <&> fiber.interrupt
+          value     <- committed.get.commit
+          logged    <- log.get
+        } yield assertTrue(logged == (if (value) List("a") else Nil))
+      } @@ exceptJS(nonFlaky(1000)),
+      test("runs the workflows uninterruptibly, and leaves the fiber interruptible") {
+        for {
+          log      <- Log.make
+          logStatus = ZIO.checkInterruptible(status => log.add(status.isInterruptible.toString))
+          _        <- (STM.onCommit(logStatus).commit *> logStatus).interruptible
+          _        <- (STM.onCommit(logStatus *> ZIO.dieMessage("boom")).commit.exit *> logStatus).interruptible
+          logged   <- log.get
+        } yield assertTrue(logged == List("false", "true", "false", "true"))
+      },
+      test("keeps the writes and skips the next workflows when a workflow dies") {
+        val boom = new RuntimeException("boom")
+        for {
+          log    <- Log.make
+          ref    <- TRef.makeCommit(0)
+          exit   <- (ref.set(1) *> STM.onCommit(ZIO.die(boom)) *> log.onCommit("b")).commit.exit
+          logged <- log.get
+          value  <- ref.get.commit
+        } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)), logged.isEmpty, value == 1)
+      } @@ zioTag(errors)
+    ),
+    test("a transaction that waited, then ended, does not commit again") {
+      // The transaction waits for `ref1` and `ref2`, then ends when `ref1` changes. The callback left in `ref2` is run
+      // after that, when another run would write. Returns the number of callbacks left and of writes.
+      def runAfterEnd(end: STM[String, Any]): UIO[(Int, Int)] =
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          writes <- TRef.makeCommit(0)
+          tx = ref1.get.flatMap {
+                 case 0 => ref2.get *> STM.retry
+                 case 1 => end
+                 case _ => writes.update(_ + 1)
+               }
+          fiber    <- tx.commit.exit.fork
+          _        <- awaitWaiting(ref2)
+          _        <- ref1.set(1).commit
+          _        <- fiber.join
+          _        <- ref1.set(2).commit
+          callbacks = ref2.todo.values.toList
+          _        <- ZIO.succeed(callbacks.foreach(_.apply()))
+          value    <- writes.get.commit
+        } yield (callbacks.size, value)
+
       for {
-        ref   <- Ref.make(1)
-        _     <- transaction(ref).commit
-        value <- ref.get
-      } yield assertTrue(value == 9)
-    } @@ exceptJS(nonFlaky(10000)),
+        afterSuccess <- runAfterEnd(STM.unit)
+        afterFailure <- runAfterEnd(STM.fail("boom"))
+      } yield assertTrue(afterSuccess == ((1, 0)), afterFailure == ((1, 0)))
+    },
     suite("STM issue 9264")(
       test("transactions containing both reads and writes are consistent") {
         for {
@@ -1328,6 +1493,23 @@ object ZSTMSpec extends ZIOBaseSpec {
           }
         }
   }
+
+  /** The names logged by workflows, in the order in which they ran. */
+  final class Log(ref: Ref[List[String]]) {
+    def add(name: String): UIO[Unit]       = ref.update(name :: _)
+    def get: UIO[List[String]]             = ref.get.map(_.reverse)
+    def onCommit(name: String): USTM[Unit] = STM.onCommit(add(name))
+  }
+  object Log {
+    def make: UIO[Log] = Ref.make(List.empty[String]).map(new Log(_))
+  }
+
+  def waitFor(ready: TRef[Boolean]): USTM[Unit] =
+    ready.get.flatMap(STM.check(_))
+
+  /** Waits until a transaction waits for `ref` to change. */
+  def awaitWaiting(ref: TRef[_]): UIO[Unit] =
+    ZIO.succeed(ref.todo.nonEmpty).repeatUntil(identity).unit
 
   def unpureSuspend(ms: Long): USTM[Unit] = STM.succeed {
     val t0 = java.lang.System.currentTimeMillis()

@@ -18,6 +18,7 @@ package zio.stm
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio._
+import zio.internal.FiberRuntime
 
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import scala.collection.{SortedSet, immutable}
@@ -848,12 +849,11 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
     type Erased = ZSTM[Any, Any, Any]
     type Cont   = Any => Erased
 
-    var contStack     = List.empty[Cont]
-    var onCommitStack = List.empty[ZIO[Any, Nothing, Any]]
-    var env           = r0.asInstanceOf[ZEnvironment[Any]]
-    var exit          = null.asInstanceOf[TExit[Any, Any]]
-    var curr          = self.asInstanceOf[Erased]
-    var opCount       = 0
+    var contStack = List.empty[Cont]
+    var env       = r0.asInstanceOf[ZEnvironment[Any]]
+    var exit      = null.asInstanceOf[TExit[Any, Any]]
+    var curr      = self.asInstanceOf[Erased]
+    var opCount   = 0
 
     def unwindStack(stack: List[Cont], error: Any, isRetry: Boolean): (List[Cont], Erased) = {
       var result = null.asInstanceOf[Erased]
@@ -880,7 +880,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
           curr match {
             case effect: Effect[Any, Any, Any] =>
               val a = effect.f(journal, fiberId, env)
-              if (contStack eq Nil) exit = TExit.Succeed(a, onCommitStack)
+              if (contStack eq Nil) exit = TExit.Succeed(a)
               else {
                 curr = contStack.head(a)
                 contStack = contStack.tail
@@ -909,7 +909,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
             case succeedNow0: SucceedNow[Any] =>
               val a = succeedNow0.a
 
-              if (contStack eq Nil) exit = TExit.Succeed(a, onCommitStack)
+              if (contStack eq Nil) exit = TExit.Succeed(a)
               else {
                 curr = contStack.head(a)
                 contStack = contStack.tail
@@ -918,15 +918,17 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
             case succeed0: Succeed[Any] =>
               val a = succeed0.a()
 
-              if (contStack eq Nil) exit = TExit.Succeed(a, onCommitStack)
+              if (contStack eq Nil) exit = TExit.Succeed(a)
               else {
                 curr = contStack.head(a)
                 contStack = contStack.tail
               }
 
             case onCommit: OnCommit[Any] =>
-              onCommitStack ::= onCommit.zio.provideEnvironment(env)(onCommit.trace)
-              if (contStack eq Nil) exit = TExit.Succeed((), onCommitStack)
+              // `provideEnvironment` takes its argument by name, and `env` can change before the workflow runs
+              val currentEnv = env
+              journal.onCommit ::= onCommit.zio.provideEnvironment(currentEnv)(onCommit.trace)
+              if (contStack eq Nil) exit = TExit.unit
               else {
                 curr = contStack.head(())
                 contStack = contStack.tail
@@ -942,13 +944,13 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
             val (newStack, newCurr) = unwindStack(contStack, e, false)
             curr = newCurr
             contStack = newStack
-            if (curr eq null) exit = TExit.Fail(e, onCommitStack)
+            if (curr eq null) exit = TExit.Fail(e)
           case ZSTM.DieException(t) =>
-            exit = TExit.Die(t, onCommitStack)
+            exit = TExit.Die(t)
           case ZSTM.InterruptException(fiberId) =>
-            exit = TExit.Interrupt(fiberId, onCommitStack)
+            exit = TExit.Interrupt(fiberId)
           case t: Throwable =>
-            exit = TExit.Die(t, onCommitStack)
+            exit = TExit.Die(t)
         }
 
         opCount += 1
@@ -1027,14 +1029,41 @@ object ZSTM {
   def atomically[R, E, A](stm: ZSTM[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
     unsafeAtomically(stm)(_ => (), () => ())
 
-  private def commitEffects(onCommit: List[UIO[Any]])(implicit trace: Trace): UIO[Any] =
+  /**
+   * Returns an effect that runs the workflows registered with a transaction
+   * that has committed, then ends with `exit`.
+   */
+  private def commitEffects[E, A](onCommit: List[UIO[Any]], exit: Exit[E, A])(implicit trace: Trace): IO[E, A] =
     onCommit match {
-      case Nil        => Exit.unit
-      case one :: Nil => one
+      case Nil        => exit
+      case one :: Nil => one *> exit
       case many =>
         val it = many.reverseIterator
-        ZIO.whileLoop(it.hasNext)(it.next())(_ => ())
+        ZIO.whileLoop(it.hasNext)(it.next())(_ => ()) *> exit
     }
+
+  /**
+   * Same as `commitEffects`, for a transaction that `fiber` committed in its
+   * current step.
+   *
+   * Interruption is already disabled when this method returns: `fiber` looks
+   * for an interruption before it runs the returned effect, and would run none
+   * of the workflows if it was still interruptible.
+   *
+   * '''NOTE''': This method must be invoked by the fiber itself.
+   */
+  private def commitEffectsNow[E, A](
+    fiber: FiberRuntime[E, A],
+    onCommit: List[UIO[Any]],
+    exit: Exit[E, A]
+  )(implicit trace: Trace): IO[E, A] =
+    if (fiber.isInterruptible()) {
+      def enableInterruption(cause: Cause[E]): Exit[E, A] =
+        fiber.patchRuntimeFlags(RuntimeFlags.enableInterruption, cause, exit)
+
+      fiber.patchRuntimeFlags(RuntimeFlags.disableInterruption, null, exit)
+      commitEffects(onCommit, Exit.unit).foldCauseZIO(enableInterruption(_), _ => enableInterruption(null))
+    } else commitEffects(onCommit, exit)
 
   private def unsafeAtomically[R, E, A](
     stm: ZSTM[R, E, A]
@@ -1049,31 +1078,27 @@ object ZSTM {
       tryCommitSync(fiberId, stm, null, r, executor) match {
         case TryCommit.Done(exit, onCommit) =>
           onDone(exit)
-          commitEffects(onCommit) *> exit
+          if (onCommit eq Nil) exit
+          else commitEffectsNow(fiberState.asInstanceOf[FiberRuntime[E, A]], onCommit, exit)
         case TryCommit.Suspend(journal) =>
           val txId  = TxnId.make()
           val state = new AtomicReference[State[E, A]](State.Running)
           val async = ZIO.async(tryCommitAsync(journal, executor, fiberId, stm, txId, state, r))
 
-          ZIO.uninterruptibleMask { restore =>
-            restore(async).foldCauseZIO(
-              cause => {
-                state.compareAndSet(State.Running, State.Interrupted)
-                state.get match {
-                  case State.Done(exit, onCommit) =>
-                    onDone(exit)
-                    commitEffects(onCommit) *> exit
-                  case _ =>
-                    onInterrupt()
-                    Exit.failCause(cause)
-                }
-              },
-              s => {
-                val exit = Exit.succeed(s)
+          def end(result: Exit[E, A]): ZIO[R, E, A] = {
+            state.compareAndSet(State.Running, State.Interrupted)
+            state.get match {
+              case State.Done(exit, onCommit) =>
                 onDone(exit)
-                exit
-              }
-            )
+                commitEffects(onCommit, exit)
+              case _ =>
+                onInterrupt()
+                result
+            }
+          }
+
+          ZIO.uninterruptibleMask { restore =>
+            restore(async).foldCauseZIO(cause => end(Exit.failCause(cause)), a => end(Exit.succeed(a)))
           }
       }
     }
@@ -1531,8 +1556,22 @@ object ZSTM {
   val none: USTM[Option[Nothing]] = succeedNow(None)
 
   /**
-   * Registers the workflow `zio` with the transaction. Workflows registered in
-   * one transaction run in the order they were registered.
+   * Registers the workflow `zio` with the transaction: it runs once, after the
+   * transaction has committed, and `commit` returns when it is done. It does
+   * not run when the transaction fails, dies or is interrupted.
+   *
+   * A registration is kept or discarded with the writes the transaction makes
+   * at the same place. When the transaction runs again, after a `retry` or a
+   * conflict with another transaction, only the workflows registered by the
+   * last run are kept. `orElse` and `orTry` discard the workflows of the side
+   * they abandon. `catchAll`, `either` and the other operators that recover
+   * from a failure without undoing the writes keep the workflows too.
+   *
+   * The workflows run one after the other in the order they were registered,
+   * with the environment they were registered in. They cannot be interrupted:
+   * an interruption of the fiber waits for them. When one of them dies, the
+   * next ones do not run and `commit` dies with the same defect, but the writes
+   * of the transaction stay committed.
    */
   def onCommit[R](zio: ZIO[R, Nothing, Any])(implicit trace: Trace): ZSTM[R, Nothing, Unit] =
     ZSTM.OnCommit(zio, trace)
@@ -2052,8 +2091,17 @@ object ZSTM {
       private val map: TreeMap[TRef[?], Entry] = new TreeMap
     ) {
 
+      /**
+       * The workflows registered with `ZSTM.onCommit`, the last one first. They
+       * are in the journal so that they are discarded with the writes.
+       */
+      private[ZSTM] var onCommit: List[UIO[Any]] = Nil
+
       // -- Map API --
-      def clear(): Unit = if (map.nonEmpty) map.clear()
+      def clear(): Unit = {
+        onCommit = Nil
+        if (map.nonEmpty) map.clear()
+      }
 
       def contains(key: TRef[?]): Boolean = map.contains(key)
 
@@ -2155,6 +2203,7 @@ object ZSTM {
        * Creates a function that can reset the journal.
        */
       private[ZSTM] def resetFn(): () => Unit = {
+        val currentOnCommit  = onCommit
         val currentNewValues = ZSTMUtils.newMutableMap[TRef[_], Any](map.size)
         val itCapture        = map.iterator
         while (itCapture.hasNext) {
@@ -2175,7 +2224,7 @@ object ZSTM {
           }
           map.clear()
           map ++= saved
-          ()
+          onCommit = currentOnCommit
         }
       }
 
@@ -2245,9 +2294,11 @@ object ZSTM {
 
       /**
        * Checks that the value is a success, and commits the changes if the
-       * journal is valid and values have changed. When the journal is valid and
-       * the value is not a retry, also submits the todos of the journal's
-       * `TRef`s to the executor. Returns whether the journal is valid.
+       * journal is valid and values have changed. A transaction that suspended
+       * commits at most once, even without a change, and not after its fiber
+       * was interrupted. When the journal is valid and the value is not a
+       * retry, also submits the todos of the journal's `TRef`s to the executor.
+       * Returns whether the journal is valid.
        *
        * '''NOTE''': This method MUST be invoked while we hold the lock on the
        * journal
@@ -2257,11 +2308,9 @@ object ZSTM {
         val analysis       = journal.analyze(attemptCommit = isSuccess && stateIsNull)
         val isJournalValid = analysis != JournalAnalysis.Invalid
         if (isJournalValid) {
-          if (
-            analysis == JournalAnalysis.ReadWrite &&
-            isSuccess &&
-            (stateIsNull || state.compareAndSet(State.Running, State.done(value)))
-          ) journal.commit()
+          val isCommitted =
+            isSuccess && (stateIsNull || state.compareAndSet(State.Running, State.done(value, journal.onCommit)))
+          if (isCommitted && analysis == JournalAnalysis.ReadWrite) journal.commit()
           if (value ne TExit.Retry) journal.completeTodos(executor)
         }
         isJournalValid
@@ -2310,11 +2359,11 @@ object ZSTM {
       }
 
       value match {
-        case TExit.Succeed(a, onCommit)         => TryCommit.Done(Exit.succeed(a), onCommit)
-        case TExit.Fail(e, onCommit)            => TryCommit.Done(Exit.fail(e), onCommit)
-        case TExit.Die(t, onCommit)             => TryCommit.Done(Exit.die(t), onCommit)
-        case TExit.Interrupt(fiberId, onCommit) => TryCommit.Done(Exit.interrupt(fiberId), onCommit)
-        case TExit.Retry                        => TryCommit.Suspend(journal)
+        case TExit.Succeed(a)         => TryCommit.Done(Exit.succeed(a), journal.onCommit)
+        case TExit.Fail(e)            => TryCommit.Done(Exit.fail(e), Nil)
+        case TExit.Die(t)             => TryCommit.Done(Exit.die(t), Nil)
+        case TExit.Interrupt(fiberId) => TryCommit.Done(Exit.interrupt(fiberId), Nil)
+        case TExit.Retry              => TryCommit.Suspend(journal)
       }
     }
 
@@ -2353,14 +2402,13 @@ object ZSTM {
 
     sealed abstract class TExit[+A, +B] extends Serializable with Product
     object TExit {
-      val unit: TExit[Nothing, Unit] = Succeed((), List.empty)
+      val unit: TExit[Nothing, Unit] = Succeed(())
 
-      final case class Fail[+A](value: A, onCommit: List[ZIO[Any, Nothing, Any]])    extends TExit[A, Nothing]
-      final case class Die(error: Throwable, onCommit: List[ZIO[Any, Nothing, Any]]) extends TExit[Nothing, Nothing]
-      final case class Interrupt(fiberId: FiberId, onCommit: List[ZIO[Any, Nothing, Any]])
-          extends TExit[Nothing, Nothing]
-      final case class Succeed[+B](value: B, onCommit: List[ZIO[Any, Nothing, Any]]) extends TExit[Nothing, B]
-      case object Retry                                                              extends TExit[Nothing, Nothing]
+      final case class Fail[+A](value: A)          extends TExit[A, Nothing]
+      final case class Die(error: Throwable)       extends TExit[Nothing, Nothing]
+      final case class Interrupt(fiberId: FiberId) extends TExit[Nothing, Nothing]
+      final case class Succeed[+B](value: B)       extends TExit[Nothing, B]
+      case object Retry                            extends TExit[Nothing, Nothing]
     }
 
     abstract class Entry { self =>
@@ -2475,13 +2523,17 @@ object ZSTM {
       case object Interrupted                                                                 extends State[Nothing, Nothing]
       case object Running                                                                     extends State[Nothing, Nothing]
 
-      def done[E, A](exit: TExit[E, A]): State[E, A] =
+      /**
+       * The final state of a transaction that ended with `exit`. The workflows
+       * in `onCommit` are kept only when the transaction succeeded.
+       */
+      def done[E, A](exit: TExit[E, A], onCommit: List[UIO[Any]]): State[E, A] =
         exit match {
-          case TExit.Succeed(a, onCommit)         => State.Done(Exit.succeed(a), onCommit)
-          case TExit.Die(t, onCommit)             => State.Done(Exit.die(t), onCommit)
-          case TExit.Fail(e, onCommit)            => State.Done(Exit.fail(e), onCommit)
-          case TExit.Interrupt(fiberId, onCommit) => State.Done(Exit.interrupt(fiberId), onCommit)
-          case TExit.Retry                        => throw new Error("Defect: done being called on TExit.Retry")
+          case TExit.Succeed(a)         => State.Done(Exit.succeed(a), onCommit)
+          case TExit.Die(t)             => State.Done(Exit.die(t), Nil)
+          case TExit.Fail(e)            => State.Done(Exit.fail(e), Nil)
+          case TExit.Interrupt(fiberId) => State.Done(Exit.interrupt(fiberId), Nil)
+          case TExit.Retry              => throw new Error("Defect: done being called on TExit.Retry")
         }
     }
   }
