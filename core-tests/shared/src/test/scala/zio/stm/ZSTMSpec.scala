@@ -918,6 +918,25 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- txn2.commit
           result <- fib.join
         } yield assert(result)(equalTo(1))
+      },
+      test("keeps the writes made before a left side that fails or retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.get *> (STM.fail("left") orElse STM.unit)).commit
+          failed <- ref1.get.commit
+          _      <- (ref1.set(2) *> ref2.set(2) *> (STM.retry orElse STM.unit)).commit
+          both   <- (ref1.get zip ref2.get).commit
+        } yield assertTrue(failed == 1, both == ((2, 2)))
+      },
+      test("keeps the writes made before a left side whose own writes are discarded") {
+        for {
+          ref1 <- TRef.makeCommit(0)
+          ref2 <- TRef.makeCommit(0)
+          left  = ref1.set(3) *> ref2.set(3) *> STM.retry
+          _    <- (ref1.set(1) *> (left orElse STM.unit)).commit
+          both <- (ref1.get zip ref2.get).commit
+        } yield assertTrue(both == ((1, 0)))
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
