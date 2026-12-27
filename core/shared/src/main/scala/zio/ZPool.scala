@@ -213,6 +213,25 @@ object ZPool {
       } yield attempted
 
     /**
+     * Finalizes an item that was taken out of the pool, then replaces it if the
+     * pool is at its minimum size or a `get` is waiting for an item. The state
+     * is updated even if the finalizer dies, as the item is gone either way.
+     */
+    private def finalizeRemoved(
+      attempted: Attempted[E, A]
+    )(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
+      attempted.finalizer.ensuring {
+        state.modify { case State(size, free) =>
+          if (size <= range.start || free < 0)
+            allocate -> State(size, free + 1)
+          else
+            // Must run after the size update: `shutdown` sets the flag before it
+            // reads the state, so one of the two always sees the other.
+            getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
+        }.flatten
+      }
+
+    /**
      * Returns the number of free items in excess of the minimum size, capped at
      * the number of items in the pool: `(free - range.start) min size`. It is
      * zero or negative while the pool holds no more than `range.start` free
@@ -235,7 +254,7 @@ object ZPool {
                         case Exit.Success(item) =>
                           allocated.get.flatMap { set =>
                             if (set.contains(item)) Exit.succeed(attempted)
-                            else finalizeInvalid(attempted) *> acquire
+                            else finalizeRemoved(attempted) *> acquire
                           }
                         case _ =>
                           state.modify { case State(size, free) =>
@@ -264,22 +283,11 @@ object ZPool {
                     items.offer(attempted) *>
                     track(attempted.result) *>
                     getAndShutdown.whenZIO(isShuttingDown.get)
-                else finalizeInvalid(attempted)
+                else finalizeRemoved(attempted)
               }
             case _ =>
               Exit.unit // Handled during acquire
           }
-
-        def finalizeInvalid(attempted: Attempted[E, A]): UIO[Any] =
-          attempted.finalizer *>
-            state.modify { case State(size, free) =>
-              if (size <= range.start || free < 0)
-                allocate -> State(size, free + 1)
-              else
-                // Must run after the size update: `shutdown` sets the flag before it
-                // reads the state, so one of the two always sees the other.
-                getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
-            }.flatten
 
         // `acquire` is uninterruptible, so it runs in its own fiber and an interrupted
         // caller returns at once. An item that fiber still gets goes straight back, as
@@ -316,16 +324,12 @@ object ZPool {
      * Shrinks the pool down, but never to less than the minimum size.
      */
     def shrink(implicit trace: Trace): UIO[Any] =
-      ZIO.uninterruptible {
+      ZIO.uninterruptibleMask { implicit restore =>
         state.modify { case State(size, free) =>
           if (size > range.start && free > 0)
             (
               items.take.flatMap { attempted =>
-                attempted.forEach(a => allocated.update(_ - a)) *>
-                  attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1)) *>
-                  // Must run after the size update, as in `finalizeInvalid`.
-                  getAndShutdown.whenZIO(isShuttingDown.get)
+                attempted.forEach(a => allocated.update(_ - a)) *> finalizeRemoved(attempted)
               },
               State(size, free - 1)
             )

@@ -20,6 +20,18 @@ object ZPoolSpec extends ZIOBaseSpec {
       result <- Live.live(closing.await.timeout(5.seconds))
     } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
 
+  private def checkShutdownAfterDefect(removeItem: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
+    for {
+      finalized <- Promise.make[Nothing, Unit]
+      scope     <- Scope.make
+      item       = ZIO.acquireRelease(ZIO.unit)(_ => finalized.succeed(()) *> ZIO.dieMessage("finalizer defect"))
+      pool      <- scope.extend(ZPool.make(item, 0 to 1, 1.hour))
+      _         <- removeItem(pool)
+      _         <- finalized.await
+      closing   <- scope.close(Exit.unit).forkDaemon
+      result    <- Live.live(closing.await.timeout(5.seconds))
+    } yield assertTrue(result.contains(Exit.unit))
+
   def spec =
     suite("ZPoolSpec") {
       test("preallocates pool items") {
@@ -159,6 +171,32 @@ object ZPoolSpec extends ZIOBaseSpec {
             ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
           }
         } +
+        test("shutdown completes when the finalizer of an invalidated item dies") {
+          checkShutdownAfterDefect { pool =>
+            ZIO.scoped(pool.get.flatMap(pool.invalidate)).exit
+          }
+        } +
+        test("shutdown completes when the finalizer of an expired item dies") {
+          checkShutdownAfterDefect { pool =>
+            ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
+          }
+        } +
+        test("get completes when it starts while an expired item is being finalized") {
+          for {
+            entered <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            count   <- Ref.make(0)
+            item     = ZIO.acquireRelease(count.updateAndGet(_ + 1))(_ => entered.succeed(()) *> resume.await)
+            pool    <- ZPool.make(item, 0 to 1, 1.hour)
+            _       <- ZIO.scoped(pool.get)
+            _       <- TestClock.adjust(1.hour)
+            _       <- entered.await
+            waiting <- ZIO.scoped(pool.get).forkDaemon
+            _       <- waiting.status.repeatUntil(_.isSuspended)
+            _       <- resume.succeed(())
+            result  <- Live.live(waiting.join.timeout(5.seconds))
+          } yield assertTrue(result.isDefined)
+        } @@ exceptJS(nonFlaky) +
         test("shutdown robustness") {
           for {
             count <- Ref.make(0)
