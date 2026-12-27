@@ -421,6 +421,9 @@ object Hub {
           subscription.poll(empty) match {
             case null =>
               unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
+              // While `poller` was out of `pollers`, another publisher can have seen no poller and removed the
+              // subscription. Without this, no publisher would look at `poller` again.
+              subscribers.add(subscription -> pollers)
             case a =>
               unsafeCompletePromise(poller, a)
               unsafeOnHubEmptySpace(hub, subscribers)

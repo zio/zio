@@ -2,6 +2,7 @@ package zio
 
 import zio.test._
 import zio.test.Assertion._
+import zio.test.TestAspect._
 
 object HubSpec extends ZIOBaseSpec {
 
@@ -440,6 +441,24 @@ object HubSpec extends ZIOBaseSpec {
             assert(values2.filter(_ < 0))(equalTo(as.map(-_)))
         }
       }
+    ),
+    suite("sliding")(
+      test("a subscriber that waits is woken when several publishers slide the hub") {
+        val last = -1
+        val round =
+          ZIO.scoped {
+            for {
+              hub        <- Hub.sliding[Int](1)
+              _          <- hub.subscribe // never takes, so that the publishers have to slide
+              subscriber <- hub.subscribe
+              fiber      <- subscriber.take.repeatUntil(_ == last).fork
+              _          <- ZIO.foreachParDiscard(1 to 4)(_ => ZIO.foreachDiscard(1 to 100)(hub.publish(_)))
+              _          <- hub.publish(last)
+              _          <- fiber.join
+            } yield ()
+          }
+        round.repeatN(499).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
     )
   )
 }
