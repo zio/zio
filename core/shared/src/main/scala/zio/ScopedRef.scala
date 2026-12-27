@@ -55,11 +55,11 @@ sealed trait ScopedRef[A] {
    *
    * The old resources are released before the acquisition of the new value
    * starts. When the acquisition fails, `set` fails with the error and the
-   * reference keeps the old value, whose resources have already been released.
-   * Concurrent calls run one after another. The acquisition runs
-   * uninterruptibly, so interrupting `set` takes effect after it finishes; the
-   * reference then keeps the old value, and the resources of the new value are
-   * not released by the reference.
+   * reference holds no value: the old value's resources are already released,
+   * so [[ScopedRef#get]] dies until a later `set` succeeds. Concurrent calls
+   * run one after another. The acquisition runs uninterruptibly, so
+   * interrupting `set` takes effect after it finishes; the reference then holds
+   * the new value.
    */
   def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit]
 
@@ -74,6 +74,10 @@ sealed trait ScopedRef[A] {
   /**
    * Retrieves the current value of the reference. It does not wait for a `set`
    * that is in progress: it returns the value from before that `set`.
+   *
+   * After a `set` whose acquisition failed, the reference holds no value, and
+   * `get` dies with an `IllegalStateException`, whose cause is the failure of
+   * that `set`, until a later `set` succeeds.
    */
   def get(implicit trace: Trace): UIO[A]
 }
@@ -101,33 +105,53 @@ object ScopedRef {
         newScope <- Scope.make
         a <-
           acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => newScope.close(Exit.fail(cause)))
-        ref      <- Ref.Synchronized.make((newScope, a))
-        scopedRef = Synch(ref)
+        ref      <- Ref.make[(Scope.Closeable, Either[Cause[Any], A])]((newScope, Right(a)))
+        lock     <- Semaphore.make(1)
+        scopedRef = Synch(ref, lock)
         _        <- ZIO.addFinalizer(scopedRef.close)
       } yield scopedRef
     }
 
-  private case class Synch[A](ref: Ref.Synchronized[(Scope.Closeable, A)]) extends ScopedRef[A] {
+  /**
+   * The state is the scope of the current value, and either the value itself or
+   * the cause of the failed `set` that released it. The lock makes calls to
+   * `set` run one after another.
+   */
+  private case class Synch[A](ref: Ref[(Scope.Closeable, Either[Cause[Any], A])], lock: Semaphore)
+      extends ScopedRef[A] {
     final def close(implicit trace: Trace): UIO[Any] =
       ref.get.flatMap { case (scope, _) =>
         scope.close(Exit.unit)
       }
 
-    final def get(implicit trace: Trace): UIO[A] = ref.get.map(_._2)
+    final def get(implicit trace: Trace): UIO[A] =
+      ref.get.flatMap {
+        case (_, Right(a)) => ZIO.succeed(a)
+        case (_, Left(cause)) =>
+          ZIO.die(
+            new IllegalStateException(
+              "ScopedRef has no value: the last set failed after the previous value was released",
+              FiberFailure(cause)
+            )
+          )
+      }
 
     final def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit] =
-      ref.modifyZIO { case (oldScope, a) =>
+      lock.withPermit {
+        // The new state is stored before interruption can take effect, so that
+        // the reference never keeps a value that was already released
         ZIO.uninterruptible {
           for {
-            _        <- oldScope.close(Exit.unit)
+            state    <- ref.get
+            oldScope  = state._1
             newScope <- Scope.make
-            exit     <- newScope.extend[R](acquire).exit
-            result <- exit match {
-                        case Exit.Failure(cause) =>
-                          newScope.close(Exit.unit).as(Exit.failCause(cause) -> (oldScope -> a))
-                        case Exit.Success(a) => ZIO.succeed(ZIO.unit -> (newScope -> a))
-                      }
-          } yield result
+            exit     <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).exit
+            _ <- exit match {
+                   case Exit.Failure(cause) =>
+                     newScope.close(Exit.unit) *> ref.set(oldScope -> Left(cause))
+                   case Exit.Success(a) => ref.set(newScope -> Right(a))
+                 }
+          } yield exit.unit
         }
       }.flatten
   }

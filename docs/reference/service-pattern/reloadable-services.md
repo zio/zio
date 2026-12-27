@@ -290,7 +290,7 @@ A reload replaces the service in two steps. First, it closes the scope of the cu
 
 `Reloadable#get` returns the service that is current when `get` runs. A service value that we obtained before a reload still points to the old instance after the reload, and the resources of that instance are already released. That is why the examples above call `reloadable.get` again after each reload instead of reusing the earlier `counter` value.
 
-If building the new service fails, `reload` fails with the error of the layer, and the `Reloadable` keeps the old service, whose resources are already released. `Reloadable#get` returns that released service until a later reload succeeds.
+If building the new service fails, `reload` fails with the error of the layer, and the `Reloadable` holds no service, because the old one is already released. `Reloadable#get` dies with an `IllegalStateException`, whose cause is that error, until a later reload succeeds.
 
 ## 2. The `ServiceReloader` Service
 
