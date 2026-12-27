@@ -2243,9 +2243,11 @@ object ZSTM {
 
       /**
        * Checks that the value is a success, and commits the changes if the
-       * journal is valid and values have changed. When the journal is valid and
-       * the value is not a retry, also submits the todos of the journal's
-       * `TRef`s to the executor. Returns whether the journal is valid.
+       * journal is valid and values have changed. A transaction that suspended
+       * commits at most once, even without a change, and not after its fiber
+       * was interrupted. When the journal is valid and the value is not a
+       * retry, also submits the todos of the journal's `TRef`s to the executor.
+       * Returns whether the journal is valid.
        *
        * '''NOTE''': This method MUST be invoked while we hold the lock on the
        * journal
@@ -2255,11 +2257,9 @@ object ZSTM {
         val analysis       = journal.analyze(attemptCommit = isSuccess && stateIsNull)
         val isJournalValid = analysis != JournalAnalysis.Invalid
         if (isJournalValid) {
-          if (
-            analysis == JournalAnalysis.ReadWrite &&
-            isSuccess &&
-            (stateIsNull || state.compareAndSet(State.Running, State.done(value)))
-          ) journal.commit()
+          val isCommitted =
+            isSuccess && (stateIsNull || state.compareAndSet(State.Running, State.done(value)))
+          if (isCommitted && analysis == JournalAnalysis.ReadWrite) journal.commit()
           if (value ne TExit.Retry) journal.completeTodos(executor)
         }
         isJournalValid

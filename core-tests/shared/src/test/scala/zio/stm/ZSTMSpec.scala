@@ -1260,6 +1260,28 @@ object ZSTMSpec extends ZIOBaseSpec {
         value <- ref.get
       } yield assertTrue(value == 9)
     } @@ exceptJS(nonFlaky(10000)),
+    test("a transaction that waited, then succeeded without a write, does not commit again") {
+      // The transaction waits for `ref1` and `ref2`, then succeeds when `ref1` changes. The callback left in `ref2` is
+      // run after that, when another run would write.
+      for {
+        ref1   <- TRef.makeCommit(0)
+        ref2   <- TRef.makeCommit(0)
+        writes <- TRef.makeCommit(0)
+        tx = ref1.get.flatMap {
+               case 0 => ref2.get *> STM.retry
+               case 1 => STM.unit
+               case _ => writes.update(_ + 1)
+             }
+        fiber    <- tx.commit.fork
+        _        <- ZIO.yieldNow.repeatUntil(_ => ref2.todo.nonEmpty)
+        _        <- ref1.set(1).commit
+        _        <- fiber.join
+        _        <- ref1.set(2).commit
+        callbacks = ref2.todo.values.toList
+        _        <- ZIO.succeed(callbacks.foreach(_.apply()))
+        value    <- writes.get.commit
+      } yield assertTrue(callbacks.size == 1, value == 0)
+    },
     suite("STM issue 9264")(
       test("transactions containing both reads and writes are consistent") {
         for {
