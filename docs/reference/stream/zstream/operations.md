@@ -1142,7 +1142,7 @@ show(ZStream(1, 4, 7).mergeSorted(ZStream(2, 3, 8)))
 
 ### More Zipping
 
-`ZStream#zipWithLatest` emits a value whenever either stream emits, combined with the latest value of the other stream. It suits two streams of updates, such as prices and exchange rates, where each update should be combined with the current value of the other side. `ZStream#zipAllLeft` and `ZStream#zipAllRight` zip with a default for the shorter stream and keep only one side, and `ZStream#zipWithChunks` zips chunk by chunk with a function that also returns the leftover of the longer chunk.
+`ZStream#zipLatestWith` emits a value whenever either stream emits, combined with the latest value of the other stream. It suits two streams of updates, such as prices and exchange rates, where each update should be combined with the current value of the other side. `ZStream#zipAllLeft` and `ZStream#zipAllRight` zip with a default for the shorter stream and keep only one side, and `ZStream#zipWithChunks` zips chunk by chunk with a function that also returns the leftover of the longer chunk.
 
 ### Repeating Elements
 

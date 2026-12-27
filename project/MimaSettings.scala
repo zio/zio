@@ -46,7 +46,17 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // https://github.com/zio/zio/issues/11886: zio-streams
+        exclude[DirectMissingMethodProblem]("zio.stream.Take.done$extension(zio.Exit,java.lang.Object)zio.ZIO"),
+        exclude[IncompatibleMethTypeProblem]("zio.stream.Take.done(java.lang.Object)zio.ZIO"),
+        exclude[DirectMissingMethodProblem](
+          "zio.stream.ZChannel.mergeAllWith(zio.stream.ZChannel,scala.Function0,scala.Function0,zio.stream.ZChannel#MergeStrategy#BackPressure#,scala.Function2,java.lang.Object)zio.stream.ZChannel"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.stream.ZChannel.never"),
+        exclude[VirtualStaticMemberProblem]("zio.stream.ZChannel#Fold.never"),
+        exclude[DirectMissingMethodProblem]("zio.stream.ZStream.done"),
+        exclude[DirectMissingMethodProblem]("zio.stream.ZStream.zipWithLatest")
       ),
       mimaFailOnProblem := failOnProblem
     )
