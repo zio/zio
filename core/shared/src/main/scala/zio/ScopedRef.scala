@@ -126,7 +126,7 @@ object ScopedRef {
 
     final def get(implicit trace: Trace): UIO[A] =
       ref.get.flatMap {
-        case (_, Right(a)) => ZIO.succeed(a)
+        case (_, Right(a)) => Exit.succeed(a)
         case (_, Left(cause)) =>
           ZIO.die(
             new IllegalStateException(
@@ -148,7 +148,8 @@ object ScopedRef {
             exit     <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).exit
             _ <- exit match {
                    case Exit.Failure(cause) =>
-                     newScope.close(Exit.unit) *> ref.set(oldScope -> Left(cause))
+                     // Stored first: closing dies if a finalizer of the failed acquisition dies
+                     ref.set(oldScope -> Left(cause)) *> newScope.close(Exit.unit)
                    case Exit.Success(a) => ref.set(newScope -> Right(a))
                  }
           } yield exit.unit

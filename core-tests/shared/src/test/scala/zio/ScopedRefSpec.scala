@@ -109,11 +109,18 @@ object ScopedRefSpec extends ZIOBaseSpec {
           for {
             counter <- Counter.make
             _ <- ZIO.scoped {
-                   ScopedRef.fromAcquire(counter.acquire).flatMap(_.set(ZIO.fail("boom")).ignore)
+                   ScopedRef.fromAcquire(counter.acquire).flatMap(_.set(counter.acquire *> ZIO.fail("boom")).ignore)
                  }
             acquire <- counter.acquired
             release <- counter.released
-          } yield assertTrue(acquire == 1 && release == 1)
+          } yield assertTrue(acquire == 2 && release == 2)
+        },
+        test("a failed set whose finalizer dies does not leave the released old value") {
+          for {
+            ref  <- ScopedRef.make(1)
+            _    <- ref.set(ZIO.addFinalizer(ZIO.dieMessage("finalizer")) *> ZIO.fail("boom")).exit
+            exit <- ref.get.exit
+          } yield assertTrue(exit.isFailure)
         },
         test("a set interrupted during its acquisition does not leave the released old value") {
           for {
@@ -130,6 +137,15 @@ object ScopedRefSpec extends ZIOBaseSpec {
             value   <- ref.get
             release <- counter.released
           } yield assertTrue(value == 2, release == 1)
+        },
+        test("concurrent sets run one after another") {
+          for {
+            counter <- Counter.make
+            ref     <- ScopedRef.fromAcquire(counter.acquire)
+            _       <- ZIO.foreachParDiscard(1 to 20)(_ => ref.set(counter.acquire <* ZIO.yieldNow))
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 21 && release == 20)
         }
       )
   )
