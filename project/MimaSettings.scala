@@ -46,7 +46,11 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: `ZIO#validatePar` takes an implicit `Zippable`
+        exclude[DirectMissingMethodProblem]("zio.Exit#Failure.validatePar(scala.Function0,java.lang.Object)zio.ZIO"),
+        exclude[DirectMissingMethodProblem]("zio.Exit#Success.validatePar(scala.Function0,java.lang.Object)zio.ZIO"),
+        exclude[DirectMissingMethodProblem]("zio.ZIO.validatePar(scala.Function0,java.lang.Object)zio.ZIO")
       ),
       mimaFailOnProblem := failOnProblem
     )

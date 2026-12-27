@@ -2682,10 +2682,10 @@ sealed trait ZIO[-R, +E, +A]
    * Returns an effect that executes both this effect and the specified effect,
    * in parallel. Combines both `Cause[E1]` when both effects fail.
    */
-  final def validatePar[R1 <: R, E1 >: E, B](that: => ZIO[R1, E1, B])(implicit
-    trace: Trace
-  ): ZIO[R1, E1, (A, B)] =
-    validateWithPar(that)((_, _))
+  final def validatePar[R1 <: R, E1 >: E, B](
+    that: => ZIO[R1, E1, B]
+  )(implicit zippable: Zippable[A, B], trace: Trace): ZIO[R1, E1, zippable.Out] =
+    validateWithPar(that)(zippable.zip(_, _))
 
   /**
    * Sequentially zips this effect with the specified effect using the specified

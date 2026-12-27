@@ -6284,6 +6284,17 @@ object ZIOSpec extends ZIOBaseSpec {
         )
       }
     ),
+    suite("ZIO#validatePar")(
+      test("flattens the tuples of chained calls") {
+        val result: UIO[(Int, Int, Int)] = ZIO.succeed(1).validatePar(ZIO.succeed(2)).validatePar(ZIO.succeed(3))
+        assertZIO(result)(equalTo((1, 2, 3)))
+      },
+      test("combines both causes in parallel") {
+        assertZIO(ZIO.fail(1).validatePar(ZIO.fail(2)).sandbox.either)(
+          isLeft(equalTo(Cause.Both(Cause.Fail(1, StackTrace.none), Cause.Fail(2, StackTrace.none))))
+        )
+      }
+    ),
     suite("onDone and onDoneCause")(
       test("onDone - should execute success callback synchronously on success") {
         for {
