@@ -431,7 +431,7 @@ object TestAspect extends TimeoutVariants {
           case Spec.TestCase(oldTest, annotations) =>
             val newTest = makeAspect.mapError(TestFailure.fail).flatMap { aspect =>
               testConfigWith { oldConfig =>
-                val newConfig = TestConfig.TestV2(
+                val newConfig = TestConfig.Test(
                   repeats = oldConfig.repeats,
                   retries = oldConfig.retries,
                   samples = oldConfig.samples,
@@ -1034,7 +1034,7 @@ object TestAspect extends TimeoutVariants {
         test: ZIO[R, TestFailure[E], TestSuccess]
       )(implicit trace: Trace): ZIO[R, TestFailure[E], TestSuccess] =
         testConfigWith { old =>
-          val testConfig = TestConfig.TestV2(
+          val testConfig = TestConfig.Test(
             repeats = n,
             retries = old.retries,
             samples = old.samples,
@@ -1066,7 +1066,7 @@ object TestAspect extends TimeoutVariants {
         test: ZIO[R, TestFailure[E], TestSuccess]
       )(implicit trace: Trace): ZIO[R, TestFailure[E], TestSuccess] =
         testConfigWith { old =>
-          val testConfig = TestConfig.TestV2(
+          val testConfig = TestConfig.Test(
             repeats = old.repeats,
             retries = n,
             samples = old.samples,
@@ -1109,7 +1109,7 @@ object TestAspect extends TimeoutVariants {
         test: ZIO[R, TestFailure[E], TestSuccess]
       )(implicit trace: Trace): ZIO[R, TestFailure[E], TestSuccess] =
         testConfigWith { old =>
-          val testConfig = TestConfig.TestV2(
+          val testConfig = TestConfig.Test(
             repeats = old.repeats,
             retries = old.retries,
             samples = n,
@@ -1201,7 +1201,7 @@ object TestAspect extends TimeoutVariants {
         test: ZIO[R, TestFailure[E], TestSuccess]
       )(implicit trace: Trace): ZIO[R, TestFailure[E], TestSuccess] =
         testConfigWith { old =>
-          val testConfig = TestConfig.TestV2(
+          val testConfig = TestConfig.Test(
             repeats = old.repeats,
             retries = old.retries,
             samples = old.samples,

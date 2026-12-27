@@ -46,7 +46,21 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // https://github.com/zio/zio/issues/11887: one `TestConfig.live`, abstract `checkAspect`, `TestV2` is now `Test`
+        exclude[DirectMissingMethodProblem]("zio.test.TestConfig.checkAspect()zio.ZIOAspect"),
+        exclude[DirectMissingMethodProblem]("zio.test.TestConfig.$init$(zio.test.TestConfig)Unit"),
+        exclude[DirectMissingMethodProblem]("zio.test.TestConfig.live(Int,Int,Int,Int,java.lang.Object)zio.ZLayer"),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.TestConfig#Test.copy(Int,Int,Int,Int)zio.test.TestConfig#Test"
+        ),
+        exclude[DirectMissingMethodProblem]("zio.test.TestConfig#Test.this(Int,Int,Int,Int)Unit"),
+        exclude[MissingTypesProblem]("zio.test.TestConfig$Test$"),
+        exclude[DirectMissingMethodProblem](
+          "zio.test.TestConfig#Test.apply(Int,Int,Int,Int)zio.test.TestConfig#Test"
+        ),
+        exclude[MissingClassProblem]("zio.test.TestConfig$TestV2"),
+        exclude[MissingClassProblem]("zio.test.TestConfig$TestV2$")
       ),
       mimaFailOnProblem := failOnProblem
     )
