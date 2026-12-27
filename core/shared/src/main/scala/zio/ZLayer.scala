@@ -515,7 +515,7 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   final def zipWith[E1 >: E, RIn2, ROut1 >: ROut, ROut2, ROut3](
     that: => ZLayer[RIn2, E1, ROut2]
   )(f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]): ZLayer[RIn with RIn2, E1, ROut3] =
-    ZLayer.suspend(ZLayer.ZipWith(self, that, f))
+    ZLayer.ZipWith(self, () => that, f)
 
   /**
    * Combines this layer with the specified layer in parallel, producing a new
@@ -525,7 +525,7 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   final def zipWithPar[E1 >: E, RIn2, ROut1 >: ROut, ROut2, ROut3](
     that: => ZLayer[RIn2, E1, ROut2]
   )(f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]): ZLayer[RIn with RIn2, E1, ROut3] =
-    ZLayer.suspend(ZLayer.ZipWithPar(self, that, f))
+    ZLayer.ZipWithPar(self, () => that, f)
 
   /**
    * Returns whether this layer is a fresh version that will not be shared.
@@ -538,7 +538,7 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
    * to wait for or to release.
    */
   private final def isImmediate: Boolean =
-    self.isInstanceOf[ZLayer.Immediate[?, ?]]
+    self.isInstanceOf[ZLayer.Succeed[?]] || self.isInstanceOf[ZLayer.Immediate[?, ?]]
 
   private final def scope(
     scope: Scope,
@@ -551,6 +551,8 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
         self
       case ZLayer.Immediate(environment) =>
         ZIO.suspendSucceed(environment())
+      case ZLayer.Succeed(environment) =>
+        ZIO.succeed(environment())
       case ZLayer.ExtendScope(self) =>
         ZIO
           .scopeWith(memoMap.getOrElseMemoize(_)(self))
@@ -571,16 +573,20 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
           .getOrElseMemoize(scope)(self)
           .flatMap(r => memoMap.getOrElseMemoize(scope)(that).provideEnvironment(r))
       case ZLayer.ZipWith(self, that, f) =>
-        memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
-      case ZLayer.ZipWithPar(self, that, f) if self.isImmediate || that.isImmediate =>
-        memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
-      case ZLayer.ZipWithPar(self, that, f) =>
-        for {
-          parallel <- scope.forkWith(ExecutionStrategy.Parallel)
-          left     <- parallel.forkWith(scope.executionStrategy)
-          right    <- parallel.forkWith(scope.executionStrategy)
-          out      <- memoMap.getOrElseMemoize(left)(self).zipWithPar(memoMap.getOrElseMemoize(right)(that))(f)
-        } yield out
+        memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that()))(f)
+      case ZLayer.ZipWithPar(self, that0, f) =>
+        ZIO.suspendSucceed {
+          val that = that0()
+          if (self.isImmediate || that.isImmediate)
+            memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
+          else
+            for {
+              parallel <- scope.forkWith(ExecutionStrategy.Parallel)
+              left     <- parallel.forkWith(scope.executionStrategy)
+              right    <- parallel.forkWith(scope.executionStrategy)
+              out      <- memoMap.getOrElseMemoize(left)(self).zipWithPar(memoMap.getOrElseMemoize(right)(that))(f)
+            } yield out
+        }
     }
 }
 
@@ -610,6 +616,11 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
   private final case class Immediate[-RIn, +ROut](environment: () => URIO[RIn, ZEnvironment[ROut]])
       extends ZLayer[RIn, Nothing, ROut]
 
+  /**
+   * A layer that holds a value. The `MemoMap` only has to compute it once.
+   */
+  private final case class Succeed[+ROut](environment: () => ZEnvironment[ROut]) extends ZLayer[Any, Nothing, ROut]
+
   private final case class Scoped[-RIn, +E, +ROut](self: ZIO[RIn with Scope, E, ZEnvironment[ROut]])
       extends ZLayer[RIn, E, ROut]
 
@@ -622,13 +633,13 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
 
   private final case class ZipWith[-RIn, +E, ROut, ROut2, ROut3](
     self: ZLayer[RIn, E, ROut],
-    that: ZLayer[RIn, E, ROut2],
+    that: () => ZLayer[RIn, E, ROut2],
     f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]
   ) extends ZLayer[RIn, E, ROut3]
 
   private final case class ZipWithPar[-RIn, +E, ROut, ROut2, ROut3](
     self: ZLayer[RIn, E, ROut],
-    that: ZLayer[RIn, E, ROut2],
+    that: () => ZLayer[RIn, E, ROut2],
     f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]
   ) extends ZLayer[RIn, E, ROut3]
 
@@ -1200,14 +1211,14 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * `provide` calls with the same layer get two different counters.
    */
   def succeed[A: Tag](a: => A)(implicit trace: Trace): ULayer[A] =
-    Immediate(() => Exit.succeed(ZEnvironment(a)))
+    Succeed(() => ZEnvironment(a))
 
   /**
    * Constructs a layer from the specified value, which must return one or more
    * services.
    */
   def succeedEnvironment[A](a: => ZEnvironment[A])(implicit trace: Trace): ULayer[A] =
-    Immediate(() => Exit.succeed(a))
+    Succeed(() => a)
 
   /**
    * Lazily constructs a layer. This is useful to avoid infinite recursion when
@@ -2759,21 +2770,37 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
   }
 
   /**
+   * The value of a `Succeed` layer. It is computed by the first caller, outside
+   * of the lock of the map that holds it, and others wait for it.
+   */
+  private final class MemoizedValue(layer: Succeed[Any]) {
+    lazy val environment: ZEnvironment[Any] = layer.environment()
+  }
+
+  private val newValue: java.util.function.Function[ZLayer[Nothing, Any, Any], MemoizedValue] =
+    layer => new MemoizedValue(layer.asInstanceOf[Succeed[Any]])
+
+  /**
    * A `MemoMap` memoizes layers.
    */
   private final class MemoMap(implicit trace: Trace, unsafe: Unsafe) { self =>
     private[this] val map = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], (IO[Any, Any], Exit[Any, Any] => UIO[Any])]
 
+    private[this] val values = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], MemoizedValue]
+
     /**
-     * Builds `layer` once per memo map. A fresh layer is built in a new inner
-     * scope each time and is not stored. Otherwise, the first caller builds the
-     * layer and stores it in the memo map; later callers wait for that build
-     * and reuse its services and fiber ref changes. Each successful caller adds
-     * a finalizer to its `Scope`, and the resources of the layer are released
-     * when the last of those finalizers runs.
+     * Builds `layer` once per memo map. A layer that holds a value has nothing
+     * to release, so only its value is stored. A fresh layer is built in a new
+     * inner scope each time and is not stored. Otherwise, the first caller
+     * builds the layer and stores it in the memo map; later callers wait for
+     * that build and reuse its services and fiber ref changes. Each successful
+     * caller adds a finalizer to its `Scope`, and the resources of the layer
+     * are released when the last of those finalizers runs.
      */
     def getOrElseMemoize[E, A, B](scope: Scope)(layer: ZLayer[A, E, B]): ZIO[A, E, ZEnvironment[B]] =
-      if (layer.isFresh) {
+      if (layer.isInstanceOf[Succeed[?]]) {
+        ZIO.succeed(values.computeIfAbsent(layer, newValue).environment.asInstanceOf[ZEnvironment[B]])
+      } else if (layer.isFresh) {
         ZIO.uninterruptibleMask { restore =>
           val innerScope = Scope.unsafe.make
           restore(layer.scope(innerScope, self)).exitWith {
@@ -2904,7 +2931,7 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
         ZLayer.To(
           ZLayer.ZipWith[RIn with RIn2, E, RIn2, ROut, ROut with RIn2](
             ZLayer.environment[RIn2],
-            self,
+            () => self,
             _.union[ROut](_)
           ),
           that
@@ -2949,7 +2976,9 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
     )(implicit
       tagged: EnvironmentTag[ROut2],
       trace: Trace
-    ): ZLayer[RIn, E1, ROut1 with ROut2] =
-      ZLayer.ZipWith[RIn, E1, ROut1, ROut2, ROut1 with ROut2](self, self >>> that, _.union[ROut2](_))
+    ): ZLayer[RIn, E1, ROut1 with ROut2] = {
+      val right = self >>> that
+      ZLayer.ZipWith[RIn, E1, ROut1, ROut2, ROut1 with ROut2](self, () => right, _.union[ROut2](_))
+    }
   }
 }

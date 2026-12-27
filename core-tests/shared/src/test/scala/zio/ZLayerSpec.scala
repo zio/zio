@@ -321,6 +321,17 @@ object ZLayerSpec extends ZIOBaseSpec {
             )
           }
         },
+        test("are evaluated once when two fibers need them at the same time") {
+          ZIO.suspendSucceed {
+            val evaluations = new java.util.concurrent.atomic.AtomicInteger(0)
+            val shared      = ZLayer.succeed(evaluations.incrementAndGet())
+            val left        = shared >>> ZLayer(ZIO.serviceWithZIO[Int](n => ZIO.yieldNow.as(s"left $n")))
+            val right       = shared >>> ZLayer(ZIO.serviceWithZIO[Int](n => ZIO.yieldNow.as(n.toLong)))
+            for {
+              env <- ZIO.environment[String with Long].provideLayer(left ++ right)
+            } yield assertTrue(env.get[String] == "left 1", env.get[Long] == 1L, evaluations.get == 1)
+          }
+        } @@ nonFlaky,
         test("die when the value throws") {
           val boom  = new RuntimeException("boom")
           val layer = ZLayer.succeed[Int](throw boom) ++ ZLayer.succeed("b")
