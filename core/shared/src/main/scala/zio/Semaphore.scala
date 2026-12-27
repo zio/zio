@@ -217,7 +217,13 @@ object Semaphore {
       if (n > 0L)
         ZIO
           .acquireRelease(ZIO.succeed(if (tryAcquire(n)) Acquired else acquireOrWait(n))) { waiter =>
-            ZIO.succeed(if (waiter eq Acquired) release(n) else leave(waiter))
+            if (waiter eq Acquired) ZIO.succeed(release(n))
+            else
+              ZIO.fiberIdWith { closerId =>
+                leave(waiter)
+                interruptWait(waiter, closerId)
+                Exit.unit
+              }
           }
           .flatMap(waiter => if (waiter eq Acquired) Exit.unit else await(waiter))
       else if (n == 0L) ZIO.unit
@@ -393,12 +399,31 @@ object Semaphore {
     }
 
     /**
-     * Suspends the fiber until the waiter has all its permits.
+     * Interrupts the fiber of a waiter that left the list because another fiber
+     * closed its scope. Nothing else would resume it. Does nothing to a fiber
+     * that already went on.
+     */
+    private def interruptWait(waiter: Waiter, closerId: FiberId)(implicit trace: Trace): Unit = {
+      val interruption = Exit.interrupt(closerId)
+      waiter.getAndSet(interruption) match {
+        case null | Granted => // `await` sees the interruption, or has ended.
+        case callback       => callback.asInstanceOf[UIO[Unit] => Unit](interruption)
+      }
+    }
+
+    /**
+     * Suspends the fiber until the waiter has all its permits, or its scope is
+     * closed.
      */
     private def await(waiter: Waiter)(implicit trace: Trace): UIO[Unit] =
       ZIO.Async[Any, Nothing, Unit](
         trace,
-        callback => if (waiter.compareAndSet(null, callback)) null else RightExitUnit,
+        callback =>
+          if (waiter.compareAndSet(null, callback)) null
+          else {
+            val state = waiter.get
+            if (state eq Granted) RightExitUnit else Right(state.asInstanceOf[UIO[Unit]])
+          },
         blockingOnNone
       )
   }
@@ -415,8 +440,8 @@ object Semaphore {
     /**
      * A fiber waiting for permits. Its value is `null` until the fiber
      * suspends, then the fiber's callback, then `Granted` once it has all its
-     * permits. `missing`, `prev`, `next` and `queued` are guarded by the
-     * semaphore's lock.
+     * permits, or an interruption once its scope is closed. `missing`, `prev`,
+     * `next` and `queued` are guarded by the semaphore's lock.
      */
     final class Waiter(val requested: Long, var missing: Long) extends AtomicReference[AnyRef](null) {
       var prev: Waiter    = null
