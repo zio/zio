@@ -1,6 +1,7 @@
 package zio.concurrent
 
-import zio.{UIO, ZIO}
+import zio.{Trace, UIO, ZIO}
+import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.{Consumer, Predicate}
@@ -35,19 +36,19 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
   /**
    * Adds a new value. Returns `true` when the value was not in the set yet.
    */
-  def add(x: A): UIO[Boolean] =
+  def add(x: A)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.add(x))
 
   /**
    * Adds all new values. Returns `true` when the set changed.
    */
-  def addAll(xs: Iterable[A]): UIO[Boolean] =
+  def addAll(xs: Iterable[A])(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.addAll(xs.asJavaCollection))
 
   /**
    * Removes all elements.
    */
-  def clear: UIO[Unit] =
+  def clear(implicit trace: Trace): UIO[Unit] =
     ZIO.succeed(underlying.clear())
 
   /**
@@ -55,7 +56,7 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
    * and applies the function to it. "First" follows the iteration order of the
    * underlying hash table. Returns `None` when `pf` is defined for no element.
    */
-  def collectFirst[B](pf: PartialFunction[A, B]): UIO[Option[B]] =
+  def collectFirst[B](pf: PartialFunction[A, B])(implicit trace: Trace): UIO[Option[B]] =
     ZIO.succeed {
       var result = Option.empty[B]
       underlying.forEach {
@@ -71,21 +72,21 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
   /**
    * Tests whether the element is in the set.
    */
-  def contains(x: A): UIO[Boolean] =
+  def contains(x: A)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.contains(x))
 
   /**
    * Tests if the elements in the collection are a subset of the set. Returns
    * `true` for an empty collection.
    */
-  def containsAll(xs: Iterable[A]): UIO[Boolean] =
+  def containsAll(xs: Iterable[A])(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(xs.forall(x => underlying.contains(x)))
 
   /**
    * Tests whether a given predicate holds true for at least one element in the
    * set.
    */
-  def exists(p: A => Boolean): UIO[Boolean] =
+  def exists(p: A => Boolean)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed {
       var result = false
       underlying.forEach {
@@ -101,7 +102,7 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
    * Returns the first element, in the iteration order of the underlying hash
    * table, that satisfies the predicate, or `None` when no element does.
    */
-  def find[B](p: A => Boolean): UIO[Option[A]] =
+  def find[B](p: A => Boolean)(implicit trace: Trace): UIO[Option[A]] =
     ZIO.succeed {
       var result = Option.empty[A]
       underlying.forEach {
@@ -116,7 +117,7 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
   /**
    * Folds the elements of a set using the given binary operator.
    */
-  def fold[R, E, S](zero: S)(f: (S, A) => S): UIO[S] =
+  def fold[R, E, S](zero: S)(f: (S, A) => S)(implicit trace: Trace): UIO[S] =
     ZIO.succeed {
       var result: S = zero
       underlying.forEach {
@@ -130,7 +131,7 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
   /**
    * Tests whether a predicate is satisfied by all elements of a set.
    */
-  def forall(p: A => Boolean): UIO[Boolean] =
+  def forall(p: A => Boolean)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed {
       var result = true
       underlying.forEach {
@@ -145,60 +146,60 @@ final class ConcurrentSet[A] private (private val underlying: ConcurrentHashMap.
   /**
    * True if there are no elements in the set.
    */
-  def isEmpty: UIO[Boolean] =
+  def isEmpty(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.isEmpty)
 
   /**
    * Removes `x` from the set. Returns `true` when it was in the set.
    */
-  def remove(x: A): UIO[Boolean] =
+  def remove(x: A)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.remove(x))
 
   /**
    * Removes every element of `xs` from the set. Returns `true` when the set
    * changed.
    */
-  def removeAll(xs: Iterable[A]): UIO[Boolean] =
+  def removeAll(xs: Iterable[A])(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.removeAll(xs.asJavaCollection))
 
   /**
    * Removes all elements which satisfy the given predicate. Returns `true` when
    * any element was removed.
    */
-  def removeIf(p: A => Boolean): UIO[Boolean] =
+  def removeIf(p: A => Boolean)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.removeIf(makePredicate(p)))
 
   /**
    * Keeps only the elements that are also in `xs`. Returns `true` when the set
    * changed.
    */
-  def retainAll(xs: Iterable[A]): UIO[Boolean] =
+  def retainAll(xs: Iterable[A])(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.retainAll(xs.asJavaCollection))
 
   /**
    * Removes all elements which do not satisfy the given predicate. Returns
    * `true` when any element was removed.
    */
-  def retainIf(p: A => Boolean): UIO[Boolean] =
+  def retainIf(p: A => Boolean)(implicit trace: Trace): UIO[Boolean] =
     ZIO.succeed(underlying.removeIf(makePredicate(a => !p(a))))
 
   /**
    * Number of elements in the set.
    */
-  def size: UIO[Int] =
+  def size(implicit trace: Trace): UIO[Int] =
     ZIO.succeed(underlying.size())
 
   /**
    * Returns the current elements as an immutable `Set`.
    */
-  def toSet: UIO[Set[A]] =
+  def toSet(implicit trace: Trace): UIO[Set[A]] =
     ZIO.succeed(underlying.asScala.toSet)
 
   /**
    * Transform all elements of the ConcurrentSet using the given function.
    * Elements that `f` maps to the same value end up as one element.
    */
-  def transform(f: A => A): UIO[Unit] =
+  def transform(f: A => A)(implicit trace: Trace): UIO[Unit] =
     ZIO.succeed {
       val set = underlying.asScala.toSet
       underlying.removeAll(set.asJavaCollection)
@@ -223,7 +224,7 @@ object ConcurrentSet {
   /**
    * Makes an empty ConcurrentSet
    */
-  def empty[A]: UIO[ConcurrentSet[A]] =
+  def empty[A](implicit trace: Trace): UIO[ConcurrentSet[A]] =
     ZIO.succeed {
       val keySetView = ConcurrentHashMap.newKeySet[A]()
       new ConcurrentSet(keySetView)
@@ -232,7 +233,7 @@ object ConcurrentSet {
   /**
    * Makes an empty ConcurrentSet with initial capacity
    */
-  def empty[A](initialCapacity: Int): UIO[ConcurrentSet[A]] =
+  def empty[A](initialCapacity: Int)(implicit trace: Trace): UIO[ConcurrentSet[A]] =
     ZIO.succeed {
       val keySetView = ConcurrentHashMap.newKeySet[A](initialCapacity)
       new ConcurrentSet(keySetView)
@@ -241,7 +242,7 @@ object ConcurrentSet {
   /**
    * Makes a new `ConcurrentSet` initialized with provided collection.
    */
-  def fromIterable[A](as: Iterable[A]): UIO[ConcurrentSet[A]] =
+  def fromIterable[A](as: Iterable[A])(implicit trace: Trace): UIO[ConcurrentSet[A]] =
     ZIO.succeed {
       val keySetView = ConcurrentHashMap.newKeySet[A]()
       as.foreach(x => keySetView.add(x))
@@ -251,7 +252,7 @@ object ConcurrentSet {
   /**
    * Makes a new ConcurrentSet initialized with the provided elements
    */
-  def make[A](as: A*): UIO[ConcurrentSet[A]] =
+  def make[A](as: A*)(implicit trace: Trace): UIO[ConcurrentSet[A]] =
     ZIO.succeed {
       val keySetView = ConcurrentHashMap.newKeySet[A]()
       as.foreach(x => keySetView.add(x))

@@ -68,6 +68,18 @@ object ZStreamAspectSpec extends ZIOBaseSpec {
             tags.get.contains(MetricLabel("first", "1")),
             tags.get.contains(MetricLabel("second", "2"))
           )
+        },
+        test("an inner tag replaces an outer one with the same key") {
+          val tags = ZStream.fromZIO(ZIO.tags)
+          for {
+            aspect <- (tags @@ ZStreamAspect.tagged("key", "inner") @@ ZStreamAspect.tagged("key", "outer")).runHead
+            stream <- (ZStream.tagged("key", "outer") *> ZStream.tagged("key", "inner") *> tags).runHead
+            sink   <- ZIO.tagged("key", "outer")(ZStream.empty.run(ZSink.tagged("key", "inner")(ZSink.tags)))
+          } yield assertTrue(
+            aspect.contains(Set(MetricLabel("key", "inner"))),
+            stream.contains(Set(MetricLabel("key", "inner"))),
+            sink == Set(MetricLabel("key", "inner"))
+          )
         }
       ),
       suite("operators")(

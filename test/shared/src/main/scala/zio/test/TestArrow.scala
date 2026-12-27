@@ -172,22 +172,6 @@ object TestResult {
       ZIO.die(Exit(result))
 
   private[zio] final case class Exit(result: TestResult) extends Throwable
-
-  /**
-   * Returns a result that succeeds when all of `asserts` succeed. It throws an
-   * `UnsupportedOperationException` when `asserts` is empty; `allSuccesses`
-   * does not.
-   */
-  @deprecated("Use allSuccesses", "2.0.16")
-  def all(asserts: TestResult*): TestResult = asserts.reduce(_ && _)
-
-  /**
-   * Returns a result that succeeds when at least one of `asserts` succeeds. It
-   * throws an `UnsupportedOperationException` when `asserts` is empty;
-   * `anySuccesses` does not.
-   */
-  @deprecated("Use anySuccesses", "2.0.16")
-  def any(asserts: TestResult*): TestResult = asserts.reduce(_ || _)
 }
 
 /**

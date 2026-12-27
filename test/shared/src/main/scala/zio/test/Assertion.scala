@@ -151,12 +151,6 @@ object Assertion extends AssertionVariants {
   )(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
     effect.map(smartAssert(_)(assertion))
 
-  @deprecated("use smartAssertZIO variant without the by-name parameter", "2.1.23")
-  private[Assertion] def smartAssertZIO[R, E, A](
-    expr: => ZIO[R, E, A]
-  )(assertion: Assertion[A])(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
-    smartAssertZIO(assertion)(expr)
-
   /**
    * Makes a new assertion named `name` from a predicate: it succeeds when `run`
    * returns `true` for the value.

@@ -429,8 +429,7 @@ final class NonEmptyChunk[+A] private (private val chunk: Chunk[A])
 
   /**
    * Renders this `NonEmptyChunk` as a `String`, such as `NonEmptyChunk(1, 2,
-   * 3)`. On Scala 2.12, it throws a `java.lang.NullPointerException` when an
-   * element is `null`.
+   * 3)`.
    */
   override def toString: String =
     chunk.mkString("NonEmptyChunk(", ", ", ")")

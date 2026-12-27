@@ -184,6 +184,8 @@ The task also fixes the generated output (all in `generateApiDocs`):
   (`,api/zio.html`), link clicks that depend on jQuery from a CDN (`$.get`), Back/Forward leaving the menu highlight on
   the page you left, and a URL naming a section (`#attributes`) aborting the page setup, which skipped code
   highlighting. Each patch fails the task when its target text disappears, so a Scaladoc upgrade gets them reviewed.
+  Scaladoc 3.9.1 no longer loads pages in place, so its output only needs the last patch; the libraries' APIs, built with
+  an older Scala 3, need them all.
 
 Scaladoc is a separate generator with its own HTML, stylesheets and scripts, so after `docusaurus build`
 `scripts/theme-api.mjs` gives every page in `build/api` the site's look (`scripts/lib/api-theme.mjs`, assets in
