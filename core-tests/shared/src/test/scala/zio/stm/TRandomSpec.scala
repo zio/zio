@@ -45,6 +45,10 @@ object TRandomSpec extends ZIOBaseSpec {
         } yield assert(n)(isGreaterThanEqualTo(min)) &&
           assert(n)(isLessThan(max))
       }
+    },
+    test("nextBytes returns the same bytes for the same seed") {
+      val bytes = TestRandom.setSeed(42L) *> nextBytes(16).commit.provideLayer(TRandom.live)
+      bytes.zipWith(bytes)((first, second) => assertTrue(first == second, first.toSet.size > 1))
     }
   ).provideLayer(TRandom.live)
 
