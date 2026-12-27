@@ -24,7 +24,7 @@ class SmartAssertMacros(val c: blackbox.Context) {
         case not: AST.Not           => not.copy(span = span0)
         case and: AST.And           => and.copy(span = span0)
         case or: AST.Or             => or.copy(span = span0)
-        case method: AST.Method     => method.copy(span = span0)
+        case method: AST.Method     => method.copy(span = span0)(method.symbol)
         case function: AST.Function => function.copy(span = span0)
         case raw: AST.Raw           => raw.copy(span = span0)
       }
@@ -42,7 +42,8 @@ class SmartAssertMacros(val c: blackbox.Context) {
       tpes: List[Type],
       args: Option[List[c.Tree]],
       span: (Int, Int)
-    ) extends AST
+    )(val symbol: Symbol)
+        extends AST
     case class Function(lhs: c.Tree, rhs: AST, lhsTpe: Type, span: (Int, Int)) extends AST
     case class Raw(ast: c.Tree, span: (Int, Int))                              extends AST
   }
@@ -235,7 +236,7 @@ class SmartAssertMacros(val c: blackbox.Context) {
           tpes,
           args,
           (pos.getEnd(lhs), end)
-        )
+        )(tree.symbol)
 
       case fn @ q"($a) => $b" =>
         val inType = fn.tpe.widen.typeArgs.head
@@ -415,9 +416,19 @@ $TestResult($ast.withCode($codeString).meta(location = $location))
         AssertAST("is", List(lhsTpe, tpe))
       }
 
+    // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
+    def isBuiltinEquals(symbol: Symbol): Boolean =
+      symbol == null || symbol == NoSymbol || {
+        val owner = symbol.owner
+        owner == definitions.AnyClass ||
+        owner == definitions.ObjectClass ||
+        definitions.ScalaPrimitiveValueClasses.contains(owner)
+      }
+
     val equalTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$eq$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "equalTo")
+      ASTConverter.make {
+        case method @ AST.Method(_, lhsTpe, _, "$eq$eq", _, Some(args), _) if isBuiltinEquals(method.symbol) =>
+          comparisonConverter(lhsTpe, args, "equalTo")
       }
 
     val get: ASTConverter =

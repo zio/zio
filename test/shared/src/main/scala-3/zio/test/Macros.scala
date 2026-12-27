@@ -57,6 +57,20 @@ object SmartAssertMacros {
     }
   }
 
+  // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
+  def isBuiltinEquals(using Quotes)(tree: quotes.reflect.Term): Boolean = {
+    import quotes.reflect._
+    def ownerIsBuiltin(select: Select): Boolean = {
+      val owner = select.symbol.owner
+      owner == defn.AnyClass || owner == defn.ObjectClass || defn.ScalaPrimitiveValueClasses.contains(owner)
+    }
+    tree match {
+      case Apply(select: Select, _)               => ownerIsBuiltin(select)
+      case Apply(TypeApply(select: Select, _), _) => ownerIsBuiltin(select)
+      case _                                      => true
+    }
+  }
+
   case class PositionContext(start: Int)
 
   object PositionContext {
@@ -313,7 +327,7 @@ object SmartAssertMacros {
             }
         }
 
-      case Unseal(MethodCall(lhs, "==", tpes, Some(List(rhs)))) =>
+      case Unseal(tree @ MethodCall(lhs, "==", tpes, Some(List(rhs)))) if isBuiltinEquals(tree) =>
         val span = getSpan(rhs)
         (lhs.tpe.widen.asType, rhs.tpe.widen.asType) match {
           case ('[l], '[r]) =>
