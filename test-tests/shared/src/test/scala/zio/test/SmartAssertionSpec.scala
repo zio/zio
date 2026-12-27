@@ -791,6 +791,25 @@ object SmartAssertionSpec extends ZIOBaseSpec {
         assertTrue(meters == 4)
       } @@ failing
     ),
+    suite("comparison overloads")(
+      test("compiles sizeIs comparisons") {
+        import zio.test.Assertion._
+        val result = typeCheck {
+          """
+            assertTrue(List(1, 2).sizeIs > 1, List(1, 2).sizeIs >= 2, List(1).sizeIs < 2, List(1).sizeIs <= 1)
+            """
+        }
+        assertZIO(result)(isRight(anything))
+      } @@ TestAspect.exceptScala212,
+      test("runs the overload") {
+        val meters = new Meters(3)
+        assertTrue(meters > 2, meters >= 3, meters < 4, meters <= 3)
+      },
+      test("fails when the overload returns false") {
+        val meters = new Meters(3)
+        assertTrue(meters > 3)
+      } @@ failing
+    ),
     suite("primitive ==")(
       test("Int and Long") {
         val int = 1
@@ -824,5 +843,9 @@ object SmartAssertionSpec extends ZIOBaseSpec {
 
   final private class Meters(val value: Int) {
     def ==(n: Int): Boolean = value == n
+    def >(n: Int): Boolean  = value > n
+    def >=(n: Int): Boolean = value >= n
+    def <(n: Int): Boolean  = value < n
+    def <=(n: Int): Boolean = value <= n
   }
 }
