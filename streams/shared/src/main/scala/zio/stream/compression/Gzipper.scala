@@ -18,6 +18,7 @@ package zio.stream.compression
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.compression.Gzipper._
+import zio.stream.internal.Size
 import zio.{Chunk, ZIO}
 
 import java.util.zip.{CRC32, Deflater}
@@ -89,5 +90,5 @@ private[stream] object Gzipper {
     strategy: CompressionStrategy,
     flushMode: FlushMode
   )(implicit trace: Trace): ZIO[Any, Nothing, Gzipper] =
-    ZIO.succeed(new Gzipper(bufferSize, level, strategy, flushMode))
+    ZIO.succeed(new Gzipper(Size.atLeastOne("gzip", "bufferSize", bufferSize), level, strategy, flushMode))
 }

@@ -54,15 +54,6 @@ final class TRef[A] private (
   @volatile private[stm] var todo: Map[TxnId, Todo] = Map.empty
 ) extends Serializable { self =>
 
-  /**
-   * Builds a `TRef` that holds `versioned.value`, with the callbacks of the
-   * suspended transactions in `todo`. Kept for binary compatibility only; use
-   * `TRef.make` instead.
-   */
-  @deprecated("kept for binary compatibility only", "2.1.8")
-  def this(versioned: Versioned[A], todo: AtomicReference[Map[TxnId, Todo]]) =
-    this(new AtomicReference(versioned.value), todo.get())
-
   private[stm] val lock: ZSTMLockSupport.Lock = ZSTMLockSupport.Lock(true)
 
   private val id = TRef.idCounter.incrementAndGet()

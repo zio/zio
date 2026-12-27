@@ -439,7 +439,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
   final def collectUntilZIO[Env1 <: Env, Out1 >: Out](f: Out => URIO[Env1, Boolean])(implicit
     trace: Trace
   ): Schedule.WithState[(self.State, Chunk[Out1]), Env1, In, Chunk[Out1]] =
-    collectWhileZIO(!f(_))
+    collectWhileZIO(f(_).negate)
 
   /**
    * A named alias for `<<<`.

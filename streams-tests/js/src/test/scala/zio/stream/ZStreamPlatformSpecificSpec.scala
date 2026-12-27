@@ -242,6 +242,7 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
 
         res <- s.runCollect.flip
       } yield assert(res.getMessage())(containsString(s"Error: ENOENT: no such file or directory"))
-    }
+    },
+    SizeSpec.diesBelowOne("fromFile", "chunkSize")(ZStream.fromFile(getTempDir + "/zio-streams-test-3.txt", _))
   )
 }
