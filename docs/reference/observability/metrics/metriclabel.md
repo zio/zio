@@ -55,7 +55,7 @@ val byEndpoint = requests.tagged(MetricLabel("method", "GET"), MetricLabel("endp
 val byZone     = requests.tagged(Set(MetricLabel("zone", "eu-west")))
 ```
 
-Each distinct set of labels is a separate metric with its own state. Updating `byMethod` does not change the untagged `requests` counter, and reading `requests` does not include the updates made through `byMethod`. The labels form a set, so tagging a metric with a key it already has, but with another value, keeps both labels.
+Each distinct set of labels is a separate metric with its own state. Updating `byMethod` does not change the untagged `requests` counter, and reading `requests` does not include the updates made through `byMethod`. A metric has at most one value for a key: tagging it with a key it already has replaces the value, so `requests.tagged("zone", "eu").tagged("zone", "us")` has the label `zone=us` only.
 
 ## Tags From the Input
 
@@ -101,3 +101,19 @@ val program: UIO[(Double, Double)] =
 ```
 
 Here `program` returns `(0.0, 1.0)`: the update inside `ZIO.tagged` went to the counter labeled `env=prod`, not to the untagged one.
+
+When the same key is set in several places, the metric gets one label for it, with the value set closest to the update. An inner `ZIO.tagged` replaces the value of an outer one, and a label of the metric itself replaces the one of the fiber:
+
+```scala mdoc:compile-only
+import zio._
+import zio.metrics._
+
+val requests = Metric.counter("requests")
+
+val program: UIO[Unit] =
+  ZIO.tagged("env", "prod") {
+    requests.increment *>                                  // env=prod
+      ZIO.tagged("env", "canary")(requests.increment) *>   // env=canary
+      requests.tagged("env", "test").increment             // env=test
+  }
+```

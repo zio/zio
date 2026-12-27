@@ -20,6 +20,7 @@ import {
   relocateSideMenu,
   themeApiPage,
 } from './lib/api-theme.mjs';
+import { readSideMenu, renderSideMenu } from './lib/side-menu.mjs';
 import { createRequire } from 'node:module';
 import { PROMPT } from '../src/components/ui/OnboardAgentButton/prompt.mjs';
 
@@ -58,13 +59,15 @@ const sites = await apiSites();
 // Every site's menu and nested-type moves first, so a page can link to another site's moved pages.
 const allMoves = new Map(); // `<site path>/<page>` -> `<site path>/<new page>`, for links between sites
 for (const s of sites) {
-  s.menu = checkSideMenu(JSON.parse(await readFile(join(s.sourceDir, 'dynamicSideMenu.json'), 'utf8')), s.site);
+  const { file, menu } = await readSideMenu(s.sourceDir);
+  s.menuFile = file;
+  s.menu = checkSideMenu(menu, s.site);
   // Nested types move into folders named after their parents (Cause$$Fail -> Cause/Fail).
   s.moves = nestedTypePaths(s.menu);
   for (const [from, to] of s.moves) allMoves.set(`${s.path}/${from}`, `${s.path}/${to}`);
 }
 
-for (const { site, path, sourceDir, apiDir, menu, moves } of sites) {
+for (const { site, path, sourceDir, apiDir, menuFile, menu, moves } of sites) {
   let pages = 0;
   for await (const file of htmlFiles(sourceDir)) {
     const from = relative(sourceDir, file).replace(/\.html$/, '');
@@ -80,7 +83,7 @@ for (const { site, path, sourceDir, apiDir, menu, moves } of sites) {
     }
     pages++;
   }
-  await writeFile(join(apiDir, 'dynamicSideMenu.json'), JSON.stringify(relocateSideMenu(menu, moves)));
+  await writeFile(join(apiDir, menuFile), renderSideMenu(menuFile, relocateSideMenu(menu, moves)));
   for (const [file, rewrite] of [
     ['scripts/ux.js', extensionlessUxJs],
     ['scripts/searchData.js', (js) => extensionlessSearchData(js, moves)],

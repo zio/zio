@@ -282,9 +282,11 @@ object ConfigProviderSpec extends ZIOBaseSpec {
             result <- provider.load(HostPorts.config).flip.exit
           } yield assertTrue(
             result.exists(
-              _ == Config.Error.MissingData(
-                path = Chunk("hostPorts"),
-                message = "The element at index 1 in a sequence at hostPorts was missing"
+              _ == (
+                Config.Error.MissingData(
+                  path = Chunk("hostPorts"),
+                  message = "The element at index 1 in a sequence at hostPorts was missing"
+                ) && Config.Error.InvalidData(Chunk("hostPorts"), "The data of an element is incomplete")
               )
             )
           )
@@ -656,26 +658,6 @@ object ConfigProviderSpec extends ZIOBaseSpec {
         for {
           result <- configProvider.load(config)
         } yield assertTrue(result == Map("camelCase" -> "camelCase"))
-      } +
-      test("kebabCaseLegacy maintains old behavior with numbers") {
-        val configProvider =
-          ConfigProvider.fromMap(Map("hey-there23cool" -> "value")).kebabCaseLegacy: @annotation.nowarn(
-            "msg=method kebabCaseLegacy in trait ConfigProvider is deprecated"
-          )
-        val config = Config.string("heyThere23Cool")
-        for {
-          result <- configProvider.load(config)
-        } yield assertTrue(result == "value")
-      } +
-      test("snakeCaseLegacy maintains old behavior with numbers") {
-        val configProvider =
-          ConfigProvider.fromMap(Map("hey_there23cool" -> "value")).snakeCaseLegacy: @annotation.nowarn(
-            "msg=method snakeCaseLegacy in trait ConfigProvider is deprecated"
-          )
-        val config = Config.string("heyThere23Cool")
-        for {
-          result <- configProvider.load(config)
-        } yield assertTrue(result == "value")
       } +
       test("upperCase") {
         val configProvider = ConfigProvider.fromMap(Map("UPPERCASE" -> "value")).upperCase
@@ -1063,6 +1045,161 @@ object ConfigProviderSpec extends ZIOBaseSpec {
         for {
           result <- configProvider.load(config)
         } yield assertTrue(result == List(Nil, List(1), List(1, 2)))
+      } +
+      incompleteElementSuite
+  }
+
+  private val incompleteElementSuite = {
+    type Person = (String, Int)
+
+    val person: Config[Person]       = Config.string("name") ++ Config.int("age")
+    val people: Config[List[Person]] = Config.listOf("people", person)
+    val default: Person              = ("Default", 0)
+
+    val noAge = Map("people[0].name" -> "John", "people[0].agr" -> "9")
+
+    def load[A](map: Map[String, String], config: Config[A]): UIO[Either[Config.Error, A]] =
+      ConfigProvider.fromMap(map).load(config).either
+
+    def isInvalid(result: Either[Config.Error, Any]): Boolean =
+      result.left.exists(error => !error.isMissingDataOnly)
+
+    suite("an element that lacks some of its data")(
+      test("is reported with the missing field and the element") {
+        for {
+          result <- load(noAge, people.withDefault(Nil))
+        } yield assertTrue(
+          result == Left(
+            Config.Error
+              .MissingData(Chunk("people", "[0]", "age"), "Expected people.[0].age to be set in properties") &&
+              Config.Error.InvalidData(Chunk("people", "[0]"), "The data of an element is incomplete")
+          )
+        )
+      },
+      test("isn't replaced by the default of an indexed sequence") {
+        for {
+          list     <- load(noAge, people.withDefault(Nil))
+          chunk    <- load(noAge, Config.chunkOf("people", person).withDefault(Chunk.empty))
+          nonEmpty <- load(noAge, Config.nonEmptyChunkOf("people", person).withDefault(NonEmptyChunk(default)))
+          set      <- load(noAge, Config.setOf("people", person).withDefault(Set.empty[Person]))
+          vector   <- load(noAge, Config.vectorOf("people", person).withDefault(Vector.empty))
+          second   <- load(Map("ids[0]" -> "1", "ids[1].id" -> "2"), Config.listOf("ids", Config.int).withDefault(Nil))
+        } yield assertTrue(
+          isInvalid(list),
+          isInvalid(chunk),
+          isInvalid(nonEmpty),
+          isInvalid(set),
+          isInvalid(vector),
+          isInvalid(second)
+        )
+      },
+      test("isn't read as None by the optional version of an indexed sequence") {
+        for {
+          result <- load(noAge, people.optional)
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default of a config around the sequence") {
+        val config = (Config.string("team") ++ people).withDefault(("", Nil))
+        for {
+          result <- load(noAge + ("team" -> "blue"), config)
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default of a table") {
+        val table = Config.table("people", person)
+        val map   = Map("people.john.age" -> "9", "people.anna.age" -> "8", "people.anna.name" -> "Anna")
+        for {
+          withDefault <- load(map, table.withDefault(Map.empty[String, Person]))
+          optional    <- load(map, table.optional)
+        } yield assertTrue(
+          withDefault == Left(
+            Config.Error
+              .MissingData(Chunk("people", "john", "name"), "Expected people.john.name to be set in properties") &&
+              Config.Error.InvalidData(Chunk("people", "john"), "The data of an element is incomplete")
+          ),
+          isInvalid(optional)
+        )
+      },
+      test("isn't replaced by the default of a delimited sequence") {
+        val names     = Map("people.name" -> "John, Anna")
+        val agesOfOne = names + ("people.age" -> "9")
+        val tagged    = Config.listOf("people", person ++ Config.listOf("tags", Config.string)).withDefault(Nil)
+        val tables    = Config.listOf("people", person ++ Config.table("tags", Config.int)).withDefault(Nil)
+        val tagOnly   = Map("people.tags[0]" -> "a")
+        for {
+          noAges          <- load(names, people.withDefault(Nil))
+          optionalNoAges  <- load(names, people.optional)
+          oneAge          <- load(agesOfOne, people.withDefault(Nil))
+          optionalOneAge  <- load(agesOfOne, people.optional)
+          onlyInSequence  <- load(tagOnly, tagged)
+          onlyInTable     <- load(Map("people.tags.a" -> "1"), tables)
+          optionalElement <- load(names, Config.listOf("people", person.optional))
+        } yield assertTrue(
+          noAges == Left(
+            Config.Error.MissingData(Chunk("people", "age"), "Expected people.age to be set in properties") &&
+              Config.Error.InvalidData(Chunk("people"), "The data of an element is incomplete")
+          ),
+          isInvalid(optionalNoAges),
+          isInvalid(oneAge),
+          isInvalid(optionalOneAge),
+          isInvalid(onlyInSequence),
+          isInvalid(onlyInTable),
+          optionalElement == Right(List(None))
+        )
+      },
+      test("isn't replaced by the default of an outer sequence") {
+        val teams = Config.listOf("teams", people)
+        for {
+          result <- load(Map("teams[0].people[0].name" -> "John"), teams.withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("is recovered from by orElse, but not by the default of the alternative") {
+        val others = Config.listOf("others", person)
+        for {
+          recovered <- load(noAge ++ Map("others[0].name" -> "Anna", "others[0].age" -> "8"), people.orElse(others))
+          noOthers  <- load(noAge, people.orElse(others).withDefault(Nil))
+          orElseIf  <- load(noAge, people.orElseIf(_.isMissingDataOnly)(Config.succeed(Nil)))
+        } yield assertTrue(recovered == Right(List(("Anna", 8))), isInvalid(noOthers), isInvalid(orElseIf))
+      },
+      test("doesn't prevent the defaults inside the element") {
+        val nestedDefault = Config.listOf("teams", people.withDefault(List(default)))
+        for {
+          field    <- load(noAge, Config.listOf("people", Config.string("name") ++ Config.int("age").withDefault(1)))
+          element  <- load(noAge, Config.listOf("people", person.withDefault(default)).withDefault(Nil))
+          optional <- load(noAge, Config.listOf("people", person.optional).withDefault(Nil))
+          entry    <- load(Map("people.john.age" -> "9"), Config.table("people", person.optional))
+          nested   <- load(Map("teams[0].name" -> "blue"), nestedDefault.withDefault(Nil))
+        } yield assertTrue(
+          field == Right(List(("John", 1))),
+          element == Right(List(default)),
+          optional == Right(List(None)),
+          entry == Right(Map("john" -> None)),
+          nested == Right(List(List(default)))
+        )
+      },
+      test("differs from an absent sequence, whose default is used") {
+        val ids       = Config.listOf("people", Config.int).withDefault(List(1))
+        val constant  = Config.listOf("people", person ++ Config.succeed(1)).withDefault(Nil)
+        val withTable = Config.listOf("people", person ++ Config.table("tags", Config.int)).withDefault(Nil)
+        for {
+          list      <- load(Map.empty, people.withDefault(List(default)))
+          optional  <- load(Map.empty, people.optional)
+          outer     <- load(Map.empty, Config.listOf("teams", people).withDefault(Nil))
+          constant  <- load(Map.empty, constant)
+          withTable <- load(Map.empty, withTable)
+          unrelated <- load(Map("people.count" -> "2"), people.withDefault(List(default)))
+          ids       <- load(Map("people.count" -> "2"), ids)
+          empty     <- load(Map("people" -> "<nil>"), people.withDefault(List(default)))
+        } yield assertTrue(
+          list == Right(List(default)),
+          optional == Right(None),
+          outer == Right(Nil),
+          constant == Right(Nil),
+          withTable == Right(Nil),
+          unrelated == Right(List(default)),
+          ids == Right(List(1)),
+          empty == Right(Nil)
+        )
       }
+    )
   }
 }

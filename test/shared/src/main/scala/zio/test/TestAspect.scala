@@ -562,7 +562,8 @@ object TestAspect extends TimeoutVariants {
     if (TestVersion.isScala2) ignore else identity
 
   /**
-   * An aspect that runs tests on all versions except Scala 2.12.
+   * An aspect that runs tests on all versions except Scala 2.12. ZIO no longer
+   * supports Scala 2.12, so it runs every test.
    */
   val exceptScala212: TestAspectPoly =
     if (TestVersion.isScala212) ignore else identity
@@ -624,14 +625,9 @@ object TestAspect extends TimeoutVariants {
    *
    * '''NOTE''': Since this aspect is required for the proper functioning of
    * `TestClock.adjust`, it is applied to all tests that a spec object
-   * (`ZIOSpecDefault` or `ZIOSpec`) runs. There is no need to apply this aspect
-   * manually to tests.
+   * (`ZIOSpecDefault` or `ZIOSpec`) runs.
    */
-  @deprecated(
-    "This aspect is applied automatically to all tests and no longer needs to be provided explicitly",
-    "2.1.20"
-  )
-  val fibers: TestAspectPoly =
+  private[zio] val fibers: TestAspectPoly =
     new PerTest.Poly {
       def perTest[R, E](
         test: ZIO[R, TestFailure[E], TestSuccess]
@@ -1136,7 +1132,8 @@ object TestAspect extends TimeoutVariants {
     if (TestVersion.isScala2) that else identity
 
   /**
-   * An aspect that applies the specified aspect on Scala 2.12.
+   * An aspect that applies the specified aspect on Scala 2.12. ZIO no longer
+   * supports Scala 2.12, so the specified aspect is never applied.
    */
   def scala212[LowerR, UpperR, LowerE, UpperE](
     that: TestAspect[LowerR, UpperR, LowerE, UpperE]
@@ -1166,7 +1163,8 @@ object TestAspect extends TimeoutVariants {
     if (TestVersion.isScala2) identity else ignore
 
   /**
-   * An aspect that only runs tests on Scala 2.12.
+   * An aspect that only runs tests on Scala 2.12. ZIO no longer supports Scala
+   * 2.12, so it ignores every test.
    */
   val scala212Only: TestAspectPoly =
     if (TestVersion.isScala212) identity else ignore
@@ -1243,13 +1241,6 @@ object TestAspect extends TimeoutVariants {
       ): ZIO[R, TestFailure[E], TestSuccess] =
         Sized.withSize(n)(test)
     }
-
-  /**
-   * An aspect that runs each test with the size set to the specified value.
-   */
-  @deprecated("use size", "2.0.2")
-  def sized(n: Int): TestAspectPoly =
-    size(n)
 
   /**
    * An aspect that converts ignored tests into test failures. It converts only

@@ -120,7 +120,7 @@ Then run all the JVM tests:
 testJVM
 ```
 
-Your pull request is also tested on Scala.js and Scala Native, and on Scala 2.12, 2.13 and 3. You don't have to run all of these yourself, because CI runs them for you.
+Your pull request is also tested on Scala.js and Scala Native, and on Scala 2.13 and 3. You don't have to run all of these yourself, because CI runs them for you.
 
 ### Format Your Code
 

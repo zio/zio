@@ -89,11 +89,12 @@ sealed case class MetricKey[+Type] private (
     tagged(Set(extraTag) ++ extraTags.toSet)
 
   /**
-   * Returns a new `MetricKey` with the specified tags appended. With an empty
-   * set it returns this key.
+   * Returns a new `MetricKey` with the specified tags appended. A tag replaces
+   * the one that this key already has for the same key. With an empty set it
+   * returns this key.
    */
   def tagged(extraTags: Set[MetricLabel]): MetricKey[Type] =
-    if (extraTags.isEmpty) self else copy(tags = tags ++ extraTags)
+    if (extraTags.isEmpty) self else copy(tags = MetricKey.mergeTags(tags, extraTags))
 }
 
 /**
@@ -133,6 +134,15 @@ object MetricKey {
   type Frequency = MetricKey[MetricKeyType.Frequency]
 
   import MetricKeyType.Histogram.Boundaries
+
+  /**
+   * Returns the tags of `outer` and `inner`. When both have a tag for the same
+   * key, only the one of `inner` is kept.
+   */
+  private[zio] def mergeTags(outer: Set[MetricLabel], inner: Set[MetricLabel]): Set[MetricLabel] =
+    if (outer.isEmpty) inner
+    else if (inner.isEmpty) outer
+    else outer.filterNot(label => inner.exists(_.key == label.key)) ++ inner
 
   /**
    * Creates a metric key for a counter, with the specified name.

@@ -1018,7 +1018,6 @@ Note that ZIO ecosystem libraries like ZMX may have their own layers that instal
 To access information about the configuration of our ZIO program as we are running, there are some more specific operators that we can use, such as:
 - `ZIO.executor`/`ZIO.executorWith`
 - `ZIO.logger`/`ZIO.loggerWith`
-- `ZIO.isFatal`/`ZIO.isFatalWith`
 
 ### Runtime Configurations are Scoped
 
