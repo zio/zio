@@ -549,8 +549,8 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
         ZIO.suspendSucceed(memoMap.getOrElseMemoize(scope)(self()))
       case ZLayer.Apply(self) =>
         self
-      case immediate: ZLayer.Immediate[RIn, ROut] =>
-        ZIO.suspendSucceed(immediate.environment())
+      case ZLayer.Immediate(environment) =>
+        ZIO.suspendSucceed(environment())
       case ZLayer.ExtendScope(self) =>
         ZIO
           .scopeWith(memoMap.getOrElseMemoize(_)(self))
@@ -604,10 +604,10 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
   private final case class Fresh[RIn, E, ROut](self: ZLayer[RIn, E, ROut]) extends ZLayer[RIn, E, ROut]
 
   /**
-   * A layer that only returns an environment. It is not a case class, because
-   * the `MemoMap` must tell two of them apart, even when they look the same.
+   * A layer that only returns an environment, without anything to wait for or
+   * to release.
    */
-  private final class Immediate[-RIn, +ROut](val environment: () => URIO[RIn, ZEnvironment[ROut]])
+  private final case class Immediate[-RIn, +ROut](environment: () => URIO[RIn, ZEnvironment[ROut]])
       extends ZLayer[RIn, Nothing, ROut]
 
   private final case class Scoped[-RIn, +E, +ROut](self: ZIO[RIn with Scope, E, ZEnvironment[ROut]])
@@ -1152,7 +1152,7 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * output.
    */
   def environment[A](implicit trace: Trace): ZLayer[A, Nothing, A] =
-    new Immediate(() => ZIO.environment[A])
+    Immediate(() => ZIO.environment[A])
 
   /**
    * Constructs a layer that refails with the specified cause.
@@ -1200,14 +1200,14 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * `provide` calls with the same layer get two different counters.
    */
   def succeed[A: Tag](a: => A)(implicit trace: Trace): ULayer[A] =
-    new Immediate(() => Exit.succeed(ZEnvironment(a)))
+    Immediate(() => Exit.succeed(ZEnvironment(a)))
 
   /**
    * Constructs a layer from the specified value, which must return one or more
    * services.
    */
   def succeedEnvironment[A](a: => ZEnvironment[A])(implicit trace: Trace): ULayer[A] =
-    new Immediate(() => Exit.succeed(a))
+    Immediate(() => Exit.succeed(a))
 
   /**
    * Lazily constructs a layer. This is useful to avoid infinite recursion when
