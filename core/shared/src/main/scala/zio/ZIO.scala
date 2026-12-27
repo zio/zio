@@ -17,7 +17,7 @@
 package zio
 
 import zio.internal.FiberScope
-import zio.metrics.MetricLabel
+import zio.metrics.{MetricKey, MetricLabel}
 import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
@@ -5612,7 +5612,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     tagged(Set(tag) ++ tags.toSet)
 
   /**
-   * Tags each metric in this effect with the specific tag.
+   * Tags each metric in this effect with the specific tags. A tag replaces the
+   * one that an outer `tagged` or `taggedScoped` sets for the same key, and is
+   * itself replaced by the one that the metric has for this key.
    */
   def tagged(tags: => Set[MetricLabel]): Tagged =
     new Tagged(() => tags)
@@ -5633,10 +5635,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
   /**
    * Adds the specified set of metric tags to every metric updated by this fiber
-   * until the scope closes, when the previous tags are restored.
+   * until the scope closes, when the previous tags are restored. A tag replaces
+   * the current one for the same key, as in `tagged`.
    */
   def taggedScoped(tags: => Set[MetricLabel])(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-    FiberRef.currentTags.locallyScopedWith(_ ++ tags)
+    FiberRef.currentTags.locallyScopedWith(MetricKey.mergeTags(_, tags))
 
   /**
    * Retrieves the metric tags associated with the current scope.
@@ -6741,14 +6744,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   final class Tagged(val tags: () => Set[MetricLabel]) { self =>
 
     /**
-     * Runs `zio` with the tags added to the current metric tags; the metrics
-     * updated in `zio` carry them.
+     * Runs `zio` with the tags added to the current metric tags, replacing the
+     * ones for the same keys; the metrics updated in `zio` carry them.
      */
     def apply[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-      FiberRef.currentTags.locallyWith { stack =>
-        if (stack.isEmpty) tags()
-        else stack ++ tags()
-      }(zio)
+      FiberRef.currentTags.locallyWith(MetricKey.mergeTags(_, tags()))(zio)
   }
 
   @inline

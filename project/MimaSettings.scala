@@ -46,7 +46,11 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: `Metric#tagged(Set)` is abstract, so that each metric adds the tags to its key
+        exclude[DirectMissingMethodProblem](
+          "zio.metrics.Metric.tagged(scala.collection.immutable.Set)zio.metrics.Metric"
+        )
       ),
       mimaFailOnProblem := failOnProblem
     )
