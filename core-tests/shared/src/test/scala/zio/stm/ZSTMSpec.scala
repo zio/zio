@@ -918,6 +918,32 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- txn2.commit
           result <- fib.join
         } yield assert(result)(equalTo(1))
+      },
+      test("runs a right side that fails only once") {
+        ZIO.suspendSucceed {
+          var runs  = 0
+          val right = STM.suspend { runs += 1; STM.fail("right") }
+
+          def runsOf(stm: STM[String, Any]): UIO[(Exit[String, Any], Int)] =
+            ZIO.succeed { runs = 0 } *> stm.commit.exit.map((_, runs))
+
+          for {
+            afterRetry <- runsOf(STM.retry orElse right)
+            afterFail  <- runsOf(STM.fail("left") orElse right)
+            nested     <- runsOf(STM.retry orElse (STM.retry orElse (STM.retry orElse right)))
+          } yield assertTrue(
+            afterRetry == ((Exit.fail("right"), 1)),
+            afterFail == ((Exit.fail("right"), 1)),
+            nested == ((Exit.fail("right"), 1))
+          )
+        }
+      },
+      test("dies when the right side throws") {
+        val boom = new RuntimeException("boom")
+        for {
+          afterRetry <- (STM.retry orElse (throw boom)).commit.exit
+          afterFail  <- (STM.fail("left") orElse (throw boom)).commit.exit
+        } yield assert(afterRetry)(dies(equalTo(boom))) && assert(afterFail)(dies(equalTo(boom)))
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
