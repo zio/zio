@@ -1579,9 +1579,13 @@ sealed trait ZIO[-R, +E, +A]
   /**
    * Returns an effect that races this effect with all the specified effects,
    * yielding the value of the first effect to succeed with a value. The losers
-   * are interrupted one after another in a background fiber, and the result is
-   * returned without waiting for them to finish. If every effect fails, the
-   * returned effect fails with the cause of the last one to fail.
+   * are interrupted. If every effect fails, the returned effect fails with the
+   * cause of the last one to fail.
+   *
+   * WARNING: The race will safely interrupt the losers, but will not resume
+   * until all of them have been cleanly terminated. If early return is desired,
+   * then call `disconnect` on this effect and on each of the others: their
+   * interruption is then performed in the background.
    */
   final def raceAll[R1 <: R, E1 >: E, A1 >: A](
     ios0: => Iterable[ZIO[R1, E1, A1]]
@@ -1589,20 +1593,13 @@ sealed trait ZIO[-R, +E, +A]
     val ios = ios0
 
     def arbiter[E1, A1](
-      fibers: List[Fiber[E1, A1]],
       winner: Fiber[E1, A1],
       promise: Promise[E1, (A1, Fiber[E1, A1])],
       fails: Ref[Int]
     )(res: Exit[E1, A1]): URIO[R1, Any] =
       res.foldExitZIO[R1, Nothing, Unit](
         e => ZIO.flatten(fails.modify((c: Int) => (if (c == 0) promise.failCause(e).unit else Exit.unit) -> (c - 1))),
-        a =>
-          promise
-            .succeed(a -> winner)
-            .flatMap(set =>
-              if (set) fibers.foldLeft(ZIO.unit)((io, f) => if (f eq winner) io else io <* f.interrupt)
-              else ZIO.unit
-            )
+        a => promise.succeed(a -> winner).unit
       )
 
     for {
@@ -1612,13 +1609,18 @@ sealed trait ZIO[-R, +E, +A]
              for {
                fs <- ZIO.foreach(self :: ios.toList)(io => graft.applyOnExit(ZIO.interruptible(io)).fork)
                _ <- fs.foldLeft[ZIO[R1, E1, Any]](ZIO.unit) { case (io, f) =>
-                      io *> f.await.flatMap(arbiter(fs, f, done, fails)).fork
+                      io *> f.await.flatMap(arbiter(f, done, fails)).fork
                     }
 
-               inheritAll = { (res: (A1, Fiber[E1, A1])) => res._2.inheritAll.as(res._1) }
-
-               c <- restore(done.await.flatMap(inheritAll))
+               c <- restore(done.await)
                       .onInterrupt(fs.foldLeft(ZIO.unit)((io, f) => io <* f.interrupt))
+                      .flatMap { case (a, winner) =>
+                        val losers = fs.filterNot(_ eq winner)
+
+                        // Only the wait is interruptible: every loser gets the signal, whatever happens to the caller.
+                        ZIO.foreachDiscard(losers)(_.interruptFork) *>
+                          restore(winner.inheritAll *> ZIO.foreachDiscard(losers)(_.await)).as(a)
+                      }
              } yield c
            }
     } yield c
@@ -5189,6 +5191,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   /**
    * Races an `IO[E, A]` against zero or more other effects. Yields either the
    * first success or the last failure.
+   *
+   * Like `ZIO#raceAll`, it interrupts the losers and waits until they have
+   * terminated.
    */
   def raceAll[R, R1 <: R, E, A](
     zio: => ZIO[R, E, A],
@@ -5201,9 +5206,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    * yielding the first result to complete, whether by success or failure. If
    * neither effect completes, then the composed effect will not complete.
    *
-   * The losers are interrupted, and the result is returned as soon as the first
-   * effect completes, without waiting for the losers' finalizers to finish.
-   * This differs from `ZIO#raceFirst`, which waits for the loser to terminate.
+   * WARNING: The race will safely interrupt the losers, but will not resume
+   * until all of them have been cleanly terminated. If early return is desired,
+   * then call `disconnect` on each effect: their interruption is then performed
+   * in the background.
    */
   def raceFirst[R, R1 <: R, E, A](zio: ZIO[R, E, A], ios: Iterable[ZIO[R1, E, A]])(implicit
     trace: Trace
