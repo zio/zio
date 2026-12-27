@@ -132,7 +132,8 @@ private[zio] abstract class RingBuffer[A](override final val capacity: Int)
     while (state == STATE_LOOP) {
       // Read `tail` before `head`. With the opposite order, `head` can be older
       // than `tail`, and the queue then looks fuller than it is. If `tail` is
-      // old, the checks below fail and we try again.
+      // old, the checks below fail and we try again. With this order, `forQueue`
+      // can't be negative: `<= 0` is only a safety net.
       curTail = aTail.get
       curHead = aHead.get
       val size      = curTail - curHead
