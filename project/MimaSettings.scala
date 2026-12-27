@@ -46,7 +46,9 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        // 2.2.0: `ConfigProvider#flatten` is abstract
+        exclude[DirectMissingMethodProblem]("zio.ConfigProvider.flatten()zio.ConfigProvider#Flat")
       ),
       mimaFailOnProblem := failOnProblem
     )
