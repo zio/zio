@@ -585,6 +585,7 @@ module.exports = {
       label: "Migration Guides",
       collapsed: false,
       items: [
+        "guides/migrate/zio-2.2-migration-guide",
         "guides/migrate/zio-2.x-migration-guide",
         "guides/migrate/from-akka",
         "guides/migrate/from-cats-effect",
