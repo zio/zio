@@ -1108,11 +1108,6 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     ZChannel.unwrapScopedWith(m)
   }
 
-  /** Returns a channel that never completes */
-  @deprecated("use ZChannel.never", "3.0.0")
-  final def never(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =
-    ZChannel.fromZIO(ZIO.never)
-
   /**
    * Translates channel failure into death of the fiber, making all failures
    * unchecked and not a part of the type of the channel.
@@ -2424,32 +2419,6 @@ object ZChannel {
       }
     }
   }
-
-  /**
-   * Creates a channel that runs the channels written by `channels`, up to `n`
-   * of them at the same time, with the back pressure merge strategy, like the
-   * other `mergeAllWith` overload. Passing `MergeStrategy.BackPressure` as the
-   * argument selects this overload. To call the other one, omit the argument or
-   * pass a value typed as `MergeStrategy`.
-   */
-  @deprecated("use mergeAllWith with `MergeStrategy`", "2.1.7")
-  def mergeAllWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
-    channels: ZChannel[
-      Env,
-      InErr,
-      InElem,
-      InDone,
-      OutErr,
-      ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
-      OutDone
-    ],
-    n: => Int,
-    bufferSize: => Int /* = 16*/,
-    mergeStrategy: MergeStrategy.BackPressure.type
-  )(
-    f: (OutDone, OutDone) => OutDone
-  )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
-    mergeAllWith(channels, n, bufferSize, mergeStrategy: MergeStrategy)(f)
 
   /** Returns a channel that never completes */
   final def never(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =

@@ -3559,14 +3559,6 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     self.mapError(Some(_)).someOrFail(None)
 
   /**
-   * Extracts the optional value, or returns the given 'default'. Superseded by
-   * `someOrElse` with better type inference. This method was left for binary
-   * compatibility.
-   */
-  protected def someOrElse[A2](default: => A2)(implicit ev: A <:< Option[A2], trace: Trace): ZStream[R, E, A2] =
-    map(_.getOrElse(default))
-
-  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   def someOrElse[A2, C](default: => C)(implicit ev0: A <:< Option[A2], ev1: C <:< A2, trace: Trace): ZStream[R, E, A2] =
@@ -4651,23 +4643,6 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     mapAccum(0L)((index, a) => (index + 1, (a, index)))
 
   /**
-   * Zips the two streams so that when a value is emitted by either of the two
-   * streams, it is combined with the latest value from the other stream to
-   * produce a result.
-   *
-   * Deprecated: use `zipLatestWith`, which this method calls.
-   *
-   * Note: tracking the latest value is done on a per-chunk basis. Only the last
-   * element of a chunk becomes the latest value of its stream, so the other
-   * elements are never paired with later values of the other stream.
-   */
-  @deprecated("use zipLatestWith", "2.0.3")
-  def zipWithLatest[R1 <: R, E1 >: E, A2, A3](
-    that: => ZStream[R1, E1, A2]
-  )(f: (A, A2) => A3)(implicit trace: Trace): ZStream[R1, E1, A3] =
-    zipLatestWith(that)(f)
-
-  /**
    * Zips each element with the next element if present. The last element is
    * paired with `None`, so it is emitted only when the stream ends.
    */
@@ -4839,14 +4814,6 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def dieMessage(msg: => String)(implicit trace: Trace): ZStream[Any, Nothing, Nothing] =
     fromZIO(ZIO.dieMessage(msg))
-
-  /**
-   * The stream that emits the success value of the [[zio.Exit]] value `exit` as
-   * its only element, or fails with the cause of `exit`.
-   */
-  @deprecated("use `ZStream.fromZIO` instead", "2.1.14")
-  def done[E, A](exit: => Exit[E, A])(implicit trace: Trace): ZStream[Any, E, A] =
-    fromZIO(exit)
 
   /**
    * The empty stream
