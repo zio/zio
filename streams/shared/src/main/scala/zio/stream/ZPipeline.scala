@@ -531,6 +531,11 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. Uses a default
+   *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
+   *   elements (unbounded when `n + 16 > 65536`), meaning a very large `n` with
+   *   a slow consumer will read ahead through the stream.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
@@ -2168,6 +2173,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. Uses a default
+   *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
+   *   elements (unbounded when `n + 16 > 65536`), meaning a very large `n` with
+   *   a slow consumer will read ahead through the stream.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
@@ -2182,6 +2192,16 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. The internal buffer
+   *   holds up to `n + bufferSize` in-flight elements (unbounded when `n +
+   *   bufferSize > 65536`), so a very large `n` with a slow consumer will read
+   *   ahead through the stream.
+   * @param bufferSize
+   *   Number of completed elements that can be buffered downstream in addition
+   *   to the `n` elements being mapped concurrently (queue capacity `n +
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
+   *   than 1 are treated as 1.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
