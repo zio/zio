@@ -108,6 +108,17 @@ object ScopedRef {
     }
 
   /**
+   * Makes `valueScope` close when `parent` closes, or at once if `parent` is
+   * already closed. Returns the scope to close to release the value earlier.
+   *
+   * A value is acquired in a scope of its own, and attached once it's complete:
+   * otherwise, if `parent` closed during the acquisition, the first resources
+   * of the value would be released before the last ones, which can use them.
+   */
+  private[zio] def attach(valueScope: Scope.Closeable, parent: Scope)(implicit trace: Trace): UIO[Scope.Closeable] =
+    parent.fork.flatMap(child => child.addFinalizerExit(valueScope.close(_)).as(child))
+
+  /**
    * The state is the current value and its scope. The lock makes calls to `set`
    * run one after another.
    */

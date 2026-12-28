@@ -128,33 +128,38 @@ object Cached {
   private def makeManual[R, Error, Resource](
     acquire: ZIO[R, Error, Resource]
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Manual[Error, Resource]] =
-    for {
-      env <- ZIO.environment[R]
-      // Sequential even when the enclosing scope is parallel: a value can use the resources that it acquired first
-      scope <- ZIO.scopeWith(_.forkWith(ExecutionStrategy.Sequential))
-      acquireNew =
-        acquireEntry(acquire.provideSomeEnvironment[Scope](valueScope => env.add[Scope](valueScope.get)), scope)
-      first     <- acquireNew
-      current   <- Ref.make(first)
-      semaphore <- Semaphore.make(1)
-    } yield Manual(current, acquireNew, semaphore)
+    ZIO.uninterruptible {
+      for {
+        env <- ZIO.environment[R]
+        acquireNew = acquireEntry(
+                       acquire.provideSomeEnvironment[Scope](valueScope => env.add[Scope](valueScope.get))
+                     )
+        first      <- acquireNew
+        cacheScope <- ZIO.scopeWith(_.fork)
+        entry      <- first.attachTo(cacheScope)
+        current    <- Ref.make(entry)
+        semaphore  <- Semaphore.make(1)
+      } yield Manual(current, acquireNew, cacheScope, semaphore)
+    }
 
   /**
    * The result of an acquisition, and the scope that holds its resources.
    */
-  private final case class Entry[Error, Resource](result: Exit[Error, Resource], scope: Scope.Closeable)
+  private final case class Entry[Error, Resource](result: Exit[Error, Resource], scope: Scope.Closeable) {
+    def attachTo(parent: Scope)(implicit trace: Trace): UIO[Entry[Error, Resource]] =
+      ScopedRef.attach(scope, parent).map(attached => copy(scope = attached))
+  }
 
   /**
-   * Runs `acquire` in a new child of `parent`. When it fails, the resources
-   * that it already acquired are released.
+   * Runs `acquire` in a new scope. When it fails, the resources that it already
+   * acquired are released.
    */
   private def acquireEntry[Error, Resource](
-    acquire: ZIO[Scope, Error, Resource],
-    parent: Scope
+    acquire: ZIO[Scope, Error, Resource]
   )(implicit trace: Trace): UIO[Entry[Error, Resource]] =
     ZIO.uninterruptible {
       for {
-        scope  <- parent.fork
+        scope  <- Scope.make
         result <- scope.extend[Any](acquire).onError(cause => scope.close(Exit.failCause(cause))).exit
       } yield Entry(result, scope)
     }
@@ -162,6 +167,7 @@ object Cached {
   private final case class Manual[Error, Resource](
     current: Ref[Entry[Error, Resource]],
     acquireNew: UIO[Entry[Error, Resource]],
+    cacheScope: Scope,
     semaphore: Semaphore
   ) extends Cached[Error, Resource] {
     def get(implicit trace: Trace): IO[Error, Resource] = current.get.flatMap(_.result)
@@ -179,7 +185,11 @@ object Cached {
           acquireNew.flatMap { next =>
             next.result match {
               case _: Exit.Success[Resource] =>
-                current.getAndSet(next).flatMap(previous => onRelease(previous.scope.close(Exit.unit)))
+                for {
+                  entry    <- next.attachTo(cacheScope)
+                  previous <- current.getAndSet(entry)
+                  _        <- onRelease(previous.scope.close(Exit.unit))
+                } yield ()
               case failure: Exit.Failure[Error] => failure
             }
           }
