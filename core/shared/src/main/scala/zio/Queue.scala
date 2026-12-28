@@ -426,7 +426,8 @@ object Queue extends QueuePlatformSpecific {
               currentItem match {
                 case null =>
                   takers.addFirst(taker)
-                  // `shutdown` can have run while `taker` was out of `takers`, so nobody else would interrupt it
+                  // `shutdown` can have run while `taker` was out of `takers`, so nobody else would interrupt it. On Native,
+                  // `addFirst` takes all the others out for a moment too: that's why all of them are interrupted here.
                   if (shutdownFlag.get) unsafePollAll(takers).foreach(_.unsafe.completeWith(interruptAsNone)(Unsafe))
                   keepPolling = false
                 case a =>
@@ -510,7 +511,8 @@ object Queue extends QueuePlatformSpecific {
                   putter._2.unsafe.done(Exit.`true`)(Unsafe.unsafe)
                 else if (!offered) {
                   putters0.addFirst(putter)
-                  // `shutdown` can have run while `putter` was out of `putters`, so nobody else would interrupt it
+                  // `shutdown` can have run while `putter` was out of `putters`, so nobody else would interrupt it. On Native,
+                  // `addFirst` takes all the others out for a moment too: that's why all of them are interrupted here.
                   if (shutdownFlag.get) shutdown(FiberId.None)(Trace.empty, Unsafe)
                 }
                 if (!offered || queue.isFull()) {
