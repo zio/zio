@@ -4,6 +4,8 @@ import zio.test.Assertion._
 import zio.test.TestAspect._
 import zio.test._
 
+import java.lang.ref.WeakReference
+
 object SemaphoreSpec extends ZIOBaseSpec {
   override def spec = suite("SemaphoreSpec")(
     test("withPermit automatically releases the permit if the effect is interrupted") {
@@ -352,7 +354,36 @@ object SemaphoreSpec extends ZIOBaseSpec {
           _       <- closing.join *> waiter.await *> ZIO.foreachDiscard(behind)(_.join)
           after   <- sem.available
         } yield assertTrue(after == 3L)
-      } @@ exceptJS(nonFlaky(2000)) @@ timeout(30.seconds)
+      } @@ exceptJS(nonFlaky(2000)) @@ timeout(30.seconds),
+      test("closing the scope of a waiting fiber while a release wakes 20 others before it loses no permit or fiber") {
+        for {
+          sem     <- Semaphore.make(21L)
+          holder  <- hold(sem, 21L)
+          before  <- ZIO.foreach(1 to 20)(_ => sem.withPermit(ZIO.unit).fork.tap(suspended))
+          scope   <- Scope.make
+          waiter  <- scope.extend[Any](sem.withPermitScoped).fork
+          _       <- suspended(waiter)
+          closing <- scope.close(Exit.unit).fork
+          _       <- holder.release
+          _       <- closing.join *> waiter.await *> ZIO.foreachDiscard(before)(_.join)
+          after   <- sem.available
+        } yield assertTrue(after == 21L)
+      } @@ timeout(30.seconds),
+      test("interrupting the second waiting fiber gives no permit to the first one") {
+        for {
+          sem       <- Semaphore.make(1L)
+          holder    <- hold(sem, 1L)
+          first     <- sem.withPermit(ZIO.unit).fork
+          _         <- suspended(first)
+          second    <- sem.withPermit(ZIO.unit).fork
+          _         <- suspended(second)
+          _         <- second.interrupt
+          waiting   <- sem.awaiting
+          available <- sem.available
+          _         <- holder.release *> first.join
+          after     <- sem.available
+        } yield assertTrue(waiting == 1L, available == 0L, after == 1L)
+      } @@ timeout(10.seconds)
     ),
     test("awaiting returns the count of waiting fibers") {
       for {
@@ -364,7 +395,23 @@ object SemaphoreSpec extends ZIOBaseSpec {
         waitingEnd   <- semaphore.awaiting.repeatUntil(_ == 0)
       } yield assertTrue(waitingStart == 10, waitingEnd == 0)
     } @@ timeout(10.seconds)
-  ) @@ exceptJS(nonFlaky)
+  ) @@ exceptJS(nonFlaky) + memorySuite
+
+  // Not in the suite above, which runs each test 100 times: this one calls the garbage collector.
+  def memorySuite = suite("SemaphoreSpec memory")(
+    test("a fiber that stopped waiting in withPermitScoped can be collected while its scope is open") {
+      for {
+        sem   <- Semaphore.make(0L)
+        scope <- Scope.make
+        weakRef <- scope.extend[Any](sem.withPermitScoped).fork.flatMap { waiter =>
+                     suspended(waiter) *> waiter.interrupt.as(new WeakReference(waiter))
+                   }
+        _ <-
+          (ZIO.succeed(java.lang.System.gc()) *> Live.live(ZIO.sleep(100.millis))).repeatUntil(_ => weakRef.get == null)
+        _ <- scope.close(Exit.unit)
+      } yield assertCompletes
+    } @@ timeout(10.seconds) @@ jvmOnly
+  )
 
   final case class Holder(release: UIO[Unit])
 

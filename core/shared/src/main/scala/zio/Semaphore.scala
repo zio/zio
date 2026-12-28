@@ -233,6 +233,8 @@ object Semaphore {
             // would wait until then.
             leaveWhenScopeCloses *> restore(await(waiter)).catchAllCause { cause =>
               leave(waiter)
+              // The finalizer keeps `waiter` until the scope closes: without its callback, it doesn't keep the fiber.
+              waiter.set(Exit.unit)
               Exit.failCause(cause)
             }
           }
@@ -410,15 +412,15 @@ object Semaphore {
     }
 
     /**
-     * Resumes the fiber of a waiter that has all its permits. If its scope was
-     * closed in the meantime, its permits are already released, so the
-     * interruption must stay.
+     * Resumes the fiber of a waiter that has all its permits. If the fiber
+     * stopped waiting or its scope was closed in the meantime, its permits are
+     * already released, so the `Exit` must stay.
      */
     @tailrec
     private def grant(waiter: Waiter): Unit = {
-      val state         = waiter.get
-      val isInterrupted = state.isInstanceOf[Exit[?, ?]]
-      if (!isInterrupted) {
+      val state          = waiter.get
+      val isStillWaiting = !state.isInstanceOf[Exit[?, ?]]
+      if (isStillWaiting) {
         if (!waiter.compareAndSet(state, Granted)) grant(waiter)
         else if (state ne null) state.asInstanceOf[UIO[Unit] => Unit](Exit.unit)
         // Otherwise the fiber has not suspended yet: `await` sees `Granted` and goes on.
@@ -434,6 +436,7 @@ object Semaphore {
       val interruption = Exit.interrupt(closerId)
       waiter.getAndSet(interruption) match {
         case null | Granted => // `await` sees the interruption, or has ended.
+        case _: Exit[?, ?]  => // The fiber has already stopped waiting.
         case callback       => callback.asInstanceOf[UIO[Unit] => Unit](interruption)
       }
     }
@@ -471,8 +474,9 @@ object Semaphore {
     /**
      * A fiber waiting for permits. Its value is `null` until the fiber
      * suspends, then the fiber's callback, then `Granted` once it has all its
-     * permits, or an interruption once its scope is closed. `missing`, `prev`,
-     * `next`, `queued` and `hasLeft` are guarded by the semaphore's lock.
+     * permits, or an `Exit` once the fiber stopped waiting or its scope is
+     * closed. `missing`, `prev`, `next`, `queued` and `hasLeft` are guarded by
+     * the semaphore's lock.
      */
     final class Waiter(val requested: Long, var missing: Long) extends AtomicReference[AnyRef](null) {
       var prev: Waiter    = null
