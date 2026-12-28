@@ -217,17 +217,26 @@ object Semaphore {
 
     def withPermitsScoped(n: Long)(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
       if (n > 0L)
-        ZIO
-          .acquireRelease(ZIO.succeed(if (tryAcquire(n)) Acquired else acquireOrWait(n))) { waiter =>
-            if (waiter eq Acquired) ZIO.succeed(release(n))
-            else
-              ZIO.fiberIdWith { closerId =>
-                leave(waiter)
-                interruptWait(waiter, closerId)
-                Exit.unit
+        ZIO.uninterruptibleMask { restore =>
+          val waiter = if (tryAcquire(n)) Acquired else acquireOrWait(n)
+          if (waiter eq Acquired) ZIO.addFinalizer(ZIO.succeed(release(n))).unit
+          else {
+            val leaveWhenScopeCloses =
+              ZIO.addFinalizer {
+                ZIO.fiberIdWith { closerId =>
+                  leave(waiter)
+                  interruptWait(waiter, closerId)
+                  Exit.unit
+                }
               }
+            // A fiber that stops waiting leaves at once: its scope can stay open for long, and the fibers behind it
+            // would wait until then.
+            leaveWhenScopeCloses *> restore(await(waiter)).catchAllCause { cause =>
+              leave(waiter)
+              Exit.failCause(cause)
+            }
           }
-          .flatMap(waiter => if (waiter eq Acquired) Exit.unit else await(waiter))
+        }
       else if (n == 0L) ZIO.unit
       else ZIO.die(negativePermits(n))
 
@@ -370,14 +379,18 @@ object Semaphore {
     /**
      * Takes an interrupted waiter out of the list and hands out the permits it
      * got. If it is no longer in the list it got all of them, and releases
-     * them.
+     * them. Does nothing the second time: a scoped waiter leaves when its wait
+     * fails and when its scope closes.
      */
     private def leave(waiter: Waiter): Unit =
       wake(synchronized {
-        if (waiter.queued) {
+        if (waiter.hasLeft) null
+        else if (waiter.queued) {
+          waiter.hasLeft = true
           unlink(waiter)
           handOut(waiter.requested - waiter.missing)
         } else {
+          waiter.hasLeft = true
           getAndAdd(waiter.requested)
           handOutReleased()
         }
@@ -455,12 +468,14 @@ object Semaphore {
      * A fiber waiting for permits. Its value is `null` until the fiber
      * suspends, then the fiber's callback, then `Granted` once it has all its
      * permits, or an interruption once its scope is closed. `missing`, `prev`,
-     * `next` and `queued` are guarded by the semaphore's lock.
+     * `next`, `queued` and `hasLeft` are guarded by the semaphore's lock.
      */
     final class Waiter(val requested: Long, var missing: Long) extends AtomicReference[AnyRef](null) {
       var prev: Waiter    = null
       var next: Waiter    = null
       var queued: Boolean = true
+      // Whether the fiber gave up waiting, or its scope closed.
+      var hasLeft: Boolean = false
     }
 
     /**

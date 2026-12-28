@@ -271,6 +271,45 @@ object SemaphoreSpec extends ZIOBaseSpec {
           after    <- sem.available
         } yield assertTrue(inScope == 0L, after == 1L)
       },
+      test("a fiber that stops waiting in withPermitsScoped lets the next ones in while its scope is open") {
+        for {
+          sem         <- Semaphore.make(1L)
+          holder      <- hold(sem, 1L)
+          scope       <- Scope.make
+          stopped     <- scope.extend[Any](sem.withPermitScoped).fork
+          _           <- suspended(stopped)
+          behind      <- sem.withPermit(ZIO.unit).fork
+          _           <- suspended(behind)
+          _           <- stopped.interrupt
+          waiting     <- sem.awaiting
+          _           <- holder.release *> behind.join
+          beforeClose <- sem.available
+          _           <- scope.close(Exit.unit)
+          afterClose  <- sem.available
+        } yield assertTrue(waiting == 1L, beforeClose == 1L, afterClose == 1L)
+      } @@ timeout(10.seconds),
+      test("a fiber interrupted in withPermitsScoped as it gets its permits gives them back once") {
+        for {
+          sem     <- Semaphore.make(1L)
+          holder  <- hold(sem, 1L)
+          scope   <- Scope.make
+          waiter  <- scope.extend[Any](sem.withPermitScoped).fork
+          _       <- suspended(waiter)
+          _       <- holder.release <&> waiter.interrupt
+          _       <- scope.close(Exit.unit)
+          after   <- sem.available
+          waiting <- sem.awaiting
+        } yield assertTrue(after == 1L, waiting == 0L)
+      } @@ exceptJS(nonFlaky(2000)) @@ timeout(30.seconds),
+      test("a fiber that times out in withPermitsScoped stops waiting while its scope is open") {
+        ZIO.scoped {
+          for {
+            sem     <- Semaphore.make(0L)
+            result  <- Live.live(sem.withPermitScoped.timeout(1.milli))
+            waiting <- sem.awaiting
+          } yield assertTrue(result.isEmpty, waiting == 0L)
+        }
+      } @@ timeout(10.seconds),
       test("closing the scope of a fiber that waits in withPermitsScoped interrupts it, and only it") {
         for {
           sem       <- Semaphore.make(3L)
