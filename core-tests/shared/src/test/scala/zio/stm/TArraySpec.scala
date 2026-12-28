@@ -810,7 +810,13 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.empty[Int].commit
           result <- tArray.minOption.commit
         } yield assert(result)(isNone)
-      }
+      },
+      test("passes a leading null to the Ordering") {
+        for {
+          tArray <- TArray.make[String](null, "b").commit
+          result <- tArray.minOption.commit.exit
+        } yield assert(result)(dies(isSubtype[NullPointerException](anything)))
+      } @@ exceptJS
     ),
     suite("reduceOption")(
       test("reduces correctly") {
