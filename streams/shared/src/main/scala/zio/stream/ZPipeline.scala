@@ -532,6 +532,11 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. Uses a default
+   *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
+   *   elements (unbounded when `n + 16 > 65536`), meaning a very large `n` with
+   *   a slow consumer will read ahead through the stream.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
@@ -1111,7 +1116,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             result
               .asInstanceOf[ZIO[Env, Err, Out]]
               .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1))
-          else Exit.succeed(ZChannel.unit)
+          else ZChannel.unitChannelExit
         }
       else
         ZChannel.readWithCause(
@@ -1245,7 +1250,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           val result = decoder.decode(byteBuffer, charBuffer, false)
           val chars  = handleCoderResult(result)
           val out    = acc ++ chars
-          if (remainingBytes.isEmpty) out
+          if (remainingBytes.isEmpty && !result.isOverflow) out
           else loop(remainingBytes, out)
         }
         loop(inBytes, Chunk.empty)
@@ -1463,7 +1468,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           val bytes  = handleCoderResult(result)
           val out    = acc ++ bytes
 
-          if (remainingChars.isEmpty) out
+          if (remainingChars.isEmpty && !result.isOverflow) out
           else loop(remainingChars, out)
         }
 
@@ -1861,7 +1866,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
         val toProcess = spare ++ in
         if (toProcess.isEmpty) {
-          ZChannel.unit
+          decodeChannel(spare)
         } else {
           val l = toProcess.size
           val (cs, newSpare) = if (l % 2 == 0) {
@@ -2016,7 +2021,19 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def mapAccum[In, State, Out](
     s: => State
   )(f: (State, In) => (State, Out))(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    mapAccumZIO(s)((s, in) => ZIO.succeed(f(s, in)))
+    ZPipeline.suspend {
+      def accumulator(currS: State): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[Out], Any] =
+        ZChannel.readWithCause(
+          (in: Chunk[In]) => {
+            val (nextS, outs) = in.mapAccum(currS)(f)
+            ZChannel.write(outs) *> accumulator(nextS)
+          },
+          ZChannel.refailCause,
+          ZChannel.unitChannelFn
+        )
+
+      new ZPipeline(accumulator(s))
+    }
 
   /**
    * Creates a pipeline that statefully maps elements with the specified effect.
@@ -2236,6 +2253,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. Uses a default
+   *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
+   *   elements (unbounded when `n + 16 > 65536`), meaning a very large `n` with
+   *   a slow consumer will read ahead through the stream.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
@@ -2250,6 +2272,16 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. The internal buffer
+   *   holds up to `n + bufferSize` in-flight elements (unbounded when `n +
+   *   bufferSize > 65536`), so a very large `n` with a slow consumer will read
+   *   ahead through the stream.
+   * @param bufferSize
+   *   Number of completed elements that can be buffered downstream in addition
+   *   to the `n` elements being mapped concurrently (queue capacity `n +
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
+   *   than 1 are treated as 1.
    * @note
    *   This combinator destroys the chunking structure. It's recommended to use
    *   rechunk afterwards.
@@ -2336,7 +2368,16 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emits the initial state `s` first, then the state after each element.
    */
   def scan[In, Out](s: => Out)(f: (Out, In) => Out)(implicit trace: Trace): ZPipeline[Any, Nothing, In, Out] =
-    scanZIO(s)((out, in) => ZIO.succeed(f(out, in)))
+    ZPipeline.suspend {
+      val s0 = s
+      new ZPipeline(
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccum[In, Out, Out](s0) { (s, a) =>
+            val s1 = f(s, a)
+            (s1, s1)
+          }.channel
+      )
+    }
 
   /**
    * Creates a pipeline that scans elements with the specified effectful
@@ -2347,9 +2388,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     s: => Out
   )(f: (Out, In) => ZIO[Env, Err, Out])(implicit trace: Trace): ZPipeline[Env, Err, In, Out] =
     ZPipeline.suspend {
+      val s0 = s
       new ZPipeline(
-        ZChannel.write(Chunk.single(s)) *>
-          mapAccumZIO[Env, Err, In, Out, Out](s)((s, a) => f(s, a).map(s => (s, s))).channel
+        ZChannel.write(Chunk.single(s0)) *>
+          mapAccumZIO[Env, Err, In, Out, Out](s0)((s, a) => f(s, a).map(s => (s, s))).channel
       )
     }
 

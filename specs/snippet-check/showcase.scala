@@ -1,6 +1,6 @@
 //> using scala 3.9.0
-//> using dep dev.zio::zio:2.1.26
-//> using dep dev.zio::zio-streams:2.1.26
+//> using dep dev.zio::zio:2.1.28
+//> using dep dev.zio::zio-streams:2.1.28
 
 // Compile check for the homepage CodeShowcase snippets
 // (website/src/components/sections/CodeShowcase/data.js).
