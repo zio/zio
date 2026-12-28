@@ -94,15 +94,18 @@ object TPriorityQueueSpec extends ZIOBaseSpec {
     },
     test("peek, take and takeOption on a non-empty queue") {
       val transaction = for {
-        queue <- TPriorityQueue.fromIterable(List(Event(2, "b"), Event(1, "a"), Event(3, "c")))
+        queue <- TPriorityQueue.fromIterable(List(Event(2, "b"), Event(1, "a"), Event(2, "b"), Event(3, "c")))
         peek  <- queue.peek
         take  <- queue.take
         opt1  <- queue.takeOption
         opt2  <- queue.takeOption
         opt3  <- queue.takeOption
-      } yield (peek, take, List(opt1, opt2, opt3))
+        opt4  <- queue.takeOption
+      } yield (peek, take, List(opt1, opt2, opt3, opt4))
       assertZIO(transaction.commit)(
-        equalTo((Event(1, "a"), Event(1, "a"), List(Some(Event(2, "b")), Some(Event(3, "c")), None)))
+        equalTo(
+          (Event(1, "a"), Event(1, "a"), List(Some(Event(2, "b")), Some(Event(2, "b")), Some(Event(3, "c")), None))
+        )
       )
     },
     test("takeUpTo") {
