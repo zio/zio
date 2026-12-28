@@ -82,21 +82,14 @@ object ScopedRefSpec extends ZIOBaseSpec {
           }
       } +
       suite("failed set")(
-        test("get does not return the released old value after a failed set") {
+        test("get returns the old value after a failed set") {
           for {
-            counter <- Counter.make
-            ref     <- ScopedRef.fromAcquire(counter.acquire)
-            result  <- ref.set(ZIO.fail("boom")).either
-            release <- counter.released
-            exit    <- ref.get.exit
-          } yield assertTrue(
-            result == Left("boom"),
-            release == 1,
-            exit.causeOption.flatMap(_.dieOption).exists(_.isInstanceOf[IllegalStateException]),
-            exit.causeOption.flatMap(_.dieOption).map(_.getCause).contains(FiberFailure(Cause.fail("boom")))
-          )
+            ref    <- ScopedRef.make(1)
+            result <- ref.set(ZIO.fail("boom")).either
+            value  <- ref.get
+          } yield assertTrue(result == Left("boom"), value == 1)
         },
-        test("a successful set after a failed set gives get a value again") {
+        test("a successful set after a failed set replaces the value") {
           for {
             counter <- Counter.make
             ref     <- ScopedRef.fromAcquire(counter.acquire)
@@ -115,13 +108,6 @@ object ScopedRefSpec extends ZIOBaseSpec {
             release <- counter.released
           } yield assertTrue(acquire == 2 && release == 2)
         },
-        test("a failed set whose finalizer dies does not leave the released old value") {
-          for {
-            ref  <- ScopedRef.make(1)
-            _    <- ref.set(ZIO.addFinalizer(ZIO.dieMessage("finalizer")) *> ZIO.fail("boom")).exit
-            exit <- ref.get.exit
-          } yield assertTrue(exit.isFailure)
-        },
         test("a failed set whose finalizer dies keeps the error") {
           val defect = new RuntimeException("finalizer")
           for {
@@ -129,14 +115,7 @@ object ScopedRefSpec extends ZIOBaseSpec {
             cause <- ref.set(ZIO.addFinalizer(ZIO.die(defect)) *> ZIO.fail("boom")).sandbox.flip
           } yield assertTrue(cause.failures == List("boom"), cause.defects == List(defect))
         },
-        test("a set doesn't leave the released old value when a finalizer of that value dies") {
-          for {
-            ref  <- ScopedRef.fromAcquire(ZIO.addFinalizer(ZIO.dieMessage("finalizer")).as(1))
-            _    <- ref.set(ZIO.succeed(2)).exit
-            exit <- ref.get.exit
-          } yield assertTrue(exit.isFailure)
-        },
-        test("a set interrupted during its acquisition does not leave the released old value") {
+        test("get returns the new value after a set that was interrupted during its acquisition") {
           for {
             counter <- Counter.make
             ref     <- ScopedRef.fromAcquire(counter.acquire)

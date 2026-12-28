@@ -21,7 +21,7 @@ There are two basic operations, `get` and `set`, plus an asynchronous variant of
 
 - `ScopedRef#get` returns the current value of the scoped ref.
 
-- `ScopedRef#set` sets the scoped ref to a new value. It first releases the resources of the current value, then acquires the new one. When the acquisition fails, `set` fails with its error and the reference holds no value, because the old one is already released: `get` dies with an `IllegalStateException`, whose cause is that failure, until a later `set` succeeds.
+- `ScopedRef#set` sets the scoped ref to a new value. It first releases the resources of the current value, then acquires the new one. When the acquisition fails, `set` fails with its error and `get` still returns the old value, whose resources have already been released.
 
 - `ScopedRef#setAsync` runs `set` in a daemon fiber and returns at once, without waiting for it; failures of that `set` are ignored.
 
@@ -92,7 +92,7 @@ releasing the second resource
 
 ## Interruption
 
-`ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then holds the new value. If a part of the acquisition was made interruptible and is interrupted, the acquisition fails, and the reference holds no value.
+`ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then holds the new value.
 
 Because the acquisition is uninterruptible, a `Fiber` that we manage with a `ScopedRef` by using `forkScoped` must be made interruptible explicitly, for example with `ZIO.interruptible(job).forkScoped`; otherwise releasing it waits for the fiber to finish.
 
