@@ -152,6 +152,32 @@ object SemaphoreSpec extends ZIOBaseSpec {
           awaiting  <- sem.awaiting
         } yield assertTrue(exit.isInterrupted, !ranZIO, after == 1L, awaiting == 0L)
       },
+      test("a waiter gives its permits back once when its effect fails, dies or is interrupted") {
+        for {
+          sem         <- Semaphore.make(3L)
+          holder      <- hold(sem, 2L)
+          started     <- Promise.make[Nothing, Unit]
+          failing     <- sem.withPermits(2L)(ZIO.fail("error")).fork
+          _           <- suspended(failing)
+          dying       <- sem.withPermits(2L)(ZIO.dieMessage("defect")).fork
+          _           <- suspended(dying)
+          interrupted <- sem.withPermits(2L)(started.succeed(()) *> ZIO.never).fork
+          _           <- suspended(interrupted)
+          _           <- holder.release
+          failed      <- failing.await
+          died        <- dying.await
+          _           <- started.await
+          during      <- sem.available
+          exit        <- interrupted.interrupt
+          after       <- sem.available
+        } yield assertTrue(
+          failed == Exit.fail("error"),
+          died.causeOption.exists(_.isDie),
+          during == 1L,
+          exit.isInterrupted,
+          after == 3L
+        )
+      },
       test("no permit is lost when waiters are interrupted at random") {
         for {
           sem     <- Semaphore.make(3L)
