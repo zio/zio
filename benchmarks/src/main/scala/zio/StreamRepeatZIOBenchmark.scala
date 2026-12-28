@@ -13,6 +13,24 @@ import java.util.concurrent.TimeUnit
 @Measurement(iterations = 6, time = 2)
 @Fork(1)
 class StreamRepeatZIOBenchmark {
+  val elements = 100000L
+
+  @Benchmark
+  def repeatZIO(): Long =
+    unsafeRun(ZStream.repeatZIO(ZIO.succeed(1)).take(elements).runCount)
+
+  @Benchmark
+  def repeatZIOOption(): Long =
+    unsafeRun(ZStream.repeatZIOOption(ZIO.succeed(1)).take(elements).runCount)
+}
+
+@State(JScope.Benchmark)
+@BenchmarkMode(Array(Mode.Throughput))
+@OutputTimeUnit(TimeUnit.SECONDS)
+@Warmup(iterations = 5, time = 2)
+@Measurement(iterations = 6, time = 2)
+@Fork(1)
+class StreamRepeatZIOChunkBenchmark {
   @Param(Array("1", "16", "4096"))
   var chunkSize: Int = _
 
@@ -23,14 +41,6 @@ class StreamRepeatZIOBenchmark {
   @Setup
   def setup(): Unit =
     chunk = Chunk.fill(chunkSize)(1)
-
-  @Benchmark
-  def repeatZIO(): Long =
-    unsafeRun(ZStream.repeatZIO(ZIO.succeed(1)).take(elements).runCount)
-
-  @Benchmark
-  def repeatZIOOption(): Long =
-    unsafeRun(ZStream.repeatZIOOption(ZIO.succeed(1)).take(elements).runCount)
 
   @Benchmark
   def repeatZIOChunk(): Long =
