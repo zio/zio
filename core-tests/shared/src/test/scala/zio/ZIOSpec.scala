@@ -1602,6 +1602,23 @@ object ZIOSpec extends ZIOBaseSpec {
           res2.forall(_ == res3)
         )
       },
+      test("ZIO.memoize runs its function with the interruptibility of the first caller") {
+        for {
+          memoized        <- ZIO.memoize((_: Int) => ZIO.checkInterruptible(status => Exit.succeed(status.isInterruptible)))
+          interruptible   <- memoized(1).interruptible
+          uninterruptible <- memoized(2).uninterruptible
+        } yield assertTrue(interruptible, !uninterruptible)
+      },
+      test("ZIO.memoize interrupts its first caller when its function interrupts itself") {
+        for {
+          runs <- Ref.make(0)
+          memoized <- ZIO.memoize { (_: Int) =>
+                        runs.updateAndGet(_ + 1).flatMap(run => if (run == 1) ZIO.interrupt else ZIO.succeed("result"))
+                      }
+          first  <- memoized(1).exit
+          second <- memoized(1).exit
+        } yield assertTrue(first.isInterrupted, second == Exit.succeed("result"))
+      },
       test("ZIO.memoize doesn't hang after its first caller was interrupted while it looked the key up") {
         // `memoize` compares the key with the one already in its map: that interrupts `caller`.
         final class Key(caller: Fiber.Runtime[Any, Any]) {

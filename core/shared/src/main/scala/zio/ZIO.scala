@@ -4947,8 +4947,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
                            map.getOrElse(a, null) match {
                              case null =>
                                val p = Promise.unsafe.make[E, (FiberRefs.Patch, B)](fiberId)
-                               val f2 = ZIO.suspendSucceed {
-                                 isSetter.set(true)
+                               val forked =
                                  restore(f(a).diffFiberRefs).exitWith {
                                    case ex if ex.isInterruptedOnly =>
                                      ref.unsafe.update(_ - a)
@@ -4958,8 +4957,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
                                      p.unsafe.done(ex)
                                      Exit.unit
                                  }.fork
+                               val promise = forked.map { _ =>
+                                 isSetter.set(true)
+                                 p
                                }
-                               (f2.as(p), map.updated(a, p))
+                               (promise, map.updated(a, p))
                              case p => (Exit.succeed(p), map)
                            }
                          }.flatten
