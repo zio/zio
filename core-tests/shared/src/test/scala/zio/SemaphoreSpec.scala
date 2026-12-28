@@ -191,6 +191,13 @@ object SemaphoreSpec extends ZIOBaseSpec {
         } yield assertTrue(after == 3L, waiting == 0L)
       }
     ),
+    test("a fiber that starts to wait while the permit is released is woken") {
+      for {
+        sem   <- Semaphore.make(1L)
+        _     <- ZIO.foreachParDiscard(1 to 3)(_ => sem.withPermit(ZIO.unit).repeatN(3000))
+        after <- sem.available
+      } yield assertTrue(after == 1L)
+    } @@ timeout(10.seconds),
     test("no more permits are held at the same time than the semaphore has") {
       for {
         sem     <- Semaphore.make(3L)

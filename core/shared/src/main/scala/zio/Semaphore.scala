@@ -88,6 +88,10 @@ sealed trait Semaphore extends Serializable {
   /**
    * Returns a scoped workflow that describes acquiring a permit as the
    * `acquire` action and releasing it as the `release` action.
+   *
+   * If the scope is closed while the workflow waits, the wait ends, even in an
+   * uninterruptible region: the workflow fails with an interruption, and holds
+   * no permit.
    */
   def withPermitScoped(implicit trace: Trace): ZIO[Scope, Nothing, Unit]
 
@@ -104,6 +108,10 @@ sealed trait Semaphore extends Serializable {
    * Returns a scoped workflow that describes acquiring the specified number of
    * permits and releasing them when the scope is closed. Dies with an
    * `IllegalArgumentException` when `n` is negative.
+   *
+   * If the scope is closed while the workflow waits, the wait ends, even in an
+   * uninterruptible region: the workflow fails with an interruption, and holds
+   * no permit.
    */
   def withPermitsScoped(n: Long)(implicit trace: Trace): ZIO[Scope, Nothing, Unit]
 
