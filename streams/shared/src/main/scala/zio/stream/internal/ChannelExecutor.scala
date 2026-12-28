@@ -180,20 +180,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                   try {
                     currentChannel = read.more(out)
                   } catch {
-                    case e: Throwable =>
-                      currentChannel = read.done.onExit(Exit.die(e))
+                    case e: Throwable => continueAsReader(read, Exit.die(e))
                   }
                   null
                 },
                 onDone = { (exit: Exit[Any, Any]) =>
-                  val onExit: Exit[Any, Any] => Channel[Env] =
-                    (read.done.onExit _).asInstanceOf[Exit[Any, Any] => Channel[Env]]
-                  try {
-                    currentChannel = onExit(exit)
-                  } catch {
-                    case e: Throwable =>
-                      currentChannel = ZChannel.failCause(Cause.die(e))
-                  }
+                  continueAsReader(read, exit)
                   null
                 }
               )
@@ -209,7 +201,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                     if (isNullOrZIOUnit(prevLastClose)) {
                       closeLastSubstream = f
                     } else {
-                      closeLastSubstream = prevLastClose *> f
+                      closeLastSubstream = closeBoth(prevLastClose, f)
                     }
                   }
 
@@ -438,6 +430,25 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       case _                        => Exit.unit
     }
 
+  /**
+   * Goes on with the channel that `read` returns for the end of its upstream.
+   */
+  private[this] def continueAsReader(read: ZChannel.Read[?, ?, ?, ?, ?, ?, ?, ?, ?, ?], exit: Exit[Any, Any])(implicit
+    trace: Trace
+  ): Unit = {
+    val onExit = (read.done.onExit _).asInstanceOf[Exit[Any, Any] => Channel[Env]]
+    try currentChannel = onExit(exit)
+    catch {
+      case t: Throwable => currentChannel = ZChannel.failCause(Cause.die(t))
+    }
+  }
+
+  /**
+   * Runs both effects, even when the first one dies.
+   */
+  private[this] def closeBoth(first: URIO[Env, Any], second: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] =
+    first.exit.zipWith(second.exit)(_ *> _).unexit
+
   private def runBracketOut(
     bracketOut: ZChannel.BracketOut[Env, Any, Any]
   )(implicit trace: Trace): ChannelState.Effect[Env, Any] =
@@ -474,7 +485,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): URIO[Env, Any] =
     if (finalizers.isEmpty) null
     else
-      provide(ZIO.foreach(finalizers)(_.finalizer.apply(ex).exit))
+      provide(ZIO.foreach(finalizers)(f => ZIO.suspendSucceed(f.finalizer.apply(ex)).exit))
         .map(results => Exit.collectAllDiscard(results))
         .unexit
 
@@ -547,17 +558,26 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             } else Exit.unit
           }
 
-          executeCloseLastSubstream(closeLast).map { _ =>
-            val childExecutor: ErasedExecutor[Env] =
-              new ChannelExecutor(
-                () => self.createChild(emitted),
-                providedEnv,
-                executeCloseLastSubstream
-              )
-            childExecutor.input = input
+          executeCloseLastSubstream(closeLast).foldCauseZIO(
+            // The finalizer of the last child died: this channel fails, like when its upstream fails
+            cause => {
+              val closeEffect =
+                finishSubexecutorWithCloseEffect(Exit.failCause(cause), self.upstreamExecutor.close).effectOrNullIgnored
+              if (closeEffect eq null) Exit.unit else closeEffect
+            },
+            _ =>
+              ZIO.succeed {
+                val childExecutor: ErasedExecutor[Env] =
+                  new ChannelExecutor(
+                    () => self.createChild(emitted),
+                    providedEnv,
+                    executeCloseLastSubstream
+                  )
+                childExecutor.input = input
 
-            activeSubexecutor = Subexecutor.PullFromChild[Env](childExecutor, self)
-          }
+                activeSubexecutor = Subexecutor.PullFromChild[Env](childExecutor, self)
+              }
+          )
         } else {
           val childExecutor: ErasedExecutor[Env] =
             new ChannelExecutor(
@@ -606,7 +626,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       if (isNullOrZIOUnit(lastClose)) {
         closeLastSubstream = thisClose
       } else {
-        closeLastSubstream = lastClose *> thisClose
+        closeLastSubstream = closeBoth(lastClose, thisClose)
       }
 
       replaceSubexecutor(modifiedParent)

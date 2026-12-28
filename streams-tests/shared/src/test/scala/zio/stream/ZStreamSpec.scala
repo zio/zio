@@ -1383,6 +1383,42 @@ object ZStreamSpec extends ZIOBaseSpec {
             ran  <- runs.get
           } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), ran == List(1))
         },
+        test("catchAllCause recovers from a flatMap whose inner finalizer dies before the next element") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .rechunk(1)
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          stream.catchAllCause(_ => ZStream(9)).runCollect.map(result => assertTrue(result == Chunk(1, 9)))
+        },
+        test("catchAllCause recovers from a flatMap whose inner finalizer dies before an effect") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .mapZIO(ZIO.succeed(_))
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          stream.catchAllCause(_ => ZStream(9)).runCollect.map(result => assertTrue(result == Chunk(1, 9)))
+        },
+        test("a stream after a flatMap whose inner finalizer dies doesn't run, read by ZPipeline.fromFunction") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .mapZIO(ZIO.succeed(_))
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          val pipeline = ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))
+          (stream ++ ZStream(5)).via(pipeline).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a finalizer runs after a function given to ensuringWith throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            ran    <- Ref.make(false)
+            exit   <- ZStream(1).ensuringWith(_ => throw boom).ensuring(ran.set(true)).runCollect.exit
+            result <- ran.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), result)
+        },
+        test("a finalizer that is interrupted fails the stream") {
+          val stream = ZStream(1).ensuring(ZIO.interrupt) ++ ZStream(2)
+          stream.runCollect.exit.map(exit => assertTrue(exit.isInterrupted))
+        },
         test("orDie after ensuring dies with the error") {
           val boom = new RuntimeException("boom")
           for {

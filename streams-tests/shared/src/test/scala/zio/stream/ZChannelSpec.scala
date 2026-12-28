@@ -180,6 +180,45 @@ object ZChannelSpec extends ZIOBaseSpec {
           (upstream >>> reader >>> parallel).runCollect.exit.map { exit =>
             assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
           }
+        } @@ timeout(10.seconds),
+        test("a reader whose handlers all throw doesn't hang mapOutZIOPar") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.fromZIO(ZIO.unit) *> ZChannel.write(1)
+          val reader: ZChannel[Any, Any, Int, Any, Nothing, Int, Any] =
+            ZChannel.readWithCause(
+              (_: Int) => throw new RuntimeException("element"),
+              (_: Cause[Any]) => throw boom,
+              (_: Any) => ZChannel.unit
+            )
+          val parallel = ZChannel.identity[Nothing, Int, Any].mapOutZIOPar(2)(ZIO.succeed(_))
+          (upstream >>> reader >>> parallel).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        } @@ timeout(10.seconds),
+        test("the finalizers of all concatMap children run when they die") {
+          val effect   = ZChannel.fromZIO(ZIO.unit)
+          val upstream = ZChannel.write(1) *> effect *> ZChannel.write(2) *> effect *> ZChannel.write(3)
+          for {
+            closed <- Ref.make(Set.empty[Int])
+            _ <- upstream
+                   .concatMap(n => effect.ensuring(closed.update(_ + n) *> ZIO.dieMessage("boom")))
+                   .concatMap((n: Int) => ZChannel.write(n))
+                   .runCollect
+                   .exit
+            result <- closed.get
+          } yield assertTrue(result == Set(1, 2, 3))
+        },
+        test("the environment is restored after a function given to ensuringWith throws") {
+          val inner =
+            ZChannel
+              .fromZIO(ZIO.service[Int])
+              .ensuringWith(_ => throw new RuntimeException("boom"))
+              .provideEnvironment(ZEnvironment(100))
+          inner
+            .catchAllCause(_ => ZChannel.fromZIO(ZIO.service[Int]))
+            .run
+            .provideEnvironment(ZEnvironment(1))
+            .map(result => assertTrue(result == 1))
         },
         test("prompt closure between continuations") {
           Ref.make(Chunk[String]()).flatMap { events =>
