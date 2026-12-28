@@ -53,7 +53,7 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
                 first  <- pull
                 _      <- ZIO.attempt(Files.write(path, Array.fill[Byte](30)(2), StandardOpenOption.APPEND))
                 second <- pull
-              } yield assertTrue(first.size == 10, second.size == 24)
+              } yield assertTrue(first == Chunk.fill[Byte](10)(1), second == Chunk.fill[Byte](24)(2))
             }
           }
         },

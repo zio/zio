@@ -296,23 +296,27 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
       },
       test("read keeps reading full chunks after a short read") {
         for {
-          sizes <- ZStream
-                     .fromSocketServer(8898)
-                     .zip(ZStream.scoped(socketClient(8898)))
-                     .mapZIO { case (serverChannel, clientChannel) =>
-                       ZIO.scoped {
-                         for {
-                           pull   <- serverChannel.read.toPull
-                           _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](5)(1))))
-                           first  <- pull
-                           _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](100)(2))))
-                           second <- pull
-                         } yield (first.size, second.size)
-                       }
-                     }
-                     .runHead
-                     .some
-        } yield assertTrue(sizes._1 == 5, sizes._2 > 5)
+          chunks <- ZStream
+                      .fromSocketServer(8898)
+                      .zip(ZStream.scoped(socketClient(8898)))
+                      .mapZIO { case (serverChannel, clientChannel) =>
+                        ZIO.scoped {
+                          for {
+                            pull   <- serverChannel.read.toPull
+                            _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](5)(1))))
+                            first  <- pull
+                            _      <- ZIO.fromFutureJava(clientChannel.write(ByteBuffer.wrap(Array.fill[Byte](100)(2))))
+                            second <- pull
+                          } yield (first, second)
+                        }
+                      }
+                      .runHead
+                      .some
+        } yield assertTrue(
+          chunks._1 == Chunk.fill[Byte](5)(1),
+          chunks._2.size > 5,
+          chunks._2.forall(_ == 2)
+        )
       },
       test("read emits an empty chunk and ends when the client closes its output") {
         for {
