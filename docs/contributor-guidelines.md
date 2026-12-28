@@ -175,7 +175,7 @@ git push -u origin my-fix
 
 Next, [open a new pull request](https://github.com/zio/zio/compare) on GitHub, and select _compare across forks_. Choose `series/2.x` of `zio/zio` as the base, and your branch in your fork as the head.
 
-In the description, say what the pull request changes and why, and link the issue. If you write `Fixes #1234`, GitHub closes that issue when the pull request is merged. If an AI tool helped, say so too; see [Using AI Tools](#using-ai-tools).
+In the description, include a short "Problem and solution" section that explains both in plain English, for a reader who has not seen the code, and link the issue. If you write `Fixes #1234`, GitHub closes that issue when the pull request is merged. If an AI tool helped, say so too; see [Using AI Tools](#using-ai-tools).
 
 Finally, click _Create pull request_!
 
