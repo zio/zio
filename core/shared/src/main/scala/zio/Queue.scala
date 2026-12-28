@@ -172,27 +172,27 @@ object Queue extends QueuePlatformSpecific {
      * Throws when `requestedCapacity` is less than 1.
      */
     def bounded[A](requestedCapacity: Int, fiberId: FiberId)(implicit unsafe: Unsafe): Queue[A] =
-      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), Strategy.BackPressure(_), fiberId)
+      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), new Strategy.BackPressure(_), fiberId)
 
     /**
      * Makes a new bounded queue with the dropping strategy, outside of a ZIO
      * effect. Throws when `requestedCapacity` is less than 1.
      */
     def dropping[A](requestedCapacity: Int, fiberId: FiberId)(implicit unsafe: Unsafe): Queue[A] =
-      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), Strategy.Dropping(_), fiberId)
+      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), new Strategy.Dropping(_), fiberId)
 
     /**
      * Makes a new bounded queue with the sliding strategy, outside of a ZIO
      * effect. Throws when `requestedCapacity` is less than 1.
      */
     def sliding[A](requestedCapacity: Int, fiberId: FiberId)(implicit unsafe: Unsafe): Queue[A] =
-      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), Strategy.Sliding(_), fiberId)
+      createQueue(MutableConcurrentQueue.bounded[A](requestedCapacity), new Strategy.Sliding(_), fiberId)
 
     /**
      * Makes a new unbounded queue outside of a ZIO effect.
      */
     def unbounded[A](fiberId: FiberId)(implicit unsafe: Unsafe): Queue[A] =
-      createQueue(MutableConcurrentQueue.unbounded[A], Strategy.Dropping(_), fiberId)
+      createQueue(MutableConcurrentQueue.unbounded[A], new Strategy.Dropping(_), fiberId)
 
   }
 
@@ -387,9 +387,7 @@ object Queue extends QueuePlatformSpecific {
       }
   }
 
-  private[zio] sealed abstract class Strategy[A] {
-    def shutdownFlag: AtomicBoolean
-
+  private[zio] sealed abstract class Strategy[A](protected val shutdownFlag: AtomicBoolean) {
     private[this] val draining = new AtomicBoolean(false)
 
     def handleSurplus(
@@ -454,7 +452,7 @@ object Queue extends QueuePlatformSpecific {
 
   private[zio] object Strategy {
 
-    final case class BackPressure[A](shutdownFlag: AtomicBoolean) extends Strategy[A] {
+    final class BackPressure[A](flag: AtomicBoolean) extends Strategy[A](flag) {
       private[this] val notifying = new AtomicBoolean(false)
 
       // A is an item to add
@@ -543,7 +541,7 @@ object Queue extends QueuePlatformSpecific {
       }
     }
 
-    final case class Dropping[A](shutdownFlag: AtomicBoolean) extends Strategy[A] {
+    final class Dropping[A](flag: AtomicBoolean) extends Strategy[A](flag) {
       // do nothing, drop the surplus
       def handleSurplus(
         as: Iterable[A],
@@ -561,7 +559,7 @@ object Queue extends QueuePlatformSpecific {
       def shutdown(fiberId: FiberId)(implicit trace: Trace, unsafe: Unsafe): Unit = ()
     }
 
-    final case class Sliding[A](shutdownFlag: AtomicBoolean) extends Strategy[A] {
+    final class Sliding[A](flag: AtomicBoolean) extends Strategy[A](flag) {
       def handleSurplus(
         as: Iterable[A],
         queue: MutableConcurrentQueue[A],

@@ -45,10 +45,10 @@ object QueueShutdownSpec extends ZIOBaseSpec {
     Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.run(effect).getOrThrowFiberFailure())
 
   private def unbounded(hooks: QueueWithHooks): Queue[String] =
-    Queue.createQueue[String](hooks, Queue.Strategy.Dropping(_), FiberId.None)(Unsafe)
+    Queue.createQueue[String](hooks, new Queue.Strategy.Dropping(_), FiberId.None)(Unsafe)
 
   private def bounded(hooks: QueueWithHooks): Queue[String] =
-    Queue.createQueue[String](hooks, Queue.Strategy.BackPressure(_), FiberId.None)(Unsafe)
+    Queue.createQueue[String](hooks, new Queue.Strategy.BackPressure(_), FiberId.None)(Unsafe)
 
   def spec = suite("QueueShutdownSpec")(
     test("take is interrupted when the queue is shut down before take starts to wait") {
