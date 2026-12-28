@@ -147,6 +147,37 @@ object CachedSpec extends ZIOBaseSpec {
           events <- log.events
         } yield assertTrue(events == Chunk("close connection", "close pool"))
       },
+      test("are released in reverse order when the scope closes during a refresh") {
+        for {
+          log     <- Log.make
+          started <- Promise.make[Nothing, Unit]
+          resume  <- Promise.make[Nothing, Unit]
+          waiting <- Ref.make(false)
+          acquire  = log.acquire *> (started.succeed(()) *> resume.await).whenZIO(waiting.get) *> log.acquire
+          fiber <- ZIO.scoped {
+                     for {
+                       cached <- Cached.manual(acquire)
+                       _      <- waiting.set(true)
+                       fiber  <- cached.refresh.forkDaemon
+                       _      <- started.await
+                     } yield fiber
+                   }
+          _      <- resume.succeed(())
+          _      <- fiber.join
+          events <- log.events
+        } yield assertTrue(
+          events == Chunk(
+            "acquire 1",
+            "acquire 2",
+            "acquire 3",
+            "release 2",
+            "release 1",
+            "acquire 4",
+            "release 4",
+            "release 3"
+          )
+        )
+      },
       test("are released at once by a refresh after the scope has closed") {
         for {
           log    <- Log.make
