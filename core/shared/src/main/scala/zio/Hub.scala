@@ -310,7 +310,7 @@ object Hub {
           ZIO
             .whenZIODiscard(shutdownHook.succeedUnit) {
               ZIO.suspendSucceed {
-                // In this order: see `unsafePutBack`.
+                // In this order: see `unsafeRegister`.
                 subscription.unsubscribe()
                 subscribers.remove(subscription -> pollers)
                 ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId))
@@ -333,7 +333,7 @@ object Hub {
                 val promise = Promise.unsafe.make[Nothing, A](fiberId)(Unsafe)
                 ZIO.suspendSucceed {
                   pollers.offer(promise)
-                  subscribers.add(subscription -> pollers)
+                  strategy.unsafeRegister(subscribers, subscription, pollers)
                   strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
                   if (shutdownFlag.get) ZIO.interrupt else promise.await
                 }.onInterrupt(ZIO.succeed(strategy.unsafeStopWaiting(hub, subscribers, subscription, pollers, promise)))
@@ -416,12 +416,12 @@ object Hub {
         if (poller eq nullPoller) {
           subscribers.remove(subscription -> pollers)
           if (pollers.isEmpty()) keepPolling = false
-          else subscribers.add(subscription -> pollers)
+          else unsafeRegister(subscribers, subscription, pollers)
         } else {
           subscription.poll(empty) match {
             case null =>
-              unsafePutBack(subscribers, subscription, pollers, poller +: unsafePollAll(pollers))
-              if (subscription.isUnsubscribed()) keepPolling = false
+              unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
+              unsafeRegister(subscribers, subscription, pollers)
             case a =>
               unsafeCompletePromise(poller, a)
               unsafeOnHubEmptySpace(hub, subscribers)
@@ -442,28 +442,28 @@ object Hub {
     ): Unit = {
       val others = unsafePollAll(pollers).filterNot(_ == poller)
       if (others.nonEmpty) {
-        unsafePutBack(subscribers, subscription, pollers, others)
+        unsafeOfferAll(pollers, others)
+        unsafeRegister(subscribers, subscription, pollers)
         // A value published while they were out of `pollers` was not given to them.
         unsafeCompletePollers(hub, subscribers, subscription, pollers)
       }
     }
 
     /**
-     * Puts back pollers that were taken out of `pollers`. In the meantime, a
-     * publisher can have seen no poller and removed the subscription from
-     * `subscribers`, so this adds it again: otherwise no publisher would look
-     * at these pollers. The subscription can also have been shut down, which
+     * Adds a subscription to `subscribers`, where publishers look for the ones
+     * that wait. Call it each time pollers are added to `pollers`, or put back:
+     * a publisher that sees no poller removes the subscription.
+     *
+     * The subscription can have been shut down in the meantime, which
      * interrupts only the pollers it finds in `pollers`. `shutdown`
      * unsubscribes before it removes the subscription and the pollers, and this
      * checks it after adding them, so at least one of the two removes them.
      */
-    private def unsafePutBack(
+    final def unsafeRegister(
       subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
       subscription: internal.Hub.Subscription[A],
-      pollers: MutableConcurrentQueue[Promise[Nothing, A]],
-      taken: Chunk[Promise[Nothing, A]]
+      pollers: MutableConcurrentQueue[Promise[Nothing, A]]
     ): Unit = {
-      unsafeOfferAll(pollers, taken)
       subscribers.add(subscription -> pollers)
       if (subscription.isUnsubscribed()) {
         subscribers.remove(subscription -> pollers)

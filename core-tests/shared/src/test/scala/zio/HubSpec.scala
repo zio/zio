@@ -474,6 +474,20 @@ object HubSpec extends ZIOBaseSpec {
           }
         round.repeatN(4999).as(assertCompletes)
       } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take ends when its subscription is shut down while another take of it is interrupted") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](2)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(subscriber.shutdown)
+              _           <- waiting.await
+            } yield ()
+          }
+        round.repeatN(19999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
       test("a take is woken after another take of the same subscription is interrupted during a publish") {
         val round =
           ZIO.scoped {
