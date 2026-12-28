@@ -343,7 +343,9 @@ private final class BoundedHubPow2[A](requestedCapacity: Int) extends Hub[A] {
                 loop = false
               } else {
                 val currentSubscribersIndex = subscribersIndex.get
-                if (currentSubscriberIndex - currentSubscribersIndex < 0) {
+                // `unsubscribe` adds `Int.MaxValue` to `subscriberIndex`, which can make it negative. It sets
+                // `unsubscribed` first, so this reads it after `subscriberIndex`.
+                if (!unsubscribed.get && currentSubscriberIndex - currentSubscribersIndex < 0) {
                   if (subscriberIndex.compareAndSet(currentSubscriberIndex, currentSubscriberIndex + 1)) {
                     if (subscribers.decrementAndGet(currentIndex) == 0) freeUnusedSlot(currentIndex)
                   }

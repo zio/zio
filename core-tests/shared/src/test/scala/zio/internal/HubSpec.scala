@@ -3,7 +3,7 @@ package zio.internal
 import zio.test.Assertion._
 import zio.test._
 import zio.{Hub => _}
-import zio.{Chunk, UIO, ZIO, ZIOBaseSpec, Hub => _}
+import zio.{Chunk, Ref, UIO, ZIO, ZIOBaseSpec, Hub => _}
 
 object HubSpec extends ZIOBaseSpec {
 
@@ -22,6 +22,7 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishAllPollUpTo(pow2Hub),
         concurrentUnsubscribe(pow2Hub),
         concurrentSlidingPublishUnsubscribe(pow2Hub),
+        concurrentSlidingPublishPollUnsubscribe(pow2Hub),
         concurrentPoll(pow2Hub)
       ),
       suite("arb")(
@@ -36,6 +37,7 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishAllPollUpTo(arbHub),
         concurrentUnsubscribe(arbHub),
         concurrentSlidingPublishUnsubscribe(arbHub),
+        concurrentSlidingPublishPollUnsubscribe(arbHub),
         concurrentPoll(arbHub)
       ),
       suite("single")(
@@ -607,11 +609,41 @@ object HubSpec extends ZIOBaseSpec {
           val subscriptions = List.fill(3)(hub.subscribe())
           val publish       = slidingOfferAll(hub, List.range(0, 10))
           val unsubscribe   = subscriptions.map(subscription => ZIO.succeed(subscription.unsubscribe()))
-          ZIO.collectAllParDiscard(publish :: publish :: unsubscribe) *> ZIO.succeed(hub.size())
+          ZIO.collectAllParDiscard(publish :: publish :: unsubscribe) *> ZIO.succeed(hub.isEmpty())
         }
       for {
-        sizes <- ZIO.foreach(Chunk.range(0, 100000))(_ => round)
-      } yield assertTrue(sizes.forall(_ == 0))
+        leftovers <- Ref.make(0)
+        _ <- ZIO.foreachDiscard(1 to 100000) { _ =>
+               round.flatMap(isEmpty => if (isEmpty) ZIO.unit else leftovers.update(_ + 1))
+             }
+        count <- leftovers.get
+      } yield assertTrue(count == 0)
+    } @@ TestAspect.jvmOnly
+
+  // The same with fibers that still read from the subscriptions while they are unsubscribed.
+  def concurrentSlidingPublishPollUnsubscribe(makeHub: Int => Hub[Int]): Spec[TestEnvironment, Nothing] =
+    test("concurrent sliding publish, poll and unsubscribe leave the hub empty") {
+      val round =
+        ZIO.suspendSucceed {
+          val hub           = makeHub(2)
+          val subscriptions = List.fill(3)(hub.subscribe())
+          val publish       = slidingOfferAll(hub, List.range(0, 10))
+          val unsubscribe   = subscriptions.map(subscription => ZIO.succeed(subscription.unsubscribe()))
+          val poll = subscriptions.map { subscription =>
+            ZIO.succeed(subscription.poll(-1)) *> ZIO.succeed(subscription.poll(-1))
+          }
+          val pollUpTo = subscriptions.map(subscription => ZIO.succeed(subscription.pollUpTo(2)))
+          ZIO.collectAllParDiscard(publish :: publish :: unsubscribe ::: poll ::: pollUpTo) *> ZIO.succeed(
+            hub.isEmpty()
+          )
+        }
+      for {
+        leftovers <- Ref.make(0)
+        _ <- ZIO.foreachDiscard(1 to 100000) { _ =>
+               round.flatMap(isEmpty => if (isEmpty) ZIO.unit else leftovers.update(_ + 1))
+             }
+        count <- leftovers.get
+      } yield assertTrue(count == 0)
     } @@ TestAspect.jvmOnly
 
   def concurrentPollUnsubscribe(makeHub: Int => Hub[Int]): Spec[TestEnvironment, Nothing] =
