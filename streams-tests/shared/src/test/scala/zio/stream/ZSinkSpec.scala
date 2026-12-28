@@ -587,6 +587,13 @@ object ZSinkSpec extends ZIOBaseSpec {
             r2 <- (ZStream(1, 2).channel >>> sink.channel.collectElements).runCollect.map(_._2)
           } yield assert(r1)(equalTo((Chunk(Chunk(3, 4)), 3))) && assert(r2)(equalTo((Chunk(Chunk.empty[Int]), 3)))
         },
+        test("writes the rest of the chunk as leftover when it stops on an exit") {
+          val sink = ZSink.foldZIO(0)(_ < 3)((s, a: Int) => Exit.succeed(s + a))
+          for {
+            r1 <- (ZStream(1, 2, 3, 4).channel >>> sink.channel.collectElements).runCollect.map(_._2)
+            r2 <- (ZStream(1, 2).channel >>> sink.channel.collectElements).runCollect.map(_._2)
+          } yield assert(r1)(equalTo((Chunk(Chunk(3, 4)), 3))) && assert(r2)(equalTo((Chunk(Chunk.empty[Int]), 3)))
+        },
         test("calls the continuation predicate once per state") {
           val count = new java.util.concurrent.atomic.AtomicInteger(0)
           for {

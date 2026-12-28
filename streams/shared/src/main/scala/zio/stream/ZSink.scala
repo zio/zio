@@ -1217,6 +1217,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
         var next: ZIO[R, Err, Reader] = null
         while (next eq null) {
           if (it.hasNextAt(idx)) {
+            // Copied so that the closure below does not capture the `var`, which would box it.
             val i = idx
             f(s, it.nextAt(i)) match {
               case Exit.Success(s1) =>
@@ -1483,6 +1484,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
         var next: ZIO[Env, Err, Reader] = null
         while (next eq null) {
           if (it.hasNextAt(idx)) {
+            // Copied so that the closure below does not capture the `var`, which would box it.
             val i = idx
             f(s, it.nextAt(i)) match {
               case Exit.Success(s1) =>
@@ -1571,6 +1573,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       var next: ZIO[R, Nothing, Process] = null
       while (next eq null) {
         if (it.hasNextAt(idx)) {
+          // Copied so that the closure below does not capture the `var`, which would box it.
           val i = idx
           f(it.nextAt(i)) match {
             case Exit.Success(b) =>
