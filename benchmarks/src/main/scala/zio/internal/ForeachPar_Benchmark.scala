@@ -22,10 +22,6 @@ class ForeachParDiscardBenchmark {
     unsafeRun(ZIO.yieldNow *> ZIO.foreachParDiscard(as)(_ => ZIO.unit))
 
   @Benchmark
-  def foreachParDiscardBounded(): Unit =
-    unsafeRun(ZIO.yieldNow *> ZIO.foreachParDiscard(as)(_ => ZIO.unit).withParallelism(16))
-
-  @Benchmark
   def foreachForkJoinDiscard(): Unit =
     unsafeRun(ZIO.yieldNow *> ZIO.foreach(as)(_ => ZIO.unit.forkDaemon).flatMap(ZIO.foreach(_)(_.join)))
 
