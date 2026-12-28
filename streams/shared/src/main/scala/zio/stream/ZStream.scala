@@ -6671,6 +6671,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =
       ZIO.fiberIdWith { fiberId =>
+        // Created inside `modify` so that a promise is only allocated when it is stored.
+        // If the CAS is retried, the promise of the lost iteration is discarded with its state.
         ref.modify {
           case s @ Handoff.State.Full(_, notifyProducer) => (notifyProducer.await *> offer(a), s)
           case Handoff.State.Empty(notifyConsumer) =>
