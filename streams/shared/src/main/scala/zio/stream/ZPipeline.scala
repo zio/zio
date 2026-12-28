@@ -1963,6 +1963,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                   var next: ZIO[Env, Err, State] = null
                   while (next eq null) {
                     if (it.hasNextAt(idx)) {
+                      // Copied so that the closure below does not capture the `var`, which would box it.
                       val i = idx
                       f(s1, it.nextAt(i)) match {
                         case Exit.Success(sa) =>
