@@ -21,6 +21,7 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishPollDynamic(pow2Hub),
         slidingPublishAllPollUpTo(pow2Hub),
         concurrentUnsubscribe(pow2Hub),
+        concurrentSlidingPublishUnsubscribe(pow2Hub),
         concurrentPoll(pow2Hub)
       ),
       suite("arb")(
@@ -34,6 +35,7 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishPollDynamic(arbHub),
         slidingPublishAllPollUpTo(arbHub),
         concurrentUnsubscribe(arbHub),
+        concurrentSlidingPublishUnsubscribe(arbHub),
         concurrentPoll(arbHub)
       ),
       suite("single")(
@@ -593,6 +595,23 @@ object HubSpec extends ZIOBaseSpec {
         assert(full)(isFalse) &&
         assert(size)(equalTo(0)) &&
         assert(values)(equalTo(List(2, 3, 4, 5, 6)))
+    }
+
+  // Every slot is free again once all the subscribers have left, even when values slid out in the meantime. The race is
+  // rare, so this runs many rounds.
+  def concurrentSlidingPublishUnsubscribe(makeHub: Int => Hub[Int]): Spec[TestEnvironment, Nothing] =
+    test("concurrent sliding publish and unsubscribe leave the hub empty") {
+      val round =
+        ZIO.suspendSucceed {
+          val hub           = makeHub(2)
+          val subscriptions = List.fill(3)(hub.subscribe())
+          val publish       = slidingOfferAll(hub, List.range(0, 10))
+          val unsubscribe   = subscriptions.map(subscription => ZIO.succeed(subscription.unsubscribe()))
+          ZIO.collectAllParDiscard(publish :: publish :: unsubscribe) *> ZIO.succeed(hub.size())
+        }
+      for {
+        sizes <- ZIO.foreach(Chunk.range(0, 20000))(_ => round)
+      } yield assertTrue(sizes.forall(_ == 0))
     }
 
   def concurrentPollUnsubscribe(makeHub: Int => Hub[Int]): Spec[TestEnvironment, Nothing] =
