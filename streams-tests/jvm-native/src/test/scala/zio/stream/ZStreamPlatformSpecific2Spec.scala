@@ -129,7 +129,6 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           val underlying = new StringReader("abc")
           var isFirst    = true
           val reader = new Reader {
-            override def ready(): Boolean = true
             def read(buffer: Array[Char], offset: Int, length: Int): Int =
               if (isFirst) { isFirst = false; 0 }
               else underlying.read(buffer, offset, length)
@@ -137,35 +136,21 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           }
           assertZIO(ZStream.fromReader(reader, 2).runCollect)(equalTo(Chunk('a', 'b', 'c')))
         },
-        test("reads a ready reader without the blocking pool") {
+        test("reads a StringReader or a CharArrayReader without the blocking pool") {
           val data = ("abcdefghij" * 100) + "abc"
           for {
-            blockingExecutor <- ZIO.blockingExecutor
-            countingExecutor  = new CountingExecutor(blockingExecutor)
-            read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
-                      ZStream.fromReader(new StringReader(data), 16).runCollect
-                    }
-          } yield assertTrue(read.mkString == data, countingExecutor.submitted.get == 0)
+            string <- readCountingSubmissions(new StringReader(data))
+            array  <- readCountingSubmissions(new CharArrayReader(data.toCharArray))
+          } yield assertTrue(string == ((data, 0)), array == ((data, 0)))
         },
-        test("reads a reader that is not ready on the blocking pool") {
+        test("reads any other reader on the blocking pool, even when it is ready") {
           val data = ("abcdefghij" * 100) + "abc"
           for {
-            blockingExecutor <- ZIO.blockingExecutor
-            countingExecutor  = new CountingExecutor(blockingExecutor)
-            read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
-                      ZStream.fromReader(new NeverReadyReader(new StringReader(data)), 16).runCollect
-                    }
-          } yield assertTrue(read.mkString == data, countingExecutor.submitted.get > 0)
+            buffered <- readCountingSubmissions(new BufferedReader(new StringReader(data)))
+            subclass <- readCountingSubmissions(new StringReader(data) {})
+          } yield assertTrue(buffered._1 == data, buffered._2 > 0, subclass._1 == data, subclass._2 > 0)
         },
-        test("fails with the IOException thrown by the read of a ready reader") {
-          val failure = new IOException("failed")
-          ZStream
-            .fromReader(new ReadyThrowingReader(failure))
-            .runDrain
-            .exit
-            .map(assert(_)(fails(equalTo(failure))))
-        },
-        test("fails with the IOException thrown by ready") {
+        test("fails with the IOException thrown by a closed StringReader") {
           val reader = new StringReader("abc")
           reader.close()
           ZStream
@@ -174,18 +159,10 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
         },
-        test("dies with any other exception thrown by the read of a ready reader") {
+        test("dies with any other exception thrown by the reader") {
           val defect = new IllegalStateException("boom")
           ZStream
-            .fromReader(new ReadyThrowingReader(defect))
-            .runDrain
-            .exit
-            .map(assert(_)(dies(equalTo(defect))))
-        },
-        test("dies with any other exception thrown by the read of a reader that is not ready") {
-          val defect = new IllegalStateException("boom")
-          ZStream
-            .fromReader(new NeverReadyReader(new ReadyThrowingReader(defect)))
+            .fromReader(new ThrowingReader(defect))
             .runDrain
             .exit
             .map(assert(_)(dies(equalTo(defect))))
@@ -236,16 +213,17 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
     )
   )
 
-  // Doesn't override `ready()`, so it is never ready, whatever the reader it wraps.
-  final class NeverReadyReader(underlying: Reader) extends Reader {
-    def read(buffer: Array[Char], offset: Int, length: Int): Int = underlying.read(buffer, offset, length)
+  // Reads everything, and returns it with the number of tasks submitted to the blocking executor.
+  private def readCountingSubmissions(reader: => Reader): IO[IOException, (String, Int)] =
+    for {
+      blockingExecutor <- ZIO.blockingExecutor
+      countingExecutor  = new CountingExecutor(blockingExecutor)
+      read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                ZStream.fromReader(reader, 16).runCollect
+              }
+    } yield (read.mkString, countingExecutor.submitted.get)
 
-    def close(): Unit = underlying.close()
-  }
-
-  final class ReadyThrowingReader(throwable: Throwable) extends Reader {
-    override def ready(): Boolean = true
-
+  final class ThrowingReader(throwable: Throwable) extends Reader {
     def read(buffer: Array[Char], offset: Int, length: Int): Int = throw throwable
 
     def close(): Unit = ()

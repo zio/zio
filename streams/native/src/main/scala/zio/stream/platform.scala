@@ -342,10 +342,11 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
 
   /**
    * Creates a stream of characters from a `java.io.Reader`, in chunks of at
-   * most `chunkSize` characters. A read runs on the stream's fiber when the
-   * reader is `ready()`, and on ZIO's blocking thread pool otherwise. An
-   * `IOException` thrown by the reader fails the stream; other exceptions make
-   * it die. The stream does not close the reader: `fromReaderZIO` does.
+   * most `chunkSize` characters. Reads run on ZIO's blocking thread pool,
+   * except those of a `StringReader` or a `CharArrayReader`, which only read
+   * from memory: they run on the stream's fiber. An `IOException` thrown by the
+   * reader fails the stream; other exceptions make it die. The stream does not
+   * close the reader: `fromReaderZIO` does.
    */
   def fromReader(reader: => Reader, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
@@ -370,20 +371,16 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
           case e: IOException => Exit.fail(Some(e))
         }
 
-      val readOnBlockingPool = ZIO.blocking(ZIO.suspendSucceed(read()))
+      // `ready()` can't tell whether a read blocks: a reader over a file is ready
+      // until its end, and one over a `GZIPInputStream` even when it waits for more
+      // input. The classes are compared exactly, because a subclass can override `read`.
+      val readerClass     = reader0.getClass
+      val readsFromMemory = (readerClass eq classOf[StringReader]) || (readerClass eq classOf[CharArrayReader])
 
-      ZStream.repeatZIOChunkOption {
-        ZIO.suspendSucceed {
-          // A ready reader guarantees that the next read does not block, so it
-          // can run on this fiber, without moving to the blocking pool and back.
-          try {
-            val readerIsReady = reader0.ready()
-            if (readerIsReady) read() else readOnBlockingPool
-          } catch {
-            case e: IOException => Exit.fail(Some(e))
-          }
-        }
-      }
+      val readOnFiber = ZIO.suspendSucceed(read())
+      val readChunk   = if (readsFromMemory) readOnFiber else ZIO.blocking(readOnFiber)
+
+      ZStream.repeatZIOChunkOption(readChunk)
     }
 
   /**

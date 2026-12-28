@@ -5901,6 +5901,17 @@ object ZStreamSpec extends ZIOBaseSpec {
               elements <- emitted.get
             } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(isEmpty)
           },
+          test("fails with the exception thrown by hasNext, after the chunks already read") {
+            val exception = new RuntimeException("hasNext error")
+            for {
+              emitted <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .fromIterator(iteratorFailingInHasNext(3, exception), maxChunkSize = 2)
+                        .runForeach(i => emitted.update(_ :+ i))
+                        .exit
+              elements <- emitted.get
+            } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(equalTo(Chunk(1, 2)))
+          },
           test("evaluates the iterator and the chunk size once per run") {
             for {
               iterators <- ZIO.succeed(new AtomicInteger(0))

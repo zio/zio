@@ -10,9 +10,9 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.TimeUnit
 
 /**
- * Reads 100,000 characters with `ZStream.fromReader`, from a reader that is
- * always ready (`StringReader`), from one that is never ready, and from a
- * reader over a file.
+ * Reads 100,000 characters with `ZStream.fromReader`: from a `StringReader`,
+ * which is read on the stream's fiber, and from a reader of another class and a
+ * reader over a file, which are read on the blocking pool.
  */
 @State(JScope.Benchmark)
 @BenchmarkMode(Array(Mode.Throughput))
@@ -43,12 +43,11 @@ class StreamFromReaderBenchmark {
   def stringReader(): Long =
     unsafeRun(ZStream.fromReader(new StringReader(text), chunkSize).runCount)
 
-  // Every read goes to the blocking pool, after a `ready()` call that returns
-  // `false`.
+  // Every read goes to the blocking pool, but there is no I/O.
   @Benchmark
-  def neverReadyReader(): Long =
+  def customReader(): Long =
     unsafeRun(
-      ZStream.fromReader(new StreamFromReaderBenchmark.NeverReadyReader(new StringReader(text)), chunkSize).runCount
+      ZStream.fromReader(new StreamFromReaderBenchmark.CustomReader(new StringReader(text)), chunkSize).runCount
     )
 
   // `fromReaderZIO` closes the reader at the end of each run.
@@ -66,9 +65,7 @@ class StreamFromReaderBenchmark {
 
 object StreamFromReaderBenchmark {
 
-  // Doesn't override `ready()`, so it is never ready, whatever the reader it
-  // wraps.
-  final class NeverReadyReader(underlying: Reader) extends Reader {
+  final class CustomReader(underlying: Reader) extends Reader {
     def read(buffer: Array[Char], offset: Int, length: Int): Int = underlying.read(buffer, offset, length)
 
     def close(): Unit = underlying.close()
