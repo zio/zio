@@ -21,7 +21,6 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.{Collections, Map => JMap, Set => JSet, WeakHashMap}
-import scala.util.Try
 
 private[zio] trait PlatformSpecific {
 
@@ -92,7 +91,8 @@ private[zio] trait PlatformSpecific {
    * Java 8 and `0.9` on Android, which have no virtual threads.
    */
   private[internal] final def supportsGreenThreads(specificationVersion: String): Boolean =
-    Try(specificationVersion.toInt).toOption.exists(_ >= 21)
+    try specificationVersion.toInt >= 21
+    catch { case _: NumberFormatException => false }
 
   /**
    * Returns whether the current platform is ScalaJS.
