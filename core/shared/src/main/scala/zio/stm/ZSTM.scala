@@ -2165,10 +2165,7 @@ object ZSTM {
           val it    = map.iterator
           while (it.hasNext) {
             val (key, value) = it.next()
-            val resetValue = currentNewValues.getOrElse(key, null) match {
-              case null => value.expected
-              case v    => v
-            }
+            val resetValue   = currentNewValues.getOrElse(key, value.expected)
             saved.update(key, value.copy().reset(resetValue))
           }
           map.clear()

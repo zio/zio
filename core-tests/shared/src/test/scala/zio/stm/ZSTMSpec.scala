@@ -919,15 +919,41 @@ object ZSTMSpec extends ZIOBaseSpec {
           result <- fib.join
         } yield assert(result)(equalTo(1))
       },
-      test("keeps the writes made before a left side that fails or retries") {
+      test("keeps the write made before a left side that fails") {
         for {
           ref1   <- TRef.makeCommit(0)
           ref2   <- TRef.makeCommit(0)
           _      <- (ref1.set(1) *> ref2.get *> (STM.fail("left") orElse STM.unit)).commit
-          failed <- ref1.get.commit
-          _      <- (ref1.set(2) *> ref2.set(2) *> (STM.retry orElse STM.unit)).commit
-          both   <- (ref1.get zip ref2.get).commit
-        } yield assertTrue(failed == 1, both == ((2, 2)))
+          value1 <- ref1.get.commit
+        } yield assertTrue(value1 == 1)
+      },
+      test("keeps the writes made before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.set(2) *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == 1, value2 == 2)
+      },
+      test("keeps a null written before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit("a")
+          ref2   <- TRef.makeCommit("b")
+          _      <- (ref1.set(null) *> ref2.set("c") *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == null, value2 == "c")
+      },
+      test("keeps the write made before a left side that retries, in a transaction that had to wait") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          fiber <- (ref.get.flatMap(i => STM.check(i > 0)) *> ref.set(5) *> (STM.retry orElse STM.unit)).commit.fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          _     <- ref.set(1).commit
+          _     <- fiber.join
+          value <- ref.get.commit
+        } yield assertTrue(value == 5)
       },
       test("keeps the writes made before a left side whose own writes are discarded") {
         for {
