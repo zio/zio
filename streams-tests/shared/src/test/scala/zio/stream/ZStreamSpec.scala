@@ -5855,6 +5855,11 @@ object ZStreamSpec extends ZIOBaseSpec {
               assertZIO(ZStream.fromIterator(chunk.iterator, maxChunkSize).runCollect)(equalTo(chunk))
             }
           },
+          test("emits chunks of at most maxChunkSize elements") {
+            assertZIO(ZStream.fromIterator(Iterator(1, 2, 3, 4, 5), maxChunkSize = 2).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+            )
+          },
           test("handles exceptions from making the iterator") {
             check(Gen.small(Gen.const(_), min = 1)) { maxChunkSize =>
               val exception                      = new RuntimeException("Iterator error")

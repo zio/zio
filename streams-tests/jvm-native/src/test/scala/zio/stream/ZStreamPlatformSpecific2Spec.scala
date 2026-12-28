@@ -125,6 +125,18 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             second <- stream.runCollect
           } yield assertTrue(first.mkString == "abcde", second.mkString == "abcde", readers.get == 2, sizes.get == 2)
         },
+        test("goes on after a read that returns no characters") {
+          val underlying = new StringReader("abc")
+          var isFirst    = true
+          val reader = new Reader {
+            override def ready(): Boolean = true
+            def read(buffer: Array[Char], offset: Int, length: Int): Int =
+              if (isFirst) { isFirst = false; 0 }
+              else underlying.read(buffer, offset, length)
+            def close(): Unit = underlying.close()
+          }
+          assertZIO(ZStream.fromReader(reader, 2).runCollect)(equalTo(Chunk('a', 'b', 'c')))
+        },
         test("reads a ready reader without the blocking pool") {
           val data = ("abcdefghij" * 100) + "abc"
           for {
