@@ -20,6 +20,10 @@ object ZPoolSpec extends ZIOBaseSpec {
       result <- Live.live(closing.await.timeout(5.seconds))
     } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
 
+  // Tells when it starts, then waits for `failing` to fail.
+  private def failingAcquisition(started: Promise[Nothing, Unit], failing: Promise[Nothing, Unit]): IO[String, Unit] =
+    started.succeed(()) *> failing.await *> ZIO.fail("error")
+
   private def checkShutdownAfterDefect(removeItem: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
     for {
       finalized <- Promise.make[Nothing, Unit]
@@ -169,7 +173,8 @@ object ZPoolSpec extends ZIOBaseSpec {
           for {
             failing <- Promise.make[Nothing, Unit]
             started <- Promise.make[Nothing, Unit]
-            pool    <- ZPool.make(started.succeed(()) *> failing.await *> ZIO.fail("error"), 0 to 1, Duration.Infinity)
+            create   = failingAcquisition(started, failing)
+            pool    <- ZPool.make(create, 0 to 1, Duration.Infinity)
             first   <- ZIO.scoped(pool.get).exit.fork
             _       <- started.await
             second  <- ZIO.scoped(pool.get).exit.fork
@@ -183,18 +188,17 @@ object ZPoolSpec extends ZIOBaseSpec {
             failing <- Promise.make[Nothing, Unit]
             started <- Promise.make[Nothing, Unit]
             scope   <- Scope.make
-            pool <- scope.extend[Any](
-                      ZPool.make(started.succeed(()) *> failing.await *> ZIO.fail("error"), 0 to 1, Duration.Infinity)
-                    )
-            first  <- ZIO.scoped(pool.get).exit.fork
-            _      <- started.await
-            second <- ZIO.scoped(pool.get).exit.fork
-            _      <- second.status.repeatUntil(_.isSuspended)
-            close  <- scope.close(Exit.unit).fork
-            _      <- close.status.repeatUntil(_.isSuspended)
-            _      <- failing.succeed(())
-            closed <- Live.live(close.join.timeout(5.seconds))
-            exits  <- Live.live((first.join <*> second.join).timeout(5.seconds))
+            create   = failingAcquisition(started, failing)
+            pool    <- scope.extend[Any](ZPool.make(create, 0 to 1, Duration.Infinity))
+            first   <- ZIO.scoped(pool.get).exit.fork
+            _       <- started.await
+            second  <- ZIO.scoped(pool.get).exit.fork
+            _       <- second.status.repeatUntil(_.isSuspended)
+            close   <- scope.close(Exit.unit).fork
+            _       <- close.status.repeatUntil(_.isSuspended)
+            _       <- failing.succeed(())
+            closed  <- Live.live(close.join.timeout(5.seconds))
+            exits   <- Live.live((first.join <*> second.join).timeout(5.seconds))
           } yield assertTrue(closed.isDefined, exits.isDefined)
         } @@ exceptJS(nonFlaky) +
         test("compositional retry") {
