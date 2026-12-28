@@ -51,6 +51,14 @@ class StreamOperatorsBenchmark {
     unsafeRun(source.changes.runCount)
 
   @Benchmark
+  def changesWithZIO(): Long =
+    unsafeRun(source.map(_ / 4).changesWithZIO((a, b) => ZIO.succeed(a == b)).runCount)
+
+  @Benchmark
+  def collectWhileZIO(): Long =
+    unsafeRun(source.collectWhileZIO { case i if i >= 0 => ZIO.succeed(i) }.runCount)
+
+  @Benchmark
   def collectZIO(): Long =
     unsafeRun(source.collectZIO { case i if i % 2 == 0 => ZIO.succeed(i) }.runCount)
 
@@ -72,6 +80,14 @@ class StreamUnfoldBenchmark {
   @Benchmark
   def iterate(): Long =
     unsafeRun(ZStream.iterate(0)(_ + 1).take(elements.toLong).runCount)
+
+  @Benchmark
+  def unfold(): Long =
+    unsafeRun(ZStream.unfold(0)(i => if (i < elements) Some((i, i + 1)) else None).runCount)
+
+  @Benchmark
+  def paginate(): Long =
+    unsafeRun(ZStream.paginate(0)(i => (i, if (i < elements - 1) Some(i + 1) else None)).runCount)
 
   @Benchmark
   def unfoldZIO(): Long =
