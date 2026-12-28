@@ -1619,11 +1619,14 @@ object ZIOSpec extends ZIOBaseSpec {
           second <- memoized(1).exit
         } yield assertTrue(first.isInterrupted, second == Exit.succeed("result"))
       },
-      test("ZIO.memoize doesn't hang after its first caller was interrupted while it looked the key up") {
-        // `memoize` compares the key with the one already in its map: that interrupts `caller`.
+      test("ZIO.memoize doesn't hang after its first caller was interrupted while it stored its promise") {
+        // `memoize` compares the key with the one already in its map: once in a plain read, then again as it stores
+        // the promise. The second comparison interrupts `caller`.
         final class Key(caller: Fiber.Runtime[Any, Any]) {
+          private var comparisons = 0
           override def equals(that: Any): Boolean = {
-            caller.tellInterrupt(Cause.interrupt(FiberId.None))
+            comparisons += 1
+            if (comparisons == 2) caller.tellInterrupt(Cause.interrupt(FiberId.None))
             super.equals(that)
           }
         }
