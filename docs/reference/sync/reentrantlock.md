@@ -39,8 +39,8 @@ The two basic operations on reentrant locks are `lock` and `unlock`. They acquir
 
 ```scala
 trait ReentrantLock {
-  lazy val lock:   UIO[Unit]
-  lazy val unlock: UIO[Unit]
+  def lock:   UIO[Unit]
+  def unlock: UIO[Unit]
 }
 ```
 
@@ -96,7 +96,7 @@ A fair lock gives a released lock to the fiber that has waited longest; the defa
 
 ```scala
 trait ReentrantLock {
-  lazy val tryLock: UIO[Boolean]
+  def tryLock: UIO[Boolean]
 }
 ```
 
@@ -104,7 +104,7 @@ trait ReentrantLock {
 
 ```scala
 trait ReentrantLock {
-  lazy val withLock: URIO[Scope, Int]
+  def withLock: URIO[Scope, Int]
 }
 ```
 

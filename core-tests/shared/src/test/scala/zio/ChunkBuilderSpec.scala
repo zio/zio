@@ -21,6 +21,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.boolean)) { as =>
+          val builder = new ChunkBuilder.Boolean
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Boolean
         assert(builder.toString)(equalTo("ChunkBuilder.Boolean"))
@@ -41,6 +48,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.byte)) { as =>
+          val builder = new ChunkBuilder.Byte
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Byte
         assert(builder.toString)(equalTo("ChunkBuilder.Byte"))
@@ -61,6 +75,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.char)) { as =>
+          val builder = new ChunkBuilder.Char
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Char
         assert(builder.toString)(equalTo("ChunkBuilder.Char"))
@@ -81,6 +102,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.double)) { as =>
+          val builder = new ChunkBuilder.Double
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Double
         assert(builder.toString)(equalTo("ChunkBuilder.Double"))
@@ -101,6 +129,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.float)) { as =>
+          val builder = new ChunkBuilder.Float
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Float
         assert(builder.toString)(equalTo("ChunkBuilder.Float"))
@@ -121,6 +156,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.int)) { as =>
+          val builder = new ChunkBuilder.Int
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Int
         assert(builder.toString)(equalTo("ChunkBuilder.Int"))
@@ -141,6 +183,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.long)) { as =>
+          val builder = new ChunkBuilder.Long
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Long
         assert(builder.toString)(equalTo("ChunkBuilder.Long"))
@@ -161,6 +210,13 @@ object ChunkBuilderSpec extends ZIOBaseSpec {
           assertTrue(builder.result() == as)
         }
       },
+      test("knownSize")(
+        check(Gen.chunkOf(Gen.short)) { as =>
+          val builder = new ChunkBuilder.Short
+          as.foreach(builder += _)
+          assertTrue(builder.knownSize == as.size)
+        }
+      ),
       test("toString") {
         val builder = new ChunkBuilder.Short
         assert(builder.toString)(equalTo("ChunkBuilder.Short"))

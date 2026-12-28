@@ -24,9 +24,7 @@ import scala.reflect.ClassTag
 
 /**
  * `ChunkLike` represents the capability for a `Chunk` to extend Scala's
- * collection library. Because of changes to Scala's collection library in 2.13,
- * separate versions of this trait are implemented for Scala 2.12, and for Scala
- * 2.13 and Scala 3. This allows code in `Chunk` to be written without concern
+ * collection library. This allows code in `Chunk` to be written without concern
  * for the implementation details of Scala's collection library to the maximum
  * extent possible.
  *
@@ -42,10 +40,6 @@ trait ChunkLike[+A]
     with StrictOptimizedSeqOps[A, Chunk, Chunk[A]]
     with IterableFactoryDefaults[A, Chunk] { self: Chunk[A] =>
 
-  // this weird () is there to trigger the create of synthetic method $init$ and maintain binary compatibility
-  // removing it should trigger a mima failure
-  ()
-
   /**
    * Returns a chunk with `a1` added at the end.
    */
@@ -60,11 +54,7 @@ trait ChunkLike[+A]
 
   /**
    * Returns a filtered, mapped subset of the elements of this chunk. Elements
-   * for which `pf` returns `null` are left out of the result. On Scala 2.12,
-   * when the builder factory is not a `ChunkCanBuildFrom` or the reusable one
-   * of `immutable.IndexedSeq`, `immutable.Seq` or `collection.Seq` (for example
-   * `collection.breakOut` to a `Vector`, or a `Chunk` whose static type is
-   * `collection.IndexedSeq`), they are kept.
+   * for which `pf` returns `null` are left out of the result.
    */
   override def collect[B](pf: PartialFunction[A, B]): Chunk[B] =
     collectChunk(pf)
@@ -74,8 +64,8 @@ trait ChunkLike[+A]
    * element, into `dest` at `destPos`, stopping at the end of `dest`. It copies
    * nothing when `length` is zero or negative, or when `destPos` is at or past
    * the end of `dest`. It throws a `java.lang.ArrayIndexOutOfBoundsException`
-   * when `destPos` is negative and there are elements to copy. On Scala 2.13
-   * and Scala 3, it returns the number of elements copied.
+   * when `destPos` is negative and there are elements to copy. It returns the
+   * number of elements copied.
    */
   override def copyToArray[B >: A](dest: Array[B], destPos: Int, length: Int): Int = {
     val n = math.max(math.min(math.min(length, self.length), dest.length - destPos), 0)
