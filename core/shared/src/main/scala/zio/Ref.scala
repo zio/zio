@@ -412,8 +412,6 @@ object Ref extends Serializable {
     }
   }
 
-  @deprecated("Kept for binary compatibility only. Do not use", "2.1.15")
-  private[zio] object Atomic {}
   private[zio] final class Atomic[A](initial: A) extends Ref[A] { self =>
     override def get(implicit trace: Trace): UIO[A] =
       ZIO.succeed(unsafe.get(Unsafe))
@@ -533,8 +531,5 @@ object Ref extends Serializable {
       ref0.asInstanceOf[AtomicReference[A]].set(initial)
       ref0
     }
-
-    @deprecated("Kept for binary compatibility only. Do not use", "2.1.15")
-    private[zio] def value: AtomicReference[A] = unsafe.asInstanceOf[AtomicReference[A]]
   }
 }
