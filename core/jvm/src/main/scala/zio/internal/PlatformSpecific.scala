@@ -21,6 +21,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.{Collections, Map => JMap, Set => JSet, WeakHashMap}
+import scala.util.Try
 
 private[zio] trait PlatformSpecific {
 
@@ -80,8 +81,18 @@ private[zio] trait PlatformSpecific {
   final def getCurrentThreadGroup()(implicit unsafe: zio.Unsafe): String =
     Thread.currentThread.getThreadGroup.getName
 
+  // Not `Runtime.version()`: Android doesn't have it.
   final val hasGreenThreads: Boolean =
-    java.lang.Runtime.version().feature() >= 21
+    supportsGreenThreads(java.lang.System.getProperty("java.specification.version"))
+
+  /**
+   * Returns whether a JVM with this `java.specification.version` has virtual
+   * threads. Since Java 9 that property is one whole number, such as `21`,
+   * without the update and pre-release parts of `java.version`. It is `1.8` on
+   * Java 8 and `0.9` on Android, which have no virtual threads.
+   */
+  private[internal] final def supportsGreenThreads(specificationVersion: String): Boolean =
+    Try(specificationVersion.toInt).toOption.exists(_ >= 21)
 
   /**
    * Returns whether the current platform is ScalaJS.
