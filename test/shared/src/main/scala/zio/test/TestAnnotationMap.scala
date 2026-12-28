@@ -16,7 +16,6 @@
 
 package zio.test
 
-import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import scala.collection.immutable.Map
@@ -52,11 +51,8 @@ final class TestAnnotationMap private (private val map: Map[TestAnnotation[Any],
    * Retrieves the annotation of the specified type, or its default value if
    * there is none.
    */
-  def get[V](key: TestAnnotation[V]): V = {
-    val value    = map.getOrElse(key.asInstanceOf[TestAnnotation[Any]], NoValue).asInstanceOf[V]
-    val isAbsent = value.asInstanceOf[AnyRef] eq NoValue
-    if (isAbsent) key.initial else value
-  }
+  def get[V](key: TestAnnotation[V]): V =
+    map.get(key.asInstanceOf[TestAnnotation[Any]]).fold(key.initial)(_.asInstanceOf[V])
 
   private def overwrite[V](key: TestAnnotation[V], value: V): TestAnnotationMap =
     new TestAnnotationMap(map.updated(key.asInstanceOf[TestAnnotation[Any]], value.asInstanceOf[AnyRef]))
