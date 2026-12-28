@@ -464,6 +464,8 @@ object Hub {
       subscription: internal.Hub.Subscription[A],
       pollers: MutableConcurrentQueue[Promise[Nothing, A]]
     ): Unit = {
+      // Add first, then check: with the check first, a `shutdown` that runs between the two would leave the
+      // subscription in `subscribers` forever.
       subscribers.add(subscription -> pollers)
       if (subscription.isUnsubscribed()) {
         subscribers.remove(subscription -> pollers)
