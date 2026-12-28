@@ -6,8 +6,12 @@ import zio.test._
 
 object HandoffSpec extends ZIOBaseSpec {
 
+  // A fiber that spins also looks suspended each time it yields, but then it isn't blocked on a promise.
   private def awaitSuspended(fiber: Fiber.Runtime[Any, Any]): UIO[Unit] =
-    fiber.status.repeatUntil(_.isSuspended).unit
+    fiber.status.repeatUntil {
+      case Fiber.Status.Suspended(_, _, blockingOn) => blockingOn != FiberId.None
+      case _                                        => false
+    }.unit
 
   def spec =
     suite("HandoffSpec")(
@@ -52,6 +56,32 @@ object HandoffSpec extends ZIOBaseSpec {
             _       <- second.join
           } yield assertTrue(value1 == 1, value2 == 2)
         },
+        test("a second take waits for a second offer") {
+          for {
+            handoff <- Handoff.make[Int]
+            first   <- handoff.offer(1).fork
+            value1  <- handoff.take
+            _       <- first.join
+            take    <- handoff.take.fork
+            _       <- awaitSuspended(take)
+            second  <- handoff.offer(2).fork
+            value2  <- take.join
+            _       <- second.join
+          } yield assertTrue(value1 == 1, value2 == 2)
+        },
+        test("a waiting offer is blocked on its own fiber id") {
+          for {
+            handoff <- Handoff.make[Int]
+            offer   <- handoff.offer(1).fork
+            _       <- awaitSuspended(offer)
+            status  <- offer.status
+            _       <- handoff.take
+            _       <- offer.join
+          } yield assertTrue(status match {
+            case Fiber.Status.Suspended(_, _, blockingOn) => blockingOn == offer.id
+            case _                                        => false
+          })
+        },
         test("hands over every value in order") {
           for {
             handoff  <- Handoff.make[Int]
@@ -77,6 +107,20 @@ object HandoffSpec extends ZIOBaseSpec {
             _       <- offer.join
             next    <- handoff.poll
           } yield assertTrue(value.contains(1), next.isEmpty)
+        },
+        test("a take after a poll waits for the next offer") {
+          for {
+            handoff <- Handoff.make[Int]
+            first   <- handoff.offer(1).fork
+            _       <- awaitSuspended(first)
+            value1  <- handoff.poll
+            _       <- first.join
+            take    <- handoff.take.fork
+            _       <- awaitSuspended(take)
+            second  <- handoff.offer(2).fork
+            value2  <- take.join
+            _       <- second.join
+          } yield assertTrue(value1.contains(1), value2 == 2)
         },
         test("leaves the handoff ready for the next offer and take") {
           for {
