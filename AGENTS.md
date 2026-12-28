@@ -1,8 +1,7 @@
-# Agent Instructions
+# ZIO Agent Guidelines
 
-## Pull request descriptions
+Zero-dependency Scala library for type-safe, composable asynchronous and concurrent programming.
 
-Include a short "Problem and solution" section, in plain English, for a maintainer who has not seen the code: what goes wrong and why, how the PR solves it, and how you checked it. Add a small code snippet if it helps.
+## Git & CI
 
-- Good: "`assertTrue(list.sizeIs > 1)` does not compile, because the macro needs an `Ordering` for every `>`. Now it uses one only if it exists."
-- Bad: "Moves `tpesPriority` out of the case so that the guard can use it."
+- In every PR description, include a short "Problem and solution" section in plain English, for a reader who has not seen the code. Add a small code snippet if it helps.
