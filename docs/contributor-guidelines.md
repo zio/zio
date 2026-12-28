@@ -56,7 +56,7 @@ sbt -J-Xss4m docs/mdoc
 
 <a id="get-your-pull-request-merged"></a>
 
-Open the pull request against `series/2.x`. If an AI tool helped, say so in the description; see [Using AI Tools](#using-ai-tools).
+Open the pull request against `series/2.x`. In the description, include a short "Problem and solution" section that explains both in plain English, for a reader who has not seen the code. If an AI tool helped, say so in the description too; see [Using AI Tools](#using-ai-tools).
 
 To be merged, it needs a maintainer's approval and two passing checks: `ci`, and `license/cla`, which passes when you have signed the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). A bot asks you to sign it on your first pull request. You don't need to squash your commits, because GitHub combines them into one at the merge.
 
