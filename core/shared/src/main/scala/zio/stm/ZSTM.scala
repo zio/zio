@@ -2343,7 +2343,12 @@ object ZSTM {
         case State.Running if journal ne null => exec(journal)
         case State.Running =>
           tryCommitSync(fiberId, stm, state, r, executor) match {
-            case TryCommit.Done(io, _)         => k(io)
+            case TryCommit.Done(exit, _) =>
+              // Another callback can have ended the transaction during this run: its result is the committed one.
+              state.get match {
+                case State.Done(committedExit, _) => k(committedExit)
+                case _                            => k(exit)
+              }
             case TryCommit.Suspend(newJournal) => exec(newJournal)
           }
       }

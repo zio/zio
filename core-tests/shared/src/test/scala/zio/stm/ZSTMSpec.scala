@@ -1,9 +1,12 @@
 package zio
 package stm
 
+import zio.stm.ZSTM.internal.{State, tryCommitAsync}
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
+
+import java.util.concurrent.atomic.AtomicReference
 
 object ZSTMSpec extends ZIOBaseSpec {
 
@@ -1281,6 +1284,65 @@ object ZSTMSpec extends ZIOBaseSpec {
         _        <- ZIO.succeed(callbacks.foreach(_.apply()))
         value    <- writes.get.commit
       } yield assertTrue(callbacks.size == 1, value == 0)
+    },
+    test("a run that ends after another one committed drops its writes and reports the committed result") {
+      val state                               = new AtomicReference[State[Nothing, String]](State.Running)
+      var reported: ZIO[Any, Nothing, String] = null
+      for {
+        ref <- TRef.makeCommit(0)
+        // The other run commits "first" while this one runs
+        tx = ref.set(1) *> STM.succeed {
+               state.set(State.Done(Exit.succeed("first"), Nil))
+               "second"
+             }
+        _ <- ZIO.succeed {
+               tryCommitAsync[Any, Nothing, String](
+                 null,
+                 Runtime.defaultExecutor,
+                 FiberId.None,
+                 tx,
+                 1L,
+                 state,
+                 ZEnvironment.empty
+               )(effect => reported = effect)(Trace.empty, Unsafe)
+             }
+        result <- reported
+        value  <- ref.get.commit
+      } yield assertTrue(result == "first", value == 0)
+    },
+    test("a transaction whose fiber was interrupted during its run does not commit") {
+      val state = new AtomicReference[State[Nothing, Unit]](State.Running)
+      for {
+        ref <- TRef.makeCommit(0)
+        tx   = ref.set(1) *> STM.succeed(state.set(State.Interrupted))
+        _ <- ZIO.succeed {
+               tryCommitAsync[Any, Nothing, Unit](
+                 null,
+                 Runtime.defaultExecutor,
+                 FiberId.None,
+                 tx,
+                 1L,
+                 state,
+                 ZEnvironment.empty
+               )(_ => ())(Trace.empty, Unsafe)
+             }
+        value <- ref.get.commit
+      } yield assertTrue(value == 0)
+    },
+    test("a transaction that waited, then failed, does not commit its writes") {
+      for {
+        ref    <- TRef.makeCommit(0)
+        writes <- TRef.makeCommit(0)
+        tx = ref.get.flatMap {
+               case 0 => STM.retry
+               case _ => writes.set(1) *> STM.fail("failed")
+             }
+        fiber <- tx.commit.fork
+        _     <- ZIO.yieldNow.repeatUntil(_ => ref.todo.nonEmpty)
+        _     <- ref.set(1).commit
+        exit  <- fiber.await
+        value <- writes.get.commit
+      } yield assertTrue(exit == Exit.fail("failed"), value == 0)
     },
     suite("STM issue 9264")(
       test("transactions containing both reads and writes are consistent") {
