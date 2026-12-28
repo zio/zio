@@ -820,14 +820,6 @@ object Fiber extends FiberPlatformSpecific {
     private[zio] def isAlive(): Boolean
 
     /**
-     * Determines if the specified throwable is fatal: returns `true` for a
-     * `java.lang.VirtualMachineError` and `false` otherwise, whatever the
-     * fiber's state. Kept only for binary compatibility.
-     */
-    @deprecated("IsFatal is deprecated, kept only for binary compatability.", "2.1.21")
-    private[zio] final def isFatal(t: Throwable): Boolean = !nonFatal(t)
-
-    /**
      * Logs using the current set of loggers.
      *
      * '''NOTE''': This method is safe to invoke on any fiber, but if not

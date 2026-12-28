@@ -1,7 +1,6 @@
 package zio
 
 import zio.test._
-import scala.annotation.nowarn
 
 object ZIOAppSpec extends ZIOBaseSpec {
   def spec = suite("ZIOAppSpec")(
@@ -12,15 +11,15 @@ object ZIOAppSpec extends ZIOBaseSpec {
         v   <- ref.get
       } yield assertTrue(v == 1)
     },
-    test("failure translates into ExitCode.failure") {
+    test("invoke fails with the error of the app") {
       for {
-        code <- ZIOApp.fromZIO(ZIO.fail("Uh oh!")).invoke(Chunk.empty).exitCode: @nowarn("cat=deprecation")
-      } yield assertTrue(code == ExitCode.failure)
+        error <- ZIOApp.fromZIO(ZIO.fail("Uh oh!")).invoke(Chunk.empty).flip
+      } yield assertTrue(error == "Uh oh!")
     },
-    test("success translates into ExitCode.success") {
+    test("invoke succeeds with the value of the app") {
       for {
-        code <- ZIOApp.fromZIO(ZIO.succeed("Hurray!")).invoke(Chunk.empty).exitCode: @nowarn("cat=deprecation")
-      } yield assertTrue(code == ExitCode.success)
+        value <- ZIOApp.fromZIO(ZIO.succeed("Hurray!")).invoke(Chunk.empty)
+      } yield assertTrue(value == "Hurray!")
     },
     test("composed app logic runs component logic") {
       for {
@@ -53,9 +52,9 @@ object ZIOAppSpec extends ZIOBaseSpec {
       val app1 = ZIOApp(ZIO.fail("Uh oh!"), Runtime.addLogger(logger1))
 
       for {
-        c <- app1.invoke(Chunk.empty).exitCode: @nowarn("cat=deprecation")
-        v <- ZIO.succeed(counter.get())
-      } yield assertTrue(c == ExitCode.failure) && assertTrue(v == 1)
+        error <- app1.invoke(Chunk.empty).flip
+        v     <- ZIO.succeed(counter.get())
+      } yield assertTrue(error == "Uh oh!") && assertTrue(v == 1)
     },
     test("execution of finalizers on interruption") {
       for {

@@ -16,7 +16,7 @@ This page takes you from an empty directory to a running ZIO program. The pages 
 
 ## Installation
 
-ZIO runs on Java 11 or later and supports Scala 2.12, 2.13 and 3.x. To use it, add the `zio` artifact to your `build.sbt` file:
+ZIO runs on Java 17 or later and supports Scala 2.13 and 3.9 or later. To use it, add the `zio` artifact to your `build.sbt` file:
 
 ```scala mdoc:passthrough
 println(s"""```scala""")

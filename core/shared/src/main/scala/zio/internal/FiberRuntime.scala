@@ -367,10 +367,6 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
           assert(DisableAssertions || (resumption eq null))
 
           resumption = nextEffect0.asInstanceOf[ZIO.Erased]
-
-        case _ =>
-          assert(DisableAssertions)
-
       }
 
       message = inbox.poll()
@@ -505,12 +501,6 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         val exit = evaluateEffect(depth, nextEffect)
         if (exit eq null) EvaluationSignal.YieldNow
         else EvaluationSignal.Continue
-
-      case _ =>
-        // Will raise an error during tests, but assertion disappears when we publish
-        // Kept just in case someone in the ecosystem as adding YieldNow messages manually
-        assert(DisableAssertions)
-        EvaluationSignal.YieldNow
     }
   }
 
@@ -861,7 +851,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
    *
    * '''NOTE''': This method must be invoked by the fiber itself.
    */
-  private def patchRuntimeFlags[E0, A0](
+  private[zio] def patchRuntimeFlags[E0, A0](
     patch: RuntimeFlags.Patch,
     cause: Cause[E0],
     continueEffect: Exit[E0, A0]

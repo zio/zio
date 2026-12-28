@@ -8,8 +8,7 @@ import zio.internal.ansi.AnsiStringOps
 
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import scala.collection.mutable.ListBuffer
-import scala.collection.{immutable, mutable}
+import scala.collection.mutable
 
 /**
  * LayerBuilder houses the core logic for compile-time layer construction. It is
@@ -33,8 +32,8 @@ import scala.collection.{immutable, mutable}
  * @param foldTree
  *   A method for folding a tree of layers into the final layer.
  * @param method
- *   The sort of method that is being called: `provide`, `provideSome`, or
- *   `provideCustom`. This is used to provide improved compilation warnings.
+ *   The sort of method that is being called: `provide` or `provideSome`. This
+ *   is used to provide improved compilation warnings.
  * @param exprToNode
  *   A method for converting an Expr into a Node for use in the graph traversal.
  * @param typeToNode
@@ -140,24 +139,21 @@ final case class LayerBuilder[Type, Expr](
    */
   private def assertNoAmbiguity(): Unit = {
     val simpleDuplicates: Map[String, List[String]] =
-      groupMap {
-        providedLayerNodes.flatMap { node =>
-          node.outputs.map(output => showType(output) -> showExpr(node.value))
-        }
-      }(_._1)(_._2)
+      providedLayerNodes.flatMap { node =>
+        node.outputs.map(output => showType(output) -> showExpr(node.value))
+      }.groupMap(_._1)(_._2)
 
     val subtypingDuplicates: Map[String, List[String]] =
-      groupMap {
-        distinctBy {
-          (target ++ providedLayerNodes.flatMap(_.inputs))
-            .filterNot(typeEquals(anyType, _))
-            .map(tpe => tpe -> showType(tpe))
-        }(_._2).flatMap { case (tpe, prettyTpe) =>
+      (target ++ providedLayerNodes.flatMap(_.inputs))
+        .filterNot(typeEquals(anyType, _))
+        .map(tpe => tpe -> showType(tpe))
+        .distinctBy(_._2)
+        .flatMap { case (tpe, prettyTpe) =>
           providedLayerNodes.flatMap { node =>
             node.outputs.collect { case output if typeEquals(output, tpe) => showExpr(node.value) }
           }.map(prettyTpe -> _)
         }
-      }(_._1)(_._2)
+        .groupMap(_._1)(_._2)
 
     val duplicates: List[(String, List[String])] =
       (simpleDuplicates ++ subtypingDuplicates).toList.filter { case (_, list) => list.size > 1 }
@@ -171,7 +167,7 @@ final case class LayerBuilder[Type, Expr](
   /**
    * Given a LayerTree, this will warn about all provided layers that are not
    * used. This will also warn about any specified remainders that aren't
-   * actually required, in the case of provideSome/provideCustom.
+   * actually required, in the case of provideSome.
    */
   private def warnUnused(tree: LayerTree[Expr]): Unit = {
     val usedLayers =
@@ -199,11 +195,6 @@ final case class LayerBuilder[Type, Expr](
 
         if (remainder == RemainderMethod.Provided[Type](List.empty)) {
           val message = "\n" + TerminalRendering.provideSomeNothingEnvError
-          reportWarn(message)
-        }
-      case ProvideMethod.ProvideCustom =>
-        if (unusedRemainderLayers.length == remainderNodes.length) {
-          val message = "\n" + TerminalRendering.superfluousProvideCustomError
           reportWarn(message)
         }
     }
@@ -342,36 +333,6 @@ final case class LayerBuilder[Type, Expr](
     mermaidLink
   }
 
-  // Backwards compatibility for 2.12
-  private def groupMap[A, K, B](as: List[A])(key: A => K)(f: A => B): Map[K, List[B]] = {
-    val m = mutable.Map.empty[K, mutable.Builder[B, List[B]]]
-    for (elem <- as) {
-      val k       = key(elem)
-      val builder = m.getOrElseUpdate(k, new ListBuffer[B])
-      builder += f(elem)
-    }
-    var result = immutable.Map.empty[K, List[B]]
-    m.foreach { case (k, v) =>
-      result = result + ((k, v.result()))
-    }
-    result
-  }
-
-  // Backwards compatibility for 2.12
-  private def distinctBy[A, B](as: List[A])(f: A => B): List[A] =
-    if (as.lengthCompare(1) <= 0) as
-    else {
-      val builder   = new ListBuffer[A]
-      val seen      = mutable.HashSet.empty[B]
-      val it        = as.iterator
-      var different = false
-      while (it.hasNext) {
-        val next = it.next()
-        if (seen.add(f(next))) builder += next else different = true
-      }
-      if (different) builder.result() else as
-    }
-
   final case class MermaidGraph(
     topLevel: Chunk[String],
     deps: Map[String, Chunk[String]]
@@ -407,7 +368,6 @@ object ProvideMethod {
   case object Provide           extends ProvideMethod
   case object ProvideSome       extends ProvideMethod
   case object ProvideSomeShared extends ProvideMethod
-  case object ProvideCustom     extends ProvideMethod
 }
 
 sealed trait RemainderMethod[+T] extends Product with Serializable {

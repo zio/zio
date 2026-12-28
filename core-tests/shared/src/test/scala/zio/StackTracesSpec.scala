@@ -67,7 +67,9 @@ object StackTracesSpec extends ZIOBaseSpec {
         val underlyingFailure =
           for {
             _ <- ZIO.succeed(15)
-            f <- deepUnderlyingFailure
+            // `unit` is a step after the failing effect, which puts `underlyingFailure` in the trace. The final `map` of
+            // the `for` can't be used for that: since Scala 3.8, the compiler drops it when it changes nothing.
+            f <- deepUnderlyingFailure.unit
           } yield f
 
         for {

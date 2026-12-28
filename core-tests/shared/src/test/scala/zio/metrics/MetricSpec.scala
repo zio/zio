@@ -509,6 +509,97 @@ object MetricSpec extends ZIOBaseSpec {
         state <- counter.tagged(MetricLabel("key", "value")).value
       } yield assertTrue(state == MetricState.Counter(1L))
     },
+    suite("a tag that is already set")(
+      test("is replaced by an inner ZIO.tagged") {
+        val counter = Metric.counter("nestedTagged")
+        for {
+          tags <- ZIO.tagged(MetricLabel("key", "outer"), MetricLabel("other", "1")) {
+                    for {
+                      before <- ZIO.tags
+                      _      <- ZIO.tagged("key", "inner")(counter.increment)
+                      after  <- ZIO.tags
+                    } yield (before, after)
+                  }
+          updated <- updatedTags("nestedTagged")
+        } yield assertTrue(
+          updated == Set(Set(MetricLabel("key", "inner"), MetricLabel("other", "1"))),
+          tags._1 == Set(MetricLabel("key", "outer"), MetricLabel("other", "1")),
+          tags._2 == tags._1
+        )
+      },
+      test("is replaced by an inner ZIOAspect.tagged") {
+        val counter = Metric.counter("nestedAspects").fromConst(1L)
+        for {
+          _       <- (ZIO.unit @@ counter.trackSuccess @@ tagged("key" -> "inner")) @@ tagged("key" -> "outer")
+          updated <- updatedTags("nestedAspects")
+        } yield assertTrue(updated == Set(Set(MetricLabel("key", "inner"))))
+      },
+      test("is replaced by ZIO.taggedScoped until the scope closes") {
+        ZIO.tagged("key", "outer") {
+          for {
+            inner <- ZIO.scoped(ZIO.taggedScoped("key", "scoped") *> ZIO.taggedScoped("key", "inner") *> ZIO.tags)
+            outer <- ZIO.tags
+          } yield assertTrue(inner == Set(MetricLabel("key", "inner")), outer == Set(MetricLabel("key", "outer")))
+        }
+      },
+      test("is replaced by the last Metric#tagged") {
+        val labels  = Set(MetricLabel("key", "last"), MetricLabel("other", "1"))
+        val counter = Metric.counter("taggedTwice").tagged(MetricLabel("key", "first"), MetricLabel("other", "1"))
+        for {
+          _       <- counter.tagged("key", "last").increment
+          _       <- counter.contramap[Long](_ + 1).tagged("key", "last").update(1L)
+          _       <- counter.map(_.count).tagged("key", "last").update(1L)
+          _       <- counter.mapType(_ => ()).tagged("key", "last").update(1L)
+          _       <- counter.zip(Metric.counter("zipped")).tagged("key", "last").update((1L, 1L))
+          updated <- updatedTags("taggedTwice")
+          zipped  <- updatedTags("zipped")
+          state   <- Metric.counter("taggedTwice").tagged(labels).value
+        } yield assertTrue(
+          updated == Set(labels),
+          zipped == Set(Set(MetricLabel("key", "last"))),
+          state.count == 6.0
+        )
+      },
+      test("is replaced by Metric#taggedWith, and by Metric#tagged after it") {
+        val counter = Metric.counterInt("taggedWithTwice").fromConst(1).tagged("key", "static")
+        val dynamic = counter.taggedWith[String](value => Set(MetricLabel("key", value)))
+        for {
+          _       <- dynamic.update("dynamic")
+          _       <- dynamic.modify("dynamic")
+          _       <- dynamic.taggedWith[String](_ => Set(MetricLabel("key", "last dynamic"))).update("dynamic")
+          _       <- dynamic.tagged("key", "last static").update("dynamic")
+          updated <- updatedTags("taggedWithTwice")
+          state   <- counter.tagged("key", "dynamic").value
+        } yield assertTrue(
+          updated == Set("dynamic", "last dynamic", "last static").map(value => Set(MetricLabel("key", value))),
+          state.count == 2.0
+        )
+      },
+      test("in the fiber is replaced by the one of the metric") {
+        val gauge   = Metric.gauge("metricAndFiber").tagged("key", "metric")
+        val dynamic = Metric.gauge("metricAndFiber").taggedWith[Double](_ => Set(MetricLabel("key", "metric")))
+        ZIO.tagged(MetricLabel("key", "fiber"), MetricLabel("other", "1")) {
+          for {
+            _       <- gauge.set(1.0)
+            _       <- gauge.incrementBy(2.0)
+            _       <- dynamic.modify(3.0)
+            _       <- dynamic.taggedWith[Double](_ => Set.empty).modify(4.0)
+            state   <- gauge.value
+            updated <- updatedTags("metricAndFiber")
+          } yield assertTrue(
+            state.value == 10.0,
+            updated == Set(Set(MetricLabel("key", "metric"), MetricLabel("other", "1")))
+          )
+        }
+      },
+      test("doesn't change the unit of a timer") {
+        val timer = Metric.timer("timerInRegion", ChronoUnit.MILLIS)
+        for {
+          _       <- ZIO.tagged("time_unit", "fiber")(timer.update(1.second))
+          updated <- updatedTags("timerInRegion")
+        } yield assertTrue(updated == Set(Set(MetricLabel("time_unit", "millis"))))
+      }
+    ),
     test("timer") {
       val timer               = Metric.timer("timer", ChronoUnit.MILLIS)
       val timerWithBoundaries = Metric.timer("timer", ChronoUnit.MILLIS, Chunk(0.1, 0.2, 0.3))
@@ -556,6 +647,16 @@ object MetricSpec extends ZIOBaseSpec {
           copied.hashCode == expected(copied),
           copied.hashCode != hashed,
           key.hashCode == hashed
+        )
+      },
+      test("tagged replaces the tag with the same key") {
+        val key    = MetricKey.counter("counter", "description").tagged(MetricLabel("x", "a"), MetricLabel("y", "b"))
+        val tagged = key.tagged("x", "c")
+        assertTrue(
+          tagged.tags == Set(MetricLabel("x", "c"), MetricLabel("y", "b")),
+          tagged.description.contains("description"),
+          key.tagged("x", "a") == key,
+          key.tagged(Set.empty[MetricLabel]) eq key
         )
       },
       test("a key with a description includes it in its hash code") {
@@ -615,4 +716,10 @@ object MetricSpec extends ZIOBaseSpec {
       } yield assertTrue(count == 1L)
     }
   )
+
+  /**
+   * The tags of each metric with the specified name that was updated or read.
+   */
+  private def updatedTags(name: String): UIO[Set[Set[MetricLabel]]] =
+    ZIO.metrics.map(_.metrics.map(_.metricKey).filter(_.name == name).map(_.tags))
 }
