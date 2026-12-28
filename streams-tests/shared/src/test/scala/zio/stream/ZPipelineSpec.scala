@@ -141,9 +141,10 @@ object ZPipelineSpec extends ZIOBaseSpec {
             evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
             pipeline =
               ZPipeline.scan[Int, Int]({ evaluated.incrementAndGet(); 10 })(_ + _)
-            result <- ZStream(1, 2).via(pipeline).runCollect
+            first  <- ZStream(1, 2).via(pipeline).runCollect
+            second <- ZStream(3).via(pipeline).runCollect
             count  <- ZIO.succeed(evaluated.get)
-          } yield assertTrue(result == Chunk(10, 11, 13), count == 1)
+          } yield assertTrue(first == Chunk(10, 11, 13), second == Chunk(10, 13), count == 2)
         }
       ),
       suite("scanZIO")(
