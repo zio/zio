@@ -766,6 +766,15 @@ object ZChannelSpec extends ZIOBaseSpec {
               v3 <- ZChannel.fromZIO(ZIO.service[Int])
             } yield (v1, v2, v3)).runDrain.provideEnvironment(ZEnvironment(4))
           )(equalTo((4, 2, 4)))
+        },
+        test("a finalizer on the left of a pipe doesn't see the environment provided on the right") {
+          for {
+            seen <- Ref.make(0)
+            left  = ZChannel.write(1).ensuring(ZIO.serviceWithZIO[Int](seen.set))
+            right = ZChannel.identity[Nothing, Int, Any].provideEnvironment(ZEnvironment(101))
+            _    <- (left >>> right).runDrain.provideEnvironment(ZEnvironment(1))
+            seen <- seen.get
+          } yield assertTrue(seen == 1)
         }
       ),
       suite("stack safety")(

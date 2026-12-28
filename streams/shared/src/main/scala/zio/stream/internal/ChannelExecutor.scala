@@ -433,7 +433,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   private[this] def runEnsuring(ensuring: ZChannel.Ensuring[Env, Any, Any, Any, Any, Any, Any])(implicit
     trace: Trace
   ) = {
-    // The finalizer needs the environment of here, and `providedEnv` can have changed when it runs
+    // The finalizer needs the environment of here. Saving it means that it doesn't matter what `providedEnv` is when the
+    // finalizer runs.
     val env = providedEnv.asInstanceOf[ZEnvironment[Env]]
     addFinalizer(if (env eq null) ensuring.finalizer else exit => ensuring.finalizer(exit).provideEnvironment(env))
     currentChannel = ensuring.channel
