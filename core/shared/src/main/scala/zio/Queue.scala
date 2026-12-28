@@ -387,7 +387,7 @@ object Queue extends QueuePlatformSpecific {
       }
   }
 
-  private[zio] sealed abstract class Strategy[A](protected val shutdownFlag: AtomicBoolean) {
+  private[zio] sealed abstract class Strategy[A](protected val shutdownFlag: AtomicBoolean) extends Serializable {
     private[this] val draining = new AtomicBoolean(false)
 
     def handleSurplus(
