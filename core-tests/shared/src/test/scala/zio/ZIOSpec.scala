@@ -1601,7 +1601,26 @@ object ZIOSpec extends ZIOBaseSpec {
           res1.isInterrupted,
           res2.forall(_ == res3)
         )
-      }
+      },
+      test("ZIO.memoize doesn't hang after its first caller was interrupted while it looked the key up") {
+        // `memoize` compares the key with the one already in its map: that interrupts `caller`.
+        final class Key(caller: Fiber.Runtime[Any, Any]) {
+          override def equals(that: Any): Boolean = {
+            caller.tellInterrupt(Cause.interrupt(FiberId.None))
+            super.equals(that)
+          }
+        }
+        for {
+          memoized   <- ZIO.memoize((_: Any) => ZIO.succeed("result"))
+          _          <- memoized("another key")
+          keyPromise <- Promise.make[Nothing, Key]
+          makeKey     = ZIO.withFiberRuntime[Any, Nothing, Key]((fiber, _) => Exit.succeed(new Key(fiber)))
+          first      <- makeKey.tap(key => keyPromise.succeed(key)).flatMap(key => memoized(key)).fork
+          firstExit  <- first.await
+          key        <- keyPromise.await
+          second     <- memoized(key)
+        } yield assertTrue(firstExit.isInterrupted, second == "result")
+      } @@ timeout(10.seconds)
     ),
     suite("merge")(
       test("on flipped result") {

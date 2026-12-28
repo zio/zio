@@ -4941,26 +4941,29 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         ZIO.fiberIdWith { fiberId =>
           val isSetter = new AtomicBoolean()
           for {
-            promise <- ref.modify { map =>
-                         map.getOrElse(a, null) match {
-                           case null =>
-                             val p = Promise.unsafe.make[E, (FiberRefs.Patch, B)](fiberId)
-                             val f2 = ZIO.uninterruptibleMask { restore =>
-                               isSetter.set(true)
-                               restore(f(a).diffFiberRefs).exitWith {
-                                 case ex if ex.isInterruptedOnly =>
-                                   ref.unsafe.update(_ - a)
-                                   p.unsafe.done(ex)
-                                   Exit.unit
-                                 case ex =>
-                                   p.unsafe.done(ex)
-                                   Exit.unit
-                               }.fork
-                             }
-                             (f2.as(p), map.updated(a, p))
-                           case p => (Exit.succeed(p), map)
-                         }
-                       }.flatten
+            // Uninterruptible from the lookup to the fork: once `p` is in the map, a fiber must complete it.
+            promise <- ZIO.uninterruptibleMask { restore =>
+                         ref.modify { map =>
+                           map.getOrElse(a, null) match {
+                             case null =>
+                               val p = Promise.unsafe.make[E, (FiberRefs.Patch, B)](fiberId)
+                               val f2 = ZIO.suspendSucceed {
+                                 isSetter.set(true)
+                                 restore(f(a).diffFiberRefs).exitWith {
+                                   case ex if ex.isInterruptedOnly =>
+                                     ref.unsafe.update(_ - a)
+                                     p.unsafe.done(ex)
+                                     Exit.unit
+                                   case ex =>
+                                     p.unsafe.done(ex)
+                                     Exit.unit
+                                 }.fork
+                               }
+                               (f2.as(p), map.updated(a, p))
+                             case p => (Exit.succeed(p), map)
+                           }
+                         }.flatten
+                       }
             b <- promise.await.exitWith {
                    case Exit.Success((patch, b))                      => ZIO.patchFiberRefs(patch).as(b)
                    case ex if !isSetter.get() && ex.isInterruptedOnly => loop(a)
