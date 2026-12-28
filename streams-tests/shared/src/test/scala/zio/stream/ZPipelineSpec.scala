@@ -408,6 +408,13 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWith")(
+        test("passes an upstream failure on") {
+          (ZStream(1) ++ ZStream.fail("boom"))
+            .via(ZPipeline.changesWith[String, Int](_ == _))
+            .either
+            .runCollect
+            .map(result => assertTrue(result == Chunk(Right(1), Left("boom"))))
+        },
         test("emits the first element, also after an empty chunk") {
           assertZIO(
             ZStream
@@ -449,6 +456,13 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWithZIO")(
+        test("passes an upstream failure on") {
+          (ZStream(1) ++ ZStream.fail("boom"))
+            .via(ZPipeline.changesWithZIO[Any, String, Int]((a, b) => ZIO.succeed(a == b)))
+            .either
+            .runCollect
+            .map(result => assertTrue(result == Chunk(Right(1), Left("boom"))))
+        },
         test("is stack safe on a large chunk when the function returns exits") {
           assertZIO(
             ZStream

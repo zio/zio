@@ -2834,6 +2834,20 @@ object ZStreamSpec extends ZIOBaseSpec {
             res2 <- s.runCollect.map(_.flatMap(v => f(v).toSeq))
           } yield assert(res1)(equalTo(res2))
         }),
+        suite("the operators that run an effect per element pass an upstream failure on")({
+          val upstream = ZStream(1) ++ ZStream.fail("boom")
+
+          def upstreamFailure(stream: ZStream[Any, String, Int]) =
+            stream.either.runCollect.map(result => assertTrue(result == Chunk(Right(1), Left("boom"))))
+
+          Chunk(
+            test("collectZIO")(upstreamFailure(upstream.collectZIO { case i => ZIO.succeed(i) })),
+            test("collectWhileZIO")(upstreamFailure(upstream.collectWhileZIO { case i => ZIO.succeed(i) })),
+            test("mapConcatChunkZIO")(upstreamFailure(upstream.mapConcatChunkZIO(i => ZIO.succeed(Chunk(i))))),
+            test("mapConcatZIO")(upstreamFailure(upstream.mapConcatZIO(i => ZIO.succeed(List(i))))),
+            test("tap")(upstreamFailure(upstream.tap(_ => ZIO.unit)))
+          )
+        }: _*),
         suite("mapConcatChunkZIO")(
           test("mapConcatChunkZIO happy path") {
             check(pureStreamOfInts, Gen.function(Gen.chunkOf(Gen.int))) { (s, f) =>
@@ -6019,6 +6033,26 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
           }
         },
+        suite("the initial state is evaluated once per run, not when the stream is built")({
+          def initialState(make: (=> Int) => ZStream[Any, Nothing, Int]) = {
+            val evaluations = new AtomicInteger(0)
+            val stream      = make(evaluations.incrementAndGet())
+            for {
+              before <- ZIO.succeed(evaluations.get)
+              _      <- stream.take(2).runDrain
+              _      <- stream.take(2).runDrain
+              after  <- ZIO.succeed(evaluations.get)
+            } yield assertTrue(before == 0, after == 2)
+          }
+
+          Chunk(
+            test("iterate")(initialState(s => ZStream.iterate(s)(_ + 1))),
+            test("paginate")(initialState(s => ZStream.paginate(s)(i => (i, Some(i + 1))))),
+            test("paginateZIO")(initialState(s => ZStream.paginateZIO(s)(i => ZIO.succeed((i, Some(i + 1)))))),
+            test("unfold")(initialState(s => ZStream.unfold(s)(i => Some((i, i + 1))))),
+            test("unfoldZIO")(initialState(s => ZStream.unfoldZIO(s)(i => ZIO.succeed(Some((i, i + 1))))))
+          )
+        }: _*),
         suite("iterate")(
           test("emits the initial value, then each result of the function")(
             assertZIO(ZStream.iterate(1)(_ + 1).take(10).runCollect)(
