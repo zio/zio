@@ -610,9 +610,9 @@ object HubSpec extends ZIOBaseSpec {
           ZIO.collectAllParDiscard(publish :: publish :: unsubscribe) *> ZIO.succeed(hub.size())
         }
       for {
-        sizes <- ZIO.foreach(Chunk.range(0, 20000))(_ => round)
+        sizes <- ZIO.foreach(Chunk.range(0, 100000))(_ => round)
       } yield assertTrue(sizes.forall(_ == 0))
-    }
+    } @@ TestAspect.jvmOnly
 
   def concurrentPollUnsubscribe(makeHub: Int => Hub[Int]): Spec[TestEnvironment, Nothing] =
     test("with poll") {
