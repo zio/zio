@@ -16,6 +16,22 @@ object BuildHelper {
 
   val JdkReleaseVersion: String = "17"
 
+  /**
+   * Compiles with `-release 15` on Scala 2.12. For `test-magnolia-tests`, which
+   * isn't published.
+   *
+   * From JDK 16, classes such as `java.time.Instant` carry the annotation
+   * `@jdk.internal.ValueBased`. `-release` hides that annotation, and Scala
+   * 2.12 then fails to compile a `DeriveGen` for these classes.
+   */
+  lazy val lowerJdkReleaseOnScala212: Seq[Setting[_]] = Seq(
+    scalacOptions := {
+      val options = scalacOptions.value
+      if (scalaVersion.value == Scala212) options.map(option => if (option == JdkReleaseVersion) "15" else option)
+      else options
+    }
+  )
+
   lazy val isRelease = {
     val value = sys.env.contains("CI_RELEASE_MODE")
     if (value) println("Detected CI_RELEASE_MODE envvar, enabling optimizations")
