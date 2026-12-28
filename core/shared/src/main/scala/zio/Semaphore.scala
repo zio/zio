@@ -446,8 +446,12 @@ object Semaphore {
       ZIO.Async[Any, Nothing, Unit](
         trace,
         callback =>
+          // `null` suspends the fiber until `grant` or `interruptWait` calls `callback`. There is no cleanup to return
+          // for an interruption: the callers of `await` call `leave`.
           if (waiter.compareAndSet(null, callback)) null
           else {
+            // Something happened before the fiber could suspend, so it goes on now: with its permits, or with the
+            // interruption that `interruptWait` stored when the scope was closed.
             val state = waiter.get
             if (state eq Granted) RightExitUnit else Right(state.asInstanceOf[UIO[Unit]])
           },
