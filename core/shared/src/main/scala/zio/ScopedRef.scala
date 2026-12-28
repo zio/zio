@@ -98,12 +98,14 @@ object ScopedRef {
   def fromAcquire[R, E, A](acquire: ZIO[R, E, A])(implicit trace: Trace): ZIO[R with Scope, E, ScopedRef[A]] =
     ZIO.uninterruptible {
       for {
-        refScope <- ZIO.scopeWith(_.forkWith(ExecutionStrategy.Sequential))
-        newScope <- refScope.fork
-        a <-
-          acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => refScope.close(Exit.fail(cause)))
-        ref  <- Ref.make((newScope, a))
-        lock <- Semaphore.make(1)
+        newScope <- Scope.make
+        a <- acquire
+               .provideSomeEnvironment[R](_.add[Scope](newScope))
+               .onError(cause => newScope.close(Exit.failCause(cause)))
+        refScope   <- ZIO.scopeWith(_.fork)
+        valueScope <- attach(newScope, refScope)
+        ref        <- Ref.make((valueScope, a))
+        lock       <- Semaphore.make(1)
       } yield Synch(refScope, ref, lock)
     }
 
@@ -122,9 +124,9 @@ object ScopedRef {
    * The state is the current value and its scope. The lock makes calls to `set`
    * run one after another.
    *
-   * The scope of each value is a child of `refScope`, which closes with the
-   * scope that the reference was created in. A child of a closed scope is
-   * closed too, so a value that is acquired too late is released at once.
+   * The scope of each value is attached to `refScope`, which closes with the
+   * scope that the reference was created in. A value that is acquired after
+   * that is released at once.
    */
   private final case class Synch[A](refScope: Scope, ref: Ref[(Scope.Closeable, A)], lock: Semaphore)
       extends ScopedRef[A] {
@@ -136,10 +138,11 @@ object ScopedRef {
         ZIO.uninterruptible {
           for {
             oldScope <- ref.get.map(_._1)
-            newScope <- refScope.fork
+            newScope <- Scope.make
             a <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire))
                    .onError(cause => newScope.close(Exit.failCause(cause)))
-            _ <- ref.set((newScope, a))
+            valueScope <- attach(newScope, refScope)
+            _          <- ref.set((valueScope, a))
           } yield ()
         }
       }

@@ -109,6 +109,42 @@ object ScopedRefSpec extends ZIOBaseSpec {
             release <- counter.released
           } yield assertTrue(acquire == 2, release == 2)
         },
+        test("a set that is running when the scope closes releases its resources in reverse order") {
+          for {
+            events  <- Ref.make(Chunk.empty[String])
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            acquire = ZIO.addFinalizer(events.update(_ :+ "close pool")) *>
+                        started.succeed(()) *> resume.await *>
+                        events.update(_ :+ "open connection") *>
+                        ZIO.addFinalizer(events.update(_ :+ "close connection")).unit
+            fiber  <- ZIO.scoped(ScopedRef.make(()).flatMap(_.set(acquire).forkDaemon <* started.await))
+            _      <- resume.succeed(())
+            _      <- fiber.join
+            events <- events.get
+          } yield assertTrue(events == Chunk("open connection", "close connection", "close pool"))
+        },
+        test("a value is released after the resources that were acquired after the reference") {
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            _ <- ZIO.scoped {
+                   for {
+                     ref <- ScopedRef.make(())
+                     _   <- ZIO.addFinalizer(events.update(_ :+ "release user"))
+                     _   <- ref.set(ZIO.addFinalizer(events.update(_ :+ "release value")).unit)
+                   } yield ()
+                 }
+            events <- events.get
+          } yield assertTrue(events == Chunk("release user", "release value"))
+        },
+        test("a failed fromAcquire releases what it acquired, with its failure") {
+          for {
+            exits  <- Ref.make(List.empty[Exit[Any, Any]])
+            acquire = ZIO.addFinalizerExit(exit => exits.update(exit :: _)) *> ZIO.fail("boom")
+            result <- ScopedRef.fromAcquire[Scope, String, Int](acquire).exit
+            exits  <- exits.get
+          } yield assertTrue(result == Exit.fail("boom"), exits == List(Exit.fail("boom")))
+        },
         test("the finalizers of the value receive the exit of the scope") {
           for {
             exits <- Ref.make(List.empty[Exit[Any, Any]])
