@@ -562,6 +562,19 @@ object ZSTMSpec extends ZIOBaseSpec {
           newValue == 6,
           newMiss == 6
         )).commit
+      },
+      test("updateSome, getAndUpdateSome and updateSomeAndGet apply the function once") {
+        // Defined at its own results, so that applying it twice gives another value.
+        val increment: PartialFunction[Int, Int] = { case n if n < 10 => n + 1 }
+        (for {
+          intVar   <- TRef.make(1)
+          _        <- intVar.updateSome(increment)
+          updated  <- intVar.get
+          old      <- intVar.getAndUpdateSome(increment)
+          afterOld <- intVar.get
+          newValue <- intVar.updateSomeAndGet(increment)
+          last     <- intVar.get
+        } yield assertTrue(updated == 2, old == 2, afterOld == 3, newValue == 4, last == 4)).commit
       }
     ),
     suite("Using `STM.atomically` perform concurrent computations")(
