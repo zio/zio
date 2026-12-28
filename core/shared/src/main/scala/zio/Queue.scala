@@ -319,7 +319,8 @@ object Queue extends QueuePlatformSpecific {
 
                 takers.offer(p)
                 strategy.unsafeCompleteTakers(queue, takers)
-                // `shutdown` may have interrupted the takers before this one was added
+                // `shutdown` may have interrupted the takers before this one was added, so check again.
+                // Only after `unsafeCompleteTakers`: if an item is available, `take` returns it instead of losing it.
                 if (shutdownFlag.get) p.unsafe.interruptAs(fiberId)(trace, Unsafe)
                 restore(p.await).catchAllCause { c =>
                   val removed = p.unsafe.completeWith(interruptAsNone)(Unsafe)
