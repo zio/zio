@@ -314,7 +314,7 @@ object Hub {
                 subscription.unsubscribe()
                 subscribers.remove(subscription -> pollers)
                 ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId))
-              } *> ZIO.succeed(strategy.unsafeOnHubEmptySpace(hub, subscribers))
+              } *> Exit.succeed(strategy.unsafeOnHubEmptySpace(hub, subscribers))
             }
         }.uninterruptible
       def size(implicit trace: Trace): UIO[Int] =
