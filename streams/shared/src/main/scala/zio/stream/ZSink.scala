@@ -1207,33 +1207,32 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     ZSink.suspend {
       type Reader = ZChannel[R, ZNothing, Chunk[In], Any, Err, Nothing, S]
 
-      // Folds the rest of the chunk in one effect and returns the reader for the next chunk. An
-      // `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
-      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
-      // its `flatMap`, which the fiber runs without growing the stack.
-      def loop(s0: S, it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Err, Reader] = {
-        var s                         = s0
-        var idx                       = start
-        var next: ZIO[R, Err, Reader] = null
-        while (next eq null) {
-          if (it.hasNextAt(idx)) {
-            // Copied so that the closure below does not capture the `var`, which would box it.
+      // Folds one chunk, and returns the reader for the next chunk. It is itself the continuation of each effect, so
+      // that no function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without
+      // recursing, so a long run of them cannot overflow the stack.
+      final class FoldChunk(it: Chunk.ChunkIterator[In]) extends (S => ZIO[R, Err, Reader]) {
+        private[this] var idx = 0
+
+        def apply(s0: S): ZIO[R, Err, Reader] = {
+          var s                         = s0
+          var next: ZIO[R, Err, Reader] = null
+          while (next eq null) {
             val i = idx
-            f(s, it.nextAt(i)) match {
-              case Exit.Success(s1) =>
-                s = s1
-                idx = i + 1
-              case effect =>
-                next = effect.flatMap(loop(_, it, i + 1))
-            }
-          } else next = Exit.succeed(reader(s))
+            if (it.hasNextAt(i)) {
+              idx = i + 1
+              f(s, it.nextAt(i)) match {
+                case Exit.Success(s1) => s = s1
+                case effect           => next = effect.flatMap(this)
+              }
+            } else next = Exit.succeed(reader(s))
+          }
+          next
         }
-        next
       }
 
       def reader(s: S): Reader =
         ZChannel.readWithCause(
-          (in: Chunk[In]) => ZChannel.unwrap(loop(s, in.chunkIterator, 0)),
+          (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in.chunkIterator)(s)),
           (err: Cause[ZNothing]) => ZChannel.refailCause(err),
           (_: Any) => ZChannel.succeedNow(s)
         )
@@ -1470,41 +1469,42 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     ZSink.suspend {
       type Reader = ZChannel[Env, ZNothing, Chunk[In], Any, Err, Chunk[In], S]
 
-      def stop(s: S, chunk: Chunk[In], idx: Int): Exit[Nothing, Reader] =
-        Exit.succeed(ZChannel.write(chunk.drop(idx + 1)).as(s))
+      // Folds one chunk, and returns the channel to continue with: the reader for the next chunk, or the leftovers
+      // followed by the result once `contFn` fails. It is itself the continuation of each effect, so that no function is
+      // allocated per element. An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of
+      // them cannot overflow the stack.
+      final class FoldChunk(chunk: Chunk[In]) extends (S => ZIO[Env, Err, Reader]) {
+        private[this] val it  = chunk.chunkIterator
+        private[this] var idx = 0
 
-      // Folds the rest of the chunk in one effect and returns the channel to continue with: the
-      // reader for the next chunk, or the leftovers followed by the result once `contFn` fails.
-      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
-      // cannot overflow the stack. Any other effect ends the `while` loop: the fold continues in
-      // its `flatMap`, which the fiber runs without growing the stack.
-      def loop(s0: S, chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[Env, Err, Reader] = {
-        var s                           = s0
-        var idx                         = start
-        var next: ZIO[Env, Err, Reader] = null
-        while (next eq null) {
-          if (it.hasNextAt(idx)) {
-            // Copied so that the closure below does not capture the `var`, which would box it.
+        def apply(s: S): ZIO[Env, Err, Reader] =
+          if (contFn(s)) loop(s) else stop(s)
+
+        def loop(s0: S): ZIO[Env, Err, Reader] = {
+          var s                           = s0
+          var next: ZIO[Env, Err, Reader] = null
+          while (next eq null) {
             val i = idx
-            f(s, it.nextAt(i)) match {
-              case Exit.Success(s1) =>
-                if (contFn(s1)) {
-                  s = s1
-                  idx = i + 1
-                } else next = stop(s1, chunk, i)
-              case effect =>
-                next = effect.flatMap(s1 => if (contFn(s1)) loop(s1, chunk, it, i + 1) else stop(s1, chunk, i))
-            }
-          } else next = Exit.succeed(reader(s))
+            if (it.hasNextAt(i)) {
+              idx = i + 1
+              f(s, it.nextAt(i)) match {
+                case Exit.Success(s1) => if (contFn(s1)) s = s1 else next = stop(s1)
+                case effect           => next = effect.flatMap(this)
+              }
+            } else next = Exit.succeed(reader(s))
+          }
+          next
         }
-        next
+
+        private[this] def stop(s: S): Exit[Nothing, Reader] =
+          Exit.succeed(ZChannel.write(chunk.drop(idx)).as(s))
       }
 
       def reader(s: S): Reader =
         if (!contFn(s)) ZChannel.succeedNow(s)
         else
           ZChannel.readWithCause(
-            (in: Chunk[In]) => ZChannel.unwrap(loop(s, in, in.chunkIterator, 0)),
+            (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in).loop(s)),
             (err: Cause[ZNothing]) => ZChannel.refailCause(err),
             (_: Any) => ZChannel.succeedNow(s)
           )
