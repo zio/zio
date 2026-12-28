@@ -117,7 +117,7 @@ class SemaphoreInterruptBenchmark {
       for {
         sem    <- Semaphore.make(0L)
         fibers <- ZIO.foreach(1 to waiters)(_ => sem.withPermit(ZIO.unit).fork)
-        _      <- sem.awaiting.repeatUntil(_ == waiters)
+        _      <- ZIO.foreachDiscard(fibers)(suspended)
         _      <- Fiber.interruptAll(fibers)
       } yield ()
     )
@@ -136,9 +136,13 @@ class SemaphoreInterruptBenchmark {
         holder  <- sem.withPermit(held.succeed(()) *> release.await).fork
         _       <- held.await
         fibers  <- ZIO.foreach(1 to waiters)(_ => sem.withPermit(ZIO.unit).fork)
-        _       <- sem.awaiting.repeatUntil(_ == waiters)
+        _       <- ZIO.foreachDiscard(fibers)(suspended)
         _       <- release.succeed(())
         _       <- holder.join *> Fiber.joinAll(fibers)
       } yield ()
     )
+
+  // Doesn't use `awaiting`: counting the waiters can take longer than what is measured here.
+  private def suspended(fiber: Fiber.Runtime[Any, Any]): UIO[Unit] =
+    fiber.status.repeatUntil(_.isSuspended).unit
 }
