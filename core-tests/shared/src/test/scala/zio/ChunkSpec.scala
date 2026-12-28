@@ -1037,9 +1037,22 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
         assertTrue(chunk.collectWhile { case i if i < 4 => i } == Chunk(2, 3))
       },
+      test("collectWhile that keeps every element") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.collectWhile { case i => i } == Chunk(2, 3, 4))
+      },
       test("dropWhile") {
         val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
         assertTrue(chunk.dropWhile(i => i < 3) == Chunk(3, 4))
+      },
+      test("dropWhile runs its predicate only on the elements of the chunk") {
+        val chunk   = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        var visited = List.empty[Int]
+        chunk.dropWhile { i =>
+          visited = visited :+ i
+          true
+        }
+        assertTrue(visited == List(2, 3, 4))
       },
       test("updated") {
         val chunk    = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)

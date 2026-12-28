@@ -2838,8 +2838,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of references. It holds the `length` elements of
    * `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class AnyRefArray[A <: AnyRef](array: Array[A], offset: Int, override val length: Int)
       extends Arr[A]
@@ -2889,8 +2890,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Byte` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class ByteArray(array: Array[Byte], offset: Int, override val length: Int)
       extends Arr[Byte]
@@ -3002,8 +3004,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Char` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class CharArray(array: Array[Char], offset: Int, override val length: Int)
       extends Arr[Char]
@@ -3115,8 +3118,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Int` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class IntArray(array: Array[Int], offset: Int, override val length: Int)
       extends Arr[Int]
@@ -3228,8 +3232,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Long` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class LongArray(array: Array[Long], offset: Int, override val length: Int)
       extends Arr[Long]
@@ -3341,8 +3346,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Double` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class DoubleArray(array: Array[Double], offset: Int, override val length: Int)
       extends Arr[Double]
@@ -3454,8 +3460,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Float` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class FloatArray(array: Array[Float], offset: Int, override val length: Int)
       extends Arr[Float]
@@ -3567,8 +3574,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Short` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class ShortArray(array: Array[Short], offset: Int, override val length: Int)
       extends Arr[Short]
@@ -3680,8 +3688,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Boolean` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. Every operation reads only the elements in that window, whatever the
-   * offset and length.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class BooleanArray(array: Array[Boolean], offset: Int, length: Int)
       extends Arr[Boolean]
