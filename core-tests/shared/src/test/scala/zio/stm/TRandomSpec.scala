@@ -3,7 +3,7 @@ package zio.stm
 import zio.stm.TRandom._
 import zio.test.Assertion.{isGreaterThanEqualTo, isLessThan}
 import zio.test._
-import zio.ZIOBaseSpec
+import zio.{Chunk, ZIOBaseSpec}
 
 object TRandomSpec extends ZIOBaseSpec {
 
@@ -46,9 +46,17 @@ object TRandomSpec extends ZIOBaseSpec {
           assert(n)(isLessThan(max))
       }
     },
-    test("nextBytes returns the same bytes for the same seed") {
-      val bytes = TestRandom.setSeed(42L) *> nextBytes(16).commit.provideLayer(TRandom.live)
-      bytes.zipWith(bytes)((first, second) => assertTrue(first == second, first.toSet.size > 1))
+    test("nextBytes takes its bytes from the seed") {
+      for {
+        bytes <- (setSeed(42L) *> nextBytes(16)).commit
+      } yield assertTrue(bytes == Chunk[Byte](53, -99, 65, -70, -9, -118, -2, 13, -31, -69, -25, -82, 40, -64, 69, 12))
+    },
+    test("nextBytes returns other bytes the second time") {
+      for {
+        _      <- setSeed(42L).commit
+        first  <- nextBytes(16).commit
+        second <- nextBytes(16).commit
+      } yield assertTrue(first != second)
     }
   ).provideLayer(TRandom.live)
 
