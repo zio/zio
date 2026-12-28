@@ -578,6 +578,7 @@ With a zero or negative duration, the result depended on timing. See https://git
 - **Stack traces on Scala 3:** a trace can lose a line when a `for` ends with `x <- effect` and `yield x`. This comes from the compiler. See https://github.com/zio/zio/pull/11909.
 - **`DeriveGen.instance` on Scala 3:** its argument is evaluated each time a generator is derived, instead of once. See https://github.com/zio/zio/pull/11909.
 - **Traces of `zio-concurrent`:** a fiber that waits in `CountdownLatch#await`, `ReentrantLock#lock` and the like now shows the line that called the method. See https://github.com/zio/zio/pull/11916.
+- **`ScopedRef` and `Reloadable` after their scope has closed:** a value that is acquired too late is released at once, instead of never. See https://github.com/zio/zio/pull/11952.
 - **`ZStream.fromFile` on Scala.js:** the file is opened when the stream runs, not when it is built. See https://github.com/zio/zio/pull/11908.
 
 ## How to Find the Affected Code
