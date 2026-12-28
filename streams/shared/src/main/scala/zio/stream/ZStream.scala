@@ -2570,31 +2570,38 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * either when such an operator ends the stream early, as `take` and
    * `interruptWhen` do.
    *
-   * Operators such as `buffer` and `zip` run this stream on another fiber. When
-   * the result ends or fails before this stream does, they interrupt that
-   * fiber, so the effect runs.
+   * Some operators, such as `buffer` and `zip`, run this stream on another
+   * fiber, and interrupt that fiber when the result ends or fails before this
+   * stream does. The effect then runs.
    */
   def onError[R1 <: R](cleanup: Cause[E] => URIO[R1, Any])(implicit trace: Trace): ZStream[R1, E, A] =
     ZStream.unwrap {
       ZIO.environmentWith[R1] { environment =>
-        var cleanedUp = false
+        // `true` once this stream has succeeded, or its cleanup has started
+        var hasEnded = false
 
         def cleanUp(cause: Cause[E]): UIO[Any] =
           ZIO.suspendSucceed {
-            cleanedUp = true
+            hasEnded = true
             cleanup(cause)
           }.provideEnvironment(environment)
 
         new ZStream(
           channel
-            .catchAllCause(cause => ZChannel.fromZIO(Exit.failCause(cause).onError(cleanUp).uninterruptible))
+            .foldCauseChannel(
+              cause => ZChannel.fromZIO(Exit.failCause(cause).onError(cleanUp)),
+              done => {
+                hasEnded = true
+                ZChannel.succeedNow(done)
+              }
+            )
             .ensuringWith {
               // The finalizer also receives the failures of the operators applied to the result: their errors are not
               // of type `E`, and they may contain an interruption. Only an interrupted fiber means that this stream was
-              // interrupted.
+              // interrupted. The finalizer can also run after this stream has succeeded, when a sink is still working.
               case Exit.Failure(cause) if cause.isInterrupted =>
                 ZIO.descriptorWith { fiber =>
-                  if (fiber.interrupters.nonEmpty && !cleanedUp) cleanUp(cause.stripFailures) else Exit.unit
+                  if (fiber.interrupters.nonEmpty && !hasEnded) cleanUp(cause.stripFailures) else Exit.unit
                 }
               case _ => Exit.unit
             }
