@@ -28,6 +28,47 @@ object CachedSpec extends ZIOBaseSpec {
         value2 <- ref.set(Left("Uh oh!")) *> TestClock.adjust(10.seconds) *> cached.get
       } yield assertTrue(value1 == 0) && assertTrue(value2 == 0)
     },
+    test("concurrent refreshes run one after another") {
+      for {
+        running    <- Ref.make(0)
+        maxRunning <- Ref.make(0)
+        acquire = for {
+                    n <- running.updateAndGet(_ + 1)
+                    _ <- maxRunning.update(_.max(n))
+                    _ <- ZIO.yieldNow
+                    _ <- running.update(_ - 1)
+                  } yield ()
+        cached <- Cached.manual(acquire)
+        _      <- ZIO.foreachParDiscard(1 to 20)(_ => cached.refresh)
+        max    <- maxRunning.get
+      } yield assertTrue(max == 1)
+    },
+    test("get fails with the error of the first acquisition when a finalizer of that acquisition dies") {
+      val defect = new RuntimeException("finalizer")
+      for {
+        cached <- Cached.manual(ZIO.addFinalizer(ZIO.die(defect)) *> ZIO.fail("Uh oh!"))
+        cause  <- cached.get.sandbox.flip
+      } yield assertTrue(cause.failures == List("Uh oh!"), cause.defects == List(defect))
+    },
+    test("refresh dies when a finalizer of the previous value dies, and get returns the new value") {
+      val defect = new RuntimeException("finalizer")
+      for {
+        counter <- Ref.make(0)
+        acquire  = counter.updateAndGet(_ + 1).tap(n => ZIO.addFinalizer(ZIO.die(defect)).when(n == 1))
+        cached  <- Cached.manual(acquire)
+        exit    <- cached.refresh.exit
+        value   <- cached.get
+      } yield assertTrue(exit == Exit.die(defect), value == 2)
+    },
+    test("auto goes on refreshing after a finalizer of a replaced value has died") {
+      for {
+        counter <- Ref.make(0)
+        acquire  = counter.updateAndGet(_ + 1).tap(n => ZIO.addFinalizer(ZIO.dieMessage("finalizer")).when(n == 1))
+        cached  <- Cached.auto(acquire, Schedule.spaced(1.second))
+        _       <- TestClock.adjust(3.seconds)
+        value   <- cached.get
+      } yield assertTrue(value == 4)
+    },
     suite("resources")(
       test("are released when a refresh replaces the value") {
         for {
@@ -96,6 +137,15 @@ object CachedSpec extends ZIOBaseSpec {
                }
           events <- log.events
         } yield assertTrue(events == Chunk("acquire 1", "acquire 2", "release 1", "release user", "release 2"))
+      },
+      test("of one value are released in reverse order, also in a scope with parallel finalizers") {
+        for {
+          log <- Log.make
+          acquire = ZIO.addFinalizer(log.add("close pool")) *>
+                      ZIO.addFinalizer(ZIO.yieldNow.repeatN(10) *> log.add("close connection"))
+          _      <- ZIO.scoped(ZIO.parallelFinalizers(Cached.manual(acquire)))
+          events <- log.events
+        } yield assertTrue(events == Chunk("close connection", "close pool"))
       },
       test("are released at once by a refresh after the scope has closed") {
         for {

@@ -59,7 +59,8 @@ sealed trait ScopedRef[A] {
    * so [[ScopedRef#get]] dies until a later `set` succeeds. Concurrent calls
    * run one after another. The acquisition runs uninterruptibly, so
    * interrupting `set` takes effect after it finishes; the reference then holds
-   * the new value.
+   * the new value. If a part of the acquisition was made interruptible and is
+   * interrupted, the acquisition fails, and the reference holds no value.
    */
   def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit]
 
@@ -139,18 +140,18 @@ object ScopedRef {
     final def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit] =
       lock.withPermit {
         // The new state is stored before interruption can take effect, so that
-        // the reference never keeps a value that was already released
+        // once `set` ends, the reference never holds a value that was already released
         ZIO.uninterruptible {
           for {
             state    <- ref.get
             oldScope  = state._1
             newScope <- Scope.make
-            exit     <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).exit
+            exit <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire))
+                      .onError(cause => newScope.close(Exit.failCause(cause)))
+                      .exit
             _ <- exit match {
-                   case Exit.Failure(cause) =>
-                     // Stored first: closing dies if a finalizer of the failed acquisition dies
-                     ref.set(oldScope -> Left(cause)) *> newScope.close(Exit.unit)
-                   case Exit.Success(a) => ref.set(newScope -> Right(a))
+                   case Exit.Failure(cause) => ref.set(oldScope -> Left(cause))
+                   case Exit.Success(a)     => ref.set(newScope -> Right(a))
                  }
           } yield exit.unit
         }

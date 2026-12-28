@@ -92,7 +92,7 @@ releasing the second resource
 
 ## Interruption
 
-`ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then holds the new value.
+`ScopedRef.fromAcquire` and `ScopedRef#set` run their acquisition uninterruptibly. Interrupting `set` takes effect after the acquisition finishes; the reference then holds the new value. If a part of the acquisition was made interruptible and is interrupted, the acquisition fails, and the reference holds no value.
 
 Because the acquisition is uninterruptible, a `Fiber` that we manage with a `ScopedRef` by using `forkScoped` must be made interruptible explicitly, for example with `ZIO.interruptible(job).forkScoped`; otherwise releasing it waits for the fiber to finish.
 

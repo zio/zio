@@ -122,6 +122,20 @@ object ScopedRefSpec extends ZIOBaseSpec {
             exit <- ref.get.exit
           } yield assertTrue(exit.isFailure)
         },
+        test("a failed set whose finalizer dies keeps the error") {
+          val defect = new RuntimeException("finalizer")
+          for {
+            ref   <- ScopedRef.make(1)
+            cause <- ref.set(ZIO.addFinalizer(ZIO.die(defect)) *> ZIO.fail("boom")).sandbox.flip
+          } yield assertTrue(cause.failures == List("boom"), cause.defects == List(defect))
+        },
+        test("a set doesn't leave the released old value when a finalizer of that value dies") {
+          for {
+            ref  <- ScopedRef.fromAcquire(ZIO.addFinalizer(ZIO.dieMessage("finalizer")).as(1))
+            _    <- ref.set(ZIO.succeed(2)).exit
+            exit <- ref.get.exit
+          } yield assertTrue(exit.isFailure)
+        },
         test("a set interrupted during its acquisition does not leave the released old value") {
           for {
             counter <- Counter.make
