@@ -72,9 +72,6 @@ trait ServiceReloader {
    * `ServiceInitializationError` exception if an error occurs reloading the
    * service or a `ServiceNotRegistered` exception if a layer constructing the
    * service was never registered.
-   *
-   * When building the new service fails, the old one is already released: every
-   * method of the service dies until a later `reload` succeeds.
    */
   def reload[A: Tag]: IO[ServiceReloader.Error, Unit]
 }
@@ -174,9 +171,6 @@ object ServiceReloader {
    * `ServiceInitializationError` exception if an error occurs reloading the
    * service or a `ServiceNotRegistered` exception if a layer constructing the
    * service was never registered.
-   *
-   * When building the new service fails, the old one is already released: every
-   * method of the service dies until a later `reload` succeeds.
    */
   def reload[A: Tag]: ZIO[ServiceReloader, ServiceReloader.Error, Unit] =
     ZIO.serviceWithZIO(_.reload)

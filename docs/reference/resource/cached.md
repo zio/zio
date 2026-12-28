@@ -313,7 +313,7 @@ object RefreshExample extends ZIOAppDefault {
 
 ## Graceful Error Handling
 
-When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it, and its resources are still held. In an `auto` cache, the failed refresh also ends automatic refreshing: no more scheduled refreshes run, but a later call to `refresh` still works.
+When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it, and its resources are still held. In an `auto` cache, the failed refresh also ends automatic refreshing: no more scheduled refreshes run, but a later call to `refresh` still works. When a finalizer of a replaced value dies, an `auto` cache logs the defect and goes on refreshing.
 
 To observe how a cache keeps the previous value when a refresh fails, and how automatic refreshing stops:
 

@@ -71,9 +71,9 @@ object Reloadable {
    * of a static service.
    *
    * Its `reload` releases the resources of the current service and then builds
-   * the layer again. When that build fails, `reload` fails with the error and,
-   * because the previous service's resources are already released, `get` dies
-   * until a later `reload` succeeds.
+   * the layer again. When that build fails, `reload` fails with the error and
+   * `get` keeps returning the previous service, whose resources are already
+   * released.
    */
   def manual[In, E, Out: Tag](
     layer: ZLayer[In, E, Out]
