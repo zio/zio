@@ -25,6 +25,7 @@ import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
 import java.nio.charset._
 import java.nio.{ByteBuffer, CharBuffer}
 import scala.annotation.tailrec
+import scala.collection.mutable.ArrayBuilder
 
 /**
  * A `ZPipeline[Env, Err, In, Out]` is a polymorphic stream transformer.
@@ -874,7 +875,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
     // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
-    // elements can be `null`.
+    // elements can be `null`. For the same reason, the output is built in an array of references: a `ChunkBuilder`
+    // whose first element is a boxed `Int` would store a later `null` as `0`.
     def writer(previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
@@ -895,21 +897,23 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           val out =
             if (isKept) chunk
             else {
-              // The element at `index - 1` is the first repeated one: the elements before it are kept.
-              val builder = ChunkBuilder.make[In]()
+              // The element at `index - 1` is the first repeated one: the elements before it are kept. They are read
+              // with a new iterator, because the iterator of some chunks can be read only once.
+              val builder = ArrayBuilder.make[AnyRef]
+              val prefix  = chunk.chunkIterator
               var kept    = 0
               while (kept < index - 1) {
-                builder += iterator.nextAt(kept)
+                builder += prefix.nextAt(kept).asInstanceOf[AnyRef]
                 kept += 1
               }
               // `prev` is an element of this chunk from here on.
               while (iterator.hasNextAt(index)) {
                 val in = iterator.nextAt(index)
-                if (!f(prev, in)) builder += in
+                if (!f(prev, in)) builder += in.asInstanceOf[AnyRef]
                 prev = in
                 index += 1
               }
-              builder.result()
+              Chunk.fromArray(builder.result()).asInstanceOf[Chunk[In]]
             }
 
           // `*>` takes its argument by name: passing the `var` itself would box it.
@@ -935,13 +939,14 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     type Channel = ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]
 
     // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
-    // elements can be `null`.
+    // elements can be `null`. For the same reason, the output is built in an array of references: a `ChunkBuilder`
+    // whose first element is a boxed `Int` would store a later `null` as `0`.
     def writer(previous: In): Channel =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
           ZChannel.unwrap {
             val iterator = chunk.chunkIterator
-            val builder  = ChunkBuilder.make[In]()
+            val builder  = ArrayBuilder.make[AnyRef]
 
             // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
             // cannot overflow the stack. Any other effect ends the `while` loop: the rest of the chunk
@@ -955,26 +960,28 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
                   val in             = iterator.nextAt(index)
                   val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
                   if (isFirstElement) {
-                    builder += in
+                    builder += in.asInstanceOf[AnyRef]
                     prev = in
                     index += 1
                   } else
                     f(prev, in) match {
                       case Exit.Success(equal) =>
-                        if (!equal) builder += in
+                        if (!equal) builder += in.asInstanceOf[AnyRef]
                         prev = in
                         index += 1
                       case effect =>
                         val i = index
                         next = effect.flatMap { equal =>
-                          if (!equal) builder += in
+                          if (!equal) builder += in.asInstanceOf[AnyRef]
                           loop(i + 1, in)
                         }
                     }
                 } else {
                   // `*>` takes its argument by name: passing the `var` itself would box it.
                   val last = prev
-                  next = Exit.succeed(ZChannel.write(builder.result()) *> writer(last))
+                  next = Exit.succeed(
+                    ZChannel.write(Chunk.fromArray(builder.result()).asInstanceOf[Chunk[In]]) *> writer(last)
+                  )
                 }
               }
               next

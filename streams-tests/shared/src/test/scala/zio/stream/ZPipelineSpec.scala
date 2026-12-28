@@ -408,6 +408,29 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWith")(
+        test("keeps every element of a chunk backed by a Vector") {
+          val chunk = Chunk.fromIterable(Vector(1, 2, 3, 3, 4, 5, 6, 7))
+          assertZIO(ZStream.fromChunk(chunk).via(ZPipeline.changesWith[Nothing, Int](_ == _)).runCollect)(
+            equalTo(Chunk(1, 2, 3, 4, 5, 6, 7))
+          )
+        },
+        test("keeps a null that follows a boxed number") {
+          // From an array: `Chunk(1, 1, null, 2)` would already hold `0` instead of `null`.
+          val chunk = Chunk.fromArray(Array[Integer](1, 1, null, 2))
+          assertZIO(
+            ZStream.fromChunk(chunk).via(ZPipeline.changesWith[Nothing, Integer](_ == _)).runCollect.map(_.toList)
+          )(
+            equalTo(List[Integer](1, null, 2))
+          )
+        },
+        test("compares each element with its input predecessor after a repeated element") {
+          assertZIO(
+            ZStream
+              .fromChunk(Chunk(1, 2, 3, 10))
+              .via(ZPipeline.changesWith[Nothing, Int]((a, b) => b - a <= 1))
+              .runCollect
+          )(equalTo(Chunk(1, 10)))
+        },
         test("passes an upstream failure on") {
           (ZStream(1) ++ ZStream.fail("boom"))
             .via(ZPipeline.changesWith[String, Int](_ == _))
@@ -456,6 +479,37 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("changesWithZIO")(
+        test("keeps every element of a chunk backed by a Vector") {
+          val chunk = Chunk.fromIterable(Vector(1, 2, 3, 3, 4, 5, 6, 7))
+          assertZIO(
+            ZStream
+              .fromChunk(chunk)
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Int]((a, b) => ZIO.succeed(a == b)))
+              .runCollect
+          )(
+            equalTo(Chunk(1, 2, 3, 4, 5, 6, 7))
+          )
+        },
+        test("keeps a null that follows a boxed number") {
+          // From an array: `Chunk(1, 1, null, 2)` would already hold `0` instead of `null`.
+          val chunk = Chunk.fromArray(Array[Integer](1, 1, null, 2))
+          assertZIO(
+            ZStream
+              .fromChunk(chunk)
+              .via(ZPipeline.changesWithZIO[Any, Nothing, Integer]((a, b) => ZIO.succeed(a == b)))
+              .runCollect
+              .map(_.toList)
+          )(
+            equalTo(List[Integer](1, null, 2))
+          )
+        },
+        test("compares each element with its input predecessor after a repeated element") {
+          val chunk = Chunk(1, 2, 3, 10)
+          for {
+            exits   <- ZStream.fromChunk(chunk).changesWithZIO((a, b) => Exit.succeed(b - a <= 1)).runCollect
+            effects <- ZStream.fromChunk(chunk).changesWithZIO((a, b) => ZIO.succeed(b - a <= 1)).runCollect
+          } yield assertTrue(exits == Chunk(1, 10), effects == Chunk(1, 10))
+        },
         test("passes an upstream failure on") {
           (ZStream(1) ++ ZStream.fail("boom"))
             .via(ZPipeline.changesWithZIO[Any, String, Int]((a, b) => ZIO.succeed(a == b)))
