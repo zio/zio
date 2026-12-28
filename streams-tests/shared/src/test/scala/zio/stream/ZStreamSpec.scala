@@ -1338,6 +1338,29 @@ object ZStreamSpec extends ZIOBaseSpec {
             assert(exit)(dies(equalTo(boom)))
           }
         },
+        test("catchAllCause recovers from a finalizer that dies") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.catchAllCause(_ => ZStream(3)).runCollect.map(result => assertTrue(result == Chunk(1, 3)))
+        },
+        test("catchAllCause recovers from orDie after ensuring") {
+          val boom   = new RuntimeException("boom")
+          val stream = (ZStream(1) ++ ZStream.fail(boom)).ensuring(ZIO.unit).orDie
+          stream.catchAllCause(_ => ZStream(3)).runCollect.map(result => assertTrue(result == Chunk(1, 3)))
+        },
+        test("a stream after a flatMap whose upstream finalizer dies doesn't run") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          (upstream.flatMap(ZStream.succeed(_)) ++ ZStream(5)).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a flatMap whose inner finalizer dies fails the stream, with the defect once") {
+          val boom = new RuntimeException("boom")
+          ZStream(1, 2).flatMap(n => ZStream(n).ensuring(ZIO.die(boom))).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
         test("orDie after ensuring dies with the error") {
           val boom = new RuntimeException("boom")
           for {

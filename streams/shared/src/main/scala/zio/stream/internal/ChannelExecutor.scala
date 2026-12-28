@@ -157,18 +157,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               } else {
                 result = ChannelState.Effect(
                   pzio
-                    .foldCauseZIO(
-                      cause =>
-                        doneHalt(cause) match {
-                          case ChannelState.Effect(zio) => zio
-                          case _                        => Exit.unit
-                        },
-                      z =>
-                        doneSucceed(z) match {
-                          case ChannelState.Effect(zio) => zio
-                          case _                        => Exit.unit
-                        }
-                    )
+                    .foldCauseZIO(continueWithFailure(_), continueWithSuccess(_))
                 )
               }
 
@@ -199,7 +188,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                 onDone = { (exit: Exit[Any, Any]) =>
                   val onExit: Exit[Any, Any] => Channel[Env] =
                     (read.done.onExit _).asInstanceOf[Exit[Any, Any] => Channel[Env]]
-                  currentChannel = onExit(exit)
+                  try {
+                    currentChannel = onExit(exit)
+                  } catch {
+                    case e: Throwable =>
+                      currentChannel = ZChannel.failCause(Cause.die(e))
+                  }
                   null
                 }
               )
@@ -368,9 +362,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               ChannelState.Effect(
                 finalizerEffect
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
-                  .uninterruptible *> ZIO.succeed(doneSucceed(z))
+                  .uninterruptible
+                  .foldCauseZIO(continueWithFailure(_), _ => continueWithSuccess(z))
               )
-            else ChannelState.Effect(ZIO.succeed(doneSucceed(z)))
+            else ChannelState.Effect(ZIO.suspendSucceed(continueWithSuccess(z)))
           }
       }
     }
@@ -401,11 +396,46 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               ChannelState.Effect(
                 finalizerEffect
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
-                  .uninterruptible *> ZIO.succeed(doneHalt(cause))
+                  .uninterruptible
+                  .foldCauseZIO(
+                    finalizerCause => continueWithFailure(cause ++ finalizerCause),
+                    _ => continueWithFailure(cause)
+                  )
               )
-            else ChannelState.Effect(ZIO.succeed(doneHalt(cause)))
+            else ChannelState.Effect(ZIO.suspendSucceed(continueWithFailure(cause)))
           }
       }
+    }
+
+  /**
+   * `doneSucceed`, for the end of an effect of this channel. When the next
+   * continuation throws, the channel fails with that defect: an effect that
+   * dies here would leave the channel in the state it had before the effect.
+   */
+  private[this] def continueWithSuccess(z: Any)(implicit trace: Trace): URIO[Env, Any] =
+    try effectOf(doneSucceed(z))
+    catch {
+      case t: Throwable =>
+        currentChannel = ZChannel.failCause(Cause.die(t))
+        Exit.unit
+    }
+
+  /**
+   * `doneHalt`, for the end of an effect of this channel. See
+   * `continueWithSuccess`.
+   */
+  private[this] def continueWithFailure(cause: Cause[Any])(implicit trace: Trace): URIO[Env, Any] =
+    try effectOf(doneHalt(cause))
+    catch {
+      case t: Throwable =>
+        currentChannel = ZChannel.failCause(Cause.die(t))
+        Exit.unit
+    }
+
+  private[this] def effectOf(state: ChannelState[Env, Any]): URIO[Env, Any] =
+    state match {
+      case ChannelState.Effect(zio) => zio.asInstanceOf[URIO[Env, Any]]
+      case _                        => Exit.unit
     }
 
   private def runBracketOut(
@@ -727,17 +757,12 @@ private[stream] object ChannelExecutor {
           case ChannelState.Effect(zio) =>
             current
               .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-              .foldCauseZIO(
-                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
-                // it is done
-                cause =>
-                  ZIO.suspendSucceed {
-                    val doneEffect = current.onDone(Exit.failCause(cause))
-                    if (doneEffect eq null) Exit.unit
-                    else doneEffect
-                  }.foldCauseZIO(onFailure, _ => if (readStack.isEmpty) onSuccess() else readAux(readStack.pop())),
-                _ => readAux(current)
-              )
+              .catchAllCause { cause =>
+                val doneEffect = current.onDone(Exit.failCause(cause))
+                if (doneEffect eq null) Exit.unit
+                else doneEffect
+              }
+              .foldCauseZIO(onFailure, _ => readAux(current))
           case r2: ChannelState.Read[Any, Any] =>
             readStack.push(current)
             read(opsTillYield - 1, r2)
@@ -813,21 +838,15 @@ private[stream] object ChannelExecutor {
               else ZChannel.fromZIO(doneEffect) *> readChAux0(next, readStack)
             }
           case ChannelState.Effect(zio) =>
-            ZChannel
-              .fromZIO(current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]]))
-              .foldCauseChannel(
-                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
-                // it is done
-                cause =>
-                  ZChannel
-                    .fromZIO(ZIO.suspendSucceed {
-                      val doneEffect = current.onDone(Exit.failCause(cause))
-                      if (doneEffect eq null) Exit.unit
-                      else doneEffect
-                    })
-                    .flatMap(_ => if (readStack.isEmpty) ZChannel.unit else readChAux0(readStack.pop(), readStack)),
-                _ => readChAux0(current, readStack)
-              )
+            ZChannel.fromZIO(
+              current
+                .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
+                .catchAllCause { cause =>
+                  val doneEffect = current.onDone(Exit.failCause(cause))
+                  if (doneEffect eq null) Exit.unit
+                  else doneEffect
+                }
+            ) *> readChAux0(current, readStack)
           case r2: ChannelState.Read[Env, Any] =>
             readStack.push(current)
             readCh(r2, readStack, opsTillYield - 1)

@@ -118,6 +118,54 @@ object ZChannelSpec extends ZIOBaseSpec {
             assert(exit)(dies(equalTo(boom)))
           }
         },
+        test("a reader that recovers and reads again gets the failure of the finalizer again") {
+          val boom                                                = new RuntimeException("boom")
+          val upstream                                            = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          val reader: ZChannel[Any, Any, Int, Any, Any, Int, Any] = ZChannel.identity[Any, Int, Any]
+          (upstream >>> reader.catchAllCause(_ => reader)).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a failure and a finalizer that dies are both in the cause") {
+          val boom = new RuntimeException("boom")
+          (ZChannel.fail("typed").ensuring(ZIO.die(boom)) *> ZChannel.write(2)).runCollect.exit.map { exit =>
+            assertTrue(
+              exit.causeOption.map(_.failures) == Some(List("typed")),
+              exit.causeOption.map(_.defects) == Some(List(boom))
+            )
+          }
+        },
+        test("flatMap with a function that throws fails the channel, which runs its effect once") {
+          val boom                                                  = new RuntimeException("boom")
+          def fail: ZChannel[Any, Any, Any, Any, Nothing, Int, Any] = throw boom
+          for {
+            runs  <- Ref.make(0)
+            exit  <- ZChannel.fromZIO(runs.update(_ + 1)).flatMap(_ => fail).runCollect.exit
+            count <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), count == 1)
+        },
+        test("catchAllCause recovers from a function that throws in flatMap") {
+          val boom                                                  = new RuntimeException("boom")
+          def fail: ZChannel[Any, Any, Any, Any, Nothing, Int, Any] = throw boom
+          val channel                                               = ZChannel.fromZIO(ZIO.succeed(1)).flatMap(_ => fail)
+          channel.catchAllCause(_ => ZChannel.write(3)).runCollect.map { case (result, _) =>
+            assertTrue(result == Chunk(3))
+          }
+        },
+        test("a reader whose failure handler throws doesn't hang mapOutZIOPar") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.dieMessage("finalizer")) *> ZChannel.write(2)
+          lazy val reader: ZChannel[Any, Any, Int, Any, Nothing, Int, Any] =
+            ZChannel.readWithCause(
+              (i: Int) => ZChannel.write(i) *> reader,
+              (_: Cause[Any]) => throw boom,
+              (_: Any) => ZChannel.unit
+            )
+          val parallel = ZChannel.identity[Nothing, Int, Any].mapOutZIOPar(2)(ZIO.succeed(_))
+          (upstream >>> reader >>> parallel).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
         test("prompt closure between continuations") {
           Ref.make(Chunk[String]()).flatMap { events =>
             (ZChannel
