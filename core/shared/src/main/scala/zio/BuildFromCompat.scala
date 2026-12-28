@@ -23,11 +23,9 @@ import scala.collection.IterableOps
 private[zio] trait BuildFromCompat {
 
   /**
-   * An alias for the standard library's builder factory:
-   * `scala.collection.generic.CanBuildFrom` on Scala 2.12, and
-   * `scala.collection.BuildFrom` on Scala 2.13 and Scala 3. Operations such as
-   * `ZIO.foreach` take one to build a result collection of the same kind as
-   * their input.
+   * An alias for the standard library's builder factory,
+   * `scala.collection.BuildFrom`. Operations such as `ZIO.foreach` take one to
+   * build a result collection of the same kind as their input.
    */
   type BuildFrom[-From, -A, +C] = scala.collection.BuildFrom[From, A, C]
 
