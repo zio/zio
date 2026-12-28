@@ -1,7 +1,6 @@
 package zio.test
 import zio.{Scope, ZIO, ZIOAppArgs, ZLayer}
 import zio.internal.ansi.AnsiStringOps
-import scala.annotation.nowarn
 
 object ZIOSpecAbstractSpec extends ZIOBaseSpec {
   private val basicSpec: ZIOSpecAbstract = new ZIOSpecDefault {
@@ -33,22 +32,21 @@ object ZIOSpecAbstractSpec extends ZIOBaseSpec {
                  .runSpecAsApp(composedSpec.spec, TestArgs.empty, console)
                  .provideSome[zio.Scope with TestEnvironment](composedSpec.bootstrap)
                  .catchAllCause(t => console.printLine(t.toString))
-                 .exitCode: @nowarn("cat=deprecation")
              }
         output <- TestConsole.output.map(_.mkString("\n"))
       } yield assertTrue(output.contains("scala.NotImplementedError: an implementation is missing")) &&
         assertTrue(
           // Brittle with the line numbers
           // number of line with "override val bootstrap = ZLayer.fromZIO(ZIO.attempt(???))"
-          output.contains("ZIOSpecAbstractSpec.scala:23")
+          output.contains("ZIOSpecAbstractSpec.scala:22")
         ) &&
         assertTrue(
           // number of line with "_ <- ZIO.consoleWith { console =>"
-          output.contains("ZIOSpecAbstractSpec.scala:31")
+          output.contains("ZIOSpecAbstractSpec.scala:30")
         ) &&
         assertTrue(
           // number of line with ".provideSome[zio.Scope with TestEnvironment](composedSpec.bootstrap)"
-          output.contains("ZIOSpecAbstractSpec.scala:34")
+          output.contains("ZIOSpecAbstractSpec.scala:33")
         )
     } @@ TestAspect.flaky @@ TestAspect.silent @@ TestAspect.scala2Only,
     test("highlighting composed layer failures - scala 3") {
@@ -67,22 +65,21 @@ object ZIOSpecAbstractSpec extends ZIOBaseSpec {
                  .runSpecAsApp(composedSpec.spec, TestArgs.empty, console)
                  .provideSome[zio.Scope with TestEnvironment](composedSpec.bootstrap)
                  .catchAllCause(t => console.printLine(t.toString))
-                 .exitCode: @nowarn("cat=deprecation")
              }
         output <- TestConsole.output.map(_.mkString("\n"))
       } yield assertTrue(output.contains("scala.NotImplementedError: an implementation is missing")) &&
         assertTrue(
           // Brittle with the line numbers
           // number of line with "override val bootstrap = ZLayer.fromZIO(ZIO.attempt(???))"
-          output.contains("ZIOSpecAbstractSpec.scala:57")
+          output.contains("ZIOSpecAbstractSpec.scala:55")
         ) &&
         assertTrue(
           // number of line next to "_ <- ZIO.consoleWith { console =>"
-          output.contains("ZIOSpecAbstractSpec.scala:66")
+          output.contains("ZIOSpecAbstractSpec.scala:64")
         ) &&
         assertTrue(
           // number of line next to ".provideSome[zio.Scope with TestEnvironment](composedSpec.bootstrap)"
-          output.contains("ZIOSpecAbstractSpec.scala:69")
+          output.contains("ZIOSpecAbstractSpec.scala:67")
         )
     } @@ TestAspect.flaky @@ TestAspect.silent @@ TestAspect.scala3Only,
     test("run method reports successes sanely")(
@@ -105,20 +102,15 @@ object ZIOSpecAbstractSpec extends ZIOBaseSpec {
       } yield assertTrue(res.fail == 1) &&
         assertTrue(res.failureDetails.contains(s"${suiteName.red}${" / ".red.faint}${testName.red}"))
     },
-    test("run method reports exitcode=1 sanely")(
+    test("run method fails when a test fails")(
       for {
-        exitCode <-
-          basicFailSpec.run.provideSome[zio.ZIOAppArgs with zio.Scope](basicFailSpec.bootstrap).exitCode: @nowarn(
-            "cat=deprecation"
-          )
-      } yield assertTrue(exitCode.code == 1)
+        exit <- basicFailSpec.run.provideSome[zio.ZIOAppArgs with zio.Scope](basicFailSpec.bootstrap).exit
+      } yield assertTrue(exit.isFailure)
     ),
-    test("run method reports exitcode=0 sanely")(
+    test("run method succeeds when all tests pass")(
       for {
-        exitCode <- basicSpec.run.provideSome[zio.ZIOAppArgs with zio.Scope](basicSpec.bootstrap).exitCode: @nowarn(
-                      "cat=deprecation"
-                    )
-      } yield assertTrue(exitCode.code == 0)
+        exit <- basicSpec.run.provideSome[zio.ZIOAppArgs with zio.Scope](basicSpec.bootstrap).exit
+      } yield assertTrue(exit.isSuccess)
     )
   )
     .provide(

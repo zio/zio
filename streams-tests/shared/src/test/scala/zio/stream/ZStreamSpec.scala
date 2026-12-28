@@ -1198,12 +1198,32 @@ object ZStreamSpec extends ZIOBaseSpec {
         suite("drop")(
           test("drop")(check(streamOfInts, Gen.int) { (s, n) =>
             for {
-              dropStreamResult <- s.drop(n).runCollect.exit
+              dropStreamResult <- s.drop(n.toLong).runCollect.exit
               dropListResult   <- s.runCollect.map(_.drop(n)).exit
             } yield assert(dropListResult.isSuccess)(isTrue) implies assert(dropStreamResult)(
               equalTo(dropListResult)
             )
           }),
+          test("skips more than Int.MaxValue elements") {
+            // 2,048 of these chunks hold Int.MaxValue + 1 elements, and each byte is its index modulo 128.
+            val chunk = Chunk.fromArray(Array.tabulate[Byte](1 << 20)(i => (i % 128).toByte))
+            val n     = Int.MaxValue.toLong + 1 + 3
+            for {
+              head <- ZStream.fromChunk(chunk).forever.drop(n).runHead
+            } yield assertTrue(head == Some(3.toByte))
+          },
+          test("emits nothing when the count is more than Int.MaxValue and the stream is shorter") {
+            // (1L << 32) + 1 is 1 when it is truncated to an Int.
+            for {
+              result <- (ZStream(1, 2) ++ ZStream(3, 4)).drop((1L << 32) + 1).runCollect
+            } yield assertTrue(result.isEmpty)
+          },
+          test("keeps every element when the count is less than Int.MinValue") {
+            // 1 - (1L << 32) is 1 when it is truncated to an Int.
+            for {
+              result <- (ZStream(1, 2) ++ ZStream(3, 4)).drop(1 - (1L << 32)).runCollect
+            } yield assertTrue(result == Chunk(1, 2, 3, 4))
+          },
           test("doesn't swallow errors")(
             assertZIO(
               (ZStream.fail("Ouch") ++ ZStream(1))
@@ -2269,6 +2289,27 @@ object ZStreamSpec extends ZIOBaseSpec {
               _      <- queue.offer(1)
               result <- fiber.join
             } yield assert(result)(equalTo(Chunk(1)))
+          },
+          test("emits nothing and doesn't run the stream when the duration is zero or negative") {
+            checkAll(Gen.fromIterable(List(Duration.Zero, -1.second))) { duration =>
+              for {
+                started <- Ref.make(false)
+                stream   = ZStream.fromZIO(started.set(true)) ++ ZStream.fromZIO(ZIO.yieldNow)
+                result  <- stream.haltAfter(duration).runCollect
+                ran     <- started.get
+              } yield assertTrue(result.isEmpty, !ran)
+            }
+          },
+          test("evaluates the duration once per run") {
+            var evaluations = 0
+            val stream = ZStream(1, 2, 3).haltAfter {
+              evaluations += 1
+              1.second
+            }
+            for {
+              _ <- stream.runDrain
+              _ <- stream.runDrain
+            } yield assertTrue(evaluations == 2)
           }
         ),
         suite("grouped")(
@@ -2645,6 +2686,27 @@ object ZStreamSpec extends ZIOBaseSpec {
               _      <- queue.offer(1)
               result <- fiber.join
             } yield assert(result)(isEmpty)
+          },
+          test("emits nothing and doesn't run the stream when the duration is zero or negative") {
+            checkAll(Gen.fromIterable(List(Duration.Zero, -1.second))) { duration =>
+              for {
+                started <- Ref.make(false)
+                stream   = ZStream.fromZIO(started.set(true)) ++ ZStream.fromZIO(ZIO.yieldNow)
+                result  <- stream.interruptAfter(duration).runCollect
+                ran     <- started.get
+              } yield assertTrue(result.isEmpty, !ran)
+            }
+          } @@ nonFlaky,
+          test("evaluates the duration once per run") {
+            var evaluations = 0
+            val stream = ZStream(1, 2, 3).interruptAfter {
+              evaluations += 1
+              1.second
+            }
+            for {
+              _ <- stream.runDrain
+              _ <- stream.runDrain
+            } yield assertTrue(evaluations == 2)
           }
         ) @@ zioTag(interruption),
         suite("onExecutor")(
@@ -4657,7 +4719,29 @@ object ZStreamSpec extends ZIOBaseSpec {
               _      <- TestClock.adjust(10.millis).repeatN(30)
               result <- fiber.join
             } yield assertTrue(result == Chunk(42, 0, 1))
-          }
+          },
+          test("emits the last element of every chunk when the duration is zero or negative") {
+            checkAll(Gen.fromIterable(List(Duration.Zero, -1.second))) { duration =>
+              val pause  = ZStream.execute(ZIO.yieldNow)
+              val stream = ZStream(1, 2) ++ pause ++ ZStream(3) ++ pause ++ ZStream(4, 5, 6)
+              stream.debounce(duration).runCollect.map(result => assertTrue(result == Chunk(2, 3, 6)))
+            }
+          } @@ nonFlaky,
+          test("skips empty chunks when the duration is zero") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3)))
+            stream.debounce(Duration.Zero).runCollect.map(result => assertTrue(result == Chunk(2, 3)))
+          },
+          test("evaluates the duration once per run") {
+            var evaluations = 0
+            val stream = (ZStream(1) ++ ZStream(2) ++ ZStream(3)).debounce {
+              evaluations += 1
+              1.milli
+            }
+            for {
+              _ <- stream.runDrain
+              _ <- stream.runDrain
+            } yield assertTrue(evaluations == 2)
+          } @@ withLiveClock
         ) @@ TestAspect.timeout(40.seconds),
         suite("timeout")(
           test("succeed") {
