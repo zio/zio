@@ -15,7 +15,6 @@ object STMLazinessSpec extends ZIOBaseSpec {
     test("check")(assertLazy(ZSTM.check)),
     test("die")(assertLazy(ZSTM.die)),
     test("dieMessage")(assertLazy(ZSTM.dieMessage)),
-    test("done")(assertLazy(ZSTM.done)),
     test("fail")(assertLazy(ZSTM.fail)),
     test("fromEither")(assertLazy(ZSTM.fromEither)),
     test("fromTry")(assertLazy(ZSTM.fromTry)),

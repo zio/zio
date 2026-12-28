@@ -75,10 +75,9 @@ trait AssertionVariants {
    * reference); two `CharSequence` values are compared by their string content;
    * other values are compared with `==`.
    *
-   * On Scala 2, an implicit `Eql[A, B]` must show that one of the two types is
-   * a subtype of the other, so comparing unrelated types such as `Int` and
-   * `String` does not compile. On Scala 3 there is no such check: the
-   * comparison compiles and fails when it runs.
+   * An implicit `Eql[A, B]` must show that one of the two types is a subtype of
+   * the other, so comparing unrelated types such as `Int` and `String` does not
+   * compile.
    *
    * {{{
    * import zio.test.Assertion._
@@ -87,10 +86,10 @@ trait AssertionVariants {
    * // result.isSuccess == true
    * }}}
    */
-  final def equalTo[A](expected: A): Assertion[A] =
-    Assertion[A](
+  def equalTo[A, B](expected: A)(implicit eql: Eql[A, B]): Assertion[B] =
+    Assertion[B](
       TestArrow
-        .make[A, Boolean] { actual =>
+        .make[B, Boolean] { actual =>
           val result = (actual, expected) match {
             case (left: Array[_], right: Array[_])         => left.sameElements[Any](right)
             case (left: CharSequence, right: CharSequence) => left.toString == right.toString

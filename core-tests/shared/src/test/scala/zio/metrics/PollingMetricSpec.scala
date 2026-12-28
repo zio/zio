@@ -47,6 +47,19 @@ object PollingMetricSpec extends ZIOBaseSpec {
       } yield assertTrue(
         state1.value == gaugeIncrement1 * pollingCount && state2.value == gaugeIncrement2 * pollingCount
       )
+    },
+    test("the metric of collectAll adds its tags to all the provided metrics") {
+      val gauges  = Chunk(Metric.gauge("collected1").tagged("key", "first"), Metric.gauge("collected2"))
+      val polling = gauges.map(PollingMetric(_, ZIO.succeed(1.0)))
+      val metric  = PollingMetric.collectAll(polling).metric.tagged("key", "last")
+      for {
+        states   <- metric.value
+        snapshot <- ZIO.metrics
+        tags      = snapshot.metrics.map(_.metricKey).filter(_.name.startsWith("collected")).map(k => k.name -> k.tags)
+      } yield assertTrue(
+        states.size == 2,
+        tags == Set("collected1", "collected2").map(name => name -> Set(MetricLabel("key", "last")))
+      )
     }
   ) @@ withLiveClock
 

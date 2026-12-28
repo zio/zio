@@ -76,9 +76,7 @@ trait ConfigProvider {
    * `Config.int`, `Config.long`, `Config.double`, `Config.logLevel` and
    * `Config.uri` (which convert a primitive with `map` or `mapOrFail`), a
    * `zip`, `Config.string("host")` or `Config.listOf(Config.string)`. With
-   * `optional` values, a renamed key that is not found reads as `None`. On a
-   * provider that does not override `flatten`, the result dies when it loads a
-   * value (see `flatten`).
+   * `optional` values, a renamed key that is not found reads as `None`.
    */
   final def contramapPath(f: String => String): ConfigProvider =
     ConfigProvider.fromFlat(self.flatten.contramapPath(f))
@@ -89,20 +87,11 @@ trait ConfigProvider {
    *
    * A provider built with `ConfigProvider.fromFlat`, such as those of
    * `fromMap`, `fromEnv`, `fromProps`, `fromAppArgs` and `consoleProvider`,
-   * returns its `Flat`. This default implementation returns a `Flat` whose
-   * methods die with `NotImplementedError("ConfigProvider#flatten")`, so on a
-   * provider that does not override `flatten`, the providers returned by
-   * `contramapPath`, `nested`, `unnested`, `orElse`, `within` and the case
-   * conversions die when they load a value, such as `Config.int("port")`.
+   * returns its `Flat`. The providers returned by `contramapPath`, `nested`,
+   * `unnested`, `orElse`, `within` and the case conversions load their values
+   * from it, not with `load`.
    */
-  def flatten: ConfigProvider.Flat =
-    new ConfigProvider.Flat {
-      def load[A](path: Chunk[String], config: Config.Primitive[A])(implicit trace: Trace): IO[Config.Error, Chunk[A]] =
-        ZIO.die(new NotImplementedError("ConfigProvider#flatten"))
-
-      def enumerateChildren(path: Chunk[String])(implicit trace: Trace): IO[Config.Error, Set[String]] =
-        ZIO.die(new NotImplementedError("ConfigProvider#flatten"))
-    }
+  def flatten: ConfigProvider.Flat
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -110,9 +99,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my-value-123"). For backward compatibility with the
-   * legacy behavior, use [[kebabCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my-value-123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -131,20 +120,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1-$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of kebab case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my-value123").
-   *
-   * Consider migrating to [[kebabCase]] for better handling of numbers.
-   *
-   * @deprecated
-   *   Use [[kebabCase]] for improved number handling
-   */
-  @deprecated("Use kebabCase for improved number handling", "2.1.20")
-  final def kebabCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically convert all property
@@ -187,9 +162,9 @@ trait ConfigProvider {
    * configuration properties from the default naming convention of camel case
    * to the naming convention of a config provider.
    *
-   * Note: This method now correctly handles numbers in camelCase names (e.g.,
-   * "myValue123" becomes "my_value_123"). For backward compatibility with the
-   * legacy behavior, use [[snakeCaseLegacy]].
+   * It also puts a separator between a letter and a digit that follows it, and
+   * between a digit and an uppercase letter that follows it: "myValue123"
+   * becomes "my_value_123".
    *
    * It renames through `contramapPath`, so the keys that `Config.table` finds
    * are renamed only as described there.
@@ -208,20 +183,6 @@ trait ConfigProvider {
         .replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2")
         .toLowerCase
     }
-
-  /**
-   * Legacy implementation of snake case conversion that maintains backward
-   * compatibility with ZIO 2.0.x behavior. This method does not handle numbers
-   * in camelCase names (e.g., "myValue123" becomes "my_value123").
-   *
-   * Consider migrating to [[snakeCase]] for improved number handling.
-   *
-   * @deprecated
-   *   Use [[snakeCase]] for improved number handling
-   */
-  @deprecated("Use snakeCase for improved number handling", "2.1.0")
-  final def snakeCaseLegacy: ConfigProvider =
-    contramapPath(_.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase)
 
   /**
    * Returns a new config provider that will automatically unnest all
@@ -896,6 +857,28 @@ object ConfigProvider {
                     else continue
         } yield result).orElse(continue)
 
+      // Some data of the element at `path` exists, so what it lacks isn't "missing data only" for the sequence or the
+      // table around it: their `withDefault` or `optional` must not replace all the elements.
+      def incompleteElement(path: Chunk[String])(error: Config.Error): Config.Error =
+        if (error.isMissingDataOnly) error && Config.Error.InvalidData(path, "The data of an element is incomplete")
+        else error
+
+      // Whether any of the data that `config`, the element of a sequence, reads at `prefix` exists.
+      def hasData(prefix: Chunk[String], config: Config[Any])(implicit trace: Trace): UIO[Boolean] =
+        config match {
+          case Fallback(first, second) => hasData(prefix, first) || hasData(prefix, second)
+          case Described(config, _)    => hasData(prefix, config)
+          case Lazy(thunk)             => hasData(prefix, thunk())
+          case MapOrFail(original, _)  => hasData(prefix, original)
+          case Nested(name, config)    => hasData(prefix :+ name, config)
+          case Switch(config, _)       => hasData(prefix, config)
+          case Zipped(left, right, _)  => hasData(prefix, left) || hasData(prefix, right)
+          case Constant(_) | Fail(_)   => Exit.succeed(false)
+          case table: Table[_]         => loop(prefix, table, split = true).fold(_ => true, _.exists(_.nonEmpty))
+          case _: Sequence[_] | _: Primitive[_] =>
+            loop(prefix, config, split = true).fold(error => !error.isMissingDataOnly, _ => true)
+        }
+
       def loop[A](prefix: Chunk[String], config: Config[A], split: Boolean, patchTail: Boolean = true)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] =
@@ -926,12 +909,17 @@ object ConfigProvider {
                 if (indices.isEmpty) {
                   returnEmptyListIfValueIsNil(
                     prefix = patchedPrefix,
-                    continue = loop(prefix, config, split = true).map(Chunk(_))
+                    continue = loop(prefix, config, split = true).map(Chunk(_)).flatMapError { error =>
+                      if (error.isMissingDataOnly)
+                        hasData(prefix, config).map(if (_) incompleteElement(prefix)(error) else error)
+                      else Exit.succeed(error)
+                    }
                   )
                 } else
                   ZIO
                     .foreach(Chunk.fromIterable(indices)) { index =>
-                      loop(prefix :+ BracketedIndex(index), config, split = true)
+                      val path = prefix :+ BracketedIndex(index)
+                      loop(path, config, split = true).mapError(incompleteElement(path))
                     }
                     .map { chunkChunk =>
                       val flattened = chunkChunk.flatten
@@ -960,9 +948,10 @@ object ConfigProvider {
             for {
               patchedPrefix <- ZIO.fromEither(flat.patch(prefix))
               keys          <- flat.enumerateChildren(patchedPrefix)
-              values <- ZIO.foreach(Chunk.fromIterable(keys))(key =>
-                          loop(prefix ++ Chunk(key), valueConfig, split, patchTail = false)
-                        )
+              values <- ZIO.foreach(Chunk.fromIterable(keys)) { key =>
+                          val path = prefix :+ key
+                          loop(path, valueConfig, split, patchTail = false).mapError(incompleteElement(path))
+                        }
             } yield
               if (values.isEmpty) Chunk(Map.empty[String, valueType])
               else values.transpose.map(values => keys.zip(values).toMap)

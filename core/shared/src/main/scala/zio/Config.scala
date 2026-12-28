@@ -119,7 +119,9 @@ sealed trait Config[+A] { self =>
    * `Config.Error#isMissingDataOnly`). This includes a composite config with
    * only part of its data missing: `(Config.string("host") ++
    * Config.int("port")).optional` is `None` when `host` is set and `port` is
-   * not. When the data is present but invalid, loading fails.
+   * not. When the data is present but invalid, loading fails. It also fails
+   * when this config is a sequence or a table that has an element, but the
+   * element lacks some of its data (see `withDefault`).
    *
    * {{{
    * val cache: Config[Option[(String, Int)]] = (Config.string("host") ++ Config.int("port")).optional
@@ -183,7 +185,26 @@ sealed trait Config[+A] { self =>
 
   /**
    * Returns a new config that describes the same structure as this one, but has
-   * the specified default value in case the information cannot be found.
+   * the specified default value in case the information cannot be found, that
+   * is, when reading fails with missing data only (see
+   * `Config.Error#isMissingDataOnly`).
+   *
+   * The default of a sequence is used only when the sequence is absent. When a
+   * sequence or a table has an element that lacks some of its data, loading
+   * fails. An element can have its own default, or defaults for its fields. An
+   * absent table is not missing data: it reads as an empty map.
+   *
+   * {{{
+   * val person: Config[(String, Int)]       = Config.string("name") ++ Config.int("age")
+   * val people: Config[List[(String, Int)]] = Config.listOf("people", person).withDefault(Nil)
+   *
+   * val absent: IO[Config.Error, List[(String, Int)]] =
+   *   ConfigProvider.fromMap(Map.empty).load(people)
+   * // succeeds with List()
+   * val incomplete: IO[Config.Error, List[(String, Int)]] =
+   *   ConfigProvider.fromMap(Map("people[0].name" -> "John")).load(people)
+   * // fails: the element people[0] has no age
+   * }}}
    */
   def withDefault[A1 >: A](default: => A1): Config[A1] =
     self.orElseIf(_.isMissingDataOnly)(Config.succeed(default))
@@ -821,7 +842,9 @@ object Config {
     /**
      * Returns `true` when each leaf of this error, through `And` and `Or`, is a
      * `MissingData`. `withDefault` and `optional` recover only from such
-     * errors.
+     * errors. When an element of a sequence or a table exists but lacks some of
+     * its data, the error of the sequence or the table also has an
+     * `InvalidData` leaf, so this method returns `false`.
      */
     final def isMissingDataOnly: Boolean =
       foldContext(())(Folder.IsMissingDataOnly)

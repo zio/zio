@@ -34,7 +34,7 @@ class BlockingBenchmark {
       _ <- repeat(size)(ZIO.blocking(ZIO.unit))
     } yield 0
 
-    unsafeRun(io.exitCode)
+    unsafeRun(io)
   }
 
   @Benchmark
@@ -44,7 +44,7 @@ class BlockingBenchmark {
       _ <- ZIO.blocking(repeat(size)(ZIO.unit))
     } yield 0
 
-    unsafeRun(io.exitCode)
+    unsafeRun(io)
   }
 
   @Benchmark
@@ -54,6 +54,6 @@ class BlockingBenchmark {
       _ <- ZIO.blocking(repeat(size)(ZIO.blocking(ZIO.unit)))
     } yield 0
 
-    unsafeRun(io.exitCode)
+    unsafeRun(io)
   }
 }
