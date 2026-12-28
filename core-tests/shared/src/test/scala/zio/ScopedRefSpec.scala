@@ -81,6 +81,44 @@ object ScopedRefSpec extends ZIOBaseSpec {
             } yield assertCompletes
           }
       } +
+      suite("closed scope")(
+        test("a set that starts after the scope has closed releases its value") {
+          for {
+            counter <- Counter.make
+            ref     <- ZIO.scoped(ScopedRef.fromAcquire(counter.acquire))
+            _       <- ref.set(counter.acquire)
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 2, release == 2)
+        },
+        test("a set that is running when the scope closes releases its value") {
+          for {
+            counter <- Counter.make
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            fiber <- ZIO.scoped {
+                       for {
+                         ref   <- ScopedRef.fromAcquire(counter.acquire)
+                         fiber <- ref.set(started.succeed(()) *> resume.await *> counter.acquire).forkDaemon
+                         _     <- started.await
+                       } yield fiber
+                     }
+            _       <- resume.succeed(())
+            _       <- fiber.join
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 2, release == 2)
+        },
+        test("the finalizers of the value receive the exit of the scope") {
+          for {
+            exits <- Ref.make(List.empty[Exit[Any, Any]])
+            scope <- Scope.make
+            _     <- scope.extend[Any](ScopedRef.fromAcquire(ZIO.addFinalizerExit(exit => exits.update(exit :: _))))
+            _     <- scope.close(Exit.fail("boom"))
+            exits <- exits.get
+          } yield assertTrue(exits == List(Exit.fail("boom")))
+        }
+      ) +
       suite("failed set")(
         test("get does not return the released old value after a failed set") {
           for {

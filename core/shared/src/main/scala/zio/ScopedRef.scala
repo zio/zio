@@ -24,7 +24,8 @@ package zio
  * for the old value whenever a new value is obtained.
  *
  * The resources of the current value are released when the `Scope` that the
- * [[ScopedRef]] was created in closes.
+ * [[ScopedRef]] was created in closes. When a `set` ends after that, the
+ * resources of its value are released at once.
  *
  * {{{
  * def connect(name: String): ZIO[Scope, Nothing, String] =
@@ -102,28 +103,29 @@ object ScopedRef {
   def fromAcquire[R, E, A](acquire: ZIO[R, E, A])(implicit trace: Trace): ZIO[R with Scope, E, ScopedRef[A]] =
     ZIO.uninterruptible {
       for {
-        newScope <- Scope.make
+        refScope <- ZIO.scopeWith(_.forkWith(ExecutionStrategy.Sequential))
+        newScope <- refScope.fork
         a <-
-          acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => newScope.close(Exit.fail(cause)))
-        ref      <- Ref.make[(Scope.Closeable, Either[Cause[Any], A])]((newScope, Right(a)))
-        lock     <- Semaphore.make(1)
-        scopedRef = Synch(ref, lock)
-        _        <- ZIO.addFinalizer(scopedRef.close)
-      } yield scopedRef
+          acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => refScope.close(Exit.fail(cause)))
+        ref  <- Ref.make[(Scope.Closeable, Either[Cause[Any], A])]((newScope, Right(a)))
+        lock <- Semaphore.make(1)
+      } yield Synch(refScope, ref, lock)
     }
 
   /**
    * The state is the scope of the current value, and either the value itself or
    * the cause of the failed `set` that released it. The lock makes calls to
    * `set` run one after another.
+   *
+   * The scope of each value is a child of `refScope`, which closes with the
+   * scope that the reference was created in. A child of a closed scope is
+   * closed too, so a value that is acquired too late is released at once.
    */
-  private case class Synch[A](ref: Ref[(Scope.Closeable, Either[Cause[Any], A])], lock: Semaphore)
-      extends ScopedRef[A] {
-    final def close(implicit trace: Trace): UIO[Any] =
-      ref.get.flatMap { case (scope, _) =>
-        scope.close(Exit.unit)
-      }
-
+  private final case class Synch[A](
+    refScope: Scope,
+    ref: Ref[(Scope.Closeable, Either[Cause[Any], A])],
+    lock: Semaphore
+  ) extends ScopedRef[A] {
     final def get(implicit trace: Trace): UIO[A] =
       ref.get.flatMap {
         case (_, Right(a)) => Exit.succeed(a)
@@ -144,7 +146,7 @@ object ScopedRef {
           for {
             state    <- ref.get
             oldScope  = state._1
-            newScope <- Scope.make
+            newScope <- refScope.fork
             exit     <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).exit
             _ <- exit match {
                    case Exit.Failure(cause) =>
