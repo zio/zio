@@ -2242,9 +2242,11 @@ object ZSTM {
 
       /**
        * Checks that the value is a success, and commits the changes if the
-       * journal is valid and values have changed. When the journal is valid and
-       * the value is not a retry, also submits the todos of the journal's
-       * `TRef`s to the executor. Returns whether the journal is valid.
+       * journal is valid and values have changed. A transaction that suspended
+       * commits at most once, even without a change, and not after its fiber
+       * was interrupted. When the journal is valid and the value is not a
+       * retry, also submits the todos of the journal's `TRef`s to the executor.
+       * Returns whether the journal is valid.
        *
        * '''NOTE''': This method MUST be invoked while we hold the lock on the
        * journal
@@ -2254,11 +2256,9 @@ object ZSTM {
         val analysis       = journal.analyze(attemptCommit = isSuccess && stateIsNull)
         val isJournalValid = analysis != JournalAnalysis.Invalid
         if (isJournalValid) {
-          if (
-            analysis == JournalAnalysis.ReadWrite &&
-            isSuccess &&
-            (stateIsNull || state.compareAndSet(State.Running, State.done(value)))
-          ) journal.commit()
+          val isCommitted =
+            isSuccess && (stateIsNull || state.compareAndSet(State.Running, State.done(value)))
+          if (isCommitted && analysis == JournalAnalysis.ReadWrite) journal.commit()
           if (value ne TExit.Retry) journal.completeTodos(executor)
         }
         isJournalValid
@@ -2342,7 +2342,12 @@ object ZSTM {
         case State.Running if journal ne null => exec(journal)
         case State.Running =>
           tryCommitSync(fiberId, stm, state, r, executor) match {
-            case TryCommit.Done(io, _)         => k(io)
+            case TryCommit.Done(exit, _) =>
+              // Another callback can have ended the transaction during this run: its result is the committed one.
+              state.get match {
+                case State.Done(committedExit, _) => k(committedExit)
+                case _                            => k(exit)
+              }
             case TryCommit.Suspend(newJournal) => exec(newJournal)
           }
       }
