@@ -464,6 +464,23 @@ object ScheduleSpec extends ZIOBaseSpec {
         for {
           exit <- run(Schedule.dayOfMonth(32))(input).exit
         } yield assert(exit)(dies(isSubtype[IllegalArgumentException](anything)))
+      },
+      test("recur in a new window that starts exactly at the step, but only once") {
+        // Monday, the first day of the month
+        val midnight = OffsetDateTime.parse("2026-06-01T00:00:00Z")
+
+        def check(schedule: Schedule[Any, Any, Long], next: OffsetDateTime) =
+          runManually(schedule, List(midnight.minusDays(35), midnight, midnight).map((_, ()))).map { result =>
+            assertTrue(result._1.map(_._1).tail == List(midnight, next))
+          }
+
+        for {
+          second     <- check(Schedule.secondOfMinute(0), midnight.plusMinutes(1))
+          minute     <- check(Schedule.minuteOfHour(0), midnight.plusHours(1))
+          hour       <- check(Schedule.hourOfDay(0), midnight.plusDays(1))
+          dayOfWeek  <- check(Schedule.dayOfWeek(1), midnight.plusWeeks(1))
+          dayOfMonth <- check(Schedule.dayOfMonth(1), midnight.plusMonths(1))
+        } yield second && minute && hour && dayOfWeek && dayOfMonth
       }
     ),
     suite("Return the result after successful retry")(
@@ -653,6 +670,19 @@ object ScheduleSpec extends ZIOBaseSpec {
         for {
           result <- runManually(schedule, List((now, ())))
         } yield assertTrue(result._1.map(_._1) == List(now.plusMinutes(45)))
+      },
+      test("recurs in a window that starts where the merged interval ends") {
+        val start     = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val ten       = OffsetDateTime.parse("2026-01-05T10:00:00Z")
+        val input     = List(start, ten, ten.plusDays(1)).map((_, ()))
+        val everyHour = Schedule.minuteOfHour(0)
+        val atNine    = Schedule.hourOfDay(9)
+        val atTen     = Schedule.hourOfDay(10)
+        val expected  = List(ten, ten.plusDays(1), ten.plusDays(2))
+        for {
+          left  <- runManually((everyHour || atNine) && atTen, input)
+          right <- runManually((atNine || everyHour) && atTen, input)
+        } yield assertTrue(left._1.map(_._1) == expected, right._1.map(_._1) == expected)
       }
     ),
     test("chooses") {
