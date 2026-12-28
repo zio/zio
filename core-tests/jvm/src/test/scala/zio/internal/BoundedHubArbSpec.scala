@@ -28,8 +28,11 @@ object BoundedHubArbSpec extends ZIOBaseSpec {
     hub
   }
 
+  // The compiler prefixes the name of a private field that an inner class uses.
   private def field[A](hub: BoundedHubArb[Int], name: String): A = {
-    val field = classOf[BoundedHubArb[Int]].getDeclaredField(name)
+    val field = classOf[BoundedHubArb[Int]].getDeclaredFields
+      .find(field => field.getName == name || field.getName.endsWith("$$" + name))
+      .get
     field.setAccessible(true)
     field.get(hub).asInstanceOf[A]
   }
