@@ -125,6 +125,9 @@ private final class BoundedHubSingle[A] extends Hub[A] {
           }
         }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
       def poll(default: A): A =
         if (unsubscribed.get) default
         else {

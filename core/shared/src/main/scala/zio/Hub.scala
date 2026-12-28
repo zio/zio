@@ -309,12 +309,12 @@ object Hub {
           shutdownFlag.set(true)
           ZIO
             .whenZIODiscard(shutdownHook.succeedUnit) {
-              ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId)) *>
-                Exit.succeed {
-                  subscribers.remove(subscription -> pollers)
-                  subscription.unsubscribe()
-                  strategy.unsafeOnHubEmptySpace(hub, subscribers)
-                }
+              ZIO.suspendSucceed {
+                // In this order: see `unsafePutBack`.
+                subscription.unsubscribe()
+                subscribers.remove(subscription -> pollers)
+                ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId))
+              } *> ZIO.succeed(strategy.unsafeOnHubEmptySpace(hub, subscribers))
             }
         }.uninterruptible
       def size(implicit trace: Trace): UIO[Int] =
@@ -336,7 +336,7 @@ object Hub {
                   subscribers.add(subscription -> pollers)
                   strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
                   if (shutdownFlag.get) ZIO.interrupt else promise.await
-                }.onInterrupt(ZIO.succeed(unsafeRemove(pollers, promise)))
+                }.onInterrupt(ZIO.succeed(strategy.unsafeStopWaiting(hub, subscribers, subscription, pollers, promise)))
               case a =>
                 strategy.unsafeOnHubEmptySpace(hub, subscribers)
                 Exit.succeed(a)
@@ -420,15 +420,54 @@ object Hub {
         } else {
           subscription.poll(empty) match {
             case null =>
-              unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
-              // While `poller` was out of `pollers`, another publisher can have seen no poller and removed the
-              // subscription. Without this, no publisher would look at `poller` again.
-              subscribers.add(subscription -> pollers)
+              unsafePutBack(subscribers, subscription, pollers, poller +: unsafePollAll(pollers))
+              if (subscription.isUnsubscribed()) keepPolling = false
             case a =>
               unsafeCompletePromise(poller, a)
               unsafeOnHubEmptySpace(hub, subscribers)
           }
         }
+      }
+    }
+
+    /**
+     * Removes the poller of a subscriber that stops waiting.
+     */
+    final def unsafeStopWaiting(
+      hub: internal.Hub[A],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Promise[Nothing, A]],
+      poller: Promise[Nothing, A]
+    ): Unit = {
+      val others = unsafePollAll(pollers).filterNot(_ == poller)
+      if (others.nonEmpty) {
+        unsafePutBack(subscribers, subscription, pollers, others)
+        // A value published while they were out of `pollers` was not given to them.
+        unsafeCompletePollers(hub, subscribers, subscription, pollers)
+      }
+    }
+
+    /**
+     * Puts back pollers that were taken out of `pollers`. In the meantime, a
+     * publisher can have seen no poller and removed the subscription from
+     * `subscribers`, so this adds it again: otherwise no publisher would look
+     * at these pollers. The subscription can also have been shut down, which
+     * interrupts only the pollers it finds in `pollers`. `shutdown`
+     * unsubscribes before it removes the subscription and the pollers, and this
+     * checks it after adding them, so at least one of the two removes them.
+     */
+    private def unsafePutBack(
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Promise[Nothing, A]],
+      taken: Chunk[Promise[Nothing, A]]
+    ): Unit = {
+      unsafeOfferAll(pollers, taken)
+      subscribers.add(subscription -> pollers)
+      if (subscription.isUnsubscribed()) {
+        subscribers.remove(subscription -> pollers)
+        unsafePollAll(pollers).foreach(_.unsafe.done(ZIO.interruptAs(FiberId.None)(Trace.empty))(Unsafe))
       }
     }
 
@@ -637,13 +676,4 @@ object Hub {
    */
   private def unsafePublishAll[A, B <: A](hub: internal.Hub[A], as: Iterable[B]): Chunk[B] =
     hub.publishAll(as)
-
-  /**
-   * Unsafely removes the specified item, and any item equal to it, from a
-   * queue.
-   */
-  private def unsafeRemove[A](queue: MutableConcurrentQueue[A], a: A): Unit = {
-    unsafeOfferAll(queue, unsafePollAll(queue).filterNot(_ == a))
-    ()
-  }
 }

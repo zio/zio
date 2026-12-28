@@ -459,6 +459,52 @@ object HubSpec extends ZIOBaseSpec {
           }
         round.repeatN(499).as(assertCompletes)
       } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
+    ),
+    suite("subscribers that wait")(
+      test("a take ends when its subscription is shut down during a publish") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub        <- Hub.bounded[Int](2)
+              subscriber <- hub.subscribe
+              fiber      <- subscriber.take.fork
+              _          <- subscriber.shutdown.zipPar(hub.publish(1))
+              _          <- fiber.await
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take is woken after another take of the same subscription is interrupted during a publish") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](16)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(hub.publish(1))
+              _           <- hub.publish(2)
+              _           <- waiting.join
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take gets the value that is published while another take of the same subscription is interrupted") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](16)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(hub.publish(1))
+              // The interrupted take can have received the value. If it didn't, the other one must get it.
+              unread <- subscriber.size
+              _      <- waiting.join.when(unread > 0)
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
     )
   )
 }
