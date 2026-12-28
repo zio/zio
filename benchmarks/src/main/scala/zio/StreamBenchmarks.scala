@@ -277,6 +277,18 @@ class StreamBenchmarks {
     unsafeRun(result)
   }
 
+  // `fromFunction` reads a stream that runs an effect for each chunk.
+  @Benchmark
+  def zioEffectPerChunkFromFunction: Long = {
+    val result = ZStream
+      .fromChunks(zioChunks: _*)
+      .mapChunksZIO(chunk => ZIO.succeed(Chunk.single(chunk)))
+      .via(ZPipeline.fromFunction(strmChunkToStrmConsts))
+      .runCount
+
+    unsafeRun(result)
+  }
+
 }
 
 @State(JScope.Thread)
