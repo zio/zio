@@ -16,6 +16,12 @@ object TestAnnotationMapSpec extends ZIOBaseSpec {
       assert(annotations.get(annotation))(isNull) &&
       assert(TestAnnotationMap.empty.get(annotation))(equalTo("initial"))
     },
+    test("annotations with the same identifier but different value types are different keys") {
+      val int         = TestAnnotation[Int]("same", 0, _ + _)
+      val string      = TestAnnotation[String]("same", "", _ + _)
+      val annotations = TestAnnotationMap.empty.annotate(int, 1).annotate(string, "a")
+      assertTrue(annotations.get(int) == 1, annotations.get(string) == "a")
+    },
     test("++ returns the other map itself when one side is empty") {
       val annotations = TestAnnotationMap.empty.annotate(TestAnnotation.ignored, 1)
       assertTrue(

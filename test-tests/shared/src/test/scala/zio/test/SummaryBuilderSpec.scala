@@ -37,6 +37,18 @@ object SummaryBuilderSpec extends ZIOBaseSpec {
       test("correctly reports failure of simple assertion")(
         runSummary(test5).map(str => containsUnstyled(str, summarize(test5Expected)))
       ),
+      test("a failure outside of a test adds its text and fails the summary, without changing the counts") {
+        val event =
+          ExecutionEvent.RuntimeFailure(SuiteId(1), List("a suite"), TestFailure.fail("layer not built"), Nil)
+        val summary = Summary(1, 0, 0, "").add(event)
+        assertTrue(
+          summary.failureDetails.contains("layer not built"),
+          summary.status == Summary.Failure,
+          summary.success == 1,
+          summary.fail == 0,
+          summary.ignore == 0
+        )
+      },
       test("an event that changes neither the counts nor the failure details returns the summary itself") {
         val id      = SuiteId(1)
         val summary = Summary(1, 0, 0, "", 5.seconds)
