@@ -44,9 +44,12 @@
         "zio-rocksdb"
       ],
       "community": [
+        "clickhouse4s",
         "decrel",
         "mongo4cats",
         "mongo4s",
+        "opensearch4s",
+        "surreal4s",
         "tranzactio",
         "zio-elasticsearch",
         "zio-lmdb",
@@ -128,6 +131,7 @@
         "zio-cache"
       ],
       "community": [
+        "errand4s",
         "rezilience",
         "shard"
       ]

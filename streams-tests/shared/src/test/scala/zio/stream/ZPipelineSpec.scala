@@ -100,6 +100,80 @@ object ZPipelineSpec extends ZIOBaseSpec {
           }
         }
       ),
+      suite("mapAccum")(
+        test("carries the state across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <- ZStream
+                          .fromChunks(chunks: _*)
+                          .via(ZPipeline.mapAccum(0L)((sum: Long, i: Int) => (sum + i, sum + i)))
+                          .runCollect
+            } yield assertTrue(result == chunks.flatten.mapAccum(0L)((sum, i) => (sum + i, sum + i))._2)
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline   = ZPipeline.mapAccum[Int, Int, Int]({ evaluated.incrementAndGet(); 10 })((s, i) => (s + i, s + i))
+            first     <- ZStream(1, 2).via(pipeline).runCollect
+            second    <- ZStream(3).via(pipeline).runCollect
+            count     <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(11, 13), second == Chunk(13), count == 2)
+        },
+        test("dies when the function throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            exit <- ZStream(1, 2, 3).via(ZPipeline.mapAccum(0)((_: Int, _: Int) => throw boom)).runCollect.exit
+          } yield assertTrue(exit.causeOption.flatMap(_.dieOption).contains(boom))
+        }
+      ),
+      suite("scan")(
+        test("emits the initial state, then each running result, across chunks") {
+          check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+            for {
+              result <-
+                ZStream.fromChunks(chunks: _*).via(ZPipeline.scan(0L)((sum: Long, i: Int) => sum + i)).runCollect
+            } yield assertTrue(result == chunks.flatten.scanLeft(0L)(_ + _))
+          }
+        },
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            pipeline =
+              ZPipeline.scan[Int, Int]({ evaluated.incrementAndGet(); 10 })(_ + _)
+            result <- ZStream(1, 2).via(pipeline).runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(result == Chunk(10, 11, 13), count == 1)
+        }
+      ),
+      suite("scanZIO")(
+        test("evaluates the initial state once per run") {
+          for {
+            evaluated <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            stream =
+              ZStream(10, 20).via(ZPipeline.scanZIO(evaluated.incrementAndGet())((s, i: Int) => ZIO.succeed(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- ZIO.succeed(evaluated.get)
+          } yield assertTrue(first == Chunk(1, 11, 31), second == Chunk(2, 12, 32), count == 2)
+        },
+        test("runs the function once per element") {
+          for {
+            calls  <- Ref.make(0)
+            stream  = ZStream(1, 2, 3).via(ZPipeline.scanZIO(0)((s, i: Int) => calls.update(_ + 1).as(s + i)))
+            first  <- stream.runCollect
+            second <- stream.runCollect
+            count  <- calls.get
+          } yield assertTrue(first == Chunk(0, 1, 3, 6), second == first, count == 6)
+        }
+      ),
+      test("zipWithIndex") {
+        check(Gen.chunkOf(Gen.chunkOf(Gen.int))) { chunks =>
+          for {
+            result <- ZStream.fromChunks(chunks: _*).via(ZPipeline.zipWithIndex[Int]).runCollect
+          } yield assertTrue(result == chunks.flatten.zipWithIndex.map { case (a, i) => (a, i.toLong) })
+        }
+      },
       suite("mapChunksZIO")(
         test("maps chunks with effect") {
           val pipeline = ZPipeline.mapChunksZIO[Any, Nothing, Int, String] { chunk =>
@@ -298,6 +372,71 @@ object ZPipelineSpec extends ZIOBaseSpec {
                 .run(ZSink.collectAll[Byte])
                 .exit
           } yield assert(result)(fails(equalTo(EncodingException("Not a valid hex digit: 'g'"))))
+        },
+        test("Digit pairs split across chunks are decoded") {
+          ZStream
+            .fromChunks(Chunk('a'), Chunk('b', 'C'), Chunk('d', '0', '1'), Chunk('f'), Chunk('F'))
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte, 0x01.toByte, 0xff.toByte)))
+        },
+        test("A chunk with a non-hex digit emits none of its bytes") {
+          ZStream
+            .fromChunks(Chunk('a', 'b'), Chunk('c', 'd', 'e', 'g'))
+            .via(ZPipeline.hexDecode)
+            .either
+            .runCollect
+            .map { result =>
+              assertTrue(
+                result == Chunk(Right(0xab.toByte), Left(EncodingException("Not a valid hex digit: 'g'")))
+              )
+            }
+        },
+        test("The first non-hex digit of a pair is reported") {
+          for {
+            result <- ZStream.fromChunks(Chunk('x'), Chunk('y')).via(ZPipeline.hexDecode).runCollect.exit
+          } yield assert(result)(fails(equalTo(EncodingException("Not a valid hex digit: 'x'"))))
+        },
+        test("A trailing odd character is reported as extra input even if it is not a hex digit") {
+          for {
+            result <- ZStream.fromChunks(Chunk('a', 'b', 'g')).via(ZPipeline.hexDecode).runCollect.exit
+          } yield assert(result)(fails(equalTo(EncodingException("Extra input at end after last fully encoded byte"))))
+        },
+        test("Round-trips random bytes") {
+          check(Gen.chunkOf(Gen.byte), Gen.int(1, 64)) { (bytes, chunkSize) =>
+            ZStream
+              .fromChunk(bytes)
+              .rechunk(chunkSize)
+              .via(ZPipeline.hexEncode)
+              .rechunk(chunkSize + 1)
+              .via(ZPipeline.hexDecode)
+              .runCollect
+              .map(result => assertTrue(result == bytes))
+          }
+        },
+        test("An empty chunk does not end the decoding") {
+          ZStream
+            .fromChunks(Chunk('a', 'b'), Chunk(' '), Chunk('c', 'd'))
+            .filter(_ != ' ')
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte, 0xcd.toByte)))
+        },
+        test("A digit left over from the previous chunk is kept across an empty chunk") {
+          ZStream
+            .fromChunks(Chunk('a'), Chunk(' '), Chunk('b'))
+            .filter(_ != ' ')
+            .via(ZPipeline.hexDecode)
+            .runCollect
+            .map(result => assertTrue(result == Chunk(0xab.toByte)))
+        },
+        test("hexEncode emits one chunk per input chunk and one at the end") {
+          ZStream
+            .fromChunks(Chunk(0x01.toByte, 0xab.toByte), Chunk(0xff.toByte))
+            .via(ZPipeline.hexEncode)
+            .chunks
+            .runCollect
+            .map(result => assertTrue(result == Chunk(Chunk('0', '1', 'a', 'b'), Chunk('f', 'f'), Chunk.empty)))
         }
       ),
       test("fromFunction") {

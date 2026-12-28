@@ -2,6 +2,7 @@
 id: contributor-guidelines
 slug: contributor-guidelines
 title: "Contributor Guidelines"
+description: "How to contribute to ZIO: get and build the project, find an issue, test and format your change, open a pull request, and get it merged."
 ---
 
 Thank you for your interest in contributing to ZIO, which is a small, zero-dependency library for doing type-safe, composable concurrent and asynchronous programming!
@@ -10,226 +11,191 @@ We welcome contributions from all people! You will learn about functional progra
 
 _You too can contribute to ZIO, we believe in you!_
 
-AI tools are welcome in ZIO. Please read [Using AI Tools](#using-ai-tools) below before you open an issue or a pull request with their help.
-
-# Contributing
-
 ## Getting Started
 
-To begin contributing, please follow these steps:
+This page takes you from an empty folder to a merged pull request, in this order:
 
-### Get The Project
+1. [Get the project](#get-the-project) and [build it](#build-the-project) on your machine.
+2. [Find an issue](#find-an-issue) to work on, and [fix it](#fix-an-issue).
+3. [Prepare your code](#prepare-your-code): test it, format it, and commit it.
+4. [Create a pull request](#create-a-pull-request), and work with the reviewers to [get it merged](#get-your-pull-request-merged).
 
-If you do not already have one, sign up for a free [GitHub Account](https://github.com/join?source=header-home).
+Two kinds of contributions have their own guides. To improve these docs, see [Contributing to The ZIO Documentation](contributing-to-documentation.md); small documentation fixes need only a browser. To work on another ZIO library, such as ZIO Prelude, see [Contributing to the ZIO Ecosystem Projects](contributing-to-zio-ecosystem-projects.md).
 
-After you [log into](https://github.com/login) GitHub using your account, go to the [ZIO Project Page](https://github.com/zio/zio), and click on [Fork](https://github.com/zio/zio/fork) to fork the ZIO repository into your own account.
+AI tools are welcome in ZIO. Please read [Using AI Tools](#using-ai-tools) before you open an issue or a pull request with their help.
 
-You will make _all_ contributions from your own account. No one contributes _directly_ to the main repository. Contributors only ever merge code from other people's forks into the main repository.
+## Get The Project
 
-Once you have forked the repository, you can now clone your forked repository to your own machine, so you have a complete copy of the project and can begin safely making your modifications (even without an Internet connection).
+You make your changes in your own copy of the ZIO repository, called a _fork_, and then propose them to the main repository with a pull request.
 
-To clone your forked repository, first make sure you have installed [Git](https://git-scm.com/downloads), the version control system used by GitHub. Then open a Terminal and type the following commands:
+If you do not already have one, sign up for a free [GitHub account](https://github.com/join), and install [Git](https://git-scm.com/downloads). Then [fork the ZIO repository](https://github.com/zio/zio/fork) into your own account.
+
+Next, clone your fork to your machine. Replace `your-user-name` with your GitHub user name:
 
 ```bash
-mkdir zio
+git clone git@github.com:your-user-name/zio.git
 cd zio
-git clone git@github.com:your-user-name/zio.git .
 ```
 
-Then you need to add a remote upstream to the original ZIO project repository and fetch tags that will be used for proper project versioning by the build tool:
+These commands connect to GitHub over SSH, so your account needs an [SSH key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh).
+
+Finally, add the main ZIO repository as a remote named `upstream`, and fetch its tags. The build tool uses the tags to work out the project's version:
 
 ```bash
 git remote add upstream git@github.com:zio/zio.git
 git fetch --tags upstream
 ```
 
-If these steps were successful, then congratulations, you now have a complete copy of the ZIO project!
+You now have a complete copy of the ZIO project!
 
-The next step is to build the project on your machine, to ensure you know how to compile the project and run tests.
+## Build the Project
 
-### Build the Project
+ZIO is built with [sbt](https://www.scala-sbt.org/download/), which needs a JDK. Our CI (the automatic checks that run on every pull request) uses JDK 17, 21 and 25.
 
-The official way to build the project is with [sbt](https://www.scala-sbt.org/download/). An sbt build file is included in the project, so if you choose to build the project this way, you won't have to do any additional configuration or setup (others choose to build the project using IntelliJ IDEA, Gradle, Maven, Mill, or Fury).
-
-To launch this sbt from your Terminal window, simply type:
+Start sbt from the root folder of the project:
 
 ```bash
-sbt -J-Xmx8g
+sbt
 ```
 
-Where `-J-Xmx8g` is an optional settings to increase maximum heap size of JVM that could be useful to avoid slowdown on default settings.
+The first start takes a while, because sbt downloads the project's dependencies. The project gives sbt up to 6 GB of memory. If the build is still slow, you can allow more with `sbt -J-Xmx8g`.
 
-Sbt will launch, read the project build file, and download dependencies as required.
+The repository contains many modules, and most of them are built for the JVM, Scala.js and Scala Native. The main one is `coreJVM`, the core library on the JVM. To compile it, type this command in the sbt shell:
 
-You can now compile the production source code with the following sbt command:
+```
+coreJVM/compile
+```
+
+The tests of the core library are in a separate module. To compile them:
+
+```
+coreTestsJVM/Test/compile
+```
+
+If both commands succeed, you are ready to make changes. The `projects` command lists all the modules, and the [sbt documentation](https://www.scala-sbt.org) explains the rest.
+
+## Find an Issue
+
+If you have your own idea for a contribution, [open an issue](https://github.com/zio/zio/issues/new) first, to make sure the ZIO contributors are open to it.
+
+Otherwise, look for a bug or a feature request in the [issue tracker](https://github.com/zio/zio/issues). Labels help you find a good fit; for example, [`good first issue`](https://github.com/zio/zio/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22) marks issues that suit newcomers.
+
+Before you start on an issue:
+
+1. Check its timeline for pull requests that are already open. If one exists, consider reviewing or helping with it instead of opening a second one. A pull request that repeats an earlier open one and adds nothing new may be closed.
+2. Ask in a comment if something is confusing. The author of the issue or another contributor can often help.
+3. Check whether it needs a design decision. Some old issues do, especially the ones labelled `performance`. For changes like these, describe your plan in the issue and wait for a maintainer's reply before you write the code.
+4. Post a comment saying that you intend to work on it, so that nobody else starts on the same issue.
+
+## Fix an Issue
+
+Create a branch for your change, starting from the latest `series/2.x`, which is ZIO's main branch:
 
 ```bash
-compile
+git fetch upstream
+git switch --no-track -c my-fix upstream/series/2.x
 ```
 
-You can compile the test source code with the following sbt command:
+Then fix the bug or implement the feature, and add tests that cover your change. Follow the [Coding Guidelines](coding-guidelines.md), which describe the style and naming conventions of the ZIO code base.
+
+There are no deadlines, so take your time! For most issues, aim for 2-3 weeks. If an issue stays quiet for much longer, especially a critical one, someone else may pick it up.
+
+If you get stuck, open a [draft pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests#draft-pull-requests) with your incomplete work and ask for help, or post a comment on the issue with a link to your branch.
+
+## Prepare Your Code
+
+You've implemented a new feature or fixed a bug, congratulations! Before you ask for a review, test, format and commit your change. Unless a step says otherwise, type the sbt commands in this section in the sbt shell.
+
+### Run the Tests
+
+Start with the tests closest to your change. For example, to run only the tests of `Ref`:
+
+```
+coreTestsJVM/testOnly zio.RefSpec
+```
+
+Then run all the JVM tests:
+
+```
+testJVM
+```
+
+Your pull request is also tested on Scala.js and Scala Native, and on Scala 2.12, 2.13 and 3. You don't have to run all of these yourself, because CI runs them for you.
+
+### Format Your Code
+
+CI rejects code that is not formatted. To format all the code:
+
+```
+fmt
+```
+
+The `build` command formats the code and then runs the JVM tests, in one step.
+
+### Check the Documentation
+
+If you changed a public API or a page in the `docs` folder, check that the code examples in the documentation still compile. This needs a larger thread stack than the default, so start it from your terminal:
 
 ```bash
-Test/compile
+sbt -J-Xss4m docs/mdoc
 ```
 
-[Learn more](https://www.scala-sbt.org) about sbt to understand how you can list projects, switch projects, and otherwise manage an sbt project.
+To see the website with your changes, follow [Editing Documentation Locally](contributing-to-documentation.md#editing-documentation-locally).
 
-The main project in ZIO is `coreJVM` (the core project on the JVM; there is also `coreJS` for the core project on Scala.js), which you can focus on using sbt by issuing the following command:
+### Commit and Sync Your Branch
 
-```bash
-project coreJVM
-```
-
-### Find an Issue
-
-You may have your own idea about what contributions to make to ZIO, which is great! If you want to make sure the ZIO contributors are open to your idea, you can [open an issue](https://github.com/zio/zio/issues/new) first on the ZIO project site.
-
-Otherwise, if you have no ideas about what to contribute, you can find a large supply of feature requests and bugs on the project's [issue tracker](https://github.com/zio/zio/issues).
-
-Issues are tagged with various labels, such as `good first issue`, which help you find issues that are a fit for you.
-
-If some issue is confusing or you think you might need help, then just post a comment on the issue asking for help. Typically, the author of the issue will provide as much help as you need, and if the issue is critical, leading ZIO contributors will probably step in to mentor you and give you a hand, making sure you understand the issue thoroughly.
-
-Once you've decided on an issue and understand what is necessary to complete the issue, then it's a good idea to post a comment on the issue saying that you intend to work on it. Otherwise, someone else might work on it too!
-
-Before you start, check the issue's timeline for pull requests that are already open. If one exists, consider reviewing or helping with it instead of opening a second one. A pull request that repeats an earlier open one and adds nothing new may be closed.
-
-Some old issues, especially the ones labelled `performance`, need design decisions as well as code. For changes like these, describe your plan in the issue and wait for a maintainer's reply before you write the code.
-
-### Fix an Issue
-
-Once you have an issue, the next step is to fix the bug or implement the feature. Since ZIO is an open source project, there are no deadlines. Take your time!
-
-The only thing you have to worry about is if you take too long, especially for a critical issue, eventually someone else will come along and work on the issue.
-
-If you shoot for 2-3 weeks for most issues, this should give you plenty of time without having to worry about having your issue stolen.
-
-If you get stuck, please consider [opening a pull request](https://github.com/zio/zio/compare) for your incomplete work, and asking for help (just prefix the pull request by _WIP_). In addition, you can comment on the original issue, pointing people to your own fork. Both of these are great ways to get outside help from people more familiar with the project.
-
-### Prepare Your Code
-
-If you've gotten this far, congratulations! You've implemented a new feature or fixed a bug. Now you're in the last mile, and the next step is submitting your code for review, so that other contributors can spot issues and help improve the quality of the code.
-
-To do this, you need to commit your changes locally. A good way to find out what you did locally is to use the `git status` command:
+Back in your terminal, see which files you changed:
 
 ```bash
 git status
 ```
 
-If you see new files, you will have to tell `git` to add them to the repository using `git add`:
+Add the files that belong to your change, including any new ones, and commit them with a message that says what you did:
 
 ```bash
-git add core/src/shared/zio/zio/NewFile.scala
+git add core/shared/src/main/scala/zio/NewFile.scala
+git commit -m "Optimize race for lists of effects"
 ```
 
-Then you can commit all your changes at once with the following command:
+While you were working, other contributors were probably making their own improvements. Merge them into your branch:
 
 ```bash
-git commit -am "Fixed #94211 - Optimized race for lists of effects"
+git pull --no-rebase upstream series/2.x
 ```
 
-At this point, you have saved your work locally, to your machine, but you still need to push your changes to your fork of the repository. To do that, use the `git push` command:
+Git may warn you that some files conflict. Don't worry! It means that you and another contributor edited the same parts of the same files. Open each file in a text editor, and combine your changes with theirs (both are important!). Then add the files with `git add`, finish the merge with `git commit`, and run the tests again.
+
+## Create a Pull Request
+
+First, push your branch to your fork:
 
 ```bash
-git push
+git push -u origin my-fix
 ```
 
-Now while you were working on this great improvement, it's quite likely that other ZIO contributors were making their own improvements. You need to pull all those improvements into your own code base to resolve any conflicts and make sure the changes all work well together.
+Next, [open a new pull request](https://github.com/zio/zio/compare) on GitHub, and select _compare across forks_. Choose `series/2.x` of `zio/zio` as the base, and your branch in your fork as the head.
 
-To do that, use the `git pull` (for the 2.x branch) command:
+In the description, say what the pull request changes and why, and link the issue. If you write `Fixes #1234`, GitHub closes that issue when the pull request is merged. If an AI tool helped, say so too; see [Using AI Tools](#using-ai-tools).
 
-```bash
-git pull git@github.com:zio/zio.git series/2.x
-```
+Finally, click _Create pull request_!
 
-You may get a warning from Git that some files conflicted. Don't worry! That just means you and another contributor edited the same parts of the same files.
+On your first pull request, a bot asks you to sign the [ZIO Contributor License Agreement](#zio-contributor-license-agreement).
 
-Using a text editor, open up the conflicted files, and try to merge them together, preserving your changes and the other changes (both are important!).
+## Get Your Pull Request Merged
 
-Once you are done, you can commit again:
+Once you have a pull request open, it's still your job to get it merged!
 
-```bash
-git commit -am "merged upstream changes"
-```
+Two checks must pass: `ci`, which covers the tests, the formatting and the website, and `license/cla`, which passes when you have signed the agreement. If `ci` fails, open its log to see why, and push a fix to the same branch. The pull request updates itself.
 
-At this point, you should re-run all tests to make sure everything is passing:
+A maintainer also has to review your code. Reviews can take a few days, because open source projects are largely done outside of work, in people's leisure time. Be patient, but don't wait forever. If you haven't gotten a review within a few days, gently remind people that you need one.
 
-```bash
-# If you are already in a SBT session you can type only 'test'
+Most reviews ask for some changes. This is normal, even for experienced contributors, and it keeps the quality of the code base high. Push your changes as new commits, and tell the reviewers when the code is ready for another look. You don't need to squash your commits, because GitHub combines them into one when the pull request is merged.
 
-sbt test
-```
-
-If all the tests are passing, then you can format your code to be shipped:
-
-```bash
-# If you are already in a SBT session you can type only 'fmt'
-
-sbt fmt
-```
-
-For simplicity, there is a command that does everything. Formats the code, compiles it and runs tests:
-
-```bash
-# If you are already in a SBT session you can type only 'build'
-
-sbt build
-```
-
-If your changes altered an API, then you may need to rebuild the microsite to make sure none of the (compiled) documentation breaks:
-
-```bash
-# If you are already in a SBT session you can type only 'docs/docusaurusCreateSite'
-
-sbt docs/docusaurusCreateSite
-```
-
-(If you get an error about _Jekyll_, that means all the code examples work and you can ignore the rest.)
-
-Finally, if you are up-to-date with master, all your tests are passing, you have properly formatted your code, and the microsite builds properly, then it's time to submit your work for review!
-
-### Create a Pull Request
-
-To create a pull request, first push all your changes to your fork of the project repository:
-
-```bash
-git push
-```
-
-Next, [open a new pull request](https://github.com/zio/zio/compare) on GitHub, and select _Compare Across Forks_. On the right hand side, choose your own fork of the ZIO repository, in which you've been making your contribution.
-
-Provide a description for the pull request, which details the issue it is fixing, and has other information that may be helpful to developers reviewing the pull request. If an AI tool helped, say so in the description; see [Using AI Tools](#using-ai-tools).
-
-On your first pull request, a bot asks you to sign the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). It covers everything you submit, including code written with an AI tool, so make sure you have the right to contribute it.
-
-Finally, click _Create Pull Request_!
-
-### Get Your Pull Request Merged
-
-Once you have a pull request open, it's still your job to get it merged! To get it merged, you need at least one core ZIO contributor to approve the code.
-
-If you know someone who would be qualified to review your code, you can request that person, either in the comments of the pull request, or on the right-hand side, if you have appropriate permissions.
-
-Code reviews can sometimes take a few days, because open source projects are largely done outside of work, in people's leisure time. Be patient, but don't wait forever. If you haven't gotten a review within a few days, then consider gently reminding people that you need a review.
-
-Once you receive a review, you will probably have to go back and make minor changes that improve your contribution and make it follow existing conventions in the code base. This is normal, even for experienced contributors, and the rigorous reviews help ensure ZIO's code base stays high quality.
-
-If iterating on a feature resulted in several commits, consider squashing them before pushing the final version of the code.
-One of the ways to squash e.g. 5 last commits: 
-```bash
-git reset --soft HEAD~5
-git commit -am "add feature X"
-git push --force
-```
-
-After you make changes, you may need to remind reviewers to check out the code again. If they give a final approval, it means your code is ready for merge! Usually this will happen at the same time, though for controversial changes, a contributor may wait for someone more senior to merge.
-
-If you don't get a merge in a day after your review is successful, then please gently remind folks that your code is ready to be merged.
+When your pull request is approved, a maintainer merges it. If that doesn't happen within a day or so, gently remind folks that it is ready.
 
 Sit back, relax, and enjoy being a ZIO contributor!
 
-# Using AI Tools
+## Using AI Tools
 
 AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
 
@@ -239,88 +205,17 @@ AI tools are welcome in ZIO, for code, tests, documentation, issues and pull req
 
 **Respect the CLA.** The [ZIO Contributor License Agreement](#zio-contributor-license-agreement) covers AI-assisted work too, so make sure you have the right to contribute the output under Apache 2.0.
 
-# ZIO Contributor License Agreement
+## ZIO Contributor License Agreement
 
-Thank you for your interest in contributing to the ZIO open source project.
+<a id="1-definitions"></a><a id="2-grant-of-rights"></a><a id="21-copyright-license"></a><a id="22-patent-license"></a><a id="23-outbound-license"></a><a id="24-moral-rights"></a><a id="25-our-rights"></a><a id="26-reservation-of-rights"></a><a id="3-agreement"></a><a id="4-disclaimer"></a><a id="5-consequential-damage-waiver"></a><a id="6-miscellaneous"></a>
 
-This contributor agreement ("Agreement") describes the terms and conditions under which you may Submit a Contribution to Us. By Submitting a Contribution to Us, you accept the terms and conditions in the Agreement. If you do not accept the terms and conditions in the Agreement, you must not Submit any Contribution to Us.
+The Contributor License Agreement (CLA) sets the terms under which you contribute to ZIO. It is a legally binding document, so please read the [full agreement](contributor-license-agreement.md) before you sign it.
 
-This is a legally binding document, so please read it carefully before accepting the terms and conditions. If you accept this Agreement, the then-current version of this Agreement shall apply each time you Submit a Contribution. The Agreement may cover more than one software project managed by Us.
+A bot asks you to sign it on your first pull request. It covers everything you submit, including code written with an AI tool, so make sure you have the right to contribute it.
 
-## 1. Definitions
+## See Also
 
-"We" or "Us" means Ziverge, Inc., and its duly appointed and authorized representatives.
-
-"You" means the individual or entity who Submits a Contribution to Us.
-
-"Contribution" means any work of authorship that is Submitted by You to Us in which You own or assert ownership of the Copyright. You may not Submit a Contribution if you do not own the Copyright in the entire work of authorship.
-
-"Copyright" means all rights protecting works of authorship owned or controlled by You, including copyright, moral and neighboring rights, as appropriate, for the full term of their existence including any extensions by You.
-
-"Material" means the work of authorship which is made available by Us to third parties. When this Agreement covers more than one software project, the Material means the work of authorship to which the Contribution was Submitted. After You Submit the Contribution, it may be included in the Material.
-
-"Submit" means any form of electronic, verbal, or written communication sent to Us or our representatives, including but not limited to electronic mailing lists, electronic mail, source code control systems, pull requests, and issue tracking systems that are managed by, or on behalf of, Us for the purpose of discussing and improving the Material, but excluding communication that is conspicuously marked or otherwise designated in writing by You as "Not a Contribution."
-
-"Submission Date" means the date on which You Submit a Contribution to Us.
-
-"Effective Date" means the earliest date You execute this Agreement by Submitting a Contribution to Us.
-
-## 2. Grant of Rights
-
-### 2.1 Copyright License
-
-2.1.1. You retain ownership of the Copyright in Your Contribution and have the same rights to use or license the Contribution which You would have had without entering into the Agreement.
-
-2.1.2. To the maximum extent permitted by the relevant law, You grant to Us a perpetual, worldwide, non-exclusive, transferable, royalty-free, irrevocable license under the Copyright covering the Contribution, with the right to sublicense such rights through multiple tiers of sublicensees, to reproduce, modify, display, perform and distribute the Contribution as part of the Material; provided that this license is conditioned upon compliance with Section 2.3.
-
-### 2.2 Patent License
-
-For patent claims including, without limitation, method, process, and apparatus claims which You own, control or have the right to grant, now or in the future, You grant to Us a perpetual, worldwide, non-exclusive, transferable, royalty-free, irrevocable patent license, with the right to sublicense these rights to multiple tiers of sublicensees, to make, have made, use, sell, offer for sale, import and otherwise transfer the Contribution and the Contribution in combination with the Material (and portions of such combination). This license is granted only to the extent that the exercise of the licensed rights infringes such patent claims; and provided that this license is conditioned upon compliance with Section 2.3.
-
-### 2.3 Outbound License
-
-Based on the grant of rights in Sections 2.1 and 2.2, if We include Your Contribution in a Material, We may license the Contribution under any license, including copyleft, permissive, commercial, or proprietary licenses. As a condition on the exercise of this right, We agree to also license the Contribution under the terms of the license or licenses which We are using for the Material on the Submission Date.
-
-### 2.4 Moral Rights
-
-If moral rights apply to the Contribution, to the maximum extent permitted by law, You waive and agree not to assert such moral rights against Us or our successors in interest, or any of our licensees, either direct or indirect.
-
-### 2.5 Our Rights
-
-You acknowledge that We are not obligated to use Your Contribution as part of the Material and may decide to include any Contribution We consider appropriate.
-
-### 2.6 Reservation of Rights
-
-Any rights not expressly licensed under this section are expressly reserved by You.
-
-## 3. Agreement
-
-You confirm that:
-
-a. You have the legal authority to enter into this Agreement.
-
-b. You own the Copyright and patent claims covering the Contribution which are required to grant the rights under Section 2.
-
-c. The grant of rights under Section 2 does not violate any grant of rights which You have made to third parties, including Your employer. If You are an employee, You have had Your employer approve this Agreement or sign the Entity version of this document. If You are less than eighteen years old, please have Your parents or guardian sign the Agreement.
-
-d. You have followed the instructions in, if You do not own the Copyright in the entire work of authorship Submitted.
-
-## 4. Disclaimer
-
-EXCEPT FOR THE EXPRESS WARRANTIES IN SECTION 3, THE CONTRIBUTION IS PROVIDED "AS IS". MORE PARTICULARLY, ALL EXPRESS OR IMPLIED WARRANTIES INCLUDING, WITHOUT LIMITATION, ANY IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT ARE EXPRESSLY DISCLAIMED BY YOU TO US. TO THE EXTENT THAT ANY SUCH WARRANTIES CANNOT BE DISCLAIMED, SUCH WARRANTY IS LIMITED IN DURATION TO THE MINIMUM PERIOD PERMITTED BY LAW.
-
-## 5. Consequential Damage Waiver
-
-TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT WILL YOU BE LIABLE FOR ANY LOSS OF PROFITS, LOSS OF ANTICIPATED SAVINGS, LOSS OF DATA, INDIRECT, SPECIAL, INCIDENTAL, CONSEQUENTIAL AND EXEMPLARY DAMAGES ARISING OUT OF THIS AGREEMENT REGARDLESS OF THE LEGAL OR EQUITABLE THEORY (CONTRACT, TORT OR OTHERWISE) UPON WHICH THE CLAIM IS BASED.
-
-## 6. Miscellaneous
-
-6.1. This Agreement will be governed by and construed in accordance with the laws of the state of Maryland, in the United States of America, excluding its conflicts of law provisions. Under certain circumstances, the governing law in this section might be superseded by the United Nations Convention on Contracts for the International Sale of Goods ("UN Convention") and the parties intend to avoid the application of the UN Convention to this Agreement and, thus, exclude the application of the UN Convention in its entirety to this Agreement.
-
-6.2. This Agreement sets out the entire agreement between You and Us for Your Contributions to Us and overrides all other agreements or understandings.
-
-6.3. If You or We assign the rights or obligations received through this Agreement to a third party, as a condition of the assignment, that third party must agree in writing to abide by all the rights and obligations in the Agreement.
-
-6.4. The failure of either party to require performance by the other party of any provision of this Agreement in one situation shall not affect the right of a party to require such performance at any time in the future. A waiver of performance under a provision in one situation shall not be considered a waiver of the performance of the provision in the future or a waiver of the provision in its entirety.
-
-6.5. If any provision of this Agreement is found void and unenforceable, such provision will be replaced to the extent possible with a provision that comes closest to the meaning of the original provision and which is enforceable. The terms and conditions set forth in this Agreement shall apply notwithstanding any failure of essential purpose of this Agreement or any limited remedy to the maximum extent possible under law.
+- [Coding Guidelines](coding-guidelines.md) — Style and naming conventions for ZIO code
+- [Contributing to The ZIO Documentation](contributing-to-documentation.md) — How to edit and preview these docs
+- [Contributing to the ZIO Ecosystem Projects](contributing-to-zio-ecosystem-projects.md) — Guidelines for the other ZIO libraries
+- [Code of Conduct](code-of-conduct.md) — How we treat each other in the ZIO community

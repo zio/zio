@@ -1,6 +1,6 @@
 package zio.stm
 
-import zio.{Promise, ZIO, ZIOBaseSpec, durationInt}
+import zio.{Fiber, Promise, ZIO, ZIOBaseSpec, durationInt}
 import zio.test.Assertion._
 import zio.test.TestAspect._
 import zio.test._
@@ -64,6 +64,44 @@ object TSemaphoreSpec extends ZIOBaseSpec {
             } yield assert(resN)(equalTo(resRep)) && assert(resN)(equalTo((0L, capacity)))
           }
         }
+      },
+      test("acquire takes a single permit") {
+        for {
+          sem       <- TSemaphore.makeCommit(2L)
+          _         <- sem.acquire.commit
+          available <- sem.available.commit
+        } yield assertTrue(available == 1L)
+      },
+      test("acquireN of 0 permits leaves the permits unchanged") {
+        for {
+          sem       <- TSemaphore.makeCommit(1L)
+          _         <- sem.acquireN(0L).commit
+          available <- sem.available.commit
+        } yield assertTrue(available == 1L)
+      },
+      test("acquireN dies when the number of permits is negative") {
+        for {
+          sem       <- TSemaphore.makeCommit(1L)
+          exit      <- sem.acquireN(-1L).commit.exit
+          available <- sem.available.commit
+        } yield assert(exit)(
+          dies(
+            isSubtype[IllegalArgumentException](
+              hasMessage(equalTo("requirement failed: Unexpected negative `-1` permits requested."))
+            )
+          )
+        ) && assertTrue(available == 1L)
+      },
+      test("acquireN waits until enough permits are released") {
+        for {
+          sem      <- TSemaphore.makeCommit(1L)
+          fiber    <- sem.acquireN(3L).commit.fork
+          _        <- fiber.status.repeatUntil(_.isInstanceOf[Fiber.Status.Suspended])
+          waiting  <- sem.available.commit
+          _        <- sem.releaseN(2L).commit
+          _        <- fiber.join
+          acquired <- sem.available.commit
+        } yield assertTrue(waiting == 1L, acquired == 0L)
       },
       test("withPermit automatically releases the permit if the effect is interrupted") {
         for {
