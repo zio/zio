@@ -520,7 +520,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           else loop(right, stack)
         case node: Both[_] =>
           // As for `Then`. The two cases are not merged: reading the children of either type through a helper tests the
-          // type of the node twice, which measured slower.
+          // type of the node twice, which measured slower on Scala 2.13.
           val left  = node.left
           val right = node.right
           if (Cause.hasSubCauses(left)) {
