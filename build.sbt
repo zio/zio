@@ -89,8 +89,6 @@ lazy val projectsCommon = List(
 
 lazy val rootJVM = project.in(file("target/rootJVM")).settings(publish / skip := true).aggregate(rootJVM213)
 
-lazy val rootJVM212 = project.in(file("target/rootJVM212")).settings(publish / skip := true).aggregate(rootJVM213)
-
 lazy val rootJVM213 = project
   .in(file("target/rootJVM213"))
   .settings(publish / skip := true)
@@ -149,8 +147,6 @@ lazy val rootNative = project
       testScalaCheck.native
     ) *
   )
-
-lazy val root212 = project.in(file("target/root212")).settings(publish / skip := true).aggregate(root213)
 
 lazy val root213 = project
   .in(file("target/root213"))
@@ -223,13 +219,9 @@ lazy val core = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("core"))
   .dependsOn(internalMacros, stacktracer)
   .settings(stdSettings("zio"))
-  .settings(crossProjectSettings)
   .settings(buildInfoSettings("zio"))
   .settings(
-    libraryDependencies ++= List(
-      "dev.zio"                %%% "izumi-reflect"           % IzumiReflectVersion,
-      "org.scala-lang.modules" %%% "scala-collection-compat" % ScalaCollectionCompatVersion
-    )
+    libraryDependencies += "dev.zio" %%% "izumi-reflect" % IzumiReflectVersion
   )
   .enablePlugins(BuildInfoPlugin)
   .settings(macroDefinitionSettings)
@@ -262,7 +254,6 @@ lazy val coreTests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("core-tests"))
   .dependsOn(core, tests, testRunner, concurrent)
   .settings(stdSettings("core-tests"))
-  .settings(crossProjectSettings)
   .settings(publish / skip := true)
   .settings(
     Compile / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.Flat
@@ -285,7 +276,6 @@ lazy val managed = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("managed"))
   .dependsOn(core, streams)
   .settings(stdSettings("zio-managed"))
-  .settings(crossProjectSettings)
   .settings(buildInfoSettings("zio.managed"))
   .settings(streamReplSettings)
   .enablePlugins(BuildInfoPlugin)
@@ -302,7 +292,6 @@ lazy val managedTests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("managed-tests"))
   .dependsOn(managed, tests, testRunner)
   .settings(stdSettings("managed-tests"))
-  .settings(crossProjectSettings)
   .settings(publish / skip := true)
   .settings(
     Compile / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.Flat
@@ -326,7 +315,6 @@ lazy val macros = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("macros"))
   .dependsOn(core, managed)
   .settings(stdSettings("zio-macros"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(macroExpansionSettings)
   .jsSettings(jsSettings)
@@ -338,7 +326,6 @@ lazy val macrosTests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("macros-tests"))
   .dependsOn(macros, testRunner)
   .settings(stdSettings("macros-tests"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(macroExpansionSettings)
   .settings(publish / skip := true)
@@ -349,7 +336,6 @@ lazy val internalMacros = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .crossType(CrossType.Pure)
   .in(file("internal-macros"))
   .settings(stdSettings("zio-internal-macros"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(macroExpansionSettings)
   .jsSettings(jsSettings)
@@ -359,7 +345,6 @@ lazy val streams = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("streams"))
   .dependsOn(core)
   .settings(stdSettings("zio-streams"))
-  .settings(crossProjectSettings)
   .settings(buildInfoSettings("zio.stream"))
   .settings(streamReplSettings)
   .enablePlugins(BuildInfoPlugin)
@@ -374,7 +359,6 @@ lazy val streamsTests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("streams-tests"))
   .dependsOn(streams, concurrent, testRunner)
   .settings(stdSettings("streams-tests"))
-  .settings(crossProjectSettings)
   .settings(publish / skip := true)
   .settings(
     Compile / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.AllLibraryJars
@@ -395,7 +379,6 @@ lazy val tests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("test"))
   .dependsOn(core, streams)
   .settings(stdSettings("zio-test"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(macroExpansionSettings)
   .settings(
@@ -424,7 +407,6 @@ lazy val testTests = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("test-tests"))
   .dependsOn(tests, testRunner)
   .settings(stdSettings("test-tests"))
-  .settings(crossProjectSettings)
   .settings(publish / skip := true)
   .settings(macroExpansionSettings)
   .jsSettings(
@@ -440,7 +422,6 @@ lazy val testMagnolia = crossProject(JVMPlatform, JSPlatform)
   .in(file("test-magnolia"))
   .dependsOn(tests)
   .settings(stdSettings("zio-test-magnolia"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(
     scalacOptions ++= {
@@ -469,7 +450,6 @@ lazy val testMagnoliaTests = crossProject(JVMPlatform, JSPlatform)
   .in(file("test-magnolia-tests"))
   .dependsOn(testMagnolia, testTests % "test->test;compile->compile", testRunner)
   .settings(stdSettings("test-magnolia-tests"))
-  .settings(crossProjectSettings)
   .settings(
     publish / skip := true
   )
@@ -480,7 +460,6 @@ lazy val testRefined = crossProject(JVMPlatform, JSPlatform)
   .in(file("test-refined"))
   .dependsOn(testMagnolia)
   .settings(stdSettings("zio-test-refined"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(
     libraryDependencies += "eu.timepit" %% "refined" % RefinedVersion cross CrossVersion.for3Use2_13
@@ -492,7 +471,6 @@ lazy val testScalaCheck = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("test-scalacheck"))
   .dependsOn(tests)
   .settings(stdSettings("zio-test-scalacheck"))
-  .settings(crossProjectSettings)
   .settings(libraryDependencies += "org.scalacheck" %%% "scalacheck" % ScalaCheckVersion)
   .jsSettings(jsSettings)
   .nativeSettings(nativeSettings)
@@ -501,7 +479,6 @@ lazy val stacktracer = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .crossType(CrossType.Pure)
   .in(file("stacktracer"))
   .settings(stdSettings("zio-stacktracer"))
-  .settings(crossProjectSettings)
   .settings(macroDefinitionSettings)
   .settings(buildInfoSettings("zio.internal.stacktracer"))
   .enablePlugins(BuildInfoPlugin)
@@ -515,7 +492,6 @@ lazy val stacktracer = crossProject(JSPlatform, JVMPlatform, NativePlatform)
 lazy val testRunner = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("test-sbt"))
   .settings(stdSettings("zio-test-sbt"))
-  .settings(crossProjectSettings)
   .settings(scalacOptions += "-Wconf:msg=[zio.stacktracer.TracingImplicits.disableAutoTrace]:silent")
   .settings(scalacOptions += "-Wconf:msg=[@nowarn annotation does not suppress any warnings]:silent")
   .dependsOn(core, tests)
@@ -611,7 +587,6 @@ lazy val concurrent = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .in(file("concurrent"))
   .dependsOn(core, testRunner % Test)
   .settings(stdSettings("zio-concurrent"))
-  .settings(crossProjectSettings)
   .settings(buildInfoSettings("zio.concurrent"))
   .enablePlugins(BuildInfoPlugin)
   .jvmSettings(mimaSettings(failOnProblem = false))
@@ -627,7 +602,6 @@ lazy val concurrent = crossProject(JSPlatform, JVMPlatform, NativePlatform)
 lazy val examples = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .in(file("examples"))
   .settings(stdSettings("examples"))
-  .settings(crossProjectSettings)
   .settings(macroExpansionSettings)
   .settings(publish / skip := true)
   .settings(Test / test := (Test / compile).value)
@@ -655,23 +629,20 @@ lazy val benchmarks = project.module
   .settings(replSettings)
   .settings(
     publish / skip := true,
-    libraryDependencies ++= {
-      val nyanaVersion = if (scalaVersion.value == Scala212) "0.10.0" else "1.1.0"
-      Seq(
-        "co.fs2"                    %% "fs2-core"      % Fs2Version,
-        "com.twitter"               %% "util-core"     % "24.2.0",
-        "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
-        "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
-        "io.projectreactor"          % "reactor-core"  % "3.9.1",
-        "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
-        "org.jctools"                % "jctools-core"  % "4.0.7",
-        "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
-        "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
-        "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
-        "com.github.japgolly.nyaya" %% "nyaya-gen"     % nyanaVersion,
-        "org.springframework"        % "spring-core"   % "7.1.1"
-      )
-    },
+    libraryDependencies ++= Seq(
+      "co.fs2"                    %% "fs2-core"      % Fs2Version,
+      "com.twitter"               %% "util-core"     % "24.2.0",
+      "com.typesafe.akka"         %% "akka-stream"   % "2.8.8",
+      "io.github.timwspence"      %% "cats-stm"      % "0.13.4",
+      "io.projectreactor"          % "reactor-core"  % "3.9.1",
+      "io.reactivex.rxjava2"       % "rxjava"        % "2.2.21",
+      "org.jctools"                % "jctools-core"  % "4.0.7",
+      "org.typelevel"             %% "cats-effect"   % CatsEffectVersion,
+      "org.scalacheck"            %% "scalacheck"    % ScalaCheckVersion,
+      "qa.hedgehog"               %% "hedgehog-core" % "0.16.0",
+      "com.github.japgolly.nyaya" %% "nyaya-gen"     % "1.1.0",
+      "org.springframework"        % "spring-core"   % "7.1.1"
+    ),
     excludeDependencies ++= {
       if (scalaVersion.value == Scala3) List(ExclusionRule("org.scala-lang.modules", "scala-collection-compat_2.13"))
       else Nil
@@ -702,7 +673,7 @@ lazy val scalafixSettings = List(
   scalaVersion   := Scala213,
   ideSkipProject := true,
   addCompilerPlugin(scalafixSemanticdb),
-  crossScalaVersions --= List(Scala212, Scala3),
+  crossScalaVersions --= List(Scala3),
   scalacOptions ++= List(
     "-Yrangepos",
     "-P:semanticdb:synthetics:on"
@@ -772,7 +743,7 @@ lazy val docs_make_zio_app_configurable =
       scalacOptions += "-Wconf:any:s",
       Compile / fork := false,
       scalacOptions ~= { _.filterNot(_.startsWith("-Ywarn")).filterNot(_.startsWith("-Xlint")) },
-      crossScalaVersions --= List(Scala212, Scala3),
+      crossScalaVersions --= List(Scala3),
       libraryDependencies ++= Seq(
         `zio-json`,
         `zio-http`,
@@ -804,7 +775,7 @@ lazy val docs = project.module
     scalacOptions += "-Wconf:any:s",
     scalacOptions ~= { _ filterNot (_ startsWith "-Ywarn") },
     scalacOptions ~= { _ filterNot (_ startsWith "-Xlint") },
-    crossScalaVersions --= List(Scala212, Scala3),
+    crossScalaVersions --= List(Scala3),
     mdocIn  := (LocalRootProject / baseDirectory).value / "docs",
     mdocOut := (LocalRootProject / baseDirectory).value / "website" / "docs",
     resolvers += Resolver.sonatypeCentralSnapshots,
