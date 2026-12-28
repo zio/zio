@@ -152,6 +152,21 @@ object ZChannelSpec extends ZIOBaseSpec {
             assertTrue(result == Chunk(3))
           }
         },
+        test("acquireReleaseOutWith whose acquire throws fails the channel") {
+          val boom              = new RuntimeException("boom")
+          def acquire: UIO[Int] = throw boom
+          ZChannel.acquireReleaseOutWith(acquire)(_ => ZIO.unit).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        } @@ timeout(10.seconds),
+        test("catchAllCause recovers from acquireReleaseOutWith whose acquire throws") {
+          val boom              = new RuntimeException("boom")
+          def acquire: UIO[Int] = throw boom
+          val channel           = ZChannel.acquireReleaseOutWith(acquire)(_ => ZIO.unit)
+          channel.catchAllCause(_ => ZChannel.write(3)).runCollect.map { case (result, _) =>
+            assertTrue(result == Chunk(3))
+          }
+        } @@ timeout(10.seconds),
         test("a reader whose failure handler throws doesn't hang mapOutZIOPar") {
           val boom     = new RuntimeException("boom")
           val upstream = ZChannel.write(1).ensuring(ZIO.dieMessage("finalizer")) *> ZChannel.write(2)

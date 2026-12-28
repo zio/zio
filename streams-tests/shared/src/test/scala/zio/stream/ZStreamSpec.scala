@@ -1361,6 +1361,28 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
           }
         },
+        test("a flatMap whose inner finalizer dies stops its upstream, which runs effects") {
+          val boom = new RuntimeException("boom")
+          for {
+            runs <- Ref.make(List.empty[Int])
+            stream = ZStream(1, 2, 3)
+                       .mapZIO(n => runs.update(n :: _).as(n))
+                       .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+            exit <- stream.runCollect.exit
+            ran  <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), ran == List(1))
+        },
+        test("a flatMap whose inner finalizer dies stops its upstream, read by ZPipeline.fromFunction") {
+          val boom = new RuntimeException("boom")
+          for {
+            runs <- Ref.make(List.empty[Int])
+            stream = ZStream(1, 2, 3)
+                       .mapZIO(n => runs.update(n :: _).as(n))
+                       .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+            exit <- stream.via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))).runCollect.exit
+            ran  <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), ran == List(1))
+        },
         test("orDie after ensuring dies with the error") {
           val boom = new RuntimeException("boom")
           for {
