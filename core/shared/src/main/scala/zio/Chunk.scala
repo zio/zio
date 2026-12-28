@@ -358,10 +358,8 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   def dedupe: Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
 
-    var lastA = null.asInstanceOf[A]
-
-    // `lastA` starts as `null`, so the loop skips the leading `null`s: keep the first one.
-    if (nonEmpty && (head.asInstanceOf[AnyRef] eq null)) builder += lastA
+    // Not `null`, because an element can be `null`.
+    var lastA = NoValue.asInstanceOf[A]
 
     foreach { a =>
       if (a != lastA) builder += a
@@ -1823,18 +1821,18 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     def length: Int = chunk.length
 
     def apply(i: Int): A = {
-      var j         = used - 1
-      var a: AnyRef = NoValue
+      var j = used - 1
+      var a = NoValue.asInstanceOf[A]
       while (j >= 0) {
         if (bufferIndices(j) == i) {
-          a = bufferValues(j)
+          a = bufferValues(j).asInstanceOf[A]
           j = -1
         } else {
           j -= 1
         }
       }
-      val isUpdated = a ne NoValue
-      if (isUpdated) a.asInstanceOf[A] else chunk(i)
+      val isUpdated = a.asInstanceOf[AnyRef] ne NoValue
+      if (isUpdated) a else chunk(i)
     }
 
     override protected def update[A1 >: A](i: Int, a: A1): Chunk[A1] =
