@@ -6594,6 +6594,12 @@ object ZIOSpec extends ZIOBaseSpec {
           future <- ZIO.fail(new Throwable(new IllegalArgumentException)).toFuture
           result <- ZIO.fromFuture(_ => future).either
         } yield assert(result)(isLeft(hasSuppressed(exists(hasMessage(containsString("IllegalArgumentException"))))))
+      },
+      test("fails with the defect of a side of `&>` rather than with the interruption of the other side") {
+        for {
+          future <- (ZIO.die(ExampleError) &> ZIO.never).toFuture
+          result <- ZIO.fromFuture(_ => future).either
+        } yield assert(result)(isLeft(equalTo(ExampleError)))
       }
     ) @@ zioTag(future),
     suite("resurrect")(
