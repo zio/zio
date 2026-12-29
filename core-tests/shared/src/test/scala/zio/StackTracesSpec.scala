@@ -278,17 +278,18 @@ object StackTracesSpec extends ZIOBaseSpec {
         val right: IO[Either[Int, Throwable], Int] = either.right
 
         val operators = Chunk[(String, IO[Any, Any])](
-          "mapError"   -> underlyingFailure.mapError(_.getMessage),
-          "mapBoth"    -> underlyingFailure.mapBoth(_.getMessage, (a: Any) => a),
-          "mapAttempt" -> either.mapAttempt(_.toString),
-          "left"       -> left,
-          "unleft"     -> left.unleft,
-          "right"      -> right,
-          "unright"    -> right.unright,
-          "some"       -> option.some,
-          "unsome"     -> option.some.unsome,
-          "none"       -> option.none,
-          "head"       -> underlyingFailure.map((_: Any) => List(1)).head
+          "mapError"       -> underlyingFailure.mapError(_.getMessage),
+          "mapBoth"        -> underlyingFailure.mapBoth(_.getMessage, (a: Any) => a),
+          "mapAttempt"     -> either.mapAttempt(_.toString),
+          "left"           -> left,
+          "unleft"         -> left.unleft,
+          "right"          -> right,
+          "unright"        -> right.unright,
+          "some"           -> option.some,
+          "unsome"         -> option.some.unsome,
+          "orElseOptional" -> option.some.orElseOptional(ZIO.succeed(1)),
+          "none"           -> option.none,
+          "head"           -> underlyingFailure.map((_: Any) => List(1)).head
         )
 
         val origin = "\tat zio.StackTracesSpec.spec.underlyingFailure\n"
@@ -331,6 +332,22 @@ object StackTracesSpec extends ZIOBaseSpec {
           !effect.trace.prettyPrint.contains("spec.first"),
           expected.causeOption.map(_.trace) == Some(exit.trace)
         )
+      },
+      test("does not change a failure that has annotations but no trace") {
+        val first  = ZIO.logAnnotate("step", "first")(ZIO.fail("first"))
+        val second = ZIO.logAnnotate("step", "second")(ZIO.fail("second"))
+
+        for {
+          untraced <- second.exit.map(_.untraced)
+          cause    <- first.catchAll(_ => untraced).cause
+        } yield assertTrue(cause.annotations == Map("step" -> "second"), cause.trace.isEmpty)
+      },
+      test("a defect without a trace gets the trace of the original failure") {
+        val first = ZIO.fail("first")
+
+        for {
+          cause <- first.catchAll(_ => Exit.die(new RuntimeException("defect"))).cause
+        } yield assertTrue(cause.isDie, cause.trace.prettyPrint.contains("spec.first"))
       },
       test("an error handler that loops does not grow the stack") {
         // Two call sites, because `ZIO.stackTrace` merges adjacent frames that have the same location
