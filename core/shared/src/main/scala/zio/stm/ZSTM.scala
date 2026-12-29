@@ -852,15 +852,24 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
     var curr          = self.asInstanceOf[Erased]
     var opCount       = 0
 
+    // Puts the previous environment back when a `Provide` ends: `apply` on a success, `unwindStack` otherwise
+    final class RestoreEnvironment(val previous: ZEnvironment[Any]) extends Cont {
+      def apply(a: Any): Erased = {
+        env = previous
+        SucceedNow(a)
+      }
+    }
+
     def unwindStack(stack: List[Cont], error: Any, isRetry: Boolean): (List[Cont], Erased) = {
       var result = null.asInstanceOf[Erased]
       var rem    = stack
 
       while ((rem ne Nil) && (result eq null)) {
         rem.head match {
-          case OnFailure(_, onFailure) => if (!isRetry) result = onFailure.asInstanceOf[Cont].apply(error)
-          case OnRetry(_, onRetry)     => if (isRetry) result = onRetry
-          case _                       =>
+          case OnFailure(_, onFailure)     => if (!isRetry) result = onFailure.asInstanceOf[Cont].apply(error)
+          case OnRetry(_, onRetry)         => if (isRetry) result = onRetry
+          case restore: RestoreEnvironment => env = restore.previous
+          case _                           =>
         }
         rem = rem.tail
       }
@@ -899,9 +908,8 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
               val oldEnv = env
               env = provide.f(oldEnv)
 
-              val cleanup = ZSTM.succeed({ env = oldEnv })
-
-              curr = provide.effect.ensuring(cleanup)
+              contStack ::= new RestoreEnvironment(oldEnv)
+              curr = provide.effect
 
             case succeedNow0: SucceedNow[Any] =>
               val a = succeedNow0.a
@@ -922,7 +930,9 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
               }
 
             case onCommit: OnCommit[Any] =>
-              onCommitStack ::= onCommit.zio.provideEnvironment(env)(onCommit.trace)
+              // `provideEnvironment` takes its argument by name, and `env` can change before the workflow runs
+              val currentEnv = env
+              onCommitStack ::= onCommit.zio.provideEnvironment(currentEnv)(onCommit.trace)
               if (contStack eq Nil) exit = TExit.Succeed((), onCommitStack)
               else {
                 curr = contStack.head(())
@@ -2169,10 +2179,7 @@ object ZSTM {
           val it    = map.iterator
           while (it.hasNext) {
             val (key, value) = it.next()
-            val resetValue = currentNewValues.getOrElse(key, null) match {
-              case null => value.expected
-              case v    => v
-            }
+            val resetValue   = currentNewValues.getOrElse(key, value.expected)
             saved.update(key, value.copy().reset(resetValue))
           }
           map.clear()
@@ -2407,14 +2414,15 @@ object ZSTM {
       }
 
       /**
-       * Resets the Entry with a given value.
+       * Resets the Entry with a given value. The entry stays changed when that
+       * value is itself a write, made before the ones being discarded.
        */
       private[stm] def reset(resetValue: Any): Entry = new Entry {
         type S = self.S
         val tref       = self.tref
         val expected   = self.expected
         var newValue   = resetValue.asInstanceOf[S]
-        var _isChanged = false
+        var _isChanged = newValue ne expected
       }
 
       /**
@@ -2432,8 +2440,8 @@ object ZSTM {
 
       /**
        * Determines if the variable has been set to a value that is not the same
-       * reference as its previous new value since the entry was created or last
-       * reset by `orElse`.
+       * reference as its previous new value since the entry was created. Writes
+       * that `orElse` discarded do not count.
        */
       def isChanged: Boolean = _isChanged
 

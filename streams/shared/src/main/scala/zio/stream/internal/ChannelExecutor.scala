@@ -1,6 +1,7 @@
 package zio.stream.internal
 
 import zio._
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel
 
@@ -225,7 +226,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               activeSubexecutor = Subexecutor.PullFromUpstream(
                 exec,
                 k.asInstanceOf[Any => Channel[Env]],
-                lastDone = null,
+                lastDone = NoValue,
                 combineSubK.asInstanceOf[(Any, Any) => Any],
                 combineSubKAndInner.asInstanceOf[(Any, Any) => Any]
               )
@@ -544,7 +545,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       onDone = { (exit: Exit[Any, Any]) =>
         val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
-          exit.mapExit(self.combineWithChildResult(self.lastDone, _)),
+          // When no child is done, the combination receives `null` as the
+          // combined child result.
+          exit.mapExit { doneValue =>
+            val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
+            self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
+          },
           _ => lastClose,
           self.upstreamExecutor.close
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
@@ -563,12 +569,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       )
 
     def finishWithDoneValue(doneValue: Any): Unit = {
+      val isFirstChildDone = parentSubexecutor.lastDone.asInstanceOf[AnyRef] eq NoValue
       val modifiedParent =
         parentSubexecutor.copy(
           lastDone =
-            if (parentSubexecutor.lastDone != null)
-              parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
-            else doneValue
+            if (isFirstChildDone) doneValue
+            else parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
         )
 
       val thisClose = childExecutor.close(Exit.succeed(doneValue))
