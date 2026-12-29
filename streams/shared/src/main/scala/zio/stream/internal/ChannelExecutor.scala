@@ -493,18 +493,13 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     _ => takeCloseLastSubstream()
 
   /**
-   * Whether a channel downstream, in the same fiber, has a finished substream
-   * whose finalizers haven't run yet.
+   * Whether the next channel downstream, in the same fiber, has a finished
+   * substream whose finalizers haven't run yet. When it has none, the channels
+   * after it have none either: their substreams were made from its substream,
+   * so they finish first, and all of them are closed together.
    */
-  private[this] def downstreamHoldsSubstream: Boolean = {
-    var next  = downstream
-    var holds = false
-    while (!holds && (next ne null) && !next.isInAnotherFiber) {
-      holds = next.executor.holdsSubstream
-      next = next.executor.downstream
-    }
-    holds
-  }
+  private[this] def downstreamHoldsSubstream: Boolean =
+    (downstream ne null) && !downstream.isInAnotherFiber && downstream.executor.holdsSubstream
 
   private def holdsSubstream: Boolean =
     closeLastSubstream.get ne null

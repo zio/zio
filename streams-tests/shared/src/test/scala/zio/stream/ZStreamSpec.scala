@@ -1986,21 +1986,19 @@ object ZStreamSpec extends ZIOBaseSpec {
                         .mapZIO(i => event(s"effect $i").as(i))
                         .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
               _ <- ZStream("x", "y")
-                     .mapZIO(name => event(name))
+                     .rechunk(1)
                      .flatMap(_ => inner)
                      .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
                      .runDrain
               result <- events.get
             } yield assertTrue(
               result == Chunk(
-                "x",
                 "effect 1",
                 "close b1",
                 "close a1",
                 "effect 2",
                 "close b2",
                 "close a2",
-                "y",
                 "effect 1",
                 "close b1",
                 "close a1",
@@ -2023,7 +2021,7 @@ object ZStreamSpec extends ZIOBaseSpec {
                          .runDrain
                          .fork
               _      <- closing.await
-              _      <- fiber.interruptFork
+              _      <- fiber.interruptAsFork(FiberId.None)
               _      <- resume.succeed(())
               _      <- fiber.await
               result <- closed.get
@@ -2032,14 +2030,14 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("a resource opened before a pipeline made from a function is closed after the one opened after it") {
             for {
               closed <- Ref.make(Chunk.empty[String])
-              _ <- ZStream(1)
+              _ <- ZStream(1, 2)
                      .mapZIO(i => ZIO.succeed(i))
-                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "a")))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
                      .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](stream => stream))
-                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "b")))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"b$i")))
                      .runDrain
               result <- closed.get
-            } yield assertTrue(result == Chunk("b", "a"))
+            } yield assertTrue(result == Chunk("b1", "a1", "b2", "a2"))
           },
           test("a resource opened before a pipeline made from a function is closed when the next finalizer dies") {
             for {
@@ -2083,6 +2081,27 @@ object ZStreamSpec extends ZIOBaseSpec {
                      .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
                      .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
                      .flatMap(_ => ZStream.fromZIO(nextRuns.await *> ZIO.fail("boom")))
+                     .catchAllCause(_ => ZStream.execute(event("recovery")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "recovery").contains("close a1"))
+          },
+          test(
+            "a resource that mapZIOPar hands over while the next finalizer dies is closed before catchAllCause recovers"
+          ) {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              nextRuns <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .mapConcat(i => List(i, i))
+                     .rechunk(1)
+                     .flatMap(i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => nextRuns.await *> ZIO.dieMessage("boom"))
+                     )
                      .catchAllCause(_ => ZStream.execute(event("recovery")))
                      .runDrain
               result <- events.get
