@@ -362,7 +362,10 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     var lastA = NoValue.asInstanceOf[A]
 
     foreach { a =>
-      if (a != lastA) builder += a
+      // Checked first, so that the `equals` of an element is never called with `NoValue`.
+      val isFirstElement = lastA.asInstanceOf[AnyRef] eq NoValue
+
+      if (isFirstElement || a != lastA) builder += a
 
       lastA = a
     }

@@ -781,6 +781,18 @@ object ChunkSpec extends ZIOBaseSpec {
       test("keeps the first of the null elements at the start") {
         assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
       },
+      test("only compares the elements with each other") {
+        final class Element(val id: Int) {
+          override def hashCode: Int = id
+          override def equals(that: Any): Boolean =
+            that match {
+              case that: Element => id == that.id
+              case _             => throw new IllegalArgumentException("not an Element")
+            }
+        }
+        val result = Chunk(new Element(1), new Element(1), new Element(2)).dedupe
+        assertTrue(result.map(_.id) == Chunk(1, 2))
+      },
       test("returns an empty chunk for an empty chunk") {
         assertTrue(Chunk.empty[Int].dedupe.isEmpty)
       }
