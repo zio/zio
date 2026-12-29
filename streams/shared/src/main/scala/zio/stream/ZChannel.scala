@@ -871,8 +871,17 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                                failure.update(_ && Cause.fail(x.value)) *>
                                  outgoing.offer(UnorderedResult.Failure)
                              case Left(x: Right[OutErr, OutDone]) =>
-                               permits.withPermits(n0)(ZIO.unit).interruptible *>
-                                 outgoing.offer(UnorderedResult.Done(x.value))
+                               // `errorSignal` interrupts this wait, and also the element that failed, maybe before
+                               // this element offers its `Failure`. The writer needs one, so offer it here too.
+                               permits
+                                 .withPermits(n0)(ZIO.unit)
+                                 .interruptible
+                                 .foldCauseZIO(
+                                   _ => outgoing.offer(UnorderedResult.Failure),
+                                   _ =>
+                                     if (errorSignal.unsafe.isDone(Unsafe)) outgoing.offer(UnorderedResult.Failure)
+                                     else outgoing.offer(UnorderedResult.Done(x.value))
+                                 )
                              case Right(cause) =>
                                val continue = outgoing.offer(UnorderedResult.Failure)
 
