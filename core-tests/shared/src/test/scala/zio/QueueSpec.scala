@@ -835,6 +835,20 @@ object QueueSpec extends ZIOBaseSpec {
         _ <- f.await
       } yield assertCompletes
     } @@ exceptJS(nonFlaky),
+    test("a take that starts during a shutdown is interrupted") {
+      val takeDuringShutdown =
+        for {
+          queue <- Queue.unbounded[Int]
+          fiber <- queue.take.fork
+          _     <- queue.shutdown
+          exit  <- fiber.await
+        } yield exit.isInterrupted
+
+      for {
+        interrupted   <- ZIO.foreach(1 to 10000)(_ => takeDuringShutdown)
+        allInterrupted = interrupted.forall(identity)
+      } yield assertTrue(allInterrupted)
+    },
     suite("back-pressured bounded queue stress testing") {
       val genChunk = Gen.chunkOfBounded(20, 100)(smallInt)
       List(
