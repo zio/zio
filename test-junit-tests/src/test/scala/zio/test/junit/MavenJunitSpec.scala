@@ -3,7 +3,7 @@ package zio.test.junit
 import org.apache.maven.cli.MavenCli
 import zio.test.Assertion._
 import zio.test.{ZIOSpecDefault, _}
-import zio.{System => _, ZIO, Task}
+import zio.{System => _, Schedule, Task, ZIO, durationInt}
 
 import java.io.File
 import scala.collection.immutable
@@ -22,7 +22,7 @@ object MavenJunitSpec extends ZIOSpecDefault {
     test("Spec results are properly reported") {
       for {
         mvn          <- makeMaven
-        mvnResult    <- mvn.clean() *> mvn.test()
+        mvnResult    <- mvn.cleanTest()
         report       <- mvn.parseSurefireReport("zio.test.junit.maven.FailingSpec")
         reportDefect <- mvn.parseSurefireReport("zio.test.junit.maven.DefectSpec")
       } yield {
@@ -41,9 +41,7 @@ object MavenJunitSpec extends ZIOSpecDefault {
         assertTrue(reportDefect.length == 1) // spec with defect is reported
       }
     }
-  ) @@ TestAspect.sequential @@
-    // flaky: sometimes maven fails to download dependencies in CI
-    TestAspect.flaky(3)
+  ) @@ TestAspect.sequential
 
   def makeMaven: ZIO[Any, AssertionError, MavenDriver] = for {
     projectDir <-
@@ -81,6 +79,26 @@ object MavenJunitSpec extends ZIOSpecDefault {
       s"-Dscala.version=$scalaVersion",
       s"-Dscala.compat.version=$scalaCompatVersion"
     )
+
+    /**
+     * Runs `mvn clean` then `mvn test`, again while Maven writes no test
+     * report. In CI, Maven sometimes cannot download its plugins and
+     * dependencies, mostly when Maven Central rate-limits it (HTTP 429), and
+     * then runs no test. Maven Central asks to wait about a minute, so the
+     * attempts are spaced out, in real time.
+     */
+    def cleanTest(): ZIO[Any, Throwable, Int] = {
+      val reports = new File(s"$mvnRoot/target/surefire-reports")
+      val attempt =
+        for {
+          cleaned <- clean()
+          _       <- ZIO.fail(new AssertionError(s"mvn clean failed with exit code $cleaned")).when(cleaned != 0)
+          tested  <- test()
+          _       <- ZIO.fail(new AssertionError(s"mvn test wrote no report in $reports")).unless(reports.isDirectory)
+        } yield tested
+      Live.live(attempt.retry(Schedule.exponential(20.seconds) && Schedule.recurs(3)))
+    }
+
     def run(command: String*): Task[Int] = ZIO.attemptBlocking(
       cli.doMain(command.toArray, mvnRoot, System.out, System.err)
     )

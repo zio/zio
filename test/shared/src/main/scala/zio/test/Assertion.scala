@@ -53,9 +53,9 @@ final case class Assertion[-A](arrow: TestArrow[A, Boolean]) { self =>
 
   /**
    * Combines this assertion with `that` by logical or: the result succeeds when
-   * at least one of them succeeds. Both assertions run on the value, and the
-   * result fails when either of them throws an exception, even if the other one
-   * succeeds.
+   * at least one of them succeeds. When this assertion gives `true`, `that`
+   * does not run. The result fails when an assertion that runs throws an
+   * exception, even if the other one succeeds.
    */
   def ||[A1 <: A](that: Assertion[A1]): Assertion[A1] =
     Assertion(arrow || that.arrow)
