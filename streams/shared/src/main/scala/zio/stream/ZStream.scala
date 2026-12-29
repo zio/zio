@@ -2560,15 +2560,54 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       .merge(that.map(r), strategy)
 
   /**
-   * Runs the specified effect with the cause when this stream fails, dies or
-   * interrupts itself, and then fails with the same cause. The effect does not
-   * run when the stream is interrupted from outside.
+   * Runs the specified effect with the cause when this stream fails, dies or is
+   * interrupted. The effect runs once, can't be interrupted, and completes
+   * before the operators after this one see the failure. If it dies, its defect
+   * is added to the cause of the stream.
    *
-   * Note: unlike `ZIO#onError`, the provided effect can be interrupted while it
-   * runs.
+   * As with `ZIO#onError`, the effect does not run when this stream succeeds,
+   * nor for a failure of an operator applied to the result. It does not run
+   * either when such an operator ends the stream early, as `take` and
+   * `interruptWhen` do.
+   *
+   * Some operators, such as `buffer` and `zip`, run this stream on another
+   * fiber, and interrupt that fiber when the result ends or fails before this
+   * stream does. The effect then runs.
    */
   def onError[R1 <: R](cleanup: Cause[E] => URIO[R1, Any])(implicit trace: Trace): ZStream[R1, E, A] =
-    catchAllCause(cause => ZStream.fromZIO(cleanup(cause) *> Exit.failCause(cause)))
+    ZStream.unwrap {
+      ZIO.environmentWith[R1] { environment =>
+        // `true` once this stream has succeeded, or its cleanup has started
+        var hasEnded = false
+
+        def cleanUp(cause: Cause[E]): UIO[Any] =
+          ZIO.suspendSucceed {
+            hasEnded = true
+            cleanup(cause)
+          }.provideEnvironment(environment)
+
+        new ZStream(
+          channel
+            .foldCauseChannel(
+              cause => ZChannel.fromZIO(Exit.failCause(cause).onError(cleanUp)),
+              done => {
+                hasEnded = true
+                ZChannel.succeedNow(done)
+              }
+            )
+            .ensuringWith {
+              // The finalizer also receives the failures of the operators applied to the result: their errors are not
+              // of type `E`, and they may contain an interruption. Only an interrupted fiber means that this stream was
+              // interrupted. The finalizer can also run after this stream has succeeded, when a sink is still working.
+              case Exit.Failure(cause) if cause.isInterrupted =>
+                ZIO.descriptorWith { fiber =>
+                  if (fiber.interrupters.nonEmpty && !hasEnded) cleanUp(cause.stripFailures) else Exit.unit
+                }
+              case _ => Exit.unit
+            }
+        )
+      }
+    }
 
   /**
    * Locks the execution of this stream to the specified executor. Operators

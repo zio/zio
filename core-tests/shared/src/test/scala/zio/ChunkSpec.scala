@@ -4,6 +4,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
+import scala.collection.mutable
 import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
@@ -578,6 +579,43 @@ object ChunkSpec extends ZIOBaseSpec {
           c1.hashCode == c3.hashCode
       )(Assertion.isTrue)
     },
+    test("mutable seq consistency") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2, 3)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3)
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
+    test("mutable seq inequality for different lengths") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3, 4)
+      assert(
+        chunk != arrayBuffer &&
+          arrayBuffer != chunk &&
+          chunk != listBuffer &&
+          listBuffer != chunk
+      )(Assertion.isTrue)
+    },
+    test("empty mutable seq consistency") {
+      val chunk       = Chunk()
+      val arrayBuffer = mutable.ArrayBuffer.empty[Int]
+      val listBuffer  = mutable.ListBuffer.empty[Int]
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
     test("nullArrayBug") {
       val c = Chunk.fromArray(Array(1, 2, 3, 4, 5))
 
@@ -795,6 +833,21 @@ object ChunkSpec extends ZIOBaseSpec {
           as.updated(i % 256, as(i % 256) + a)
         }
         assertTrue(chunk.sum == 257)
+      },
+      test("apply returns a null value set by updated") {
+        val chunk = Chunk("a", "b", "c").updated(1, "x").updated(1, null)
+        assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
+      }
+    ),
+    suite("dedupe")(
+      test("keeps the first element of each run") {
+        assertTrue(Chunk(1, 1, 2, 2, 1).dedupe == Chunk(1, 2, 1))
+      },
+      test("keeps the first of the null elements at the start") {
+        assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
+      },
+      test("returns an empty chunk for an empty chunk") {
+        assertTrue(Chunk.empty[Int].dedupe.isEmpty)
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {

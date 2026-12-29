@@ -95,8 +95,8 @@ class QueueBackPressureBenchmark {
     val io = for {
       offers <- catsForkAll(List.fill(parallelism)(catsRepeat(totalSize / parallelism)(fs2Q.offer(0))))
       takes  <- catsForkAll(List.fill(parallelism)(catsRepeat(totalSize / parallelism)(fs2Q.take.void)))
-      _      <- offers.join
-      _      <- takes.join
+      _      <- offers.joinWithNever
+      _      <- takes.joinWithNever
     } yield 0
 
     io.unsafeRunSync()

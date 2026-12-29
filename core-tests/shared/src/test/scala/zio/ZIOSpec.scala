@@ -1601,7 +1601,46 @@ object ZIOSpec extends ZIOBaseSpec {
           res1.isInterrupted,
           res2.forall(_ == res3)
         )
-      }
+      },
+      test("ZIO.memoize runs its function with the interruptibility of the first caller") {
+        for {
+          memoized        <- ZIO.memoize((_: Int) => ZIO.checkInterruptible(status => Exit.succeed(status.isInterruptible)))
+          interruptible   <- memoized(1).interruptible
+          uninterruptible <- memoized(2).uninterruptible
+        } yield assertTrue(interruptible, !uninterruptible)
+      },
+      test("ZIO.memoize interrupts its first caller when its function interrupts itself") {
+        for {
+          runs <- Ref.make(0)
+          memoized <- ZIO.memoize { (_: Int) =>
+                        runs.updateAndGet(_ + 1).flatMap(run => if (run == 1) ZIO.interrupt else ZIO.succeed("result"))
+                      }
+          first  <- memoized(1).exit
+          second <- memoized(1).exit
+        } yield assertTrue(first.isInterrupted, second == Exit.succeed("result"))
+      },
+      test("ZIO.memoize doesn't hang after its first caller was interrupted while it stored its promise") {
+        // `memoize` compares the key with the one already in its map: once in a plain read, then again as it stores
+        // the promise. The second comparison interrupts `caller`.
+        final class Key(caller: Fiber.Runtime[Any, Any]) {
+          private var comparisons = 0
+          override def equals(that: Any): Boolean = {
+            comparisons += 1
+            if (comparisons == 2) caller.tellInterrupt(Cause.interrupt(FiberId.None))
+            super.equals(that)
+          }
+        }
+        for {
+          memoized   <- ZIO.memoize((_: Any) => ZIO.succeed("result"))
+          _          <- memoized("another key")
+          keyPromise <- Promise.make[Nothing, Key]
+          makeKey     = ZIO.withFiberRuntime[Any, Nothing, Key]((fiber, _) => Exit.succeed(new Key(fiber)))
+          first      <- makeKey.tap(key => keyPromise.succeed(key)).flatMap(key => memoized(key)).fork
+          firstExit  <- first.await
+          key        <- keyPromise.await
+          second     <- memoized(key)
+        } yield assertTrue(firstExit.isInterrupted, second == "result")
+      } @@ timeout(10.seconds)
     ),
     suite("merge")(
       test("on flipped result") {
@@ -6594,6 +6633,12 @@ object ZIOSpec extends ZIOBaseSpec {
           future <- ZIO.fail(new Throwable(new IllegalArgumentException)).toFuture
           result <- ZIO.fromFuture(_ => future).either
         } yield assert(result)(isLeft(hasSuppressed(exists(hasMessage(containsString("IllegalArgumentException"))))))
+      },
+      test("fails with the defect of a side of `&>` rather than with the interruption of the other side") {
+        for {
+          future <- (ZIO.die(ExampleError) &> ZIO.never).toFuture
+          result <- ZIO.fromFuture(_ => future).either
+        } yield assert(result)(isLeft(equalTo(ExampleError)))
       }
     ) @@ zioTag(future),
     suite("resurrect")(
