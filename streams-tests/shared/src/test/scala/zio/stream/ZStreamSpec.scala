@@ -3708,6 +3708,16 @@ object ZStreamSpec extends ZIOBaseSpec {
               runs   <- count.get
             } yield assertTrue(runs == 0)
           } @@ zioTag(interruption),
+          test("doesn't pass the failure of a later operator to the cleanup of an interruption") {
+            for {
+              causes <- Ref.make(Chunk.empty[Cause[String]])
+              source  = ZStream(1, 2): ZStream[Any, String, Int]
+              stream  = source.onError(cause => causes.update(_ :+ cause)).mapError(_ => 0)
+              failure = interruptSelf *> ZIO.refailCause(Cause.fail(42) && Cause.interrupt(FiberId.None))
+              _      <- stream.mapZIO(_ => failure).runDrain.uninterruptible.exit
+              result <- causes.get
+            } yield assertTrue(result.map(_.isInterruptedOnly) == Chunk(true))
+          } @@ zioTag(interruption),
           test("doesn't run the cleanup when the stream succeeds") {
             for {
               count <- Ref.make(0)
