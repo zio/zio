@@ -2069,6 +2069,22 @@ object ZStreamSpec extends ZIOBaseSpec {
             sum <- stream.runFoldWhile(0)(_ < 3)(_ + _)
           } yield assertTrue(sum == 3)
         },
+        test("runFoldScoped keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScoped(0)(_ + _) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
+        test("runFoldScopedZIO keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScopedZIO(0)((s, n) => ZIO.succeed(s + n)) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
         suite("foreach")(
           suite("foreach")(
             test("with small data set") {
@@ -2762,6 +2778,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .mapAccumZIO[Any, Nothing, Int, Int](0)((acc, el) => ZIO.succeed((acc + el, acc + el)))
                 .runCollect
             )(equalTo(Chunk(1, 2, 3)))
+          },
+          test("keeps the state from one chunk to the next when the effect returns exits") {
+            for {
+              result <- ZStream
+                          .fromChunks(Chunk(1, 2), Chunk(3))
+                          .mapAccumZIO(0)((s, n) => Exit.succeed((s + n, s + n)))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 3, 6))
           },
           test("mapAccumZIO error") {
             ZStream(1, 1, 1)

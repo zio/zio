@@ -691,6 +691,19 @@ object ZSinkSpec extends ZIOBaseSpec {
             exit3 <- ZStream(1, 2).runFoldZIO(0)((_, _) => ZIO.fail("boom")).exit
           } yield assert(exit1)(fails(equalTo("boom"))) && assert(exit2)(fails(equalTo("boom"))) &&
             assert(exit3)(fails(equalTo("boom")))
+        },
+        test("foldLeftZIO fails with the error of the stream") {
+          for {
+            exit <- ZStream.fail("boom").run(ZSink.foldLeftZIO(0)((s, n: Int) => ZIO.succeed(s + n))).exit
+          } yield assertTrue(exit == Exit.fail("boom"))
+        },
+        test("foldLeftChunksZIO fails with the error of the stream") {
+          for {
+            exit <- ZStream
+                      .fail("boom")
+                      .run(ZSink.foldLeftChunksZIO(0)((s, chunk: Chunk[Int]) => ZIO.succeed(s + chunk.size)))
+                      .exit
+          } yield assertTrue(exit == Exit.fail("boom"))
         }
       ),
       suite("fold")(
@@ -933,6 +946,11 @@ object ZSinkSpec extends ZIOBaseSpec {
                           .map(_._2)
             exit <- ZStream.fromChunks(Chunk(1, 2), Chunk(3, 4, 5)).run(sink).exit
           } yield assert(leftover)(equalTo(Chunk(4, 5))) && assert(exit)(fails(equalTo("boom")))
+        },
+        test("fails with the error of the stream") {
+          for {
+            exit <- ZStream.fail("boom").run(ZSink.foreachWhile((_: Int) => ZIO.succeed(true))).exit
+          } yield assertTrue(exit == Exit.fail("boom"))
         },
         test("dies when the effect dies") {
           val boom = new RuntimeException("boom")
