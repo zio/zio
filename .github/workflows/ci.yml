@@ -466,5 +466,8 @@ jobs:
           commit-message: Update ${{ github.event.client_payload.package_name }} docs
                           to ${{ github.event.client_payload.package_version }}
           delete-branch: true
+          labels: |-
+            dependencies
+            documentation
           title: Update ${{ github.event.client_payload.package_name }} docs
                  to ${{ github.event.client_payload.package_version }}
