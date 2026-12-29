@@ -1795,11 +1795,21 @@ object ZStreamSpec extends ZIOBaseSpec {
                         .mapZIO(i => ZIO.succeed(i))
                         .flatMap(i => ZStream(i))
                         .catchAllCause(_ => ZStream.fromZIO(recovered.set(true).as(99)))
-                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.die(boom)))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.die(boom).when(i == 1)))
                         .runCollect
                         .exit
               wasRecovered <- recovered.get
             } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), !wasRecovered)
+          },
+          test("catchAllCause after nested flatMaps recovers when the finalizers of both die") {
+            for {
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("inner")))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("outer")))
+                          .catchAllCause(_ => ZStream(99))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 99))
           },
           test("a nested flatMap closes the resources of streams that emit nothing as it goes") {
             for {
