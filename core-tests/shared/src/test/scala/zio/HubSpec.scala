@@ -457,7 +457,7 @@ object HubSpec extends ZIOBaseSpec {
               _          <- fiber.join
             } yield ()
           }
-        round.repeatN(499).as(assertCompletes)
+        round.repeatN(1999).as(assertCompletes)
       } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
     ),
     suite("subscribers that wait")(
