@@ -14,9 +14,7 @@ class ChunkFlatMapBenchmarks {
   @Param(Array("1000"))
   var size: Int = _
 
-  var chunk: Chunk[Int]   = _
-  var vector: Vector[Int] = _
-  var list: List[Int]     = _
+  var chunk: Chunk[Int] = _
 
   // Half of the chunks have the class tag of `Int`, and the other half the one of a reference
   var mixedChunks: Chunk[Chunk[Int]] = _
@@ -25,8 +23,6 @@ class ChunkFlatMapBenchmarks {
   def setup(): Unit = {
     val array = (1 to size).toArray
     chunk = Chunk.fromArray(array)
-    vector = array.toVector
-    list = array.toList
     mixedChunks = chunk.map(n => if (n % 2 == 0) Chunk(n) else Chunk(n).map(_ + 0))
   }
 
