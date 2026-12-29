@@ -566,7 +566,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
         test("compares each element with its input predecessor after a repeated element") {
           assertZIO(
             ZStream
-              .fromChunk(Chunk(1, 2, 3, 10))
+              .fromChunk(Chunk(1, 2, 3, 4, 10))
               .via(ZPipeline.changesWith[Nothing, Int]((a, b) => b - a <= 1))
               .runCollect
           )(equalTo(Chunk(1, 10)))
@@ -644,7 +644,7 @@ object ZPipelineSpec extends ZIOBaseSpec {
           )
         },
         test("compares each element with its input predecessor after a repeated element") {
-          val chunk = Chunk(1, 2, 3, 10)
+          val chunk = Chunk(1, 2, 3, 4, 10)
           for {
             exits   <- ZStream.fromChunk(chunk).changesWithZIO((a, b) => Exit.succeed(b - a <= 1)).runCollect
             effects <- ZStream.fromChunk(chunk).changesWithZIO((a, b) => ZIO.succeed(b - a <= 1)).runCollect
@@ -656,6 +656,11 @@ object ZPipelineSpec extends ZIOBaseSpec {
             .either
             .runCollect
             .map(result => assertTrue(result == Chunk(Right(1), Left("boom"))))
+        },
+        test("a defect of the function has a stack trace") {
+          for {
+            exit <- ZStream(1, 2).changesWithZIO((_, _) => throw new RuntimeException("boom")).runDrain.exit
+          } yield assertTrue(exit.causeOption.exists(_.trace.stackTrace.nonEmpty))
         },
         test("is stack safe on a large chunk when the function returns exits") {
           assertZIO(
@@ -729,6 +734,12 @@ object ZPipelineSpec extends ZIOBaseSpec {
         }
       ),
       suite("tap")(
+        test("keeps a null that follows a boxed number") {
+          val chunk = Chunk.fromArray(Array[Integer](1, null))
+          for {
+            result <- ZStream.fromChunk(chunk).via(ZPipeline.tap[Any, Nothing, Integer](_ => ZIO.unit)).runCollect
+          } yield assertTrue(result.toList == List[Integer](1, null))
+        },
         test("keeps the chunk structure, including empty chunks") {
           for {
             seen <- Ref.make(Chunk.empty[Int])

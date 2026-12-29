@@ -2857,6 +2857,12 @@ object ZStreamSpec extends ZIOBaseSpec {
               } yield assert(res1)(equalTo(res2))
             }
           },
+          test("mapConcatChunkZIO keeps a null that follows a boxed number") {
+            val chunk = Chunk.fromArray(Array[Integer](1, null))
+            for {
+              result <- ZStream(0).mapConcatChunkZIO(_ => ZIO.succeed(chunk)).runCollect
+            } yield assertTrue(result.toList == List[Integer](1, null))
+          },
           test("mapConcatChunkZIO error") {
             ZStream(1, 2, 3)
               .mapConcatChunkZIO(_ => ZIO.fail("Ouch"))

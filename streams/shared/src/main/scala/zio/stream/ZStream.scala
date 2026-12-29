@@ -5075,12 +5075,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] = {
     def loop(iterator: Iterator[Chunk[O]]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[O], Any] = {
-      var chunk: Chunk[O] = null
-      while ((chunk eq null) && iterator.hasNext) {
-        val next = iterator.next()
-        if (next.nonEmpty) chunk = next
-      }
-      if (chunk eq null) ZChannel.unit
+      var chunk: Chunk[O] = Chunk.empty
+      while (chunk.isEmpty && iterator.hasNext) chunk = iterator.next()
+      if (chunk.isEmpty) ZChannel.unit
       else ZChannel.write(chunk) *> loop(iterator)
     }
 

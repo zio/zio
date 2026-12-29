@@ -949,7 +949,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     def writer(previous: In): Channel =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
-          ZChannel.unwrap {
+          // `suspendSucceed` runs `f` in the fiber's own loop: a fatal error stays fatal, and a defect keeps its trace
+          ZChannel.unwrap(ZIO.suspendSucceed {
             val iterator = chunk.chunkIterator
             val builder  = ArrayBuilder.make[AnyRef]
 
@@ -993,7 +994,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             }
 
             loop(0, previous)
-          },
+          }),
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
