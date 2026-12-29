@@ -4059,6 +4059,12 @@ object ZStreamSpec extends ZIOBaseSpec {
                      .provideEnvironment(ZEnvironment(1))
               seen <- seen.get
             } yield assertTrue(seen == 1)
+          },
+          test("fails the stream when a finalizer inside it dies") {
+            val stream = ZStream(1).ensuring(ZIO.dieMessage("boom")) ++ ZStream(2)
+            for {
+              exit <- stream.updateService[Int](_ + 1).runCollect.provideEnvironment(ZEnvironment(1)).exit
+            } yield assertTrue(exit.causeOption.exists(_.defects.map(_.getMessage) == List("boom")))
           }
         ),
         suite("repeat")(
