@@ -473,6 +473,8 @@ There are several other use cases for `FiberRef` in ZIO itself. We just covered 
 - `FiberRef#update` / `FiberRef#updateSome` updates the value with the specified function.
 - `FiberRef#modify`/ `FiberRef#modifySome` modifies the value with the specified function, computing a return value for the operation.
 
+If the function that we pass to `FiberRef#update` or `FiberRef#modify` throws, the effect dies with that exception and the `FiberRef` keeps the value it had.
+
 You can also use `locally` to scope `FiberRef` value only for a given effect:
 
 ```scala mdoc:compile-only
@@ -525,6 +527,33 @@ val level: UIO[LogLevel] =
 ### Exposing a FiberRef as a ThreadLocal
 
 Some Java libraries read context from a `ThreadLocal`, such as a logging MDC. `FiberRef#asThreadLocal` returns a `ThreadLocal` whose value on a ZIO thread is the value of the `FiberRef` in the fiber running on that thread. It needs an implicit `Unsafe`, and it works only when the `CurrentFiber` runtime flag is enabled with `Runtime.enableCurrentFiber`; on other threads, the `ThreadLocal` behaves like an ordinary one. For a higher-level way to connect `FiberRef`s and `ThreadLocal`s, see [ThreadLocalBridge](./threadlocal-bridge.md).
+
+### Wrapping a FiberRef with FiberRef.Proxy
+
+`FiberRef` is a sealed trait, so we cannot extend it directly. To add behavior to an existing `FiberRef`, such as reporting its value to another system, we extend `FiberRef.Proxy`. This is an advanced API; most applications never need it.
+
+A proxy takes the initial value and the fork and join rules from the `FiberRef` it wraps. The operations that read or change the value, such as `FiberRef#get`, `FiberRef#set`, `FiberRef#update` and `FiberRef#locally`, all go through the proxy's `FiberRef#modify`. That makes `FiberRef#modify` the one method to override:
+
+```scala mdoc:compile-only
+import zio._
+
+final class ObservedFiberRef[A](underlying: FiberRef[A], observe: A => UIO[Unit])
+    extends FiberRef.Proxy[A](underlying) {
+
+  override def modify[B](f: A => (B, A))(implicit trace: Trace): UIO[B] =
+    for {
+      result <- underlying.modify(f)
+      value  <- underlying.get
+      _      <- observe(value)
+    } yield result
+}
+```
+
+Here `observe` runs after every operation on the proxy, including `FiberRef#get`. [ThreadLocalBridge](./threadlocal-bridge.md) is built this way.
+
+:::caution
+An override of `FiberRef#modify` has to forward to the wrapped `FiberRef`, as above. A proxy that does not override it keeps a value of its own: setting the proxy leaves the wrapped `FiberRef` unchanged. Also, joining a fiber merges values without calling `FiberRef#modify`, so `observe` does not run for a value that arrives through a join.
+:::
 
 ## `Ref` vs. `FiberRef`
 
@@ -641,6 +670,23 @@ for {
 ```
 
 So if we `fork` a fiber and that child fiber modifies a bunch of `FiberRef`s and then later we `join` it, we get those modifications merged back into the parent fiber. So that's the semantic model of ZIO on `join`. 
+
+Replacement also discards what the parent itself changes after the fork. In the following example, the child starts from `1` and ends at `11`, while the parent moves on to `101`. The join replaces `101` with `11`, so the parent's `+ 100` is lost:
+
+```scala mdoc:compile-only
+import zio._
+
+for {
+  fiberRef    <- FiberRef.make(0)
+  _           <- fiberRef.update(_ + 1)
+  child       <- fiberRef.update(_ + 10).fork
+  _           <- fiberRef.update(_ + 100)
+  _           <- child.join
+  parentValue <- fiberRef.get
+} yield assert(parentValue == 11)
+```
+
+This is fine for a setting such as a log level, where we want the latest value, but not for a counter. To keep both changes, see [How a Join Merges Changes](#how-a-join-merges-changes). If the child never changes the `FiberRef`, the join leaves the parent's value alone.
 
 Each fiber has its own `FiberRef` and can modify it independently. Therefore, when multiple child fibers `join` their parent, the last child fiber will override the parent's `FiberRef` value, replacing it with its own.
 
@@ -922,6 +968,60 @@ The output is as follows:
 Map(retries -> 5, intervals -> 3)
 ```
 
+### How a Join Merges Changes
+
+When a `FiberRef` is created with a `Differ`, a join applies the child's *change* to the parent's current value, instead of copying the child's value. To see this, let's use a `Differ` for numbers whose patch is the amount added, and run the counter example from the [join](#join) section again:
+
+```scala mdoc:compile-only
+import zio._
+
+val addDiffer: Differ[Int, Int] = new Differ[Int, Int] {
+  def combine(first: Int, second: Int): Int   = first + second
+  def diff(oldValue: Int, newValue: Int): Int = newValue - oldValue
+  def empty: Int                              = 0
+  def patch(patch: Int)(oldValue: Int): Int   = oldValue + patch
+}
+
+ZIO.scoped {
+  for {
+    fiberRef    <- FiberRef.makePatch(0, addDiffer)
+    _           <- fiberRef.update(_ + 1)
+    child       <- fiberRef.update(_ + 10).fork
+    _           <- fiberRef.update(_ + 100)
+    _           <- child.join
+    parentValue <- fiberRef.get
+  } yield assert(parentValue == 111)
+}
+```
+
+This time all three updates survive, because the join works in three steps:
+
+| Step                                                          | In this example           | Result |
+| ------------------------------------------------------------- | ------------------------- | ------ |
+| 1. Find the value that both fibers had at the fork            | From the child's history  | `1`    |
+| 2. Compute the child's change with `Differ#diff`              | `diff(1, 11)`             | `10`   |
+| 3. Apply it to the parent's current value with `Differ#patch` | `patch(10)(101)`          | `111`  |
+
+By the time of the join, the parent has already replaced `1` with `101`, so the first step cannot use the parent's value. ZIO keeps a short history with each value instead. When a child changes a `FiberRef` for the first time, its new value goes on top of the value it got from its parent, so the child's history still holds the value it started from. That shared starting value is called the *common ancestor*.
+
+The same steps work for any type that has a `Differ`. With `FiberRef.makeSet`, the patch lists the elements that the child adds and removes. If the child removes `"apple"` while the parent adds `"cheese"`, both changes survive:
+
+```scala mdoc:compile-only
+import zio._
+
+ZIO.scoped {
+  for {
+    fiberRef    <- FiberRef.makeSet(Set("apple", "bread"))
+    child       <- fiberRef.update(_ - "apple").fork
+    _           <- fiberRef.update(_ + "cheese")
+    _           <- child.join
+    parentValue <- fiberRef.get
+  } yield assert(parentValue == Set("bread", "cheese"))
+}
+```
+
+A plain `FiberRef.make` follows the same steps with `Differ.update`, whose patch means "set the value to the child's value". That is why its default behavior is replacement.
+
 ### First Solution: Compositional Updates For `Map[String, Int]` Data Type
 
 In previous section, we have successfully updated the `retries` and `intervals` values using compositional updates. Now we can use this differ to make the updates of our `FiberRef` composable:
@@ -972,7 +1072,7 @@ retryConfig: Map(retries -> 5, intervals -> 3)
 ```
 
 :::note
-Please note that each child fiber's change is captured as a patch, and the patches are combined with `Differ#combine`. Updates to different keys (or different fields) therefore all survive the join, whichever child is joined first. If two fibers update the same key or field, the patch applied last wins, so the order of the joins decides the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
+Please note that each child fiber's change is captured as a patch, and each join applies the child's patch to the parent's current value with `Differ#patch`. Updates to different keys (or different fields) therefore all survive the join, whichever child is joined first. If two fibers update the same key or field, the patch applied last wins, so the order of the joins decides the result. This is a very important property of compositional updates in concurrent environments where multiple fibers updating the same value when they join, but the order of the joins is not deterministic.
 :::
 
 ### Second Solution: Compositional Updates For The `RetryConfig` Case Class 

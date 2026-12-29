@@ -1,6 +1,7 @@
 package zio.stream.internal
 
 import zio._
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel
 
@@ -157,18 +158,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               } else {
                 result = ChannelState.Effect(
                   pzio
-                    .foldCauseZIO(
-                      cause =>
-                        doneHalt(cause) match {
-                          case ChannelState.Effect(zio) => zio
-                          case _                        => Exit.unit
-                        },
-                      z =>
-                        doneSucceed(z) match {
-                          case ChannelState.Effect(zio) => zio
-                          case _                        => Exit.unit
-                        }
-                    )
+                    .foldCauseZIO(continueWithFailure(_), continueWithSuccess(_))
                 )
               }
 
@@ -191,15 +181,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                   try {
                     currentChannel = read.more(out)
                   } catch {
-                    case e: Throwable =>
-                      currentChannel = read.done.onExit(Exit.die(e))
+                    case e: Throwable => continueAsReader(read, Exit.die(e))
                   }
                   null
                 },
                 onDone = { (exit: Exit[Any, Any]) =>
-                  val onExit: Exit[Any, Any] => Channel[Env] =
-                    (read.done.onExit _).asInstanceOf[Exit[Any, Any] => Channel[Env]]
-                  currentChannel = onExit(exit)
+                  continueAsReader(read, exit)
                   null
                 }
               )
@@ -215,7 +202,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                     if (isNullOrZIOUnit(prevLastClose)) {
                       closeLastSubstream = f
                     } else {
-                      closeLastSubstream = prevLastClose *> f
+                      closeLastSubstream = closeBoth(prevLastClose, f)
                     }
                   }
 
@@ -225,7 +212,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               activeSubexecutor = Subexecutor.PullFromUpstream(
                 exec,
                 k.asInstanceOf[Any => Channel[Env]],
-                lastDone = null,
+                lastDone = NoValue,
                 combineSubK.asInstanceOf[(Any, Any) => Any],
                 combineSubKAndInner.asInstanceOf[(Any, Any) => Any]
               )
@@ -368,9 +355,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               ChannelState.Effect(
                 finalizerEffect
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
-                  .uninterruptible *> ZIO.succeed(doneSucceed(z))
+                  .uninterruptible
+                  .foldCauseZIO(continueWithFailure(_), _ => continueWithSuccess(z))
               )
-            else ChannelState.Effect(ZIO.succeed(doneSucceed(z)))
+            else ChannelState.Effect(ZIO.suspendSucceed(continueWithSuccess(z)))
           }
       }
     }
@@ -401,19 +389,73 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               ChannelState.Effect(
                 finalizerEffect
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
-                  .uninterruptible *> ZIO.succeed(doneHalt(cause))
+                  .uninterruptible
+                  .foldCauseZIO(
+                    finalizerCause => continueWithFailure(cause ++ finalizerCause),
+                    _ => continueWithFailure(cause)
+                  )
               )
-            else ChannelState.Effect(ZIO.succeed(doneHalt(cause)))
+            else ChannelState.Effect(ZIO.suspendSucceed(continueWithFailure(cause)))
           }
       }
     }
+
+  /**
+   * `doneSucceed`, for the end of an effect of this channel. When the next
+   * continuation throws, the channel fails with that defect: an effect that
+   * dies here would leave the channel in the state it had before the effect.
+   */
+  private[this] def continueWithSuccess(z: Any)(implicit trace: Trace): URIO[Env, Any] =
+    try effectOf(doneSucceed(z))
+    catch {
+      case t: Throwable =>
+        currentChannel = ZChannel.failCause(Cause.die(t))
+        Exit.unit
+    }
+
+  /**
+   * `doneHalt`, for the end of an effect of this channel. See
+   * `continueWithSuccess`.
+   */
+  private[this] def continueWithFailure(cause: Cause[Any])(implicit trace: Trace): URIO[Env, Any] =
+    try effectOf(doneHalt(cause))
+    catch {
+      case t: Throwable =>
+        currentChannel = ZChannel.failCause(Cause.die(t))
+        Exit.unit
+    }
+
+  private[this] def effectOf(state: ChannelState[Env, Any]): URIO[Env, Any] =
+    state match {
+      case ChannelState.Effect(zio) => zio.asInstanceOf[URIO[Env, Any]]
+      case _                        => Exit.unit
+    }
+
+  /**
+   * Goes on with the channel that `read` returns for the end of its upstream.
+   */
+  private[this] def continueAsReader(read: ZChannel.Read[?, ?, ?, ?, ?, ?, ?, ?, ?, ?], exit: Exit[Any, Any])(implicit
+    trace: Trace
+  ): Unit = {
+    val onExit = (read.done.onExit _).asInstanceOf[Exit[Any, Any] => Channel[Env]]
+    try currentChannel = onExit(exit)
+    catch {
+      case t: Throwable => currentChannel = ZChannel.failCause(Cause.die(t))
+    }
+  }
+
+  /**
+   * Runs both effects, even when the first one dies.
+   */
+  private[this] def closeBoth(first: URIO[Env, Any], second: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] =
+    first.exit.zipWith(second.exit)(_ *> _).unexit
 
   private def runBracketOut(
     bracketOut: ZChannel.BracketOut[Env, Any, Any]
   )(implicit trace: Trace): ChannelState.Effect[Env, Any] =
     ChannelState.Effect {
       ZIO.uninterruptible {
-        provide(bracketOut.acquire()).foldCauseZIO(
+        provide(ZIO.suspendSucceed(bracketOut.acquire())).foldCauseZIO(
           cause => ZIO.succeed { currentChannel = ZChannel.refailCause(cause) },
           out =>
             ZIO.succeed {
@@ -444,7 +486,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): URIO[Env, Any] =
     if (finalizers.isEmpty) null
     else
-      provide(ZIO.foreach(finalizers)(_.finalizer.apply(ex).exit))
+      provide(ZIO.foreach(finalizers)(f => ZIO.suspendSucceed(f.finalizer.apply(ex)).exit))
         .map(results => Exit.collectAllDiscard(results))
         .unexit
 
@@ -517,17 +559,26 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             } else Exit.unit
           }
 
-          executeCloseLastSubstream(closeLast).map { _ =>
-            val childExecutor: ErasedExecutor[Env] =
-              new ChannelExecutor(
-                () => self.createChild(emitted),
-                providedEnv,
-                executeCloseLastSubstream
-              )
-            childExecutor.input = input
+          executeCloseLastSubstream(closeLast).foldCauseZIO(
+            // The finalizer of the last child died: this channel fails, like when its upstream fails
+            cause => {
+              val closeEffect =
+                finishSubexecutorWithCloseEffect(Exit.failCause(cause), self.upstreamExecutor.close).effectOrNullIgnored
+              if (closeEffect eq null) Exit.unit else closeEffect
+            },
+            _ =>
+              ZIO.succeed {
+                val childExecutor: ErasedExecutor[Env] =
+                  new ChannelExecutor(
+                    () => self.createChild(emitted),
+                    providedEnv,
+                    executeCloseLastSubstream
+                  )
+                childExecutor.input = input
 
-            activeSubexecutor = Subexecutor.PullFromChild[Env](childExecutor, self)
-          }
+                activeSubexecutor = Subexecutor.PullFromChild[Env](childExecutor, self)
+              }
+          )
         } else {
           val childExecutor: ErasedExecutor[Env] =
             new ChannelExecutor(
@@ -544,7 +595,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       onDone = { (exit: Exit[Any, Any]) =>
         val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
-          exit.mapExit(self.combineWithChildResult(self.lastDone, _)),
+          // When no child is done, the combination receives `null` as the
+          // combined child result.
+          exit.mapExit { doneValue =>
+            val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
+            self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
+          },
           _ => lastClose,
           self.upstreamExecutor.close
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
@@ -563,12 +619,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       )
 
     def finishWithDoneValue(doneValue: Any): Unit = {
+      val isFirstChildDone = parentSubexecutor.lastDone.asInstanceOf[AnyRef] eq NoValue
       val modifiedParent =
         parentSubexecutor.copy(
           lastDone =
-            if (parentSubexecutor.lastDone != null)
-              parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
-            else doneValue
+            if (isFirstChildDone) doneValue
+            else parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
         )
 
       val thisClose = childExecutor.close(Exit.succeed(doneValue))
@@ -576,7 +632,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       if (isNullOrZIOUnit(lastClose)) {
         closeLastSubstream = thisClose
       } else {
-        closeLastSubstream = lastClose *> thisClose
+        closeLastSubstream = closeBoth(lastClose, thisClose)
       }
 
       replaceSubexecutor(modifiedParent)
@@ -727,12 +783,17 @@ private[stream] object ChannelExecutor {
           case ChannelState.Effect(zio) =>
             current
               .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-              .catchAllCause { cause =>
-                val doneEffect = current.onDone(Exit.failCause(cause))
-                if (doneEffect eq null) Exit.unit
-                else doneEffect
-              }
-              .foldCauseZIO(onFailure, _ => readAux(current))
+              .foldCauseZIO(
+                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
+                // it is done
+                cause =>
+                  ZIO.suspendSucceed {
+                    val doneEffect = current.onDone(Exit.failCause(cause))
+                    if (doneEffect eq null) Exit.unit
+                    else doneEffect
+                  }.foldCauseZIO(onFailure, _ => if (readStack.isEmpty) onSuccess() else readAux(readStack.pop())),
+                _ => readAux(current)
+              )
           case r2: ChannelState.Read[Any, Any] =>
             readStack.push(current)
             read(opsTillYield - 1, r2)
@@ -808,15 +869,21 @@ private[stream] object ChannelExecutor {
               else ZChannel.fromZIO(doneEffect) *> readChAux0(next, readStack)
             }
           case ChannelState.Effect(zio) =>
-            ZChannel.fromZIO(
-              current
-                .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-                .catchAllCause { cause =>
-                  val doneEffect = current.onDone(Exit.failCause(cause))
-                  if (doneEffect eq null) Exit.unit
-                  else doneEffect
-                }
-            ) *> readChAux0(current, readStack)
+            ZChannel
+              .fromZIO(current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]]))
+              .foldCauseChannel(
+                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
+                // it is done
+                cause =>
+                  ZChannel
+                    .fromZIO(ZIO.suspendSucceed {
+                      val doneEffect = current.onDone(Exit.failCause(cause))
+                      if (doneEffect eq null) Exit.unit
+                      else doneEffect
+                    })
+                    .flatMap(_ => if (readStack.isEmpty) ZChannel.unit else readChAux0(readStack.pop(), readStack)),
+                _ => readChAux0(current, readStack)
+              )
           case r2: ChannelState.Read[Env, Any] =>
             readStack.push(current)
             readCh(r2, readStack, opsTillYield - 1)
