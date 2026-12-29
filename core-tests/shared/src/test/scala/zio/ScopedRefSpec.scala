@@ -145,6 +145,27 @@ object ScopedRefSpec extends ZIOBaseSpec {
             exits  <- exits.get
           } yield assertTrue(result == Exit.fail("boom"), exits == List(Exit.fail("boom")))
         },
+        test("a failed fromAcquire leaves no finalizer in the scope") {
+          for {
+            scope  <- Scope.make
+            result <- scope.extend[Any](ScopedRef.fromAcquire(ZIO.fail("boom"))).exit
+          } yield assertTrue(result == Exit.fail("boom"), scope.size == 0)
+        },
+        test("a fromAcquire that is interrupted during its acquisition releases the value") {
+          for {
+            counter <- Counter.make
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            acquire  = ZIO.uninterruptible(counter.acquire <* started.succeed(()) <* resume.await)
+            fiber   <- ZIO.scoped(ScopedRef.fromAcquire(acquire)).fork
+            _       <- started.await
+            _       <- fiber.interruptFork
+            _       <- resume.succeed(())
+            _       <- fiber.await
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 1, release == 1)
+        },
         test("the finalizers of the value receive the exit of the scope") {
           for {
             exits <- Ref.make(List.empty[Exit[Any, Any]])

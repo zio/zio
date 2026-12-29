@@ -102,6 +102,7 @@ object ScopedRef {
         a <- acquire
                .provideSomeEnvironment[R](_.add[Scope](newScope))
                .onError(cause => newScope.close(Exit.failCause(cause)))
+        // Forked after the acquisition: a failed one would otherwise leave a finalizer in the enclosing scope
         refScope   <- ZIO.scopeWith(_.fork)
         valueScope <- attach(newScope, refScope)
         ref        <- Ref.make((valueScope, a))
