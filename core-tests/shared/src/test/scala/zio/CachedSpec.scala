@@ -103,6 +103,20 @@ object CachedSpec extends ZIOBaseSpec {
           events <- log.events
         } yield assertTrue(exit == Exit.fail("Uh oh!"), events == Chunk("acquire 1", "release 1"))
       },
+      test("are released when the creation of the cache is interrupted during the acquisition") {
+        for {
+          log     <- Log.make
+          started <- Promise.make[Nothing, Unit]
+          resume  <- Promise.make[Nothing, Unit]
+          acquire  = ZIO.uninterruptible(log.acquire <* started.succeed(()) <* resume.await)
+          fiber   <- ZIO.scoped(Cached.manual(acquire)).fork
+          _       <- started.await
+          _       <- fiber.interruptFork
+          _       <- resume.succeed(())
+          _       <- fiber.await
+          events  <- log.events
+        } yield assertTrue(events == Chunk("acquire 1", "release 1"))
+      },
       test("are released when a refresh is interrupted") {
         for {
           log     <- Log.make
