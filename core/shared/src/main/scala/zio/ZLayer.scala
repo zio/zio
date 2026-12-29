@@ -130,7 +130,8 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
    * layer that has the inputs and outputs of both. The two layers are built
    * concurrently, and their resources are released concurrently. When one of
    * them is made with `succeed`, `succeedEnvironment` or `environment`, there
-   * is nothing to run concurrently, so both are built in the current fiber.
+   * is nothing to run concurrently, so this layer is built first, then `that`,
+   * both in the current fiber.
    */
   final def ++[E1 >: E, RIn2, ROut1 >: ROut, ROut2](
     that: => ZLayer[RIn2, E1, ROut2]

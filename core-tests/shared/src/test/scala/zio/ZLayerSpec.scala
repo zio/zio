@@ -290,6 +290,35 @@ object ZLayerSpec extends ZIOBaseSpec {
               )
           } yield assertTrue(values == 0, some == 0, effects > 0)
         },
+        test("are combined without forking when only the left layer returns a value") {
+          val layer = ZLayer.succeed(1) ++ ZLayer(ZIO.succeed("b"))
+          for {
+            forks <- countForks(ZIO.environment[Int with String].provideLayer(layer))
+          } yield assertTrue(forks == 0)
+        },
+        test("are combined without forking when only the right layer returns a value") {
+          val layer = ZLayer(ZIO.succeed("b")) ++ ZLayer.succeed(1)
+          for {
+            forks <- countForks(ZIO.environment[Int with String].provideLayer(layer))
+          } yield assertTrue(forks == 0)
+        },
+        test("are combined without forking when a layer returns its input") {
+          val layer = ZLayer.environment[Int] ++ ZLayer(ZIO.succeed("b"))
+          for {
+            forks <-
+              countForks(ZIO.environment[Int with String].provideLayer(layer).provideEnvironment(ZEnvironment(1)))
+          } yield assertTrue(forks == 0)
+        },
+        test("are built from left to right") {
+          ZIO.suspendSucceed {
+            var events = Vector.empty[String]
+            val left   = ZLayer.succeed { events :+= "left"; 1 }
+            val right  = ZLayer.succeed { events :+= "right"; "b" }
+            for {
+              _ <- ZIO.environment[Int with String].provideLayer(left ++ right)
+            } yield assertTrue(events == Vector("left", "right"))
+          }
+        },
         test("are combined with a layer that acquires a resource") {
           for {
             ref <- Ref.make(Vector.empty[String])
