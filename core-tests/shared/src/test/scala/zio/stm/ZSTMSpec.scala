@@ -976,6 +976,32 @@ object ZSTMSpec extends ZIOBaseSpec {
           _    <- (ref1.set(1) *> (left orElse STM.unit)).commit
           both <- (ref1.get zip ref2.get).commit
         } yield assertTrue(both == ((1, 0)))
+      },
+      test("runs a right side that fails only once") {
+        ZIO.suspendSucceed {
+          var runs  = 0
+          val right = STM.suspend { runs += 1; STM.fail("right") }
+
+          def runsOf(stm: STM[String, Any]): UIO[(Exit[String, Any], Int)] =
+            ZIO.succeed { runs = 0 } *> stm.commit.exit.map((_, runs))
+
+          for {
+            afterRetry <- runsOf(STM.retry orElse right)
+            afterFail  <- runsOf(STM.fail("left") orElse right)
+            nested     <- runsOf(STM.retry orElse (STM.retry orElse (STM.retry orElse right)))
+          } yield assertTrue(
+            afterRetry == ((Exit.fail("right"), 1)),
+            afterFail == ((Exit.fail("right"), 1)),
+            nested == ((Exit.fail("right"), 1))
+          )
+        }
+      },
+      test("dies when the right side throws") {
+        val boom = new RuntimeException("boom")
+        for {
+          afterRetry <- (STM.retry orElse (throw boom)).commit.exit
+          afterFail  <- (STM.fail("left") orElse (throw boom)).commit.exit
+        } yield assert(afterRetry)(dies(equalTo(boom))) && assert(afterFail)(dies(equalTo(boom)))
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
@@ -1254,10 +1280,11 @@ object ZSTMSpec extends ZIOBaseSpec {
           orTryRetry  <- left(STM.retry) orTry right
           orElseFail  <- left(STM.fail("left")) orElse right
           success     <- right.provideEnvironment(ZEnvironment(1))
+          nested      <- (left(STM.retry) orElse right).provideEnvironment(ZEnvironment(3))
           after       <- right
-        } yield List(orElseRetry, orTryRetry, orElseFail, success, after)
+        } yield List(orElseRetry, orTryRetry, orElseFail, success, nested, after)
 
-        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 1, 2)))
+        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 1, 3, 2)))
       },
       test("run an onCommit workflow with the environment it was registered in") {
         for {

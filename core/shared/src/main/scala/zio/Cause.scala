@@ -520,7 +520,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           else loop(right, stack)
         case node: Both[_] =>
           // As for `Then`. The two cases are not merged: reading the children of either type through a helper tests the
-          // type of the node twice, which measured slower.
+          // type of the node twice, which measured slower on Scala 2.13.
           val left  = node.left
           val right = node.right
           if (Cause.hasSubCauses(left)) {
@@ -760,12 +760,11 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
 
   /**
    * Squashes a `Cause` down to a single `Throwable`. It returns the first typed
-   * failure when the cause has one. Otherwise, when the cause contains an
-   * interruption, it returns a new `InterruptedException` whose message is
-   * `Interrupted by fibers: ` followed by the interrupting fiber ids (`#1,
-   * #2`). Otherwise it returns the first defect, and for a cause with no leaves
-   * it returns an `InterruptedException` with no message. An interruption is
-   * chosen over a defect when the cause has both.
+   * failure when the cause has one, otherwise the first defect. Otherwise, when
+   * the cause contains an interruption, it returns a new `InterruptedException`
+   * whose message is `Interrupted by fibers: ` followed by the interrupting
+   * fiber ids (`#1, #2`). For a cause with no leaves, it returns an
+   * `InterruptedException` with no message.
    *
    * {{{
    * val crash: Cause[Nothing]          = Cause.die(new IllegalStateException("crash"))
@@ -773,7 +772,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    *
    * val failureFirst: String = cause.squash.getMessage
    * // timeout
-   * val defectOnly: String = crash.squash.getMessage
+   * val defectNext: String = (Cause.interrupt(FiberId.None) && crash).squash.getMessage
    * // crash
    * }}}
    */
@@ -785,15 +784,13 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * typed failure to a `Throwable` with `f`.
    */
   final def squashWith(f: E => Throwable): Throwable =
-    failureOption.map(f) orElse
-      (if (isInterrupted)
-         Some(
-           new InterruptedException(
-             "Interrupted by fibers: " + interruptors.flatMap(_.ids).map("#" + _).mkString(", ")
-           )
-         )
-       else None) orElse
-      defects.headOption getOrElse (new InterruptedException)
+    failureOption.map(f) orElse dieOption getOrElse {
+      if (isInterrupted)
+        new InterruptedException(
+          "Interrupted by fibers: " + interruptors.flatMap(_.ids).map("#" + _).mkString(", ")
+        )
+      else new InterruptedException
+    }
 
   /**
    * Squashes a `Cause` down to a single `Throwable`, chosen as `squash` chooses
