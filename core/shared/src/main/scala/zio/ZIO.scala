@@ -6470,6 +6470,36 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     def apply[B1 >: B](f: A => B1)(duration: => Duration)(implicit
       trace: Trace
     ): ZIO[R, E, B1] =
+      ZIO.withFiberRuntime[R, E, B1] { (caller, status) =>
+        val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
+        if (clock eq Clock.ClockLive) {
+          val limit = duration
+          if (limit > Duration.Zero) {
+            val race =
+              new TimeoutRace[R, E, A, B1](
+                effect = self,
+                duration = limit,
+                onSuccess = f,
+                onTimeout = b,
+                caller = caller,
+                callerFlags = status.runtimeFlags
+              )
+            ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
+          } else {
+            // When the deadline has already elapsed, an effect wins less often with `TimeoutRace` than with this race.
+            raceSleep(f, limit)
+          }
+        } else {
+          raceSleep(f, duration)
+        }
+      }
+
+    /**
+     * Races the effect against a fiber that sleeps with the current clock. Only
+     * `ClockLive` is known to sleep with its scheduler: `TestClock` or a user's
+     * clock may do something else, so their `sleep` has to be called.
+     */
+    private def raceSleep[B1 >: B](f: A => B1, duration: => Duration)(implicit trace: Trace): ZIO[R, E, B1] =
       ZIO.fiberIdWith { parentFiberId =>
         self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
           (winner, loser) =>
@@ -6486,6 +6516,90 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           null,
           FiberScope.global
         )
+      }
+  }
+
+  /**
+   * Runs `effect` in a child fiber of `caller`, with a deadline on the
+   * scheduler of the live clock. The scheduler runs this object when the
+   * deadline elapses.
+   *
+   * Only the end of the child resumes the caller, whether or not the deadline
+   * has elapsed: a timeout waits for the interrupted effect and its finalizers
+   * anyway. The end of the child also cancels the deadline, so nothing stays on
+   * the scheduler, and an interrupted caller needs no canceler: interrupting
+   * the caller interrupts its child. The exception is a child forked in another
+   * scope, as with `ZIO#daemonChildren`: it outlives the caller, until its
+   * deadline at the latest.
+   */
+  private final class TimeoutRace[R, E, A, B](
+    effect: ZIO[R, E, A],
+    duration: Duration,
+    onSuccess: A => B,
+    onTimeout: () => B,
+    caller: Fiber.Runtime[E, B],
+    callerFlags: RuntimeFlags
+  )(implicit trace: Trace)
+      extends Runnable {
+    private[this] var child: internal.FiberRuntime[E, A] = null
+
+    // Set by the child before it runs `effect`. Stays `null` when the child is interrupted before that.
+    private[this] var cancelDeadline: Scheduler.CancelToken = null
+
+    @volatile private[this] var deadlineHasElapsed = false
+
+    private[this] var executor: Executor = null
+
+    val blockingOn: () => FiberId = () => child.id
+
+    // The child is created here, not before: an interruption of the caller in between would leave it a child that never
+    // starts, and that the caller awaits before it ends.
+    val start: (ZIO[R, E, B] => Unit) => Either[URIO[R, Any], ZIO[R, E, B]] = { resumeCaller =>
+      // Read here, on the caller's fiber, because they come from its `FiberRef`s.
+      val graft = ZIO.Grafter(caller)
+      executor = caller.getCurrentExecutor()
+
+      val childEffect =
+        ZIO.withFiberRuntime[R, E, A] { (_, _) =>
+          cancelDeadline = Clock.globalScheduler.schedule(this, duration)(Unsafe)
+          graft.applyOnExit(effect)
+        }
+
+      child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, overrideScope = null)(Unsafe)
+      child.addObserver(exit => internal.FiberRuntime.resumeAndYield(resumeCaller, result(exit)))(Unsafe)
+
+      // Until a fiber has gone through its executor, it runs on the thread of the code that started it. That code may
+      // block this thread as soon as the caller suspends, so handing the thread over to the child could leave the child
+      // waiting forever.
+      val callerStillRunsWhereItWasStarted = caller.getRunningExecutor().isEmpty
+      if (callerStillRunsWhereItWasStarted) child.startConcurrently(childEffect)
+      else child.startAndYield(childEffect)
+
+      null // no canceler
+    }
+
+    /**
+     * Goes through the executor, as waking up a sleeping fiber would. When all
+     * its threads are busy, an effect that was ready to go on before the
+     * deadline then goes on first, and its result isn't lost.
+     */
+    def run(): Unit = {
+      val elapsed: Runnable = () => elapse()
+      executor.submitOrThrow(elapsed)(Unsafe)
+    }
+
+    private def elapse(): Unit = {
+      // Set before the interruption: the child may end as soon as it's interrupted, and `result` then reads this flag.
+      deadlineHasElapsed = true
+      if (child.isAlive())
+        child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
+    }
+
+    private def result(exit: Exit[E, A]): ZIO[R, E, B] =
+      if (deadlineHasElapsed) child.inheritAll.as(onTimeout())
+      else {
+        if (cancelDeadline ne null) cancelDeadline()
+        child.inheritAll *> exit.mapExit(onSuccess)
       }
   }
 

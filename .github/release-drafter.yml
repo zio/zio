@@ -3,34 +3,55 @@ tag-template: 'v$RESOLVED_VERSION'
 template: |
   # What's Changed
   $CHANGES
+# A pull request goes into the first category that matches one of its labels, or the prefix of its title (`Fix: ...`).
+# The prefixes are case-sensitive, and both spellings are in use.
 categories:
   - title: 'Breaking'
-    label: 'type: breaking'
+    semver-increment: 'major'
+    exclusive: true
+    when:
+      label: 'type: breaking'
+  # New features go into patch releases too, so this category doesn't raise the minor version.
   - title: 'New'
-    label: 'type: feature'
+    exclusive: true
+    when:
+      - labels: ['enhancement', 'feature request']
+      - conventional:
+          types: ['feat', 'Feat', 'feature', 'Feature']
+  # The bots also use `fix(deps)` and `build(deps)`, for pull requests that belong to the dependency updates.
   - title: 'Bug Fixes'
-    label: 'type: bug'
+    exclusive: true
+    when:
+      - label: 'bug'
+      - conventional:
+          types: ['fix', 'Fix']
+        exclude-labels: &dependency-labels ['type: dependencies', 'dependencies', 'dependency-update']
+  - title: 'Performance'
+    exclusive: true
+    when:
+      - label: 'performance'
+      - conventional:
+          types: ['perf', 'Perf']
   - title: 'Maintenance'
-    label: 'type: maintenance'
+    exclusive: true
+    when:
+      - label: 'maintenance'
+      - conventional:
+          types: ['test', 'Test', 'bench', 'Bench', 'build', 'Build', 'ci', 'CI', 'chore', 'Chore', 'refactor', 'Refactor']
+        exclude-labels: *dependency-labels
   - title: 'Documentation'
-    label: 'type: docs'
+    exclusive: true
+    when:
+      - label: 'documentation'
+        exclude-labels: *dependency-labels
+      - conventional:
+          types: ['docs', 'Docs']
+        exclude-labels: *dependency-labels
   - title: 'Dependency Updates'
-    label: 'type: dependencies'
-
-version-resolver:
-  major:
-    labels:
-      - 'type: breaking'
-  minor:
-    labels:
-      - 'type: feature'
-  patch:
-    labels:
-      - 'type: bug'
-      - 'type: maintenance'
-      - 'type: docs'
-      - 'type: dependencies'
-      - 'type: security'
-
-exclude-labels:
-  - 'skip-changelog'
+    when:
+      labels: *dependency-labels
+  - type: 'pre-exclude'
+    when:
+      label: 'skip-changelog'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
