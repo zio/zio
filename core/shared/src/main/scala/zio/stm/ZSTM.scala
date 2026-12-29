@@ -495,9 +495,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
    * }}}
    */
   def orElse[R1 <: R, E1, A1 >: A](that: => ZSTM[R1, E1, A1]): ZSTM[R1, E1, A1] =
-    Effect[Any, Nothing, () => Unit]((journal, _, _) => journal.resetFn()).flatMap { reset =>
-      self.orTry(ZSTM.succeed(reset()) *> that).catchAll(_ => ZSTM.succeed(reset()) *> that)
-    }
+    OrElse(self, () => that)
 
   /**
    * Returns a transactional effect that will produce the value of this effect
@@ -868,6 +866,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
         rem.head match {
           case OnFailure(_, onFailure)     => if (!isRetry) result = onFailure.asInstanceOf[Cont].apply(error)
           case OnRetry(_, onRetry)         => if (isRetry) result = onRetry
+          case orElse: OrElseCont          => result = orElse.runThat
           case restore: RestoreEnvironment => env = restore.previous
           case _                           =>
         }
@@ -903,6 +902,10 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
             case onRetry: OnRetry[Any, Any, Any] =>
               contStack ::= onRetry
               curr = onRetry.stm
+
+            case orElse: OrElse[Any, Any, Any, Any] =>
+              contStack ::= new OrElseCont(journal.resetFn(), orElse.that)
+              curr = orElse.stm
 
             case provide: Provide[Any, Any, Any, Any] =>
               val oldEnv = env
@@ -2004,6 +2007,26 @@ object ZSTM {
     def apply(a: A): ZSTM[R, E, A] = succeedNow(a)
   }
 
+  private[stm] final case class OrElse[R, E1, E2, A](stm: ZSTM[R, E1, A], that: () => ZSTM[R, E2, A])
+      extends ZSTM[R, E2, A] {
+    def tag: Int = Tags.OrElse
+  }
+
+  /**
+   * What is left to do of an `OrElse` while its left side runs. It handles both
+   * a failure and a retry of the left side, and is off the stack when `that`
+   * runs, so `that` runs at most once.
+   */
+  private[stm] final class OrElseCont(reset: () => Unit, that: () => ZSTM[Any, Any, Any])
+      extends Function[Any, ZSTM[Any, Any, Any]] {
+    def apply(a: Any): ZSTM[Any, Any, Any] = succeedNow(a)
+
+    /**
+     * Discards the writes of the left side, then runs `that`.
+     */
+    def runThat: ZSTM[Any, Any, Any] = ZSTM.suspend { reset(); that() }
+  }
+
   private[stm] final case class OnSuccess[R, E, A, B](stm: ZSTM[R, E, A], k: A => ZSTM[R, E, B]) extends ZSTM[R, E, B] {
     def tag: Int = Tags.OnSuccess
   }
@@ -2047,6 +2070,7 @@ object ZSTM {
       final val Provide    = 5
       final val OnRetry    = 6
       final val OnCommit   = 7
+      final val OrElse     = 8
     }
 
     @deprecated
