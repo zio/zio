@@ -20,7 +20,7 @@ class ZTestLoggerBenchmark {
   private val workerCount = 16
   private val message     = () => "entry"
 
-  private var executor                          = Executors.newFixedThreadPool(workerCount)
+  private val executor                          = Executors.newFixedThreadPool(workerCount)
   private var logger: ZTestLogger[String, Unit] = _
   private var start: CountDownLatch             = _
   private var done: CountDownLatch              = _
