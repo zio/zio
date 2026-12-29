@@ -2024,6 +2024,7 @@ object ZSTM {
     /**
      * Discards the writes of the left side, then runs `that`.
      */
+    // `suspend` is needed: `that` must be evaluated by the run loop, not by `unwindStack`
     def runThat: ZSTM[Any, Any, Any] = ZSTM.suspend { reset(); that() }
   }
 
