@@ -20,6 +20,18 @@ object ZPoolSpec extends ZIOBaseSpec {
       result <- Live.live(closing.await.timeout(5.seconds))
     } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
 
+  private def checkShutdownAfterDefect(removeItem: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
+    for {
+      finalized <- Promise.make[Nothing, Unit]
+      scope     <- Scope.make
+      item       = ZIO.acquireRelease(ZIO.unit)(_ => finalized.succeed(()) *> ZIO.dieMessage("finalizer defect"))
+      pool      <- scope.extend(ZPool.make(item, 0 to 1, 1.hour))
+      _         <- removeItem(pool)
+      _         <- finalized.await
+      closing   <- scope.close(Exit.unit).forkDaemon
+      result    <- Live.live(closing.await.timeout(5.seconds))
+    } yield assertTrue(result.contains(Exit.unit))
+
   def spec =
     suite("ZPoolSpec") {
       test("preallocates pool items") {
@@ -124,6 +136,35 @@ object ZPoolSpec extends ZIOBaseSpec {
             error <- Live.live(ZIO.scoped(pool.get.retryN(5)).timeoutFail(new Exception("timeout"))(1.second).flip)
           } yield assertTrue(error.getMessage == "err")
         } @@ exceptJS(nonFlaky) +
+        test("a waiting get does not inherit an interruption in a pool with minimum zero") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            count   <- Ref.make(0)
+            create = count.updateAndGet(_ + 1).flatMap {
+                       case 1 => started.succeed(()) *> ZIO.never
+                       case n => ZIO.succeed(n)
+                     }
+            pool   <- ZPool.make(create, 0 to 1, Duration.Infinity)
+            first  <- ZIO.scoped(pool.get).fork
+            _      <- started.await
+            waiter <- ZIO.scoped(pool.get).fork
+            _      <- waiter.status.repeatUntil(_.isSuspended)
+            _      <- first.interrupt
+            item   <- Live.live(waiter.join.timeout(5.seconds))
+          } yield assertTrue(item.contains(2))
+        } @@ exceptJS(nonFlaky) +
+        test("concurrent gets do not retry a creator that interrupts itself") {
+          for {
+            count <- Ref.make(0)
+            // A retry gets a value so the test fails instead of looping forever.
+            create = count.updateAndGet(_ + 1).flatMap { n =>
+                       if (n <= 16) ZIO.yieldNow *> ZIO.interrupt else ZIO.succeed(n)
+                     }
+            pool    <- ZPool.make(create, 0 to 3, Duration.Infinity)
+            results <- ZIO.foreachPar(1 to 16)(_ => ZIO.scoped(pool.get).exit)
+            total   <- count.get
+          } yield assertTrue(results.forall(_.isInterrupted), total == 16)
+        } @@ exceptJS(nonFlaky) +
         test("compositional retry") {
           def cond(i: Int) = if (i <= 10) ZIO.fail(i) else ZIO.succeed(i)
 
@@ -159,6 +200,32 @@ object ZPoolSpec extends ZIOBaseSpec {
             ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
           }
         } +
+        test("shutdown completes when the finalizer of an invalidated item dies") {
+          checkShutdownAfterDefect { pool =>
+            ZIO.scoped(pool.get.flatMap(pool.invalidate)).exit
+          }
+        } +
+        test("shutdown completes when the finalizer of an expired item dies") {
+          checkShutdownAfterDefect { pool =>
+            ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
+          }
+        } +
+        test("get completes when it starts while an expired item is being finalized") {
+          for {
+            entered <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            count   <- Ref.make(0)
+            item     = ZIO.acquireRelease(count.updateAndGet(_ + 1))(_ => entered.succeed(()) *> resume.await)
+            pool    <- ZPool.make(item, 0 to 1, 1.hour)
+            _       <- ZIO.scoped(pool.get)
+            _       <- TestClock.adjust(1.hour)
+            _       <- entered.await
+            waiting <- ZIO.scoped(pool.get).forkDaemon
+            _       <- waiting.status.repeatUntil(_.isSuspended)
+            _       <- resume.succeed(())
+            result  <- Live.live(waiting.join.timeout(5.seconds))
+          } yield assertTrue(result.isDefined)
+        } @@ exceptJS(nonFlaky) +
         test("shutdown robustness") {
           for {
             count <- Ref.make(0)
