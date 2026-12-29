@@ -20,7 +20,7 @@ import zio.Cause.Both
 import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import java.io.PrintWriter
+import java.io.{PrintStream, PrintWriter}
 import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.runtime.AbstractFunction2
@@ -138,6 +138,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * one exists.
    */
   final def dieOption: Option[Throwable] =
+    // Not `firstLeaf`, which `isDie` uses: it measured slower here
     find { case Die(t, _) => t }
 
   override def equals(that: Any): Boolean =
@@ -518,7 +519,8 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
         case node: Both[_] =>
-          // As for `Then`.
+          // As for `Then`. The two cases are not merged: reading the children of either type through a helper tests the
+          // type of the node twice, which measured slower on Scala 2.13.
           val left  = node.left
           val right = node.right
           if (Cause.hasSubCauses(left)) {
@@ -758,12 +760,11 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
 
   /**
    * Squashes a `Cause` down to a single `Throwable`. It returns the first typed
-   * failure when the cause has one. Otherwise, when the cause contains an
-   * interruption, it returns a new `InterruptedException` whose message is
-   * `Interrupted by fibers: ` followed by the interrupting fiber ids (`#1,
-   * #2`). Otherwise it returns the first defect, and for a cause with no leaves
-   * it returns an `InterruptedException` with no message. An interruption is
-   * chosen over a defect when the cause has both.
+   * failure when the cause has one, otherwise the first defect. Otherwise, when
+   * the cause contains an interruption, it returns a new `InterruptedException`
+   * whose message is `Interrupted by fibers: ` followed by the interrupting
+   * fiber ids (`#1, #2`). For a cause with no leaves, it returns an
+   * `InterruptedException` with no message.
    *
    * {{{
    * val crash: Cause[Nothing]          = Cause.die(new IllegalStateException("crash"))
@@ -771,7 +772,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    *
    * val failureFirst: String = cause.squash.getMessage
    * // timeout
-   * val defectOnly: String = crash.squash.getMessage
+   * val defectNext: String = (Cause.interrupt(FiberId.None) && crash).squash.getMessage
    * // crash
    * }}}
    */
@@ -783,15 +784,13 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * typed failure to a `Throwable` with `f`.
    */
   final def squashWith(f: E => Throwable): Throwable =
-    failureOption.map(f) orElse
-      (if (isInterrupted)
-         Some(
-           new InterruptedException(
-             "Interrupted by fibers: " + interruptors.flatMap(_.ids).map("#" + _).mkString(", ")
-           )
-         )
-       else None) orElse
-      defects.headOption getOrElse (new InterruptedException)
+    failureOption.map(f) orElse dieOption getOrElse {
+      if (isInterrupted)
+        new InterruptedException(
+          "Interrupted by fibers: " + interruptors.flatMap(_.ids).map("#" + _).mkString(", ")
+        )
+      else new InterruptedException
+    }
 
   /**
    * Squashes a `Cause` down to a single `Throwable`, chosen as `squash` chooses
@@ -1266,9 +1265,21 @@ object Cause extends Serializable {
      */
     def toThrowable: Throwable =
       new Throwable(null, null, false, false) {
-        override final def getMessage(): String = message
+        private final def prettyPrintWith(append: String => Unit)(implicit unsafe: Unsafe): Unit = {
+          append(toString)
+          // default JVM stack trace depth is 1024 frames
+          trace.take(1024).foreach(trace => append(s"\tat $trace"))
+        }
 
-        override final def getStackTrace(): Array[StackTraceElement] = trace.toArray
+        override final def toString: String = s"$className: $message"
+
+        override final def getMessage: String = message
+
+        override final def getStackTrace: Array[StackTraceElement] = trace.toArray
+
+        override final def printStackTrace(s: PrintStream): Unit = prettyPrintWith(s.println)(Unsafe.unsafe)
+
+        override final def printStackTrace(s: PrintWriter): Unit = prettyPrintWith(s.println)(Unsafe.unsafe)
       }
   }
 
@@ -1349,7 +1360,8 @@ object Cause extends Serializable {
           else if (isLeafOf(left)) left
           else loop(node.right, stack)
         case node: Both[?] =>
-          // As for `Then`: `Cause#find` visits `left` before `right` in both.
+          // As for `Then`: `Cause#find` visits `left` before `right` in both. The two cases are not merged: reading the
+          // children of either type through a helper tests the type of the node twice, which measured slower.
           val left = node.left
           if (hasSubCauses(left)) loop(left, stackFor(node.right, stack))
           else if (isLeafOf(left)) left
