@@ -12,7 +12,7 @@ import scala.collection.mutable.ListBuffer
 private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
   initialChannel: () => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
   @volatile private var providedEnv: ZEnvironment[Any],
-  executeCloseLastSubstream: URIO[Env, Any] => URIO[Env, Any]
+  private var executeCloseLastSubstream: URIO[Env, Any] => URIO[Env, Any]
 ) {
   import ChannelExecutor._
 
@@ -194,18 +194,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               runEnsuring(ensuring)
 
             case ZChannel.ConcatAll(combineSubK, combineSubKAndInner, value, k) =>
-              val innerExecuteLastClose =
-                (f: URIO[Env, Any]) =>
-                  ZIO.succeed {
-                    val prevLastClose = closeLastSubstream
-                    if (isNullOrZIOUnit(prevLastClose)) {
-                      closeLastSubstream = f
-                    } else {
-                      closeLastSubstream = closeBoth(prevLastClose, f)
-                    }
-                  }
-
-              val exec: ErasedExecutor[Env] = new ChannelExecutor(value, providedEnv, innerExecuteLastClose)
+              val exec: ErasedExecutor[Env] = new ChannelExecutor(value, providedEnv, closeSubstreamOfUpstream)
               exec.input = input
 
               activeSubexecutor = Subexecutor.PullFromUpstream(
@@ -260,6 +249,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               if (input ne null) {
                 val inputExecutor = input
                 input = null
+                // It runs in its own fiber, so it must not close the substreams of the channels downstream
+                inputExecutor.executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
 
                 lazy val drainer: URIO[Env, Any] =
                   bridgeInput.awaitRead.flatMap { _ =>
@@ -442,6 +433,36 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       case t: Throwable => currentChannel = ZChannel.failCause(Cause.die(t))
     }
   }
+
+  /**
+   * Runs `close`, the finalizers of a finished substream of the upstream.
+   *
+   * The upstream only runs once this channel is done with the last element of
+   * the upstream, so nothing uses that substream any more. The last substream
+   * of this channel was made from that element, so it is closed first.
+   */
+  private[this] def closeSubstreamOfUpstream(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] =
+    executeCloseLastSubstream {
+      ZIO.uninterruptible {
+        val closeOwn = closeLastSubstream
+        if (isNullOrZIOUnit(closeOwn)) close
+        else {
+          closeLastSubstream = null
+          closeOwn.foldCauseZIO(cause => { failOnNextClose(cause); close }, _ => close)
+        }
+      }
+    }
+
+  /**
+   * Makes this channel fail with `cause` the next time that it closes its last
+   * substream. The upstream is running, and it must not fail with, or recover
+   * from, a failure of this channel.
+   */
+  private[this] def failOnNextClose(cause: Cause[Nothing])(implicit trace: Trace): Unit =
+    closeLastSubstream = ZIO.suspendSucceed {
+      closeLastSubstream = null
+      Exit.failCause(cause)
+    }
 
   /**
    * Runs both effects, even when the first one dies.

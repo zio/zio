@@ -1753,6 +1753,91 @@ object ZStreamSpec extends ZIOBaseSpec {
               )
             )
           },
+          test("a nested flatMap closes a resource before the upstream runs its next effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => event(s"effect $i").as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open $i").as(i))(_ => event(s"close $i")))
+                     .flatMap(i => ZStream(i))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("effect 1", "open 1", "close 1", "effect 2", "open 2", "close 2")
+            )
+          },
+          test("a nested flatMap gives a permit back before it takes the next one") {
+            for {
+              semaphore <- Semaphore.make(1)
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+                          .flatMap(i => ZStream(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("catchAllCause before a flatMap recovers from a finalizer that dies") {
+            for {
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("boom")))
+                          .catchAllCause(_ => ZStream(99))
+                          .flatMap(i => ZStream(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 99))
+          },
+          test("catchAllCause before a flatMap doesn't recover from a finalizer of that flatMap") {
+            val boom = new RuntimeException("boom")
+            for {
+              recovered <- Ref.make(false)
+              exit <- ZStream(1, 2)
+                        .mapZIO(i => ZIO.succeed(i))
+                        .flatMap(i => ZStream(i))
+                        .catchAllCause(_ => ZStream.fromZIO(recovered.set(true).as(99)))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.die(boom)))
+                        .runCollect
+                        .exit
+              wasRecovered <- recovered.get
+            } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), !wasRecovered)
+          },
+          test("a nested flatMap closes the resources of streams that emit nothing as it goes") {
+            for {
+              closed          <- Ref.make(0)
+              closedAtElement <- Ref.make(Chunk.empty[Int])
+              _ <- ZStream(1, 2, 3, 4)
+                     .mapZIO(i => closed.get.flatMap(n => closedAtElement.update(_ :+ n)).as(i))
+                     .flatMap(_ => ZStream.acquireReleaseWith(ZIO.unit)(_ => closed.update(_ + 1)).drain)
+                     .flatMap((i: Int) => ZStream(i))
+                     .runDrain
+              result <- closedAtElement.get
+            } yield assertTrue(result == Chunk(0, 1, 2, 3))
+          },
+          test("resources around a pipeline that runs in another fiber are closed once") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open a$i").as(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open b$i").as(i))(_ => event(s"close b$i")))
+                     .flatMap(i => ZStream(i))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result.sorted == Chunk(
+                "close a1",
+                "close a2",
+                "close b1",
+                "close b2",
+                "open a1",
+                "open a2",
+                "open b1",
+                "open b2"
+              )
+            )
+          } @@ TestAspect.jvm(TestAspect.nonFlaky(1000)),
           test("exit signal") {
             for {
               ref <- Ref.make(false)
