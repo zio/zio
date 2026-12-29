@@ -4,6 +4,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
+import scala.collection.mutable
 import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
@@ -549,6 +550,43 @@ object ChunkSpec extends ZIOBaseSpec {
           c1 == c3 &&
           c1.hashCode == c2.hashCode &&
           c1.hashCode == c3.hashCode
+      )(Assertion.isTrue)
+    },
+    test("mutable seq consistency") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2, 3)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3)
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
+    test("mutable seq inequality for different lengths") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3, 4)
+      assert(
+        chunk != arrayBuffer &&
+          arrayBuffer != chunk &&
+          chunk != listBuffer &&
+          listBuffer != chunk
+      )(Assertion.isTrue)
+    },
+    test("empty mutable seq consistency") {
+      val chunk       = Chunk()
+      val arrayBuffer = mutable.ArrayBuffer.empty[Int]
+      val listBuffer  = mutable.ListBuffer.empty[Int]
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
       )(Assertion.isTrue)
     },
     test("nullArrayBug") {
