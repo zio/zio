@@ -21,7 +21,8 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishPollDynamic(pow2Hub),
         slidingPublishAllPollUpTo(pow2Hub),
         concurrentUnsubscribe(pow2Hub),
-        concurrentPoll(pow2Hub)
+        concurrentPoll(pow2Hub),
+        publishAllWithoutSubscribers(Hub.bounded[Int](2))
       ),
       suite("arb")(
         publishPoll(arbHub),
@@ -34,7 +35,8 @@ object HubSpec extends ZIOBaseSpec {
         slidingPublishPollDynamic(arbHub),
         slidingPublishAllPollUpTo(arbHub),
         concurrentUnsubscribe(arbHub),
-        concurrentPoll(arbHub)
+        concurrentPoll(arbHub),
+        publishAllWithoutSubscribers(Hub.bounded[Int](3))
       ),
       suite("single")(
         basicOperationsSingle,
@@ -774,6 +776,13 @@ object HubSpec extends ZIOBaseSpec {
         assert(b)(equalTo(3))
       }
     )
+
+  def publishAllWithoutSubscribers(makeHub: => Hub[Int]): Spec[TestEnvironment, Nothing] =
+    test("publishAll without subscribers discards every value") {
+      val hub     = makeHub
+      val surplus = hub.publishAll(Chunk(1, 2, 3, 4, 5))
+      assertTrue(surplus.isEmpty, hub.isEmpty(), hub.size() == 0)
+    }
 
   lazy val basicOperationsSingle: Spec[TestEnvironment, Nothing] =
     suite("basic operations")(

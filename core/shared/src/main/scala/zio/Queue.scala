@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.MutableConcurrentQueue
+import zio.internal.{MutableConcurrentQueue, Sync}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.atomic.AtomicBoolean
@@ -383,7 +383,7 @@ object Queue extends QueuePlatformSpecific {
       }
   }
 
-  private sealed abstract class Strategy[A] {
+  private[zio] sealed abstract class Strategy[A] {
     private[this] val draining = new AtomicBoolean(false)
 
     def handleSurplus(
@@ -445,7 +445,7 @@ object Queue extends QueuePlatformSpecific {
       }
   }
 
-  private object Strategy {
+  private[zio] object Strategy {
 
     final case class BackPressure[A]() extends Strategy[A] {
       private[this] val notifying = new AtomicBoolean(false)
@@ -560,28 +560,71 @@ object Queue extends QueuePlatformSpecific {
         queue: MutableConcurrentQueue[A],
         takers: ConcurrentDeque[Promise[Nothing, A]],
         isShutdown: AtomicBoolean
-      )(implicit trace: Trace): UIO[Boolean] = {
-        def unsafeSlidingOffer(as: Iterable[A]): Unit =
-          if (!as.isEmpty && queue.capacity > 0) {
-            val iterator = as.iterator
-            var a        = iterator.next()
-            var loop     = true
-            val empty    = null.asInstanceOf[A]
-            while (loop) {
-              queue.poll(empty)
-              val offered = queue.offer(a)
-              if (offered && iterator.hasNext) {
-                a = iterator.next()
-              } else if (offered && !iterator.hasNext) {
-                loop = false
-              }
-            }
-          }
-
+      )(implicit trace: Trace): UIO[Boolean] =
         ZIO.succeed {
-          unsafeSlidingOffer(as)
+          unsafeSlidingOffer(as, queue)
           unsafeCompleteTakers(queue, takers)
           true
+        }
+
+      /**
+       * Slides values into the queue, dropping the oldest values to make room.
+       *
+       * Only the last `capacity` values can stay in the queue, so we skip the
+       * others. We offer the rest in bulk and retry with those that did not
+       * fit.
+       *
+       * Each round drops only as many values as the queue lacks room for.
+       * Dropping more could remove values that a concurrent producer was told
+       * were accepted. `size` is approximate under concurrency, so a round can
+       * still drop too few values, which costs another round, or too many.
+       *
+       * A round drops before it offers, so other fibers can briefly see an
+       * empty queue.
+       *
+       * Exposed for testing.
+       */
+      private[zio] def unsafeSlidingOffer(as: Iterable[A], queue: MutableConcurrentQueue[A]): Unit = {
+        val capacity = queue.capacity
+        if (as.nonEmpty && capacity > 0) {
+          val chunk = Chunk.fromIterable(as)
+          if (chunk.length == 1) unsafeSlidingOfferOne(chunk(0), queue)
+          else {
+            var remaining = chunk.takeRight(capacity)
+            while (remaining.nonEmpty) {
+              unsafeDrop(queue, remaining.length - (capacity - queue.size()))
+              val surplus = queue.offerAll(remaining)
+              if (surplus.length == remaining.length) Sync.onSpinWait()
+              remaining = surplus
+            }
+          }
+        }
+      }
+
+      /**
+       * The single value case, which `offer` always takes. One value needs no
+       * bulk reservation, so poll and offer it directly.
+       */
+      private def unsafeSlidingOfferOne(a: A, queue: MutableConcurrentQueue[A]): Unit = {
+        val empty = null.asInstanceOf[A]
+        var loop  = true
+        while (loop) {
+          if (queue.size() >= queue.capacity) queue.poll(empty)
+          if (queue.offer(a)) loop = false
+          else Sync.onSpinWait()
+        }
+      }
+
+      /**
+       * Drops up to `n` values. `pollUpTo` would build a chunk of them only for
+       * it to be discarded, so poll them one at a time instead.
+       */
+      private def unsafeDrop(queue: MutableConcurrentQueue[A], n: Int): Unit = {
+        val empty = null.asInstanceOf[A]
+        var i     = n
+        while (i > 0) {
+          queue.poll(empty)
+          i -= 1
         }
       }
 
