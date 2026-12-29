@@ -57,6 +57,11 @@ object TRandomSpec extends ZIOBaseSpec {
         first  <- nextBytes(16).commit
         second <- nextBytes(16).commit
       } yield assertTrue(first != second)
+    },
+    test("nextBytes leaves a seed that comes after its bytes") {
+      for {
+        next <- (setSeed(42L) *> nextBytes(16) *> nextInt).commit
+      } yield assertTrue(next == 2101233818)
     }
   ).provideLayer(TRandom.live)
 
