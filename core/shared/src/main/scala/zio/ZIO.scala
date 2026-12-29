@@ -4951,6 +4951,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
                     val forked =
                       restore(f(a).diffFiberRefs).exitWith {
                         case ex if ex.isInterruptedOnly =>
+                          // Keep this order: the callers that `p` wakes up look `a` up again, and must not find `p`.
                           ref.unsafe.update(_ - a)
                           p.unsafe.done(ex)
                           Exit.unit
