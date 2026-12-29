@@ -41,6 +41,7 @@ object HubSpec extends ZIOBaseSpec {
         concurrentPoll(arbHub)
       ),
       suite("single")(
+        concurrentPollAndUnsubscribeSingle,
         basicOperationsSingle,
         publishPollLimitedCapacity(singleHub),
         publishPollDynamic(singleHub),
@@ -643,6 +644,30 @@ object HubSpec extends ZIOBaseSpec {
                round.flatMap(isEmpty => if (isEmpty) ZIO.unit else leftovers.update(_ + 1))
              }
         count <- leftovers.get
+      } yield assertTrue(count == 0)
+    } @@ TestAspect.jvmOnly
+
+  // The race is rare, so this runs many rounds.
+  def concurrentPollAndUnsubscribeSingle: Spec[TestEnvironment, Nothing] =
+    test("a subscription that polls while it is unsubscribed leaves the value to the other one") {
+      val round =
+        ZIO.suspendSucceed {
+          val hub   = Hub.bounded[Int](1)
+          val left  = hub.subscribe()
+          val right = hub.subscribe()
+          val poll  = ZIO.succeed((1 to 50).foreach(_ => left.poll(-1)))
+          val publishAndUnsubscribe = ZIO.succeed {
+            hub.publish(1)
+            left.unsubscribe()
+          }
+          (poll <&> publishAndUnsubscribe) *> ZIO.succeed(right.poll(-1))
+        }
+      for {
+        lost <- Ref.make(0)
+        _ <- ZIO.foreachDiscard(1 to 300000) { _ =>
+               round.flatMap(value => if (value == 1) ZIO.unit else lost.update(_ + 1))
+             }
+        count <- lost.get
       } yield assertTrue(count == 0)
     } @@ TestAspect.jvmOnly
 
