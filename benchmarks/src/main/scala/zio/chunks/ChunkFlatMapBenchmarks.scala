@@ -18,7 +18,7 @@ class ChunkFlatMapBenchmarks {
   var vector: Vector[Int] = _
   var list: List[Int]     = _
 
-  // One element out of two is in an array of `Int`, the other one in an array of references
+  // Half of the chunks have the class tag of `Int`, and the other half the one of a reference
   var mixedChunks: Chunk[Chunk[Int]] = _
 
   @Setup(Level.Trial)
