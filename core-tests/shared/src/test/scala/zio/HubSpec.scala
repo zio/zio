@@ -440,6 +440,83 @@ object HubSpec extends ZIOBaseSpec {
             assert(values2.filter(_ < 0))(equalTo(as.map(-_)))
         }
       }
+    ),
+    suite("interruption")(
+      test("a take interrupted after an item is published to it keeps the item") {
+        takeInterrupted(publishFirst = true)
+      },
+      test("a take interrupted before an item is published to it keeps the item") {
+        takeInterrupted(publishFirst = false)
+      },
+      test("a take interrupted while an item is published keeps the item") {
+        ZIO.scoped {
+          for {
+            hub          <- Hub.unbounded[String]
+            subscription <- hub.subscribe
+            started      <- Promise.make[Nothing, Unit]
+            taken        <- Ref.make(Option.empty[String])
+            fiber <- ZIO.uninterruptibleMask { restore =>
+                       started.succeed(()) *> restore(subscription.take).flatMap(a => taken.set(Some(a)))
+                     }.forkDaemon
+            _         <- (started.await *> fiber.interrupt) <&> hub.publish("a")
+            tookItem  <- taken.get
+            leftItems <- subscription.takeAll
+          } yield assertTrue(tookItem.toList ++ leftItems == List("a"))
+        }
+      } @@ TestAspect.jvm(TestAspect.nonFlaky(100000))
     )
   )
+
+  /**
+   * Suspends a subscriber in `take`, then publishes an item and interrupts the
+   * subscriber, in the given order, before the subscriber resumes. The item is
+   * either returned by `take` or still in the subscription.
+   */
+  def takeInterrupted(publishFirst: Boolean): ZIO[Any, Nothing, TestResult] =
+    ZIO.scoped {
+      for {
+        executor     <- ZIO.succeed(new ManualExecutor)
+        hub          <- Hub.unbounded[String]
+        subscription <- hub.subscribe
+        taken        <- Ref.make(Option.empty[String])
+        fiber <- ZIO.uninterruptibleMask { restore =>
+                   restore(subscription.take).flatMap(a => taken.set(Some(a)))
+                 }.onExecutor(executor).fork
+        _       <- executor.submitted.await
+        _       <- ZIO.succeed(executor.runAll())
+        waiting <- fiber.status.map(_.isSuspended)
+        _ <- if (publishFirst) hub.publish("a") *> fiber.interruptFork
+             else fiber.interruptFork *> hub.publish("a")
+        _         <- ZIO.succeed(executor.runAll())
+        _         <- fiber.await
+        tookItem  <- taken.get
+        leftItems <- subscription.takeAll
+      } yield assertTrue(waiting, tookItem.toList ++ leftItems == List("a"))
+    }
+
+  /**
+   * An executor that runs the tasks submitted to it only when `runAll` is
+   * called, on the calling thread.
+   */
+  final class ManualExecutor extends Executor {
+    private val tasks = new java.util.concurrent.ConcurrentLinkedQueue[Runnable]()
+
+    val submitted: Promise[Nothing, Unit] = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe)
+
+    def metrics(implicit unsafe: Unsafe): Option[zio.internal.ExecutionMetrics] = None
+
+    def submit(runnable: Runnable)(implicit unsafe: Unsafe): Boolean = {
+      tasks.add(runnable)
+      submitted.unsafe.done(Exit.unit)
+      true
+    }
+
+    def runAll(): Unit = {
+      var task = tasks.poll()
+      while (task ne null) {
+        task.run()
+        task = tasks.poll()
+      }
+    }
+  }
 }
