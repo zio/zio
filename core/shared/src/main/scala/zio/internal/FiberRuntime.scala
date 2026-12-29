@@ -50,6 +50,11 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
   private var _stackSize      = 0
   private var _isInterrupted  = false
 
+  // Set when the run loop starts popping stack frames to handle a failure.
+  // `evaluateEffect` uses it to tell whether running a failure achieved
+  // anything before it threw.
+  private var _unwound = false
+
   private var _forksSinceYield = 0
 
   private[zio] def shouldYieldBeforeFork(): Boolean =
@@ -420,6 +425,9 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
       var effect    = effect0
       var finalExit = null.asInstanceOf[Exit[E, A]]
 
+      // Whether `effect` is the failure for a defect that escaped the run loop
+      var isDefect = false
+
       while (effect ne null) {
         try {
           // Possible the fiber has been interrupted at a start or trampoline
@@ -458,11 +466,22 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
               effect = null
             } else {
               effect = interruption.flatMap(_ => exit)(id.location)
+              isDefect = false
             }
           }
         } catch {
           case ex if nonFatal(ex) =>
-            effect = dieWithContext(ex)
+            if (isDefect && !_unwound) {
+              // The failure threw before reaching any stack frame, so running
+              // another one would throw the same way, forever:
+              finalExit = effect.asInstanceOf[Exit[E, A]]
+              effect = null
+              endAbruptly(finalExit)
+            } else {
+              effect = dieWithContext(ex)
+              isDefect = true
+              _unwound = false
+            }
           case fatal =>
             effect = handleFatalError(fatal)
         }
@@ -493,12 +512,38 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
     val cause = Cause.die(defect)
     try {
       val trace = generateStackTrace()
-      val refs  = getFiberRefs(false)
+      val refs  = _fiberRefs
       val spans = refs.getOrDefault(FiberRef.currentLogSpan)
       val anns  = refs.getOrDefault(FiberRef.currentLogAnnotations)
       Exit.Failure(cause.applyAll(trace, spans, anns))
     } catch {
       case t if nonFatal(t) => Exit.Failure(cause ++ Cause.die(t))
+      case fatal            => handleFatalError(fatal)
+    }
+  }
+
+  /**
+   * Ends the fiber when running or reporting its failure keeps throwing. The
+   * remaining stack frames are dropped and the failure is not logged, but every
+   * observer is notified, so that nothing waits for this fiber forever.
+   *
+   * '''NOTE''': This method must be invoked by the fiber itself.
+   */
+  private def endAbruptly(exit: Exit[E, A]): Unit = {
+    _stackSize = 0
+    _exitValue = exit
+
+    var remaining = observers.reverse
+    observers = Nil
+    while (remaining ne Nil) {
+      try remaining.head.apply(exit)
+      catch {
+        // Either the observer that made reporting the exit value throw, or one
+        // that was already notified and doesn't accept a second exit value
+        case ex if nonFatal(ex) => ()
+        case fatal              => handleFatalError(fatal)
+      }
+      remaining = remaining.tail
     }
   }
 
@@ -1338,6 +1383,8 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
               var cause = failure.cause
 
               cur = null
+
+              if (stackIndex > minStackIndex) _unwound = true
 
               while ((cur eq null) && stackIndex > minStackIndex) {
                 stackIndex -= 1

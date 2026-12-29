@@ -2509,12 +2509,28 @@ object ZIOSpec extends ZIOBaseSpec {
         assertZIO(io.exit)(equalTo(Exit.failCause(expectedCause)))
       } @@ zioTag(errors),
       test("fiber dies when the context of a failure cannot be collected") {
-        // `ZIO.fail` throws while adding the null annotations to the failure. The runtime used to
-        // handle that by running `ZIO.failCause` again, which threw the same way, forever.
-        val io = FiberRef.currentLogAnnotations.locally(null)(ZIO.fail(ExampleError))
+        // Adding the null annotations to the failure throws. The runtime used to handle that by
+        // running `ZIO.failCause` again, which threw the same way, forever.
+        val io = FiberRef.currentLogAnnotations.locally(null)(ZIO.succeed(throw ExampleError))
 
-        assertZIO(io.exit)(dies(isSubtype[NullPointerException](anything)))
+        assertZIO(io.sandbox.flip.map(_.defects))(
+          hasSize[Throwable](equalTo(2)) &&
+            hasAt(0)(equalTo(ExampleError)) &&
+            hasAt(1)(isSubtype[NullPointerException](anything))
+        )
       } @@ zioTag(errors) @@ timeout(10.seconds) @@ exceptJS,
+      test("defect keeps its trace, log spans and annotations") {
+        val io = ZIO.logAnnotate("key", "value")(ZIO.logSpan("span")(ZIO.succeed(throw ExampleError)))
+
+        io.sandbox.flip.map { cause =>
+          assertTrue(
+            cause.defects == List(ExampleError),
+            cause.annotations == Map("key" -> "value"),
+            cause.spans.map(_.label) == List("span"),
+            cause.traces.exists(!_.isEmpty)
+          )
+        }
+      } @@ zioTag(errors),
       test("run preserves interruption status") {
         for {
           p    <- Promise.make[Nothing, Unit]
