@@ -500,8 +500,8 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   override def equals(that: Any): Boolean =
     (self eq that.asInstanceOf[AnyRef]) || (that match {
-      case that: Seq[_] => self.corresponds(that)(_ == _)
-      case _            => false
+      case that: scala.collection.Seq[_] => self.corresponds(that)(_ == _)
+      case _                             => false
     })
 
   /**
@@ -2790,8 +2790,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override def equals(that: Any): Boolean =
       that match {
-        case seq: Seq[_] => seq.isEmpty
-        case _           => false
+        case seq: scala.collection.Seq[_] => seq.isEmpty
+        case _                            => false
       }
 
     override def foreach[B](f: Nothing => B): Unit = {
