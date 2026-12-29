@@ -4,6 +4,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
+import scala.collection.mutable
 import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
@@ -317,6 +318,33 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c.flatMap(f).toList)(equalTo(c.toList.flatMap(f.andThen(_.toList))))
       }
     },
+    suite("flatMap with elements of different classes")(
+      test("keeps primitive values of different types and strings") {
+        val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2L, 'c'))
+      },
+      // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+      test("keeps an array of strings followed by a primitive value") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk.fromArray(Array("a")) else Chunk[Any](i))
+        assertTrue(chunk == Chunk[Any]("a", 2))
+      } @@ jvmOnly,
+      test("keeps a primitive value followed by an array of strings") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk[Any](i) else Chunk.fromArray(Array("a")))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps the elements of lists") {
+        val chunk = Chunk[Any](1, "a", 2.0).flatMap(List(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2.0))
+      },
+      test("keeps the elements of flattened chunks") {
+        val chunk = Chunk[Chunk[Any]](Chunk(1), Chunk("a"), Chunk(true)).flatten
+        assertTrue(chunk == Chunk[Any](1, "a", true))
+      },
+      test("keeps the elements of a vector of values of different classes") {
+        val chunk = Chunk(1).flatMap(_ => Vector[Any](1, "a"))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      }
+    ),
     test("flatten") {
       val chunk = Chunk(Some(1), Some(2), None, None)
       assertTrue(chunk.flatten == Chunk(1, 2))
@@ -551,6 +579,43 @@ object ChunkSpec extends ZIOBaseSpec {
           c1.hashCode == c3.hashCode
       )(Assertion.isTrue)
     },
+    test("mutable seq consistency") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2, 3)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3)
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
+    test("mutable seq inequality for different lengths") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3, 4)
+      assert(
+        chunk != arrayBuffer &&
+          arrayBuffer != chunk &&
+          chunk != listBuffer &&
+          listBuffer != chunk
+      )(Assertion.isTrue)
+    },
+    test("empty mutable seq consistency") {
+      val chunk       = Chunk()
+      val arrayBuffer = mutable.ArrayBuffer.empty[Int]
+      val listBuffer  = mutable.ListBuffer.empty[Int]
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
     test("nullArrayBug") {
       val c = Chunk.fromArray(Array(1, 2, 3, 4, 5))
 
@@ -768,6 +833,21 @@ object ChunkSpec extends ZIOBaseSpec {
           as.updated(i % 256, as(i % 256) + a)
         }
         assertTrue(chunk.sum == 257)
+      },
+      test("apply returns a null value set by updated") {
+        val chunk = Chunk("a", "b", "c").updated(1, "x").updated(1, null)
+        assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
+      }
+    ),
+    suite("dedupe")(
+      test("keeps the first element of each run") {
+        assertTrue(Chunk(1, 1, 2, 2, 1).dedupe == Chunk(1, 2, 1))
+      },
+      test("keeps the first of the null elements at the start") {
+        assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
+      },
+      test("returns an empty chunk for an empty chunk") {
+        assertTrue(Chunk.empty[Int].dedupe.isEmpty)
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {
