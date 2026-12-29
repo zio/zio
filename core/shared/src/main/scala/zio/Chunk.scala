@@ -1075,7 +1075,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
       self.toArray(0, dest)
       dest
     } catch {
-      case _: ClassCastException =>
+      case _: ClassCastException | _: ArrayStoreException =>
         val dest = Array.ofDim[AnyRef](self.length).asInstanceOf[Array[A1]]
         self.toArray(0, dest)
         dest

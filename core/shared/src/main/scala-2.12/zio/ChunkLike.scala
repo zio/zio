@@ -217,9 +217,11 @@ private[zio] trait ChunkLike[+A]
       val bs    = f(a)
       val chunk = ChunkLike.fromGenTraversableOnce(bs)
       if (chunk.length > 0) {
-        if (B0 eq null) {
-          B0 = Chunk.classTagOf(chunk)
-        }
+        // With different class tags, the elements go into an array of references. An array of the first class can't be
+        // tried first: a `null` copied into an `Array[Int]` becomes `0` without any exception.
+        val tag = Chunk.classTagOf(chunk)
+        if (B0 eq null) B0 = tag
+        else if (B0 != tag) B0 = ClassTag.AnyRef.asInstanceOf[ClassTag[B]]
         chunks ::= chunk
         total += chunk.length
       }

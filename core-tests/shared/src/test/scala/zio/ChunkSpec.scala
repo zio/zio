@@ -266,6 +266,11 @@ object ChunkSpec extends ZIOBaseSpec {
     test("inequality") {
       assert(Chunk(1, 2, 3, 4, 5))(Assertion.not(equalTo(Chunk(1, 2, 3, 4, 5, 6))))
     },
+    // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+    test("materialize keeps a primitive value appended to an array of strings") {
+      val chunk = (Chunk.fromArray(Array("a")): Chunk[Any]) :+ 1
+      assertTrue(chunk.materialize.toList == List[Any]("a", 1))
+    } @@ jvmOnly,
     test("materialize") {
       check(Gen.chunkOf(intGen))(c => assert(c.materialize.toList)(equalTo(c.toList)))
     },
@@ -342,6 +347,10 @@ object ChunkSpec extends ZIOBaseSpec {
       test("keeps the elements of a vector of values of different classes") {
         val chunk = Chunk(1).flatMap(_ => Vector[Any](1, "a"))
         assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps a null that comes after a primitive value") {
+        val chunk = Chunk(Chunk[Any](1), Chunk[Any](null)).flatten
+        assertTrue(chunk.toList == List[Any](1, null))
       }
     ),
     test("flatten") {
