@@ -2169,10 +2169,7 @@ object ZSTM {
           val it    = map.iterator
           while (it.hasNext) {
             val (key, value) = it.next()
-            val resetValue = currentNewValues.getOrElse(key, null) match {
-              case null => value.expected
-              case v    => v
-            }
+            val resetValue   = currentNewValues.getOrElse(key, value.expected)
             saved.update(key, value.copy().reset(resetValue))
           }
           map.clear()
@@ -2407,14 +2404,15 @@ object ZSTM {
       }
 
       /**
-       * Resets the Entry with a given value.
+       * Resets the Entry with a given value. The entry stays changed when that
+       * value is itself a write, made before the ones being discarded.
        */
       private[stm] def reset(resetValue: Any): Entry = new Entry {
         type S = self.S
         val tref       = self.tref
         val expected   = self.expected
         var newValue   = resetValue.asInstanceOf[S]
-        var _isChanged = false
+        var _isChanged = newValue ne expected
       }
 
       /**
@@ -2432,8 +2430,8 @@ object ZSTM {
 
       /**
        * Determines if the variable has been set to a value that is not the same
-       * reference as its previous new value since the entry was created or last
-       * reset by `orElse`.
+       * reference as its previous new value since the entry was created. Writes
+       * that `orElse` discarded do not count.
        */
       def isChanged: Boolean = _isChanged
 
