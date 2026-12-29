@@ -1131,6 +1131,10 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.AnyRefArray(Array("a", "b", "c", "d"), 1, 2)
         assertTrue(chunk.takeWhile(a => a != "c") == Chunk("b"))
       },
+      test("takeWhile that keeps every element, on AnyRefArray") {
+        val chunk = Chunk.AnyRefArray(Array("a", "b", "c", "d"), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk("b", "c"))
+      },
       test("map on ByteArray") {
         val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
         assertTrue(chunk.map(a => a) == Chunk(2.toByte, 3.toByte))
@@ -1138,6 +1142,10 @@ object ChunkSpec extends ZIOBaseSpec {
       test("takeWhile on ByteArray") {
         val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3.toByte) == Chunk(2.toByte))
+      },
+      test("takeWhile that keeps every element, on ByteArray") {
+        val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.toByte, 3.toByte))
       },
       test("map on CharArray") {
         val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
@@ -1147,6 +1155,10 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 'c') == Chunk('b'))
       },
+      test("takeWhile that keeps every element, on CharArray") {
+        val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk('b', 'c'))
+      },
       test("map on IntArray") {
         val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
         assertTrue(chunk.map(a => a) == Chunk(2, 3))
@@ -1154,6 +1166,10 @@ object ChunkSpec extends ZIOBaseSpec {
       test("takeWhile on IntArray") {
         val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3) == Chunk(2))
+      },
+      test("takeWhile that keeps every element, on IntArray") {
+        val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2, 3))
       },
       test("map on LongArray") {
         val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
@@ -1163,6 +1179,10 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3L) == Chunk(2L))
       },
+      test("takeWhile that keeps every element, on LongArray") {
+        val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2L, 3L))
+      },
       test("map on DoubleArray") {
         val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
         assertTrue(chunk.map(a => a) == Chunk(2.0, 3.0))
@@ -1170,6 +1190,10 @@ object ChunkSpec extends ZIOBaseSpec {
       test("takeWhile on DoubleArray") {
         val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3.0) == Chunk(2.0))
+      },
+      test("takeWhile that keeps every element, on DoubleArray") {
+        val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.0, 3.0))
       },
       test("map on FloatArray") {
         val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
@@ -1179,6 +1203,10 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3.0f) == Chunk(2.0f))
       },
+      test("takeWhile that keeps every element, on FloatArray") {
+        val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.0f, 3.0f))
+      },
       test("map on ShortArray") {
         val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
         assertTrue(chunk.map(a => a) == Chunk(2.toShort, 3.toShort))
@@ -1187,6 +1215,10 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
         assertTrue(chunk.takeWhile(a => a != 3.toShort) == Chunk(2.toShort))
       },
+      test("takeWhile that keeps every element, on ShortArray") {
+        val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.toShort, 3.toShort))
+      },
       test("map on BooleanArray") {
         val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
         assertTrue(chunk.map(a => a) == Chunk(false, true))
@@ -1194,6 +1226,10 @@ object ChunkSpec extends ZIOBaseSpec {
       test("takeWhile on BooleanArray") {
         val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
         assertTrue(chunk.takeWhile(a => a != true) == Chunk(false))
+      },
+      test("takeWhile that keeps every element, on BooleanArray") {
+        val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(false, true))
       }
     ),
     suite("fromIterable array")(
