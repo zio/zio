@@ -1968,6 +1968,16 @@ object ZStreamSpec extends ZIOBaseSpec {
                           .runCollect
             } yield assertTrue(result == Chunk(1, 2))
           } @@ TestAspect.timeout(10.seconds),
+          test("a flatMap gives the permit of the left side of ++ back before an effect of the right side takes it") {
+            for {
+              semaphore <- Semaphore.make(1)
+              left       = ZStream(0)
+              right = ZStream(1)
+                        .flatMap(_ => ZStream(1).mapZIO(i => semaphore.withPermit(ZIO.succeed(i))))
+                        .flatMap(i => ZStream(i))
+              result <- (left ++ right).flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i)).runCollect
+            } yield assertTrue(result == Chunk(0, 1))
+          } @@ TestAspect.timeout(10.seconds),
           test("a nested flatMap gives a permit back when the stream before it ran in another fiber") {
             for {
               semaphore <- Semaphore.make(1)
