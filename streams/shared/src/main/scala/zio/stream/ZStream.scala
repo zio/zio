@@ -17,7 +17,7 @@
 package zio.stream
 
 import zio._
-import zio.internal.{SingleThreadedRingBuffer, UniqueKey}
+import zio.internal.{NoValue, SingleThreadedRingBuffer, UniqueKey}
 import zio.metrics.MetricLabel
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stm._
@@ -2229,6 +2229,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *
    * @note
    *   This combinator destroys the chunking structure.
+   * @param n
+   *   The maximum number of elements to map in parallel. Uses a default
+   *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
+   *   elements (unbounded when `n + 16 > 65536`), meaning a very large `n` with
+   *   a slow consumer will read ahead through the stream.
    */
   def mapZIOPar[R1 <: R, E1 >: E, A2](n: => Int)(f: A => ZIO[R1, E1, A2])(implicit
     trace: Trace
@@ -2240,6 +2245,16 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * @param n
+   *   The maximum number of elements to map in parallel. The internal buffer
+   *   holds up to `n + bufferSize` in-flight elements (unbounded when `n +
+   *   bufferSize > 65536`), so a very large `n` with a slow consumer will read
+   *   ahead through the stream.
+   * @param bufferSize
+   *   Number of completed elements that can be buffered downstream in addition
+   *   to the `n` elements being mapped concurrently (queue capacity `n +
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
+   *   than 1 are treated as 1.
    * @note
    *   This combinator destroys the chunking structure.
    */
@@ -3417,7 +3432,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def scan[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZStream[R, E, S] =
-    scanZIO(s)((s, a) => ZIO.succeed(f(s, a)))
+    self >>> ZPipeline.scan(s)(f)
 
   /**
    * Statefully maps over the elements of this stream to produce all
@@ -3427,7 +3442,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * See also [[ZStream#scan]].
    */
   def scanReduce[A1 >: A](f: (A1, A) => A1)(implicit trace: Trace): ZStream[R, E, A1] =
-    scanReduceZIO[R, E, A1]((curr, next) => ZIO.succeed(f(curr, next)))
+    mapAccum[A1, A1](NoValue.asInstanceOf[A1]) { (s, a) =>
+      val isFirstElement = s.asInstanceOf[AnyRef] eq NoValue
+      val a1             = if (isFirstElement) a else f(s, a)
+      (a1, a1)
+    }
 
   /**
    * Statefully and effectfully maps over the elements of this stream to produce
@@ -4959,14 +4978,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * effect. The scoped effect describes subscribing to receive messages from
    * the hub while the stream describes taking messages from the hub.
    *
-   * The hub will be shut down once the stream is closed.
+   * The hub will be shut down once the stream is closed, or when the scope
+   * closes, whichever happens first. It is shut down even when the stream is
+   * never run.
    */
   def fromChunkHubScopedWithShutdown[O](
     hub: => Hub[Chunk[O]]
   )(implicit trace: Trace): ZIO[Scope, Nothing, ZStream[Any, Nothing, O]] =
     ZIO.suspendSucceed {
       val hub0 = hub
-      fromChunkHubScoped(hub0).map(_.ensuring(hub0.shutdown))
+      // Added before subscribing, so the hub is shut down after the subscription is released
+      ZIO.addFinalizer(hub0.shutdown) *> fromChunkHubScoped(hub0).map(_.ensuring(hub0.shutdown))
     }
 
   /**
@@ -5051,7 +5073,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * effect. The scoped effect describes subscribing to receive messages from
    * the hub while the stream describes taking messages from the hub.
    *
-   * The hub will be shut down once the stream is closed.
+   * The hub will be shut down once the stream is closed, or when the scope
+   * closes, whichever happens first. It is shut down even when the stream is
+   * never run.
    */
   def fromHubScopedWithShutdown[A](
     hub: => Hub[A],
@@ -5059,7 +5083,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   )(implicit trace: Trace): ZIO[Scope, Nothing, ZStream[Any, Nothing, A]] =
     ZIO.suspendSucceed {
       val hub0 = hub
-      fromHubScoped(hub0, maxChunkSize).map(_.ensuring(hub0.shutdown))
+      // Added before subscribing, so the hub is shut down after the subscription is released
+      ZIO.addFinalizer(hub0.shutdown) *> fromHubScoped(hub0, maxChunkSize).map(_.ensuring(hub0.shutdown))
     }
 
   /**
@@ -5788,7 +5813,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * three random numbers.
    */
   def repeatZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOOption(fa.mapError(Some(_)))
+    repeatValues(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values which
@@ -5796,7 +5821,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * fails with the first error of `fa`.
    */
   def repeatZIOChunk[R, E, A](fa: => ZIO[R, E, Chunk[A]])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.mapError(Some(_)))
+    repeatChunks(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values until it
@@ -5805,22 +5830,63 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def repeatZIOChunkOption[R, E, A](
     fa: => ZIO[R, Option[E], Chunk[A]]
   )(implicit trace: Trace): ZStream[R, E, A] =
-    unfoldChunkZIO(fa)(fa =>
-      fa.foldZIO(
-        failure = {
-          case None    => Exit.none
-          case Some(e) => Exit.fail(e)
-        },
-        success = chunk => Exit.succeed(Some((chunk, fa)))
-      )
-    )
+    repeatChunks(fa)(failOrEndOnNone)
 
   /**
    * Creates a stream from an effect producing values of type `A` until it fails
    * with None.
    */
   def repeatZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.map(Chunk.single))
+    repeatValues(fa)(failOrEndOnNone)
+
+  /**
+   * The loop of `repeatZIO` and `repeatZIOOption`: each pull runs `fa` once and
+   * emits its value. `onFailure` turns a failure of `fa` into the stream's
+   * failure or its end.
+   */
+  private def repeatValues[R, E, E1, A](fa: => ZIO[R, E1, A])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        // `ZChannel.unwrap` takes its effect by name and evaluates it every time `loop` runs, so `pull` is a val to
+        // build that effect once per run instead of once per pull. Both are lazy because each refers to the other.
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(onFailure, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
+
+  /**
+   * The loop of `repeatZIOChunk` and `repeatZIOChunkOption`, like
+   * `repeatValues` but emitting each chunk of `fa` as it is.
+   */
+  private def repeatChunks[R, E, E1, A](fa: => ZIO[R, E1, Chunk[A]])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        // `pull` and `loop` are lazy vals for the reason given in `repeatValues`.
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(onFailure, chunk => Exit.succeed(ZChannel.write(chunk) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
+
+  /**
+   * The failure handler of the `Option` variants of `repeatZIO`: `None` ends
+   * the stream, `Some(e)` fails it with `e`.
+   */
+  private def failOrEndOnNone[E]: Option[E] => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] = {
+    case None    => ZChannel.unitChannelExit
+    case Some(e) => Exit.fail(e)
+  }
 
   /**
    * Creates a stream from an effect producing a value of type `A`, which is
@@ -5841,7 +5907,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             driver
               .next(a)
               .foldZIO(
-                _ => Exit.succeed(ZChannel.unit),
+                _ => ZChannel.unitChannelExit,
                 _ => effect0.map(nextA => ZChannel.write(Chunk.single(nextA)) *> loop(nextA))
               )
           }

@@ -344,7 +344,11 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                 _         <- Exit.failNone.whenDiscard(bytesRead == -1)
                 chunk <- ZIO.succeed {
                            reusableBuffer.flip()
-                           Chunk.fromByteBuffer(reusableBuffer)
+                           val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                           // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
+                           // bytes just read: without `clear`, every later read would stop at that size.
+                           reusableBuffer.clear()
+                           chunk
                          }
               } yield chunk
             )
@@ -646,7 +650,10 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                 new CompletionHandler[Integer, Void] {
                   override def completed(bytesRead: Integer, attachment: Void): Unit = {
                     (reusableBuffer: Buffer).flip()
-                    callback(ZIO.succeed(Option(Chunk.fromByteBuffer(reusableBuffer) -> bytesRead.toInt)))
+                    val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                    // As in `fromPath`: without `clear`, every later read would stop at the size of this one.
+                    (reusableBuffer: Buffer).clear()
+                    callback(ZIO.succeed(Option(chunk -> bytesRead.toInt)))
                   }
 
                   override def failed(error: Throwable, attachment: Void): Unit = callback(ZIO.fail(error))
