@@ -228,6 +228,16 @@ object ConfigProviderSpec extends ZIOBaseSpec {
             result <- provider.load(HostPorts.config)
           } yield assertTrue(result.hostPorts.length == 3)
         },
+        test("top-level list pairs the elements at the same index") {
+          for {
+            provider <- propsProvider(
+                          Map("hostPorts.host" -> "host1, host2, host3", "hostPorts.port" -> "8081, 8082, 8083")
+                        )
+            result <- provider.load(HostPorts.config)
+          } yield assertTrue(
+            result.hostPorts == List(HostPort("host1", 8081), HostPort("host2", 8082), HostPort("host3", 8083))
+          )
+        },
         test("top-level missing list") {
           for {
             provider <- propsProvider(Map())
