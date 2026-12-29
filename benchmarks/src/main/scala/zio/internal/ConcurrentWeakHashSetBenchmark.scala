@@ -146,6 +146,7 @@ private[this] class IterateContext extends BaseContext {
     this.springMapInitializer = { _ => createSpringMap(this.values) }
     this.zioSetInitializer = { _ => createZioSet(this.values) }
     this.setupBase()
+    this.keepSpringEntries()
   }
 }
 
@@ -195,6 +196,7 @@ private[this] class ContainsContext extends BaseContext {
     this.springMapInitializer = { _ => createSpringMap(this.values) }
     this.zioSetInitializer = { _ => createZioSet(this.values) }
     this.setupBase()
+    this.keepSpringEntries()
   }
 }
 
@@ -251,6 +253,15 @@ private[this] class BaseContext {
     this.springMap = this.springMapInitializer(())
     this.zioSet = this.zioSetInitializer(())
   }
+
+  private var springEntries: Array[AnyRef] = _
+
+  /**
+   * Spring's map holds its entries weakly too, not only its keys: without this,
+   * a garbage collection removes them, although the contexts keep their keys.
+   */
+  protected def keepSpringEntries(): Unit =
+    this.springEntries = this.springMap.entrySet.toArray
 
   protected def createJavaSet(values: Array[TestKey] = new Array[TestKey](0)): util.Set[TestKey] = {
     import scala.jdk.CollectionConverters._

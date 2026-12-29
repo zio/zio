@@ -19,10 +19,14 @@ class ChunkUpdateBenchmarks {
   var chunk: Chunk[Int]   = _
   var vector: Vector[Int] = _
 
+  // A chunk with 16 updated elements: each read searches the updates before the underlying chunk
+  var updatedChunk: Chunk[Int] = _
+
   @Setup(Level.Trial)
   def setup(): Unit = {
     chunk = Chunk.fill(size)(0)
     vector = Vector.fill(size)(0)
+    updatedChunk = (0 until 16).foldLeft(chunk)((c, i) => c.updated(i * (size / 20), i))
   }
 
   @Benchmark
@@ -37,9 +41,6 @@ class ChunkUpdateBenchmarks {
 
     current
   }
-
-  // A chunk with 16 updated elements: each read searches the updates before the underlying chunk
-  val updatedChunk: Chunk[Int] = (0 until 16).foldLeft(chunk)((c, i) => c.updated(i * 500, i))
 
   @Benchmark
   def chunkUpdatedApply(): Int = {
