@@ -316,7 +316,7 @@ cause.linearize.size
 
 ### Converting to a Throwable
 
-Code outside ZIO usually wants a single `Throwable`. `Cause#squash`, available when the error type is a `Throwable`, picks one: the first typed failure, otherwise an `InterruptedException` when the cause has an interruption, otherwise the first defect. `Cause#squashWith` takes a function that turns a typed failure into a `Throwable`. `Cause#squashTrace` and `Cause#squashTraceWith` do the same and also add the whole pretty-printed cause to the `Throwable` as a suppressed exception, so that nothing is lost when it is logged:
+Code outside ZIO usually wants a single `Throwable`. `Cause#squash`, available when the error type is a `Throwable`, picks one: the first typed failure, otherwise the first defect, otherwise an `InterruptedException`. `Cause#squashWith` takes a function that turns a typed failure into a `Throwable`. `Cause#squashTrace` and `Cause#squashTraceWith` do the same and also add the whole pretty-printed cause to the `Throwable` as a suppressed exception, so that nothing is lost when it is logged:
 
 ```scala mdoc
 cause.squashWith(new RuntimeException(_)).getMessage

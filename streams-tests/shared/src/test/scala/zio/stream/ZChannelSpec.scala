@@ -245,7 +245,67 @@ object ZChannelSpec extends ZIOBaseSpec {
                    .runDrain
                    .uninterruptible
           } yield assertCompletes
-        } @@ timeout(5.seconds)
+        } @@ timeout(5.seconds),
+        test("mergeAllWith combines a null inner done value like any other") {
+          val channels =
+            ZChannel
+              .writeAll(ZChannel.write(1).as(null: String), ZChannel.write(2).as("b"))
+              .as("outer")
+          assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
+            equalTo((Chunk(1, 2), "null+b+outer"))
+          )
+        },
+        test("mergeAllWith succeeds with the outer done value when no inner channel runs") {
+          val channels = ZChannel.unit.as("outer").mapOut((_: Nothing) => ZChannel.write(1).as("inner"))
+          assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
+            equalTo((Chunk.empty[Int], "outer"))
+          )
+        }
+      ),
+      suite("ZChannel#mapOutZIOParUnordered")(
+        test("mapOutZIOParUnordered in uninterruptible region") {
+          for {
+            _ <- ZChannel.unit.mapOutZIOParUnordered(4)(_ => ZIO.unit).runDrain.uninterruptible
+          } yield assertCompletes
+        } @@ timeout(5.seconds),
+        test("returns the done value of the channel when every effect succeeds") {
+          val channel = ZChannel.writeAll(1, 2, 3).as("done").mapOutZIOParUnordered(2)(i => ZIO.succeed(i * 10))
+          for {
+            first  <- channel.runCollect
+            second <- channel.runCollect
+          } yield assertTrue(
+            first._1.toSet == Set(10, 20, 30),
+            first._2 == "done",
+            second._1.toSet == Set(10, 20, 30),
+            second._2 == "done"
+          )
+        },
+        test("fails with the failure of an effect instead of returning the done value") {
+          val channel = ZChannel
+            .writeAll(1, 2, 3)
+            .as("done")
+            .mapOutZIOParUnordered(2)(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(i))
+          assertZIO(channel.runCollect.exit)(fails(equalTo("boom")))
+        },
+        test("dies with the defect of an effect") {
+          val exception = new RuntimeException("boom")
+          val channel = ZChannel
+            .writeAll(1, 2, 3)
+            .as("done")
+            .mapOutZIOParUnordered(2)(i => if (i == 2) ZIO.die(exception) else ZIO.succeed(i))
+          assertZIO(channel.runCollect.exit)(dies(equalTo(exception)))
+        },
+        test("fails with the failure of the channel") {
+          val channel = (ZChannel.writeAll(1, 2) *> ZChannel.fail("boom")).mapOutZIOParUnordered(2)(ZIO.succeed(_))
+          assertZIO(channel.runCollect.exit)(fails(equalTo("boom")))
+        },
+        test("dies with the defect of the channel") {
+          val exception = new RuntimeException("boom")
+          val channel =
+            (ZChannel.writeAll(1, 2) *> ZChannel.failCause(Cause.die(exception)))
+              .mapOutZIOParUnordered(2)(ZIO.succeed(_))
+          assertZIO(channel.runCollect.exit)(dies(equalTo(exception)))
+        }
       ),
       suite("ZChannel.concatMap")(
         test("plain") {
@@ -345,6 +405,29 @@ object ZChannelSpec extends ZIOBaseSpec {
               .concatMapWith(i => ZChannel.write(i).as(List(s"Inner-$i")))(_ ++ _, (_, _))
               .runCollect
           )(equalTo((Chunk(1, 2, 3), (List("Inner-1", "Inner-2", "Inner-3"), List("Outer-0")))))
+        },
+        test("combines a null inner done value like any other") {
+          assertZIO(
+            ZChannel
+              .writeAll(1, 2, 3)
+              .as("outer")
+              .concatMapWith(i => ZChannel.write(i).as(if (i == 1) null else s"inner-$i"))(
+                (l: String, r: String) => s"$l+$r",
+                (l: String, r: String) => s"$l/$r"
+              )
+              .runCollect
+          )(equalTo((Chunk(1, 2, 3), "null+inner-2+inner-3/outer")))
+        },
+        test("passes null as the inner done value when no inner channel runs") {
+          assertZIO(
+            ZChannel.unit
+              .as("outer")
+              .concatMapWith((i: Int) => ZChannel.write(i).as(s"inner-$i"))(
+                (l: String, r: String) => s"$l+$r",
+                (l: String, r: String) => s"$l/$r"
+              )
+              .runCollect
+          )(equalTo((Chunk.empty[Int], "null/outer")))
         }
       ),
       suite("ZChannel#scoped")(
