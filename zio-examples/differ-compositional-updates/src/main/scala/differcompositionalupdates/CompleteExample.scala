@@ -21,7 +21,7 @@ object CompleteExample extends ZIOAppDefault {
     def patch(patch: Int)(oldValue: Int): Int   = oldValue + patch
   }
 
-  // Two fibers each add a number; because addDiffer.combine merges deltas,
+  // Two fibers each add a number; because each join applies the child's delta,
   // the result is always the sum — never one or the other.
   val addDifferDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
@@ -37,7 +37,7 @@ object CompleteExample extends ZIOAppDefault {
   }
 
   // ===== Built-in Differ.set — membership merging =====
-  // Both fibers' Add patches are combined: the final Set always contains both elements.
+  // Both fibers' Add patches are applied: the final Set always contains both elements.
   val setDifferDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
       _      <- Console.printLine("[Differ.set] Starting concurrent fiber updates...").orDie
@@ -52,7 +52,7 @@ object CompleteExample extends ZIOAppDefault {
   }
 
   // ===== Built-in Differ.map — key-level merging =====
-  // Each fiber adds a different key; MapPatch.combine keeps both Add operations.
+  // Each fiber adds a different key; each join applies that fiber's Add operation.
   val mapDifferDemo: ZIO[Any, Nothing, Unit] = ZIO.scoped {
     for {
       _      <- Console.printLine("[Differ.map] Starting concurrent fiber updates...").orDie

@@ -332,7 +332,11 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                 _         <- Exit.failNone.when(bytesRead == -1)
                 chunk <- ZIO.succeed {
                            reusableBuffer.flip()
-                           Chunk.fromByteBuffer(reusableBuffer)
+                           val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                           // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
+                           // bytes just read: without `clear`, every later read would stop at that size.
+                           reusableBuffer.clear()
+                           chunk
                          }
               } yield chunk
             )
