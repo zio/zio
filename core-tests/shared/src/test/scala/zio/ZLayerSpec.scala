@@ -332,12 +332,46 @@ object ZLayerSpec extends ZIOBaseSpec {
             } yield assertTrue(env.get[String] == "left 1", env.get[Long] == 1L, evaluations.get == 1)
           }
         } @@ nonFlaky,
+        test("are evaluated once when they are shared and throw") {
+          ZIO.suspendSucceed {
+            var evaluations = 0
+            val boom        = new RuntimeException("boom")
+            val shared      = ZLayer.succeed[Int] { evaluations += 1; throw boom }
+            for {
+              exit <- ZIO.service[Int].provideLayer(shared.catchAllCause(_ => shared)).exit
+            } yield assertTrue(exit == Exit.die(boom), evaluations == 1)
+          }
+        },
         test("die when the value throws") {
           val boom  = new RuntimeException("boom")
           val layer = ZLayer.succeed[Int](throw boom) ++ ZLayer.succeed("b")
           ZIO.environment[Int with String].provideLayer(layer).exit.map(assert(_)(dies(equalTo(boom))))
         }
       ),
+      test("a failed build of two layers combined with ++ releases what they acquired") {
+        for {
+          released <- Ref.make(false)
+          resource  = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(1))(_ => released.set(true)))
+          failure   = ZLayer.succeed[String](throw new RuntimeException("boom"))
+          result   <- ZIO.scoped((resource ++ failure).build.exit *> released.get)
+        } yield assertTrue(result)
+      },
+      test("a failed build of two layers combined with <*> releases what they acquired") {
+        for {
+          released <- Ref.make(false)
+          resource  = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(1))(_ => released.set(true)))
+          result   <- ZIO.scoped((resource <*> ZLayer.fail("boom")).build.exit *> released.get)
+        } yield assertTrue(result)
+      },
+      test("<*> evaluates its right side before it builds the left one") {
+        def right: ULayer[String] = throw new RuntimeException("boom")
+        for {
+          acquired <- Ref.make(false)
+          left      = ZLayer(acquired.set(true).as(1))
+          _        <- ZIO.scoped((left <*> right).build).exit
+          result   <- acquired.get
+        } yield assertTrue(!result)
+      },
       test("layers can be acquired in parallel") {
         for {
           promise <- Promise.make[Nothing, Unit]
