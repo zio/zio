@@ -3,13 +3,13 @@ id: summary
 title: "Summary"
 ---
 
-ZIO is a next-generation framework for building cloud-native applications on the JVM. With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
+ZIO is a next-generation framework for building cloud-native applications on the JVM, with support for Scala.js and Scala Native as well (see [Platforms](platforms.md)). With a beginner-friendly yet powerful functional core, ZIO lets developers quickly build best-practice applications that are highly scalable, testable, robust, resilient, resource-safe, efficient, and observable.
 
 At the heart of ZIO is a powerful data type called `ZIO`, which is the fundamental building block for every ZIO application.
 
 ## ZIO 
 
-The `ZIO` data type is called a _functional effect_, and represents a unit of computation inside a ZIO application. Similar to a blueprint or a workflow, functional effects are precise plans that _describe_ a computation or interaction. When executed by the ZIO runtime system, a functional effect will either fail with some type of error, or succeed with some type of value.
+The `ZIO` data type describes a _workflow_ (or _plan_), and represents a unit of computation inside a ZIO application. A `ZIO` value is a precise, immutable description of a computation or interaction—similar to a blueprint—that does nothing on its own until it is executed. When executed by the ZIO runtime system, a workflow will either fail with some type of error, or succeed with some type of value. If you're coming from other functional-effect libraries, such as Cats Effect, you may also recognize this kind of value as a _functional effect_.
 
 Like the `List` data type, the `ZIO` data type is a _generic_ data type, and uses type parameters for improved type-safety. The `List` data type has a single type parameter, which represents the type of element that is stored in the `List`. The `ZIO` data type has three type parameters: `ZIO[R, E, A]`.
 
@@ -37,6 +37,8 @@ This function requires an `R` and produces a failure of type `E` or a success va
 
 ZIO effects are not actually functions, of course, because they model complex computations and interactions, which may be asynchronous, concurrent, or resourceful.
 
+The [`ZIO` reference page](../reference/core/zio/zio.md) covers the data type in full. The rest of this section introduces it one step at a time: how to create effects, combine them, handle their errors and resources, run them concurrently, and provide the services in `R`.
+
 ## Type Aliases
 
 The `ZIO` data type is the only effect type in ZIO. However, there are a family of type aliases that reduce the need to type:
@@ -59,5 +61,7 @@ No matter what type alias you use in your application, `UIO` can be useful for d
 Finally, if you are an experienced functional programmer, then direct use of the `ZIO` data type is recommended, although you may find it useful to create your own family of type aliases in different parts of your application.
 
 ## Next Steps
+
+The [Concepts](concepts.md) page defines the words that the rest of the documentation uses, such as fiber, concurrent and interruption.
 
 If you are comfortable with the `ZIO` data type, and its family of type aliases, the next step is learning how to [create effects](creating-effects.md).

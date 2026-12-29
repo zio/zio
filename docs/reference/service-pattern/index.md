@@ -1,7 +1,15 @@
 ---
-id: introduction
+id: "introduction"
 title: "Introduction to Writing ZIO Services"
-slug: introduction
+slug: "introduction"
+description: "Guide to ZIO Service Pattern: define maintainable services using interfaces and ZLayer for automatic dependency injection."
+keywords:
+  - "Service Pattern"
+  - "ZLayer"
+  - "Dependency Injection"
+  - "Service Interfaces"
+  - "Service Implementation"
+  - "Functional Services"
 ---
 
 Defining services in ZIO is not very different from object-oriented style, it has the same principle: coding to an interface, not an implementation. Therefore, ZIO encourages us to implement this principle by using _Service Pattern_, which is quite similar to the object-oriented style.
@@ -79,4 +87,14 @@ In object-oriented programming:
 - **Service Implementation** is done by implementing interfaces using _classes_ or creating _new object_ of the interface.
 - **Defining Dependencies** is done by using _constructors_. They allow us to build classes, given their dependencies. This is called constructor-based dependency injection.
 
-We have a similar analogy in the Service Pattern, except instead of using _constructors_ we use **`ZLayer`** to define dependencies. So in ZIO fashion, we can think of `ZLayer` as a service constructor.
+The Service Pattern follows the same steps. It keeps _constructors_ for dependencies, and wraps each constructor in a **`ZLayer`**, so that ZIO can build the service and wire its dependencies for us. So in ZIO fashion, we can think of `ZLayer` as a service constructor.
+
+## In This Section
+
+The rest of this section covers these topics:
+
+- [The Four Elements of Service Pattern](service-pattern.md) — define and implement a service, take its dependencies in the constructor, and build its `ZLayer`.
+- [Polymorphic Services](defining-polymorphic-services-in-zio.md) — services with type parameters, and the `Tag` evidence they need.
+- [The Three Laws of ZIO Environment](the-three-laws-of-zio-environment.md) — when to use the environment and when to use constructors.
+- [Reloadable Services](reloadable-services.md) — services that can be rebuilt while the application runs.
+- [Accessor Methods](accessor-methods.md) — the older accessor style and the macros that generate it, which are no longer recommended.

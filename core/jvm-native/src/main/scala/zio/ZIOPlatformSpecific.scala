@@ -26,14 +26,29 @@ import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+import scala.runtime.BoxedUnit
 
 private[zio] trait ZIOPlatformSpecific[-R, +E, +A] { self: ZIO[R, E, A] =>
+
+  /**
+   * Starts this effect on a forked fiber and succeeds at once with a
+   * `CompletableFuture` that completes with the effect's value, or completes
+   * exceptionally with `squashTrace` of its cause. The forked fiber is a child
+   * of the calling fiber, so it is interrupted when the calling fiber ends, and
+   * the future then completes exceptionally with an `InterruptedException`.
+   * Cancelling the future does not interrupt the effect. Available on the JVM
+   * and Scala Native.
+   */
   def toCompletableFuture[A1 >: A](implicit
     ev: E IsSubtypeOfError Throwable,
     trace: Trace
   ): URIO[R, CompletableFuture[A1]] =
     toCompletableFutureWith(ev)
 
+  /**
+   * Like `toCompletableFuture`, but converts a typed failure to a `Throwable`
+   * with `f`.
+   */
   def toCompletableFutureWith[A1 >: A](f: E => Throwable)(implicit
     trace: Trace
   ): URIO[R, CompletableFuture[A1]] =
@@ -61,75 +76,88 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
    * Note that this adds significant overhead. For performance sensitive
    * applications consider using `attemptBlocking` or
    * `attemptBlockingCancelable`.
+   *
+   * On Scala.js it is the same as `attemptBlocking`, and no thread is
+   * interrupted.
    */
   def attemptBlockingInterrupt[A](effect: => A)(implicit trace: Trace): Task[A] =
-    ZIO.suspendSucceed {
+    ZIO.uninterruptibleMask { restore =>
+      val begin = OneShot.make[Thread]
+      val end   = OneShot.make[Object]
 
-      val lock   = new ReentrantLock()
-      val thread = new AtomicReference[Option[Thread]](None)
-      val begin  = OneShot.make[Unit]
-      val end    = OneShot.make[Unit]
-
-      def withMutex[B](b: => B): B =
-        try {
-          lock.lock(); b
-        } finally lock.unlock()
-
-      val interruptThread: UIO[Unit] =
-        ZIO.succeed {
-          begin.get()
-
-          var looping = true
+      /**
+       * Interrupts the thread running the blocking effect using thread
+       * interruption.
+       *
+       * This effect is run in the blocking threadpool because begin.get() and
+       * end.tryGet() hard-block the thread.
+       */
+      def interruptThread(): UIO[Unit] =
+        ZIO.succeedBlocking {
+          val thread  = begin.get()
+          var looping = !end.isSet
           var n       = 0L
-          val base    = 2L
+
           while (looping) {
-            withMutex(thread.get match {
-              case None         => looping = false; ()
-              case Some(thread) => thread.interrupt()
-            })
-
-            if (looping) {
-              n += 1
-              Thread.sleep(math.min(50, base * n))
+            end.lock()
+            try {
+              // `end` cannot be set while we're here, so we can safely interrupt
+              if (!end.isSet) thread.interrupt()
+            } finally {
+              end.unlock()
             }
-          }
 
-          end.get()
+            n += 1
+            looping = end.tryGet(math.min(50, 2L * n)) eq null
+          }
         }
 
-      ZIO.blocking(
-        ZIO.uninterruptibleMask(restore =>
-          for {
-            fiber <- ZIO.suspend {
-                       val current = Some(Thread.currentThread)
+      for {
+        fiber <- ZIO.blocking {
+                   begin.set(Thread.currentThread)
 
-                       withMutex(thread.set(current))
-
-                       begin.set(())
-
-                       try {
-                         val a = effect
-
-                         ZIO.succeed(a)
-                       } catch {
-                         case _: InterruptedException =>
-                           Thread.interrupted // Clear interrupt status
-                           ZIO.interrupt
-                         case t: Throwable =>
-                           ZIO.fail(t)
-                       } finally {
-                         withMutex { thread.set(None); end.set(()) }
-                       }
-                     }.forkDaemon
-            a <- restore(fiber.join).ensuring(interruptThread)
-          } yield a
-        )
-      )
+                   try {
+                     Exit.succeed(effect)
+                   } catch {
+                     case _: InterruptedException =>
+                       ZIO.interrupt
+                     case t if nonFatal(t) =>
+                       ZIO.fail(t)
+                   } finally {
+                     end.set(BoxedUnit.UNIT)
+                     Thread.interrupted() // Clear interrupt status
+                   }
+                 }.forkDaemon
+        a <- restore(fiber.await).exitWith {
+               case Exit.Success(exit)       => exit
+               case f: Exit.Failure[Nothing] => interruptThread() *> f
+             }
+      } yield a
     }
 
+  /**
+   * Reads the whole file at the given path into a `String`, on the blocking
+   * executor. On the JVM and Scala Native it decodes the bytes with the
+   * platform's default charset and fails with an `IOException` when the file
+   * cannot be read. On Scala.js it needs Node.js: it reads the file with
+   * `fs.readFileSync`, decodes it as UTF-8, and fails with a
+   * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
+   * `fs` module with `require` when the method is called, before the effect
+   * runs.
+   */
   def readFile(path: => Path)(implicit trace: Trace, d: DummyImplicit): ZIO[Any, IOException, String] =
     readFile(path.toString)
 
+  /**
+   * Reads the whole file at the given path into a `String`, on the blocking
+   * executor. On the JVM and Scala Native it decodes the bytes with the
+   * platform's default charset and fails with an `IOException` when the file
+   * cannot be read. On Scala.js it needs Node.js: it reads the file with
+   * `fs.readFileSync`, decodes it as UTF-8, and fails with a
+   * `js.JavaScriptException` that wraps the error Node.js throws. It loads the
+   * `fs` module with `require` when the method is called, before the effect
+   * runs.
+   */
   def readFile(name: => String)(implicit trace: Trace): ZIO[Any, IOException, String] =
     ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(scala.io.Source.fromFile(name)))(s =>
       ZIO.attemptBlocking(s.close()).orDie
@@ -137,11 +165,21 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       ZIO.attemptBlockingIO(s.mkString)
     }
 
+  /**
+   * Opens the file at `path` for reading and returns it as a `ZInputStream`.
+   * The file is closed when the `Scope` closes. Fails with an `IOException`,
+   * such as `java.io.FileNotFoundException`, when the file cannot be opened.
+   */
   def readFileInputStream(
     path: => Path
   )(implicit trace: Trace, d: DummyImplicit): ZIO[Scope, IOException, ZInputStream] =
     readFileInputStream(path.toString)
 
+  /**
+   * Opens the file named `name` for reading and returns it as a `ZInputStream`.
+   * The file is closed when the `Scope` closes. Fails with an `IOException`,
+   * such as `java.io.FileNotFoundException`, when the file cannot be opened.
+   */
   def readFileInputStream(
     name: => String
   )(implicit trace: Trace): ZIO[Scope, IOException, ZInputStream] =
@@ -154,6 +192,11 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       )(tuple => ZIO.attemptBlocking(tuple._1.close()).orDie)
       .map(_._2)
 
+  /**
+   * Opens a connection to `url` and returns its content as a `ZInputStream`,
+   * which is closed when the `Scope` closes. Fails with an `IOException` when
+   * the connection cannot be opened.
+   */
   def readURLInputStream(
     url: => URL
   )(implicit trace: Trace, d: DummyImplicit): ZIO[Scope, IOException, ZInputStream] =
@@ -166,11 +209,24 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       )(tuple => ZIO.attemptBlocking(tuple._1.close()).orDie)
       .map(_._2)
 
+  /**
+   * Opens a connection to the URL written in `url` and returns its content as a
+   * `ZInputStream`, which is closed when the `Scope` closes. Fails with an
+   * `IOException` when the connection cannot be opened. A malformed URL string
+   * makes the effect die with a `java.net.MalformedURLException` instead of
+   * failing.
+   */
   def readURLInputStream(
     url: => String
   )(implicit trace: Trace): ZIO[Scope, IOException, ZInputStream] =
     ZIO.succeed(new URL(url)).flatMap(readURLInputStream(_))
 
+  /**
+   * Opens `uri` for reading and returns its content as a `ZInputStream`, which
+   * is closed when the `Scope` closes. An absolute URI is opened as a URL, and
+   * fails with a `java.net.MalformedURLException` when no URL handler exists
+   * for its scheme (such as `urn:`); a relative URI is opened as a file path.
+   */
   def readURIInputStream(uri: => URI)(implicit trace: Trace): ZIO[Scope, IOException, ZInputStream] =
     for {
       uri        <- ZIO.succeed(uri)
@@ -178,6 +234,16 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       is         <- if (isAbsolute) readURLInputStream(uri.toURL) else readFileInputStream(uri.toString)
     } yield is
 
+  /**
+   * Writes `content` to the file at the given path, on the blocking executor,
+   * replacing what the file held and creating it when it does not exist. On the
+   * JVM and Scala Native it encodes the text with the platform's default
+   * charset and fails with an `IOException` when the file cannot be written. On
+   * Scala.js it needs Node.js: it writes the file with `fs.writeFileSync` as
+   * UTF-8, and fails with a `js.JavaScriptException` that wraps the error
+   * Node.js throws. It loads the `fs` module with `require` when the method is
+   * called, before the effect runs.
+   */
   def writeFile(path: => String, content: => String)(implicit trace: Trace): ZIO[Any, IOException, Unit] =
     ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(new java.io.FileWriter(path)))(f =>
       ZIO.attemptBlocking(f.close()).orDie
@@ -185,12 +251,27 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       ZIO.attemptBlockingIO(f.write(content))
     }
 
+  /**
+   * Writes `content` to the file at the given path, on the blocking executor,
+   * replacing what the file held and creating it when it does not exist. On the
+   * JVM and Scala Native it encodes the text with the platform's default
+   * charset and fails with an `IOException` when the file cannot be written. On
+   * Scala.js it needs Node.js: it writes the file with `fs.writeFileSync` as
+   * UTF-8, and fails with a `js.JavaScriptException` that wraps the error
+   * Node.js throws. It loads the `fs` module with `require` when the method is
+   * called, before the effect runs.
+   */
   def writeFile(path: => Path, content: => String)(implicit
     trace: Trace,
     d: DummyImplicit
   ): ZIO[Any, IOException, Unit] =
     writeFile(path.toString, content)
 
+  /**
+   * Opens the file at `path` for writing, creating it or emptying it first, and
+   * returns it as a `ZOutputStream`. The file is closed when the `Scope`
+   * closes. Fails with an `IOException` when the file cannot be opened.
+   */
   def writeFileOutputStream(
     path: => String
   )(implicit trace: Trace): ZIO[Scope, IOException, ZOutputStream] =
@@ -203,6 +284,11 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
       )(tuple => ZIO.attemptBlocking(tuple._1.close()).orDie)
       .map(_._2)
 
+  /**
+   * Opens the file at `path` for writing, creating it or emptying it first, and
+   * returns it as a `ZOutputStream`. The file is closed when the `Scope`
+   * closes. Fails with an `IOException` when the file cannot be opened.
+   */
   def writeFileOutputStream(
     path: => Path
   )(implicit trace: Trace, d: DummyImplicit): ZIO[Scope, IOException, ZOutputStream] =

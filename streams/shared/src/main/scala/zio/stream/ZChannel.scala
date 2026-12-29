@@ -1,7 +1,9 @@
 package zio.stream
 
-import zio.{ZIO, _}
+import zio._
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
+import zio.stream.ZChannel.unitFn2
 import zio.stream.internal.ChannelExecutor.ChannelState
 import zio.stream.internal.{AsyncInputConsumer, AsyncInputProducer, ChannelExecutor, SingleProducerAsyncInput}
 
@@ -31,13 +33,36 @@ import java.util.concurrent.atomic.AtomicReference
  *   - Concating. The output of one channel can be used to create other
  *     channels, which are all concatenated together. The first channel and the
  *     function that makes the other channels can be composed into a channel.
+ *
+ * This example pipes three elements into a channel that reads each element and
+ * writes it doubled:
+ *
+ * {{{
+ * import zio._
+ *
+ * lazy val doubler: ZChannel[Any, String, Int, Any, String, Int, Any] =
+ *   ZChannel.readWith(
+ *     (n: Int) => ZChannel.write(n * 2) *> doubler,
+ *     (err: String) => ZChannel.fail(err),
+ *     (done: Any) => ZChannel.succeed(done)
+ *   )
+ *
+ * val result: IO[String, (Chunk[Int], Any)] =
+ *   (ZChannel.writeAll(1, 2, 3) >>> doubler).runCollect
+ * // (Chunk(2,4,6),())
+ * }}}
+ *
+ * @see
+ *   [[https://zio.dev/reference/stream/zchannel/ ZChannel]]
  */
 sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone] { self =>
 
   /**
    * Returns a new channel that is the sequential composition of this channel
-   * and the specified channel. The returned channel terminates with a tuple of
-   * the terminal values of both channels.
+   * and the specified channel. The returned channel terminates with both
+   * terminal values combined by `Zippable`: `Unit` values are dropped and
+   * nested tuples are flattened, so `1` and `()` give `1`, and `(1, "a")` and
+   * `true` give `(1, "a", true)`.
    *
    * This is a symbol operator for [[ZChannel#zip]].
    */
@@ -126,6 +151,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * Returns a new channel that is the same as this one, except if this channel
    * errors for any typed error, then the returned channel will switch over to
    * using the fallback channel returned by the specified error handler.
+   *
+   * A cause without a typed error (a defect or an interruption) is propagated
+   * unchanged.
    */
   final def catchAll[
     Env1 <: Env,
@@ -142,8 +170,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Returns a new channel that is the same as this one, except if this channel
-   * errors for any cause at all, then the returned channel will switch over to
-   * using the fallback channel returned by the specified error handler.
+   * fails with a cause, then the returned channel switches over to the fallback
+   * channel returned by the specified error handler.
+   *
+   * The handler receives typed errors, defects and interruption causes that the
+   * channel fails with (for example through [[ZChannel.interruptAs]]). It does
+   * not run when the fiber running the channel is interrupted from outside.
    */
   final def catchAllCause[
     Env1 <: Env,
@@ -167,15 +199,17 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   final def concatMap[Env1 <: Env, InErr1 <: InErr, InElem1 <: InElem, InDone1 <: InDone, OutErr1 >: OutErr, OutElem2](
     f: OutElem => ZChannel[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem2, Any]
   )(implicit trace: Trace): ZChannel[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem2, Any] =
-    concatMapWith(f)((_, _) => (), (_, _) => ())
+    concatMapWith(f)(unitFn2, unitFn2)
 
   /**
    * Returns a new channel whose outputs are fed to the specified factory
    * function, which creates new channels in response. These new channels are
    * sequentially concatenated together, and all their outputs appear as outputs
-   * of the newly returned channel. The provided merging function is used to
-   * merge the terminal values of all channels into the single terminal value of
-   * the returned channel.
+   * of the newly returned channel.
+   *
+   * `g` combines the terminal values of the created channels, in order. `h`
+   * then combines that result with the terminal value of this channel to give
+   * the terminal value of the returned channel.
    */
   final def concatMapWith[
     Env1 <: Env,
@@ -267,8 +301,13 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   }
 
   /**
-   * Returns a new channel which is the same as this one but applies the given
-   * ZIO function to the input channel's error value.
+   * Returns a new channel which is the same as this one but handles a typed
+   * error from upstream with the given ZIO function.
+   *
+   * When upstream fails with a typed error, `f` runs: if it succeeds, this
+   * channel sees upstream finish with that value; if it fails, this channel
+   * sees that failure as the upstream error. An upstream cause without a typed
+   * error (a defect or an interruption) reaches this channel unchanged.
    */
   final def contramapErrorZIO[InErr0, Env1 <: Env](
     f: InErr0 => ZIO[Env1, InErr, InDone]
@@ -360,8 +399,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     }
 
   /**
-   * Returns a new channel which reads all the elements from upstream's output
-   * channel and ignores them, then terminates with the upstream result value.
+   * Returns a new channel which discards every element that this channel
+   * writes, then terminates with the terminal value of this channel.
    */
   final def drain(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, Nothing, OutDone] = {
     lazy val drainer: ZChannel[Env, OutErr, OutElem, OutDone, OutErr, Nothing, OutDone] =
@@ -395,6 +434,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * On the other hand, if the underlying channel finishes first, then the
    * returned channel will yield the success value of the underlying channel as
    * its terminal value.
+   *
+   * If the effect fails first, the returned channel fails with its error. If
+   * the underlying channel finishes or fails first, the effect is interrupted.
    */
   final def interruptWhen[Env1 <: Env, OutErr1 >: OutErr, OutDone1 >: OutDone](
     io: ZIO[Env1, OutErr1, OutDone1]
@@ -483,10 +525,15 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     ev: OutDone <:< ZChannel[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem1, OutDone2],
     trace: Trace
   ): ZChannel[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem1, OutDone2] =
-    self.flatMap(ev)
+    ZChannel.Fold(
+      self,
+      ZChannel.Fold.foldKIdentity[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem1, OutDone, OutDone2]
+    )
 
   /**
-   * Folds over the result of this channel
+   * Folds over the result of this channel: `onSucc` receives the terminal value
+   * and `onErr` receives a typed error. A failure without a typed error (a
+   * defect or an interruption) is propagated unchanged.
    */
   final def foldChannel[
     Env1 <: Env,
@@ -509,7 +556,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     )
 
   /**
-   * Folds over the result of this channel including any cause of termination
+   * Folds over the result of this channel including any cause of termination:
+   * `onSucc` receives the terminal value and `onErr` receives the full cause of
+   * a failure.
    */
   final def foldCauseChannel[
     Env1 <: Env,
@@ -527,8 +576,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Returns a new channel that will perform the operations of this one, until
-   * failure, and then it will switch over to the operations of the specified
-   * fallback channel.
+   * it fails with a typed error, and then it will switch over to the operations
+   * of the specified fallback channel. A failure without a typed error (a
+   * defect or an interruption) is propagated unchanged.
    */
   final def orElse[
     Env1 <: Env,
@@ -564,8 +614,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     mapErrorCause(_.map(f))
 
   /**
-   * A more powerful version of [[mapError]] which also surfaces the [[Cause]]
-   * of the channel failure
+   * Returns a new channel, which is the same as this one, except the failure
+   * cause of the returned channel is created by applying the specified function
+   * to the full [[Cause]] of this channel's failure.
    */
   final def mapErrorCause[OutErr2](
     f: Cause[OutErr] => Cause[OutErr2]
@@ -582,8 +633,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Returns a new channel, which is the same as this one, except the failure
-   * value of the returned channel is created by applying the specified function
-   * to the failure value of this channel.
+   * value of the returned channel is the result of the specified effect, run on
+   * the typed error of this channel. A failure without a typed error (a defect
+   * or an interruption) is propagated unchanged.
    */
   final def mapErrorZIO[Env1 <: Env, OutErr2](
     f: OutErr => URIO[Env1, OutErr2]
@@ -644,8 +696,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Creates a channel that is like this channel but the given ZIO function gets
-   * applied to each emitted output element, taking `n` elements at once and
-   * mapping them in parallel
+   * applied to each emitted output element, running `f` on up to `n` elements
+   * at the same time. Results are written in the order of the input elements.
    */
   final def mapOutZIOPar[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
@@ -654,12 +706,21 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Creates a channel that is like this channel but the given ZIO function gets
-   * applied to each emitted output element, taking `n` elements at once and
-   * mapping them in parallel
+   * applied to each emitted output element, running `f` on up to `n` elements
+   * at the same time. Results are written in the order of the input elements.
+   * When `f` fails, the running effects are interrupted and the returned
+   * channel fails with that error.
+   *
    * @param n
-   *   The maximum number of elements to map in parallel
+   *   The maximum number of elements to map in parallel. The internal buffer
+   *   holds up to `n + bufferSize` in-flight elements (unbounded when `n +
+   *   bufferSize > 65536`), so a very large `n` with a slow consumer will read
+   *   ahead through the stream.
    * @param bufferSize
-   *   Number of elements that can be buffered downstream
+   *   Number of completed elements that can be buffered downstream in addition
+   *   to the `n` elements being mapped concurrently (queue capacity `n +
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
+   *   than 1 are treated as 1.
    */
   final def mapOutZIOPar[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int, bufferSize: Int = 16)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
@@ -669,8 +730,13 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val queueReader = ZChannel.fromInput(input)
         val n0          = n.toLong
-        val bufferSize0 = bufferSize
-        val outgoing    = Queue.unsafe.bounded[Fiber[Either[Unit, OutDone], OutElem2]](bufferSize0, fiberId)(Unsafe)
+        val inFlight    = math.max(0L, n0) + math.max(1, bufferSize).toLong
+        // A bounded queue allocates its whole array, so a very large `n` gets an unbounded one
+        val outgoing =
+          if (inFlight <= 65536L)
+            Queue.unsafe.bounded[Fiber[Either[Unit, OutDone], OutElem2]](inFlight.toInt, fiberId)(Unsafe)
+          else
+            Queue.unsafe.unbounded[Fiber[Either[Unit, OutDone], OutElem2]](fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failureRef  = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
@@ -738,16 +804,17 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
               }
             }
 
-          writer.embedInput(input)
+          writer.embedInput(input).ensuring(outgoing.shutdown)
         }
       }
     }
 
   /**
    * Creates a channel that is like this channel but the given ZIO function gets
-   * applied to each emitted output element, taking `n` elements at once and
-   * mapping them in parallel. Order of elements downstream is not guaranteed to
-   * be preserved.
+   * applied to each emitted output element, running `f` on up to `n` elements
+   * at the same time. Results are written in the order in which the effects
+   * complete, so the order of the input elements is not preserved.
+   *
    * @param n
    *   The maximum number of elements to map in parallel
    * @param bufferSize
@@ -755,91 +822,102 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    */
   final def mapOutZIOParUnordered[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int, bufferSize: Int = 16)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
-  )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] =
+  )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone] = {
+    import ZChannel.UnorderedResult
+
     ZChannel.unwrapScopedWith { scope =>
-      for {
-        input       <- SingleProducerAsyncInput.make[InErr, InElem, InDone]
-        queueReader  = ZChannel.fromInput(input)
-        outgoing    <- Queue.bounded[Exit[Either[Unit, OutDone], OutElem2]](bufferSize)
-        _           <- scope.addFinalizer(outgoing.shutdown)
-        errorSignal <- Promise.make[Nothing, Unit]
-        permits     <- Semaphore.make(n.toLong)
-        failure      = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
-        pull        <- (queueReader >>> self).toPullInAlt(scope)
-        childScope  <- scope.fork
-        fiberId     <- ZIO.fiberId
-        _ <-
-          pull.flatMap { outElem =>
-            val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-            for {
-              _ <- permits
-                     .withPermit(
-                       latch.succeedUnit *> f(outElem)
-                         .foldCauseZIO(
-                           cause => {
-                             val continue =
-                               errorSignal.succeedUnit *>
-                                 outgoing.offer(ZChannel.failLeftUnit)
+      ZIO.fiberIdWith { fiberId =>
+        val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
+        val queueReader = ZChannel.fromInput(input)
+        val n0          = n.toLong
+        val bufferSize0 = bufferSize
+        val outgoing    = Queue.unsafe.bounded[UnorderedResult[OutElem2, OutDone]](bufferSize0, fiberId)(Unsafe)
+        val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        val permits     = Semaphore.unsafe.make(n0)(Unsafe)
+        val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-                             if (cause.isInterruptedOnly) continue
-                             else failure.update(_ && cause) *> continue
-                           },
-                           elem => outgoing.offer(Exit.succeed(elem))
-                         )
-                     )
-                     .interruptible
-                     .forkIn(childScope)
-              _ <- latch.await
-            } yield ()
-          }.forever.interruptible
-            .onError(_.failureOrCause match {
-              case Left(x: Left[OutErr, OutDone]) =>
-                failure.update(_ && Cause.fail(x.value)) *>
-                  outgoing.offer(ZChannel.failLeftUnit)
-              case Left(x: Right[OutErr, OutDone]) =>
-                permits.withPermits(n.toLong)(ZIO.unit).interruptible *>
-                  outgoing.offer(Exit.fail(x.asInstanceOf[Either[Unit, OutDone]]))
-              case Right(cause) =>
-                val continue = outgoing.offer(ZChannel.failLeftUnit)
-
-                if (cause.isInterruptedOnly) continue
-                else failure.update(_ && cause) *> continue
-            })
-            .ignore
-            .raceFirst(ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal))
-            .forkIn(scope)
-      } yield {
-        lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
-          ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
-            outgoing.take.flatMap {
-              case s: Exit.Success[OutElem2] => Exit.succeed(ZChannel.write(s.value) *> writer)
-              case f: Exit.Failure[Either[Unit, OutDone]] =>
-                val failure0 = failure.unsafe.get(Unsafe)
-                val out = f.cause.failureOrCause match {
-                  case Left(_: Left[Unit, OutDone]) => ZChannel.refailCause(failure0)
-                  case Left(x: Right[Unit, OutDone]) =>
-                    if (failure0 eq Cause.empty) ZChannel.succeedNow(x.value)
-                    else ZChannel.refailCause(failure0)
-                  case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(failure0)
-                  case Right(cause)                    => ZChannel.refailCause(cause)
-                }
-                outgoing.shutdown.as(out)
-            }
+        val setFinalizer: UIO[Unit] =
+          ZIO.uninterruptible {
+            scope.addFinalizer(outgoing.shutdown)
           }
 
-        writer.embedInput(input)
+        for {
+          _          <- setFinalizer
+          pull       <- (queueReader >>> self).toPullInAlt(scope)
+          childScope <- scope.fork
+          processElems = pull.flatMap { outElem =>
+                           val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+
+                           permits
+                             .withPermit(
+                               latch.succeedUnit *> f(outElem)
+                                 .foldCauseZIO(
+                                   cause => {
+                                     val continue =
+                                       errorSignal.succeedUnit *>
+                                         outgoing.offer(UnorderedResult.Failure)
+
+                                     if (cause.isInterruptedOnly) continue
+                                     else failure.update(_ && cause) *> continue
+                                   },
+                                   elem => outgoing.offer(UnorderedResult.Value(elem))
+                                 )
+                             )
+                             .interruptible
+                             .forkIn(childScope) *> latch.await
+                         }.forever.interruptible
+                           .onError(_.failureOrCause match {
+                             case Left(x: Left[OutErr, OutDone]) =>
+                               failure.update(_ && Cause.fail(x.value)) *>
+                                 outgoing.offer(UnorderedResult.Failure)
+                             case Left(x: Right[OutErr, OutDone]) =>
+                               permits.withPermits(n0)(ZIO.unit).interruptible *>
+                                 outgoing.offer(UnorderedResult.Done(x.value))
+                             case Right(cause) =>
+                               val continue = outgoing.offer(UnorderedResult.Failure)
+
+                               if (cause.isInterruptedOnly) continue
+                               else failure.update(_ && cause) *> continue
+                           })
+                           .ignore
+
+          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+        } yield {
+          lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
+            ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
+              outgoing.take.flatMap {
+                case s: UnorderedResult.Value[OutElem2] => Exit.succeed(ZChannel.write(s.value) *> writer)
+                case d: UnorderedResult.Done[OutDone] =>
+                  val failure0 = failure.unsafe.get(Unsafe)
+                  val out =
+                    if (failure0 eq Cause.empty) ZChannel.succeedNow(d.done)
+                    else ZChannel.refailCause(failure0)
+                  outgoing.shutdown.as(out)
+                case _: UnorderedResult.Failure.type => // the cause, if any, is in `failure`
+                  val failure0 = failure.unsafe.get(Unsafe)
+                  outgoing.shutdown.as(ZChannel.refailCause(failure0))
+              }
+            }
+
+          writer.embedInput(input).ensuring(outgoing.shutdown)
+        }
       }
     }
+  }
 
   /**
    * Returns a new channel which creates a new channel for each emitted element
-   * and merges some of them together. Different merge strategies control what
-   * happens if there are more than the given maximum number of channels gets
-   * created. See [[ZChannel.mergeAll]].
+   * and runs up to `n` of them at the same time, merging their outputs. With
+   * `BackPressure`, a new channel waits while `n` are running. With
+   * `BufferSliding`, the new channel starts without waiting, and an earlier
+   * channel that is still running may be interrupted. See
+   * [[ZChannel.mergeAll]].
+   *
    * @param n
    *   The maximum number of channels to merge
    * @param bufferSize
-   *   Number of elements that can be buffered from upstream for the merging
+   *   Capacity of the queue that holds the elements written by the merged
+   *   channels until downstream reads them
    * @param mergeStrategy
    *   Merge strategy, either back pressure or sliding.
    * @param f
@@ -891,6 +969,10 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * channel, where the behavior of the returned channel on left or right early
    * termination is decided by the specified `leftDone` and `rightDone` merge
    * decisions.
+   *
+   * Both channels run at the same time and their output elements are
+   * interleaved. They read from the same upstream input, and each upstream
+   * element goes to one of them.
    */
   final def mergeWith[
     Env1 <: Env,
@@ -1073,18 +1155,45 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   final def pipeTo[Env1 <: Env, OutErr2, OutElem2, OutDone2](
     that: => ZChannel[Env1, OutErr, OutElem, OutDone, OutErr2, OutElem2, OutDone2]
   )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr2, OutElem2, OutDone2] =
-    ZChannel.PipeTo(() => self, () => that)
+    if (self eq ZChannel.identityAny)
+      ZChannel.suspend(that.asInstanceOf[ZChannel[Env1, InErr, InElem, InDone, OutErr2, OutElem2, OutDone2]])
+    else ZChannel.PipeTo(() => self, () => that)
 
   /**
    * Returns a new channel that pipes the output of this channel into the
    * specified channel and preserves this channel's failures without providing
-   * them to the other channel for observation.
+   * them to the other channel as typed errors.
+   *
+   * The other channel sees a failure of this channel as a defect. When the
+   * other channel propagates that cause, the returned channel fails with the
+   * original cause of this channel.
    */
   final def pipeToOrFail[Env1 <: Env, OutErr1 >: OutErr, OutElem2, OutDone2](
     that: => ZChannel[Env1, Nothing, OutElem, OutDone, OutErr1, OutElem2, OutDone2]
   )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone2] =
     ZChannel.suspend {
+      val that0 = that
+      if (self eq ZChannel.identityAny) {
+        that0.asInstanceOf[ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone2]]
+      } else if (that0 eq ZChannel.identityAny) {
+        self.asInstanceOf[ZChannel[Env1, InErr, InElem, InDone, OutErr1, OutElem2, OutDone2]]
+      } else {
+        self >>> that0.failOnInputError[OutErr1]
+      }
+    }
 
+  /**
+   * Returns a new channel that accepts input failures and fails with them.
+   *
+   * This channel sees an input failure as a defect. When this channel
+   * propagates that cause, the returned channel fails with the original input
+   * failure. This is useful for running the channel of a [[ZSink]] as part of a
+   * channel that receives input failures.
+   */
+  private[stream] final def failOnInputError[OutErr1 >: OutErr](implicit
+    trace: Trace
+  ): ZChannel[Env, OutErr1, InElem, InDone, OutErr1, OutElem, OutDone] =
+    ZChannel.suspend {
       class ChannelFailure(val err: Cause[OutErr1]) extends Throwable(null, null, true, false) {
         override def getMessage: String = err.unified.headOption.fold("<unknown>")(_.message)
 
@@ -1106,7 +1215,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       }
       var channelFailure: ChannelFailure = null
 
-      lazy val reader: ZChannel[Env, OutErr, OutElem, OutDone, Nothing, OutElem, OutDone] =
+      lazy val reader: ZChannel[Env, OutErr1, InElem, InDone, Nothing, InElem, InDone] =
         ZChannel.readWithCause(
           elem => ZChannel.write(elem) *> reader,
           err => {
@@ -1116,7 +1225,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           done => ZChannel.succeedNow(done)
         )
 
-      lazy val writer: ZChannel[Env1, OutErr1, OutElem2, OutDone2, OutErr1, OutElem2, OutDone2] =
+      lazy val writer: ZChannel[Env, OutErr1, OutElem, OutDone, OutErr1, OutElem, OutDone] =
         ZChannel.readWithCause(
           elem => ZChannel.write(elem) *> writer,
           cause =>
@@ -1139,7 +1248,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           done => ZChannel.succeedNow(done)
         )
 
-      self >>> reader >>> that >>> writer
+      reader >>> self >>> writer
     }
 
   /**
@@ -1152,7 +1261,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     ZChannel.Provide(() => env, self)
 
   /**
-   * Provides a layer to the channel, which translates it to another level.
+   * Provides a layer to the channel. The layer is built when the channel starts
+   * and released when the channel finishes.
    */
   final def provideLayer[OutErr1 >: OutErr, Env0](
     layer: => ZLayer[Env0, OutErr1, Env]
@@ -1209,6 +1319,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   final def runDrain(implicit ev1: Any <:< InElem, trace: Trace): ZIO[Env, OutErr, OutDone] =
     self.drain.run
 
+  /**
+   * Runs the channel like `run`, but adds closing the channel to `scope` as a
+   * finalizer: the finalizers that are still open when the channel finishes run
+   * when `scope` closes. The channel must not read any input or write any
+   * output.
+   */
   final def runIn(
     scope: => Scope
   )(implicit ev1: Any <:< InElem, ev2: OutElem <:< Nothing, trace: Trace): ZIO[Env, OutErr, OutDone] = {
@@ -1218,7 +1334,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
             () => self,
             null,
-            executeCloseLastSubstream = identity[URIO[Env, Any]]
+            executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
           )
         )
       ) { (exec, exit: Exit[OutErr, OutDone]) =>
@@ -1271,8 +1387,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * Run the channel until it finishes with a done value or fails with an error.
    * The channel must not read any input or write any output.
    *
-   * Closing the channel, which includes execution of all the finalizers
-   * attached to the channel will be added to the current scope as a finalizer.
+   * Closing the channel is added to the current scope as a finalizer: the
+   * finalizers that are still open when the channel finishes run when that
+   * scope closes. Finalizers that already ran before the channel finished, such
+   * as those of the left side of `*>`, are not delayed. The finalizers of the
+   * upstream side of `>>>` can still be open at that point, even when upstream
+   * finished first.
    */
   final def runScoped(implicit
     ev1: Any <:< InElem,
@@ -1286,7 +1406,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * value when succeeds
    */
   final def unit(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, Unit] =
-    self.as(())
+    self.flatMap(ZChannel.unitChannelFn)
 
   /**
    * Updates a service in the environment of this channel.
@@ -1311,6 +1431,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
   final def toPull(implicit trace: Trace): ZIO[Env with Scope, Nothing, ZIO[Env, OutErr, Either[OutDone, OutElem]]] =
     ZIO.scopeWith(self.toPullIn(_))
 
+  /**
+   * Returns an effect that can be used to repeatedly pull elements from the
+   * channel, like `toPull`, adding the channel's finalizers to `scope`. The
+   * pull effect fails with the channel's failure, or succeeds with `Right` of
+   * an emitted element or `Left` of the done value.
+   */
   final def toPullIn(
     scope: => Scope
   )(implicit trace: Trace): ZIO[Env, Nothing, ZIO[Env, OutErr, Either[OutDone, OutElem]]] =
@@ -1363,6 +1489,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       setFinalizer.as(pull)
     }
 
+  /**
+   * Returns an effect that can be used to repeatedly pull elements from the
+   * channel, adding the channel's finalizers to `scope`. The pull effect
+   * succeeds with an emitted element. Once the channel has finished, it fails
+   * with `Left` of the channel's typed error or `Right` of its done value.
+   */
   final def toPullInAlt(
     scope: => Scope
   )(implicit trace: Trace): ZIO[Env, Nothing, ZIO[Env, Either[OutErr, OutDone], OutElem]] =
@@ -1493,7 +1625,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
   /**
    * Creates a new channel which runs in parallel this and the other channel and
-   * when both succeeds finishes with a tuple of both channel's done value
+   * when both succeed finishes with both done values combined by `Zippable`
+   * (`Unit` values are dropped and nested tuples are flattened).
    */
   final def zipPar[
     Env1 <: Env,
@@ -1567,9 +1700,26 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
     (self zip that).map(_._2)
 }
 
+/**
+ * Constructors for [[ZChannel]] values, and the types that configure how
+ * channels are merged ([[ZChannel.MergeDecision]] and
+ * [[ZChannel.MergeStrategy]]).
+ */
 object ZChannel {
   private val failLeftUnit = Exit.fail(Left(()))
   private val failUnit     = Exit.failCause(Cause.unit)
+
+  /**
+   * What `mapOutZIOParUnordered` passes from its producer to its writer: an
+   * element, the done value of the upstream channel, or the end of the stream
+   * after a failure, whose cause the writer reads from its `Ref`.
+   */
+  private sealed trait UnorderedResult[+OutElem, +OutDone]
+  private object UnorderedResult {
+    final case class Value[+OutElem](value: OutElem) extends UnorderedResult[OutElem, Nothing]
+    final case class Done[+OutDone](done: OutDone)   extends UnorderedResult[Nothing, OutDone]
+    case object Failure                              extends UnorderedResult[Nothing, Nothing]
+  }
 
   private[zio] final case class PipeTo[
     Env,
@@ -1628,7 +1778,15 @@ object ZChannel {
     value: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
     k: Fold.K[Env, InErr, InElem, InDone, OutErr, OutErr2, OutElem, OutDone, OutDone2]
   ) extends ZChannel[Env, InErr, InElem, InDone, OutErr2, OutElem, OutDone2]
+
+  /**
+   * Continuations used internally by the channel interpreter.
+   */
   object Fold {
+
+    /**
+     * Continuation used internally by the channel interpreter.
+     */
     sealed abstract class Continuation[-Env, -InErr, -InElem, -InDone, OutErr, +OutErr2, +OutElem, OutDone, +OutDone2]
     private[zio] final case class K[-Env, -InErr, -InElem, -InDone, OutErr, +OutErr2, +OutElem, OutDone, +OutDone2](
       onSuccess: OutDone => ZChannel[Env, InErr, InElem, InDone, OutErr2, OutElem, OutDone2],
@@ -1643,23 +1801,31 @@ object ZChannel {
     private[zio] final case class Finalizer[Env, OutErr, OutDone](finalizer: Exit[OutErr, OutDone] => URIO[Env, Any])
         extends Continuation[Env, Any, Any, Any, OutErr, Nothing, Nothing, OutDone, Nothing]
 
-    private[this] def SuccessIdentity(implicit
-      trace: Trace
-    ): Any => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any] =
-      ZChannel.succeedNow(_)
+    private[this] val SuccessIdentity: Any => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any] =
+      ZChannel.succeedNow(_)(Trace.empty)
 
-    private[zio] def successIdentity[Z](implicit trace: Trace): Z => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Z] =
+    private[stream] def successIdentity[Z](implicit
+      trace: Trace
+    ): Z => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Z] =
       SuccessIdentity.asInstanceOf[Z => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Z]]
 
-    private[this] def FailCauseIdentity(implicit
-      trace: Trace
-    ): Cause[Any] => ZChannel[Any, Any, Any, Any, Any, Nothing, Nothing] =
+    private[this] val FailCauseIdentity: Cause[Any] => ZChannel[Any, Any, Any, Any, Any, Nothing, Nothing] =
       ZChannel.refailCause
 
-    private[zio] def failCauseIdentity[E](implicit
+    private[stream] def failCauseIdentity[E](implicit
       trace: Trace
     ): Cause[E] => ZChannel[Any, Any, Any, Any, E, Nothing, Nothing] =
       FailCauseIdentity.asInstanceOf[Cause[E] => ZChannel[Any, Any, Any, Any, E, Nothing, Nothing]]
+
+    private[this] val FoldKIdentity =
+      new Fold.K[Any, Any, Any, Any, Any, Any, Any, Any, Any](
+        v => v.asInstanceOf[ZChannel[Any, Any, Any, Any, Any, Any, Any]],
+        FailCauseIdentity
+      )
+
+    private[stream] def foldKIdentity[Env1, InErr1, InElem1, InDone1, OutErr1, OutElem1, OutDone, OutDone2]
+      : Fold.K[Env1, InErr1, InElem1, InDone1, OutErr1, OutErr1, OutElem1, OutDone, OutDone2] =
+      FoldKIdentity.asInstanceOf[Fold.K[Env1, InErr1, InElem1, InDone1, OutErr1, OutErr1, OutElem1, OutDone, OutDone2]]
   }
 
   private[zio] final case class Bridge[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone](
@@ -1689,16 +1855,38 @@ object ZChannel {
     inner: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
   ) extends ZChannel[Any, InErr, InElem, InDone, OutErr, OutElem, OutDone]
 
+  /**
+   * Creates a channel that runs `acquire` uninterruptibly, writes the acquired
+   * value as its only output element and runs `release` on it when the channel
+   * is closed. When the element is consumed by `concatMap` or by a downstream
+   * channel (`>>>`), the channel is closed after that consumer has finished.
+   *
+   * If `acquire` fails, the channel fails with that error and `release` does
+   * not run.
+   */
   def acquireReleaseOutWith[Env, OutErr, Acquired](acquire: => ZIO[Env, OutErr, Acquired])(
     release: Acquired => URIO[Env, Any]
   )(implicit trace: Trace): ZChannel[Env, Any, Any, Any, OutErr, Acquired, Unit] =
     acquireReleaseOutExitWith(acquire)((z, _) => release(z))
 
+  /**
+   * Creates a channel that runs `acquire` uninterruptibly, writes the acquired
+   * value as its only output element and runs `release` on it when the channel
+   * is closed, like `acquireReleaseOutWith`. `release` also receives the `Exit`
+   * the channel is closed with: for example, when a `concatMap` consumer of the
+   * element fails, `release` receives that failure.
+   */
   def acquireReleaseOutExitWith[Env, OutErr, Acquired](acquire: => ZIO[Env, OutErr, Acquired])(
     release: (Acquired, Exit[Any, Any]) => URIO[Env, Any]
   )(implicit trace: Trace): ZChannel[Env, Any, Any, Any, OutErr, Acquired, Unit] =
     BracketOut(() => acquire, release)
 
+  /**
+   * Creates a channel that runs `acquire` uninterruptibly, continues as the
+   * channel that `use` creates from the acquired value, and runs `release` when
+   * that channel finishes, fails or is interrupted. If `acquire` fails, the
+   * channel fails with that error and `release` does not run.
+   */
   def acquireReleaseWith[Env, InErr, InElem, InDone, OutErr, Acquired, OutElem2, OutDone](
     acquire: => ZIO[Env, OutErr, Acquired]
   )(release: Acquired => URIO[Env, Any])(
@@ -1708,6 +1896,13 @@ object ZChannel {
       release(a)
     )(use)
 
+  /**
+   * Creates a channel that runs `acquire` uninterruptibly, continues as the
+   * channel that `use` creates from the acquired value, and runs `release` with
+   * the `Exit` of that channel when it finishes, fails or is interrupted. If
+   * `acquire` fails, the channel fails with that error and `release` does not
+   * run.
+   */
   def acquireReleaseExitWith[Env, InErr, InElem, InDone, OutErr, Acquired, OutElem2, OutDone](
     acquire: => ZIO[Env, OutErr, Acquired]
   )(release: (Acquired, Exit[OutErr, OutDone]) => URIO[Env, Any])(
@@ -1732,8 +1927,9 @@ object ZChannel {
 
   /**
    * Creates a channel backed by a buffer. When the buffer is empty, the channel
-   * will simply passthrough its input as output. However, when the buffer is
-   * non-empty, the value inside the buffer will be passed along as output.
+   * passes its input through as output. When the buffer is non-empty, the
+   * channel first writes the value inside the buffer and resets the buffer to
+   * `empty`.
    */
   def buffer[InErr, InElem, InDone](
     empty: => InElem,
@@ -1765,11 +1961,22 @@ object ZChannel {
       buffer(empty, isEmpty, ref)
     }
 
+  /**
+   * Creates a channel backed by a buffer of chunks, like `buffer` with the
+   * empty chunk as the empty value: when the buffer holds a non-empty chunk,
+   * the channel first writes that chunk and empties the buffer, then passes its
+   * input through.
+   */
   def bufferChunk[InErr, InElem, InDone](
     ref: => Ref[Chunk[InElem]]
   )(implicit trace: Trace): ZChannel[Any, InErr, Chunk[InElem], InDone, InErr, Chunk[InElem], InDone] =
     buffer[InErr, Chunk[InElem], InDone](Chunk.empty, _.isEmpty, ref)
 
+  /**
+   * Creates a channel that runs each channel written by `channels` in turn, to
+   * completion, and writes all their output elements. The terminal values are
+   * discarded.
+   */
   def concatAll[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     channels: => ZChannel[
       Env,
@@ -1781,8 +1988,16 @@ object ZChannel {
       Any
     ]
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, Any] =
-    concatAllWith(channels)((_, _) => (), (_, _) => ())
+    concatAllWith(channels)(unitFn2, unitFn2)
 
+  /**
+   * Creates a channel that runs each channel written by `channels` in turn, to
+   * completion, and writes all their output elements.
+   *
+   * `f` combines the terminal values of the inner channels, in order, and `g`
+   * combines that result with the terminal value of `channels` to give the
+   * terminal value of the returned channel.
+   */
   def concatAllWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone, OutDone2, OutDone3](
     channels: => ZChannel[
       Env,
@@ -1804,20 +2019,40 @@ object ZChannel {
       (channel: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]) => channel
     )
 
+  /**
+   * Creates a channel that succeeds immediately with the given value. Unlike
+   * `succeed`, the value is evaluated when this method is called.
+   */
   def succeedNow[Z](result: Z)(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Z] =
     SucceedNow(result)
 
+  /**
+   * Creates a channel that succeeds with the result of applying `f` to the
+   * environment of the channel.
+   */
   def succeedWith[R, Z](f: ZEnvironment[R] => Z)(implicit
     trace: Trace
   ): ZChannel[R, Any, Any, Any, Nothing, Nothing, Z] =
     ZChannel.fromZIO(ZIO.environmentWith[R](f))
 
+  /**
+   * Creates a channel that writes the given element as its only output element
+   * and succeeds with `Unit`.
+   */
   def write[Out](out: Out)(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
     Emit(out)
 
+  /**
+   * Creates a channel that writes the given elements one by one, in order, and
+   * succeeds with `Unit`.
+   */
   def writeAll[Out](outs: Out*)(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
     writeChunk(Chunk.fromIterable(outs))
 
+  /**
+   * Creates a channel that writes the elements of the given chunk one by one,
+   * in order, as separate output elements, and succeeds with `Unit`.
+   */
   def writeChunk[Out](
     outs: Chunk[Out]
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
@@ -1854,24 +2089,49 @@ object ZChannel {
   def environmentWithZIO[Env]: ZChannel.EnvironmentWithZIOPartiallyApplied[Env] =
     new ZChannel.EnvironmentWithZIOPartiallyApplied[Env]
 
+  /**
+   * Creates a channel that fails with the given error. The error is evaluated
+   * lazily, when the channel runs.
+   */
   def fail[E](e: => E)(implicit trace: Trace): ZChannel[Any, Any, Any, Any, E, Nothing, Nothing] =
     failCause(Cause.fail(e))
 
+  /**
+   * Creates a channel that fails with the value of a `Left` or succeeds with
+   * the value of a `Right`. The `Either` is evaluated when the channel runs.
+   */
   def fromEither[E, A](either: => Either[E, A])(implicit
     trace: Trace
   ): ZChannel[Any, Any, Any, Any, E, Nothing, A] =
     ZChannel.suspend(either.fold(ZChannel.fail(_), ZChannel.succeed(_)))
 
+  /**
+   * Creates a channel that subscribes to the hub when it starts and writes the
+   * value of each `Right` it receives. The first `Left` ends the channel: it
+   * fails or succeeds as that `Exit` does. The subscription is closed when the
+   * channel finishes.
+   */
   def fromHub[Err, Done, Elem](
     hub: => Hub[Either[Exit[Err, Done], Elem]]
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Err, Elem, Done] =
     ZChannel.unwrapScoped(hub.subscribe.map(fromQueue(_)))
 
+  /**
+   * Subscribes to the hub in the current scope and returns a channel that
+   * writes the value of each `Right` it receives. The first `Left` ends the
+   * channel: it fails or succeeds as that `Exit` does. The subscription stays
+   * open until the scope closes.
+   */
   def fromHubScoped[Err, Done, Elem](
     hub: => Hub[Either[Exit[Err, Done], Elem]]
   )(implicit trace: Trace): ZIO[Scope, Nothing, ZChannel[Any, Any, Any, Any, Err, Elem, Done]] =
     hub.subscribe.map(fromQueue(_))
 
+  /**
+   * Creates a channel that succeeds with the value of a `Some`, or fails with
+   * `None` when the option is empty. The option is evaluated when the channel
+   * runs.
+   */
   def fromOption[A](option: => Option[A])(implicit
     trace: Trace
   ): ZChannel[Any, Any, Any, Any, None.type, Nothing, A] =
@@ -1879,6 +2139,11 @@ object ZChannel {
       option.fold[ZChannel[Any, Any, Any, Any, None.type, Nothing, A]](ZChannel.fail(None))(ZChannel.succeed(_))
     )
 
+  /**
+   * Creates a channel that takes values from the queue and writes the value of
+   * each `Right`. The first `Left` ends the channel: it fails or succeeds as
+   * that `Exit` does, and later queue values are not taken.
+   */
   def fromQueue[Err, Done, Elem](
     queue: => Dequeue[Either[Exit[Err, Done], Elem]]
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Err, Elem, Done] =
@@ -1896,32 +2161,69 @@ object ZChannel {
       fromQueue(queue)
     }
 
+  /**
+   * Creates a channel that runs the given effect when the channel runs and
+   * succeeds with its result, or fails with its error. The channel writes no
+   * output.
+   */
   def fromZIO[R, E, A](zio: => ZIO[R, E, A])(implicit trace: Trace): ZChannel[R, Any, Any, Any, E, Nothing, A] =
     FromZIO(() => zio)
 
+  /**
+   * Creates a channel that fails with the given cause. The cause is evaluated
+   * lazily, when the channel runs.
+   */
   def failCause[E](cause: => Cause[E])(implicit
     trace: Trace
   ): ZChannel[Any, Any, Any, Any, E, Nothing, Nothing] =
     Fail(() => cause)
 
+  /**
+   * Creates a channel that writes every element it reads and passes upstream
+   * failures and the upstream done value through unchanged.
+   */
   def identity[Err, Elem, Done](implicit trace: Trace): ZChannel[Any, Err, Elem, Done, Err, Elem, Done] =
-    readWithCause(
-      (in: Elem) => write(in) *> identity[Err, Elem, Done],
-      (err: Cause[Err]) => failCause(err),
-      (done: Done) => succeedNow(done)
-    )
+    identityAny.asInstanceOf[ZChannel[Any, Err, Elem, Done, Err, Elem, Done]]
 
+  /**
+   * Creates a channel that fails with an interruption cause carrying the given
+   * fiber id.
+   */
   def interruptAs(fiberId: => FiberId)(implicit
     trace: Trace
   ): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =
     failCause(Cause.interrupt(fiberId))
 
+  /**
+   * Creates a channel that runs the scoped effect in a new scope, writes its
+   * result as the only output element and closes the scope when the channel is
+   * closed. When the element is consumed by `concatMap`, the scope closes after
+   * that consumer has finished.
+   */
   def scoped[R]: ScopedPartiallyApplied[R] =
     new ScopedPartiallyApplied[R]
 
+  /**
+   * Creates a channel that runs `f` with a new scope, writes its result as the
+   * only output element and closes the scope when the channel is closed. When
+   * the element is consumed by `concatMap`, the scope closes after that
+   * consumer has finished.
+   */
   def scopedWith[R, E, A](f: Scope => ZIO[R, E, A])(implicit trace: Trace): ZChannel[R, Any, Any, Any, E, A, Any] =
     ZChannel.unwrapScoped(ZIO.scopeWith(scope => Exit.succeed(ZChannel.fromZIO(f(scope)).flatMap(ZChannel.write))))
 
+  /**
+   * Creates a channel that runs the channels written by `channels`, up to `n`
+   * of them at the same time, and writes their output elements in the order
+   * they arrive. When one of them fails, the others are interrupted and the
+   * returned channel fails with that error.
+   *
+   * When a new channel is written, `MergeStrategy.BackPressure` waits while `n`
+   * channels are running. `MergeStrategy.BufferSliding` starts the new channel
+   * without waiting, and an earlier channel that is still running may be
+   * interrupted. `bufferSize` is the capacity of the queue that holds output
+   * elements until downstream reads them.
+   */
   def mergeAll[Env, InErr, InElem, InDone, OutErr, OutElem](
     channels: => ZChannel[
       Env,
@@ -1936,8 +2238,13 @@ object ZChannel {
     bufferSize: => Int = 16,
     mergeStrategy: => MergeStrategy = MergeStrategy.BackPressure
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, Any] =
-    mergeAllWith(channels, n, bufferSize, mergeStrategy)((_, _) => ())
+    mergeAllWith(channels, n, bufferSize, mergeStrategy)(unitFn2)
 
+  /**
+   * Creates a channel that runs all the channels written by `channels` at the
+   * same time and writes their output elements in the order they arrive, like
+   * `mergeAll` with `n` set to `Int.MaxValue`.
+   */
   def mergeAllUnbounded[Env, InErr, InElem, InDone, OutErr, OutElem](
     channels: => ZChannel[
       Env,
@@ -1951,6 +2258,11 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, Any] =
     mergeAll(channels, Int.MaxValue)
 
+  /**
+   * Creates a channel that runs all the channels written by `channels` at the
+   * same time, like `mergeAllWith` with `n` set to `Int.MaxValue`. `f` combines
+   * the terminal values of the inner channels and of `channels`.
+   */
   def mergeAllUnboundedWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     channels: => ZChannel[
       Env,
@@ -1966,6 +2278,16 @@ object ZChannel {
   ): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     mergeAllWith(channels, Int.MaxValue)(f)
 
+  /**
+   * Creates a channel that runs the channels written by `channels`, up to `n`
+   * of them at the same time, and writes their output elements in the order
+   * they arrive, like `mergeAll`.
+   *
+   * `f` combines the terminal values of the inner channels in the order they
+   * finish, and then combines that result with the terminal value of
+   * `channels`. When `channels` writes no channel, the returned channel
+   * succeeds with the terminal value of `channels`.
+   */
   def mergeAllWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     channels: ZChannel[
       Env,
@@ -1999,7 +2321,7 @@ object ZChannel {
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
         val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
-        val lastDone       = new AtomicReference(null.asInstanceOf[OutDone])
+        val lastDone       = new AtomicReference[OutDone](NoValue.asInstanceOf[OutDone])
         val errorSignal    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits        = Semaphore.unsafe.make(n0)(Unsafe)
 
@@ -2013,9 +2335,12 @@ object ZChannel {
               cause.failureOrCause match {
                 case Left(x: Right[OutErr, OutDone]) =>
                   ZIO.succeed {
-                    lastDone.updateAndGet {
-                      case null     => x.value
-                      case lastDone => f(lastDone, x.value)
+                    // `lastDone` is `NoValue` until an inner channel is done,
+                    // because a done value can be `null`.
+                    lastDone.updateAndGet { lastDone =>
+                      val isFirstDone = lastDone.asInstanceOf[AnyRef] eq NoValue
+                      if (isFirstDone) x.value
+                      else f(lastDone, x.value)
                     }
                   }
                 case Left(l: Left[OutErr, OutDone]) =>
@@ -2087,10 +2412,10 @@ object ZChannel {
                      case Left(x: Right[OutErr, OutDone]) =>
                        permits.withPermits(n0)(ZIO.unit).interruptible *>
                          ZIO.suspendSucceed {
-                           lastDone.get match {
-                             case null     => outgoing.offer(Result.Done(x.value))
-                             case lastDone => outgoing.offer(Result.Done(f(lastDone, x.value)))
-                           }
+                           val last          = lastDone.get
+                           val noInnerIsDone = last.asInstanceOf[AnyRef] eq NoValue
+                           if (noInnerIsDone) outgoing.offer(Result.Done(x.value))
+                           else outgoing.offer(Result.Done(f(last, x.value)))
                          }
                      case Left(l: Left[OutErr, OutDone]) => outgoing.offer(Result.Error(l.value))
                      case Right(cause)                   => outgoing.offer(Result.Fatal(cause))
@@ -2109,12 +2434,19 @@ object ZChannel {
               }
             }
 
-          consumer.embedInput(input)
+          consumer.embedInput(input).ensuring(outgoing.shutdown)
         }
       }
     }
   }
 
+  /**
+   * Creates a channel that runs the channels written by `channels`, up to `n`
+   * of them at the same time, with the back pressure merge strategy, like the
+   * other `mergeAllWith` overload. Passing `MergeStrategy.BackPressure` as the
+   * argument selects this overload. To call the other one, omit the argument or
+   * pass a value typed as `MergeStrategy`.
+   */
   @deprecated("use mergeAllWith with `MergeStrategy`", "2.1.7")
   def mergeAllWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     channels: ZChannel[
@@ -2138,6 +2470,11 @@ object ZChannel {
   final def never(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Nothing, Nothing] =
     ZChannel.fromZIO(ZIO.never)
 
+  /**
+   * Provides the part `Env` of the environment of `channel` with the given
+   * layer, leaving the remainder `Env1` to be provided. The layer is built when
+   * the channel starts and released when the channel finishes.
+   */
   def provideLayer[Env0, Env, Env1, InErr, InElem, InDone, OutErr, OutElem, OutDone](layer: ZLayer[Env0, OutErr, Env])(
     channel: => ZChannel[Env with Env1, InErr, InElem, InDone, OutErr, OutElem, OutDone]
   )(implicit
@@ -2147,6 +2484,12 @@ object ZChannel {
   ): ZChannel[Env0 with Env1, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     ZChannel.suspend(channel.provideSomeLayer[Env0 with Env1](ZLayer.environment[Env1] <*> layer))
 
+  /**
+   * Creates a channel that reads one input: `in` receives the next upstream
+   * element, `halt` receives the cause of an upstream failure and `done`
+   * receives the upstream done value. The returned channel continues as the
+   * channel that the called function creates.
+   */
   def readWithCause[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     in: InElem => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
     halt: Cause[InErr] => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
@@ -2154,6 +2497,15 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     Read[Env, InErr, InElem, InDone, InErr, OutErr, OutElem, OutElem, InDone, OutDone](in, new Fold.K(done, halt))
 
+  /**
+   * Creates a channel that reads one input: `in` receives the next upstream
+   * element, `error` receives a typed upstream error and `done` receives the
+   * upstream done value. The returned channel continues as the channel that the
+   * called function creates.
+   *
+   * An upstream cause without a typed error (a defect or an interruption) makes
+   * the returned channel fail with that cause.
+   */
   def readWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     in: InElem => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
     error: InErr => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
@@ -2161,15 +2513,27 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     readWithCause(in, (c: Cause[InErr]) => c.failureOrCause.fold(error, ZChannel.refailCause(_)), done)
 
+  /**
+   * Creates a channel that reads one element and succeeds with it. When
+   * upstream finishes or fails instead, the channel fails with `e`.
+   */
   def readOrFail[E, In](e: => E)(implicit trace: Trace): ZChannel[Any, Any, In, Any, E, Nothing, In] =
     Read[Any, Any, In, Any, Any, E, Nothing, Nothing, In, In](
       in => SucceedNow(in),
       new Fold.K((_: Any) => ZChannel.fail(e), (_: Any) => ZChannel.fail(e))
     )
 
+  /**
+   * Creates a channel that reads one element and succeeds with it. When
+   * upstream finishes or fails instead, the channel fails with `None`.
+   */
   def read[In](implicit trace: Trace): ZChannel[Any, Any, In, Any, None.type, Nothing, In] =
     readOrFail(None)
 
+  /**
+   * Creates a channel that fails with the given cause, which is already
+   * evaluated. Use it to propagate a cause received from another channel.
+   */
   def refailCause[E](cause: Cause[E]): ZChannel[Any, Any, Any, Any, E, Nothing, Nothing] =
     Fail(() => cause)
 
@@ -2223,24 +2587,48 @@ object ZChannel {
   val unit: ZChannel[Any, Any, Any, Any, Nothing, Nothing, Unit] =
     succeedNow(())(Trace.empty)
 
+  /**
+   * Creates a channel that runs the given effect and then continues as the
+   * channel it produces. If the effect fails, the channel fails with that
+   * error.
+   */
   def unwrap[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     channel: => ZIO[Env, OutErr, ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]]
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     ZChannel.fromZIO(channel).flatten
 
+  /**
+   * Creates a channel that runs the scoped effect in a new scope and then
+   * continues as the channel it produces. The scope closes when that channel
+   * finishes.
+   */
   def unwrapScoped[Env]: UnwrapScopedPartiallyApplied[Env] =
     new UnwrapScopedPartiallyApplied[Env]
 
+  /**
+   * Creates a channel that runs `f` with a new scope and then continues as the
+   * channel it produces. The scope closes when that channel finishes.
+   */
   def unwrapScopedWith[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
     f: Scope => ZIO[Env, OutErr, ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]]
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     ZChannel.concatAllWith(ZChannel.scopedWith(f))((d, _) => d, (d, _) => d)
 
+  /**
+   * Creates a channel that publishes every element it reads to the hub as a
+   * `Right`. When upstream finishes or fails, it publishes a `Left` holding
+   * that `Exit` and finishes.
+   */
   def toHub[Err, Done, Elem](
     hub: => Hub[Either[Exit[Err, Done], Elem]]
   )(implicit trace: Trace): ZChannel[Any, Err, Elem, Done, Nothing, Nothing, Any] =
     toQueue(hub)
 
+  /**
+   * Creates a channel that offers every element it reads to the queue as a
+   * `Right`. When upstream finishes or fails, it offers a `Left` holding that
+   * `Exit` and finishes.
+   */
   def toQueue[Err, Done, Elem](
     queue: => Enqueue[Either[Exit[Err, Done], Elem]]
   )(implicit trace: Trace): ZChannel[Any, Err, Elem, Done, Nothing, Nothing, Any] =
@@ -2290,46 +2678,138 @@ object ZChannel {
     ) extends MergeState[Env, Err, Err1, Err2, Elem, Done, Done1, Done2]
   }
 
+  /**
+   * Decides what a channel built with `ZChannel#mergeWith` does when one of the
+   * two merged channels finishes: either finish now, or wait for the other
+   * channel.
+   */
   sealed abstract class MergeDecision[-R, -E0, -Z0, +E, +Z]
+
+  /**
+   * Constructors for [[ZChannel.MergeDecision]].
+   */
   object MergeDecision {
-    case class Done[R, E, Z](zio: ZIO[R, E, Z])                        extends MergeDecision[R, Any, Any, E, Z]
+
+    /**
+     * Interrupts the other channel and finishes the merged channel with the
+     * result of `zio`.
+     */
+    case class Done[R, E, Z](zio: ZIO[R, E, Z]) extends MergeDecision[R, Any, Any, E, Z]
+
+    /**
+     * Keeps writing the output of the other channel until it finishes, then
+     * finishes the merged channel with the result of `f` applied to the `Exit`
+     * of the other channel.
+     */
     case class Await[R, E0, Z0, E, Z](f: Exit[E0, Z0] => ZIO[R, E, Z]) extends MergeDecision[R, E0, Z0, E, Z]
 
-    def done[R, E, Z](zio: ZIO[R, E, Z]): MergeDecision[R, Any, Any, E, Z]                      = Done(zio)
+    /**
+     * Interrupts the other channel and finishes the merged channel with the
+     * result of `zio`.
+     */
+    def done[R, E, Z](zio: ZIO[R, E, Z]): MergeDecision[R, Any, Any, E, Z] = Done(zio)
+
+    /**
+     * Keeps writing the output of the other channel until it finishes, then
+     * finishes the merged channel with the result of `f` applied to the `Exit`
+     * of the other channel.
+     */
     def await[R, E0, Z0, E, Z](f: Exit[E0, Z0] => ZIO[R, E, Z]): MergeDecision[R, E0, Z0, E, Z] = Await(f)
-    def awaitConst[R, E, Z](zio: ZIO[R, E, Z]): MergeDecision[R, Any, Any, E, Z]                = Await(_ => zio)
+
+    /**
+     * Keeps writing the output of the other channel until it finishes, then
+     * finishes the merged channel with the result of `zio`, ignoring how the
+     * other channel ended.
+     */
+    def awaitConst[R, E, Z](zio: ZIO[R, E, Z]): MergeDecision[R, Any, Any, E, Z] = Await(_ => zio)
   }
 
+  /**
+   * Decides how `ZChannel.mergeAll` and `ZChannel#mergeMap` limit the number of
+   * channels that run at the same time.
+   */
   sealed trait MergeStrategy
+
+  /**
+   * The merge strategies.
+   */
   object MergeStrategy {
-    case object BackPressure  extends MergeStrategy
+
+    /**
+     * When `n` channels are running, waits until one of them finishes before
+     * starting the new one.
+     */
+    case object BackPressure extends MergeStrategy
+
+    /**
+     * Starts the new channel without waiting for a running channel to finish,
+     * and may interrupt a channel that was started earlier and is still
+     * running.
+     */
     case object BufferSliding extends MergeStrategy
   }
 
+  /**
+   * Partially applied form of `ZChannel.environmentWith`, which fixes the
+   * environment type.
+   */
   final class EnvironmentWithPartiallyApplied[Env](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that succeeds with the result of applying `f` to the
+     * environment.
+     */
     def apply[OutDone](f: ZEnvironment[Env] => OutDone)(implicit
       trace: Trace
     ): ZChannel[Env, Any, Any, Any, Nothing, Nothing, OutDone] =
       ZChannel.environment.map(f)
   }
 
+  /**
+   * Partially applied form of `ZChannel.environmentWithChannel`, which fixes
+   * the environment type.
+   */
   final class EnvironmentWithChannelPartiallyApplied[Env](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that continues as the channel that `f` creates from the
+     * environment.
+     */
     def apply[Env1 <: Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
       f: ZEnvironment[Env] => ZChannel[Env1, InErr, InElem, InDone, OutErr, OutElem, OutDone]
     )(implicit trace: Trace): ZChannel[Env1, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
       ZChannel.environment.flatMap(f)
   }
 
+  /**
+   * Partially applied form of `ZChannel.environmentWithZIO`, which fixes the
+   * environment type.
+   */
   final class EnvironmentWithZIOPartiallyApplied[Env](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that runs the effect that `f` creates from the
+     * environment and succeeds with its result.
+     */
     def apply[Env1 <: Env, OutErr, OutDone](f: ZEnvironment[Env] => ZIO[Env1, OutErr, OutDone])(implicit
       trace: Trace
     ): ZChannel[Env1, Any, Any, Any, OutErr, Nothing, OutDone] =
-      ZChannel.environment.mapZIO(f)
+      ZChannel.fromZIO(ZIO.environmentWithZIO[Env1](f))
   }
 
+  /**
+   * Partially applied form of `ZChannel#provideSomeLayer`, which fixes the type
+   * `Env0` of the environment that remains to be provided.
+   */
   final class ProvideSomeLayer[Env0, -Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone](
     private val self: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
   ) extends AnyVal {
+
+    /**
+     * Provides the part `Env1` of the environment with the given layer, leaving
+     * `Env0` to be provided. The layer is built when the channel starts and
+     * released when the channel finishes.
+     */
     def apply[OutErr1 >: OutErr, Env1](
       layer: => ZLayer[Env0, OutErr1, Env1]
     )(implicit
@@ -2342,7 +2822,18 @@ object ZChannel {
         .provideLayer(ZLayer.environment[Env0] <*> layer)
   }
 
+  /**
+   * Partially applied form of `ZChannel.scoped`, which fixes the environment
+   * type.
+   */
   final class ScopedPartiallyApplied[R](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that runs the scoped effect in a new scope, writes its
+     * result as the only output element and closes the scope when the channel
+     * is closed. If the effect fails, the scope is closed and the channel fails
+     * with that error.
+     */
     def apply[E, A](
       zio: => ZIO[Scope with R, E, A]
     )(implicit trace: Trace): ZChannel[R, Any, Any, Any, E, A, Any] =
@@ -2359,7 +2850,16 @@ object ZChannel {
       }
   }
 
+  /**
+   * Partially applied form of `ZChannel.serviceAt`, which fixes the service
+   * type.
+   */
   final class ServiceAtPartiallyApplied[Service](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that succeeds with `Some` of the service stored under
+     * `key` in the `Map` environment, or `None` when there is no such key.
+     */
     def apply[Key](
       key: => Key
     )(implicit
@@ -2369,7 +2869,16 @@ object ZChannel {
       ZChannel.environmentWith(_.getAt(key))
   }
 
+  /**
+   * Partially applied form of `ZChannel.serviceWith`, which fixes the service
+   * type.
+   */
   final class ServiceWithPartiallyApplied[Service](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that succeeds with the result of applying `f` to the
+     * service.
+     */
     def apply[OutDone](f: Service => OutDone)(implicit
       tag: Tag[Service],
       trace: Trace
@@ -2377,7 +2886,16 @@ object ZChannel {
       ZChannel.fromZIO(ZIO.serviceWith[Service](f))
   }
 
+  /**
+   * Partially applied form of `ZChannel.serviceWithChannel`, which fixes the
+   * service type.
+   */
   final class ServiceWithChannelPartiallyApplied[Service](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that continues as the channel that `f` creates from the
+     * service.
+     */
     def apply[Env <: Service, InErr, InElem, InDone, OutErr, OutElem, OutDone](
       f: Service => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
     )(implicit
@@ -2387,7 +2905,16 @@ object ZChannel {
       ZChannel.service[Service].flatMap(f)
   }
 
+  /**
+   * Partially applied form of `ZChannel.serviceWithZIO`, which fixes the
+   * service type.
+   */
   final class ServiceWithZIOPartiallyApplied[Service](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that runs the effect that `f` creates from the service
+     * and succeeds with its result.
+     */
     def apply[Env <: Service, OutErr, OutDone](f: Service => ZIO[Env, OutErr, OutDone])(implicit
       tag: Tag[Service],
       trace: Trace
@@ -2395,7 +2922,17 @@ object ZChannel {
       ZChannel.fromZIO(ZIO.serviceWithZIO[Service](f))
   }
 
+  /**
+   * Partially applied form of `ZChannel.unwrapScoped`, which fixes the
+   * environment type.
+   */
   final class UnwrapScopedPartiallyApplied[Env](private val dummy: Boolean = true) extends AnyVal {
+
+    /**
+     * Creates a channel that runs the scoped effect in a new scope and then
+     * continues as the channel it produces. The scope closes when that channel
+     * finishes.
+     */
     def apply[InErr, InElem, InDone, OutErr, OutElem, OutDone](
       channel: => ZIO[Scope with Env, OutErr, ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]]
     )(implicit
@@ -2404,9 +2941,18 @@ object ZChannel {
       ZChannel.concatAllWith(scoped[Env](channel))((d, _) => d, (d, _) => d)
   }
 
+  /**
+   * Partially applied form of `ZChannel#updateService`, which fixes the service
+   * type.
+   */
   final class UpdateService[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone, Service](
     private val self: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
   ) extends AnyVal {
+
+    /**
+     * Returns the channel with the service in its environment replaced by the
+     * result of applying `f` to it.
+     */
     def apply[Env1 <: Env with Service](
       f: Service => Service
     )(implicit
@@ -2416,9 +2962,18 @@ object ZChannel {
       self.provideSomeEnvironment(_.update(f))
   }
 
+  /**
+   * Partially applied form of `ZChannel#updateServiceAt`, which fixes the
+   * service type.
+   */
   final class UpdateServiceAt[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDone, Service](
     private val self: ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
   ) extends AnyVal {
+
+    /**
+     * Returns the channel with the service stored under `key` in its `Map`
+     * environment replaced by the result of applying `f` to it.
+     */
     def apply[Env1 <: Env with Map[Key, Service], Key](key: => Key)(
       f: Service => Service
     )(implicit
@@ -2428,5 +2983,22 @@ object ZChannel {
       self.provideSomeEnvironment(_.updateAt(key)(f))
   }
 
+  /**
+   * `ZChannel.unit` as a successful `Exit`, shared by the effects that end a
+   * channel built with `ZChannel.unwrap`.
+   */
+  private[stream] val unitChannelExit: Exit[Nothing, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Unit]] =
+    Exit.succeed(unit)
+
   private[stream] val unitChannelFn: Any => ZChannel[Any, Any, Any, Any, Nothing, Nothing, Unit] = (_: Any) => unit
+  private val unitFn2: (Any, Any) => Unit                                                        = (_, _) => ()
+  private val failCauseFn: Cause[Any] => ZChannel[Any, Any, Any, Any, Any, Any, Any]             = cause => Fail(() => cause)
+  private val identityAny: ZChannel[Any, Any, Any, Any, Any, Any, Any] =
+    Read(
+      (in: Any) => ZChannel.Fold(Emit(in), new ZChannel.Fold.K((_: Any) => identityAny, failCauseFn)),
+      new Fold.K[Any, Any, Any, Any, Any, Any, Any, Any, Any](
+        (done: Any) => SucceedNow(done),
+        failCauseFn
+      )
+    )
 }

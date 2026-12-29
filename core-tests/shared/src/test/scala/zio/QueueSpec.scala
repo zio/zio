@@ -1,6 +1,7 @@
 package zio
 
 import zio.QueueSpecUtil._
+import zio.concurrent.CountdownLatch
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, jvm, nonFlaky, samples, sequential}
 import zio.test._
@@ -84,6 +85,19 @@ object QueueSpec extends ZIOBaseSpec {
         size  <- queue.size
       } yield assert(size)(equalTo(0))
     } @@ zioTag(interruption),
+    test("take on an empty queue is blocked on the taking fiber") {
+      for {
+        queue <- Queue.bounded[Int](100)
+        f     <- queue.take.fork
+        blockingOn <- f.status
+                        .collect(()) { case Fiber.Status.Suspended(_, _, blockingOn) =>
+                          blockingOn
+                        }
+                        .eventually
+        _     <- queue.offer(1)
+        taken <- f.join
+      } yield assertTrue(blockingOn == f.id, taken == 1)
+    },
     test("offer interruption") {
       for {
         queue <- Queue.bounded[Int](2)
@@ -273,6 +287,35 @@ object QueueSpec extends ZIOBaseSpec {
           getter  = queue.takeBetween(5, 10)
           res    <- getter.race(updater)
         } yield assert(res)(hasSize(isGreaterThanEqualTo(5)))
+      },
+      test("returns a single-element chunk when it waits for the only element") {
+        for {
+          queue <- Queue.bounded[Int](100)
+          f     <- queue.takeBetween(1, 16).fork
+          _     <- waitForSize(queue, -1)
+          _     <- queue.offer(10)
+          res   <- f.join
+        } yield {
+          val isSingleChunk = res.getClass == Chunk.single(10).getClass
+          assertTrue(res == Chunk(10), isSingleChunk)
+        }
+      },
+      test("returns a null element it waits for") {
+        for {
+          queue <- Queue.bounded[String](100)
+          f     <- queue.takeBetween(1, 16).fork
+          _     <- waitForSize(queue, -1)
+          _     <- queue.offer(null)
+          res   <- f.join
+        } yield assertTrue(res == Chunk(null), res.length == 1)
+      },
+      test("collects the elements it waits for one at a time in order") {
+        for {
+          queue <- Queue.bounded[Int](100)
+          f     <- queue.takeBetween(3, 16).fork
+          _     <- ZIO.foreachDiscard(List(10, 20, 30))(i => waitForSize(queue, -1) *> queue.offer(i))
+          res   <- f.join
+        } yield assertTrue(res == Chunk(10, 20, 30))
       },
       test("returns elements in the correct order") {
         check(Gen.chunkOf(Gen.int(-10, 10))) { as =>
@@ -488,6 +531,15 @@ object QueueSpec extends ZIOBaseSpec {
       for {
         selfId <- ZIO.fiberId
         queue  <- Queue.bounded[Int](1)
+        _      <- queue.shutdown
+        res    <- queue.take.sandbox.either
+      } yield assert(res)(isLeft(equalTo(Cause.interrupt(selfId))))
+    },
+    test("shutdown with take on a non-empty queue") {
+      for {
+        selfId <- ZIO.fiberId
+        queue  <- Queue.bounded[Int](1)
+        _      <- queue.offer(1)
         _      <- queue.shutdown
         res    <- queue.take.sandbox.either
       } yield assert(res)(isLeft(equalTo(Cause.interrupt(selfId))))
@@ -783,6 +835,20 @@ object QueueSpec extends ZIOBaseSpec {
         _ <- f.await
       } yield assertCompletes
     } @@ exceptJS(nonFlaky),
+    test("a take that starts during a shutdown is interrupted") {
+      val takeDuringShutdown =
+        for {
+          queue <- Queue.unbounded[Int]
+          fiber <- queue.take.fork
+          _     <- queue.shutdown
+          exit  <- fiber.await
+        } yield exit.isInterrupted
+
+      for {
+        interrupted   <- ZIO.foreach(1 to 10000)(_ => takeDuringShutdown)
+        allInterrupted = interrupted.forall(identity)
+      } yield assertTrue(allInterrupted)
+    },
     suite("back-pressured bounded queue stress testing") {
       val genChunk = Gen.chunkOfBounded(20, 100)(smallInt)
       List(
@@ -868,7 +934,7 @@ object QueueSpec extends ZIOBaseSpec {
           }
         }
       )
-    } @@ jvm(samples(500) @@ sequential),
+    } @@ jvm(samples(500)) @@ sequential,
     test("isEmpty") {
       for {
         queue <- Queue.bounded[Int](2)
@@ -910,7 +976,29 @@ object QueueSpec extends ZIOBaseSpec {
         test("takeBetween with min 1")(testSuspension(_.takeBetween(1, 10))),
         test("takeBetween with min >= 1")(testSuspension(_.takeBetween(5, 10)))
       )
-    } @@ TestAspect.timeout(5.seconds)
+    } @@ TestAspect.timeout(5.seconds),
+    test("offerAll does not silently drop messages (i10884)") {
+      ZIO
+        .foreachPar(1 to 1000)(_ =>
+          for {
+            queue  <- Queue.bounded[Int](10)
+            pulled <- Ref.make[List[Int]](Nil)
+            latch  <- CountdownLatch.make(5)
+            fibers <-
+              ZIO.foreach(1 to 5)(_ =>
+                ZIO.uninterruptibleMask(r => r(latch.countDown *> queue.take).flatMap(v => pulled.update(v :: _))).fork
+              )
+            _         <- latch.await
+            f         <- ZIO.foreachPar(fibers)(_.interrupt).fork // and then interrupt all of them
+            remaining <- queue.offerAll(1 to 5)
+            _         <- f.await
+            items     <- queue.takeAll
+            p         <- pulled.get
+            total      = p.size + items.size + remaining.size
+          } yield assertTrue(total == 5)
+        )
+        .map(_.foldLeft(assertTrue(true))(_ && _))
+    } @@ exceptJS(nonFlaky)
   )
 }
 

@@ -24,6 +24,15 @@ import scala.collection.{immutable, mutable}
 import scala.util.control.ControlThrowable
 import scala.util.hashing.MurmurHash3
 
+/**
+ * A `ZEnvironment[R]` holds the services that an effect of type `ZIO[R, E, A]`
+ * needs, keyed by their type. `get` finds a service by its `Tag`, and returns
+ * the most recently added service whose type is the requested type or a subtype
+ * of it.
+ *
+ * @see
+ *   [[https://zio.dev/reference/contextual/zenvironment/ ZEnvironment]]
+ */
 final class ZEnvironment[+R] private (
   private val map: UpdateOrderLinkedMap[LightTypeTag, Any],
   private val cache: ConcurrentHashMap[LightTypeTag, Any],
@@ -49,11 +58,18 @@ final class ZEnvironment[+R] private (
     scope: Scope
   ) = this(map, ZEnvironment.scalaToJucMap(cache), scope)
 
+  /**
+   * Combines this environment with the specified environment, like `union`:
+   * `that` is first pruned with `prune[R1]`, and when both environments hold a
+   * service of the same type, the one in `that` wins.
+   */
   def ++[R1: EnvironmentTag](that: ZEnvironment[R1]): ZEnvironment[R with R1] =
     self.union[R1](that)
 
   /**
    * Adds a service to the environment.
+   *
+   * A service already stored under the same type is replaced.
    */
   def add[A](a: A)(implicit tag: Tag[A]): ZEnvironment[R with A] =
     unsafe.add[A](tag.tag, a)(Unsafe)
@@ -98,6 +114,21 @@ final class ZEnvironment[+R] private (
 
   /**
    * Retrieves a service from the environment.
+   *
+   * It returns the most recently added service whose type is `A` or a subtype
+   * of `A`.
+   *
+   * {{{
+   * trait Animal { def name: String }
+   * final case class Dog(name: String) extends Animal
+   * final case class Cat(name: String) extends Animal
+   *
+   * val pets: ZEnvironment[Dog & Cat] =
+   *   ZEnvironment.empty.add[Dog](Dog("Rex")).add[Cat](Cat("Tom"))
+   *
+   * val animal: Animal = pets.get[Animal]
+   * // Cat(Tom)
+   * }}}
    */
   def get[A >: R](implicit tag: Tag[A]): A =
     unsafe.get[A](tag.tag)(Unsafe)
@@ -111,41 +142,93 @@ final class ZEnvironment[+R] private (
 
   /**
    * Retrieves a service from the environment if it exists in the environment.
+   *
+   * Like `get`, it returns the most recently added service whose type is `A` or
+   * a subtype of `A`, and returns `None` when there is none.
    */
   def getDynamic[A](implicit tag: Tag[A]): Option[A] =
     Option(unsafe.getOrElse(tag.tag, null.asInstanceOf[A])(Unsafe))
 
   /**
    * Retrieves the current Scope the environment. Raises a compilation error if
-   * the `ZEnvironment` is not statically known to contain a `Scope`
+   * the `ZEnvironment` is not statically known to contain a `Scope`. Throws a
+   * `java.lang.Error` when the environment holds no `Scope` at run time.
    */
   private[zio] def getScope(implicit ev: R <:< Scope): Scope =
-    if (scope eq null) throw new Error(s"Defect in zio.ZEnvironment: Could not find Scope inside $self")
-    else scope
+    scope match {
+      case null => throw new Error(s"Defect in zio.ZEnvironment: Could not find Scope inside $self")
+      case v    => v
+    }
 
   override lazy val hashCode: Int =
-    MurmurHash3.productHash((map, scope))
+    MurmurHash3.productHash((map, scope)): @noinline // See https://github.com/zio/zio/pull/10363 why `@noinline`
 
   /**
    * Prunes the environment to the set of services statically known to be
    * contained within it.
+   *
+   * It keeps the services whose type is a type of `R1` or a subtype of one, and
+   * drops the others. When `R1` is `Any`, it returns the environment unchanged.
    */
   def prune[R1 >: R](implicit tagged: EnvironmentTag[R1]): ZEnvironment[R1] = {
-    val tag = taggedTagType(tagged)
 
-    // Mutable set lookups are much faster. It also iterates faster. We're better off just allocating here
-    // Why are immutable set lookups so slow???
-    val set = new mutable.HashSet ++= taggedGetServices(tag)
+    def throwError(tags: collection.Set[LightTypeTag]) =
+      throw new Error(
+        s"Defect in zio.ZEnvironment: $tags statically known to be contained within the environment are missing"
+      )
 
-    if (set.isEmpty || self.isEmpty) self
-    else {
-      val builder = UpdateOrderLinkedMap.newBuilder[LightTypeTag, Any]
-      val found   = new mutable.HashSet[LightTypeTag]
+    @inline
+    def returnScopeOrThrow(): Scope =
+      scope match {
+        case null => throwError(Set(ScopeTag))
+        case s    => s
+      }
+
+    // Optimized pruning for a single service
+    def pruneOne(tag: LightTypeTag): ZEnvironment[R1] =
+      if (isScopeTag(tag)) {
+        new ZEnvironment(
+          UpdateOrderLinkedMap.empty[LightTypeTag, Any],
+          cache = new ConcurrentHashMap[LightTypeTag, Any],
+          scope = returnScopeOrThrow()
+        )
+      } else {
+        val builder = UpdateOrderLinkedMap.newBuilder[LightTypeTag, Any]
+
+        val it0 = self.map.iterator
+        while (it0.hasNext) {
+          val next    = it0.next()
+          val leftTag = next._1
+
+          if (taggedIsSubtype(leftTag, tag)) {
+            builder addOne next
+          }
+        }
+        val newMap = builder.result()
+
+        if (newMap.isEmpty) throwError(Set(tag))
+
+        new ZEnvironment(
+          newMap,
+          cache = new ConcurrentHashMap[LightTypeTag, Any],
+          scope = null
+        )
+      }
+
+    def pruneMany(iSet: Set[LightTypeTag]): ZEnvironment[R1] = {
+      // Mutable set lookups are much faster. It also iterates faster. We're better off just allocating here
+      // Why are immutable set lookups so slow???
+      val set        = new mutable.HashSet ++= iSet
+      val tagsAsList = iSet.toList // Lists iterate much faster than sets
+      val builder    = UpdateOrderLinkedMap.newBuilder[LightTypeTag, Any]
+      val found      = new mutable.HashSet[LightTypeTag]
+      val nil        = Nil
       found.sizeHint(set.size)
 
       val it0 = self.map.iterator
       while (it0.hasNext) {
-        val next @ (leftTag, _) = it0.next()
+        val next    = it0.next()
+        val leftTag = next._1
 
         if (set.contains(leftTag)) {
           // Exact match, no need to loop
@@ -153,24 +236,35 @@ final class ZEnvironment[+R] private (
           builder addOne next
         } else {
           // Need to check whether it's a subtype
-          var loop = true
-          val it1  = set.iterator
-          while (it1.hasNext && loop) {
-            val rightTag = it1.next()
+          var rem = tagsAsList
+          while (rem ne nil) {
+            val rightTag = rem.head
             if (taggedIsSubtype(leftTag, rightTag)) {
               found.add(rightTag)
               builder addOne next
-              loop = false
+              rem = nil
+            } else {
+              rem = rem.tail
             }
           }
         }
       }
-      val scopeTags = set.filter(isScopeTag)
-      scopeTags.foreach(found.add)
+
+      var needsScope = false
+      var rem        = tagsAsList
+      while (rem ne nil) {
+        val tag = rem.head
+        if (isScopeTag(tag)) {
+          needsScope = true
+          found.add(tag)
+        }
+        rem = rem.tail
+      }
+
       val newMap = builder.result()
 
       if (set.size > found.size) {
-        val missing = set -- found
+        val missing = set --= found
 
         // We need to check whether one of the services we added is a subtype of the missing service
         val newTags = newMap.keySet
@@ -178,18 +272,22 @@ final class ZEnvironment[+R] private (
           if (newTags.exists(taggedIsSubtype(_, tag))) missing.remove(tag)
         }
 
-        if (missing.nonEmpty)
-          throw new Error(
-            s"Defect in zio.ZEnvironment: ${missing} statically known to be contained within the environment are missing"
-          )
+        if (!missing.isEmpty) throwError(missing)
       }
 
       new ZEnvironment(
         newMap,
         cache = new ConcurrentHashMap[LightTypeTag, Any],
-        scope = if (scopeTags.isEmpty) null else scope
+        scope = if (needsScope) returnScopeOrThrow() else null
       )
     }
+
+    val tag  = taggedTagType(tagged)
+    val iSet = taggedGetServices(tag)
+
+    if (iSet.isEmpty || self.isEmpty) self
+    else if (iSet.size == 1) pruneOne(iSet.head)
+    else pruneMany(iSet)
   }
 
   /**
@@ -199,6 +297,9 @@ final class ZEnvironment[+R] private (
   def size: Int =
     map.size + (if (scope eq null) 0 else 1)
 
+  /**
+   * Returns `true` when the environment holds no service and no `Scope`.
+   */
   def isEmpty: Boolean =
     (scope eq null) && map.isEmpty
 
@@ -210,6 +311,20 @@ final class ZEnvironment[+R] private (
 
   /**
    * Combines this environment with the specified environment.
+   *
+   * `that` is first pruned with `prune[R1]`, so services it holds beyond its
+   * static type are dropped, unless `R1` is `Any`. When both environments hold
+   * a service of the same type, the one in `that` wins.
+   *
+   * {{{
+   * val defaults: ZEnvironment[Int & String] = ZEnvironment[Int, String](8080, "localhost")
+   * val overrides: ZEnvironment[Int]            = ZEnvironment(9090)
+   *
+   * val port: Int = defaults.union[Int](overrides).get[Int]
+   * // 9090
+   * val host: String = defaults.union[Int](overrides).get[String]
+   * // localhost
+   * }}}
    */
   def union[R1: EnvironmentTag](that: ZEnvironment[R1]): ZEnvironment[R with R1] =
     self.unionAll[R1](that.prune)
@@ -225,8 +340,8 @@ final class ZEnvironment[+R] private (
       var newMap = self.map
       val it     = that.map.iterator
       while (it.hasNext) {
-        val (k, v) = it.next()
-        newMap = newMap.updated(k, v)
+        val kv = it.next()
+        newMap = newMap.updated(kv._1, kv._2)
       }
       val newScope = if (that.scope eq null) self.scope else that.scope
       // Reuse the cache of the right hand-side
@@ -241,20 +356,40 @@ final class ZEnvironment[+R] private (
 
   /**
    * Updates a service in the environment corresponding to the specified key.
+   *
+   * Throws a `java.util.NoSuchElementException` when the map holds no value for
+   * `k`.
    */
   def updateAt[K, V](k: K)(f: V => V)(implicit ev: R <:< Map[K, V], tag: Tag[Map[K, V]]): ZEnvironment[R] =
     self.add[Map[K, V]](unsafe.get[Map[K, V]](taggedTagType(tag))(Unsafe).updated(k, f(getAt(k).get)))
 
+  /**
+   * Operations on the environment that look services up by a `LightTypeTag`
+   * instead of a `Tag`, so the compiler does not check the service type. They
+   * need an `Unsafe` value.
+   */
   trait UnsafeAPI {
+
+    /**
+     * Returns the most recently added service whose type is the type of `tag`
+     * or a subtype of it, cast to `A`. Throws a `java.lang.Error` when the
+     * environment holds no such service.
+     */
     def get[A](tag: LightTypeTag)(implicit unsafe: Unsafe): A
     private[ZEnvironment] def add[A](tag: LightTypeTag, a: A)(implicit unsafe: Unsafe): ZEnvironment[R with A]
     private[ZEnvironment] def update[A >: R](tag: LightTypeTag, f: A => A)(implicit unsafe: Unsafe): ZEnvironment[R]
   }
 
+  /**
+   * More unsafe operations on the environment, all of them internal to ZIO.
+   */
   trait UnsafeAPI2 {
     private[ZEnvironment] def getOrElse[A](tag: LightTypeTag, default: => A)(implicit unsafe: Unsafe): A
   }
 
+  /**
+   * More unsafe operations on the environment, all of them internal to ZIO.
+   */
   trait UnsafeAPI3 {
     private[zio] def addScope(scope: Scope)(implicit unsafe: Unsafe): ZEnvironment[R with Scope]
     private[ZEnvironment] def addService[A](tag: LightTypeTag, a: A)(implicit unsafe: Unsafe): ZEnvironment[R with A]
@@ -263,6 +398,9 @@ final class ZEnvironment[+R] private (
   private def isScopeTag(tag: LightTypeTag): Boolean =
     (tag eq ScopeTag) || taggedIsSubtype(tag, ScopeTag)
 
+  /**
+   * The unsafe operations on this environment.
+   */
   val unsafe: UnsafeAPI with UnsafeAPI2 with UnsafeAPI3 =
     new UnsafeAPI with UnsafeAPI2 with UnsafeAPI3 with Serializable {
       private[ZEnvironment] def add[A](tag: LightTypeTag, a: A)(implicit unsafe: Unsafe): ZEnvironment[R with A] =
@@ -326,6 +464,10 @@ final class ZEnvironment[+R] private (
     }
 }
 
+/**
+ * Constructors of environments holding zero to five services, and `Patch`,
+ * which describes changes to an environment.
+ */
 object ZEnvironment {
 
   /**
@@ -426,9 +568,7 @@ object ZEnvironment {
             case AddScope(scope)          => loop(env.unsafe.addScope(scope)(Unsafe), patches.tail)
             case AddService(service, tag) => loop(env.unsafe.addService(tag, service)(Unsafe), patches.tail)
             case AndThen(first, second)   => loop(env, erase(first) :: erase(second) :: patches.tail)
-            case _: Empty[?]              => loop(env, patches.tail)
-            case _: RemoveService[?, ?]   => loop(env, patches.tail)
-            case _: UpdateService[?, ?]   => loop(env, patches.tail)
+            case _ /* Empty[?] */         => loop(env, patches.tail)
           }
 
       val env0 = environment.asInstanceOf[ZEnvironment[Out]]
@@ -448,10 +588,17 @@ object ZEnvironment {
 
     /**
      * Boolean flag indicating whether the patch is empty.
+     *
+     * It is `true` for `Patch.empty` and for a `Patch.diff` that finds no
+     * change. A patch built with `combine` is not empty, even when it combines
+     * empty patches.
      */
     def isEmpty: Boolean = self.isInstanceOf[Empty[?]]
   }
 
+  /**
+   * Constructors of patches: `empty` and `diff`.
+   */
   object Patch {
 
     /**
@@ -460,8 +607,28 @@ object ZEnvironment {
     def empty[A]: Patch[A, A] = empty0.asInstanceOf[Patch[A, A]]
 
     /**
-     * Constructs a patch that describes the updates necessary to transform the
-     * specified old environment into the specified new environment.
+     * Constructs a patch that adds to an environment the services of `newValue`
+     * that differ from those of `oldValue`, and the `Scope` of `newValue` when
+     * it differs. The patch only adds, so applying it to `oldValue` keeps the
+     * services that `newValue` lacks.
+     *
+     * Services are compared by value while both environments are scanned in the
+     * order their services were added. A service that `newValue` holds under a
+     * type that `oldValue` lacks can be compared with the most recently added
+     * service of `oldValue`, and is left out of the patch when the two are
+     * equal by `==`. For example, `diff(ZEnvironment[Int](8080),
+     * ZEnvironment[Long](8080L))` is empty, so applying it adds no `Long`.
+     *
+     * {{{
+     * val before: ZEnvironment[Int & String] = ZEnvironment[Int, String](8080, "localhost")
+     * val after: ZEnvironment[Int]              = ZEnvironment(9090)
+     *
+     * val patched = ZEnvironment.Patch.diff(before, after)(before)
+     * val port: Int = patched.get[Int]
+     * // 9090
+     * val host: Option[String] = patched.getDynamic[String]
+     * // Some(localhost)
+     * }}}
      */
     def diff[In, Out](oldValue: ZEnvironment[In], newValue: ZEnvironment[Out]): Patch[In, Out] =
       if (oldValue.map eq newValue.map) {
@@ -536,7 +703,7 @@ object ZEnvironment {
   }
 
   private val ScopeTag: LightTypeTag =
-    taggedTagType(EnvironmentTag[Scope])
+    Scope.tag.tag
 
   private val TaggedAny: LightTypeTag =
     taggedTagType(EnvironmentTag[Any])

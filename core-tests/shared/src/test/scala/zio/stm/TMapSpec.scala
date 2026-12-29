@@ -3,7 +3,7 @@ package zio.stm
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
-import zio.{Chunk, ZIO, ZIOBaseSpec}
+import zio.{Chunk, Unsafe, ZIO, ZIOBaseSpec}
 
 object TMapSpec extends ZIOBaseSpec {
 
@@ -22,6 +22,45 @@ object TMapSpec extends ZIOBaseSpec {
           .fromIterable(List("a" -> 1, "b" -> 2, "c" -> 2, "b" -> 3))
           .flatMap[Any, Nothing, List[(String, Int)]](_.toList)
         assertZIO(tx.commit)(hasSameElements(List("a" -> 1, "b" -> 3, "c" -> 2)))
+      },
+      test("make counts a key given several times once and keeps its last value") {
+        for {
+          tmap   <- TMap.make("a" -> 1, "b" -> 2, "c" -> 2, "b" -> 3).commit
+          size   <- tmap.size.commit
+          b      <- tmap.get("b").commit
+          keys   <- tmap.keys.commit
+          values <- tmap.values.commit
+          map    <- tmap.toMap.commit
+          chunk  <- tmap.toChunk.commit
+        } yield assertTrue(
+          size == 3,
+          b == Some(3),
+          keys.sorted == List("a", "b", "c"),
+          values.sorted == List(1, 2, 3),
+          map == Map("a" -> 1, "b" -> 3, "c" -> 2),
+          chunk.size == 3
+        )
+      },
+      test("fromIterable counts a key given several times once") {
+        for {
+          tmap <- TMap.fromIterable(List("a" -> 1, "b" -> 2, "c" -> 2, "b" -> 3)).commit
+          size <- tmap.size.commit
+        } yield assertTrue(size == 3)
+      },
+      test("unsafe.make counts a key given several times once") {
+        val tmap = TMap.unsafe.make("a" -> 1, "a" -> 2)(Unsafe.unsafe)
+        for {
+          size <- tmap.size.commit
+          a    <- tmap.get("a").commit
+        } yield assertTrue(size == 1, a == Some(2))
+      },
+      test("a map made with a key given several times is empty once the key is deleted") {
+        for {
+          tmap    <- TMap.make("a" -> 1, "a" -> 2).commit
+          _       <- tmap.delete("a").commit
+          size    <- tmap.size.commit
+          isEmpty <- tmap.isEmpty.commit
+        } yield assertTrue(size == 0, isEmpty)
       }
     ),
     suite("lookups")(
@@ -110,6 +149,19 @@ object TMapSpec extends ZIOBaseSpec {
           } yield e
 
         assertZIO(tx.commit)(isNone)
+      },
+      test("takeFirst preserves remaining colliding entries") {
+        for {
+          tmap <- TMap
+                    .make(CollidingKey("a") -> 1, CollidingKey("b") -> 2, CollidingKey("c") -> 3)
+                    .commit
+          taken     <- tmap.takeFirst { case (_, value) if value == 2 => value }.commit
+          remaining <- tmap.toList.commit
+          size      <- tmap.size.commit
+        } yield assertTrue(taken == 2, size == 2) &&
+          assert(remaining.map { case (key, value) => key.name -> value })(
+            hasSameElements(List("a" -> 1, "c" -> 3))
+          )
       },
       test("add many keys with negative hash codes") {
         val expected = (1 to 1000).map(i => HashContainer(-i) -> i).toList
@@ -475,5 +527,9 @@ object TMapSpec extends ZIOBaseSpec {
       }
 
     override def toString: String = s"HashContainer($i)"
+  }
+
+  private final case class CollidingKey(name: String) {
+    override def hashCode(): Int = 0
   }
 }

@@ -19,11 +19,16 @@ package zio.test
 import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
+/**
+ * The `timeoutWarning` aspect, which [[TestAspect]] inherits.
+ */
 trait TimeoutVariants {
 
   /**
    * A test aspect that prints a warning to the console when a test takes longer
-   * than the specified duration.
+   * than the specified duration. The duration is measured in real time, and the
+   * test keeps running. By default, spec objects apply it to every test with a
+   * duration of 60 seconds through `ZIOSpecAbstract#aspects`.
    */
   def timeoutWarning(
     duration: Duration
@@ -52,16 +57,15 @@ trait TimeoutVariants {
     test: ZTest[R, E],
     duration: Duration
   )(implicit trace: Trace): ZTest[R, E] =
-    test.raceWith(Live.withLive(showWarning(labels, duration))(_.delay(duration)))(
-      (result, fiber) => fiber.interrupt *> result,
-      (_, fiber) => fiber.join
-    )
+    ZIO.suspendSucceed {
+      val cancel =
+        Clock.globalScheduler.schedule(
+          () => logMessageWithTrace(renderWarning(labels, duration)),
+          duration
+        )(Unsafe)
 
-  private def showWarning(
-    labels: List[String],
-    duration: Duration
-  )(implicit trace: Trace): UIO[Unit] =
-    ZIO.logWarning(renderWarning(labels, duration))
+      test.ensuring(ZIO.succeed(cancel()))
+    }
 
   private def renderWarning(labels: List[String], duration: Duration): String =
     "Test " + labels.reverse.mkString(" - ") + " has taken more than " + duration.render +

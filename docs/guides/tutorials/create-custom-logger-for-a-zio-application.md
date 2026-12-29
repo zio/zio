@@ -112,7 +112,9 @@ SLF4J is a logging facade that decouples our application code from any underlyin
 So we can simply add this library to our project by adding the following dependencies to our `build.sbt` file:
 
 ```scala
+// ZIO Logging core
 libraryDependencies += "dev.zio" %% "zio-logging"       % "2.0.0"
+// Sends ZIO logs to SLF4J
 libraryDependencies += "dev.zio" %% "zio-logging-slf4j" % "2.0.0"
 ```
 
@@ -145,6 +147,7 @@ Oops! The SLF4J failed to find any binding in the classpath. To fix this, we nee
 The SLF4J has a simple binding that can be used by adding the `slf4j-simple` dependency to our `build.sbt` file:
 
 ```scala
+// SLF4J simple logging backend (example dependency)
 libraryDependencies += "org.slf4j" % "slf4j-simple" % "1.7.36"
 ```
 
@@ -218,3 +221,8 @@ Then we can configure our logger by adding the `logback.xml` to the resources di
 In this article, we have learned how to create a custom logger for a ZIO application. We also covered how to add SLF4J logging support instead of default ZIO logging.
 
 All the source code associated with this article is available on the [ZIO Quickstart](http://github.com/zio/zio-quickstarts) project.
+
+## See Also
+
+- **[ZLogger](../../reference/observability/logging/zlogger.md)** — Reference documentation for `ZLogger[-Message, +Output]`: construction with `ZLogger.simple`, predefined instances, combinators (`++`, `+>`, `<+`), `contramap`, `filterLogLevel`, and `ZTestLogger` for in-memory test assertions.
+- **[Introduction to Logging in ZIO](../../reference/observability/logging/index.md)** — Overview of ZIO's logging facade, log levels, spans, and annotations.

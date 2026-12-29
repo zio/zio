@@ -4,18 +4,29 @@ import zio.{Chunk, Ref, ZIO, ZLayer}
 
 import scala.io.Source
 
+/**
+ * Collects the execution events of a test run and passes them to the printer
+ * one suite at a time.
+ */
 private[test] trait TestOutput {
 
   /**
-   * Does not necessarily print immediately. Might queue for later, sensible
-   * output.
+   * Passes `executionEvent` to the printer when its suite holds or can take
+   * printing control, and otherwise queues it. When a suite ends without
+   * printing control, its queued events move to its parent suite's queue. A
+   * `TopLevelFlush` event is not printed itself; it adds the events queued
+   * under its id to the queue of `SuiteId.global`, and prints that queue when
+   * `SuiteId.global` can take printing control.
    */
-  def print(
-    executionEvent: ExecutionEvent
-  ): ZIO[Any, Nothing, Unit]
+  def print(executionEvent: ExecutionEvent): ZIO[Any, Nothing, Unit]
 }
 
 private[test] object TestOutput {
+
+  /**
+   * Builds a `TestOutput` that prints through the `ExecutionEventPrinter` in
+   * the environment.
+   */
   val live: ZLayer[ExecutionEventPrinter, Nothing, TestOutput] =
     ZLayer.fromZIO(
       for {
@@ -29,17 +40,17 @@ private[test] object TestOutput {
    * Guarantees:
    *   - Everything at or below a specific suite level will be printed
    *     contiguously
-   *   - Everything will be printed, as long as required SectionEnd events have
-   *     been passed in
    *
    * Not guaranteed:
    *   - Ordering within a suite
    */
-  def print(
-    executionEvent: ExecutionEvent
-  ): ZIO[TestOutput, Nothing, Unit] =
+  def print(executionEvent: ExecutionEvent): ZIO[TestOutput, Nothing, Unit] =
     ZIO.serviceWithZIO[TestOutput](_.print(executionEvent))
 
+  /**
+   * The `TestOutput` that queues the events of each suite and prints them when
+   * the suite holds printing control in its `TestReporters`.
+   */
   case class TestOutputLive(
     output: Ref[Map[SuiteId, Chunk[ExecutionEvent]]],
     reporters: TestReporters,
@@ -53,84 +64,52 @@ private[test] object TestOutput {
         .getAndUpdate(initial => updatedWith(initial, id)(_ => None))
         .map(_.getOrElse(id, Chunk.empty))
 
-    def print(
-      executionEvent: ExecutionEvent
-    ): ZIO[Any, Nothing, Unit] =
+    def print(executionEvent: ExecutionEvent): ZIO[Any, Nothing, Unit] =
       executionEvent match {
-        case end: ExecutionEvent.SectionEnd =>
-          printOrFlush(end)
-
-        case flush: ExecutionEvent.TopLevelFlush =>
-          flushGlobalOutputIfPossible(flush)
-        case other =>
-          printOrQueue(other)
+        case end: ExecutionEvent.SectionEnd      => printOrFlush(end)
+        case flush: ExecutionEvent.TopLevelFlush => flushGlobalOutputIfPossible(flush)
+        case other                               => printOrQueue(other)
       }
 
-    private def printOrFlush(
-      end: ExecutionEvent.SectionEnd
-    ): ZIO[Any, Nothing, Unit] =
+    private def printOrFlush(end: ExecutionEvent.SectionEnd): ZIO[Any, Nothing, Unit] =
       for {
-        suiteIsPrinting <-
-          reporters.attemptToGetPrintingControl(end.id, end.ancestors)
-        sectionOutput <- getAndRemoveSectionOutput(end.id).map(_ :+ end)
+        suiteIsPrinting <- reporters.attemptToGetPrintingControl(end.id, end.ancestors)
+        sectionOutput   <- getAndRemoveSectionOutput(end.id).map(_ :+ end)
         _ <-
-          if (suiteIsPrinting)
-            print(sectionOutput)
+          if (suiteIsPrinting) print(sectionOutput)
           else {
-            end.ancestors.headOption match {
-              case Some(parentId) =>
+            end.ancestors match {
+              case parentId :: _ =>
                 appendToSectionContents(parentId, sectionOutput)
-              case None =>
+              case Nil =>
                 // TODO If we can't find cause of failure in CI, unsafely print to console instead of failing
                 ZIO.dieMessage("Suite tried to send its output to a nonexistent parent. ExecutionEvent: " + end)
             }
           }
-
         _ <- reporters.relinquishPrintingControl(end.id)
       } yield ()
 
-    private def flushGlobalOutputIfPossible(
-      end: ExecutionEvent.TopLevelFlush
-    ): ZIO[Any, Nothing, Unit] =
+    private def flushGlobalOutputIfPossible(end: ExecutionEvent.TopLevelFlush): ZIO[Any, Nothing, Unit] =
       for {
-        sectionOutput <- getAndRemoveSectionOutput(end.id)
-        _             <- appendToSectionContents(SuiteId.global, sectionOutput)
-        suiteIsPrinting <-
-          reporters.attemptToGetPrintingControl(SuiteId.global, List.empty)
-        _ <-
-          if (suiteIsPrinting) {
-            for {
-              globalOutput <- getAndRemoveSectionOutput(SuiteId.global)
-              _            <- print(globalOutput)
-            } yield ()
+        sectionOutput   <- getAndRemoveSectionOutput(end.id)
+        _               <- appendToSectionContents(SuiteId.global, sectionOutput)
+        suiteIsPrinting <- reporters.attemptToGetPrintingControl(SuiteId.global, List.empty)
+        _               <- ZIO.whenDiscard(suiteIsPrinting)(getAndRemoveSectionOutput(SuiteId.global).flatMap(print))
 
-          } else {
-            ZIO.unit
-          }
       } yield ()
 
     private def printOrQueue(
       reporterEvent: ExecutionEvent
     ): ZIO[Any, Nothing, Unit] =
       for {
-        _ <- ZIO.when(debug)(TestDebug.print(reporterEvent, lock))
-        _ <- appendToSectionContents(reporterEvent.id, Chunk(reporterEvent))
-        suiteIsPrinting <- reporters.attemptToGetPrintingControl(
-                             reporterEvent.id,
-                             reporterEvent.ancestors
-                           )
-        _ <- ZIO.when(suiteIsPrinting)(
-               for {
-                 currentOutput <- getAndRemoveSectionOutput(reporterEvent.id)
-                 _             <- print(currentOutput)
-               } yield ()
-             )
+        _               <- ZIO.whenDiscard(debug)(TestDebug.print(reporterEvent, lock))
+        _               <- appendToSectionContents(reporterEvent.id, Chunk(reporterEvent))
+        suiteIsPrinting <- reporters.attemptToGetPrintingControl(reporterEvent.id, reporterEvent.ancestors)
+        _               <- ZIO.whenDiscard(suiteIsPrinting)(getAndRemoveSectionOutput(reporterEvent.id).flatMap(print))
       } yield ()
 
     private def print(events: Chunk[ExecutionEvent]) =
-      ZIO.foreachDiscard(events) { event =>
-        executionEventPrinter.print(event)
-      }
+      ZIO.foreachDiscard(events)(executionEventPrinter.print)
 
     private def appendToSectionContents(id: SuiteId, content: Chunk[ExecutionEvent]) =
       output.update { outputNow =>
@@ -156,11 +135,17 @@ private[test] object TestOutput {
 
   object TestOutputLive {
 
-    def make(executionEventPrinter: ExecutionEventPrinter, debug: Boolean): ZIO[Any, Nothing, TestOutput] = for {
-      talkers <- TestReporters.make
-      lock    <- TestDebugFileLock.make
-      output  <- Ref.make[Map[SuiteId, Chunk[ExecutionEvent]]](Map.empty)
-    } yield TestOutputLive(output, talkers, executionEventPrinter, lock, debug)
+    /**
+     * Creates a `TestOutputLive` with empty queues. With `debug` set, it also
+     * records started and finished tests in a debug file on the JVM and Scala
+     * Native.
+     */
+    def make(executionEventPrinter: ExecutionEventPrinter, debug: Boolean): ZIO[Any, Nothing, TestOutput] =
+      for {
+        talkers <- TestReporters.make
+        lock    <- TestDebugFileLock.make
+        output  <- Ref.make[Map[SuiteId, Chunk[ExecutionEvent]]](Map.empty)
+      } yield TestOutputLive(output, talkers, executionEventPrinter, lock, debug)
 
   }
 }

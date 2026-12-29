@@ -157,6 +157,7 @@ Want to see your company here? [Submit a PR](https://github.com/zio/zio/edit/ser
 * [StreamWeaver](https://www.streamweaver.com/)
 * [Stuart](https://stuart.com/)
 * [Teads](https://teads.com)
+* [The Guardian](https://www.theguardian.com)
 * [The Pokemon Company International](https://www.pokemon.com/us/about-pokemon/)
 * [TomTom](https://tomtom.com)
 * [Tinka](https://www.tinka.com/)
@@ -227,8 +228,8 @@ Copyright 2017 - 2024 John A. De Goes and the ZIO Contributors. All rights reser
 [Link-IsItMaintained]: http://isitmaintained.com/project/zio/zio "Average time to resolve an issue"
 [Link-Scaladoc]: https://javadoc.io/doc/dev.zio/zio_3/latest/zio/index.html
 [Link-Scaladex-page]: https://index.scala-lang.org/zio/zio/zio "Scaladex"
-[Link-SonatypeReleases]: https://oss.sonatype.org/content/repositories/releases/dev/zio/zio_3/ "Sonatype Releases"
-[Link-SonatypeSnapshots]: https://oss.sonatype.org/content/repositories/snapshots/dev/zio/zio_3/ "Sonatype Snapshots"
+[Link-SonatypeReleases]: https://central.sonatype.com/artifact/dev.zio/zio_3 "Sonatype Releases"
+[Link-SonatypeSnapshots]: https://central.sonatype.com/repository/maven-snapshots/dev/zio/zio_3/ "Sonatype Snapshots"
 [Link-Ziverge]: https://ziverge.com "Ziverge"
 [Link-Scalac]: https://scalac.io "Scalac"
 [Link-SeptimalMind]: https://7mind.io "Septimal Mind"
@@ -240,8 +241,8 @@ Copyright 2017 - 2024 John A. De Goes and the ZIO Contributors. All rights reser
 [Badge-Codecov]: https://codecov.io/gh/zio/zio/coverage.svg?branch=master "Codecov"
 [Badge-IsItMaintained]: http://isitmaintained.com/badge/resolution/zio/zio.svg "Average time to resolve an issue"
 [Badge-Scaladex-page]: https://index.scala-lang.org/zio/zio/zio/latest.svg "Scaladex"
-[Badge-SonatypeReleases]: https://img.shields.io/nexus/r/https/oss.sonatype.org/dev.zio/zio_3.svg "Sonatype Releases"
-[Badge-SonatypeSnapshots]: https://img.shields.io/nexus/s/https/oss.sonatype.org/dev.zio/zio_3.svg "Sonatype Snapshots"
+[Badge-SonatypeReleases]: https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Frepo1.maven.org%2Fmaven2%2Fdev%2Fzio%2Fzio_3%2Fmaven-metadata.xml "Sonatype Releases"
+[Badge-SonatypeSnapshots]: https://shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fdev%2Fzio%2Fzio_3%2Fmaven-metadata.xml "Sonatype Snapshots"
 [Badge-Discord]: https://img.shields.io/discord/629491597070827530?logo=discord "chat on discord"
 [Badge-Twitter]: https://img.shields.io/twitter/follow/zioscala.svg?style=plastic&label=follow&logo=twitter
 [Badge-Stage]: https://img.shields.io/badge/Project%20Stage-Production%20Ready-brightgreen.svg

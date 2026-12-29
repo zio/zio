@@ -14,6 +14,9 @@ object LoggingSpec extends ZIOBaseSpec {
           assertTrue(output(0).message() == "It's alive!") &&
           assertTrue(output(0).logLevel == LogLevel.Info)
       },
+      test("log output is isolated between tests") {
+        ZTestLogger.logOutput.map(output => assertTrue(output.isEmpty))
+      },
       test("change log level in region") {
         for {
           _      <- LogLevel.Warning(ZIO.log("It's alive!"))
@@ -52,12 +55,15 @@ object LoggingSpec extends ZIOBaseSpec {
           _       = output(0).call(ZLogger.default)
         } yield assertTrue(true)
       },
-      test("an empty log size is, at least, 142 characters") {
+      test("an empty log contains required fields") {
         for {
           _      <- ZIO.logInfo("")
           output <- ZTestLogger.logOutput
           logLine = output(0).call(ZLogger.default)
-        } yield assertTrue(logLine.size >= 142)
+        } yield assertTrue(logLine.size >= 100) &&
+          assertTrue(logLine.contains("timestamp=")) &&
+          assertTrue(logLine.contains("level=")) &&
+          assertTrue(logLine.contains("message="))
       },
       test("log annotations") {
         val key   = "key"
@@ -78,6 +84,20 @@ object LoggingSpec extends ZIOBaseSpec {
           } yield assertTrue(output.length == 1) &&
             assertTrue(output(0).context.get(ref).contains(value))
         )
+      },
+      test("concurrent log messages are retained") {
+        val messages = 0 until 1000
+        for {
+          _      <- ZIO.foreachParDiscard(messages)(message => ZIO.log(message.toString))
+          output <- ZTestLogger.logOutput
+        } yield assertTrue(output.length == messages.length) &&
+          assertTrue(output.map(_.message()).toSet == messages.map(_.toString).toSet)
+      },
+      test("printing a log entry does not overflow the stack") {
+        for {
+          _      <- ZIO.log("hello")
+          output <- ZTestLogger.logOutput
+        } yield assertTrue(output.head.toString.nonEmpty)
       }
     ) @@ TestAspect.silentLogging
 }

@@ -1,10 +1,19 @@
 ---
-id: retrying
+id: "retrying"
 title: "Retrying"
 sidebar_label: "4. Retrying"
+description: "ZIO retry mechanisms for handling transient failures with configurable policies and fallback recovery strategies."
+keywords:
+  - "Retrying"
+  - "Schedule"
+  - "Error Handling"
+  - "Recovery"
+  - "Resilience"
 ---
 
 When we are building applications we want to be resilient in the face of a transient failure. This is where we need to retry to overcome these failures.
+
+Retrying acts on typed failures. The retry operators are built on [`ZIO#catchAll`](catching.md), so they retry when the cause holds a typed failure, even alongside a defect. A cause with no typed failure, such as a defect or an interruption on its own, is not retried: the effect ends with that cause after the first attempt. The retry policies are [`Schedule`](../../schedule/index.md) values, which control how many times and how often to retry.
 
 There are a number of useful methods on the ZIO data type for retrying failed effects:
 
@@ -54,7 +63,7 @@ trait ZIO[-R, +E, +A] {
   def retryOrElse[R1 <: R, A1 >: A, S, E1](
     policy: => Schedule[R1, E, S],
     orElse: (E, S) => ZIO[R1, E1, A1]
-  ): ZIO[R1, E1, A1] =
+  ): ZIO[R1, E1, A1]
 }
 ```
 
@@ -138,7 +147,7 @@ remoteService.retryUntil(_ == DataCorrupted)
 
 To provide an effectful predicate we use the `ZIO#retryUntilZIO` operator.
 
-## `ZIO#retryUntilEqual`
+## `ZIO#retryUntilEquals`
 
 Like the previous operator, it tries until its error is equal to the specified error:
 
