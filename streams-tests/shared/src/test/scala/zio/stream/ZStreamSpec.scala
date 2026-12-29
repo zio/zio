@@ -2888,6 +2888,12 @@ object ZStreamSpec extends ZIOBaseSpec {
               first  <- stream.runCollect
               second <- stream.runCollect
             } yield assert((first, second, evaluated.get))(equalTo((Chunk(1, 3, 6), Chunk(1, 3, 6), 2)))
+          },
+          test("fails the stream when a finalizer of its upstream dies") {
+            val stream = ZStream(1, 2).ensuring(ZIO.dieMessage("boom")).mapAccum(0)((acc, el) => (acc + el, acc + el))
+            for {
+              exit <- (stream ++ ZStream(3)).runCollect.exit
+            } yield assertTrue(exit.causeOption.exists(_.defects.map(_.getMessage) == List("boom")))
           }
         ),
         suite("mapAccumZIO")(
