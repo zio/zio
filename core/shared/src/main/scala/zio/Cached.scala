@@ -46,6 +46,10 @@ sealed trait Cached[+Error, +Resource] {
    * Retrieves the current value stored in the cache. When the acquisition has
    * not succeeded yet, fails with its error. After a refresh fails, the value
    * from before that refresh is still returned.
+   *
+   * A later refresh releases the resources of the returned value, even if the
+   * caller still uses it. So call `get` again for each use, rather than keeping
+   * the value.
    */
   def get(implicit trace: Trace): IO[Error, Resource]
 

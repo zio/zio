@@ -50,6 +50,13 @@ object CachedSpec extends ZIOBaseSpec {
         cause  <- cached.get.sandbox.flip
       } yield assertTrue(cause.failures == List("Uh oh!"), cause.defects == List(defect))
     },
+    test("the finalizers of a failed acquisition receive its failure") {
+      for {
+        received <- Ref.make[Option[Exit[Any, Any]]](None)
+        _        <- Cached.manual(ZIO.addFinalizerExit(exit => received.set(Some(exit))) *> ZIO.fail("Uh oh!"))
+        exit     <- received.get
+      } yield assertTrue(exit == Some(Exit.fail("Uh oh!")))
+    },
     test("refresh dies when a finalizer of the previous value dies, and get returns the new value") {
       val defect = new RuntimeException("finalizer")
       for {
