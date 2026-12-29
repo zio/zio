@@ -255,6 +255,12 @@ object ZChannelSpec extends ZIOBaseSpec {
             equalTo((Chunk(1, 2), "null+b+outer"))
           )
         },
+        test("mergeAllWith combines the null done value of a single inner channel with the outer done value") {
+          val channels = ZChannel.write(ZChannel.write(1).as(null: String)).as("outer")
+          assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
+            equalTo((Chunk(1), "null+outer"))
+          )
+        },
         test("mergeAllWith succeeds with the outer done value when no inner channel runs") {
           val channels = ZChannel.unit.as("outer").mapOut((_: Nothing) => ZChannel.write(1).as("inner"))
           assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
