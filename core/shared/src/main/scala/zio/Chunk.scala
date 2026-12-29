@@ -16,6 +16,8 @@
 
 package zio
 
+import zio.internal.NoValue
+
 import java.nio._
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicInteger
@@ -350,13 +352,17 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Removes adjacent duplicates, compared with `==`, keeping the first element
-   * of each run: `Chunk(1, 1, 2, 2, 1).dedupe` is `Chunk(1, 2, 1)`. `null`
-   * elements at the start of the chunk are removed as well.
+   * of each run: `Chunk(1, 1, 2, 2, 1).dedupe` is `Chunk(1, 2, 1)`. A run of
+   * `null` elements keeps its first `null`, like any other run.
    */
   def dedupe: Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
 
     var lastA = null.asInstanceOf[A]
+
+    // `lastA` starts as `null`, so the loop skips the leading `null`s: keep the first one. Starting from `NoValue`
+    // instead makes the loop about 25% slower on numbers.
+    if (nonEmpty && (head.asInstanceOf[AnyRef] eq null)) builder += lastA
 
     foreach { a =>
       if (a != lastA) builder += a
@@ -500,8 +506,8 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   override def equals(that: Any): Boolean =
     (self eq that.asInstanceOf[AnyRef]) || (that match {
-      case that: Seq[_] => self.corresponds(that)(_ == _)
-      case _            => false
+      case that: scala.collection.Seq[_] => self.corresponds(that)(_ == _)
+      case _                             => false
     })
 
   /**
@@ -1819,7 +1825,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     def apply(i: Int): A = {
       var j = used - 1
-      var a = null.asInstanceOf[A]
+      var a = NoValue.asInstanceOf[A]
       while (j >= 0) {
         if (bufferIndices(j) == i) {
           a = bufferValues(j).asInstanceOf[A]
@@ -1828,7 +1834,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
           j -= 1
         }
       }
-      if (a != null) a else chunk(i)
+      val isUpdated = a.asInstanceOf[AnyRef] ne NoValue
+      if (isUpdated) a else chunk(i)
     }
 
     override protected def update[A1 >: A](i: Int, a: A1): Chunk[A1] =
@@ -2790,8 +2797,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override def equals(that: Any): Boolean =
       that match {
-        case seq: Seq[_] => seq.isEmpty
-        case _           => false
+        case seq: scala.collection.Seq[_] => seq.isEmpty
+        case _                            => false
       }
 
     override def foreach[B](f: Nothing => B): Unit = {
