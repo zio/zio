@@ -137,26 +137,33 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
       fiber.unsafe.poll
     }
 
+  // `awaitFirstTask` blocks its thread until a thread of ZIO's scheduler has started the stream. On a machine with few
+  // CPUs, these tests could block all the threads of the scheduler, so they run on the blocking pool.
   def spec = suite("mapZIOParUnordered with a full buffer")(
     test("fails when an element fails and is interrupted before the other ones are done") {
-      val exit = runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = true)
-      assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
+      for {
+        exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = true))
+      } yield assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
     },
     test("fails when an element fails and is interrupted after the other ones are done") {
-      val exit = runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = false)
-      assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
+      for {
+        exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = false))
+      } yield assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
     },
     test("fails without an error when an element interrupts itself before the other ones are done") {
-      val exit = runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = true)
-      assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
+      for {
+        exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = true))
+      } yield assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
     },
     test("fails without an error when an element interrupts itself after the other ones are done") {
-      val exit = runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = false)
-      assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
+      for {
+        exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = false))
+      } yield assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
     },
     test("can be interrupted at any step") {
-      val hangs = (1 to 600).filter(step => interruptAtStep(step).isEmpty)
-      assertTrue(hangs.isEmpty)
+      for {
+        hangs <- ZIO.attemptBlocking((1 to 600).filter(step => interruptAtStep(step).isEmpty))
+      } yield assertTrue(hangs.isEmpty)
     },
     test("dies when the number of permits is negative") {
       for {
