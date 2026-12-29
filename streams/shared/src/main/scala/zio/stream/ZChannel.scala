@@ -1322,7 +1322,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
             () => self,
             null,
-            executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
+            downstream = null
           )
         )
       ) { (exec, exit: Exit[OutErr, OutDone]) =>
@@ -1434,7 +1434,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       val exec = new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
         initialChannel = () => self,
         providedEnv = null,
-        executeCloseLastSubstream = ZIO.identityFn
+        downstream = null
       )
 
       val setFinalizer: ZIO[Env, Nothing, Unit] =
@@ -1492,7 +1492,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       val exec = new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
         initialChannel = () => self,
         providedEnv = null,
-        executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
+        downstream = null
       )
 
       val setFinalizer: ZIO[Env, Nothing, Unit] =
