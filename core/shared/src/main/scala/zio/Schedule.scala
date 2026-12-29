@@ -1749,7 +1749,7 @@ object Schedule {
    *
    * It triggers at zero hour of the day. Producing a count of repeats: 0, 1, 2.
    * When the first step happens on that day, the first recurrence runs without
-   * delay. When a step happens earlier in a month that has fewer days than `day` (for example on February 10 for `dayOfMonth(31)`), `step` throws a `java.time.DateTimeException`, so `ZIO#repeat` and `ZIO#retry` die with it.
+   * delay.
    *
    * NOTE: `day` parameter is validated lazily. Must be in range 1...31.
    * Outside that range, the first step dies with a
@@ -2094,29 +2094,16 @@ object Schedule {
   private def nextDayOfMonth(now: OffsetDateTime, day: Int, initial: Boolean): OffsetDateTime = {
     val dayOfMonth = now.getDayOfMonth
     if (dayOfMonth == day && initial) now
-    else if (
-      dayOfMonth < day
-      && day <= maxDays(now)
-    ) now.`with`(DAY_OF_MONTH, day.toLong)
+    else if (dayOfMonth < day && day <= now.toLocalDate.lengthOfMonth) now.`with`(DAY_OF_MONTH, day.toLong)
     else findNextMonth(now, day, 1)
   }
 
   @tailrec
   private def findNextMonth(now: OffsetDateTime, day: Int, months: Int): OffsetDateTime = {
     val nextMonth = now.plusMonths(months.toLong)
-    if (day <= maxDays(nextMonth)) {
-      val next = nextMonth.`with`(DAY_OF_MONTH, day.toLong)
-      if (next.getDayOfMonth == day) next
-      else findNextMonth(now, day, months + 1)
-    } else findNextMonth(now, day, months + 1)
+    if (day <= nextMonth.toLocalDate.lengthOfMonth) nextMonth.`with`(DAY_OF_MONTH, day.toLong)
+    else findNextMonth(now, day, months + 1)
   }
-
-  private def maxDays(now: OffsetDateTime): Int =
-    if (
-      now.getMonthValue == 2
-      && now.toLocalDate.isLeapYear
-    ) 29
-    else now.getMonth.minLength()
 
   private def nextHour(now: OffsetDateTime, hour: Int, initial: Boolean): OffsetDateTime =
     if (now.getHour == hour && initial) now
