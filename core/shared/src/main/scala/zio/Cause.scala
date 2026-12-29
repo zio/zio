@@ -259,25 +259,19 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       (cause, stackless) => Stackless(cause, stackless)
     )
 
-  private[zio] final def continue(
-    firstCause: Cause[?]
-  ): Cause[E] = {
-    val trace       = firstCause.trace
-    val spans       = firstCause.spans
-    val annotations = firstCause.annotations
-
-    val isEmptyTrace = trace.isEmpty
-    val isEmptySpans = spans.isEmpty
-    val isEmptyAnns  = annotations.isEmpty
-
-    if (isEmptyTrace && isEmptySpans && isEmptyAnns) self
-    else
-      mapAll(
-        if (isEmptyTrace) ZIO.identityFn else trace ++ _,
-        if (isEmptySpans) ZIO.identityFn else spans ::: _,
-        if (isEmptyAnns) ZIO.identityFn else annotations ++ _
-      )
-  }
+  /**
+   * Gives this cause the stack trace, log spans and annotations of the first
+   * typed failure in `origin`, the cause that this one replaces. A cause that
+   * already has a stack trace is returned unchanged, because it already tells
+   * where it comes from.
+   */
+  private[zio] final def inherit(origin: Cause[Any]): Cause[E] =
+    if (!self.trace.isEmpty) self
+    else {
+      val fail = Cause.firstLeaf(Cause.LeafKind.Fail, origin)
+      if (fail eq null) self
+      else self.applyAll(fail.trace, fail.spans, fail.annotations)
+    }
 
   /**
    * Flattens a nested cause.
