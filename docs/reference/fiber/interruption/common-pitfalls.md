@@ -84,7 +84,7 @@ isInterruptedOnly: false
 defects:           List(boom)
 ```
 
-Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable` and treats interruption as more important than a defect, so it turns the example above into an `InterruptedException` whose message lists the interrupting fibers (`Interrupted by fibers: #…`) and throws away the real `RuntimeException`. Inspect the full `Cause` instead.
+Two practical rules follow. First, distinguish the cases with `Cause#isInterruptedOnly` rather than `Cause#isInterrupted` when we need "this workflow was cancelled and nothing else went wrong". Second, do not use `Cause#squash` to report the failure of a parallel operator: `Cause#squash` reduces a whole `Cause` to a single `Throwable`. It prefers a defect to an interruption, so it returns the real `RuntimeException` for the example above, but when several branches fail, it keeps only the first failure and throws away the others. Inspect the full `Cause` instead.
 
 A finalizer installed in several branches of a parallel operator can therefore run concurrently on several fibers. Data structures that are not safe for concurrent access need their own protection inside such a finalizer.
 

@@ -351,7 +351,7 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
           var currentSubscriberIndex = subscriberIndex.getAndAdd(Int.MaxValue)
           val currentState =
             state.getAndUpdate(currentState => currentState.copy(subscriberCount = currentState.subscriberCount - 1))
-          val currentPublisherIndex = (currentState.publisherIndex).toInt
+          val currentPublisherIndex = currentState.publisherIndex
           while (currentSubscriberIndex != currentPublisherIndex) {
             val currentIndex       = (currentSubscriberIndex % capacity).toInt
             val currentSubscribers = subscribers.decrementAndGet(currentIndex)
