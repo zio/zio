@@ -166,6 +166,12 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .runDrain
             .exit
             .map(assert(_)(dies(equalTo(defect))))
+        },
+        test("dies with an InterruptedException thrown by the reader, without being interrupted") {
+          val defect = new InterruptedException("boom")
+          for {
+            exit <- ZStream.fromReader(new ThrowingReader(defect)).runDrain.exit
+          } yield assertTrue(exit == Exit.die(defect), !exit.isInterrupted)
         }
       ),
       suite("async")(

@@ -2076,7 +2076,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         ZChannel.unitChannelFn
       )
 
-    new ZStream(ZChannel.suspend(self.channel >>> accumulator(s)))
+    // `>>>` evaluates its argument, and so `s`, once per run
+    new ZStream(self.channel >>> accumulator(s))
   }
 
   /**
@@ -5174,7 +5175,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     trace: Trace
   ): ZStream[Any, Throwable, A] = {
     // Each `try` fails the stream with a non-fatal exception thrown while making
-    // or reading the iterator; `nonFatal` lets a `VirtualMachineError` through.
+    // or reading the iterator. The stream dies with a `VirtualMachineError`.
     def writeOneByOne(it: Iterator[A]): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
       try {
         if (it.hasNext) ZChannel.write(Chunk.single(it.next())) *> writeOneByOne(it)

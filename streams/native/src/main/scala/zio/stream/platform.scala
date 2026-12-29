@@ -356,8 +356,9 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       val chunkSize0 = chunkSize
 
       // Each read fills a new buffer: the chunk it emits wraps it without copying.
-      // Only an `IOException` is caught, and fails the stream: anything else
-      // thrown here makes the stream die.
+      // An `IOException` fails the stream, and anything else thrown here makes it
+      // die. The runtime would also treat an `InterruptedException` as an
+      // interruption of the fiber, so it's caught here.
       def read(): IO[Option[IOException], Chunk[Char]] =
         try {
           val bufArray    = Array.ofDim[Char](chunkSize0)
@@ -368,7 +369,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
           else if (bytesRead < chunkSize0) Exit.succeed(Chunk.fromArray(bufArray).take(bytesRead))
           else Exit.succeed(Chunk.fromArray(bufArray))
         } catch {
-          case e: IOException => Exit.fail(Some(e))
+          case e: IOException          => Exit.fail(Some(e))
+          case e: InterruptedException => Exit.die(e)
         }
 
       // `ready()` can't tell whether a read blocks: a reader over a file is ready

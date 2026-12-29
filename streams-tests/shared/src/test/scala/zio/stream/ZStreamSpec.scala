@@ -4696,6 +4696,14 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert((first, second, causes.get, durations.get))(
               equalTo((Chunk(1, 2, 3), Chunk(1, 2, 3), 2, 2))
             )
+          },
+          test("evaluates the cause once when the timeout fires") {
+            for {
+              causes <- ZIO.succeed(new AtomicInteger(0))
+              exit <- ZStream.never.timeoutFailCause { causes.incrementAndGet(); Cause.fail("timeout") }(
+                        Duration.Zero
+                      ).runDrain.exit
+            } yield assertTrue(exit == Exit.fail("timeout"), causes.get == 1)
           }
         ),
         suite("timeoutTo")(
