@@ -1,8 +1,8 @@
 package zio.test
 
+import zio._
 import zio.test.Assertion._
 import zio.test.TestAspect._
-import zio.{Chunk, Random, Ref, ZIO}
 
 object CheckSpec extends ZIOBaseSpec {
 
@@ -91,6 +91,23 @@ object CheckSpec extends ZIOBaseSpec {
     },
     test("i9303") {
       checkAllPar(Gen.int, 4)(_ => assertCompletes)
-    } @@ jvm(nonFlaky(1000))
+    } @@ jvm(nonFlaky(1000)),
+    suite("shrinking in check")(
+      test("is preserved by filter") {
+        assertZIO(shrinkToTen(Gen.int(0, 100000).filter(_ => true)))(isSome(equalTo(10)))
+      },
+      test("is preserved by filterZIO") {
+        assertZIO(shrinkToTen(Gen.int(0, 100000).filterZIO(_ => Exit.succeed(true))))(isSome(equalTo(10)))
+      },
+      test("is preserved by collect") {
+        assertZIO(shrinkToTen(Gen.int(0, 100000).collect { case n => n }))(isSome(equalTo(10)))
+      },
+      test("does not explore the shrinks of values that filter rejects") {
+        assertZIO(shrinkToTen(Gen.int(0, 100000).filter(_ > 50000)))(isSome(equalTo(50001)))
+      } @@ timeout(30.seconds)
+    )
   )
+
+  private def shrinkToTen(gen: Gen[Any, Int]): UIO[Option[Any]] =
+    check(gen)(assert(_)(isLessThan(10))).map(_.failures.flatMap(_.getGenFailureDetails).map(_.shrunkenInput))
 }

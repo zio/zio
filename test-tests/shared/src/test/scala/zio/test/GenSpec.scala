@@ -1,6 +1,7 @@
 package zio.test
 
 import zio._
+import zio.stream.ZStream
 import zio.test.Assertion._
 import zio.test.GenUtils._
 import zio.test.TestAspect.{exceptJS, jvmOnly, nonFlaky, scala2Only}
@@ -889,6 +890,18 @@ object GenSpec extends ZIOBaseSpec {
       test("option can be nondeterministic") {
         val gen = Gen.option(Gen.uuid).filter(_.isDefined)
         assertZIO(gen.runCollectN(3).map(_.toSet))(hasSize(equalTo(3)))
+      },
+      test("filter discards the shrinks of rejected values") {
+        val gen = Gen.fromIterable(List(3, 4), (n: Int) => ZStream(n - 1))
+        assertZIO(gen.filter(_ % 2 == 0).runCollect)(equalTo(List(4)))
+      },
+      test("filterZIO discards the shrinks of rejected values") {
+        val gen = Gen.fromIterable(List(3, 4), (n: Int) => ZStream(n - 1))
+        assertZIO(gen.filterZIO(n => Exit.succeed(n % 2 == 0)).runCollect)(equalTo(List(4)))
+      },
+      test("collect discards the shrinks of rejected values") {
+        val gen = Gen.fromIterable(List(3, 4), (n: Int) => ZStream(n - 1))
+        assertZIO(gen.collect { case n if n % 2 == 0 => n }.runCollect)(equalTo(List(4)))
       },
       test("gen filter doesn't backtrack") {
         val filteredGen = for {

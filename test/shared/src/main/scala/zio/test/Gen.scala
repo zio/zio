@@ -82,16 +82,11 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
     self.zip(that)
 
   /**
-   * <<<<<<< HEAD A dual generator that concatenates this generator with the
-   * provided one:
+   * A dual generator that concatenates this generator with the provided one:
    *   - In deterministic mode, combines this deterministic generator with the
    *     provided one to return a new deterministic generator that generates the
    *     values from this generator and then the values from the other one.
    *   - In nondeterministic mode, equivalent to [[Gen.oneOf]].
-   * \======= Returns a generator that generates the values of this generator
-   * and then the values of `that` generator. For two deterministic generators
-   * the result is a deterministic generator of both sequences; two random
-   * generators give one value from each. >>>>>>> series/2.x
    */
   def concat[R1 <: R, A1 >: A](that: Gen[R1, A1])(implicit trace: Trace): Gen[R1, A1] = Gen.dual(
     Gen(self.sample ++ that.sample),
@@ -102,10 +97,8 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * Maps the values produced by this generator with the specified partial
    * function, discarding any values the partial function is not defined at.
    */
-  def collect[B](pf: PartialFunction[A, B])(implicit trace: Trace): Gen[R, B] = Gen.dual(
-    Gen(sample.flatMap(_.collect(pf))),
-    Gen(sample.map(_.value).forever.collect(pf).take(1).map(Sample.noShrink))
-  )
+  def collect[B](pf: PartialFunction[A, B])(implicit trace: Trace): Gen[R, B] =
+    self.flatMap(a => pf.andThen(Gen.const(_)).applyOrElse[A, Gen[Any, B]](a, _ => Gen.empty)).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
@@ -120,7 +113,7 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * }}}
    */
   def filter(f: A => Boolean)(implicit trace: Trace): Gen[R, A] =
-    filterZIO(a => Exit.succeed(f(a)))
+    self.flatMap(a => if (f(a)) Gen.const(a) else Gen.empty).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
@@ -134,17 +127,15 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * val evens: Gen[Any, Int] = Gen.int.map(_ * 2)
    * }}}
    */
-  def filterZIO[R1 <: R](f: A => ZIO[R1, Nothing, Boolean])(implicit trace: Trace): Gen[R1, A] = Gen.dual(
-    Gen(sample.flatMap(_.filterZIO(f))),
-    Gen(sample.map(_.value).forever.filterZIO(f).take(1).map(Sample.noShrink))
-  )
+  def filterZIO[R1 <: R](f: A => ZIO[R1, Nothing, Boolean])(implicit trace: Trace): Gen[R1, A] =
+    self.flatMap(a => Gen.fromZIO(f(a)).flatMap(p => if (p) Gen.const(a) else Gen.empty)).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
    * meet the specified predicate.
    */
   def filterNot(f: A => Boolean)(implicit trace: Trace): Gen[R, A] =
-    filter(!f(_))
+    filter(a => !f(a))
 
   /**
    * The same as `filter`. A `for` comprehension over generators calls it for an
@@ -252,6 +243,16 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    */
   def zipWith[R1 <: R, B, C](that: Gen[R1, B])(f: (A, B) => C)(implicit trace: Trace): Gen[R1, C] =
     self.flatMap(a => that.map(b => f(a, b)))
+
+  /**
+   * In nondeterministic mode, runs this generator repeatedly until it produces
+   * a sample, and generates only that sample with its shrinks. This way a
+   * generator that discards values does not discard the values of the
+   * generators sequenced before it. In deterministic mode, equivalent to this
+   * generator.
+   */
+  private def retryUntilSample(implicit trace: Trace): Gen[R, A] =
+    Gen.dual(self, Gen(self.sample.forever.take(1)))
 }
 
 /**
@@ -580,17 +581,13 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
     uniform.map(n => -math.log(1 - n))
 
   /**
-   * <<<<<<< HEAD A dual generator from the specified list of fixed values:
+   * A dual generator from the specified list of fixed values:
    *   - In deterministic mode, generates only the specified values.
    *   - In nondeterministic mode, equivalent to [[Gen.elements]].
-   * \======= Constructs a deterministic generator that generates the specified
-   * values in order. The values do not shrink unless a `shrinker` is given,
-   * which returns the shrinks of a value.
    *
    * {{{
    * val ports: Gen[Any, Int] = Gen.fromIterable(List(80, 443, 8080))
    * }}}
-   * >>>>>>> series/2.x
    */
   def fromIterable[R, A](
     as: Iterable[A],
