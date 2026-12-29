@@ -85,6 +85,141 @@ object ZChannelSpec extends ZIOBaseSpec {
         }
       },
       suite("ZChannel#ensuring")(
+        test("a finalizer that dies fails the channel, which stops") {
+          val boom = new RuntimeException("boom")
+          (ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("a finalizer that dies fails the channel read through mapOut") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          (upstream >>> ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("the other finalizers run after a finalizer that dies, which runs once") {
+          val boom = new RuntimeException("boom")
+          for {
+            dyingRuns <- Ref.make(0)
+            outerRan  <- Ref.make(false)
+            exit <- (ZChannel.write(1).ensuring(dyingRuns.update(_ + 1) *> ZIO.die(boom)) *> ZChannel.write(2))
+                      .ensuring(outerRan.set(true))
+                      .runCollect
+                      .exit
+            runs <- dyingRuns.get
+            ran  <- outerRan.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), runs == 1, ran)
+        },
+        test("a finalizer that dies fails the channel read through concatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          upstream.concatMap(ZChannel.write(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("a reader that recovers and reads again gets the failure of the finalizer again") {
+          val boom                                                = new RuntimeException("boom")
+          val upstream                                            = ZChannel.write(1).ensuring(ZIO.die(boom)) *> ZChannel.write(2)
+          val reader: ZChannel[Any, Any, Int, Any, Any, Int, Any] = ZChannel.identity[Any, Int, Any]
+          (upstream >>> reader.catchAllCause(_ => reader)).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a failure and a finalizer that dies are both in the cause") {
+          val boom = new RuntimeException("boom")
+          (ZChannel.fail("typed").ensuring(ZIO.die(boom)) *> ZChannel.write(2)).runCollect.exit.map { exit =>
+            assertTrue(
+              exit.causeOption.map(_.failures) == Some(List("typed")),
+              exit.causeOption.map(_.defects) == Some(List(boom))
+            )
+          }
+        },
+        test("flatMap with a function that throws fails the channel, which runs its effect once") {
+          val boom                                                  = new RuntimeException("boom")
+          def fail: ZChannel[Any, Any, Any, Any, Nothing, Int, Any] = throw boom
+          for {
+            runs  <- Ref.make(0)
+            exit  <- ZChannel.fromZIO(runs.update(_ + 1)).flatMap(_ => fail).runCollect.exit
+            count <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), count == 1)
+        },
+        test("catchAllCause recovers from a function that throws in flatMap") {
+          val boom                                                  = new RuntimeException("boom")
+          def fail: ZChannel[Any, Any, Any, Any, Nothing, Int, Any] = throw boom
+          val channel                                               = ZChannel.fromZIO(ZIO.succeed(1)).flatMap(_ => fail)
+          channel.catchAllCause(_ => ZChannel.write(3)).runCollect.map { case (result, _) =>
+            assertTrue(result == Chunk(3))
+          }
+        },
+        test("acquireReleaseOutWith whose acquire throws fails the channel") {
+          val boom              = new RuntimeException("boom")
+          def acquire: UIO[Int] = throw boom
+          ZChannel.acquireReleaseOutWith(acquire)(_ => ZIO.unit).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        } @@ timeout(10.seconds),
+        test("catchAllCause recovers from acquireReleaseOutWith whose acquire throws") {
+          val boom              = new RuntimeException("boom")
+          def acquire: UIO[Int] = throw boom
+          val channel           = ZChannel.acquireReleaseOutWith(acquire)(_ => ZIO.unit)
+          channel.catchAllCause(_ => ZChannel.write(3)).runCollect.map { case (result, _) =>
+            assertTrue(result == Chunk(3))
+          }
+        } @@ timeout(10.seconds),
+        test("a reader whose failure handler throws doesn't hang mapOutZIOPar") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.write(1).ensuring(ZIO.dieMessage("finalizer")) *> ZChannel.write(2)
+          lazy val reader: ZChannel[Any, Any, Int, Any, Nothing, Int, Any] =
+            ZChannel.readWithCause(
+              (i: Int) => ZChannel.write(i) *> reader,
+              (_: Cause[Any]) => throw boom,
+              (_: Any) => ZChannel.unit
+            )
+          val parallel = ZChannel.identity[Nothing, Int, Any].mapOutZIOPar(2)(ZIO.succeed(_))
+          (upstream >>> reader >>> parallel).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        } @@ timeout(10.seconds),
+        test("a reader whose handlers all throw doesn't hang mapOutZIOPar") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZChannel.fromZIO(ZIO.unit) *> ZChannel.write(1)
+          val reader: ZChannel[Any, Any, Int, Any, Nothing, Int, Any] =
+            ZChannel.readWithCause(
+              (_: Int) => throw new RuntimeException("element"),
+              (_: Cause[Any]) => throw boom,
+              (_: Any) => ZChannel.unit
+            )
+          val parallel = ZChannel.identity[Nothing, Int, Any].mapOutZIOPar(2)(ZIO.succeed(_))
+          (upstream >>> reader >>> parallel).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        } @@ timeout(10.seconds),
+        test("the finalizers of all concatMap children run when they die") {
+          val effect   = ZChannel.fromZIO(ZIO.unit)
+          val upstream = ZChannel.write(1) *> effect *> ZChannel.write(2) *> effect *> ZChannel.write(3)
+          for {
+            closed <- Ref.make(Set.empty[Int])
+            _ <- upstream
+                   .concatMap(n => effect.ensuring(closed.update(_ + n) *> ZIO.dieMessage("boom")))
+                   .concatMap((n: Int) => ZChannel.write(n))
+                   .runCollect
+                   .exit
+            result <- closed.get
+          } yield assertTrue(result == Set(1, 2, 3))
+        },
+        test("the environment is restored after a function given to ensuringWith throws") {
+          val inner =
+            ZChannel
+              .fromZIO(ZIO.service[Int])
+              .ensuringWith(_ => throw new RuntimeException("boom"))
+              .provideEnvironment(ZEnvironment(100))
+          inner
+            .catchAllCause(_ => ZChannel.fromZIO(ZIO.service[Int]))
+            .run
+            .provideEnvironment(ZEnvironment(1))
+            .map(result => assertTrue(result == 1))
+        },
         test("prompt closure between continuations") {
           Ref.make(Chunk[String]()).flatMap { events =>
             (ZChannel
@@ -245,7 +380,22 @@ object ZChannelSpec extends ZIOBaseSpec {
                    .runDrain
                    .uninterruptible
           } yield assertCompletes
-        } @@ timeout(5.seconds)
+        } @@ timeout(5.seconds),
+        test("mergeAllWith combines a null inner done value like any other") {
+          val channels =
+            ZChannel
+              .writeAll(ZChannel.write(1).as(null: String), ZChannel.write(2).as("b"))
+              .as("outer")
+          assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
+            equalTo((Chunk(1, 2), "null+b+outer"))
+          )
+        },
+        test("mergeAllWith succeeds with the outer done value when no inner channel runs") {
+          val channels = ZChannel.unit.as("outer").mapOut((_: Nothing) => ZChannel.write(1).as("inner"))
+          assertZIO(ZChannel.mergeAllWith(channels, 1)((l, r) => s"$l+$r").runCollect)(
+            equalTo((Chunk.empty[Int], "outer"))
+          )
+        }
       ),
       suite("ZChannel#mapOutZIOParUnordered")(
         test("mapOutZIOParUnordered in uninterruptible region") {
@@ -390,6 +540,29 @@ object ZChannelSpec extends ZIOBaseSpec {
               .concatMapWith(i => ZChannel.write(i).as(List(s"Inner-$i")))(_ ++ _, (_, _))
               .runCollect
           )(equalTo((Chunk(1, 2, 3), (List("Inner-1", "Inner-2", "Inner-3"), List("Outer-0")))))
+        },
+        test("combines a null inner done value like any other") {
+          assertZIO(
+            ZChannel
+              .writeAll(1, 2, 3)
+              .as("outer")
+              .concatMapWith(i => ZChannel.write(i).as(if (i == 1) null else s"inner-$i"))(
+                (l: String, r: String) => s"$l+$r",
+                (l: String, r: String) => s"$l/$r"
+              )
+              .runCollect
+          )(equalTo((Chunk(1, 2, 3), "null+inner-2+inner-3/outer")))
+        },
+        test("passes null as the inner done value when no inner channel runs") {
+          assertZIO(
+            ZChannel.unit
+              .as("outer")
+              .concatMapWith((i: Int) => ZChannel.write(i).as(s"inner-$i"))(
+                (l: String, r: String) => s"$l+$r",
+                (l: String, r: String) => s"$l/$r"
+              )
+              .runCollect
+          )(equalTo((Chunk.empty[Int], "null/outer")))
         }
       ),
       suite("ZChannel#scoped")(
@@ -766,6 +939,15 @@ object ZChannelSpec extends ZIOBaseSpec {
               v3 <- ZChannel.fromZIO(ZIO.service[Int])
             } yield (v1, v2, v3)).runDrain.provideEnvironment(ZEnvironment(4))
           )(equalTo((4, 2, 4)))
+        },
+        test("a finalizer on the left of a pipe doesn't see the environment provided on the right") {
+          for {
+            seen <- Ref.make(0)
+            left  = ZChannel.write(1).ensuring(ZIO.serviceWithZIO[Int](seen.set))
+            right = ZChannel.identity[Nothing, Int, Any].provideEnvironment(ZEnvironment(101))
+            _    <- (left >>> right).runDrain.provideEnvironment(ZEnvironment(1))
+            seen <- seen.get
+          } yield assertTrue(seen == 1)
         }
       ),
       suite("stack safety")(

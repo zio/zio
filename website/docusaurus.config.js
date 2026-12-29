@@ -200,6 +200,10 @@ const config = {
               label: 'Coding Guidelines',
               href: '/coding-guidelines',
             },
+            {
+              label: 'Contributor License Agreement',
+              href: '/contributor-license-agreement',
+            },
           ],
         },
         {

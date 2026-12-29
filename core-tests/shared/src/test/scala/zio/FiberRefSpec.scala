@@ -169,9 +169,10 @@ object FiberRefSpec extends ZIOBaseSpec {
         val boom = new RuntimeException("boom")
         for {
           fiberRef <- FiberRef.make(initial)
+          _        <- fiberRef.set(update)
           exit     <- fiberRef.update(_ => throw boom).exit
           value    <- fiberRef.get
-        } yield assert(exit)(dies(equalTo(boom))) && assert(value)(equalTo(initial))
+        } yield assert(exit)(dies(equalTo(boom))) && assert(value)(equalTo(update))
       },
       test("`update` by a child is inherited on join") {
         for {
@@ -182,6 +183,19 @@ object FiberRefSpec extends ZIOBaseSpec {
           _        <- child.join
           value    <- fiberRef.get
         } yield assert(value)(equalTo(111))
+      },
+      test("`update` on a `Proxy` goes through an overridden `modify`") {
+        for {
+          underlying <- FiberRef.make(0)
+          calls      <- ZIO.succeed(new AtomicInteger(0))
+          proxy = new FiberRef.Proxy[Int](underlying) {
+                    override def modify[B](f: Int => (B, Int))(implicit trace: Trace): UIO[B] =
+                      ZIO.succeed(calls.incrementAndGet()) *> delegate.modify(f)
+                  }
+          _     <- proxy.update(_ + 1)
+          count <- ZIO.succeed(calls.get)
+          value <- underlying.get
+        } yield assertTrue(count == 1, value == 1)
       },
       test("`updateAndGet` changes value") {
         for {
