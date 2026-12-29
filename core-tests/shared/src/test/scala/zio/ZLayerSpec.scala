@@ -401,6 +401,28 @@ object ZLayerSpec extends ZIOBaseSpec {
           result   <- acquired.get
         } yield assertTrue(!result)
       },
+      test("++ evaluates its right side once") {
+        var evaluations = 0
+        def right: ULayer[String] = {
+          evaluations += 1
+          ZLayer(ZIO.succeed("b"))
+        }
+        val layer = ZLayer(ZIO.succeed(1)) ++ right
+        for {
+          env <- ZIO.environment[Int with String].provideLayer(layer)
+        } yield assertTrue(env.get[Int] == 1, env.get[String] == "b", evaluations == 1)
+      },
+      test("<*> evaluates its right side once") {
+        var evaluations = 0
+        def right: ULayer[String] = {
+          evaluations += 1
+          ZLayer(ZIO.succeed("b"))
+        }
+        val layer = ZLayer(ZIO.succeed(1)) <*> right
+        for {
+          env <- ZIO.environment[Int with String].provideLayer(layer)
+        } yield assertTrue(env.get[Int] == 1, env.get[String] == "b", evaluations == 1)
+      },
       test("layers can be acquired in parallel") {
         for {
           promise <- Promise.make[Nothing, Unit]
