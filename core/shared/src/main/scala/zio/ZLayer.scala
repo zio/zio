@@ -119,7 +119,9 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
    * `++`, it does not need an `EnvironmentTag` for `ROut2` and does not prune
    * the output of `that` to `ROut2`, so services that `that` builds beyond
    * `ROut2` stay in the output. When both outputs hold the same service, the
-   * one from `that` is kept.
+   * one from `that` is kept. When one of the layers is made with `succeed`,
+   * `succeedEnvironment` or `environment`, this layer is built first, then
+   * `that`, both in the current fiber.
    */
   final def +!+[E1 >: E, RIn2, ROut1 >: ROut, ROut2](
     that: => ZLayer[RIn2, E1, ROut2]
@@ -524,7 +526,9 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   /**
    * Combines this layer with the specified layer in parallel, producing a new
    * layer that has the inputs of both, and the outputs of both combined using
-   * the specified function.
+   * the specified function. When one of them is made with `succeed`,
+   * `succeedEnvironment` or `environment`, this layer is built first, then
+   * `that`, both in the current fiber.
    */
   final def zipWithPar[E1 >: E, RIn2, ROut1 >: ROut, ROut2, ROut3](
     that: => ZLayer[RIn2, E1, ROut2]
