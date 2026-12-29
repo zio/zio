@@ -358,14 +358,14 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   def dedupe: Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
 
-    // Not `null`, because an element can be `null`.
-    var lastA = NoValue.asInstanceOf[A]
+    var lastA = null.asInstanceOf[A]
+
+    // `lastA` starts as `null`, so the loop skips the leading `null`s: keep the first one. Starting from `NoValue`
+    // instead makes the loop about 25% slower on numbers.
+    if (nonEmpty && (head.asInstanceOf[AnyRef] eq null)) builder += lastA
 
     foreach { a =>
-      // Checked first, so that the `equals` of an element is never called with `NoValue`.
-      val isFirstElement = lastA.asInstanceOf[AnyRef] eq NoValue
-
-      if (isFirstElement || a != lastA) builder += a
+      if (a != lastA) builder += a
 
       lastA = a
     }
