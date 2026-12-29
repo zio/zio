@@ -62,6 +62,81 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
       fiber.unsafe.poll
     }
 
+  /**
+   * Calls `pause` before the step `step` of the fiber `channelFiber`.
+   */
+  private final class PauseAtStep(step: Int) extends Supervisor[Unit] {
+    @volatile var channelFiber: Fiber.Runtime[_, _] = null
+    @volatile var pause: () => Unit                 = () => ()
+    private var steps                               = 0
+
+    def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit =
+      if (fiber eq channelFiber) {
+        steps += 1
+        if (steps == step) pause()
+      }
+  }
+
+  /**
+   * Pauses the fiber of the channel before its step `step`, lets its other
+   * fibers go as far as they can, then interrupts it. The buffer is then full,
+   * and the third element never ends. Returns `None` when the channel hangs.
+   */
+  private def interruptAtStep(step: Int): Option[Exit[Nothing, Any]] =
+    Unsafe.unsafe { implicit unsafe =>
+      val executor   = new ManualExecutor(lastSubmittedFirst = false)
+      val supervisor = new PauseAtStep(step)
+
+      // `runDrain` runs the channel in another fiber than the one that calls it
+      val setChannelFiber =
+        ZIO.withFiberRuntime[Any, Nothing, Unit] { (channelFiber, _) =>
+          supervisor.channelFiber = channelFiber
+          Exit.unit
+        }
+
+      val channel =
+        ZChannel.fromZIO(setChannelFiber) *>
+          ZChannel
+            .writeAll(1, 2, 3)
+            .mapOutZIOParUnordered(3, 1) {
+              case 3 => ZIO.never
+              case i => ZIO.succeed(i)
+            }
+
+      val fiber = Runtime.default.unsafe.fork(
+        channel.runDrain
+          .withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision))
+          .supervised(supervisor)
+          .onExecutor(executor)
+      )
+      supervisor.pause = () => {
+        val thread = new Thread(() => {
+          executor.runAll()
+          fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+          executor.runAll()
+        })
+        thread.start()
+        thread.join()
+      }
+      executor.awaitFirstTask()
+      executor.runAll()
+      // For the steps that the channel doesn't reach, since its third element never ends
+      fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+      executor.runAll()
+      fiber.unsafe.poll
+    }
+
   def spec = suite("mapZIOParUnordered with a full buffer")(
     test("fails when an element fails and is interrupted before the other ones are done") {
       val exit = runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = true)
@@ -71,13 +146,22 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
       val exit = runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = false)
       assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
     },
-    test("is interrupted when an element interrupts itself before the other ones are done") {
+    test("fails without an error when an element interrupts itself before the other ones are done") {
       val exit = runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = true)
-      assertTrue(exit.exists(_.isFailure))
+      assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
     },
-    test("is interrupted when an element interrupts itself after the other ones are done") {
+    test("fails without an error when an element interrupts itself after the other ones are done") {
       val exit = runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = false)
-      assertTrue(exit.exists(_.isFailure))
+      assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
+    },
+    test("can be interrupted at any step") {
+      val hangs = (1 to 600).filter(step => interruptAtStep(step).isEmpty)
+      assertTrue(hangs.isEmpty)
+    },
+    test("dies when the number of permits is negative") {
+      for {
+        exit <- ZStream.empty.mapZIOParUnordered(-1, 1)(_ => ZIO.unit).runDrain.exit
+      } yield assertTrue(exit.causeOption.exists(_.defects.nonEmpty))
     }
   )
 }

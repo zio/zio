@@ -836,13 +836,14 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-        val setFinalizer: UIO[Unit] =
-          ZIO.uninterruptible {
-            scope.addFinalizer(outgoing.shutdown)
-          }
+        def offerFailure(cause: Cause[Nothing]): UIO[Any] = {
+          val offer = outgoing.offer(UnorderedResult.Failure)
+
+          if (cause.isInterruptedOnly) offer
+          else failure.update(_ && cause) *> offer
+        }
 
         for {
-          _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
           processElems = pull.flatMap { outElem =>
@@ -877,20 +878,21 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                                  .withPermits(n0)(ZIO.unit)
                                  .interruptible
                                  .foldCauseZIO(
-                                   _ => outgoing.offer(UnorderedResult.Failure),
+                                   offerFailure,
                                    _ =>
                                      if (errorSignal.unsafe.isDone(Unsafe)) outgoing.offer(UnorderedResult.Failure)
                                      else outgoing.offer(UnorderedResult.Done(x.value))
                                  )
-                             case Right(cause) =>
-                               val continue = outgoing.offer(UnorderedResult.Failure)
-
-                               if (cause.isInterruptedOnly) continue
-                               else failure.update(_ && cause) *> continue
+                             case Right(cause) => offerFailure(cause)
                            })
                            .ignore
 
-          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+          producer = processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)
+          // The finalizers run in reverse order. When the scope closes, the queue must be shut down before the producer is
+          // interrupted: the last message of the producer could otherwise wait forever for space in the queue.
+          _ <- ZIO.uninterruptibleMask { restore =>
+                 restore(producer).forkIn(scope) *> scope.addFinalizer(outgoing.shutdown)
+               }
         } yield {
           lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
             ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
