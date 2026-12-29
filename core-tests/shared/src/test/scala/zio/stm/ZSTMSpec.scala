@@ -847,7 +847,7 @@ object ZSTMSpec extends ZIOBaseSpec {
       test("iterates from the first element when the transaction is retried") {
         for {
           ref <- TRef.makeCommit(List.empty[Int])
-          _ <- retriedOnce { awaitGate =>
+          _ <- retriedAtLeastOnce { awaitGate =>
                  STM.foreachDiscard(List(1, 2, 3))(i => awaitGate.when(i == 2) *> ref.update(_ :+ i))
                }
           is <- ref.get.commit
@@ -857,7 +857,7 @@ object ZSTMSpec extends ZIOBaseSpec {
     suite("collectFirst")(
       test("iterates from the first element when the transaction is retried") {
         for {
-          result <- retriedOnce { awaitGate =>
+          result <- retriedAtLeastOnce { awaitGate =>
                       STM.collectFirst(List(1, 2, 3))(i => awaitGate.when(i == 2).as(if (i >= 2) Some(i) else None))
                     }
         } yield assertTrue(result == Some(2))
@@ -866,7 +866,7 @@ object ZSTMSpec extends ZIOBaseSpec {
     suite("exists")(
       test("iterates from the first element when the transaction is retried") {
         for {
-          result <- retriedOnce { awaitGate =>
+          result <- retriedAtLeastOnce { awaitGate =>
                       STM.exists(List(1, 2, 3))(i => awaitGate.when(i == 2).as(i == 2))
                     }
         } yield assertTrue(result)
@@ -875,7 +875,7 @@ object ZSTMSpec extends ZIOBaseSpec {
     suite("forall")(
       test("iterates from the first element when the transaction is retried") {
         for {
-          result <- retriedOnce { awaitGate =>
+          result <- retriedAtLeastOnce { awaitGate =>
                       STM.forall(List(1, 2, 3))(i => awaitGate.when(i == 2).as(i != 2))
                     }
         } yield assertTrue(!result)
@@ -1401,11 +1401,11 @@ object ZSTMSpec extends ZIOBaseSpec {
   }
 
   /**
-   * Commits the transaction built by `f` and makes it retry once: the
+   * Commits the transaction built by `f` and makes it retry at least once: the
    * transaction given to `f` retries until a gate opens, and the gate is opened
-   * only after it has retried, so the whole transaction is re-run.
+   * only after the transaction has read it, so the whole transaction is re-run.
    */
-  def retriedOnce[A](f: USTM[Unit] => USTM[A]): UIO[A] =
+  def retriedAtLeastOnce[A](f: USTM[Unit] => USTM[A]): UIO[A] =
     for {
       gate     <- TRef.makeCommit(false)
       barrier   = new UnpureBarrier
