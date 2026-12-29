@@ -100,9 +100,10 @@ object MavenJunitSpec extends ZIOSpecDefault {
     }
 
     /**
-     * Runs Maven with `-U`. Maven records a download that failed, for example
-     * on HTTP 429, and by default does not try it again for a day: without
-     * `-U`, the attempts of `cleanTest` after the first would fail at once.
+     * Runs Maven with `-U`. Maven records an artifact that Maven Central
+     * reported as not found, and by default does not ask for it again for a
+     * day: without `-U`, the attempts of `cleanTest` after the first would fail
+     * at once.
      */
     def run(command: String*): Task[Int] = ZIO.attemptBlocking(
       cli.doMain(("-U" +: command).toArray, mvnRoot, System.out, System.err)
