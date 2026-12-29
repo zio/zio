@@ -513,5 +513,6 @@ The `assertTrue` macro is designed to make it easy to write assertions in a more
 
 ## See Also
 
+- [Best Practices](../../../best-practices.md#combine-assertions-instead-of-sequencing-them) — why sequencing assertions discards every result except the last, and the compiler options that catch a discarded `TestResult`.
 - [Built-in Assertions](built-in-assertions.md) — Comprehensive reference guide to ZIO Test's built-in assertion functions organized by type for testing values and effects.
 - [Classic Assertions](classic-assertions.md) — Traditional assertion methods using assert and assertZIO functions for composing assertions to test values and ZIO effects in ZIO Test.
