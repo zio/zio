@@ -2062,6 +2062,42 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- closed.get
             } yield assertTrue(result.contains("a1"))
           },
+          test("nested flatMaps over one chunk close the resource of each element after the one made from it") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2, 3)
+                     .flatMap(i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")).flatMap(j => ZStream(j))
+                     )
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1", "close b2", "close a2", "close b3", "close a3"))
+          },
+          test("the last resource of the left side of ++ is closed after the one that the next flatMap made from it") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              left    = ZStream(1).flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+              _ <- (left ++ ZStream(2))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1", "close b2"))
+          },
+          test("a resource opened before a catchAllCause is closed after the one that the next flatMap made from it") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .catchAllCause(_ => ZStream.empty)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1"))
+          },
           test("a resource that mapZIOPar hands over while a flatMap ends is closed before the next stream starts") {
             for {
               events   <- Ref.make(Chunk.empty[String])
@@ -2102,15 +2138,19 @@ object ZStreamSpec extends ZIOBaseSpec {
             for {
               events   <- Ref.make(Chunk.empty[String])
               event     = (label: String) => events.update(_ :+ label)
+              closing  <- Promise.make[Nothing, Unit]
               nextRuns <- Promise.make[Nothing, Unit]
               _ <- ZStream(1, 2)
                      .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
                      .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .flatMap(i => ZStream(i) ++ ZStream.execute(closing.await))
                      .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
                      .mapConcat(i => List(i, i))
                      .rechunk(1)
                      .flatMap(i =>
-                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => nextRuns.await *> ZIO.dieMessage("boom"))
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ =>
+                         closing.succeed(()) *> nextRuns.await *> ZIO.dieMessage("boom")
+                       )
                      )
                      .catchAllCause(_ => ZStream.execute(event("recovery")))
                      .runDrain

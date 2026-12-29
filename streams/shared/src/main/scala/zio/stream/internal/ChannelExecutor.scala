@@ -679,6 +679,11 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
         }
       },
       onDone = { (exit: Exit[Any, Any]) =>
+        // When this channel goes on, for example with the next inner stream of the same chunk or with the right side of
+        // a `++`, the channels downstream close their last substreams first, as they were made from this one. When it
+        // ends, there's no need to go through them, which would be slow for deeply nested channels.
+        val channelGoesOn = doneStack.nonEmpty
+
         finishSubexecutorWithCloseEffect(
           // When no child is done, the combination receives `null` as the
           // combined child result.
@@ -686,7 +691,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
           },
-          _ => takeCloseLastSubstream(),
+          _ =>
+            if (channelGoesOn) closeAfterDownstream(takeCloseLastSubstream())
+            else takeCloseLastSubstream(),
           self.upstreamExecutor.close,
           closeHandedOverSubstreams
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
