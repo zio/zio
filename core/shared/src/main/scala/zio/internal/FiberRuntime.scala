@@ -1443,7 +1443,8 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         }
     }
 
-    // ensure we notify observers in the same order they subscribed to us: `addObserver` prepends them
+    // ensure we notify observers in the same order they subscribed to us: `addObserver` prepends them.
+    // A single observer, the common case, is called directly: `reverseIterator` would copy the list.
     observers match {
       case Nil =>
       case observer :: Nil =>

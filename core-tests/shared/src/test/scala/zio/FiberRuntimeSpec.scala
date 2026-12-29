@@ -103,16 +103,17 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
           _ <- done.await
         } yield assertTrue(Chunk.fromJavaIterable(calls) == Chunk(1, 2, 3))
       } @@ nonFlaky(100) @@ timeout(10.seconds),
-      test("a single observer is notified") {
-        for {
-          latch    <- Promise.make[Nothing, Unit]
-          observed <- Promise.make[Nothing, Exit[Nothing, Int]]
-          fiber    <- latch.await.as(42).fork
-          _        <- ZIO.succeed(fiber.unsafe.addObserver(exit => observed.unsafe.done(Exit.succeed(exit))))
-          _        <- latch.succeedUnit
-          exit     <- observed.await
-        } yield assertTrue(exit == Exit.succeed(42))
-      } @@ nonFlaky(100) @@ timeout(10.seconds)
+      test("a single observer is notified once") {
+        ZIO.withFiberRuntime[Any, Nothing, TestResult] { (parent, status) =>
+          val effect = ZIO.succeed(42)
+          val calls  = new ConcurrentLinkedQueue[Exit[Nothing, Int]]()
+          val fiber  = ZIO.unsafe.makeChildFiber(Trace.empty, effect, parent, status.runtimeFlags, FiberScope.global)
+          fiber.addObserver { exit => calls.add(exit); () }
+          // `start` runs the fiber to its end on this thread, so every call has happened when it returns
+          fiber.start(effect)
+          ZIO.succeed(assertTrue(Chunk.fromJavaIterable(calls) == Chunk(Exit.succeed(42))))
+        }
+      }
     ),
     suite("async")(
       test("async callback after interruption is ignored") {
