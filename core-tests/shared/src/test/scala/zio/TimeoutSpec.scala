@@ -1,5 +1,6 @@
 package zio
 
+import zio.internal.ExecutionMetrics
 import zio.test.TestAspect.{exceptJS, nonFlaky, withLiveClock}
 import zio.test._
 
@@ -65,6 +66,14 @@ object TimeoutSpec extends ZIOBaseSpec {
             result <- ref.set(1).as("done").timeout(1.hour)
             value  <- ref.get
           } yield assertTrue(result.contains("done"), value == 1)
+        },
+        test("the deadline does nothing when it elapses after the effect has completed") {
+          val executor = new CountingExecutor
+          for {
+            _     <- ZIO.unit.timeout(50.millis).onExecutor(executor)
+            before = executor.submitted.get
+            _     <- ZIO.sleep(100.millis)
+          } yield assertTrue(before > 0, executor.submitted.get == before)
         },
         test("a fiber forked by the effect is a child of the caller, so it outlives the effect") {
           for {
@@ -162,6 +171,18 @@ object TimeoutSpec extends ZIOBaseSpec {
     def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = {
       running.remove(fiber.id)
       ()
+    }
+  }
+
+  /** Counts its tasks. A deadline that elapses submits one. */
+  private final class CountingExecutor extends Executor {
+    val submitted = new AtomicInteger
+
+    def metrics(implicit unsafe: Unsafe): Option[ExecutionMetrics] = None
+
+    def submit(runnable: Runnable)(implicit unsafe: Unsafe): Boolean = {
+      submitted.incrementAndGet()
+      Runtime.defaultExecutor.submit(runnable)
     }
   }
 

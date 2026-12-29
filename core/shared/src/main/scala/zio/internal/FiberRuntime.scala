@@ -1516,9 +1516,9 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
   /**
    * Same as [[startConcurrently]], for a caller that is itself a fiber about to
-   * suspend. On the default executor of the JVM and Scala Native, this fiber
-   * can then start on the thread that the caller leaves, instead of waking up
-   * another one.
+   * suspend, on a thread of its executor. On the default executor of the JVM
+   * and Scala Native, this fiber can then start on the thread that the caller
+   * leaves, instead of waking up another one.
    */
   private[zio] def startAndYield(effect: ZIO[_, E, A]): Unit =
     tellAndYield(FiberMessage.Resume(effect))

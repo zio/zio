@@ -4,7 +4,7 @@ import zio.test.TestAspect.{timeout, withLiveClock}
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{Delayed, Executors, ScheduledThreadPoolExecutor, TimeUnit}
+import java.util.concurrent.{CountDownLatch, Delayed, Executors, ScheduledThreadPoolExecutor, TimeUnit}
 
 object TimeoutDeadlineSpec extends ZIOBaseSpec {
 
@@ -97,6 +97,16 @@ object TimeoutDeadlineSpec extends ZIOBaseSpec {
           fiber   <- (started.succeed(()) *> step.forever).timeout(1.hour).fork
           _       <- started.await *> fiber.interrupt
         } yield assertTrue(steps.get < 100)
+      },
+      test("the effect runs even when the code that started the caller blocks its thread") {
+        val done   = new CountDownLatch(1)
+        val effect = ZIO.unit.timeout(1.hour) *> ZIO.succeed(done.countDown())
+        for {
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(3, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
       }
     ) @@ withLiveClock @@ timeout(30.seconds)
 }

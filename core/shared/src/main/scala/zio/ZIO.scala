@@ -6553,7 +6553,13 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
       child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, overrideScope = null)(Unsafe)
       child.addObserver(exit => internal.FiberRuntime.resumeAndYield(resumeCaller, result(exit)))(Unsafe)
-      child.startAndYield(childEffect)
+
+      // Until a fiber has gone through its executor, it runs on the thread of the code that started it. That code may
+      // block this thread as soon as the caller suspends, so handing the thread over to the child could leave the child
+      // waiting forever.
+      val callerStillRunsWhereItWasStarted = caller.getRunningExecutor().isEmpty
+      if (callerStillRunsWhereItWasStarted) child.startConcurrently(childEffect)
+      else child.startAndYield(childEffect)
 
       null // no canceler
     }
@@ -6569,6 +6575,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     }
 
     private def elapse(): Unit = {
+      // Set before the interruption: the child may end as soon as it's interrupted, and `result` then reads this flag.
       deadlineHasElapsed = true
       if (child.isAlive())
         child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
