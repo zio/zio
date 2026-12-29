@@ -1937,6 +1937,157 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- closed.get
             } yield assertTrue(result.count(_ == "a1") == 1, result.count(_ == "b1") == 1)
           },
+          test("nested flatMaps over a stream without effects close each resource before they open the next one") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open a$i").as(i))(_ => event(s"close a$i")))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open b$i").as(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk(
+                "open a1",
+                "open b1",
+                "close b1",
+                "close a1",
+                "open a2",
+                "open b2",
+                "close b2",
+                "close a2"
+              )
+            )
+          },
+          test("a flatMap gives a permit back before an effect of a stream made by another flatMap takes it") {
+            for {
+              semaphore <- Semaphore.make(1)
+              result <- ZStream(1)
+                          .flatMap(_ => ZStream(1, 2).mapZIO(i => semaphore.withPermit(ZIO.succeed(i))))
+                          .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("a nested flatMap gives a permit back when the stream before it ran in another fiber") {
+            for {
+              semaphore <- Semaphore.make(1)
+              before     = ZStream(0).via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+              held = ZStream(1, 2)
+                       .mapZIO(i => ZIO.succeed(i))
+                       .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+              result <- (before ++ held).flatMap(i => ZStream(i)).runCollect
+            } yield assertTrue(result == Chunk(0, 1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("nested flatMaps inside a flatMap close their resources from the last one to the first one") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              inner = ZStream(1, 2)
+                        .mapZIO(i => event(s"effect $i").as(i))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+              _ <- ZStream("x", "y")
+                     .mapZIO(name => event(name))
+                     .flatMap(_ => inner)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk(
+                "x",
+                "effect 1",
+                "close b1",
+                "close a1",
+                "effect 2",
+                "close b2",
+                "close a2",
+                "y",
+                "effect 1",
+                "close b1",
+                "close a1",
+                "effect 2",
+                "close b2",
+                "close a2"
+              )
+            )
+          },
+          test("an interruption while a nested flatMap closes a resource closes the resource before it too") {
+            for {
+              closed  <- Ref.make(Chunk.empty[String])
+              closing <- Promise.make[Nothing, Unit]
+              resume  <- Promise.make[Nothing, Unit]
+              closeB   = closing.succeed(()) *> resume.await *> closed.update(_ :+ "b")
+              fiber <- ZStream(1, 2)
+                         .mapZIO(i => ZIO.succeed(i))
+                         .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "a")))
+                         .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closeB))
+                         .runDrain
+                         .fork
+              _      <- closing.await
+              _      <- fiber.interruptFork
+              _      <- resume.succeed(())
+              _      <- fiber.await
+              result <- closed.get
+            } yield assertTrue(result == Chunk("b", "a"))
+          },
+          test("a resource opened before a pipeline made from a function is closed after the one opened after it") {
+            for {
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "a")))
+                     .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](stream => stream))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "b")))
+                     .runDrain
+              result <- closed.get
+            } yield assertTrue(result == Chunk("b", "a"))
+          },
+          test("a resource opened before a pipeline made from a function is closed when the next finalizer dies") {
+            for {
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](stream => stream))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("boom")))
+                     .runDrain
+                     .exit
+              result <- closed.get
+            } yield assertTrue(result.contains("a1"))
+          },
+          test("a resource that mapZIOPar hands over while a flatMap ends is closed before the next stream starts") {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              closing  <- Promise.make[Nothing, Unit]
+              nextRuns <- Promise.make[Nothing, Unit]
+              first = ZStream(1, 2)
+                        .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                        .flatMap(i => ZStream(i) ++ ZStream.execute(closing.await))
+                        .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                        .take(1)
+                        .flatMap { i =>
+                          ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closing.succeed(()) *> nextRuns.await)
+                        }
+              _      <- (first ++ ZStream.execute(event("next stream"))).runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "next stream").contains("close a1"))
+          },
+          test("a resource that mapZIOPar handed over is closed before catchAllCause recovers") {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              nextRuns <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .flatMap(_ => ZStream.fromZIO(nextRuns.await *> ZIO.fail("boom")))
+                     .catchAllCause(_ => ZStream.execute(event("recovery")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "recovery").contains("close a1"))
+          },
           test("resources around a pipeline that runs in another fiber are closed once") {
             for {
               events <- Ref.make(Chunk.empty[String])

@@ -486,6 +486,30 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   }
 
   /**
+   * An upstream in another fiber can hand over finalizers until it's closed.
+   * This runs them right after that, and not when this whole channel ends.
+   */
+  private[this] def closeHandedOverSubstreams: Exit[Any, Any] => URIO[Env, Any] =
+    _ => takeCloseLastSubstream()
+
+  /**
+   * Whether a channel downstream, in the same fiber, has a finished substream
+   * whose finalizers haven't run yet.
+   */
+  private[this] def downstreamHoldsSubstream: Boolean = {
+    var next  = downstream
+    var holds = false
+    while (!holds && (next ne null) && !next.isInAnotherFiber) {
+      holds = next.executor.holdsSubstream
+      next = next.executor.downstream
+    }
+    holds
+  }
+
+  private def holdsSubstream: Boolean =
+    closeLastSubstream.get ne null
+
+  /**
    * Runs the finalizers of the last substream of this channel, then `close`,
    * those of a finished substream of the upstream.
    */
@@ -619,7 +643,11 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             // The finalizer of the last child died: this channel fails, like when its upstream fails
             cause => {
               val closeEffect =
-                finishSubexecutorWithCloseEffect(Exit.failCause(cause), self.upstreamExecutor.close).effectOrNullIgnored
+                finishSubexecutorWithCloseEffect(
+                  Exit.failCause(cause),
+                  self.upstreamExecutor.close,
+                  closeHandedOverSubstreams
+                ).effectOrNullIgnored
               if (closeEffect eq null) Exit.unit else closeEffect
             },
             _ =>
@@ -657,7 +685,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
           },
           _ => takeCloseLastSubstream(),
-          self.upstreamExecutor.close
+          self.upstreamExecutor.close,
+          closeHandedOverSubstreams
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
       }
     )
@@ -670,7 +699,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       finishSubexecutorWithCloseEffect(
         Exit.failCause(cause),
         parentSubexecutor.close,
-        childExecutor.close
+        childExecutor.close,
+        closeHandedOverSubstreams
       )
 
     def finishWithDoneValue(doneValue: Any): Unit = {
@@ -688,7 +718,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
 
     ChannelState.Read(
       childExecutor,
-      onEffect = ZIO.identityFn[ZIO[Env, Nothing, Unit]],
+      onEffect = (effect: ZIO[Env, Nothing, Unit]) =>
+        if (downstreamHoldsSubstream) ZIO.uninterruptible(closeAfterDownstream(Exit.unit)) *> effect
+        else effect,
       onEmit = { (emitted: Any) =>
         this.activeSubexecutor = Subexecutor.Emit(emitted, this.activeSubexecutor)
         null
