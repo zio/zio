@@ -136,6 +136,35 @@ object ZPoolSpec extends ZIOBaseSpec {
             error <- Live.live(ZIO.scoped(pool.get.retryN(5)).timeoutFail(new Exception("timeout"))(1.second).flip)
           } yield assertTrue(error.getMessage == "err")
         } @@ exceptJS(nonFlaky) +
+        test("a waiting get does not inherit an interruption in a pool with minimum zero") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            count   <- Ref.make(0)
+            create = count.updateAndGet(_ + 1).flatMap {
+                       case 1 => started.succeed(()) *> ZIO.never
+                       case n => ZIO.succeed(n)
+                     }
+            pool   <- ZPool.make(create, 0 to 1, Duration.Infinity)
+            first  <- ZIO.scoped(pool.get).fork
+            _      <- started.await
+            waiter <- ZIO.scoped(pool.get).fork
+            _      <- waiter.status.repeatUntil(_.isSuspended)
+            _      <- first.interrupt
+            item   <- Live.live(waiter.join.timeout(5.seconds))
+          } yield assertTrue(item.contains(2))
+        } @@ exceptJS(nonFlaky) +
+        test("concurrent gets do not retry a creator that interrupts itself") {
+          for {
+            count <- Ref.make(0)
+            // A retry gets a value so the test fails instead of looping forever.
+            create = count.updateAndGet(_ + 1).flatMap { n =>
+                       if (n <= 16) ZIO.yieldNow *> ZIO.interrupt else ZIO.succeed(n)
+                     }
+            pool    <- ZPool.make(create, 0 to 3, Duration.Infinity)
+            results <- ZIO.foreachPar(1 to 16)(_ => ZIO.scoped(pool.get).exit)
+            total   <- count.get
+          } yield assertTrue(results.forall(_.isInterrupted), total == 16)
+        } @@ exceptJS(nonFlaky) +
         test("compositional retry") {
           def cond(i: Int) = if (i <= 10) ZIO.fail(i) else ZIO.succeed(i)
 

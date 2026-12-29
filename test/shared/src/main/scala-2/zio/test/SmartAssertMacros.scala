@@ -403,6 +403,20 @@ $TestResult($ast.withCode($codeString).meta(location = $location))
         }
     }
 
+    // Overloads like `SizeCompareOps.>(Int)` behind `sizeIs` have no `Ordering`, keep them as method calls.
+    def canRewriteComparison(lhsTpe: Type, args: List[c.Tree]): Boolean = {
+      val rhsTpe = args.head.tpe.widen
+      def hasOrdering(tpe: Type): Boolean =
+        c.inferImplicitValue(appliedType(typeOf[Ordering[Any]].typeConstructor, tpe)) != EmptyTree
+      if (lhsTpe =:= rhsTpe) hasOrdering(lhsTpe)
+      else
+        implicitConversionDirection(lhsTpe, rhsTpe) match {
+          case Some(true)  => hasOrdering(rhsTpe)
+          case Some(false) => hasOrdering(lhsTpe)
+          case None        => false
+        }
+    }
+
     def unapply(method: AST.Method): Option[(AST, AssertAST, (Int, Int))] =
       all.reduce(_ orElse _).unapply(method)
 
@@ -474,23 +488,27 @@ $TestResult($ast.withCode($codeString).meta(location = $location))
       }
 
     val greaterThan: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$greater", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "greaterThan")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$greater", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "greaterThan")
       }
 
     val greaterThanOrEqualTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$greater$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "greaterThanOrEqualTo")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$greater$eq", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "greaterThanOrEqualTo")
       }
 
     val lessThan: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$less", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "lessThan")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$less", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "lessThan")
       }
 
     val lessThanOrEqualTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$less$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "lessThanOrEqualTo")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$less$eq", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "lessThanOrEqualTo")
       }
 
     val head: ASTConverter =
