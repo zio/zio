@@ -1,0 +1,62 @@
+# Maps the folders of the build to the `module: ...` labels of the pull requests that change them.
+# Used by .github/workflows/labeler.yml. A new module needs a line here, and its label has to exist in the repository.
+
+'module: core':
+  - changed-files:
+      - any-glob-to-any-file: ['core/**', 'core-tests/**']
+
+'module: streams':
+  - changed-files:
+      - any-glob-to-any-file: ['streams/**', 'streams-tests/**']
+
+'module: concurrent':
+  - changed-files:
+      - any-glob-to-any-file: 'concurrent/**'
+
+'module: managed':
+  - changed-files:
+      - any-glob-to-any-file: ['managed/**', 'managed-tests/**']
+
+'module: macros':
+  - changed-files:
+      - any-glob-to-any-file: ['macros/**', 'macros-tests/**', 'internal-macros/**']
+
+'module: stacktracer':
+  - changed-files:
+      - any-glob-to-any-file: 'stacktracer/**'
+
+'module: test':
+  - changed-files:
+      - any-glob-to-any-file: ['test/**', 'test-tests/**']
+
+'module: test-sbt':
+  - changed-files:
+      - any-glob-to-any-file: 'test-sbt/**'
+
+'module: test-junit':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'test-junit/**'
+          - 'test-junit-tests/**'
+          - 'test-junit-engine/**'
+          - 'test-junit-engine-tests/**'
+
+'module: test-magnolia':
+  - changed-files:
+      - any-glob-to-any-file: ['test-magnolia/**', 'test-magnolia-tests/**']
+
+'module: test-refined':
+  - changed-files:
+      - any-glob-to-any-file: 'test-refined/**'
+
+'module: test-scalacheck':
+  - changed-files:
+      - any-glob-to-any-file: 'test-scalacheck/**'
+
+'module: scalafix':
+  - changed-files:
+      - any-glob-to-any-file: 'scalafix/**'
+
+'benchmarks':
+  - changed-files:
+      - any-glob-to-any-file: 'benchmarks/**'
