@@ -931,6 +931,51 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- txn2.commit
           result <- fib.join
         } yield assert(result)(equalTo(1))
+      },
+      test("keeps the write made before a left side that fails") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.get *> (STM.fail("left") orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+        } yield assertTrue(value1 == 1)
+      },
+      test("keeps the writes made before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.set(2) *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == 1, value2 == 2)
+      },
+      test("keeps a null written before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit("a")
+          ref2   <- TRef.makeCommit("b")
+          _      <- (ref1.set(null) *> ref2.set("c") *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == null, value2 == "c")
+      },
+      test("keeps the write made before a left side that retries, in a transaction that had to wait") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          fiber <- (ref.get.flatMap(i => STM.check(i > 0)) *> ref.set(5) *> (STM.retry orElse STM.unit)).commit.fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          _     <- ref.set(1).commit
+          _     <- fiber.join
+          value <- ref.get.commit
+        } yield assertTrue(value == 5)
+      },
+      test("keeps the writes made before a left side whose own writes are discarded") {
+        for {
+          ref1 <- TRef.makeCommit(0)
+          ref2 <- TRef.makeCommit(0)
+          left  = ref1.set(3) *> ref2.set(3) *> STM.retry
+          _    <- (ref1.set(1) *> (left orElse STM.unit)).commit
+          both <- (ref1.get zip ref2.get).commit
+        } yield assertTrue(both == ((1, 0)))
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
@@ -997,6 +1042,31 @@ object ZSTMSpec extends ZIOBaseSpec {
         val left  = STM.retry
         val right = STM.fail("right")
         (left <|> right).commit.exit.map(assert(_)(fails(equalTo("right"))))
+      } @@ zioTag(errors),
+      test("discards the writes of a left side that retries") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          seen  <- ((ref.set(1) *> STM.retry) <|> ref.get).commit
+          value <- ref.get.commit
+        } yield assertTrue(seen == 0, value == 0)
+      },
+      test("keeps the writes made before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          left    = ref1.set(2) *> ref2.set(2) *> STM.retry
+          seen   <- (ref1.set(1) *> (left <|> (ref1.get zip ref2.get))).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(seen == ((1, 0)), value1 == 1, value2 == 0)
+      },
+      test("keeps the writes of a left side that fails") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          left   = ref.set(1) *> STM.fail("left")
+          error <- (left <|> STM.succeed("right")).flip.commit
+          value <- ref.get.commit
+        } yield assertTrue(error == "left", value == 1)
       } @@ zioTag(errors)
     ),
     suite("mergeAll")(
