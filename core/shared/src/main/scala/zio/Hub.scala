@@ -16,10 +16,10 @@
 
 package zio
 
-import zio.internal.{MutableConcurrentQueue, Platform}
+import zio.internal.{MutableConcurrentQueue, Platform, Poller}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import java.util.concurrent.atomic.AtomicBoolean
 import scala.annotation.tailrec
 
 /**
@@ -676,44 +676,6 @@ object Hub {
       ): Unit =
         ()
     }
-  }
-
-  /**
-   * A subscriber waiting in `take` for the next item of its subscription. A
-   * publisher claims it before taking an item from the subscription for it, so
-   * that no item is taken for a subscriber that has given up waiting.
-   */
-  private final class Poller[A](val promise: Promise[Nothing, A]) extends AtomicInteger(Poller.Waiting) {
-
-    /**
-     * Called by a publisher before it takes an item for this poller. Returns
-     * `false` when the subscriber has given up.
-     */
-    def claim(): Boolean = compareAndSet(Poller.Waiting, Poller.Claimed)
-
-    /**
-     * Called by a publisher that found no item to hand over after claiming this
-     * poller. Returns `false` when the subscriber has given up since.
-     */
-    def unclaim(): Boolean = compareAndSet(Poller.Claimed, Poller.Waiting)
-
-    /**
-     * Called by the subscriber to give up when no publisher has claimed this
-     * poller. Returns `false` when one has.
-     */
-    def giveUpUnclaimed(): Boolean = compareAndSet(Poller.Waiting, Poller.GaveUp)
-
-    /**
-     * Called by the subscriber to give up when a publisher has claimed this
-     * poller. Returns `false` when it no longer has.
-     */
-    def giveUpClaimed(): Boolean = compareAndSet(Poller.Claimed, Poller.GaveUp)
-  }
-
-  private object Poller {
-    final val Waiting = 0
-    final val Claimed = 1
-    final val GaveUp  = 2
   }
 
   /**
