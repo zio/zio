@@ -10,6 +10,9 @@ keywords:
   - "Effect System"
   - "Asynchronous Programming"
   - "Concurrent Programming"
+  - "Scala CLI"
+  - "REPL"
+  - "Compiler Options"
 ---
 
 This page takes you from an empty directory to a running ZIO program. The pages that follow in this section explain each idea the program uses.
@@ -104,6 +107,105 @@ import zio._
 
 val echo = Console.readLine.flatMap(line => Console.printLine(line))
 ```
+
+## Run a Single File with Scala CLI
+
+If you want to try ZIO without a build file, [Scala CLI](https://scala-cli.virtuslab.org) runs one file and downloads its dependencies. To run the `MyApp` program from above, we add a `using dep` directive as the first line of `MyApp.scala`:
+
+```scala mdoc:passthrough
+println(s"""```scala""")
+println(s"""//> using dep dev.zio::zio:${zio.BuildInfo.version.split('+').head}""")
+println(s"""```""")
+```
+
+Then we run the file:
+
+```bash
+scala-cli run MyApp.scala
+```
+
+Scala CLI picks a Scala version for us. To pick one ourselves, we add another directive, for example `//> using scala 2.13`.
+
+## Try ZIO in the REPL
+
+A REPL lets us type an expression and see its value at once. To start one with ZIO on the classpath, run this in any directory:
+
+```scala mdoc:passthrough
+println(s"""```bash""")
+println(s"""scala-cli repl --dep dev.zio::zio:${zio.BuildInfo.version.split('+').head}""")
+println(s"""```""")
+```
+
+Inside an sbt project that depends on ZIO, `sbt console` starts the same kind of REPL.
+
+An effect is a description, so typing it into the REPL prints the description and does not run it. To run an effect and see its result, we hand it to the runtime, as [Running Effects](running-effects.md) explains:
+
+```scala mdoc:compile-only
+import zio._
+
+val effect = ZIO.succeed(21 * 2)
+
+Unsafe.unsafe { implicit unsafe =>
+  Runtime.default.unsafe.run(effect).getOrThrowFiberFailure()
+}
+```
+
+The REPL prints `val res0: Int = 42`. `Runtime#unsafe.run` blocks until the effect ends, so an effect that never ends leaves the REPL stuck. Ctrl+C is not a clean way out: the Scala 2.13 REPL exits, and the Scala 3 REPL kills the threads that run the effect without interrupting its fiber, so the fiber's finalizers do not run. Instead we start the effect with `Runtime#unsafe.runToFuture`, which returns at once, and cancel it when we are done:
+
+```scala mdoc:compile-only
+import zio._
+
+val ticking = ZIO.debug("tick").repeat(Schedule.spaced(1.second))
+
+val running = Unsafe.unsafe { implicit unsafe =>
+  Runtime.default.unsafe.runToFuture(ticking)
+}
+
+running.cancel()
+```
+
+The effect prints `tick` once a second until `CancelableFuture#cancel` interrupts its fiber. ZIO interrupts the fiber as it does everywhere else, so `ZIO#onInterrupt` handlers and other finalizers run, and the REPL stays usable.
+
+## Recommended Compiler Options
+
+An effect that we create and never use does nothing, and by default the compiler does not complain. In this program the first `ZIO.debug` is a statement whose value is thrown away, and `log` returns an effect from a method that is declared to return `Unit`. It compiles without a warning, and it prints only `second`:
+
+```scala mdoc:compile-only
+import zio._
+
+object Mistakes extends ZIOAppDefault {
+  def log(message: String): Unit =
+    ZIO.debug(message)
+
+  def run = {
+    ZIO.debug("first")
+    ZIO.debug("second")
+  }
+}
+```
+
+Two compiler options turn these mistakes into warnings:
+
+| Option                | It warns when                                          | Warning                                          |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------ |
+| `-Wnonunit-statement` | an effect is used as a statement                       | `unused value of type zio.UIO[Unit]`             |
+| `-Wvalue-discard`     | an effect is returned where a `Unit` is expected       | `discarded non-Unit value of type zio.UIO[Unit]` |
+
+To enable them in an sbt build, we add them to `scalacOptions` in `build.sbt`:
+
+```scala
+scalacOptions ++= Seq("-Wnonunit-statement", "-Wvalue-discard")
+```
+
+In a Scala CLI file, we use a `using options` directive instead:
+
+```scala
+//> using options -Wnonunit-statement -Wvalue-discard
+```
+
+To make the build fail on a warning, for example in CI, we also add `-Xfatal-warnings`.
+
+Both options need Scala 2.13 or 3. The Scala 2.12 compiler rejects them with `bad option`; on 2.12 the option `-Ywarn-value-discard` catches the second mistake only. The FAQ entry [Why Did an Effect in My Code Never Run?](../faq.md#why-did-an-effect-in-my-code-never-run) shows the same mistake in a larger program.
 
 ## Next Steps
 

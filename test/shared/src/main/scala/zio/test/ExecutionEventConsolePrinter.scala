@@ -30,13 +30,8 @@ private[test] object ExecutionEventConsolePrinter {
   case class Live(logger: TestLogger, eventRenderer: ReporterEventRenderer) extends ExecutionEventConsolePrinter {
     override def print(event: ExecutionEvent): ZIO[Any, Nothing, Unit] = {
       val rendered = eventRenderer.render(event)
-      ZIO
-        .when(rendered.nonEmpty)(
-          logger.logLine(
-            rendered.mkString("\n")
-          )
-        )
-        .unit
+      if (rendered.nonEmpty) logger.logLine(rendered.mkString("\n"))
+      else ZIO.unit
     }
   }
 

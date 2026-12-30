@@ -13,7 +13,7 @@ keywords:
 
 import ThemedImage from '@theme/ThemedImage';
 
-A `Semaphore` lets fibers synchronize with `Semaphore#withPermit`, which acquires a permit before an effect runs and releases it when the effect ends. `Semaphore` is built from [`Ref`](ref.md) and [`Promise`](promise.md).
+A `Semaphore` lets fibers synchronize with `Semaphore#withPermit`, which acquires a permit before an effect runs and releases it when the effect ends. The number of free permits is an atomic counter, and the fibers that wait for permits get them in the order in which they asked.
 
 ## Operations
 

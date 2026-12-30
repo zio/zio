@@ -91,6 +91,9 @@ private final class BoundedHubPow2[A](requestedCapacity: Int) extends Hub[A] {
       def isEmpty(): Boolean =
         unsubscribed || publisherIndex == subscriberIndex || publisherIndex == subscribersIndex
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed
+
       def poll(default: A): A =
         if (unsubscribed) default
         else {
