@@ -441,7 +441,7 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(List(expectedFirstInTime, expectedSecondInTime, expectedBefore, expectedAfter))
         }
       },
-      test("recur only in months containing valid number of days") {
+      test("skips next month if it does not contain a valid number of days") {
         def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
           in._1.map(t => t._1.withNano(0))
 
@@ -459,11 +459,100 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(List(expected))
         }
       },
+      test("skips this month if it does not contain a valid number of days") {
+        def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
+          in._1.map(t => t._1.withNano(0))
+
+        val originOffset = OffsetDateTime
+          .now()
+          .withYear(2020)
+          .withMonth(2)
+          .withDayOfMonth(20)
+          .truncatedTo(ChronoUnit.DAYS)
+
+        val input = List(originOffset).map((_, ()))
+
+        assertZIO(runManually(Schedule.dayOfMonth(30), input).map(toOffsetDateTime)) {
+          val expected = originOffset.withMonth(3).withDayOfMonth(30)
+          equalTo(List(expected))
+        }
+      },
+      test("does not skip February for 29 days") {
+        def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
+          in._1.map(t => t._1.withNano(0))
+
+        val originOffset = OffsetDateTime
+          .now()
+          .withYear(2020)
+          .withMonth(1)
+          .withDayOfMonth(31)
+          .truncatedTo(ChronoUnit.DAYS)
+
+        val input = List(originOffset).map((_, ()))
+
+        assertZIO(runManually(Schedule.dayOfMonth(29), input).map(toOffsetDateTime)) {
+          val expected = originOffset.withMonth(2).withDayOfMonth(29)
+          equalTo(List(expected))
+        }
+      },
+      test("skips non-leap February for 29 days #1") {
+        def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
+          in._1.map(t => t._1.withNano(0))
+
+        val originOffset = OffsetDateTime
+          .now()
+          .withYear(2021)
+          .withMonth(2)
+          .withDayOfMonth(28)
+          .truncatedTo(ChronoUnit.DAYS)
+
+        val input = List(originOffset).map((_, ()))
+
+        assertZIO(runManually(Schedule.dayOfMonth(29), input).map(toOffsetDateTime)) {
+          val expected = originOffset.withMonth(3).withDayOfMonth(29)
+          equalTo(List(expected))
+        }
+      },
+      test("skips non-leap February for 29 days #2") {
+        def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
+          in._1.map(t => t._1.withNano(0))
+
+        val originOffset = OffsetDateTime
+          .now()
+          .withYear(2021)
+          .withMonth(1)
+          .withDayOfMonth(31)
+          .truncatedTo(ChronoUnit.DAYS)
+
+        val input = List(originOffset).map((_, ()))
+
+        assertZIO(runManually(Schedule.dayOfMonth(29), input).map(toOffsetDateTime)) {
+          val expected = originOffset.withMonth(3).withDayOfMonth(29)
+          equalTo(List(expected))
+        }
+      },
       test("throw IllegalArgumentException on invalid `day` argument of `dayOfMonth`") {
         val input = List(OffsetDateTime.now())
         for {
           exit <- run(Schedule.dayOfMonth(32))(input).exit
         } yield assert(exit)(dies(isSubtype[IllegalArgumentException](anything)))
+      },
+      test("recur in a new window that starts exactly at the step, but only once") {
+        // Monday, the first day of the month
+        val midnight = OffsetDateTime.parse("2026-06-01T00:00:00Z")
+
+        def check(schedule: Schedule[Any, Any, Long], next: OffsetDateTime) =
+          runManually(schedule, List(midnight.minusDays(35), midnight, midnight).map((_, ()))).map { result =>
+            assertTrue(result._1.map(_._1).tail == List(midnight, next))
+          }
+
+        for {
+          second     <- check(Schedule.secondOfMinute(0), midnight.plusMinutes(1))
+          minute     <- check(Schedule.minuteOfHour(0), midnight.plusHours(1))
+          hour       <- check(Schedule.hourOfDay(0), midnight.plusDays(1))
+          dayOfWeek  <- check(Schedule.dayOfWeek(1), midnight.plusWeeks(1))
+          dayOfMonth <- check(Schedule.dayOfMonth(1), midnight.plusMonths(1))
+        } yield second && minute && hour && dayOfWeek && dayOfMonth
       }
     ),
     suite("Return the result after successful retry")(
@@ -621,6 +710,53 @@ object ScheduleSpec extends ZIOBaseSpec {
         expected <- wednesday.delays.run(now, in)
       } yield assert(actual)(equalTo(expected))
     },
+    suite("union of intervals")(
+      test("ends at the later end when one interval lies inside the other") {
+        val outer = intervals((0, 10))
+        val inner = intervals((2, 5))
+        assertTrue(
+          bounds(outer.union(inner)) == List((0, 10)),
+          bounds(inner.union(outer)) == List((0, 10)),
+          bounds(intervals((0, 10), (2, 5))) == List((0, 10))
+        )
+      },
+      test("ends at the later end when there are several intervals") {
+        val left     = intervals((0, 10), (40, 50))
+        val right    = intervals((2, 5), (20, 30))
+        val expected = List((0, 10), (20, 30), (40, 50))
+        assertTrue(
+          bounds(left.union(right)) == expected,
+          bounds(right.union(left)) == expected,
+          bounds(intervals((0, 10)).union(intervals((2, 5), (7, 12)))) == List((0, 12))
+        )
+      },
+      test("merges touching intervals and keeps separate ones apart") {
+        assertTrue(
+          bounds(intervals((0, 5)).union(intervals((5, 10)))) == List((0, 10)),
+          bounds(intervals((0, 5)).union(intervals((6, 10)))) == List((0, 5), (6, 10))
+        )
+      },
+      test("recurs anywhere in the merged interval when combined with another schedule") {
+        val now      = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val schedule = (Schedule.hourOfDay(9) || Schedule.minuteOfHour(30)) && Schedule.spaced(45.minutes)
+        for {
+          result <- runManually(schedule, List((now, ())))
+        } yield assertTrue(result._1.map(_._1) == List(now.plusMinutes(45)))
+      },
+      test("recurs in a window that starts where the merged interval ends") {
+        val start     = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val ten       = OffsetDateTime.parse("2026-01-05T10:00:00Z")
+        val input     = List(start, ten, ten.plusDays(1)).map((_, ()))
+        val everyHour = Schedule.minuteOfHour(0)
+        val atNine    = Schedule.hourOfDay(9)
+        val atTen     = Schedule.hourOfDay(10)
+        val expected  = List(ten, ten.plusDays(1), ten.plusDays(2))
+        for {
+          left  <- runManually((everyHour || atNine) && atTen, input)
+          right <- runManually((atNine || everyHour) && atTen, input)
+        } yield assertTrue(left._1.map(_._1) == expected, right._1.map(_._1) == expected)
+      }
+    ),
     test("chooses") {
       val s1: Schedule[Any, Int, (Duration, Long)]    = Schedule.exponential(1.second) && Schedule.recurs(3)
       val s2: Schedule[Any, String, (Duration, Long)] = Schedule.exponential(8.second) && Schedule.recurs(3)
@@ -733,6 +869,22 @@ object ScheduleSpec extends ZIOBaseSpec {
 
     loop(schedule.initial, inputs, Nil)
   }
+
+  /**
+   * Builds a set of intervals from pairs of start and end seconds (0 to 59).
+   */
+  def intervals(seconds: (Int, Int)*): Schedule.Intervals = {
+    def at(second: Int) = OffsetDateTime.ofInstant(Instant.ofEpochSecond(second.toLong), ZoneId.of("GMT"))
+
+    val values = seconds.map { case (start, end) => Schedule.Interval(at(start), at(end)) }
+    Schedule.Intervals(values: _*)
+  }
+
+  /**
+   * The start and end seconds of each interval in the set.
+   */
+  def bounds(intervals: Schedule.Intervals): List[(Int, Int)] =
+    intervals.intervals.map(interval => (interval.start.getSecond, interval.end.getSecond))
 
   def checkRepeat[B](schedule: Schedule[Any, Int, B], expected: B): ZIO[Any, Nothing, TestResult] =
     assertZIO(repeat(schedule))(equalTo(expected))

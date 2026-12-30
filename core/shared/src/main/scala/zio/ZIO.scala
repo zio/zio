@@ -845,6 +845,11 @@ sealed trait ZIO[-R, +E, +A]
    * The error parameter of the returned `IO` may be chosen arbitrarily, since
    * it will depend on the `IO`s returned by the given continuations.
    *
+   * When `failure` returns a failed `Exit` that has no stack trace, log spans
+   * or annotations, such as `Exit.fail(e)`, `Exit.die(t)` or
+   * `Exit.interrupt(id)`, the returned effect fails with those of the original
+   * error. Any other failure is left unchanged.
+   *
    * {{{
    * def parseAmount(text: String): IO[String, Int] =
    *   ZIO.attempt(text.toInt).orElseFail(s"not a number: \$text")
@@ -861,7 +866,22 @@ sealed trait ZIO[-R, +E, +A]
     ev: CanFail[E],
     trace: Trace
   ): ZIO[R1, E2, B] =
-    foldCauseZIO(c => c.failureOrCause.fold(failure, Exit.failCause), success)
+    foldCauseZIO(
+      c => {
+        val fail = c.firstFailOrNull
+        if (fail eq null) Exit.failCause(c.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+        else
+          // Only a failure that is already there inherits the trace. Wrapping any other effect, for example with
+          // `mapErrorCause`, would leave a frame on the stack for each failure of a handler that loops.
+          failure(fail.value) match {
+            case f: Exit.Failure[E2] =>
+              val cause = f.cause.inherit(fail)
+              if (cause eq f.cause) f else Exit.failCause(cause)
+            case effect => effect
+          }
+      },
+      success
+    )
 
   /**
    * Returns a new effect that will pass the success value of this effect to the
@@ -2556,7 +2576,7 @@ sealed trait ZIO[-R, +E, +A]
     trace: Trace
   ): ZIO[R, E1, Either[A, B]] =
     self.foldZIO(
-      e => ev(e).fold(e1 => ZIO.fail(e1), b => Exit.succeed(Right(b))),
+      e => ev(e).fold(e1 => Exit.fail(e1), b => Exit.succeed(Right(b))),
       a => Exit.succeed(Left(a))
     )
 
