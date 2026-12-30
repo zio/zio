@@ -2194,7 +2194,30 @@ object ZStreamSpec extends ZIOBaseSpec {
                      .flatMap(i => ZStream.fromZIO(started.succeed(()) *> rightRuns.await *> event(s"use $i")))
                      .runDrain
               result <- events.get
-            } yield assertTrue(result.indexOf("use 1") < result.indexOf("close a1"))
+            } yield assertTrue(result.contains("use 1"), result.indexOf("use 1") < result.indexOf("close a1"))
+          } @@ TestAspect.timeout(10.seconds),
+          test("a flatMap that goes on inside a chunk doesn't close what a flatMap after a mapZIOPar still uses") {
+            for {
+              events  <- Ref.make(Chunk.empty[String])
+              event    = (label: String) => events.update(_ :+ label)
+              started <- Promise.make[Nothing, Unit]
+              closedA <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .flatMap(i =>
+                       ZStream
+                         .acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i") *> closedA.succeed(()))
+                         .flatMap(j => ZStream(j))
+                     )
+                     .flatMap(i =>
+                       ZStream
+                         .acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i"))
+                         .flatMap(j => ZStream(j) ++ ZStream.execute(started.await))
+                     )
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.fromZIO(started.succeed(()) *> closedA.await *> event(s"use $i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.contains("use 1"), result.indexOf("use 1") < result.indexOf("close b1"))
           } @@ TestAspect.timeout(10.seconds),
           test(
             "the left side of ++ gives its permit back before the right side needs it, with a mapZIOPar after them"

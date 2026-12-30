@@ -356,10 +356,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             currentChannel = null
             ChannelState.Done
           } else {
-            val finalizerEffect = runFinalizersAfterDownstream(finalizers, Exit.succeed(z))
+            val finalizerEffect = runFinalizersOrNull(finalizers, Exit.succeed(z))
             if (storeInProgressFinalizer(finalizerEffect))
               ChannelState.Effect(
-                finalizerEffect
+                closeDownstreamBefore(finalizerEffect)
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
                   .uninterruptible
                   .foldCauseZIO(continueWithFailure(_), _ => continueWithSuccess(z))
@@ -390,10 +390,10 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             currentChannel = null
             ChannelState.Done
           } else {
-            val finalizerEffect = runFinalizersAfterDownstream(finalizers, Exit.failCause(cause))
+            val finalizerEffect = runFinalizersOrNull(finalizers, Exit.failCause(cause))
             if (storeInProgressFinalizer(finalizerEffect))
               ChannelState.Effect(
-                finalizerEffect
+                closeDownstreamBefore(finalizerEffect)
                   .ensuring(ZIO.succeed(clearInProgressFinalizer()))
                   .uninterruptible
                   .foldCauseZIO(
@@ -488,31 +488,52 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     ZIO.uninterruptible(closeAfterDownstream(takeCloseLastSubstream()))
 
   /**
-   * Runs finalizers of this channel, before it goes on with something else, for
-   * example with the next inner stream of the same chunk or with the right side
-   * of a `++`. The channels downstream made their last substreams from this
-   * one, so those are closed first. A channel in another fiber can't do that:
-   * only that fiber knows when it's done with them, and waiting for it can
-   * hang.
+   * Runs the finalizers of the last substreams of the channels downstream, then
+   * `finalizers`, those of this channel, which then goes on with something
+   * else, for example with the next inner stream of the same chunk or with the
+   * right side of a `++`. The channels downstream made their last substreams
+   * from this one, so those are closed first.
+   *
+   * When a channel downstream runs in another fiber, that fiber can still use
+   * the elements of all these substreams, and waiting for it can hang. So this
+   * only runs `finalizers`.
    */
-  private[this] def runFinalizersAfterDownstream(
-    finalizers: Iterable[ZChannel.Fold.Finalizer[Env, Any, Any]],
-    exit: Exit[Any, Any]
-  )(implicit trace: Trace): URIO[Env, Any] = {
-    val effect = runFinalizersOrNull(finalizers, exit)
-    if (isNullOrZIOUnit(effect) || (downstream eq null)) effect
+  private[this] def closeDownstreamBefore(finalizers: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] =
+    if (downstream eq null) finalizers
     else
+      // Suspended since the substreams can change until this effect runs
       ZIO.suspendSucceed {
-        var closeAll = effect
-        var next     = downstream
-
-        while ((next ne null) && holdingChannels.get > 0 && !next.isInAnotherFiber) {
-          closeAll = next.executor.closeLastSubstreamBefore(closeAll)
-          next = next.executor.downstream
-        }
-
-        closeAll
+        if (holdingChannels.get > 0 && allDownstreamInThisFiber) closeAfterDownstream(finalizers)
+        else finalizers
       }
+
+  /**
+   * Whether a channel downstream is known to run in another fiber. Once it
+   * does, it always does.
+   */
+  private var anotherFiberDownstream: Boolean = false
+
+  private[this] def allDownstreamInThisFiber: Boolean = {
+    var next = downstream
+    while ((next ne null) && !next.isInAnotherFiber && !next.executor.anotherFiberDownstream)
+      next = next.executor.downstream
+
+    val allInThisFiber = next eq null
+    if (!allInThisFiber) rememberAnotherFiberDownstream(next)
+    allInThisFiber
+  }
+
+  /**
+   * Remembers it for this channel and for those between it and `end`, so that
+   * deeply nested channels don't all look for the other fiber again.
+   */
+  private[this] def rememberAnotherFiberDownstream(end: Downstream[Env]): Unit = {
+    anotherFiberDownstream = true
+    var next = downstream
+    while (next ne end) {
+      next.executor.anotherFiberDownstream = true
+      next = next.executor.downstream
+    }
   }
 
   private[this] def closeAfterDownstream(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] = {
