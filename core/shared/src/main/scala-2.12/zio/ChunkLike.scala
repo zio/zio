@@ -239,8 +239,8 @@ private[zio] trait ChunkLike[+A]
         dest
       }
 
-      // The class tag of the first non-empty inner chunk fits only when every element is of that class. When one is
-      // not, the copy throws, and the elements go into an array of references instead, as in `toArray`.
+      // An inner chunk can hold elements that don't fit its class tag, like the one of `Vector[Any](1, "a")`. The copy
+      // then throws, and the elements go into an array of references instead, as in `toArray`.
       val dest =
         try copyChunks(chunks, Array.ofDim(total)(B0))
         catch {
