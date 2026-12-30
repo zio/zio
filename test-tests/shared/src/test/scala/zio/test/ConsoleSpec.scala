@@ -29,6 +29,37 @@ object ConsoleSpec extends ZIOBaseSpec {
           output <- TestConsole.output
         } yield assert(output)(equalTo(Vector("First line\n", "Second line\n")))
       },
+      test("evaluates the argument once") {
+        def count(f: (=> Any) => ZIO[Any, Any, Unit]) =
+          ZIO.suspendSucceed {
+            var evaluated = 0
+            f { evaluated += 1; evaluated }.as(evaluated)
+          }
+
+        for {
+          counts <- ZIO.foreach(
+                      List[(=> Any) => ZIO[Any, Any, Unit]](
+                        value => print(value),
+                        value => printLine(value),
+                        value => printError(value),
+                        value => printLineError(value)
+                      )
+                    )(count(_))
+          output      <- TestConsole.output
+          errorOutput <- TestConsole.outputErr
+        } yield assert(counts)(equalTo(List(1, 1, 1, 1))) &&
+          assert(output)(equalTo(Vector("1", "1\n"))) &&
+          assert(errorOutput)(equalTo(Vector("1", "1\n")))
+      },
+      test("writes null") {
+        for {
+          _           <- print(null) *> printLine(null)
+          _           <- printError(null) *> printLineError(null)
+          output      <- TestConsole.output
+          errorOutput <- TestConsole.outputErr
+        } yield assert(output)(equalTo(Vector("null", "null\n"))) &&
+          assert(errorOutput)(equalTo(Vector("null", "null\n")))
+      },
       test("reads from input") {
         {
           for {
