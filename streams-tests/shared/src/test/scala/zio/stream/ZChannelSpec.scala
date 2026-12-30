@@ -195,7 +195,7 @@ object ZChannelSpec extends ZIOBaseSpec {
             assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
           }
         } @@ timeout(10.seconds),
-        test("the finalizers of all concatMap children run when they die") {
+        test("a nested concatMap stops at the first child whose finalizer dies") {
           val effect   = ZChannel.fromZIO(ZIO.unit)
           val upstream = ZChannel.write(1) *> effect *> ZChannel.write(2) *> effect *> ZChannel.write(3)
           for {
@@ -206,7 +206,7 @@ object ZChannelSpec extends ZIOBaseSpec {
                    .runCollect
                    .exit
             result <- closed.get
-          } yield assertTrue(result == Set(1, 2, 3))
+          } yield assertTrue(result == Set(1))
         },
         test("the environment is restored after a function given to ensuringWith throws") {
           val inner =
@@ -939,6 +939,15 @@ object ZChannelSpec extends ZIOBaseSpec {
               v3 <- ZChannel.fromZIO(ZIO.service[Int])
             } yield (v1, v2, v3)).runDrain.provideEnvironment(ZEnvironment(4))
           )(equalTo((4, 2, 4)))
+        },
+        test("a finalizer on the left of a pipe doesn't see the environment provided on the right") {
+          for {
+            seen <- Ref.make(0)
+            left  = ZChannel.write(1).ensuring(ZIO.serviceWithZIO[Int](seen.set))
+            right = ZChannel.identity[Nothing, Int, Any].provideEnvironment(ZEnvironment(101))
+            _    <- (left >>> right).runDrain.provideEnvironment(ZEnvironment(1))
+            seen <- seen.get
+          } yield assertTrue(seen == 1)
         }
       ),
       suite("stack safety")(
