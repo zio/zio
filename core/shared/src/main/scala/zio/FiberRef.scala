@@ -720,6 +720,13 @@ object FiberRef {
           Exit.unit
         }
 
+      override def update(f: Value => Value)(implicit trace: Trace): UIO[Unit] =
+        ZIO.withFiberRuntime[Any, Nothing, Unit] { (fiberState, _) =>
+          fiberState.setFiberRef(self, f(fiberState.getFiberRef(self)))
+
+          Exit.unit
+        }
+
       private def setAndRestoreRefs[R, E, A](
         zio: ZIO[R, E, A],
         fiberState: Fiber.Runtime[E, A],
