@@ -739,6 +739,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
             Queue.unsafe.unbounded[Fiber[Either[Unit, OutDone], OutElem2]](fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
+        // Only the fiber that pulls takes permits, so the permit is still free once the element is there. Waiting for it
+        // after the pull would pull an element that no effect can process yet.
+        val awaitPermit = permits.withPermit(Exit.unit)
         val failureRef  = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
         val setFinalizer: UIO[Unit] =
@@ -750,7 +753,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
-          processElems = pull.flatMap { outElem =>
+          processElems = (awaitPermit *> pull).flatMap { outElem =>
                            val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
 
                            permits
@@ -834,6 +837,9 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val outgoing    = Queue.unsafe.bounded[UnorderedResult[OutElem2, OutDone]](bufferSize0, fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
+        // Only the fiber that pulls takes permits, so the permit is still free once the element is there. Waiting for it
+        // after the pull would pull an element that no effect can process yet.
+        val awaitPermit = permits.withPermit(Exit.unit)
         val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
         val setFinalizer: UIO[Unit] =
@@ -845,7 +851,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
-          processElems = pull.flatMap { outElem =>
+          processElems = (awaitPermit *> pull).flatMap { outElem =>
                            val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
 
                            permits

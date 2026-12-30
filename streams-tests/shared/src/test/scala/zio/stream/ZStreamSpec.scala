@@ -3595,6 +3595,16 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("mapZIOPar")(
+          test("pulls an element only when fewer than n effects are running") {
+            for {
+              running       <- Ref.make(0)
+              runningAtPull <- Ref.make(Set.empty[Int])
+              pull           = running.get.flatMap(count => runningAtPull.update(_ + count))
+              effect         = running.update(_ + 1) *> ZIO.yieldNow.repeatN(100) *> running.update(_ - 1)
+              _             <- ZStream.repeatZIO(pull).take(100).mapZIOPar(3)(_ => effect).runDrain
+              result        <- runningAtPull.get
+            } yield assertTrue(result.max == 2)
+          },
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)
@@ -3822,6 +3832,16 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ TestAspect.timeout(2.seconds) @@ TestAspect.nonFlaky
         ),
         suite("mapZIOParUnordered")(
+          test("pulls an element only when fewer than n effects are running") {
+            for {
+              running       <- Ref.make(0)
+              runningAtPull <- Ref.make(Set.empty[Int])
+              pull           = running.get.flatMap(count => runningAtPull.update(_ + count))
+              effect         = running.update(_ + 1) *> ZIO.yieldNow.repeatN(100) *> running.update(_ - 1)
+              _             <- ZStream.repeatZIO(pull).take(100).mapZIOParUnordered(3)(_ => effect).runDrain
+              result        <- runningAtPull.get
+            } yield assertTrue(result.max == 2)
+          },
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)
