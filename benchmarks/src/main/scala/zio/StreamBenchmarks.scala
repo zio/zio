@@ -400,7 +400,7 @@ object CSV {
   val RowSep    = '\n'
 
   def alphanumeric(random: scala.util.Random, min: Int, max: Int): String = {
-    val n = scala.util.Random.nextInt(max - min + 1) + min
+    val n = random.nextInt(max - min + 1) + min
 
     random.alphanumeric.take(n).mkString
   }
@@ -430,5 +430,5 @@ object CSV {
     s.grouped(n).toArray.map(_.toArray)
 
   def genChoppedCsv(rows: Int, cols: Int, chunkSize: Int): Array[Array[Char]] =
-    chop(chunkSize, genCsv(rows, cols))
+    chop(chunkSize, genCsv(cols, rows))
 }

@@ -157,6 +157,12 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   }
 
   /**
+   * Returns the first `Fail` in this `Cause`, or `null` if there is none.
+   */
+  private[zio] final def firstFailOrNull: Fail[E] =
+    Cause.firstLeaf(Cause.LeafKind.Fail, self).asInstanceOf[Fail[E]]
+
+  /**
    * Returns the `E` associated with the first `Fail` in this `Cause` if one
    * exists, along with its stack trace, which is `StackTrace.none` when the
    * failure was not traced.
@@ -258,6 +264,16 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       (left, right) => Both(left, right),
       (cause, stackless) => Stackless(cause, stackless)
     )
+
+  /**
+   * Gives this cause the stack trace, log spans and annotations of `origin`,
+   * the failure that this one replaces. A cause that already has any of the
+   * three is returned unchanged, because it comes from somewhere else.
+   */
+  private[zio] final def inherit(origin: Fail[Any]): Cause[E] =
+    if (self.trace.isEmpty && self.spans.isEmpty && self.annotations.isEmpty)
+      self.applyAll(origin.trace, origin.spans, origin.annotations)
+    else self
 
   /**
    * Flattens a nested cause.
