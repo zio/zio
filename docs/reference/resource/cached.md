@@ -434,6 +434,8 @@ Here are some practical examples of using `Cached` for common scenarios:
 
 The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. The resources of a value are released when a refresh replaces it, or when the `Scope` in which the `Cached` was created closes. Don't use a `Cached` after that: `get` returns a value that has already been released, also after another `refresh`.
 
+A refresh releases the previous value even if some code that obtained it with `get` still uses it. So call `get` again for each use, rather than keeping the value. Code that uses a resource for a long time can still see it released in the middle of its work, for example with a query that runs while `Cached.auto` refreshes a connection.
+
 ```scala mdoc:compile-only
 import zio._
 
