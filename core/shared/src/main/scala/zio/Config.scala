@@ -1098,9 +1098,14 @@ object Config {
 
   /**
    * A config that reads an `Int` from decimal digits with an optional sign,
-   * such as `8080` or `-1`.
+   * such as `8080` or `-1`. A number that does not fit in an `Int` fails with
+   * an `InvalidData` error.
    */
-  def int: Config[Int] = bigInt.map(_.toInt)
+  def int: Config[Int] =
+    bigInt.mapOrFail { n =>
+      if (n.isValidInt) Right(n.toInt)
+      else Left(Config.Error.InvalidData(Chunk.empty, s"Expected an Int value, but found ${n}"))
+    }
 
   /**
    * A config that reads an `Int` from the property `name`; the same as
@@ -1171,9 +1176,14 @@ object Config {
 
   /**
    * A config that reads a `Long` from decimal digits with an optional sign,
-   * such as `30000` or `-1`.
+   * such as `30000` or `-1`. A number that does not fit in a `Long` fails with
+   * an `InvalidData` error.
    */
-  def long: Config[Long] = bigInt.map(_.toLong)
+  def long: Config[Long] =
+    bigInt.mapOrFail { n =>
+      if (n.isValidLong) Right(n.toLong)
+      else Left(Config.Error.InvalidData(Chunk.empty, s"Expected a Long value, but found ${n}"))
+    }
 
   /**
    * A config that reads a `Long` from the property `name`; the same as

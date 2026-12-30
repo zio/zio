@@ -201,6 +201,38 @@ object ConfigSpec extends ZIOBaseSpec {
 
   def spec =
     suite("ConfigSpec")(
+      suite("int and long")(
+        test("read the smallest and the largest number") {
+          def load[A](text: String, config: Config[A]) =
+            ConfigProvider.fromMap(Map("n" -> text)).load(config.nested("n"))
+          for {
+            minInt  <- load(Int.MinValue.toString, Config.int)
+            maxInt  <- load(Int.MaxValue.toString, Config.int)
+            minLong <- load(Long.MinValue.toString, Config.long)
+            maxLong <- load(Long.MaxValue.toString, Config.long)
+          } yield assertTrue(
+            minInt == Int.MinValue,
+            maxInt == Int.MaxValue,
+            minLong == Long.MinValue,
+            maxLong == Long.MaxValue
+          )
+        },
+        test("fail with invalid data when the number does not fit") {
+          def load[A](text: String, config: Config[A]) =
+            ConfigProvider.fromMap(Map("n" -> text)).load(config.nested("n")).either
+          def invalid(message: String) =
+            Left(Config.Error.InvalidData(Chunk("n"), message))
+          for {
+            int      <- load("4294967376", Config.int)
+            negative <- load("-2147483649", Config.int)
+            long     <- load("9223372036854775808", Config.long)
+          } yield assertTrue(
+            int == invalid("Expected an Int value, but found 4294967376"),
+            negative == invalid("Expected an Int value, but found -2147483649"),
+            long == invalid("Expected a Long value, but found 9223372036854775808")
+          )
+        }
+      ),
       secretSuite,
       withDefaultSuite,
       optionalSuite,
