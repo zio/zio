@@ -121,7 +121,7 @@ object MainApp extends ZIOAppDefault {
 
 By using this technique, the original effect will be interrupted in the background.
 
-A zero or negative duration has already elapsed when the effect would start, so the result is always `None`. This is useful with a computed duration, such as the time left until a deadline. An interruptible effect doesn't start at all, while an uninterruptible region still runs the effect to its end:
+A zero or negative duration has already elapsed when the effect would start, so the result is always `None`. This is useful with a computed duration, such as the time left until a deadline. The effect doesn't start at all, unless the `timeout` itself is in an uninterruptible region, which still runs the effect to its end:
 
 ```scala mdoc:compile-only
 object MainApp extends ZIOAppDefault {
