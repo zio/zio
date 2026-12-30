@@ -33,7 +33,7 @@ object ConsoleSpec extends ZIOBaseSpec {
         def count(f: (=> Any) => ZIO[Any, Any, Unit]) =
           ZIO.suspendSucceed {
             var evaluated = 0
-            f { evaluated += 1; evaluated }.as(evaluated)
+            TestConsole.debug(f { evaluated += 1; evaluated }).as(evaluated)
           }
 
         for {
