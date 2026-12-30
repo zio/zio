@@ -13,6 +13,9 @@
   "automergeType": "pr",
   "automerge": true,
   "platformAutomerge": true,
+  "labels": [
+    "dependencies"
+  ],
   "baseBranchPatterns": [
     "series/2.x"
   ],
@@ -29,8 +32,32 @@
       "matchPackageNames": [
         "@zio.dev/**"
       ],
+      "groupName": "Official ZIO Ecosystem docs",
+      "separateMajorMinor": false,
       "ignoreUnstable": false,
       "enabled": true
+    },
+    {
+      "description": "Semver compares RC9 and RC27 as text, so RC9 looks newer and the docs get downgraded. Once a package is on RC10 or later, skip single-digit RCs and old date-stamped snapshots.",
+      "matchPackageNames": [
+        "@zio.dev/**"
+      ],
+      "matchCurrentVersion": "/-RC\\d{2,}$/",
+      "allowedVersions": "!/(-RC\\d$|^202[0-5]\\.)/"
+    },
+    {
+      "description": "Visual effects use the Effect v3 API (Context.GenericTag); v4 removed it and crashes the homepage",
+      "matchPackageNames": [
+        "effect"
+      ],
+      "allowedVersions": "<4.0.0"
+    },
+    {
+      "description": "docusaurus-plugin-llms 0.6.1 aborts all LLM file generation (no llms.txt/llms-full.txt) when a page slug ends in .md, see docs/reference/fiber/fiber.md and docs/reference/stm/stm.md. Pin to 0.6.0 until fixed upstream or the slugs change.",
+      "matchPackageNames": [
+        "docusaurus-plugin-llms"
+      ],
+      "allowedVersions": "<0.6.1"
     },
     {
       "description": "Disable patch updates for non-ZIO npm packages",

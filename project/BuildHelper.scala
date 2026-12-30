@@ -12,7 +12,7 @@ import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
 object BuildHelper {
   val Scala212: String = "2.12.21"
   val Scala213: String = "2.13.18"
-  val Scala3: String   = "3.3.8"
+  val Scala3: String   = "3.3.9"
 
   val JdkReleaseVersion: String = "11"
 
@@ -137,7 +137,8 @@ object BuildHelper {
           "-language:noAutoTupling",
           "-Xignore-scala2-macros",
           "-Xmax-inlines:64",
-          "-noindent"
+          "-noindent",
+          "-Yfuture-lazy-vals"
         )
       case Some((2, 13)) =>
         Seq(
@@ -208,6 +209,7 @@ object BuildHelper {
     name                     := s"$prjName",
     crossScalaVersions       := Seq(Scala212, Scala213, Scala3),
     ThisBuild / scalaVersion := Scala213,
+    javacOptions ++= Seq("--release", JdkReleaseVersion),
     scalacOptions ++= stdOptions ++ extraOptions(
       scalaVersion.value,
       optimize = isRelease || !isSnapshot.value,
@@ -267,7 +269,9 @@ object BuildHelper {
     },
     scalacOptions += "-P:scalanative:genStaticForwardersForNonTopLevelObjects",
     Test / fork := false,
-    bspEnabled  := false
+    bspEnabled  := false,
+    // We get issues with this in Scala native. In either way, it's not needed since it doesn't run on the JVM
+    scalacOptions -= "-Yfuture-lazy-vals"
   )
 
   def jsSettings: List[Def.Setting[_]] = List(

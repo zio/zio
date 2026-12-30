@@ -13,7 +13,7 @@ keywords:
   - "Service Dependencies"
 ---
 
-Writing services in ZIO using the _Service Pattern_ is very similar to the object-oriented way of defining services. We use scala traits to define services, classes to implement services, and constructors to define service dependencies. Finally, we lift the class constructor into the `ZLayer`.
+Writing services in ZIO using the _Service Pattern_ is very similar to the object-oriented way of defining services. We use Scala traits to define services, classes to implement services, and constructors to define service dependencies. Finally, we lift the class constructor into the `ZLayer`.
 
 Let's start learning this service pattern by writing a `DocRepo` service:
 
@@ -149,14 +149,14 @@ final class DocRepoLive(
 
 ## 4. ZLayer (Constructor)
 
-Now, we create a companion object for `DocRepoLive` data type and lift the service implementation into the `ZLayer`:
+Now, we create a companion object for the `DocRepoLive` class and lift the service implementation into a `ZLayer`. The layer lives in the companion of the implementation, not of the `DocRepo` interface, because it belongs to this particular implementation:
 
 ```scala mdoc:silent
-object DocRepo {
+object DocRepoLive {
   /**
-   * The "live" implementation of the `DocRepo` service.
+   * The layer that builds the "live" implementation of the `DocRepo` service.
    */
-  val live: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  val layer: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
     ZLayer {
       for {
         metadataRepo <- ZIO.service[MetadataRepo]
@@ -168,28 +168,67 @@ object DocRepo {
 
 And voila! We have implemented the `DocRepo` service using the _Service Pattern_.
 
+Writing the layer by hand is the most flexible way, but ZIO can also build it for us. `ZLayer.derive` derives the layer from the constructor of `DocRepoLive`, reading each constructor parameter from the environment, and `ZLayer.fromFunction` turns a function of the dependencies into a layer:
+
+```scala mdoc:compile-only
+val derived: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.derive[DocRepoLive]
+
+val fromFunction: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.fromFunction((metadataRepo: MetadataRepo, blobStorage: BlobStorage) =>
+    new DocRepoLive(metadataRepo, blobStorage)
+  )
+```
+
+When a service acquires resources, such as connections or files, we build its layer with `ZLayer.scoped`: the resources are released when the layer is released. The [reloadable services](reloadable-services.md) page uses it. [ZLayer](../contextual/zlayer.md) and [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md) cover all the constructors.
+
 ## Assembling the application
 
-Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services:
+Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services. For this example, simple in-memory implementations backed by a `Ref` are enough:
 
 ```scala mdoc:silent
 object InmemoryBlobStorage {
   /**
    * An in-memory implementation of the `BlobStorage` service.
    */
-  val layer = 
+  val layer: ULayer[BlobStorage] =
     ZLayer {
-      ???
-    } 
+      Ref.make(Map.empty[String, Array[Byte]]).map { ref =>
+        new BlobStorage {
+          def get(id: String): ZIO[Any, Throwable, Array[Byte]] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"blob $id not found"))
+
+          def put(content: Array[Byte]): ZIO[Any, Throwable, String] =
+            Random.nextUUID.map(_.toString).tap(id => ref.update(_.updated(id, content)))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+        }
+      }
+    }
 }
 
 object InmemoryMetadataRepo {
   /**
    * An in-memory implementation of the `MetadataRepo` service.
    */
-  val layer = 
+  val layer: ULayer[MetadataRepo] =
     ZLayer {
-      ???
+      Ref.make(Map.empty[String, Metadata]).map { ref =>
+        new MetadataRepo {
+          def get(id: String): ZIO[Any, Throwable, Metadata] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"metadata $id not found"))
+
+          def put(id: String, metadata: Metadata): ZIO[Any, Throwable, Unit] =
+            ref.update(_.updated(id, metadata))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+
+          def findByTitle(title: String): ZIO[Any, Throwable, Map[String, Metadata]] =
+            ref.get.map(_.filter { case (_, metadata) => metadata.title == title })
+        }
+      }
     }
 }
 ```
@@ -229,7 +268,7 @@ object MainApp extends ZIOAppDefault {
 
   def run =
     app.provide(
-      DocRepo.live,
+      DocRepoLive.layer,
       InmemoryBlobStorage.layer,
       InmemoryMetadataRepo.layer
     )

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="324" viewBox="0 0 768 324" role="img" aria-labelledby="title desc">
+<title id="title">Test aspect order: test @@ a @@ b is b(a(test))</title>
+<desc id="desc">test @@ a @@ b is the same as b(a(test)): a is applied first and wraps the test most closely, then b wraps the result. A setting that b makes reaches a and the test; a setting that a makes reaches only the test. So an aspect that sets a value, such as repeats or retries, must come after the aspect that reads it, such as nonFlaky. Exception: of several sequential, parallel or executionStrategy aspects, the first one applied wins. success only sees tests that the aspects inside it ignored, so it must come after ignore.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
+<text x="16" y="24" text-anchor="start" font-size="13" fill="#f3f4f6"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">test @@ a @@ b</tspan>  is the same as  <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">b(a(test))</tspan></text>
+<rect x="16.5" y="40.5" width="359" height="195" rx="16" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="32" y="64" text-anchor="start" font-size="13" fill="#a5b4fc" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">b</tspan>  applied last, outermost</text>
+<rect x="32.5" y="80.5" width="327" height="139" rx="12" fill="#60a5fa" fill-opacity="0.12" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+<text x="48" y="104" text-anchor="start" font-size="13" fill="#93c5fd" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#93c5fd">a</tspan>  applied first</text>
+<rect x="48.5" y="120.5" width="295" height="83" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="196" y="167" text-anchor="middle" font-weight="500">test body</text>
+<path d="M376 64 H560" fill="none" stroke="#a5b4fc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M569 64 L560 59.5 L560 68.5 Z" fill="#a5b4fc"/>
+<text x="580" y="60" text-anchor="start" font-size="13" fill="#a5b4fc">a setting <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">b</tspan> makes</text>
+<text x="580" y="78" text-anchor="start" font-size="13" fill="#a5b4fc">reaches <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">a</tspan> and the test</text>
+<path d="M360 112 H560" fill="none" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M569 112 L560 107.5 L560 116.5 Z" fill="#93c5fd"/>
+<text x="580" y="108" text-anchor="start" font-size="13" fill="#93c5fd">a setting <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">a</tspan> makes</text>
+<text x="580" y="126" text-anchor="start" font-size="13" fill="#93c5fd">reaches only the test</text>
+<text x="392" y="176" text-anchor="start" font-size="13" fill="#9ca3af">So an aspect that sets a value, such as</text>
+<text x="392" y="196" text-anchor="start" font-size="13" fill="#9ca3af"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">repeats</tspan> or <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">retries</tspan>, must come after the</text>
+<text x="392" y="216" text-anchor="start" font-size="13" fill="#9ca3af">aspect that reads it, such as <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">nonFlaky</tspan>.</text>
+<g font-size="13" fill="#9ca3af">
+<text x="24" y="280">Exception: of several <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">sequential</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">parallel</tspan> or <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">executionStrategy</tspan> aspects, the first one applied wins.</text>
+<text x="24" y="302"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">success</tspan> only sees tests that the aspects inside it ignored, so it must come after <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">ignore</tspan>.</text>
+</g>
+</g>
+</svg>

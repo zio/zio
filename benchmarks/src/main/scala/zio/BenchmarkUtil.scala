@@ -28,7 +28,16 @@ object BenchmarkUtil extends Runtime[Any] { self =>
   def catsForeachDiscard[A, B](as: List[A])(f: A => CIO[B]): CIO[Unit] =
     Traverse[List].traverse_(as)(f)
 
-  def catsForkAll[A](as: Iterable[CIO[A]]): CIO[CFiber[CIO, Throwable, List[A]]] = ???
+  /**
+   * Forks every effect and returns a fiber that joins them all, like
+   * `ZIO.forkAll`. Join the result with `joinWithNever`: when a child fails,
+   * the join fails with its error, so the benchmark fails instead of discarding
+   * it. When a child is canceled, the join never completes.
+   */
+  def catsForkAll[A](as: Iterable[CIO[A]]): CIO[CFiber[CIO, Throwable, List[A]]] =
+    Traverse[List].traverse(as.toList)(_.start).flatMap { fibers =>
+      Traverse[List].traverse(fibers)(_.joinWithNever).start
+    }
 
   def catsRepeat[A](n: Int)(io: CIO[A]): CIO[A] =
     if (n <= 1) io
@@ -42,9 +51,12 @@ object BenchmarkUtil extends Runtime[Any] { self =>
   override val unsafe = super.unsafe
 
   private object NoFiberRootsRuntime extends Runtime[Any] {
+    val environment  = Runtime.default.environment
+    val fiberRefs    = Runtime.default.fiberRefs
+    val runtimeFlags = RuntimeFlags(RuntimeFlag.CooperativeYielding, RuntimeFlag.Interruption)
+    // Must come last: `Runtime.UnsafeAPIV1`s constructor reads `fiberRefs`, so
+    // initializing this first NPEs during class initialization and surfaces as
+    // a `NoClassDefFoundError` at every use site.
     override val unsafe = super.unsafe
-    val environment     = Runtime.default.environment
-    val fiberRefs       = Runtime.default.fiberRefs
-    val runtimeFlags    = RuntimeFlags(RuntimeFlag.CooperativeYielding, RuntimeFlag.Interruption)
   }
 }

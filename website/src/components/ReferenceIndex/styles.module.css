@@ -1,0 +1,355 @@
+/* The Reference landing page (index.jsx). Cards and icon tiles reuse the homepage's .card-modern and .card-icon-tile
+   (src/css/custom.css); everything else takes its colours from Infima, so the dark theme needs no rules of its own. */
+
+/* This page lists the whole reference sidebar, so the sidebar itself is hidden here and the page takes its width. The
+   rules are scoped to the 2.x reference index (the 1.0.18 one has the same doc id), since this stylesheet stays loaded
+   after a client-side navigation away from the page. The phone menu still has the sidebar. */
+:global(html.docs-version-current.docs-doc-id-reference\/index) {
+  --doc-sidebar-width: 0px;
+}
+
+:global(
+  html.docs-version-current.docs-doc-id-reference\/index
+    .theme-doc-sidebar-container
+) {
+  display: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+  margin: 0.5rem 0 2rem;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2.1rem, 5vw, 3.25rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: 0;
+  max-width: 40rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* The switch between "Most used types" and "What do you need to do?". */
+.tabs {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 99px;
+  background: var(--ifm-background-surface-color);
+}
+
+.tab {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ifm-font-color-base);
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--ifm-color-primary);
+  color: #fff;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Eight cards and eight tasks: two rows of four, four rows of two on a tablet, one column on a phone. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1.1rem;
+  color: var(--ifm-color-emphasis-700);
+  font-weight: 400;
+}
+
+a.card:hover {
+  text-decoration: none;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tile {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+}
+
+.cardName {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ifm-font-color-base);
+}
+
+.cardText {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.task {
+  justify-content: space-between;
+}
+
+.taskTitle {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ifm-font-color-base);
+}
+
+.chips,
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+}
+
+.chip:hover {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+/* All areas: one row each; a row with pages opens in place. */
+.areas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 14px;
+  background: var(--ifm-background-surface-color);
+  overflow: hidden;
+}
+
+.areas > li {
+  margin: 0;
+}
+
+.areas > li + li {
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1.1rem;
+  color: var(--ifm-font-color-base);
+  font-weight: 400;
+  cursor: pointer;
+  list-style: none;
+}
+
+.row::-webkit-details-marker {
+  display: none;
+}
+
+a.row:hover,
+.row:hover {
+  text-decoration: none;
+  color: var(--ifm-font-color-base);
+  background: var(--ifm-color-emphasis-100);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.rowTile {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  flex-shrink: 0;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowName {
+  font-weight: 700;
+}
+
+.rowDesc {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0.1rem 0.65rem;
+  border-radius: 99px;
+  background: var(--ifm-color-emphasis-100);
+  color: var(--ifm-color-emphasis-700);
+}
+
+/* A chevron that turns when the row opens; a link row shows an arrow instead (index.jsx). */
+.marker {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.area[open] .marker {
+  transform: rotate(45deg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 1.1rem 1.2rem 4.1rem;
+}
+
+.overview {
+  align-self: flex-start;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.groupTitle a {
+  color: inherit;
+}
+
+@media (max-width: 996px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  /* The two tabs wrap to two lines on a phone. */
+  .tabs {
+    border-radius: 1.25rem;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowText {
+    flex: 1 1 12rem;
+  }
+
+  .count {
+    margin-left: 3rem;
+  }
+
+  .body {
+    padding-left: 1.1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker {
+    transition: none;
+  }
+}

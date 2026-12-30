@@ -3,7 +3,7 @@ package migratefrommonix.monix
 import monix.eval.Task
 import monix.execution.Scheduler.Implicits.global
 
-/**
+/*
  * Guide: Migrate from Monix to ZIO
  * Section: Running Effects Unsafely
  *
