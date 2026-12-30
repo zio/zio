@@ -56,15 +56,22 @@ sbt -J-Xss4m docs/mdoc
 
 <a id="get-your-pull-request-merged"></a>
 
-Open the pull request against `series/2.x`. In the description, include a short "Problem and solution" section that explains both in plain English, for a reader who has not seen the code. If an AI tool helped, say so in the description too; see [Using AI Tools](#using-ai-tools).
+Open the pull request against `series/2.x`. The description starts from a template with four short sections. Write them in plain English, for a reader who has not seen the code:
 
-To be merged, it needs a maintainer's approval and two passing checks: `ci`, and `license/cla`, which passes when you have signed the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). A bot asks you to sign it on your first pull request. You don't need to squash your commits, because GitHub combines them into one at the merge.
+- **Problem**: what goes wrong or is missing, with a link to the issue. For a bug fix, also explain the cause.
+- **Solution**: how your change solves it, and why you chose this way.
+- **Testing**: what you tested, and how. For a bug fix, say whether the new test fails without the fix.
+- **User-visible changes**: what changes for users in behavior, source compatibility or binary compatibility, and what they must do. Write "None" if nothing does. Maintainers can use this text in the release notes.
+
+These sections are the minimum. Add any others that help the reader, such as the cause of a complex bug, benchmark results for a performance change, or what you left out on purpose. If an AI tool helped, say so in the description; see [Using AI Tools](#using-ai-tools).
+
+To be merged, the pull request needs a maintainer's approval and two passing checks: `ci`, and `license/cla`, which passes when you have signed the [ZIO Contributor License Agreement](#zio-contributor-license-agreement). A bot asks you to sign it on your first pull request. You don't need to squash your commits, because GitHub combines them into one at the merge.
 
 ## Using AI Tools
 
 AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
 
-**Say when AI helped.** Say in the pull request or issue description that you used AI. A signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
+**Say when AI helped.** Say in the pull request or issue description that you used AI. If you know them, name the coding agent and the model, for example `🤖 Written with Claude Code (Claude Opus 5.6)`. Otherwise, a signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
 
 **Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, and you follow up on the review, answering questions and fixing what it finds, with or without AI.
 

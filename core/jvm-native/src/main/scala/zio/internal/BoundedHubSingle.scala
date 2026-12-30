@@ -125,6 +125,9 @@ private final class BoundedHubSingle[A] extends Hub[A] {
           }
         }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
       def poll(default: A): A = {
         // Read the index before `unsubscribed`: `unsubscribe` sets `unsubscribed`, then shifts the index
         var currentSubscriberIndex = subscriberIndex.get

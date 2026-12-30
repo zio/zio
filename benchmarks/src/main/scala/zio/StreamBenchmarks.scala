@@ -152,7 +152,7 @@ class StreamBenchmarks {
   def akkaTakeWhile: Option[Int] = {
     val program = AkkaSource
       .fromIterator(() => akkaChunks.iterator.flatten)
-      .takeWhile(i => (i < (chunkCount * chunkSize) / 2))
+      .takeWhile(i => i <= chunkCount / 2)
       .toMat(AkkaSink.lastOption)(Keep.right)
 
     Await.result(program.run(), ScalaDuration.Inf)
@@ -162,7 +162,7 @@ class StreamBenchmarks {
   def fs2TakeWhile: Option[Int] =
     FS2Stream(fs2Chunks: _*)
       .flatMap(FS2Stream.chunk(_))
-      .takeWhile(i => (i < (chunkCount * chunkSize) / 2))
+      .takeWhile(i => i <= chunkCount / 2)
       .covary[CatsIO]
       .compile
       .last
@@ -172,7 +172,7 @@ class StreamBenchmarks {
   def zioTakeWhile: Option[Int] = {
     val result = ZStream
       .fromChunks(zioChunks: _*)
-      .takeWhile(i => (i < (chunkCount * chunkSize) / 2))
+      .takeWhile(i => i <= chunkCount / 2)
       .runLast
 
     unsafeRun(result)
@@ -356,7 +356,7 @@ class CSVStreamBenchmarks {
               Vector(CSV.NewCol))
         } else (acc :+ char) -> Vector.empty[CSV.Token]
       }
-      .flatMap(t => FS2Stream(t._2))
+      .flatMap(t => FS2Stream.emits(t._2))
       .covary[CatsIO]
       .compile
       .drain
@@ -400,7 +400,7 @@ object CSV {
   val RowSep    = '\n'
 
   def alphanumeric(random: scala.util.Random, min: Int, max: Int): String = {
-    val n = scala.util.Random.nextInt(max - min + 1) + min
+    val n = random.nextInt(max - min + 1) + min
 
     random.alphanumeric.take(n).mkString
   }

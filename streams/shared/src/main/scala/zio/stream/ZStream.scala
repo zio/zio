@@ -2065,20 +2065,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Statefully maps over the elements of this stream to produce new elements.
    */
-  def mapAccum[S, A1](s: => S)(f: (S, A) => (S, A1))(implicit trace: Trace): ZStream[R, E, A1] =
-    ZStream.succeed(s).flatMap { s =>
-      def accumulator(currS: S): ZChannel[Any, E, Chunk[A], Any, E, Chunk[A1], Unit] =
-        ZChannel.readWithCause(
-          (in: Chunk[A]) => {
-            val (nextS, a1s) = in.mapAccum(currS)(f)
-            ZChannel.write(a1s) *> accumulator(nextS)
-          },
-          (err: Cause[E]) => ZChannel.refailCause(err),
-          ZChannel.unitChannelFn
-        )
+  def mapAccum[S, A1](s: => S)(f: (S, A) => (S, A1))(implicit trace: Trace): ZStream[R, E, A1] = {
+    def accumulator(currS: S): ZChannel[Any, E, Chunk[A], Any, E, Chunk[A1], Unit] =
+      ZChannel.readWithCause(
+        (in: Chunk[A]) => {
+          val (nextS, a1s) = in.mapAccum(currS)(f)
+          ZChannel.write(a1s) *> accumulator(nextS)
+        },
+        (err: Cause[E]) => ZChannel.refailCause(err),
+        ZChannel.unitChannelFn
+      )
 
-      new ZStream(self.channel >>> accumulator(s))
-    }
+    // `>>>` evaluates its argument, and so `s`, once per run
+    new ZStream(self.channel >>> accumulator(s))
+  }
 
   /**
    * Statefully and effectfully maps over the elements of this stream to produce
@@ -3716,7 +3716,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * end does not.
    */
   def splitOnChunk[A1 >: A](delimiter: => Chunk[A1])(implicit trace: Trace): ZStream[R, E, Chunk[A]] =
-    ZStream.succeed(delimiter).flatMap { delimiter =>
+    ZStream.suspend {
+      val delimiter0 = delimiter
+
       def next(
         leftover: Option[Chunk[A]],
         delimiterIndex: Int
@@ -3727,13 +3729,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             inputChunk.foldLeft((leftover getOrElse Chunk.empty, delimiterIndex)) {
               case ((carry, delimiterCursor), a) =>
                 val concatenated = carry :+ a
-                if (delimiterCursor < delimiter.length && a == delimiter(delimiterCursor)) {
-                  if (delimiterCursor + 1 == delimiter.length) {
+                if (delimiterCursor < delimiter0.length && a == delimiter0(delimiterCursor)) {
+                  if (delimiterCursor + 1 == delimiter0.length) {
                     if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[A]]()
-                    buffer += concatenated.take(concatenated.length - delimiter.length)
+                    buffer += concatenated.take(concatenated.length - delimiter0.length)
                     (Chunk.empty, 0)
                   } else (concatenated, delimiterCursor + 1)
-                } else (concatenated, if (a == delimiter(0)) 1 else 0)
+                } else (concatenated, if (a == delimiter0(0)) 1 else 0)
             } match {
               case (carry, delimiterCursor) =>
                 ZChannel.write(
@@ -4041,13 +4043,14 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def timeout(d: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
-    ZStream.succeed(d).flatMap { d =>
+    ZStream.suspend {
+      val d0 = d
       ZStream.fromPull[R, E, A] {
         self.toPull.map { pull =>
           // None case on the error channel of pull indicates completion/done.
           // Move it to success channel before calling timeout effect so that it does not log completion as failure.
           // In the end, move None case back to error channel for further stream processing
-          pull.unsome.timeoutTo(None)(identity)(d).some
+          pull.unsome.timeoutTo(None)(identity)(d0).some
         }
       }
     }
@@ -4068,13 +4071,15 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def timeoutFailCause[E1 >: E](
     cause: => Cause[E1]
   )(d: => Duration)(implicit trace: Trace): ZStream[R, E1, A] =
-    ZStream.succeed((cause, d)).flatMap { case (cause, d) =>
+    ZStream.suspend {
+      val cause0 = cause
+      val d0     = d
       ZStream.fromPull[R, E1, A] {
         self.toPull.map { pull =>
           // None case on the error channel of pull indicates completion/done.
           // Move it to success channel before calling timeout effect so that it does not log completion as failure.
           // In the end, move None case back to error channel for further stream processing
-          pull.unsome.timeoutFailCause(cause)(d).some
+          pull.unsome.timeoutFailCause(cause0)(d0).some
         }
       }
     }
@@ -5230,56 +5235,54 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def fromIterator[A](iterator: => Iterator[A], maxChunkSize: => Int = DefaultChunkSize)(implicit
     trace: Trace
-  ): ZStream[Any, Throwable, A] =
-    ZStream.succeed(maxChunkSize).flatMap { maxChunkSize =>
-      if (maxChunkSize == 1) fromIteratorSingle(iterator)
-      else {
-        object StreamEnd extends Throwable
-
-        ZStream
-          .fromZIO(
-            ZIO.attempt(iterator) <*> ZIO.runtime[Any] <*> ZIO
-              .succeed(ChunkBuilder.make[A](maxChunkSize))
-          )
-          .flatMap { case (it, rt, builder) =>
-            ZStream.repeatZIOChunkOption {
-              ZIO.attempt {
-                builder.clear()
-                var count = 0
-                while (count < maxChunkSize && it.hasNext) {
-                  builder += it.next()
-                  count += 1
-                }
-                if (count > 0) {
-                  builder.result()
-                } else {
-                  throw StreamEnd
-                }
-              }.mapError {
-                case StreamEnd => None
-                case e         => Some(e)
-              }
-            }
-          }
+  ): ZStream[Any, Throwable, A] = {
+    // Each `try` fails the stream with a non-fatal exception thrown while making
+    // or reading the iterator. The stream dies with a `VirtualMachineError`.
+    def writeOneByOne(it: Iterator[A]): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
+      try {
+        if (it.hasNext) ZChannel.write(Chunk.single(it.next())) *> writeOneByOne(it)
+        else ZChannel.unit
+      } catch {
+        case t if nonFatal(t) => ZChannel.fail(t)
       }
+
+    def writeChunks(it: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] = {
+      val builder = ChunkBuilder.make[A](maxChunkSize0)
+
+      // Without any effect, a stream can write 32 chunks before its fiber checks for an interruption. That's too long
+      // with big chunks and a slow iterator, so this effect makes the fiber check after each of them.
+      // With only `Exit.unit`, the stream would read one more chunk before it stops.
+      val checkInterruption = ZChannel.fromZIO(ZIO.suspendSucceed(Exit.unit))
+
+      def loop(): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
+        try {
+          builder.clear()
+          var count = 0
+          while (count < maxChunkSize0 && it.hasNext) {
+            builder += it.next()
+            count += 1
+          }
+          if (count > 32) ZChannel.write(builder.result()) *> checkInterruption *> loop()
+          else if (count > 0) ZChannel.write(builder.result()) *> loop()
+          else ZChannel.unit
+        } catch {
+          case t if nonFatal(t) => ZChannel.fail(t)
+        }
+
+      loop()
     }
 
-  private def fromIteratorSingle[A](iterator: => Iterator[A])(implicit
-    trace: Trace
-  ): ZStream[Any, Throwable, A] = {
-    object StreamEnd extends Throwable
-
-    ZStream.fromZIO(ZIO.attempt(iterator) <*> ZIO.runtime[Any]).flatMap { case (it, rt) =>
-      ZStream.repeatZIOOption {
-        ZIO.attempt {
-          if (it.hasNext) it.next()
-          else throw StreamEnd
-        }.mapError {
-          case StreamEnd => None
-          case e         => Some(e)
+    new ZStream(
+      ZChannel.suspend {
+        val maxChunkSize0 = maxChunkSize
+        try {
+          val it = iterator
+          if (maxChunkSize0 == 1) writeOneByOne(it) else writeChunks(it, maxChunkSize0)
+        } catch {
+          case t if nonFatal(t) => ZChannel.fail(t)
         }
       }
-    }
+    )
   }
 
   /**
@@ -6202,7 +6205,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E, A](f: ZEnvironment[R] => ZStream[R1, E, A])(implicit
       trace: Trace
     ): ZStream[R with R1, E, A] =
-      ZStream.environment[R].flatMap(f)
+      // `unwrap` runs the stream that `f` returns as it is; `flatMap` would run it as a substream, through a layer
+      // that passes on each of its chunks
+      ZStream.unwrap[R with R1, E, A](ZIO.environmentWith[R](f))
   }
 
   /**
@@ -6285,7 +6290,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       tag: Tag[Service],
       trace: Trace
     ): ZStream[R with Service, E, A] =
-      ZStream.service[Service].flatMap(f)
+      // `unwrap` runs the stream that `f` returns as it is; `flatMap` would run it as a substream, through a layer
+      // that passes on each of its chunks
+      ZStream.unwrap[R with Service, E, A](ZIO.serviceWith[Service](f))
   }
 
   /**
@@ -6773,36 +6780,46 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
+        // Created inside `modify` so that a promise is only allocated when it is stored.
+        // If the CAS is retried, the promise of the lost iteration is discarded with its state.
         ref.modify {
           case s @ Handoff.State.Full(_, notifyProducer) => (notifyProducer.await *> offer(a), s)
-          case Handoff.State.Empty(notifyConsumer)       => (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
+          case Handoff.State.Empty(notifyConsumer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
         }.flatten
       }
 
     def take(implicit trace: Trace): UIO[A] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
         ref.modify {
-          case Handoff.State.Full(a, notifyProducer)   => (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
+          case Handoff.State.Full(a, notifyProducer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
           case s @ Handoff.State.Empty(notifyConsumer) => (notifyConsumer.await *> take, s)
         }.flatten
       }
 
     def poll(implicit trace: Trace): UIO[Option[A]] =
-      Promise.make[Nothing, Unit].flatMap { p =>
-        ref.modify {
-          case Handoff.State.Full(a, notifyProducer) => (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
-          case s @ Handoff.State.Empty(_)            => (ZIO.succeed(None), s)
-        }.flatten
+      ZIO.fiberIdWith { fiberId =>
+        ref
+          .modify[UIO[Option[A]]] {
+            case Handoff.State.Full(a, notifyProducer) =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
+            case s @ Handoff.State.Empty(_) => (Exit.none, s)
+          }
+          .flatten
       }
   }
 
   private[zio] object Handoff {
     def make[A](implicit trace: Trace): UIO[Handoff[A]] =
-      Promise
-        .make[Nothing, Unit]
-        .flatMap(p => Ref.make[State[A]](State.Empty(p)))
-        .map(new Handoff(_))
+      ZIO.fiberIdWith { fiberId =>
+        val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        Exit.succeed(new Handoff(Ref.unsafe.make[State[A]](State.Empty(p))(Unsafe)))
+      }
 
     sealed trait State[+A]
     object State {
