@@ -97,6 +97,32 @@ class SemaphoreContentionBenchmark {
 }
 
 /**
+ * As `SemaphoreContentionBenchmark.withPermit`, but each call builds its own
+ * effect, as in `foreachPar(ids)(id => sem.withPermit(fetch(id)))`.
+ */
+@State(JScope.Thread)
+@BenchmarkMode(Array(Mode.Throughput))
+@OutputTimeUnit(TimeUnit.SECONDS)
+@Measurement(iterations = 4, timeUnit = TimeUnit.SECONDS, time = 1)
+@Warmup(iterations = 8, timeUnit = TimeUnit.SECONDS, time = 1)
+@Fork(3)
+class SemaphorePerCallBenchmark {
+  @Param(Array("1", "10", "64"))
+  var fibers: Int = _
+
+  @Param(Array("1", "8"))
+  var permits: Long = _
+
+  @Benchmark
+  def withPermit(): Unit =
+    unsafeRun(Semaphore.make(permits).flatMap(sem => ZIO.foreachParDiscard(1 to fibers)(_ => loop(sem, 1000))))
+
+  private def loop(sem: Semaphore, n: Int): UIO[Unit] =
+    if (n <= 1) sem.withPermit(ZIO.unit)
+    else sem.withPermit(ZIO.unit) *> loop(sem, n - 1)
+}
+
+/**
  * `waiters` fibers wait on a semaphore with no permit free, then are all
  * interrupted: each interruption takes its waiter out of the queue.
  */
