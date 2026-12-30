@@ -209,6 +209,9 @@ private final class BoundedHubPow2[A](requestedCapacity: Int) extends Hub[A] {
           }
         }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
       def poll(default: A): A = {
         var currentSubscriberIndex = subscriberIndex.get
         var loop                   = true
