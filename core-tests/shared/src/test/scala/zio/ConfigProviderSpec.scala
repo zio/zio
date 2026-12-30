@@ -1188,6 +1188,50 @@ object ConfigProviderSpec extends ZIOBaseSpec {
           optionalElement == Right(List(None))
         )
       },
+      test("isn't replaced by the default when only the first alternative of a field exists") {
+        val withNickname = (Config.string("name") orElse Config.string("nickname")) ++ Config.int("age")
+        for {
+          result <- load(Map("people.name" -> "John"), Config.listOf("people", withNickname).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default when only the second alternative of a field exists") {
+        val withNickname = (Config.string("name") orElse Config.string("nickname")) ++ Config.int("age")
+        for {
+          result <- load(Map("people.nickname" -> "Jo"), Config.listOf("people", withNickname).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default when the field that exists has a description") {
+        val described = (Config.string("name") ?? "The name") ++ Config.int("age")
+        for {
+          result <- load(Map("people.name" -> "John"), Config.listOf("people", described).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default when only the discriminator of a switch exists") {
+        val switch = Config.string("type").switch("person" -> person)
+        for {
+          result <- load(Map("people.type" -> "person"), Config.listOf("people", switch).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default when the discriminator of a switch uses its own default") {
+        val switch = Config.string("type").withDefault("person").switch("person" -> person)
+        for {
+          incomplete <- load(Map("people.name" -> "John"), Config.listOf("people", switch).withDefault(Nil))
+          absent     <- load(Map.empty, Config.listOf("people", switch).withDefault(Nil))
+        } yield assertTrue(isInvalid(incomplete), absent == Right(Nil))
+      },
+      test("isn't replaced by the default when the data that exists is invalid, but recovered from") {
+        val tags = Config.listOf("tags", Config.int).orElse(Config.succeed(Nil))
+        for {
+          result <- load(Map("people.tags" -> "x"), Config.listOf("people", tags ++ Config.int("age")).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
+      test("isn't replaced by the default when the table that exists is invalid, but recovered from") {
+        val tags = Config.table("tags", Config.int).orElse(Config.succeed(Map.empty[String, Int]))
+        for {
+          result <-
+            load(Map("people.tags.a" -> "x"), Config.listOf("people", tags ++ Config.int("age")).withDefault(Nil))
+        } yield assertTrue(isInvalid(result))
+      },
       test("isn't replaced by the default of an outer sequence") {
         val teams = Config.listOf("teams", people)
         for {
