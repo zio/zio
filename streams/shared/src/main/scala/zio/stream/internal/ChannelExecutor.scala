@@ -5,7 +5,7 @@ import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.annotation.tailrec
 import scala.collection.immutable.Queue
 import scala.collection.mutable.Stack
@@ -326,6 +326,15 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
    */
   private[this] val closeLastSubstream = new AtomicReference[URIO[Env, Any]](null)
 
+  /**
+   * How many channels have finalizers in `closeLastSubstream`, among all those
+   * that lead to the same last channel downstream. At 0, there's no need to go
+   * through the channels downstream, which can be very many. It's atomic since
+   * an upstream in another fiber can hand over finalizers.
+   */
+  private val holdingChannels: AtomicInteger =
+    if (downstream eq null) new AtomicInteger(0) else downstream.executor.holdingChannels
+
   private[this] def doneSucceed(z: Any)(implicit trace: Trace): ChannelState[Env, Any] =
     if (doneStack.isEmpty) {
       done = Exit.succeed(z)
@@ -449,14 +458,24 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
    */
   private[this] def takeCloseLastSubstream(): URIO[Env, Any] = {
     val close = closeLastSubstream.getAndSet(null)
-    if (close eq null) Exit.unit else close
+    if (close eq null) Exit.unit
+    else {
+      holdingChannels.decrementAndGet()
+      close
+    }
   }
 
   @tailrec
   private def addToCloseLastSubstream(close: URIO[Env, Any])(implicit trace: Trace): Unit = {
     val previous = closeLastSubstream.get
     val updated  = if (isNullOrZIOUnit(previous)) close else closeBoth(previous, close)
-    if (!closeLastSubstream.compareAndSet(previous, updated)) addToCloseLastSubstream(close)
+
+    // Counted before it can be taken, so that the count is never too low
+    if (previous eq null) holdingChannels.incrementAndGet()
+    if (!closeLastSubstream.compareAndSet(previous, updated)) {
+      if (previous eq null) holdingChannels.decrementAndGet()
+      addToCloseLastSubstream(close)
+    }
   }
 
   /**
@@ -466,6 +485,24 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
    */
   private[this] def runCloseLastSubstream(implicit trace: Trace): URIO[Env, Any] =
     ZIO.uninterruptible(closeAfterDownstream(takeCloseLastSubstream()))
+
+  /**
+   * Runs the finalizers of the last substreams of the channels downstream that
+   * run in this fiber, then `close`.
+   */
+  private[this] def closeAfterDownstreamInThisFiber(
+    close: URIO[Env, Any]
+  )(implicit trace: Trace): URIO[Env, Any] = {
+    var closeAll = close
+    var next     = downstream
+
+    while ((next ne null) && !next.isInAnotherFiber && holdingChannels.get > 0) {
+      closeAll = next.executor.closeLastSubstreamBefore(closeAll)
+      next = next.executor.downstream
+    }
+
+    closeAll
+  }
 
   private[this] def closeAfterDownstream(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] = {
     var closeAll = close
@@ -686,8 +723,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       },
       onDone = { (exit: Exit[Any, Any]) =>
         // When this channel goes on, for example with the next inner stream of the same chunk or with the right side of
-        // a `++`, the channels downstream close their last substreams first, as they were made from this one. When it
-        // ends, there's no need to go through them, which would be slow for deeply nested channels.
+        // a `++`, the channels downstream close their last substreams first, as they were made from this one. Those in
+        // another fiber can't: only that fiber knows when it's done with them, and waiting for it can hang.
         val channelGoesOn = doneStack.nonEmpty
 
         finishSubexecutorWithCloseEffect(
@@ -698,7 +735,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
           },
           _ =>
-            if (channelGoesOn) closeAfterDownstream(takeCloseLastSubstream())
+            if (channelGoesOn) closeAfterDownstreamInThisFiber(takeCloseLastSubstream())
             else takeCloseLastSubstream(),
           self.upstreamExecutor.close,
           closeHandedOverSubstreams

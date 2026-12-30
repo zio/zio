@@ -2098,6 +2098,39 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- events.get
             } yield assertTrue(result == Chunk("close b1", "close a1"))
           },
+          test(
+            "the left side of ++ gives its permit back before the right side needs it, with a mapZIOPar after them"
+          ) {
+            for {
+              semaphore <- Semaphore.make(1)
+              closing   <- Promise.make[Nothing, Unit]
+              left = ZStream(1).flatMap(i =>
+                       ZStream
+                         .scoped(semaphore.withPermitScoped)
+                         .flatMap(_ => ZStream(i) ++ ZStream.execute(closing.await))
+                     )
+              right = ZStream.fromZIO(semaphore.withPermit(ZIO.succeed(2)))
+              result <- (left ++ right)
+                          .mapZIOPar(1)(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closing.succeed(())))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("ensuring on the left side of ++ runs after the finalizers of its stream, with a mapZIOPar after them") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              ended  <- Promise.make[Nothing, Unit]
+              left = ZStream(1)
+                       .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event("close a")))
+                       .ensuring(event("ensuring") *> ended.succeed(()))
+              _ <- (left ++ ZStream(2))
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(_ => ZStream.fromZIO(ended.await))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close a", "ensuring"))
+          } @@ TestAspect.timeout(10.seconds),
           test("a resource that mapZIOPar hands over while a flatMap ends is closed before the next stream starts") {
             for {
               events   <- Ref.make(Chunk.empty[String])
