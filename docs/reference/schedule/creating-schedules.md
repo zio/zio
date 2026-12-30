@@ -208,7 +208,7 @@ Each one picks a fixed position inside a repeating unit of time, and fires every
 - **`minuteOfHour(m)`** — fires at minute `m` (0–59) of every hour. `minuteOfHour(0)` fires once at the top of every hour.
 - **`hourOfDay(h)`** — fires at hour `h` (0–23) of every day. `hourOfDay(9)` fires once at 09:00 each day.
 - **`dayOfWeek(d)`** — fires at midnight on ISO-8601 weekday `d` (1 = Monday, …, 7 = Sunday). `dayOfWeek(2)` fires at midnight every Tuesday.
-- **`dayOfMonth(d)`** — fires at midnight on day `d` (1–31) of every month. When the schedule steps on or after day `d` within the current month, it advances to the next month that actually has day `d`, skipping months that don't (e.g. day `31` skips February). But when it steps on a day *earlier* in the month than `d`, it jumps straight to day `d` in the *current* month instead — see the caution below.
+- **`dayOfMonth(d)`** — fires at midnight on day `d` (1–31) of every month. When the schedule steps during or after day `d` within the current month, it advances to the next month that actually has day `d`, skipping months that don't (e.g. day `31` skips February). Two steps can still use the current day `d`: the first one, and one that happens exactly at midnight. But when it steps on a day *earlier* in the month than `d`, it jumps straight to day `d` in the *current* month instead — see the caution below.
 
 Each one outputs how many times it has fired so far, as a `Long` starting at `0` — the same shape as `Schedule.forever`, just triggered on a calendar position instead of a fixed cadence.
 

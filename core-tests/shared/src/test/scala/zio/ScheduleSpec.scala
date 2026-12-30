@@ -537,6 +537,15 @@ object ScheduleSpec extends ZIOBaseSpec {
           exit <- run(Schedule.dayOfMonth(32))(input).exit
         } yield assert(exit)(dies(isSubtype[IllegalArgumentException](anything)))
       },
+      test("skips a new window when the step is inside it, after its start") {
+        val mondayAtNine = OffsetDateTime.parse("2026-01-05T09:00:00Z")
+        val beforeMonday = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val insideWindow = OffsetDateTime.parse("2026-01-06T09:15:00Z")
+        val nextWindow   = OffsetDateTime.parse("2026-01-07T09:00:00Z")
+        for {
+          result <- runManually(Schedule.hourOfDay(9), List((beforeMonday, ()), (insideWindow, ())))
+        } yield assertTrue(result._1.map(_._1) == List(mondayAtNine, nextWindow))
+      },
       test("recur in a new window that starts exactly at the step, but only once") {
         // Monday, the first day of the month
         val midnight = OffsetDateTime.parse("2026-06-01T00:00:00Z")
