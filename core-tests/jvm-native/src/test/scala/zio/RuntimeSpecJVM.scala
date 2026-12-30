@@ -2,7 +2,7 @@ package zio
 
 import zio.test._
 
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.Await
 import scala.concurrent.duration.SECONDS
@@ -59,6 +59,26 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
           _ <- f.join
         } yield assertCompletes
       } @@ TestAspect.timeout(15.seconds) @@ TestAspect.nonFlaky,
+      test("Runtime.unsafe.runOrFork continues after a yield when the calling code blocks its thread") {
+        val done   = new CountDownLatch(1)
+        val effect = ZIO.yieldNow *> ZIO.succeed(done.countDown())
+        for {
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(3, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      },
+      test("Runtime.unsafe.runOrFork continues a long effect when the calling code blocks its thread") {
+        val done   = new CountDownLatch(1)
+        val effect = ZIO.unit.repeatN(100000) *> ZIO.succeed(done.countDown())
+        for {
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(3, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      },
       test("Runtime.unsafe.run passes host thread's interruption to fork and waits for fork interruption to finish") {
         val rtm                     = Runtime.default.unsafe
         implicit val unsafe: Unsafe = Unsafe.unsafe

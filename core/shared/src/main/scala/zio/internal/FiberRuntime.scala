@@ -1566,9 +1566,9 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         // the inbox between the completion of the effect and the transition
         // to the not running state.
         if (!inbox.isEmpty && running.compareAndSet(false, true)) {
-          // If there are messages and the result is null, this is either a yield, or we need to resume the fiber
-          // In either way, we can optimize by using attemptResumptionOnSameThread = true
-          drainQueueLaterOnExecutor(result eq null)
+          // The code that called `start` still has this thread and can block it, even to wait for this fiber. So the
+          // fiber must not wait for this same thread: another one has to be able to resume it.
+          drainQueueLaterOnExecutor(false)
         }
       }
     } else {
