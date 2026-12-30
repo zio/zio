@@ -25,7 +25,7 @@ private[zio] trait ZIOAppPlatformSpecific { self: ZIOApp =>
                 "Catastrophic error encountered. " +
                 "Application not safely interrupted. " +
                 "Resources may be leaked. " +
-                "Check the logs for more details and consider overriding `Runtime.reportFatal` to capture context."
+                "Check the logs for more details and consider providing `Runtime.setReportFatal` to capture context."
             )
           } else {
             try {
@@ -40,7 +40,7 @@ private[zio] trait ZIOAppPlatformSpecific { self: ZIOApp =>
                 println(
                   "**** WARNING ****\n" +
                     s"Timed out waiting for ZIO application to shut down after ${gracefulShutdownTimeout.render}. " +
-                    "You can adjust your application's shutdown timeout by overriding the `shutdownTimeout` method"
+                    "You can adjust your application's shutdown timeout by overriding the `gracefulShutdownTimeout` method"
                 )
               case _: Throwable =>
             }

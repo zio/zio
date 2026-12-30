@@ -2,6 +2,13 @@
 id: the-three-laws-of-zio-environment
 title: "The Three Laws of ZIO Environment"
 sidebar_label: "Three Laws of ZIO Environment"
+description: "Master three ZIO environment laws: traits exclude dependencies, implementations use constructor injection, and business logic accesses services."
+keywords:
+  - "ZIO Environment Laws"
+  - "Service Interface Design"
+  - "Constructor Injection"
+  - "Service Implementation"
+  - "Dependency Management"
 ---
 
 ```scala mdoc:invisible
@@ -224,7 +231,7 @@ case class DocRepoImpl() extends DocRepo {
 
 **Finally, in the business logic we should use the ZIO environment to consume services.**
 
-Therefore, in the last example, if we inline all accessor methods whenever we are using services, we are using the ZIO environment:
+In business logic, we read services from the environment with `ZIO.serviceWithZIO`, as in this program:
 
 ```scala mdoc:compile-only
 import zio._
@@ -397,7 +404,7 @@ object MainDatabaseApp extends ZIOAppDefault {
   val myApp: ZIO[Database, Throwable, Unit] =
     for {
       _ <- Database.atomically(DatabaseTransaction.put("counter", 0))
-      _ <- ZIO.foreachPar(List(1 to 10)) { _ =>
+      _ <- ZIO.foreachParDiscard(1 to 10) { _ =>
         Database.atomically(
           for {
             value <- DatabaseTransaction.get("counter")

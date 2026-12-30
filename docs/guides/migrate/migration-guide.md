@@ -7,7 +7,11 @@ title: "ZIO 2.x Migration Guide"
 import zio._
 ```
 
-In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you. 
+In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you.
+
+The guide starts with [Automatic Migration](#automatic-migration): five steps that apply the `Zio2Upgrade` Scalafix rule, which covers most of the changes. Do those first, in order. The sections after that are a reference, organized by the part of ZIO that changed, such as `ZIO`, `ZIO App`, `Fiber`, `ZLayer`, `ZIO Test` and `ZIO Streams`. When the compiler reports an error that the rule did not fix, find the part of ZIO that the error mentions and read its section. [Guidelines for Library Authors](#guidelines-for-library-authors) is only for maintainers of ZIO libraries.
+
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
 
 ## Automatic Migration
 
@@ -33,8 +37,11 @@ ZIO has a migration rule named `Zio2Upgrade` which migrates a ZIO 1.x code base 
 4. After running scalafix, it's time to upgrade ZIO dependencies. If we are using one of the following dependencies, we need to bump them into the `2.x` version:
 
     ```scala
+    // ZIO core (JVM, Scala.js, Scala Native)
     libraryDependencies += "dev.zio" %% "zio"         % "2.0.0"
+    // ZIO Streams
     libraryDependencies += "dev.zio" %% "zio-streams" % "2.0.0"
+    // ZIO Test: the test library (test scope)
     libraryDependencies += "dev.zio" %% "zio-test"    % "2.0.0"
     ```
 
@@ -743,7 +750,7 @@ We deprecated the `Fiber.ID` and moved it to the `zio` package and called it the
 
 | ZIO 1.0        | ZIO 2.x       |
 |----------------|---------------|
-| `zio.Fiber.ID` | `zio.FiberID` |
+| `zio.Fiber.ID` | `zio.FiberId` |
 
 ## Runtime, Platform and Executor
 
@@ -819,7 +826,7 @@ object MainApp {
 }
 ```
 
-This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. 
+This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. The [Unsafe](../../reference/core/unsafe.md) page explains when to use the unsafe ones, and how.
 
 To run an unsafe operator, we need implicit value of `Unsafe` in scope. This works particularly well in Scala 3 due to its support for implicit function types championed by Martin Odersky. In Scala 3 we can use the `Unsafe.unsafely` operator to create a block of code in which we can freely call unsafe operators:
 
@@ -1973,6 +1980,7 @@ For reasons of backward compatibility, `ZManaged` won't actually be deleted, but
 So, if we have a lot of code that used `ZManaged` and we are not ready to deal with it right now we can still use the `ZManaged` data type and compile our code. We can add the `zio-managed` dependency into the `build.sbt` file:
 
 ```scala
+// ZIO managed resources (ZIO 1.x)
 libraryDependencies += "dev.zio" %% "zio-managed" % "<2.x version>"
 ```
 And then by adding `import zio.managed._` we can access all `ZManaged` capabilities including extension methods on ZIO data types. This helps us to compile the ZIO 1.x code base which uses the `ZManaged` data type. Then we can smoothly refactor it to use the `Scope` data type instead.
@@ -2682,7 +2690,7 @@ for {
 } yield ()
 ```
 
-Visit the [Hub](../../reference/concurrency/hub.md) page to learn more about it.
+Visit the [Hub](../../reference/concurrency/primitives/hub.md) page to learn more about it.
 
 ### ZIO Aspects
 

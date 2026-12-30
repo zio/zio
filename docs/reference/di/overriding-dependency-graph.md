@@ -1,9 +1,18 @@
 ---
 id: overriding-dependency-graph
 title: "Overriding Dependency Graph"
+description: "Overview of overriding ZIO dependency graphs using global and local environments for flexible dependency injection."
+keywords:
+  - "Dependency Graph"
+  - "Dependency Injection"
+  - "Global Environment"
+  - "Local Environment"
+  - "ZIO Layers"
+  - "Environment Override"
+  - "Layer Override"
 ---
 
-We can create a ZIO application by providing a local or a global environment, or a combination:
+We can create a [ZIO](../core/zio/zio.md) application by providing a local or a global environment, or a combination.
 
 ## Global Environment
 
@@ -73,4 +82,33 @@ object MainApp extends ZIOAppDefault {
 
 ```
 
-ZIO Test's [Live service](../test/services/live.md) uses this pattern to provide real environment to a single part of an effect.
+ZIO Test's [Live service](../test/services/live.md) uses the same idea for the built-in services: it runs one part of a test with the live `Clock`, `Console`, `System` and `Random`.
+
+## Changing a Service for Part of the Program
+
+To change just one service for one part of the program, without writing a layer, we can use `ZIO#updateService`. It runs the effect with that service replaced by the result of a function of the current service:
+
+```scala mdoc:compile-only
+import zio._
+
+trait A
+trait C
+
+object MainApp extends ZIOAppDefault {
+  def myApp: ZIO[A & C, Throwable, Unit] = {
+    def innerApp1: ZIO[A & C, Throwable, Unit] = ???
+    def innerApp2: ZIO[A & C, Throwable, Unit] = ???
+
+    innerApp1.updateService[C](_ => new C {}) *> innerApp2
+  }
+
+  def run = myApp.provide(ZLayer.succeed[A](new A {}), ZLayer.succeed[C](new C {}))
+}
+```
+
+Only `innerApp1` sees the new `C`. `ZIO#updateServiceAt` does the same for a service stored under a key; see [ZEnvironment](../contextual/zenvironment.md).
+
+## See Also
+
+- [Providing Different Implementation of a Service](providing-different-implementation-of-a-service.md) — Provide multiple service implementations to ZIO applications without modifying core logic using dependency injection.
+- [Building Dependency Graph](building-dependency-graph.md) — Build dependency graphs in ZIO using manual layer composition or automatic dependency injection with compile-time validation.

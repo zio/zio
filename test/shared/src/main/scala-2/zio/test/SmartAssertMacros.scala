@@ -24,7 +24,7 @@ class SmartAssertMacros(val c: blackbox.Context) {
         case not: AST.Not           => not.copy(span = span0)
         case and: AST.And           => and.copy(span = span0)
         case or: AST.Or             => or.copy(span = span0)
-        case method: AST.Method     => method.copy(span = span0)
+        case method: AST.Method     => method.copy(span = span0)(method.symbol)
         case function: AST.Function => function.copy(span = span0)
         case raw: AST.Raw           => raw.copy(span = span0)
       }
@@ -42,7 +42,8 @@ class SmartAssertMacros(val c: blackbox.Context) {
       tpes: List[Type],
       args: Option[List[c.Tree]],
       span: (Int, Int)
-    ) extends AST
+    )(val symbol: Symbol)
+        extends AST
     case class Function(lhs: c.Tree, rhs: AST, lhsTpe: Type, span: (Int, Int)) extends AST
     case class Raw(ast: c.Tree, span: (Int, Int))                              extends AST
   }
@@ -218,6 +219,14 @@ class SmartAssertMacros(val c: blackbox.Context) {
       case q"$lhs || $rhs" if lhs.tpe == typeOf[Boolean] =>
         AST.Or(parseExpr(lhs), parseExpr(rhs), pos.getPos(tree), pos.getPos(lhs), pos.getPos(rhs))
 
+      case MethodCall(_, _, _, _)
+          if tree.symbol != null &&
+            tree.symbol != NoSymbol &&
+            tree.symbol.isMethod &&
+            tree.symbol.isJava &&
+            tree.symbol.isStatic =>
+        AST.Raw(tree, pos.getPos(tree))
+
       case MethodCall(lhs, name, tpes, args) =>
         AST.Method(
           parseExpr(lhs),
@@ -227,7 +236,7 @@ class SmartAssertMacros(val c: blackbox.Context) {
           tpes,
           args,
           (pos.getEnd(lhs), end)
-        )
+        )(tree.symbol)
 
       case fn @ q"($a) => $b" =>
         val inType = fn.tpe.widen.typeArgs.head
@@ -394,6 +403,20 @@ $TestResult.cached($ast.withCode($codeString).meta(location = $location))
         }
     }
 
+    // Overloads like `SizeCompareOps.>(Int)` behind `sizeIs` have no `Ordering`, keep them as method calls.
+    def canRewriteComparison(lhsTpe: Type, args: List[c.Tree]): Boolean = {
+      val rhsTpe = args.head.tpe.widen
+      def hasOrdering(tpe: Type): Boolean =
+        c.inferImplicitValue(appliedType(typeOf[Ordering[Any]].typeConstructor, tpe)) != EmptyTree
+      if (lhsTpe =:= rhsTpe) hasOrdering(lhsTpe)
+      else
+        implicitConversionDirection(lhsTpe, rhsTpe) match {
+          case Some(true)  => hasOrdering(rhsTpe)
+          case Some(false) => hasOrdering(lhsTpe)
+          case None        => false
+        }
+    }
+
     def unapply(method: AST.Method): Option[(AST, AssertAST, (Int, Int))] =
       all.reduce(_ orElse _).unapply(method)
 
@@ -407,9 +430,19 @@ $TestResult.cached($ast.withCode($codeString).meta(location = $location))
         AssertAST("is", List(lhsTpe, tpe))
       }
 
+    // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
+    def isBuiltinEquals(symbol: Symbol): Boolean =
+      symbol == null || symbol == NoSymbol || {
+        val owner = symbol.owner
+        owner == definitions.AnyClass ||
+        owner == definitions.ObjectClass ||
+        definitions.ScalaPrimitiveValueClasses.contains(owner)
+      }
+
     val equalTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$eq$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "equalTo")
+      ASTConverter.make {
+        case method @ AST.Method(_, lhsTpe, _, "$eq$eq", _, Some(args), _) if isBuiltinEquals(method.symbol) =>
+          comparisonConverter(lhsTpe, args, "equalTo")
       }
 
     val get: ASTConverter =
@@ -455,23 +488,27 @@ $TestResult.cached($ast.withCode($codeString).meta(location = $location))
       }
 
     val greaterThan: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$greater", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "greaterThan")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$greater", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "greaterThan")
       }
 
     val greaterThanOrEqualTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$greater$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "greaterThanOrEqualTo")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$greater$eq", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "greaterThanOrEqualTo")
       }
 
     val lessThan: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$less", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "lessThan")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$less", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "lessThan")
       }
 
     val lessThanOrEqualTo: ASTConverter =
-      ASTConverter.make { case AST.Method(_, lhsTpe, _, "$less$eq", _, Some(args), _) =>
-        comparisonConverter(lhsTpe, args, "lessThanOrEqualTo")
+      ASTConverter.make {
+        case AST.Method(_, lhsTpe, _, "$less$eq", _, Some(args), _) if canRewriteComparison(lhsTpe, args) =>
+          comparisonConverter(lhsTpe, args, "lessThanOrEqualTo")
       }
 
     val head: ASTConverter =

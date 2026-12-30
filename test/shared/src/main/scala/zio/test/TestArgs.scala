@@ -20,6 +20,8 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.test.ReporterEventRenderer.{ConsoleEventRenderer, IntelliJEventRenderer}
 import zio.test.render.{ConsoleRenderer, IntelliJRenderer, TestRenderer}
 
+import scala.annotation.tailrec
+
 private[test] final case class TestArgs(
   testSearchTerms: List[String],
   tagSearchTerms: List[String],
@@ -44,10 +46,26 @@ private[test] final case class TestArgs(
     }
 }
 
+/**
+ * Parses the command-line arguments of a ZIO Test run.
+ */
 object TestArgs {
-  val reportsParentDefault: String = "target"
-  val jsonResultPath: String       = "test-reports-zio/output.json"
 
+  /**
+   * The directory under which test reports are written when `-reports` is not
+   * given: `target`.
+   */
+  val reportsParentDefault: String = "target"
+
+  /**
+   * The path of the JSON results file, relative to the reports directory.
+   */
+  val jsonResultPath: String = "test-reports-zio/output.json"
+
+  /**
+   * The arguments of a run with no command-line arguments: no filters, the
+   * console renderer, the summary printed and reports under `target`.
+   */
   def empty: TestArgs =
     TestArgs(
       List.empty[String],
@@ -59,20 +77,28 @@ object TestArgs {
       reportsParentDefault
     )
 
+  /**
+   * Parses the flags `-t`, `-tags`, `-ignore-tags`, `-policy`, `-renderer`,
+   * `-summary` and `-reports`, each followed by its value. Other arguments are
+   * ignored.
+   */
   def parse(args: Array[String]): TestArgs = {
     // TODO: Add a proper command-line parser
-    val parsedArgs = args
-      .sliding(2, 2)
-      .collect {
-        case Array("-t", term)            => ("testSearchTerm", term)
-        case Array("-tags", term)         => ("tagSearchTerm", term)
-        case Array("-ignore-tags", term)  => ("tagIgnoreTerm", term)
-        case Array("-policy", name)       => ("policy", name)
-        case Array("-renderer", name)     => ("renderer", name)
-        case Array("-summary", flag)      => ("summary", flag)
-        case Array("-reports", directory) => ("reportsParent", directory)
+    @tailrec
+    def loop(remaining: List[String], parsed: List[(String, String)]): List[(String, String)] =
+      remaining match {
+        case "-t" :: term :: tail            => loop(tail, ("testSearchTerm", term) :: parsed)
+        case "-tags" :: term :: tail         => loop(tail, ("tagSearchTerm", term) :: parsed)
+        case "-ignore-tags" :: term :: tail  => loop(tail, ("tagIgnoreTerm", term) :: parsed)
+        case "-policy" :: name :: tail       => loop(tail, ("policy", name) :: parsed)
+        case "-renderer" :: name :: tail     => loop(tail, ("renderer", name) :: parsed)
+        case "-summary" :: flag :: tail      => loop(tail, ("summary", flag) :: parsed)
+        case "-reports" :: directory :: tail => loop(tail, ("reportsParent", directory) :: parsed)
+        case _ :: tail                       => loop(tail, parsed)
+        case Nil                             => parsed.reverse
       }
-      .toList
+
+    val parsedArgs = loop(args.toList, Nil)
       .groupBy(_._1)
       .map { case (k, v) =>
         (k, v.map(_._2))

@@ -75,7 +75,7 @@ class ArrayBenchmarks {
 
     while (i < size) {
 
-      val mapped = Array(array(i) * 2)
+      val mapped = Array(array(i) + 2)
 
       mappings ::= mapped
       total += mapped.length

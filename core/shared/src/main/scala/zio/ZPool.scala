@@ -23,6 +23,9 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
  * A `ZPool[E, A]` is a pool of items of type `A`, each of which may be
  * associated with the acquisition and release of resources. An attempt to get
  * an item `A` from a pool may fail with an error of type `E`.
+ *
+ * @see
+ *   [[https://zio.dev/reference/resource/zpool/ ZPool]]
  */
 trait ZPool[+Error, Item] {
 
@@ -30,16 +33,28 @@ trait ZPool[+Error, Item] {
    * Retrieves an item from the pool in a scoped effect. Note that if
    * acquisition fails, then the returned effect will fail for that same reason.
    * Retrying a failed acquisition attempt will repeat the acquisition attempt.
+   *
+   * The item returns to the pool when the scope closes, or is released when it
+   * was invalidated. When every item is in use and the pool has reached its
+   * maximum size, `get` waits until an item is returned. After the pool is shut
+   * down, `get` is interrupted.
    */
   def get(implicit trace: Trace): ZIO[Scope, Error, Item]
 
   /**
-   * Invalidates the specified item. This will cause the pool to eventually
-   * reallocate the item, although this reallocation may occur lazily rather
-   * than eagerly.
+   * Invalidates the specified item. The pool does not release it at once: it
+   * releases the item when the item is returned, or when a later `get` takes it
+   * from the pool. It then acquires a replacement when the pool held no more
+   * than its minimum number of items or a `get` is waiting; otherwise the pool
+   * shrinks by one item.
    */
   def invalidate(item: Item)(implicit trace: Trace): UIO[Unit]
 }
+
+/**
+ * Constructors of pools: `make` for a fixed size or a size range with a time to
+ * live, and `fromIterable` for items that already exist.
+ */
 object ZPool {
 
   /**
@@ -47,6 +62,11 @@ object ZPool {
    * should only be used when there is no cleanup or release operation
    * associated with items in the pool. If cleanup or release is required, then
    * the `make` constructor should be used instead.
+   *
+   * The pool cannot create new items: after `invalidate`, a later `get` can die
+   * with a `java.lang.IllegalArgumentException` ("No items in list!") when the
+   * pool tries to replace the invalidated item. Creating the pool from an empty
+   * `iterable` dies with a `java.lang.IllegalArgumentException`.
    */
   def fromIterable[A](iterable: => Iterable[A])(implicit trace: Trace): ZIO[Scope, Nothing, ZPool[Nothing, A]] =
     for {
@@ -66,6 +86,9 @@ object ZPool {
    * `Scope`, which governs the lifetime of the pool. When the pool is shutdown
    * because the `Scope` is closed, the individual items allocated by the pool
    * will be released in some unspecified order.
+   *
+   * The pool acquires all `size` items when it is created. Closing its scope
+   * waits until the items in use are returned.
    */
   def make[R, E, A](get: => ZIO[R, E, A], size: => Int)(implicit
     trace: Trace
@@ -80,18 +103,37 @@ object ZPool {
    * live before a pool whose excess items are not being used will be shrunk
    * down to the minimum size. The pool is returned in a `Scope`, which governs
    * the lifetime of the pool. When the pool is shutdown because the `Scope` is
-   * used, the individual items allocated by the pool will be released in some
+   * closed, the individual items allocated by the pool will be released in some
    * unspecified order.
+   *
+   * The pool acquires `range.start` items when it is created, and more on
+   * demand up to `range.end`. When no item has been created or returned to the
+   * pool for at least `timeToLive`, the pool releases idle items one at a time
+   * while it holds more idle items than `range.start`. So it shrinks to
+   * `range.start` items when none is in use, and keeps up to `range.start` idle
+   * items besides the ones in use.
+   *
    * {{{
-   * ZIO.scoped {
-   *   ZPool.make(acquireDbConnection, 10 to 20, 60.seconds).flatMap { pool =>
-   *     ZIO.scoped {
-   *       pool.get.flatMap {
-   *         connection => useConnection(connection)
+   * final case class Connection(id: Int)
+   *
+   * def acquireDbConnection(ids: Ref[Int]): ZIO[Scope, Nothing, Connection] =
+   *   ZIO.acquireRelease(ids.updateAndGet(_ + 1).map(Connection(_)))(_ => ZIO.unit)
+   *
+   * def useConnection(connection: Connection): UIO[Unit] =
+   *   ZIO.debug(s"querying with connection \${connection.id}")
+   *
+   * val program: UIO[Unit] =
+   *   ZIO.scoped {
+   *     Ref.make(0).flatMap { ids =>
+   *       ZPool.make(acquireDbConnection(ids), 10 to 20, 60.seconds).flatMap { pool =>
+   *         ZIO.scoped {
+   *           pool.get.flatMap { connection =>
+   *             useConnection(connection)
+   *           }
+   *         }
    *       }
    *     }
    *   }
-   * }
    * }}}
    */
   def make[R, E, A](get: => ZIO[R, E, A], range: => Range, timeToLive: => Duration)(implicit
@@ -136,7 +178,7 @@ object ZPool {
       } yield pool
     }
 
-  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any]) {
+  private case class Attempted[+E, +A](result: Exit[E, A], finalizer: UIO[Any], callerInterrupted: Boolean) {
     def isFailure: Boolean = result.isFailure
 
     def forEach[R, E2](f: A => ZIO[R, E2, Any]): ZIO[R, E2, Any] =
@@ -161,17 +203,43 @@ object ZPool {
 
     private def allocate(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
       for {
-        scope     <- Scope.make
-        exit      <- scope.extend(restore(creator)).exit
-        attempted <- ZIO.succeed(Attempted(exit, scope.close(exit)))
-        _         <- attempted.forEach(a => allocated.update(_ + a))
-        _         <- items.offer(attempted)
-        _         <- track(attempted.result)
-        _         <- getAndShutdown.whenZIO(isShuttingDown.get)
+        scope <- Scope.make
+        exit  <- scope.extend(restore(creator)).exit
+        // A creator can interrupt itself without the allocating fiber being interrupted.
+        callerInterrupted <- if (exit.isInterruptedOnly) ZIO.descriptorWith(d => Exit.succeed(d.interrupters.nonEmpty))
+                             else Exit.succeed(false)
+        attempted = Attempted(exit, scope.close(exit), callerInterrupted)
+        _        <- attempted.forEach(a => allocated.update(_ + a))
+        _        <- items.offer(attempted)
+        _        <- track(attempted.result)
+        _        <- getAndShutdown.whenZIO(isShuttingDown.get)
       } yield attempted
 
     /**
-     * Returns the number of items in the pool in excess of the minimum size.
+     * Finalizes an item that was taken out of the pool, then replaces it if a
+     * `get` is waiting or the minimum size needs to be maintained. The state is
+     * updated even if the finalizer dies, as the item is gone either way.
+     */
+    private def finalizeRemoved(
+      attempted: Attempted[E, A],
+      maintainMinimum: Boolean = true
+    )(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
+      attempted.finalizer.ensuring {
+        state.modify { case State(size, free) =>
+          if (free < 0 || (maintainMinimum && size <= range.start))
+            allocate -> State(size, free + 1)
+          else
+            // Must run after the size update: `shutdown` sets the flag before it
+            // reads the state, so one of the two always sees the other.
+            getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
+        }.flatten
+      }
+
+    /**
+     * Returns the number of free items in excess of the minimum size, capped at
+     * the number of items in the pool: `(free - range.start) min size`. It is
+     * zero or negative while the pool holds no more than `range.start` free
+     * items, even when the pool holds more than `range.start` items.
      */
     def excess(implicit trace: Trace): UIO[Int] =
       state.get.map { case State(free, size) => size - range.start min free }
@@ -190,15 +258,16 @@ object ZPool {
                         case Exit.Success(item) =>
                           allocated.get.flatMap { set =>
                             if (set.contains(item)) Exit.succeed(attempted)
-                            else finalizeInvalid(attempted) *> acquire
+                            else finalizeRemoved(attempted) *> acquire
                           }
-                        case _ =>
-                          state.modify { case State(size, free) =>
-                            if (size <= range.start)
-                              attempted.finalizer *> allocate -> State(size, free + 1)
+                        case Exit.Failure(_) =>
+                          ZIO.descriptorWith { descriptor =>
+                            // Let demand drive the refill after an interrupted preallocation.
+                            if (attempted.callerInterrupted && descriptor.interrupters.isEmpty)
+                              finalizeRemoved(attempted, maintainMinimum = false) *> acquire
                             else
-                              attempted.finalizer -> State(size - 1, free)
-                          }.flatten *> Exit.succeed(attempted)
+                              finalizeRemoved(attempted).as(attempted)
+                          }
                       }
                     },
                     State(size, free - 1)
@@ -219,22 +288,23 @@ object ZPool {
                     items.offer(attempted) *>
                     track(attempted.result) *>
                     getAndShutdown.whenZIO(isShuttingDown.get)
-                else finalizeInvalid(attempted)
+                else finalizeRemoved(attempted)
               }
             case _ =>
               Exit.unit // Handled during acquire
           }
 
-        def finalizeInvalid(attempted: Attempted[E, A]): UIO[Any] =
-          attempted.finalizer *>
-            state.modify { case State(size, free) =>
-              if (size <= range.start || free < 0)
-                allocate -> State(size, free + 1)
-              else
-                ZIO.unit -> State(size - 1, free)
-            }.flatten
+        // `acquire` is uninterruptible, so it runs in its own fiber and an interrupted
+        // caller returns at once. An item that fiber still gets goes straight back, as
+        // the scope of the caller may stay open for long.
+        def acquireOrReturn: UIO[Attempted[E, A]] =
+          ZIO.fiberIdWith { fiberId =>
+            acquire.forkDaemon.flatMap { fiber =>
+              restore(fiber.join).onInterrupt(fiber.interruptAs(fiberId).flatMap(_.foreach(release)).forkDaemon)
+            }
+          }
 
-        ZIO.acquireRelease(acquire)(release).flatMap(_.result).disconnect
+        ZIO.acquireRelease(acquireOrReturn)(release).flatMap(_.result)
       }
 
     /**
@@ -259,14 +329,12 @@ object ZPool {
      * Shrinks the pool down, but never to less than the minimum size.
      */
     def shrink(implicit trace: Trace): UIO[Any] =
-      ZIO.uninterruptible {
+      ZIO.uninterruptibleMask { implicit restore =>
         state.modify { case State(size, free) =>
           if (size > range.start && free > 0)
             (
               items.take.flatMap { attempted =>
-                attempted.forEach(a => allocated.update(_ - a)) *>
-                  attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1))
+                attempted.forEach(a => allocated.update(_ - a)) *> finalizeRemoved(attempted)
               },
               State(size, free - 1)
             )
@@ -356,8 +424,9 @@ object ZPool {
     }
 
     /**
-     * A strategy that shrinks the pool down to its minimum size if items in the
-     * pool have not been used for the specified duration.
+     * A strategy that, when no item has been created or returned to the pool
+     * for the specified duration, shrinks the pool one free item at a time
+     * while `excess` is positive.
      */
     final case class TimeToLive(timeToLive: Duration) extends Strategy[Any, Any, Any] {
       type State = (Clock, Ref[java.time.Instant])
@@ -386,7 +455,9 @@ object ZPool {
           else
             ref.get.zip(clock.instant).flatMap { case (start, end) =>
               val duration = java.time.Duration.between(start, end)
-              if (duration >= timeToLive) shrink *> run(state, getExcess, shrink)
+              if (duration >= timeToLive)
+                // The finalizer of one item must not stop the pool from releasing the others.
+                shrink.catchAllCause(ZIO.logErrorCause(_)) *> run(state, getExcess, shrink)
               else clock.sleep(timeToLive) *> run(state, getExcess, shrink)
             }
         }

@@ -2,13 +2,20 @@
 id: global-shared-state
 title: "Global Shared State Using Ref"
 sidebar_label: "Global Shared State"
+description: "Manage global shared state in ZIO applications using Ref, enabling safe concurrent state sharing between fibers."
+keywords:
+  - "Shared State Management"
+  - "Mutable Reference"
+  - "Concurrent State Management"
+  - "Fiber State Sharing"
+  - "Application State Pattern"
 ---
 
 One of the common use cases for `Ref` is to manage the state of applications, especially in concurrent environments. We can use the `Ref` data type, which is a purely functional description of a mutable reference.
 
 > **Note:**
 >
-> In this section, we will only cover the basic usage of the `Ref` data type. To learn more details about the `Ref`, especially its usage in concurrent programming, please refer to the [`Ref`](../concurrency/ref.md) page on the concurrency section.
+> In this section, we will only cover the basic usage of the `Ref` data type. To learn more details about the `Ref`, especially its usage in concurrent programming, please refer to the [`Ref`](../concurrency/primitives/ref.md) page on the concurrency section.
 
 In the previous page, we have learned how to use recursive functions to manage the state of our application. However, this approach has the following drawbacks:
 - We cannot share the state between multiple fibers.

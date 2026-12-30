@@ -1,6 +1,13 @@
 ---
 id: tpromise
 title: "TPromise"
+description: "A mutable reference set exactly once inside STM transactions: complete it with succeed, fail or done, then poll or await its result."
+keywords:
+  - "Transactional Promise"
+  - "STM Transactions"
+  - "Promise Completion"
+  - "Await Promise Result"
+  - "TPromise"
 ---
 
 `TPromise` is a mutable reference that can be set exactly once and can participate in transactions in STM.

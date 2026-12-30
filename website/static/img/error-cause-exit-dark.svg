@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="352" viewBox="0 0 704 352" role="img" aria-labelledby="title desc">
+<title id="title">How a failing ZIO effect becomes a Cause, and an Exit unless a handler recovers</title>
+<desc id="desc">A ZIO[R, E, A] runs. If it succeeds, the fiber ends with Exit.Success(a), its value. If it fails, the failure is a Cause[E], made of Fail(e), Die(t) and Interrupt(id) nodes. If a handler is on the stack, it recovers and a new effect runs. If no handler is left, the fiber ends with Exit.Failure(cause). ++ joins any two causes into Cause.Then, in sequence; &amp;&amp; joins them into Cause.Both, in parallel. catchAll needs a Cause.Fail and gets the first E; catchAllCause gets the whole Cause[E]. A fiber interrupted from outside skips its catch handlers; finalizers still run.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="320" y1="48" x2="437" y2="48" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M446 48 L436 43 L436 53 Z" fill="#b0b0b0"/>
+<line x1="128" y1="80" x2="128" y2="181" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M128 190 L123 180 L133 180 Z" fill="#b0b0b0"/>
+<line x1="224" y1="192" x2="224" y2="91" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M224 82 L219 92 L229 92 Z" fill="#b0b0b0"/>
+<line x1="320" y1="224" x2="437" y2="224" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M446 224 L436 219 L436 229 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="16.5" width="287" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="176" y="43" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO[R, E, A]</tspan></text>
+<text x="176" y="64" text-anchor="middle" font-size="13" fill="#b0b0b0">runs</text>
+<rect x="448.5" y="16.5" width="223" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="560" y="43" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Exit.Success(a)</tspan></text>
+<text x="560" y="64" text-anchor="middle" font-size="13" fill="#b0b0b0">the fiber ends with its value</text>
+<rect x="32.5" y="192.5" width="287" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="176" y="219" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause[E]</tspan></text>
+<text x="176" y="240" text-anchor="middle" font-size="13" fill="#b0b0b0"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">Fail(e)</tspan> · <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">Die(t)</tspan> · <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5">Interrupt(id)</tspan></text>
+<rect x="448.5" y="192.5" width="223" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="560" y="219" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Exit.Failure(cause)</tspan></text>
+<text x="560" y="240" text-anchor="middle" font-size="13" fill="#b0b0b0">the fiber ends with the cause</text>
+<text x="384" y="38" text-anchor="middle" font-size="13" fill="#b0b0b0">succeeds</text>
+<text x="384" y="214" text-anchor="middle" font-size="13" fill="#b0b0b0">no handler left</text>
+<text x="116" y="140" text-anchor="end" font-size="13" fill="#b0b0b0">fails</text>
+<text x="236" y="132" font-size="13" fill="#b0b0b0">a handler</text>
+<text x="236" y="148" font-size="13" fill="#b0b0b0">recovers</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="304"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">++</tspan> joins any two causes into <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Then</tspan> (in sequence), <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">&amp;&amp;</tspan> into <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Both</tspan> (in parallel).</text>
+<text x="32" y="326"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAll</tspan> needs a <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Fail</tspan> and gets the first <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">E</tspan>; <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">catchAllCause</tspan> gets the whole <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause[E]</tspan>.</text>
+<text x="32" y="348">A fiber interrupted from outside skips its catch handlers; finalizers still run.</text>
+</g>
+</g>
+</svg>

@@ -36,14 +36,35 @@ import zio.metrics._
 val absoluteGauge = Metric.gauge("setGauge")
 ```
 
-Now we can apply these gauges to effects having an output type `Double`. Note that we can instrument an effect with any number of aspects if the type constraints are satisfied:
-
-```scala mdoc:invisible
-val countAll = Metric.counter("countAll").fromConst(1)
-```
+Now we can apply this gauge to effects producing a `Double`. We can instrument an effect with any number of aspects if the type constraints are satisfied; here we also count each run with a `countAll` counter, as on the [Counter](counter.md) page:
 
 ```scala mdoc:silent:nest
+val countAll = Metric.counter("countAll").fromConst(1)
+
 for {
   _ <- Random.nextDoubleBetween(0.0d, 100.0d) @@ absoluteGauge @@ countAll
 } yield ()
 ```
+
+## Setting and Adjusting a Gauge
+
+A gauge can also be changed without applying it to an effect. `Metric.GaugeSyntax#set` and `Metric#update` replace the value, just like `effect @@ gauge` does with the success value; `Metric.GaugeSyntax#increment`, `Metric.GaugeSyntax#incrementBy`, `Metric.GaugeSyntax#decrement`, `Metric.GaugeSyntax#decrementBy` and `Metric#modify` add to or subtract from the current value. A new gauge starts at `0.0`:
+
+```scala mdoc:compile-only
+import zio._
+import zio.metrics._
+
+val activeConnections = Metric.gauge("active_connections")
+
+val program: UIO[(Double, Double)] =
+  for {
+    _        <- activeConnections.set(10.0)
+    _        <- activeConnections.increment
+    _        <- activeConnections.decrementBy(4.0)
+    adjusted <- activeConnections.value
+    _        <- ZIO.succeed(3.0) @@ activeConnections
+    replaced <- activeConnections.value
+  } yield (adjusted.value, replaced.value)
+```
+
+Here `program` returns `(7.0, 3.0)`: the adjustments take the gauge from `10.0` to `7.0`, and the aspect then replaces the value with `3.0`.
