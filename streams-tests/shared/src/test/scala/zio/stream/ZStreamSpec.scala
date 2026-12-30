@@ -2609,6 +2609,22 @@ object ZStreamSpec extends ZIOBaseSpec {
             sum <- stream.runFoldWhile(0)(_ < 3)(_ + _)
           } yield assertTrue(sum == 3)
         },
+        test("runFoldScoped keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScoped(0)(_ + _) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
+        test("runFoldScopedZIO keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScopedZIO(0)((s, n) => ZIO.succeed(s + n)) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
         suite("foreach")(
           suite("foreach")(
             test("with small data set") {
@@ -3321,6 +3337,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .runCollect
             )(equalTo(Chunk(1, 2, 3)))
           },
+          test("keeps the state from one chunk to the next when the effect returns exits") {
+            for {
+              result <- ZStream
+                          .fromChunks(Chunk(1, 2), Chunk(3))
+                          .mapAccumZIO(0)((s, n) => Exit.succeed((s + n, s + n)))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 3, 6))
+          },
           test("mapAccumZIO error") {
             ZStream(1, 1, 1)
               .mapAccumZIO(0)((_, _) => ZIO.fail("Ouch"))
@@ -3338,6 +3362,59 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .either
                 .runCollect
             )(equalTo(Chunk(Right(1), Right(2), Left("boom"))))
+          },
+          test("emits the partial output of a chunk when the effect fails mid-chunk") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3, 4, 5))
+                .mapAccumZIO(0) { (s, a) =>
+                  if (a == 5) ZIO.fail("boom") else ZIO.succeed((s + a, s + a))
+                }
+                .either
+                .runCollect
+            )(equalTo(Chunk(Right(1), Right(3), Right(6), Right(10), Left("boom"))))
+          },
+          test("dies when the effect dies") {
+            val boom = new RuntimeException("boom")
+            assertZIO(
+              ZStream(1, 2, 3)
+                .mapAccumZIO(0)((s, a) => if (a == 2) ZIO.die(boom) else ZIO.succeed((s, a)))
+                .runCollect
+                .exit
+            )(dies(equalTo(boom)))
+          },
+          test("dies when the function throws") {
+            val boom = new RuntimeException("boom")
+            def run(next: ((Int, Int)) => ZIO[Any, Nothing, (Int, Int)]) =
+              ZStream(1, 2, 3).mapAccumZIO(0)((s, a) => if (a == 2) throw boom else next((s, a))).runCollect.exit
+            for {
+              exit1 <- run(Exit.succeed(_))
+              exit2 <- run(ZIO.succeed(_))
+            } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+          },
+          test("is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => Exit.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("scanZIO is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .scanZIO(0L)((s, a) => Exit.succeed(s + a))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("is stack safe on a large chunk when no result is available yet") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => ZIO.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
           }
         ),
         test("mapConcat")(check(pureStreamOfInts, Gen.function(Gen.listOf(Gen.int))) { (s, f) =>

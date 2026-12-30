@@ -3191,7 +3191,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * }}}
    */
   def runFold[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZIO[R, E, S] =
-    runFoldWhile(s)(_ => true)((s, a) => f(s, a))
+    run(ZSink.foldLeft[A, S](s)(f))
 
   /**
    * Executes a pure fold over the stream of values. The stream's resources stay
@@ -3199,7 +3199,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * fold ends.
    */
   def runFoldScoped[S](s: => S)(f: (S, A) => S)(implicit trace: Trace): ZIO[R with Scope, E, S] =
-    runFoldWhileScoped(s)(_ => true)((s, a) => f(s, a))
+    runScoped(ZSink.foldLeft[A, S](s)(f))
 
   /**
    * Executes an effectful fold over the stream of values. The stream's
@@ -3209,7 +3209,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def runFoldScopedZIO[R1 <: R, E1 >: E, S](s: => S)(f: (S, A) => ZIO[R1, E1, S])(implicit
     trace: Trace
   ): ZIO[R1 with Scope, E1, S] =
-    runFoldWhileScopedZIO[R1, E1, S](s)(_ => true)(f)
+    runScoped(ZSink.foldLeftZIO[R1, E1, A, S](s)(f))
 
   /**
    * Reduces the elements in the stream to a value of type `S`. Before each
@@ -3292,7 +3292,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def runFoldZIO[R1 <: R, E1 >: E, S](s: => S)(f: (S, A) => ZIO[R1, E1, S])(implicit
     trace: Trace
   ): ZIO[R1, E1, S] =
-    runFoldWhileZIO[R1, E1, S](s)(_ => true)(f)
+    run(ZSink.foldLeftZIO[R1, E1, A, S](s)(f))
 
   /**
    * Consumes all elements of the stream, passing them one at a time and in
