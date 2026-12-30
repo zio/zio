@@ -2020,22 +2020,17 @@ object ZStreamSpec extends ZIOBaseSpec {
           },
           test("an interruption while a nested flatMap closes a resource closes the resource before it too") {
             for {
-              closed  <- Ref.make(Chunk.empty[String])
-              closing <- Promise.make[Nothing, Unit]
-              resume  <- Promise.make[Nothing, Unit]
-              closeB   = closing.succeed(()) *> resume.await *> closed.update(_ :+ "b")
-              fiber <- ZStream(1, 2)
-                         .mapZIO(i => ZIO.succeed(i))
-                         .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ "a")))
-                         .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closeB))
-                         .runDrain
-                         .fork
-              _      <- closing.await
-              _      <- fiber.interruptAsFork(FiberId.None)
-              _      <- resume.succeed(())
-              _      <- fiber.await
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .flatMap(i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => interruptSelf *> closed.update(_ :+ s"b$i"))
+                     )
+                     .runDrain
+                     .exit
               result <- closed.get
-            } yield assertTrue(result == Chunk("b", "a"))
+            } yield assertTrue(result == Chunk("b1", "a1"))
           },
           test("a resource opened before a pipeline made from a function is closed after the one opened after it") {
             for {
