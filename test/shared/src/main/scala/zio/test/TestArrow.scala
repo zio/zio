@@ -92,7 +92,12 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
   def ||(that: TestResult): TestResult =
     TestResult.fromTrace(
       arrow || that.arrow,
-      for { l <- self.maybeCachedTrace; r <- that.maybeCachedTrace } yield l || r
+      self.maybeCachedTrace.flatMap { l =>
+        l.result match {
+          case Result.Succeed(true) => Some(l)
+          case _                    => that.maybeCachedTrace.map(l || _)
+        }
+      }
     )
 
   /**
