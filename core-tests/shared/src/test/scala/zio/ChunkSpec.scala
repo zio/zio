@@ -342,6 +342,11 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk[Any](i) else Chunk.fromArray(Array("a")))
         assertTrue(chunk == Chunk[Any](1, "a"))
       },
+      test("keeps an array of primitives followed by a string") {
+        val ints: Chunk[Any] = Chunk.fromArray(Array(1))
+        val chunk            = Chunk(ints, Chunk[Any]("a")).flatten
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      },
       test("keeps the elements of lists") {
         val chunk = Chunk[Any](1, "a", 2.0).flatMap(List(_))
         assertTrue(chunk == Chunk[Any](1, "a", 2.0))
@@ -363,6 +368,12 @@ object ChunkSpec extends ZIOBaseSpec {
         assertTrue(chunk.toList == List[Any](1, null, 2))
       }
     ),
+    test("flatten makes an array of primitives from an array of primitives and boxed values without null") {
+      val ints: Chunk[Any]  = Chunk.fromArray(Array(1))
+      val boxed: Chunk[Any] = Chunk.fromArray(Array[Any](2))
+      val chunk             = Chunk(ints, boxed).flatten
+      assertTrue(arrayClassOf(chunk).contains(classOf[Array[Int]]), chunk == Chunk[Any](1, 2))
+    } @@ jvmOnly,
     test("flatMap makes an array of primitives from chunks of primitives") {
       val chunk = Chunk(1, 2).flatMap(n => Chunk(n))
       assertTrue(Chunk.classTagOf(chunk) == ClassTag.Int)
