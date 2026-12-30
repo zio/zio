@@ -75,7 +75,7 @@ A `Hub` broadcasts values. Each value published to a hub is received by every su
 
 ## How the Primitives Relate
 
-`Ref` and `Promise` are the foundation. `Semaphore` is built from both of them. `Ref.Synchronized` uses a semaphore with a single permit internally, which is why its updates run one at a time. `Queue` and `Hub` are built from lock-free queues and `Promise`.
+`Ref`, `Promise` and `Semaphore` are the foundation: none of them is built from the others. `Ref.Synchronized` uses a semaphore with a single permit internally, which is why its updates run one at a time. `Queue` and `Hub` are built from lock-free queues and `Promise`.
 
 None of these primitives are transactional. A change that spans two of them is not atomic, so another fiber can observe the intermediate state. When you need several values to change together, use [STM](../../stm/index.md) instead.
 

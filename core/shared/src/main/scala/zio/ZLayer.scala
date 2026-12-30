@@ -21,6 +21,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.collection.mutable.Builder
 
@@ -118,7 +119,9 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
    * `++`, it does not need an `EnvironmentTag` for `ROut2` and does not prune
    * the output of `that` to `ROut2`, so services that `that` builds beyond
    * `ROut2` stay in the output. When both outputs hold the same service, the
-   * one from `that` is kept.
+   * one from `that` is kept. When one of the layers is made with `succeed`,
+   * `succeedEnvironment` or `environment`, this layer is built first, then
+   * `that`, both in the current fiber.
    */
   final def +!+[E1 >: E, RIn2, ROut1 >: ROut, ROut2](
     that: => ZLayer[RIn2, E1, ROut2]
@@ -128,7 +131,10 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   /**
    * Combines this layer with the specified layer in parallel, producing a new
    * layer that has the inputs and outputs of both. The two layers are built
-   * concurrently, and their resources are released concurrently.
+   * concurrently, and their resources are released concurrently. When one of
+   * them is made with `succeed`, `succeedEnvironment` or `environment`, there
+   * is nothing to run concurrently, so this layer is built first, then `that`,
+   * both in the current fiber.
    */
   final def ++[E1 >: E, RIn2, ROut1 >: ROut, ROut2](
     that: => ZLayer[RIn2, E1, ROut2]
@@ -200,7 +206,9 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   final def build(scope: => Scope)(implicit trace: Trace): ZIO[RIn, E, ZEnvironment[ROut]] =
     ZIO.suspendSucceed {
       val memoMap = new ZLayer.MemoMap()(trace, Unsafe)
-      self.scope(scope, memoMap)
+      // When one side of a combination fails, the memo map releases what the other side acquired
+      if (self.isCombination) memoMap.getOrElseMemoize(scope)(self)
+      else self.scope(scope, memoMap)
     }
 
   /**
@@ -513,23 +521,35 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
   final def zipWith[E1 >: E, RIn2, ROut1 >: ROut, ROut2, ROut3](
     that: => ZLayer[RIn2, E1, ROut2]
   )(f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]): ZLayer[RIn with RIn2, E1, ROut3] =
-    ZLayer.suspend(ZLayer.ZipWith(self, that, f))
+    ZLayer.ZipWith(self, () => that, f)
 
   /**
    * Combines this layer with the specified layer in parallel, producing a new
    * layer that has the inputs of both, and the outputs of both combined using
-   * the specified function.
+   * the specified function. When one of them is made with `succeed`,
+   * `succeedEnvironment` or `environment`, this layer is built first, then
+   * `that`, both in the current fiber.
    */
   final def zipWithPar[E1 >: E, RIn2, ROut1 >: ROut, ROut2, ROut3](
     that: => ZLayer[RIn2, E1, ROut2]
   )(f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]): ZLayer[RIn with RIn2, E1, ROut3] =
-    ZLayer.suspend(ZLayer.ZipWithPar(self, that, f))
+    ZLayer.ZipWithPar(self, () => that, f)
 
   /**
    * Returns whether this layer is a fresh version that will not be shared.
    */
   private final def isFresh: Boolean =
     self.isInstanceOf[ZLayer.Fresh[?, ?, ?]]
+
+  /**
+   * Returns whether building this layer only returns a value, without anything
+   * to wait for or to release.
+   */
+  private final def isImmediate: Boolean =
+    self.isInstanceOf[ZLayer.Succeed[?]] || self.isInstanceOf[ZLayer.Immediate[?, ?]]
+
+  private final def isCombination: Boolean =
+    self.isInstanceOf[ZLayer.ZipWith[?, ?, ?, ?, ?]] || self.isInstanceOf[ZLayer.ZipWithPar[?, ?, ?, ?, ?]]
 
   private final def scope(
     scope: Scope,
@@ -540,6 +560,10 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
         ZIO.suspendSucceed(memoMap.getOrElseMemoize(scope)(self()))
       case ZLayer.Apply(self) =>
         self
+      case ZLayer.Immediate(environment) =>
+        ZIO.suspendSucceed(environment())
+      case ZLayer.Succeed(environment) =>
+        ZIO.succeed(environment())
       case ZLayer.ExtendScope(self) =>
         ZIO
           .scopeWith(memoMap.getOrElseMemoize(_)(self))
@@ -559,15 +583,24 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
         memoMap
           .getOrElseMemoize(scope)(self)
           .flatMap(r => memoMap.getOrElseMemoize(scope)(that).provideEnvironment(r))
-      case ZLayer.ZipWith(self, that, f) =>
-        memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
-      case ZLayer.ZipWithPar(self, that, f) =>
-        for {
-          parallel <- scope.forkWith(ExecutionStrategy.Parallel)
-          left     <- parallel.forkWith(scope.executionStrategy)
-          right    <- parallel.forkWith(scope.executionStrategy)
-          out      <- memoMap.getOrElseMemoize(left)(self).zipWithPar(memoMap.getOrElseMemoize(right)(that))(f)
-        } yield out
+      case ZLayer.ZipWith(self, that0, f) =>
+        ZIO.suspendSucceed {
+          val that = that0()
+          memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
+        }
+      case ZLayer.ZipWithPar(self, that0, f) =>
+        ZIO.suspendSucceed {
+          val that = that0()
+          if (self.isImmediate || that.isImmediate)
+            memoMap.getOrElseMemoize(scope)(self).zipWith(memoMap.getOrElseMemoize(scope)(that))(f)
+          else
+            for {
+              parallel <- scope.forkWith(ExecutionStrategy.Parallel)
+              left     <- parallel.forkWith(scope.executionStrategy)
+              right    <- parallel.forkWith(scope.executionStrategy)
+              out      <- memoMap.getOrElseMemoize(left)(self).zipWithPar(memoMap.getOrElseMemoize(right)(that))(f)
+            } yield out
+        }
     }
 }
 
@@ -590,6 +623,18 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
 
   private final case class Fresh[RIn, E, ROut](self: ZLayer[RIn, E, ROut]) extends ZLayer[RIn, E, ROut]
 
+  /**
+   * A layer that only returns an environment, without anything to wait for or
+   * to release.
+   */
+  private final case class Immediate[-RIn, +ROut](environment: () => URIO[RIn, ZEnvironment[ROut]])
+      extends ZLayer[RIn, Nothing, ROut]
+
+  /**
+   * A layer that holds a value. The `MemoMap` only has to compute it once.
+   */
+  private final case class Succeed[+ROut](environment: () => ZEnvironment[ROut]) extends ZLayer[Any, Nothing, ROut]
+
   private final case class Scoped[-RIn, +E, +ROut](self: ZIO[RIn with Scope, E, ZEnvironment[ROut]])
       extends ZLayer[RIn, E, ROut]
 
@@ -602,13 +647,13 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
 
   private final case class ZipWith[-RIn, +E, ROut, ROut2, ROut3](
     self: ZLayer[RIn, E, ROut],
-    that: ZLayer[RIn, E, ROut2],
+    that: () => ZLayer[RIn, E, ROut2],
     f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]
   ) extends ZLayer[RIn, E, ROut3]
 
   private final case class ZipWithPar[-RIn, +E, ROut, ROut2, ROut3](
     self: ZLayer[RIn, E, ROut],
-    that: ZLayer[RIn, E, ROut2],
+    that: () => ZLayer[RIn, E, ROut2],
     f: (ZEnvironment[ROut], ZEnvironment[ROut2]) => ZEnvironment[ROut3]
   ) extends ZLayer[RIn, E, ROut3]
 
@@ -1138,7 +1183,7 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * output.
    */
   def environment[A](implicit trace: Trace): ZLayer[A, Nothing, A] =
-    ZLayer.fromZIOEnvironment(ZIO.environment[A])
+    Immediate(() => ZIO.environment[A])
 
   /**
    * Constructs a layer that refails with the specified cause.
@@ -1186,14 +1231,14 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * `provide` calls with the same layer get two different counters.
    */
   def succeed[A: Tag](a: => A)(implicit trace: Trace): ULayer[A] =
-    ZLayer.fromZIOEnvironment(Exit.succeed(ZEnvironment(a)))
+    Succeed(() => ZEnvironment(a))
 
   /**
    * Constructs a layer from the specified value, which must return one or more
    * services.
    */
   def succeedEnvironment[A](a: => ZEnvironment[A])(implicit trace: Trace): ULayer[A] =
-    ZLayer.fromZIOEnvironment(Exit.succeed(a))
+    Succeed(() => a)
 
   /**
    * Lazily constructs a layer. This is useful to avoid infinite recursion when
@@ -2745,21 +2790,83 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
   }
 
   /**
+   * Computes the value of a `Succeed` layer once. The first fiber computes it,
+   * and the others wait without blocking their thread.
+   *
+   * It holds `null`, then `Computing`, then a `Promise` if a fiber waits, and
+   * at the end the `Exit` that holds the value.
+   */
+  private final class MemoizedValue extends AtomicReference[AnyRef](null) {
+
+    /**
+     * Has to run inside of an effect: it computes the value.
+     */
+    @tailrec
+    def getOrCompute(layer: Succeed[Any])(implicit trace: Trace, unsafe: Unsafe): UIO[ZEnvironment[Any]] =
+      get match {
+        case exit: Exit[?, ?]       => exit.asInstanceOf[Exit[Nothing, ZEnvironment[Any]]]
+        case promise: Promise[?, ?] => promise.asInstanceOf[Promise[Nothing, ZEnvironment[Any]]].await
+        case Computing =>
+          val promise = Promise.unsafe.make[Nothing, ZEnvironment[Any]](FiberId.None)
+          if (compareAndSet(Computing, promise)) promise.await
+          else getOrCompute(layer)
+        case _ =>
+          if (compareAndSet(null, Computing)) compute(layer)
+          else getOrCompute(layer)
+      }
+
+    private def compute(layer: Succeed[Any])(implicit unsafe: Unsafe): Exit[Nothing, ZEnvironment[Any]] = {
+      val exit =
+        try Exit.succeed(layer.environment())
+        catch {
+          case error: Throwable =>
+            complete(Exit.die(error))
+            // The fiber adds its stack trace
+            throw error
+        }
+      complete(exit)
+      exit
+    }
+
+    private def complete(exit: Exit[Nothing, ZEnvironment[Any]])(implicit unsafe: Unsafe): Unit =
+      getAndSet(exit) match {
+        case promise: Promise[?, ?] =>
+          promise.asInstanceOf[Promise[Nothing, ZEnvironment[Any]]].unsafe.done(exit)
+        case _ => ()
+      }
+  }
+
+  private object Computing
+
+  private val newValue: java.util.function.Function[ZLayer[Nothing, Any, Any], MemoizedValue] =
+    _ => new MemoizedValue
+
+  /**
    * A `MemoMap` memoizes layers.
    */
   private final class MemoMap(implicit trace: Trace, unsafe: Unsafe) { self =>
     private[this] val map = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], (IO[Any, Any], Exit[Any, Any] => UIO[Any])]
 
+    private[this] val values = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], MemoizedValue]
+
     /**
-     * Builds `layer` once per memo map. A fresh layer is built in a new inner
-     * scope each time and is not stored. Otherwise, the first caller builds the
-     * layer and stores it in the memo map; later callers wait for that build
-     * and reuse its services and fiber ref changes. Each successful caller adds
-     * a finalizer to its `Scope`, and the resources of the layer are released
-     * when the last of those finalizers runs.
+     * Builds `layer` once per memo map. A layer that holds a value has nothing
+     * to release, so only its value is stored. A fresh layer is built in a new
+     * inner scope each time and is not stored. Otherwise, the first caller
+     * builds the layer and stores it in the memo map; later callers wait for
+     * that build and reuse its services and fiber ref changes. Each successful
+     * caller adds a finalizer to its `Scope`, and the resources of the layer
+     * are released when the last of those finalizers runs.
      */
     def getOrElseMemoize[E, A, B](scope: Scope)(layer: ZLayer[A, E, B]): ZIO[A, E, ZEnvironment[B]] =
-      if (layer.isFresh) {
+      if (layer.isInstanceOf[Succeed[?]]) {
+        ZIO.suspendSucceed {
+          values
+            .computeIfAbsent(layer, newValue)
+            .getOrCompute(layer.asInstanceOf[Succeed[Any]])
+            .asInstanceOf[UIO[ZEnvironment[B]]]
+        }
+      } else if (layer.isFresh) {
         ZIO.uninterruptibleMask { restore =>
           val innerScope = Scope.unsafe.make
           restore(layer.scope(innerScope, self)).exitWith {
@@ -2890,7 +2997,7 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
         ZLayer.To(
           ZLayer.ZipWith[RIn with RIn2, E, RIn2, ROut, ROut with RIn2](
             ZLayer.environment[RIn2],
-            self,
+            () => self,
             _.union[ROut](_)
           ),
           that
@@ -2936,6 +3043,6 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
       tagged: EnvironmentTag[ROut2],
       trace: Trace
     ): ZLayer[RIn, E1, ROut1 with ROut2] =
-      ZLayer.ZipWith[RIn, E1, ROut1, ROut2, ROut1 with ROut2](self, self >>> that, _.union[ROut2](_))
+      ZLayer.ZipWith[RIn, E1, ROut1, ROut2, ROut1 with ROut2](self, () => self >>> that, _.union[ROut2](_))
   }
 }

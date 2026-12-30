@@ -177,7 +177,7 @@ object PollingMetric {
     new Metric[Chunk[Any], Chunk[Any], Chunk[Out]] {
       val keyType: Chunk[Any] = Chunk[Any](())
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Chunk[Any], Chunk[Any], Chunk[Out]] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Chunk[Any], Chunk[Any], Chunk[Out]] =
         collectMetrics(metrics.map(_.tagged(extraTags)))
 
       override private[zio] val unsafe: UnsafeAPI =

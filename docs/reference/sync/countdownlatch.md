@@ -48,9 +48,9 @@ There are two important operations defined on `CountdownLatch`, plus an accessor
 
 ```scala
 class CountdownLatch {
-  def countDown: UIO[Unit]
-  def await: UIO[Unit]
-  def count: UIO[Int]
+  val countDown: UIO[Unit]
+  val await: UIO[Unit]
+  val count: UIO[Int]
 }
 ```
 

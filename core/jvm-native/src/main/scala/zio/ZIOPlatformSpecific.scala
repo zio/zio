@@ -37,9 +37,9 @@ private[zio] trait ZIOPlatformSpecific[-R, +E, +A] { self: ZIO[R, E, A] =>
    * `CompletableFuture` that completes with the effect's value, or completes
    * exceptionally with `squashTrace` of its cause. The forked fiber is a child
    * of the calling fiber, so it is interrupted when the calling fiber ends, and
-   * the future then completes exceptionally with an `InterruptedException`.
-   * Cancelling the future does not interrupt the effect. Available on the JVM
-   * and Scala Native.
+   * the future then completes exceptionally with an `InterruptedException`, or
+   * with the defect of a finalizer that dies. Cancelling the future does not
+   * interrupt the effect. Available on the JVM and Scala Native.
    */
   def toCompletableFuture[A1 >: A](implicit
     ev: E IsSubtypeOfError Throwable,

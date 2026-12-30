@@ -3,7 +3,9 @@ package zio
 import zio.test._
 import zio.metrics.MetricLabel
 import zio.internal.stacktracer.SourceLocation
+import scala.annotation.nowarn
 
+@nowarn("cat=deprecation")
 object ZIOLazinessSpec extends ZIOBaseSpec {
   def lazy1[A](name: String)(f: (=> A) => Any)(implicit t: Trace, sl: SourceLocation): Spec[Any, Nothing] =
     lazy2[A, Any](name)((a, _) => f(a))
@@ -45,6 +47,7 @@ object ZIOLazinessSpec extends ZIOBaseSpec {
         lazy1("debug")(ZIO.debug(_)),
         lazy1("die")(ZIO.die),
         lazy1("dieMessage")(ZIO.dieMessage),
+        lazy1("done")(ZIO.done(_)),
         lazy1("fail")(ZIO.fail),
         lazy1("failCause")(ZIO.failCause),
         lazy1("flatten")(ZIO.flatten(_)),
@@ -211,12 +214,14 @@ object ZIOLazinessSpec extends ZIOBaseSpec {
         lazy1("orElseSucceed")(ZIO.fail(1).orElseSucceed(_)),
         lazy1("provideEnvironment")(ZIO.environmentWith[Int](identity).provideEnvironment(_)),
         lazy1[ZIO[Any, Int, Nothing]]("race")(that => ZIO.never.race(that)),
+        lazy1[ZIO[Any, Int, Nothing]]("raceAwait")(that => ZIO.never.raceAwait(that)),
         lazy1[ZIO[Any, Int, Nothing]]("raceFirst")(that => ZIO.never.raceFirst(that)),
+        lazy1[ZIO[Any, Int, Nothing]]("raceFirstAwait")(that => ZIO.never.raceFirstAwait(that)),
         lazy1[ZIO[Any, Int, Nothing]]("raceEither")(that => ZIO.never.raceEither(that)),
         lazy1[ZIO[Any, Int, Nothing]]("raceWith")(that =>
           ZIO.never.raceWith(that)(
-            (exit, fiber) => fiber.interrupt *> exit,
-            (exit, fiber) => fiber.interrupt *> exit
+            (exit, fiber) => fiber.interrupt *> ZIO.done(exit),
+            (exit, fiber) => fiber.interrupt *> ZIO.done(exit)
           )
         ),
         lazy1[Schedule[Any, Any, Any]]("repeat")(s => ZIO.unit.repeat(s)),

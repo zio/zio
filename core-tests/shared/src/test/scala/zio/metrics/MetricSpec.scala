@@ -598,6 +598,31 @@ object MetricSpec extends ZIOBaseSpec {
           _       <- ZIO.tagged("time_unit", "fiber")(timer.update(1.second))
           updated <- updatedTags("timerInRegion")
         } yield assertTrue(updated == Set(Set(MetricLabel("time_unit", "millis"))))
+      },
+      test("is replaced by the last Metric#tagged of a metric that doesn't override tagged") {
+        val counter = Metric.counterInt("customMetric")
+        val custom = new Metric[Any, Int, MetricState.Counter] {
+          val keyType = ()
+
+          override private[zio] val unsafe: UnsafeAPI =
+            new UnsafeAPI {
+              override def update(in: Int, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+                counter.unsafe.update(in, extraTags)
+
+              override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): MetricState.Counter =
+                counter.unsafe.value(extraTags)
+
+              override def modify(in: Int, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+                counter.unsafe.modify(in, extraTags)
+            }
+        }
+        val tagged = custom.tagged("key", "first").tagged("key", "last")
+        for {
+          _       <- ZIO.tagged("key", "fiber")(tagged.update(1))
+          _       <- ZIO.tagged("key", "fiber")(tagged.modify(2))
+          state   <- tagged.value
+          updated <- updatedTags("customMetric")
+        } yield assertTrue(updated == Set(Set(MetricLabel("key", "last"))), state.count == 3.0)
       }
     ),
     test("timer") {
@@ -704,6 +729,23 @@ object MetricSpec extends ZIOBaseSpec {
         pair2.metricKey.toString == "MetricKey(counterName,Counter,Set(),Some(description1))",
         pair3.metricState == MetricState.Counter(1.0),
         pair3.metricKey.description.contains("description2")
+      )
+    },
+    test("equal histogram and summary states have the same hash code") {
+      def histogram(count: Long) =
+        MetricState.Histogram(Chunk((1.0, 1L), (2.0, count)), count, min = 0.5, max = 1.5, sum = 2.0)
+      def summary(sum: Double) =
+        MetricState.Summary(0.1, Chunk((0.5, Some(1.0)), (0.9, None)), count = 2L, min = 0.5, max = 1.5, sum)
+
+      assertTrue(
+        histogram(2L) == histogram(2L),
+        histogram(2L).hashCode == histogram(2L).hashCode,
+        histogram(2L).hashCode != histogram(3L).hashCode,
+        summary(2.0) == summary(2.0),
+        summary(2.0).hashCode == summary(2.0).hashCode,
+        summary(0.0) == summary(-0.0),
+        summary(0.0).hashCode == summary(-0.0).hashCode,
+        summary(2.0).hashCode != summary(3.0).hashCode
       )
     },
     test("trackDurationWith propagates regional tags") {

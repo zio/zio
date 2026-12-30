@@ -20,7 +20,7 @@ import zio.Cause.Both
 import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import java.io.PrintWriter
+import java.io.{PrintStream, PrintWriter}
 import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.runtime.AbstractFunction2
@@ -138,6 +138,7 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
    * one exists.
    */
   final def dieOption: Option[Throwable] =
+    // Not `firstLeaf`, which `isDie` uses: it measured slower here
     find { case Die(t, _) => t }
 
   override def equals(that: Any): Boolean =
@@ -154,6 +155,12 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
     val fail = Cause.firstLeaf(Cause.LeafKind.Fail, self)
     if (fail eq null) None else Some(fail.asInstanceOf[Fail[E]].value)
   }
+
+  /**
+   * Returns the first `Fail` in this `Cause`, or `null` if there is none.
+   */
+  private[zio] final def firstFailOrNull: Fail[E] =
+    Cause.firstLeaf(Cause.LeafKind.Fail, self).asInstanceOf[Fail[E]]
 
   /**
    * Returns the `E` associated with the first `Fail` in this `Cause` if one
@@ -257,6 +264,16 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       (left, right) => Both(left, right),
       (cause, stackless) => Stackless(cause, stackless)
     )
+
+  /**
+   * Gives this cause the stack trace, log spans and annotations of `origin`,
+   * the failure that this one replaces. A cause that already has any of the
+   * three is returned unchanged, because it comes from somewhere else.
+   */
+  private[zio] final def inherit(origin: Fail[Any]): Cause[E] =
+    if (self.trace.isEmpty && self.spans.isEmpty && self.annotations.isEmpty)
+      self.applyAll(origin.trace, origin.spans, origin.annotations)
+    else self
 
   /**
    * Flattens a nested cause.
@@ -518,7 +535,8 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
           } else if (isFailOrDie(left)) false
           else loop(right, stack)
         case node: Both[_] =>
-          // As for `Then`.
+          // As for `Then`. The two cases are not merged: reading the children of either type through a helper tests the
+          // type of the node twice, which measured slower on Scala 2.13.
           val left  = node.left
           val right = node.right
           if (Cause.hasSubCauses(left)) {
@@ -1263,9 +1281,21 @@ object Cause extends Serializable {
      */
     def toThrowable: Throwable =
       new Throwable(null, null, false, false) {
-        override final def getMessage(): String = message
+        private final def prettyPrintWith(append: String => Unit)(implicit unsafe: Unsafe): Unit = {
+          append(toString)
+          // default JVM stack trace depth is 1024 frames
+          trace.take(1024).foreach(trace => append(s"\tat $trace"))
+        }
 
-        override final def getStackTrace(): Array[StackTraceElement] = trace.toArray
+        override final def toString: String = s"$className: $message"
+
+        override final def getMessage: String = message
+
+        override final def getStackTrace: Array[StackTraceElement] = trace.toArray
+
+        override final def printStackTrace(s: PrintStream): Unit = prettyPrintWith(s.println)(Unsafe.unsafe)
+
+        override final def printStackTrace(s: PrintWriter): Unit = prettyPrintWith(s.println)(Unsafe.unsafe)
       }
   }
 
@@ -1346,7 +1376,8 @@ object Cause extends Serializable {
           else if (isLeafOf(left)) left
           else loop(node.right, stack)
         case node: Both[?] =>
-          // As for `Then`: `Cause#find` visits `left` before `right` in both.
+          // As for `Then`: `Cause#find` visits `left` before `right` in both. The two cases are not merged: reading the
+          // children of either type through a helper tests the type of the node twice, which measured slower.
           val left = node.left
           if (hasSubCauses(left)) loop(left, stackFor(node.right, stack))
           else if (isLeafOf(left)) left

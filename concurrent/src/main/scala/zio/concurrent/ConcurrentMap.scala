@@ -1,7 +1,6 @@
 package zio.concurrent
 
-import zio.{Chunk, ChunkBuilder, Trace, UIO, ZIO}
-import zio.stacktracer.TracingImplicits.disableAutoTrace
+import zio.{Chunk, ChunkBuilder, UIO, ZIO}
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BiConsumer
@@ -42,7 +41,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
    * and applies the function to it. "First" follows the iteration order of the
    * underlying hash table. Returns `None` when `pf` is defined for no entry.
    */
-  def collectFirst[B](pf: PartialFunction[(K, V), B])(implicit trace: Trace): UIO[Option[B]] =
+  def collectFirst[B](pf: PartialFunction[(K, V), B]): UIO[Option[B]] =
     ZIO.succeed {
       var result = Option.empty[B]
       underlying.forEach {
@@ -63,14 +62,14 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
    * fibers that each add one with `compute` in parallel leave the value 1000
    * higher.
    */
-  def compute(key: K, remap: (K, Option[V]) => Option[V])(implicit trace: Trace): UIO[Option[V]] =
+  def compute(key: K, remap: (K, Option[V]) => Option[V]): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.compute(key, remapComputeWith(remap))))
 
   /**
    * Returns the value bound to `key`. When the key is absent, it first binds
    * the key to `map(key)` and returns that value.
    */
-  def computeIfAbsent(key: K, map: K => V)(implicit trace: Trace): UIO[V] =
+  def computeIfAbsent(key: K, map: K => V): UIO[V] =
     ZIO.succeed(underlying.computeIfAbsent(key, mapWith(map)))
 
   /**
@@ -78,14 +77,14 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
    * value, or `None` when the key is absent, in which case `remap` is not
    * called.
    */
-  def computeIfPresent(key: K, remap: (K, V) => V)(implicit trace: Trace): UIO[Option[V]] =
+  def computeIfPresent(key: K, remap: (K, V) => V): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.computeIfPresent(key, remapComputeIfPresentWith(remap))))
 
   /**
    * Tests whether a given predicate holds true for at least one element in a
    * map.
    */
-  def exists(p: (K, V) => Boolean)(implicit trace: Trace): UIO[Boolean] =
+  def exists(p: (K, V) => Boolean): UIO[Boolean] =
     ZIO.succeed {
       var result = false
       underlying.forEach {
@@ -100,7 +99,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Folds the elements of a map using the given binary operator.
    */
-  def fold[S](zero: S)(f: (S, (K, V)) => S)(implicit trace: Trace): UIO[S] =
+  def fold[S](zero: S)(f: (S, (K, V)) => S): UIO[S] =
     ZIO.succeed {
       var result: S = zero
       underlying.forEach {
@@ -114,7 +113,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Tests whether a predicate is satisfied by all elements of a map.
    */
-  def forall(p: (K, V) => Boolean)(implicit trace: Trace): UIO[Boolean] =
+  def forall(p: (K, V) => Boolean): UIO[Boolean] =
     ZIO.succeed {
       var result = true
       underlying.forEach {
@@ -129,20 +128,20 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Retrieves the value associated with the given key.
    */
-  def get(key: K)(implicit trace: Trace): UIO[Option[V]] =
+  def get(key: K): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.get(key)))
 
   /**
    * Adds a new key-value pair and optionally returns previously bound value.
    */
-  def put(key: K, value: V)(implicit trace: Trace): UIO[Option[V]] =
+  def put(key: K, value: V): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.put(key, value)))
 
   /**
    * Binds each key in `keyValues` to its value, replacing any existing binding.
    * When a key appears more than once, the last pair wins.
    */
-  def putAll(keyValues: (K, V)*)(implicit trace: Trace): UIO[Unit] =
+  def putAll(keyValues: (K, V)*): UIO[Unit] =
     ZIO.succeed(underlying.putAll(keyValues.toMap.asJava))
 
   /**
@@ -150,33 +149,33 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
    * an equal one). Returns the value already bound to the key, or `None` when
    * the pair was added.
    */
-  def putIfAbsent(key: K, value: V)(implicit trace: Trace): UIO[Option[V]] =
+  def putIfAbsent(key: K, value: V): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.putIfAbsent(key, value)))
 
   /**
    * True if there are no elements in this map.
    */
-  def isEmpty(implicit trace: Trace): UIO[Boolean] =
+  def isEmpty: UIO[Boolean] =
     ZIO.succeed(underlying.isEmpty)
 
   /**
    * Removes the entry for the given key, optionally returning value associated
    * with it.
    */
-  def remove(key: K)(implicit trace: Trace): UIO[Option[V]] =
+  def remove(key: K): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.remove(key)))
 
   /**
    * Removes the entry for the given key if it is mapped to a given value.
    * Returns `true` when the entry was removed.
    */
-  def remove(key: K, value: V)(implicit trace: Trace): UIO[Boolean] =
+  def remove(key: K, value: V): UIO[Boolean] =
     ZIO.succeed(underlying.remove(key, value))
 
   /**
    * Removes all elements which satisfy the given predicate.
    */
-  def removeIf(p: (K, V) => Boolean)(implicit trace: Trace): UIO[Unit] =
+  def removeIf(p: (K, V) => Boolean): UIO[Unit] =
     ZIO.succeed(
       underlying.forEach {
         makeBiConsumer { (k: K, v: V) =>
@@ -190,7 +189,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Removes all elements which do not satisfy the given predicate.
    */
-  def retainIf(p: (K, V) => Boolean)(implicit trace: Trace): UIO[Unit] =
+  def retainIf(p: (K, V) => Boolean): UIO[Unit] =
     ZIO.succeed(
       underlying.forEach {
         makeBiConsumer { (k: K, v: V) =>
@@ -204,7 +203,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Removes all elements.
    */
-  def clear(implicit trace: Trace): UIO[Unit] =
+  def clear: UIO[Unit] =
     ZIO.succeed(underlying.clear())
 
   /**
@@ -212,20 +211,20 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
    * Returns the previous value, or `None` when the key is absent and nothing
    * changed.
    */
-  def replace(key: K, value: V)(implicit trace: Trace): UIO[Option[V]] =
+  def replace(key: K, value: V): UIO[Option[V]] =
     ZIO.succeed(Option(underlying.replace(key, value)))
 
   /**
    * Replaces the entry for the given key only if it was previously mapped to a
    * given value. Returns `true` when the entry was replaced.
    */
-  def replace(key: K, oldValue: V, newValue: V)(implicit trace: Trace): UIO[Boolean] =
+  def replace(key: K, oldValue: V, newValue: V): UIO[Boolean] =
     ZIO.succeed(underlying.replace(key, oldValue, newValue))
 
   /**
    * Collects all entries into a chunk.
    */
-  def toChunk(implicit trace: Trace): UIO[Chunk[(K, V)]] =
+  def toChunk: UIO[Chunk[(K, V)]] =
     ZIO.succeed {
       val builder = ChunkBuilder.make[(K, V)]()
 
@@ -241,7 +240,7 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
   /**
    * Collects all entries into a list.
    */
-  def toList(implicit trace: Trace): UIO[List[(K, V)]] =
+  def toList: UIO[List[(K, V)]] =
     toChunk.map(_.toList)
 
   private[this] def mapWith(map: K => V): java.util.function.Function[K, V] =
@@ -271,14 +270,14 @@ object ConcurrentMap {
   /**
    * Makes an empty `ConcurrentMap`.
    */
-  def empty[K, V](implicit trace: Trace): UIO[ConcurrentMap[K, V]] =
+  def empty[K, V]: UIO[ConcurrentMap[K, V]] =
     ZIO.succeed(new ConcurrentMap(new ConcurrentHashMap()))
 
   /**
    * Makes a new `ConcurrentMap` initialized with provided collection of
    * key-value pairs. When a key appears more than once, the last pair wins.
    */
-  def fromIterable[K, V](pairs: Iterable[(K, V)])(implicit trace: Trace): UIO[ConcurrentMap[K, V]] =
+  def fromIterable[K, V](pairs: Iterable[(K, V)]): UIO[ConcurrentMap[K, V]] =
     ZIO.succeed {
       val underlying = new ConcurrentHashMap[K, V]()
 
@@ -291,7 +290,7 @@ object ConcurrentMap {
    * Makes a new `ConcurrentMap` initialized with provided key-value pairs. When
    * a key appears more than once, the last pair wins.
    */
-  def make[K, V](pairs: (K, V)*)(implicit trace: Trace): UIO[ConcurrentMap[K, V]] =
+  def make[K, V](pairs: (K, V)*): UIO[ConcurrentMap[K, V]] =
     ZIO.succeed {
       val underlying = new ConcurrentHashMap[K, V]()
 

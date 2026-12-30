@@ -3,7 +3,6 @@ package zio.concurrent
 import zio.stm.TRef
 import zio._
 import zio.stm.STM
-import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 /**
  * An `MVar[A]` is a mutable location that is either empty or contains a value
@@ -47,7 +46,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * been filled (or emptied) - so be extremely careful when using this
    * operation. Use `tryTake` instead if possible.
    */
-  def isEmpty(implicit trace: Trace): UIO[Boolean] =
+  def isEmpty: UIO[Boolean] =
     content.get.map(_.isEmpty).commit
 
   /**
@@ -55,7 +54,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * addition to the modified value of the `MVar`. Waits until the `MVar` is
    * full.
    */
-  def modify[B](f: A => (B, A))(implicit trace: Trace): UIO[B] =
+  def modify[B](f: A => (B, A)): UIO[B] =
     content.get.collect { case Some(a) =>
       val (b, newA) = f(a)
       (b, Some(newA))
@@ -65,7 +64,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * Puts a value into an `MVar`. If the `MVar` is currently full, `put` will
    * wait until it becomes empty.
    */
-  def put(x: A)(implicit trace: Trace): UIO[Unit] =
+  def put(x: A): UIO[Unit] =
     (content.get.collect { case None => () } *> content.set(Some(x))).commit
 
   /**
@@ -74,14 +73,14 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * waiting too, it can empty the `MVar` first, so `read` does not always
    * receive the next `put`.
    */
-  def read(implicit trace: Trace): UIO[A] =
+  def read: UIO[A] =
     content.get.collect { case Some(x) => x }.commit
 
   /**
    * Takes a value from an `MVar`, puts a new value into the `MVar` and returns
    * the value taken, in one transaction. Waits until the `MVar` is full.
    */
-  def swap(x: A)(implicit trace: Trace): UIO[A] =
+  def swap(x: A): UIO[A] =
     (for {
       ref <- content.get
       y <- ref match {
@@ -95,7 +94,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * `take` will wait until it is full. After a `take`, the `MVar` is left
    * empty.
    */
-  def take(implicit trace: Trace): UIO[A] =
+  def take: UIO[A] =
     (content.get.collect { case Some(a) => a }.flatMap(a => content.set(None) as a)).commit
 
   /**
@@ -103,7 +102,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * value `x` into the `MVar`, returning `true` if it was successful, or
    * `false` otherwise.
    */
-  def tryPut(x: A)(implicit trace: Trace): UIO[Boolean] =
+  def tryPut(x: A): UIO[Boolean] =
     (content.get.flatMap {
       case _: Some[_] => STM.succeed(false)
       case None       => content.set(Some(x)) as true
@@ -114,7 +113,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * immediately, with `None` if the `MVar` was empty, or `Some(x)` if the
    * `MVar` was full with contents `x`.
    */
-  def tryRead(implicit trace: Trace): UIO[Option[A]] =
+  def tryRead: UIO[Option[A]] =
     content.get.commit
 
   /**
@@ -122,7 +121,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * with `None` if the `MVar` was empty, or `Some(x)` if the `MVar` was full
    * with contents `x`. After `tryTake`, the `MVar` is left empty.
    */
-  def tryTake(implicit trace: Trace): UIO[Option[A]] =
+  def tryTake: UIO[Option[A]] =
     (for {
       c <- content.get
       a <- c match {
@@ -135,7 +134,7 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
    * Replaces the contents of an `MVar` with the result of `f(a)`. Waits until
    * the `MVar` is full.
    */
-  def update(f: A => A)(implicit trace: Trace): UIO[Unit] =
+  def update(f: A => A): UIO[Unit] =
     content.get.collect { case Some(a) => Some(f(a)) }.flatMap(content.set).commit
 }
 
@@ -143,10 +142,10 @@ final class MVar[A] private (private val content: TRef[Option[A]]) {
 object MVar {
 
   /** Creates an `MVar` which is initially empty. */
-  def empty[A](implicit trace: Trace): UIO[MVar[A]] =
+  def empty[A]: UIO[MVar[A]] =
     TRef.make(Option.empty[A]).map(new MVar(_)).commit
 
   /** Creates an `MVar` which contains the supplied value. */
-  def make[A](a: A)(implicit trace: Trace): UIO[MVar[A]] =
+  def make[A](a: A): UIO[MVar[A]] =
     TRef.make(Option(a)).map(new MVar(_)).commit
 }
