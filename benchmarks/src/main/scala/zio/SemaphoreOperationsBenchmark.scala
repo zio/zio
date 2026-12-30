@@ -59,12 +59,15 @@ class SemaphoreContentionBenchmark {
   @Param(Array("1", "8"))
   var permits: Long = _
 
+  @Param(Array("true", "false"))
+  var fair: Boolean = _
+
   val ops: Int = 1000
 
   @Benchmark
   def withPermit(): Unit =
     unsafeRun(
-      Semaphore.make(permits).flatMap { sem =>
+      makeSemaphore.flatMap { sem =>
         ZIO.foreachParDiscard(1 to fibers)(_ => repeat(ops)(sem.withPermit(ZIO.unit)))
       }
     )
@@ -76,7 +79,7 @@ class SemaphoreContentionBenchmark {
   @Benchmark
   def withPermitYield(): Unit =
     unsafeRun(
-      Semaphore.make(permits).flatMap { sem =>
+      makeSemaphore.flatMap { sem =>
         ZIO.foreachParDiscard(1 to fibers)(_ => repeat(ops)(sem.withPermit(ZIO.yieldNow)))
       }
     )
@@ -87,13 +90,16 @@ class SemaphoreContentionBenchmark {
   @Benchmark
   def withPermitsMixed(): Unit =
     unsafeRun(
-      Semaphore.make(permits).flatMap { sem =>
+      makeSemaphore.flatMap { sem =>
         ZIO.foreachParDiscard(1 to fibers) { i =>
           val n = if (i % 2 == 0) 1L else permits
           repeat(ops)(sem.withPermits(n)(ZIO.unit))
         }
       }
     )
+
+  private def makeSemaphore: UIO[Semaphore] =
+    if (fair) Semaphore.make(permits) else Semaphore.makeUnfair(permits)
 }
 
 /**

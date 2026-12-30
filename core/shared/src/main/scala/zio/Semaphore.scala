@@ -53,7 +53,10 @@ import scala.runtime.AbstractFunction1
 sealed trait Semaphore extends Serializable {
 
   /**
-   * Returns the number of available permits. This is 0 while any fiber waits.
+   * Returns the number of available permits. For a semaphore created with
+   * [[Semaphore.make]], this is 0 while any fiber is queued for permits. For
+   * one created with [[Semaphore.makeUnfair]], it is the number of free
+   * permits, even when fibers are queued.
    */
   def available(implicit trace: Trace): UIO[Long]
 
@@ -128,9 +131,32 @@ object Semaphore {
    * Creates a new `Semaphore` with the specified number of permits. The number
    * is not checked: with a negative number, `available` returns it and
    * `withPermit` waits.
+   *
+   * Waiting fibers get permits in FIFO order. See [[makeUnfair]] for a faster
+   * semaphore without that guarantee.
    */
   def make(permits: => Long)(implicit trace: Trace): UIO[Semaphore] =
     ZIO.succeed(unsafe.make(permits)(Unsafe.unsafe))
+
+  /**
+   * Creates a new unfair `Semaphore` with the specified number of permits. As
+   * with [[make]], the number is not checked.
+   *
+   * A fiber that finds enough free permits takes them, even while other fibers
+   * wait. So a fiber that releases its permits and asks again usually keeps
+   * running. This gives higher throughput than [[make]] when fibers wait most
+   * of the time, and gains little or nothing when they rarely wait.
+   *
+   * In return, a fiber may wait indefinitely. Waiting fibers are woken one at a
+   * time: until a woken fiber has run and retried, no other is woken, even if
+   * permits are free. If the woken fiber can never run, for example because its
+   * executor is blocked, the others keep waiting.
+   *
+   * Choosing the fiber to wake takes time proportional to the number of
+   * requests ahead of it that are too large for the free permits.
+   */
+  def makeUnfair(permits: => Long)(implicit trace: Trace): UIO[Semaphore] =
+    ZIO.succeed(unsafe.makeUnfair(permits)(Unsafe.unsafe))
 
   /**
    * Constructors that create a `Semaphore` outside of a ZIO effect. They need
@@ -143,7 +169,14 @@ object Semaphore {
      * of a ZIO effect.
      */
     def make(permits: Long)(implicit unsafe: Unsafe): Semaphore =
-      new Fair(permits)
+      new Impl(permits, fair = true)
+
+    /**
+     * Creates a new unfair `Semaphore` with the specified number of permits,
+     * outside of a ZIO effect. See [[Semaphore.makeUnfair]].
+     */
+    def makeUnfair(permits: Long)(implicit unsafe: Unsafe): Semaphore =
+      new Impl(permits, fair = false)
   }
 
   /**
@@ -180,21 +213,31 @@ object Semaphore {
    * effect, and the fiber finds it instead of suspending. The waiter is itself
    * the function that registers the callback, which saves a closure per wait.
    *
-   * `resumption` is what the fiber goes on with once it has its permits. The
-   * lock of the semaphore guards the variables, except that `next` also links
-   * the waiters that `grantWaiters` returns, and those belong to its caller.
+   * The lock of the semaphore guards the variables, with two exceptions.
+   * `resumption` does not change once the waiter is queued. `next` also links
+   * the waiters that `pickWaiters` returns, and those belong to its caller.
    *
-   * `holding` is set once the waiter owns its permits, and `cancelled` by the
-   * first `abandon`.
+   * `resumed` is true from when the waiter is picked until it queues again.
+   * `holding` is set once it owns its permits, and `cancelled` by the first
+   * `abandon`.
    */
-  private final class Waiter(val n: Long, val resumption: ZIO.Erased)
+  private final class Waiter(val n: Long)
       extends AtomicReference[AnyRef](Pending)
       with ((ZIO.Erased => Unit) => Either[UIO[Any], ZIO.Erased]) {
 
-    var prev: Waiter       = null
-    var next: Waiter       = null
-    var holding: Boolean   = false
-    var cancelled: Boolean = false
+    /** What the fiber goes on with when it is resumed. */
+    var resumption: ZIO.Erased = null
+    var prev: Waiter           = null
+    var next: Waiter           = null
+    var resumed: Boolean       = false
+    var holding: Boolean       = false
+    var cancelled: Boolean     = false
+
+    /**
+     * The fiber that closed the scope, if it did so after the waiter was woken
+     * and before it retried. `retry` then interrupts the owner in its name.
+     */
+    var closerId: FiberId = FiberId.None
 
     override def apply(callback: ZIO.Erased => Unit): Either[UIO[Any], ZIO.Erased] =
       if (compareAndSet(Pending, callback)) null
@@ -226,7 +269,7 @@ object Semaphore {
    * Many fibers can run one `WithPermits` at once, so it must not hold the
    * state of an execution.
    */
-  private final class WithPermits[R, E, A](sem: Fair, n: Long, zio: ZIO[R, E, A], trace: Trace)
+  private final class WithPermits[R, E, A](sem: Impl, n: Long, zio: ZIO[R, E, A], trace: Trace)
       extends AbstractFunction1[A, ZIO[R, E, A]]
       with IntFunction[ZIO[R, E, A]]
       with Serializable {
@@ -234,7 +277,7 @@ object Semaphore {
     override def apply(flags: RuntimeFlags): ZIO[R, E, A] =
       if (sem.tryAcquire(n)) run(flags)
       else {
-        val waiter = sem.acquireOrQueue(n, zio.asInstanceOf[ZIO.Erased])
+        val waiter = sem.acquireOrQueue(n, zio.asInstanceOf[ZIO.Erased])(trace)
         if (waiter eq null) run(flags)
         else
           // `abandon` returns the permits if the waiter did get them.
@@ -267,7 +310,7 @@ object Semaphore {
     }
   }
 
-  private final class Inner[R, E, A](sem: Fair, n: Long, zio: ZIO[R, E, A])
+  private final class Inner[R, E, A](sem: Impl, n: Long, zio: ZIO[R, E, A])
       extends AbstractFunction1[Cause[E], ZIO[R, E, A]]
       with IntFunction[ZIO[R, E, A]]
       with Serializable {
@@ -290,7 +333,7 @@ object Semaphore {
     else zio
 
   /**
-   * A first-in, first-out semaphore.
+   * The semaphore, with both policies, chosen by `fair`.
    *
    * Its state is one number: the free permits in the low 63 bits, and `Queued`
    * in the sign bit. So one atomic operation both changes the permits and shows
@@ -302,12 +345,20 @@ object Semaphore {
    * CAS makes the CAS fail. A later release sees the bit and takes the lock,
    * and by then the fiber is queued. Either way no wakeup is lost.
    *
-   * The bit makes the state negative, so `tryAcquire` fails for every request
-   * while fibers are queued. A release gives permits to the fibers at the head
-   * of the queue. A queued fiber holds none of its permits until it can have
-   * all of them.
+   * Fair: the bit makes the state negative, so `tryAcquire` fails for every
+   * request. A release gives permits to the fibers at the head of the queue.
+   *
+   * Unfair: `tryAcquire` ignores the bit. A release wakes one fiber to retry
+   * for its permits, unless another woken fiber has yet to retry. So a fiber
+   * that releases and asks again in a loop causes at most one wakeup at a time.
+   * A fiber whose retry fails goes back to the front of the queue.
+   *
+   * This is one final class, which `WithPermits` calls directly. A call through
+   * a trait reads the object's header to check the class. The header is next to
+   * the state, which other cores write. With several cores, that measured up to
+   * a third slower.
    */
-  private final class Fair(permits: Long) extends AtomicLong(math.max(permits, 0L)) with Semaphore {
+  private final class Impl(permits: Long, fair: Boolean) extends AtomicLong(math.max(permits, 0L)) with Semaphore {
 
     /**
      * Negative if the semaphore was made with a negative number of permits.
@@ -330,9 +381,24 @@ object Semaphore {
     private[this] var tail: Waiter = null
 
     /**
-     * The number of queued fibers. Written under the lock, read without it by
-     * `awaiting`, so that a fiber that polls `awaiting` does not hold up the
-     * others.
+     * Guarded by `this`, unfair only: a waiter has been woken and has not yet
+     * retried.
+     */
+    private[this] var retrying: Boolean = false
+
+    /**
+     * Guarded by `this`, unfair only: no queued waiter asks for fewer permits
+     * than this. It is lowered when a waiter queues and made exact when a scan
+     * of the queue finds nobody to wake, so a release that can satisfy nobody
+     * skips the scan. It may be lower than the true minimum after a waiter
+     * leaves, which costs one scan and nothing else.
+     */
+    private[this] var smallestQueued: Long = Long.MaxValue
+
+    /**
+     * The number of waiting fibers: the queued ones and the one that is
+     * retrying. Written under the lock, read without it by `awaiting`, so that
+     * a fiber that polls `awaiting` does not hold up the others.
      */
     @volatile private[this] var waiting: Long = 0L
 
@@ -345,6 +411,16 @@ object Semaphore {
       waiter.prev = last
       if (last eq null) head = waiter else last.next = waiter
       tail = waiter
+    }
+
+    /**
+     * Adds a waiter at the front of the queue, otherwise as `enqueue`.
+     */
+    private[this] def enqueueFirst(waiter: Waiter): Unit = {
+      val first = head
+      waiter.next = first
+      if (first eq null) tail = waiter else first.prev = waiter
+      head = waiter
     }
 
     /**
@@ -363,7 +439,7 @@ object Semaphore {
     override def available(implicit trace: Trace): UIO[Long] =
       ZIO.succeed {
         val state = get()
-        if (state < 0L) 0L else state + shortage
+        if (fair && state < 0L) 0L else (state & Long.MaxValue) + shortage
       }
 
     override def awaiting(implicit trace: Trace): UIO[Long] =
@@ -445,13 +521,23 @@ object Semaphore {
       ZIO.die(new IllegalArgumentException(s"Unexpected negative `$n` permits requested."))
 
     /**
-     * Takes `n` permits if they are free and no fiber is queued, without the
-     * lock.
+     * The permits that a fiber may take in this state. While others queue at a
+     * fair semaphore, this is negative, so it satisfies no request.
+     */
+    private[this] def takeable(state: Long): Long =
+      if (fair) state else state & Long.MaxValue
+
+    /**
+     * Takes `n` permits now if the policy allows, without the lock.
+     *
+     * The test is `takeable(state) >= n`, written so that it reads `fair` only
+     * when the first comparison fails. Reading it on every call measured about
+     * a tenth slower with 64 fibers.
      */
     @tailrec
     def tryAcquire(n: Long): Boolean = {
       val state = get()
-      if (state >= n) {
+      if (state >= n || (!fair && (state & Long.MaxValue) >= n)) {
         if (compareAndSet(state, state - n)) true else tryAcquire(n)
       } else false
     }
@@ -464,11 +550,11 @@ object Semaphore {
     @tailrec
     private[this] def takeOrMark(n: Long): Boolean = {
       val state = get()
-      if (state >= n) {
+      if (takeable(state) >= n) {
         if (compareAndSet(state, state - n)) true else takeOrMark(n)
       }
       // With the bit already set, a release after the read above needs the lock
-      // to grant permits, so it will find the waiter the caller is about to add.
+      // to look for waiters, so it will find the one the caller is about to add.
       else if (state < 0L || compareAndSet(state, state + Queued)) false
       else takeOrMark(n)
     }
@@ -477,23 +563,23 @@ object Semaphore {
      * Takes `n` permits and returns null, or queues a waiter for them, whose
      * fiber goes on with `body` once it has them.
      */
-    def acquireOrQueue(n: Long, body: ZIO.Erased): Waiter = {
-      val waiter = new Waiter(n, body)
+    def acquireOrQueue(n: Long, body: ZIO.Erased)(implicit trace: Trace): Waiter = {
+      val waiter = new Waiter(n)
+      waiter.resumption = if (fair) body else ZIO.suspendSucceed(retry(waiter, body))
       synchronized {
         if (takeOrMark(n)) null
         else {
           enqueue(waiter)
+          if (!fair && n < smallestQueued) smallestQueued = n
           waiting += 1
           waiter
         }
       }
     }
 
-    /**
-     * Returns `n` permits, and grants them to queued fibers if there are any.
-     */
+    /** Returns `n` permits and wakes queued fibers as the policy dictates. */
     def release(n: Long): Unit =
-      if (addAndGet(n) < 0L) resumeAll(synchronized(grantWaiters()))
+      if (addAndGet(n) < 0L) resumeAll(synchronized(pickWaiters()))
 
     /**
      * Ends a wait, or a scoped acquisition: removes the waiter if it is queued,
@@ -507,7 +593,7 @@ object Semaphore {
      */
     def abandon(waiter: Waiter, closerId: FiberId): Unit = {
       var interruptOwner = closerId ne null
-      val granted = synchronized {
+      val picked = synchronized {
         if (waiter.cancelled) {
           interruptOwner = false
           null
@@ -515,24 +601,36 @@ object Semaphore {
           waiter.cancelled = true
           if (waiter.holding) {
             addAndGet(waiter.n)
-            grantWaiters()
+            pickWaiters()
           } else {
-            val first = head eq waiter
-            unlink(waiter)
             waiting -= 1
-            if (head eq null) {
-              addAndGet(Queued)
-              null
+            if (waiter.resumed) {
+              // Woken, but it has not retried. If the scope closed, the owner
+              // will still retry and see `cancelled`. If the owner was
+              // interrupted, it will not retry. Releases since the wakeup woke
+              // nobody, so pass the wakeup on.
+              if (interruptOwner) waiter.closerId = closerId
+              interruptOwner = false
+              retrying = false
+              pickWaiters()
+            } else {
+              val first = head eq waiter
+              unlink(waiter)
+              if (head eq null) {
+                markEmpty()
+                null
+              }
+              // A fair waiter blocks the ones behind it, but only the first one
+              // may have left permits lying that they can use. An unfair queued
+              // waiter blocks nobody, since a wakeup considers every waiter.
+              else if (fair && first) pickWaiters()
+              else null
             }
-            // A waiter blocks the ones behind it, but only the first one may
-            // have left permits free that they can use.
-            else if (first) grantWaiters()
-            else null
           }
         }
       }
       if (interruptOwner) waiter.resume(Exit.interrupt(closerId))
-      resumeAll(granted)
+      resumeAll(picked)
     }
 
     /**
@@ -542,6 +640,40 @@ object Semaphore {
      */
     def await[R, E, A](waiter: Waiter)(implicit trace: Trace): ZIO[R, E, A] =
       ZIO.Async[Any, Any, Any](trace, waiter, blockingOnNone).asInstanceOf[ZIO[R, E, A]]
+
+    /**
+     * Unfair: takes the permits of a woken waiter and goes on with `body`, or
+     * goes back to the front of the queue and waits again.
+     */
+    private[this] def retry(waiter: Waiter, body: ZIO.Erased)(implicit trace: Trace): ZIO.Erased = {
+      var next: ZIO.Erased = body
+      val picked = synchronized {
+        if (waiter.cancelled) {
+          // Its scope has closed, so nothing would return permits taken now.
+          next = Exit.interrupt(waiter.closerId)
+          null
+        } else {
+          retrying = false
+          if (takeOrMark(waiter.n)) {
+            waiter.holding = true
+            waiting -= 1
+          } else {
+            // Reset before the waiter is queued again: a release can resume it
+            // before the fiber has run `next`, and `await` must find that.
+            next = await(waiter)
+            waiter.resumed = false
+            waiter.set(Pending)
+            enqueueFirst(waiter)
+            if (waiter.n < smallestQueued) smallestQueued = waiter.n
+          }
+          // Releases that arrived while this waiter was retrying woke nobody,
+          // so pass the wakeup on: permits may be left for another waiter.
+          pickWaiters()
+        }
+      }
+      resumeAll(picked)
+      next
+    }
 
     /**
      * Resumes the fibers of the waiters linked by `next`. Call it without the
@@ -558,9 +690,16 @@ object Semaphore {
       }
 
     /**
-     * Grants permits to waiters from the head, in order, while the permits
-     * suffice. Removes them from the queue and returns them, linked by `next`,
-     * for `resumeAll`. The caller holds the lock.
+     * Removes the waiters to resume now from the queue and returns them, linked
+     * by `next`, for `resumeAll`. The caller holds the lock.
+     */
+    private[this] def pickWaiters(): Waiter =
+      if (head eq null) null
+      else if (fair) grantWaiters()
+      else wakeOne()
+
+    /**
+     * Fair: grants waiters from the head, in order, while the permits suffice.
      */
     private[this] def grantWaiters(): Waiter = {
       val free          = get() & Long.MaxValue
@@ -571,6 +710,7 @@ object Semaphore {
         val waiter = head
         left -= waiter.n
         unlink(waiter)
+        waiter.resumed = true
         waiter.holding = true
         waiting -= 1
         if (first eq null) first = waiter else last.next = waiter
@@ -582,6 +722,50 @@ object Semaphore {
       // bit is set.
       if (first ne null) addAndGet(left - free + (if (head eq null) Queued else 0L))
       first
+    }
+
+    /** Records that the queue is now empty. The caller holds the lock. */
+    private[this] def markEmpty(): Unit = {
+      smallestQueued = Long.MaxValue
+      addAndGet(Queued)
+      ()
+    }
+
+    /**
+     * Unfair: picks the first queued waiter that the free permits can satisfy,
+     * unless a woken waiter has yet to retry. `retry` calls this again, so the
+     * queue keeps draining while permits are free. The scan is linear and runs
+     * under the lock.
+     */
+    private[this] def wakeOne(): Waiter = {
+      val free = get() & Long.MaxValue
+      if (retrying || free < smallestQueued) null
+      else {
+        // One pass: the first waiter that fits, or else the exact smallest
+        // request, which is only needed when nobody fits.
+        var found: Waiter = null
+        var smallest      = Long.MaxValue
+        var waiter        = head
+        var more          = true
+        while (more) {
+          if (waiter.n <= free) {
+            found = waiter
+            more = false
+          } else {
+            if (waiter.n < smallest) smallest = waiter.n
+            waiter = waiter.next
+            more = waiter ne null
+          }
+        }
+        if (found eq null) smallestQueued = smallest
+        else {
+          unlink(found)
+          if (head eq null) markEmpty()
+          found.resumed = true
+          retrying = true
+        }
+        found
+      }
     }
   }
 }
