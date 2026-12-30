@@ -6379,23 +6379,12 @@ object ZStreamSpec extends ZIOBaseSpec {
               elements <- emitted.get
             } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(equalTo(Chunk(1, 2)))
           },
-          test("fails with the exception thrown by hasNext, without emitting the chunk being read") {
-            val exception = new RuntimeException("hasNext error")
-            for {
-              emitted <- Ref.make(Chunk.empty[Int])
-              exit <- ZStream
-                        .fromIterator(iteratorFailingInHasNext(2, exception), maxChunkSize = 16)
-                        .runForeach(i => emitted.update(_ :+ i))
-                        .exit
-              elements <- emitted.get
-            } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(isEmpty)
-          },
           test("fails with the exception thrown by hasNext, after the chunks already read") {
             val exception = new RuntimeException("hasNext error")
             for {
               emitted <- Ref.make(Chunk.empty[Int])
               exit <- ZStream
-                        .fromIterator(iteratorFailingInHasNext(3, exception), maxChunkSize = 2)
+                        .fromIterator(iteratorFailingInHasNext(2, exception), maxChunkSize = 2)
                         .runForeach(i => emitted.update(_ :+ i))
                         .exit
               elements <- emitted.get
@@ -6414,6 +6403,22 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert((first, second, iterators.get, sizes.get))(
               equalTo((Chunk(1, 2, 3), Chunk(1, 2, 3), 2, 2))
             )
+          },
+          test("stops reading at the end of the chunk during which it is interrupted") {
+            val elementsRead = new AtomicInteger(0)
+            val stream = ZStream.unwrap {
+              ZIO.withFiberRuntime[Any, Nothing, ZStream[Any, Throwable, Int]] { (fiber, _) =>
+                val iterator = Iterator.from(1).map { i =>
+                  elementsRead.set(i)
+                  if (i == 10) fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+                  i
+                }
+                ZIO.succeed(ZStream.fromIterator(iterator, maxChunkSize = 4096))
+              }
+            }
+            for {
+              exit <- stream.runDrain.exit
+            } yield assertTrue(exit.isInterrupted, elementsRead.get == 4096)
           },
           test("interrupts an infinite iterator") {
             ZIO

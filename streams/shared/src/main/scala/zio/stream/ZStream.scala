@@ -5249,6 +5249,11 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def writeChunks(it: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] = {
       val builder = ChunkBuilder.make[A](maxChunkSize0)
 
+      // Without any effect, a stream can write 32 chunks before its fiber checks for an interruption. That's too long
+      // with big chunks and a slow iterator, so this effect makes the fiber check after each of them.
+      // With only `Exit.unit`, the stream would read one more chunk before it stops.
+      val checkInterruption = ZChannel.fromZIO(ZIO.suspendSucceed(Exit.unit))
+
       def loop(): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] =
         try {
           builder.clear()
@@ -5257,7 +5262,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             builder += it.next()
             count += 1
           }
-          if (count > 0) ZChannel.write(builder.result()) *> loop()
+          if (count > 32) ZChannel.write(builder.result()) *> checkInterruption *> loop()
+          else if (count > 0) ZChannel.write(builder.result()) *> loop()
           else ZChannel.unit
         } catch {
           case t if nonFatal(t) => ZChannel.fail(t)
