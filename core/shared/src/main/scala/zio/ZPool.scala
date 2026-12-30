@@ -455,7 +455,9 @@ object ZPool {
           else
             ref.get.zip(clock.instant).flatMap { case (start, end) =>
               val duration = java.time.Duration.between(start, end)
-              if (duration >= timeToLive) shrink *> run(state, getExcess, shrink)
+              if (duration >= timeToLive)
+                // The finalizer of one item must not stop the pool from releasing the others.
+                shrink.catchAllCause(ZIO.logErrorCause(_)) *> run(state, getExcess, shrink)
               else clock.sleep(timeToLive) *> run(state, getExcess, shrink)
             }
         }

@@ -246,6 +246,20 @@ object ZPoolSpec extends ZIOBaseSpec {
             ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
           }
         } +
+        test("idle items keep expiring after the finalizer of an expired item fails") {
+          checkAll(Gen.fromIterable(List(ZIO.dieMessage("finalizer defect"), ZIO.interrupt))) { failure =>
+            for {
+              alive  <- Ref.make(0)
+              first  <- Ref.make(true)
+              release = alive.update(_ - 1) *> failure.whenZIO(first.getAndSet(false))
+              pool   <- ZPool.make(ZIO.acquireRelease(alive.update(_ + 1))(_ => release), 0 to 4, 1.hour)
+              _      <- ZIO.scoped(pool.get.repeatN(3))
+              before <- alive.get
+              _      <- TestClock.adjust(1.hour)
+              left   <- Live.live(alive.get.repeatUntil(_ == 0).timeout(5.seconds))
+            } yield assertTrue(before == 4, left.contains(0))
+          }
+        } +
         test("get completes when it starts while an expired item is being finalized") {
           for {
             entered <- Promise.make[Nothing, Unit]

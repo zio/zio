@@ -188,6 +188,25 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
     }
   }
 
+  /**
+   * Frees a slot that no subscriber has to read any more. A subscriber that was
+   * slow to give up an old value calls this too, and by then the slot can hold
+   * a newer value that the other subscribers have already given up.
+   */
+  private def freeUnusedSlot(slot: Int): Unit = {
+    val currentSliding = sliding.get(slot)
+    val heldIndex      = currentSliding - 1
+    val holdsValue     = heldIndex % capacity == slot
+    // `subscribers` has to be read after `sliding`: the publisher of the value updates them in the opposite order.
+    if (holdsValue && subscribers.get(slot) == 0) {
+      if (sliding.compareAndSet(slot, currentSliding, heldIndex + capacity)) {
+        array(slot) = null
+        subscribersIndex.getAndIncrement()
+        seq.lazySet(slot, heldIndex + capacity)
+      }
+    }
+  }
+
   def subscribe(): Hub.Subscription[A] =
     new Hub.Subscription[A] {
       private[this] val currentState =
@@ -209,6 +228,9 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
           }
         }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
       def poll(default: A): A = {
         var currentSubscriberIndex = subscriberIndex.get
         var loop                   = true
@@ -228,6 +250,8 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
                   array(currentIndex) = null
                   subscribersIndex.getAndIncrement()
                   seq.lazySet(currentIndex, currentSubscriberIndex + capacity)
+                } else {
+                  freeUnusedSlot(currentIndex)
                 }
               }
               if (currentSubscriberIndex + 1 == currentSliding) {
@@ -248,7 +272,7 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
               val currentSubscribersIndex = subscribersIndex.get
               if (currentSubscriberIndex - currentSubscribersIndex < 0) {
                 if (subscriberIndex.compareAndSet(currentSubscriberIndex, currentSubscriberIndex + 1)) {
-                  subscribers.getAndDecrement(currentIndex)
+                  if (subscribers.decrementAndGet(currentIndex) == 0) freeUnusedSlot(currentIndex)
                 }
               }
               currentSubscriberIndex = subscriberIndex.get
@@ -300,6 +324,8 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
                       array(currentIndex) = null
                       subscribersIndex.getAndIncrement()
                       seq.lazySet(currentIndex, currentSubscriberIndex + capacity)
+                    } else {
+                      freeUnusedSlot(currentIndex)
                     }
                   }
                   if (currentSubscriberIndex + 1 == currentSliding) {
@@ -322,7 +348,7 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
                 val currentSubscribersIndex = subscribersIndex.get
                 if (currentSubscriberIndex - currentSubscribersIndex < 0) {
                   if (subscriberIndex.compareAndSet(currentSubscriberIndex, currentSubscriberIndex + 1)) {
-                    subscribers.getAndDecrement(currentIndex)
+                    if (subscribers.decrementAndGet(currentIndex) == 0) freeUnusedSlot(currentIndex)
                   }
                 }
               }
@@ -356,19 +382,7 @@ private final class BoundedHubArb[A](requestedCapacity: Int) extends Hub[A] {
             val currentIndex       = (currentSubscriberIndex % capacity).toInt
             val currentSubscribers = subscribers.decrementAndGet(currentIndex)
             if (currentSubscribers == 0) {
-              val currentSliding = sliding.get(currentIndex)
-              if (currentSliding == currentSubscriberIndex + 1) {
-                val updatedSubscribers = subscribers.get(currentIndex)
-                if (updatedSubscribers == 0) {
-                  if (
-                    sliding.compareAndSet(currentIndex, currentSubscriberIndex + 1, currentSubscriberIndex + capacity)
-                  ) {
-                    array(currentIndex) = null
-                    subscribersIndex.getAndIncrement()
-                    seq.lazySet(currentIndex, currentSubscriberIndex + capacity)
-                  }
-                }
-              }
+              freeUnusedSlot(currentIndex)
             }
             currentSubscriberIndex += 1
           }

@@ -5,6 +5,7 @@ import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel
 
+import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 import scala.collection.immutable.Queue
 import scala.collection.mutable.Stack
@@ -13,8 +14,8 @@ import scala.collection.mutable.ListBuffer
 private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
   initialChannel: () => ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone],
   @volatile private var providedEnv: ZEnvironment[Any],
-  executeCloseLastSubstream: URIO[Env, Any] => URIO[Env, Any]
-) {
+  private val downstream: ChannelExecutor.Downstream[Env]
+) { self =>
   import ChannelExecutor._
 
   private[this] def restorePipe(exit: Exit[Any, Any], prev: ErasedExecutor[Env])(implicit
@@ -78,14 +79,11 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     inProgressFinalizer = null
 
   def close(ex: Exit[Any, Any])(implicit trace: Trace): ZIO[Env, Nothing, Any] = ZIO.uninterruptible {
-    val fs = Array.ofDim[URIO[Env, Any]](4)
+    val fs = Array.ofDim[URIO[Env, Any]](5)
 
     // NOTE: Each finalizer might have altered the state of the vars, so we need to suspend them all
     fs(0) = ZIO.suspendSucceed {
-      val close0 = closeLastSubstream
-      closeLastSubstream = null
-      if (close0 eq null) Exit.unit
-      else close0
+      takeCloseLastSubstream()
     }
 
     fs(1) = ZIO.suspendSucceed {
@@ -106,6 +104,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       if (selfFinalizers eq null) Exit.unit
       else selfFinalizers.ensuring(ZIO.succeed(clearInProgressFinalizer()))
     }
+
+    // An upstream that ran in another fiber can hand over its last finalizers until it's closed
+    fs(4) = ZIO.suspendSucceed(takeCloseLastSubstream())
 
     ZIO.foreach(fs)(_.exit).flatMap(Exit.collectAllDiscard(_))
   }
@@ -165,7 +166,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             case ZChannel.PipeTo(left, right) =>
               val previousInput = input
 
-              val leftExec: ErasedExecutor[Env] = new ChannelExecutor(left, providedEnv, executeCloseLastSubstream)
+              val leftExec: ErasedExecutor[Env] = new ChannelExecutor(left, providedEnv, Downstream.ofPipe(downstream))
               leftExec.input = previousInput
               input = leftExec
 
@@ -195,18 +196,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               runEnsuring(ensuring)
 
             case ZChannel.ConcatAll(combineSubK, combineSubKAndInner, value, k) =>
-              val innerExecuteLastClose =
-                (f: URIO[Env, Any]) =>
-                  ZIO.succeed {
-                    val prevLastClose = closeLastSubstream
-                    if (isNullOrZIOUnit(prevLastClose)) {
-                      closeLastSubstream = f
-                    } else {
-                      closeLastSubstream = closeBoth(prevLastClose, f)
-                    }
-                  }
-
-              val exec: ErasedExecutor[Env] = new ChannelExecutor(value, providedEnv, innerExecuteLastClose)
+              val exec: ErasedExecutor[Env] = new ChannelExecutor(value, providedEnv, asDownstream)
               exec.input = input
 
               activeSubexecutor = Subexecutor.PullFromUpstream(
@@ -216,7 +206,6 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                 combineSubK.asInstanceOf[(Any, Any) => Any],
                 combineSubKAndInner.asInstanceOf[(Any, Any) => Any]
               )
-              closeLastSubstream = null
               currentChannel = null
 
             case bracketOut: ZChannel.BracketOut[Env, Any, Any] =>
@@ -234,6 +223,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               }
 
             case ZChannel.DeferedUpstream(mkChannel) =>
+              // `mkChannel` can run it in any fiber
+              runsInAnotherFiber(input)
+
               val inpAsChannel: ZChannel[Env, Any, Any, Any, Any, Any, Any] = execToPullingChannel(input)
 
               // when input's provided env is null, we have to explicitly provide it with the 'outer' env
@@ -261,6 +253,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
               if (input ne null) {
                 val inputExecutor = input
                 input = null
+                runsInAnotherFiber(inputExecutor)
 
                 lazy val drainer: URIO[Env, Any] =
                   bridgeInput.awaitRead.flatMap { _ =>
@@ -326,8 +319,12 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
 
   private[this] var activeSubexecutor: Subexecutor[Env] = _
 
-  @volatile
-  private[this] var closeLastSubstream: URIO[Env, Any] = _
+  /**
+   * The finalizers to run before this channel goes on with its upstream: those
+   * of its last substream, and those that an upstream in another fiber handed
+   * over. `null` when there are none.
+   */
+  private[this] val closeLastSubstream = new AtomicReference[URIO[Env, Any]](null)
 
   private[this] def doneSucceed(z: Any)(implicit trace: Trace): ChannelState[Env, Any] =
     if (doneStack.isEmpty) {
@@ -444,6 +441,109 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     }
   }
 
+  private[this] def asDownstream: Downstream[Env] =
+    new Downstream(self.asInstanceOf[ErasedExecutor[Env]], null)
+
+  /**
+   * Returns the finalizers of the last substream, which the caller has to run.
+   */
+  private[this] def takeCloseLastSubstream(): URIO[Env, Any] = {
+    val close = closeLastSubstream.getAndSet(null)
+    if (close eq null) Exit.unit else close
+  }
+
+  @tailrec
+  private def addToCloseLastSubstream(close: URIO[Env, Any])(implicit trace: Trace): Unit = {
+    val previous = closeLastSubstream.get
+    val updated  = if (isNullOrZIOUnit(previous)) close else closeBoth(previous, close)
+    if (!closeLastSubstream.compareAndSet(previous, updated)) addToCloseLastSubstream(close)
+  }
+
+  /**
+   * Runs the finalizers of the last substream, before this channel goes on with
+   * its upstream. The channels downstream are done with that substream, and
+   * their own last substreams were made from it, so those are closed first.
+   */
+  private[this] def runCloseLastSubstream(implicit trace: Trace): URIO[Env, Any] =
+    ZIO.uninterruptible(closeAfterDownstream(takeCloseLastSubstream()))
+
+  private[this] def closeAfterDownstream(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] = {
+    var closeAll = close
+    var next     = downstream
+
+    // The channel that is the furthest downstream ends up first
+    while ((next ne null) && !next.isInAnotherFiber) {
+      closeAll = next.executor.closeLastSubstreamBefore(closeAll)
+      next = next.executor.downstream
+    }
+
+    if (next eq null) closeAll
+    else {
+      // Only the fiber that runs the channels downstream knows when they are done with the substream
+      if (!isNullOrZIOUnit(closeAll)) next.executor.addToCloseLastSubstream(closeAll)
+      Exit.unit
+    }
+  }
+
+  /**
+   * An upstream in another fiber can hand over finalizers until it's closed.
+   * This runs them right after that, and not when this whole channel ends.
+   */
+  private[this] def closeHandedOverSubstreams: Exit[Any, Any] => URIO[Env, Any] =
+    _ => takeCloseLastSubstream()
+
+  /**
+   * Whether a channel downstream, in the same fiber, has a finished substream
+   * whose finalizers haven't run yet. The next channel can have none while one
+   * after it does: on the right side of a `++`, it's new, but the one after it
+   * has already used the elements of the left side.
+   */
+  private[this] def downstreamHoldsSubstream: Boolean = {
+    var next  = downstream
+    var holds = false
+    while (!holds && (next ne null) && !next.isInAnotherFiber) {
+      holds = next.executor.holdsSubstream
+      next = next.executor.downstream
+    }
+    holds
+  }
+
+  private def holdsSubstream: Boolean =
+    closeLastSubstream.get ne null
+
+  /**
+   * Runs the finalizers of the last substream of this channel, then `close`,
+   * those of a finished substream of the upstream.
+   */
+  private def closeLastSubstreamBefore(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] = {
+    val closeOwn = takeCloseLastSubstream()
+    if (isNullOrZIOUnit(closeOwn)) close
+    else
+      closeOwn.foldCauseZIO(
+        cause => {
+          // The upstream is running, and it must not fail with, or recover from, a failure of this channel. So this
+          // channel fails the next time that it closes its last substream.
+          addToCloseLastSubstream(Exit.failCause(cause))
+          close
+        },
+        _ => close
+      )
+  }
+
+  /**
+   * Makes `upstream`, and what it reads from, hand over the finalizers of their
+   * substreams to the channels downstream instead of running them.
+   */
+  @tailrec
+  private[this] def runsInAnotherFiber(upstream: ErasedExecutor[Env]): Unit =
+    if (upstream ne null) {
+      upstream.handOverFinalizers()
+      runsInAnotherFiber(upstream.input)
+    }
+
+  private def handOverFinalizers(): Unit =
+    if (downstream ne null) downstream.runsInAnotherFiber()
+
   /**
    * Runs both effects, even when the first one dies.
    */
@@ -472,8 +572,13 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     if ((providedEnv eq null) || (zio eq ZIO.unit)) zio
     else zio.provideEnvironment(providedEnv.asInstanceOf[ZEnvironment[Env]])
 
-  private[this] def runEnsuring(ensuring: ZChannel.Ensuring[Env, Any, Any, Any, Any, Any, Any]) = {
-    addFinalizer(ensuring.finalizer)
+  private[this] def runEnsuring(ensuring: ZChannel.Ensuring[Env, Any, Any, Any, Any, Any, Any])(implicit
+    trace: Trace
+  ) = {
+    // The finalizer needs the environment of here. Saving it means that it doesn't matter what `providedEnv` is when the
+    // finalizer runs.
+    val env = providedEnv.asInstanceOf[ZEnvironment[Env]]
+    addFinalizer(if (env eq null) ensuring.finalizer else exit => ensuring.finalizer(exit).provideEnvironment(env))
     currentChannel = ensuring.channel
   }
 
@@ -486,7 +591,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): URIO[Env, Any] =
     if (finalizers.isEmpty) null
     else
-      provide(ZIO.foreach(finalizers)(f => ZIO.suspendSucceed(f.finalizer.apply(ex)).exit))
+      ZIO
+        .foreach(finalizers)(f => ZIO.suspendSucceed(f.finalizer.apply(ex)).exit)
         .map(results => Exit.collectAllDiscard(results))
         .unexit
 
@@ -538,32 +644,18 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
   )(implicit trace: Trace): ChannelState[Env, Any] =
     ChannelState.Read(
       self.upstreamExecutor,
-      onEffect = (effect: ZIO[Env, Nothing, Unit]) => {
-        val closeLast = ZIO.uninterruptible {
-          val close = this.closeLastSubstream
-          if (close ne null) {
-            closeLastSubstream = null
-            close
-          } else Exit.unit
-        }
-        executeCloseLastSubstream(closeLast) *> effect
-      },
+      onEffect = (effect: ZIO[Env, Nothing, Unit]) => runCloseLastSubstream *> effect,
       onEmit = { (emitted: Any) =>
-        if (this.closeLastSubstream ne null) {
-          val closeLast = ZIO.uninterruptible {
-            val close = closeLastSubstream
-            closeLastSubstream = null
-            if (close ne null) {
-              closeLastSubstream = null
-              close
-            } else Exit.unit
-          }
-
-          executeCloseLastSubstream(closeLast).foldCauseZIO(
+        if (closeLastSubstream.get ne null) {
+          runCloseLastSubstream.foldCauseZIO(
             // The finalizer of the last child died: this channel fails, like when its upstream fails
             cause => {
               val closeEffect =
-                finishSubexecutorWithCloseEffect(Exit.failCause(cause), self.upstreamExecutor.close).effectOrNullIgnored
+                finishSubexecutorWithCloseEffect(
+                  Exit.failCause(cause),
+                  self.upstreamExecutor.close,
+                  closeHandedOverSubstreams
+                ).effectOrNullIgnored
               if (closeEffect eq null) Exit.unit else closeEffect
             },
             _ =>
@@ -572,7 +664,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                   new ChannelExecutor(
                     () => self.createChild(emitted),
                     providedEnv,
-                    executeCloseLastSubstream
+                    downstream
                   )
                 childExecutor.input = input
 
@@ -584,7 +676,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             new ChannelExecutor(
               () => self.createChild(emitted),
               providedEnv,
-              executeCloseLastSubstream
+              downstream
             )
           childExecutor.input = input
 
@@ -593,7 +685,6 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
         }
       },
       onDone = { (exit: Exit[Any, Any]) =>
-        val lastClose = this.closeLastSubstream
         finishSubexecutorWithCloseEffect(
           // When no child is done, the combination receives `null` as the
           // combined child result.
@@ -601,8 +692,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
           },
-          _ => lastClose,
-          self.upstreamExecutor.close
+          _ => takeCloseLastSubstream(),
+          self.upstreamExecutor.close,
+          closeHandedOverSubstreams
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail
       }
     )
@@ -615,7 +707,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
       finishSubexecutorWithCloseEffect(
         Exit.failCause(cause),
         parentSubexecutor.close,
-        childExecutor.close
+        childExecutor.close,
+        closeHandedOverSubstreams
       )
 
     def finishWithDoneValue(doneValue: Any): Unit = {
@@ -627,20 +720,15 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             else parentSubexecutor.combineChildResults(parentSubexecutor.lastDone, doneValue)
         )
 
-      val thisClose = childExecutor.close(Exit.succeed(doneValue))
-      val lastClose = closeLastSubstream
-      if (isNullOrZIOUnit(lastClose)) {
-        closeLastSubstream = thisClose
-      } else {
-        closeLastSubstream = closeBoth(lastClose, thisClose)
-      }
-
+      addToCloseLastSubstream(childExecutor.close(Exit.succeed(doneValue)))
       replaceSubexecutor(modifiedParent)
     }
 
     ChannelState.Read(
       childExecutor,
-      onEffect = ZIO.identityFn[ZIO[Env, Nothing, Unit]],
+      onEffect = (effect: ZIO[Env, Nothing, Unit]) =>
+        if (downstreamHoldsSubstream) ZIO.uninterruptible(closeAfterDownstream(Exit.unit)) *> effect
+        else effect,
       onEmit = { (emitted: Any) =>
         this.activeSubexecutor = Subexecutor.Emit(emitted, this.activeSubexecutor)
         null
@@ -663,6 +751,33 @@ private[stream] object ChannelExecutor {
   type ErasedExecutor[Env]   = ChannelExecutor[Env, Any, Any, Any, Any, Any, Any]
   type ErasedContinuation[R] = ZChannel.Fold.Continuation[R, Any, Any, Any, Any, Any, Any, Any, Any]
   type Finalizer[R]          = Exit[Any, Any] => URIO[R, Any]
+
+  /**
+   * The channel that uses the substreams of an executor: `executor`, which made
+   * its own substreams from their elements.
+   */
+  final class Downstream[Env](val executor: ErasedExecutor[Env], private val parent: Downstream[Env]) {
+    @volatile private[this] var inAnotherFiber = false
+
+    def runsInAnotherFiber(): Unit =
+      inAnotherFiber = true
+
+    @tailrec
+    def isInAnotherFiber: Boolean =
+      if (inAnotherFiber) true
+      else if (parent eq null) false
+      else parent.isInAnotherFiber
+  }
+
+  object Downstream {
+
+    /**
+     * For the left side of a pipe, which can run in another fiber than the
+     * right side.
+     */
+    def ofPipe[Env](parent: Downstream[Env]): Downstream[Env] =
+      if (parent eq null) null else new Downstream(parent.executor, parent)
+  }
 
   sealed trait ChannelState[-R, +E] { self =>
     def effectOrNullIgnored(implicit trace: Trace): ZIO[R, Nothing, Unit] =
@@ -939,13 +1054,13 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
   import SingleProducerAsyncInput.State
 
   def emit(el: Elem)(implicit trace: Trace): UIO[Any] =
-    Promise.make[Nothing, Unit].flatMap { p =>
+    ZIO.fiberIdWith { fiberId =>
       ref.modify {
         case s @ State.Emit(notifyConsumers) =>
           val (notifyConsumer, notifyConsumers) = s.notifyConsumers.dequeue
           (
             notifyConsumer.succeed(Right(el)),
-            if (notifyConsumers.isEmpty) State.Empty(p)
+            if (notifyConsumers.isEmpty) State.Empty(Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe))
             else State.Emit(notifyConsumers)
           )
         case s @ State.Error(_)              => (ZIO.interrupt, s)
@@ -975,14 +1090,16 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
     onElement: Elem => A,
     onDone: Done => A
   )(implicit trace: Trace): UIO[A] =
-    Promise.make[Err, Either[Done, Elem]].flatMap { p =>
+    ZIO.fiberIdWith { fiberId =>
       ref.modify {
         case State.Emit(notifyConsumers) =>
+          val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
           (p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
         case s @ State.Error(a) => (ZIO.succeed(onError(a)), s)
         case s @ State.Done(a)  => (ZIO.succeed(onDone(a)), s)
         case s @ State.Empty(notifyProducer) =>
-          (notifyProducer.succeed(()) *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
+          val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
+          (notifyProducer.succeedUnit *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
       }.flatten
     }
 

@@ -146,6 +146,7 @@ private[this] class IterateContext extends BaseContext {
     this.springMapInitializer = { _ => createSpringMap(this.values) }
     this.zioSetInitializer = { _ => createZioSet(this.values) }
     this.setupBase()
+    this.keepSpringEntries()
   }
 }
 
@@ -195,6 +196,7 @@ private[this] class ContainsContext extends BaseContext {
     this.springMapInitializer = { _ => createSpringMap(this.values) }
     this.zioSetInitializer = { _ => createZioSet(this.values) }
     this.setupBase()
+    this.keepSpringEntries()
   }
 }
 
@@ -205,30 +207,30 @@ private[this] class ContainsContext extends BaseContext {
 private[this] class ConcurrentWeakHashSetContainsBenchmark {
 
   @Benchmark
-  def javaContainsSerial(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def javaContainsSerial(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.javaSet.contains(TestKey(50000)))
 
   @Threads(6)
   @Benchmark
-  def javaContainsConcurrent(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def javaContainsConcurrent(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.javaSet.contains(TestKey(50000)))
 
   @Benchmark
-  def springContainsSerial(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def springContainsSerial(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.springMap.containsKey(TestKey(50000)))
 
   @Threads(6)
   @Benchmark
-  def springContainsConcurrent(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def springContainsConcurrent(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.springMap.containsKey(TestKey(50000)))
 
   @Benchmark
-  def zioContainsSerial(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def zioContainsSerial(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.zioSet.contains(TestKey(50000)))
 
   @Threads(6)
   @Benchmark
-  def zioContainsConcurrent(ctx: IterateContext, blackhole: Blackhole): Unit =
+  def zioContainsConcurrent(ctx: ContainsContext, blackhole: Blackhole): Unit =
     blackhole.consume(ctx.zioSet.contains(TestKey(50000)))
 
 }
@@ -251,6 +253,15 @@ private[this] class BaseContext {
     this.springMap = this.springMapInitializer(())
     this.zioSet = this.zioSetInitializer(())
   }
+
+  private var springEntries: Array[AnyRef] = _
+
+  /**
+   * Spring's map holds its entries weakly too, not only its keys: without this,
+   * a garbage collection removes them, although the contexts keep their keys.
+   */
+  protected def keepSpringEntries(): Unit =
+    this.springEntries = this.springMap.entrySet.toArray
 
   protected def createJavaSet(values: Array[TestKey] = new Array[TestKey](0)): util.Set[TestKey] = {
     import scala.jdk.CollectionConverters._
