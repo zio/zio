@@ -2120,13 +2120,18 @@ object ZStreamSpec extends ZIOBaseSpec {
             for {
               events <- Ref.make(Chunk.empty[String])
               event   = (label: String) => events.update(_ :+ label)
+              used   <- Promise.make[Nothing, Unit]
               ended  <- Promise.make[Nothing, Unit]
               left = ZStream(1)
-                       .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event("close a")))
+                       .flatMap(i =>
+                         ZStream
+                           .acquireReleaseWith(ZIO.succeed(i))(_ => event("close a"))
+                           .flatMap(j => ZStream(j) ++ ZStream.execute(used.await))
+                       )
                        .ensuring(event("ensuring") *> ended.succeed(()))
               _ <- (left ++ ZStream(2))
                      .mapZIOPar(1)(i => ZIO.succeed(i))
-                     .flatMap(_ => ZStream.fromZIO(ended.await))
+                     .flatMap(_ => ZStream.fromZIO(used.succeed(()) *> ended.await))
                      .runDrain
               result <- events.get
             } yield assertTrue(result == Chunk("close a", "ensuring"))

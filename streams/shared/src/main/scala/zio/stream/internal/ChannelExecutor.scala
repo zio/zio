@@ -467,13 +467,14 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
 
   @tailrec
   private def addToCloseLastSubstream(close: URIO[Env, Any])(implicit trace: Trace): Unit = {
-    val previous = closeLastSubstream.get
-    val updated  = if (isNullOrZIOUnit(previous)) close else closeBoth(previous, close)
+    val previous     = closeLastSubstream.get
+    val updated      = if (isNullOrZIOUnit(previous)) close else closeBoth(previous, close)
+    val startsToHold = previous eq null
 
     // Counted before it can be taken, so that the count is never too low
-    if (previous eq null) holdingChannels.incrementAndGet()
+    if (startsToHold) holdingChannels.incrementAndGet()
     if (!closeLastSubstream.compareAndSet(previous, updated)) {
-      if (previous eq null) holdingChannels.decrementAndGet()
+      if (startsToHold) holdingChannels.decrementAndGet()
       addToCloseLastSubstream(close)
     }
   }
