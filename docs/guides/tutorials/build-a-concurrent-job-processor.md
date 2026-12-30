@@ -39,7 +39,7 @@ We learn these through:
 6. Shutting Down Cleanly
 7. Putting It Together
 
-We recommend reading from top to bottom. Each section builds on the one before.
+We recommend reading from top to bottom. Each section builds on the one before. Sections 2 to 6 end with an exercise. Try it before you open the solution, which is hidden in a collapsed block under the exercise.
 
 ## Background
 
@@ -146,6 +146,46 @@ all workers stopped
 
 Six jobs of 100 milliseconds finished in about 200 milliseconds, because three workers ran at once. Notice that the order of the lines is not fixed: which worker takes which job, and which line prints first, can differ from run to run.
 
+**Exercise 1: Predict the Time**
+
+The pool in this section finishes six jobs of 100 milliseconds in about 200 milliseconds with three workers. Before you run anything, predict how long twelve such jobs take with three workers, and how long with six workers. Then change the program to check your prediction. Print the elapsed time after each job, so that you can see the last job finish.
+
+<details>
+  <summary>Solution</summary>
+
+Three workers finish three jobs per 100 milliseconds, so twelve jobs need four rounds, which is about 400 milliseconds. Six workers need two rounds, which is about 200 milliseconds. To check, we record the start time, pass it to every worker, and let each job print the elapsed time since the start, rounded to 100 milliseconds:
+
+```scala mdoc:compile-only
+final case class Job(id: Int)
+
+def process(start: Long, job: Job): UIO[Unit] =
+  for {
+    _   <- ZIO.sleep(100.millis)
+    now <- Clock.nanoTime
+    _   <- ZIO.debug(s"job ${job.id} done after ${(now - start) / 1000000 / 100 * 100} ms")
+  } yield ()
+
+def worker(start: Long, queue: Queue[Job]): UIO[Nothing] =
+  queue.take.flatMap(process(start, _)).forever
+
+def pool(workerCount: Int): UIO[Unit] =
+  for {
+    queue   <- Queue.unbounded[Job]
+    start   <- Clock.nanoTime
+    workers <- ZIO.foreach(1 to workerCount)(_ => worker(start, queue).fork)
+    _       <- queue.offerAll((1 to 12).map(Job(_)))
+    _       <- ZIO.sleep(700.millis)
+    _       <- Fiber.interruptAll(workers)
+  } yield ()
+
+val program: UIO[Unit] =
+  ZIO.debug("--- 3 workers ---") *> pool(3) *> ZIO.debug("--- 6 workers ---") *> pool(6)
+```
+
+With three workers the last three jobs print `done after 400 ms`, and with six workers the last six jobs print `done after 200 ms`. Doubling the workers halves the time, as long as there are enough jobs to keep every worker busy.
+
+</details>
+
 ## 3. A Bounded Queue and Back-Pressure
 
 An unbounded queue accepts jobs without limit. If producers are faster than workers, it keeps growing until the program runs out of memory. A _bounded_ queue has a fixed capacity, and what `offer` does when the queue is full is the key point of this section.
@@ -212,6 +252,37 @@ sliding: offer(1) = true, offer(2) = true, queue keeps 2
 
 A dropping queue throws away the new element and `offer` returns `false`. A sliding queue throws away the oldest element and makes room for the new one. Both lose jobs, so for a job processor we use `Queue.bounded` and let back-pressure do its work.
 
+**Exercise 2: Drop the Jobs**
+
+Replace the bounded queue with `Queue.dropping[Job](2)` and offer six jobs one after the other, without any worker. Predict how many `Queue#offer` calls return `true` and how many jobs are lost. Then explain why a dropping queue is the wrong choice for a job processor.
+
+<details>
+  <summary>Solution</summary>
+
+A dropping queue accepts jobs until it is full, and then `Queue#offer` returns `false` for every new job. We collect the results of the six calls and count them:
+
+```scala mdoc:compile-only
+final case class Job(id: Int)
+
+val program: UIO[Unit] =
+  for {
+    queue    <- Queue.dropping[Job](2)
+    accepted <- ZIO.foreach((1 to 6).map(Job(_)))(job => queue.offer(job))
+    size     <- queue.size
+    _        <- ZIO.debug(s"accepted: ${accepted.count(identity)}, lost: ${accepted.count(!_)}, in queue: $size")
+  } yield ()
+```
+
+The output is:
+
+```
+accepted: 2, lost: 4, in queue: 2
+```
+
+Four of the six jobs are gone, and nothing fails: the only sign is the `false` that the producer has to check. A job processor must not lose work silently, so it uses `Queue.bounded`. The producer is then suspended until there is room, and no job is lost.
+
+</details>
+
 ## 4. Producers and a Ref That Counts Results
 
 Now we put the pieces together. We add producers that fill a bounded queue, and make some jobs fail, because real jobs do. We also want to know how many jobs succeeded and how many failed. All workers must update these counts, so we keep them in a `Ref`, ZIO's mutable reference that can be updated safely from many fibers.
@@ -261,6 +332,56 @@ result: Stats(9,3)
 ```
 
 Jobs 4, 8 and 12 failed and the other nine succeeded.
+
+**Exercise 3: Remember Which Jobs Failed**
+
+The program in this section counts the failed jobs. Change `Stats` so that it keeps the ids of the failed jobs, and print them at the end, in ascending order.
+
+<details>
+  <summary>Solution</summary>
+
+We replace the `failed` counter with a list of ids. The worker has the job at hand when it handles the failure, so it adds the id to the list inside the same atomic `Ref#update`:
+
+```scala mdoc:compile-only
+final case class Job(id: Int)
+
+final case class Stats(succeeded: Int, failedIds: List[Int])
+
+// Every fourth job fails
+def process(job: Job): IO[String, Unit] =
+  ZIO.sleep(100.millis) *> ZIO.fail(s"job ${job.id} failed").when(job.id % 4 == 0).unit
+
+def worker(queue: Queue[Job], stats: Ref[Stats]): UIO[Nothing] =
+  queue.take.flatMap { job =>
+    process(job).foldZIO(
+      _ => stats.update(s => s.copy(failedIds = job.id :: s.failedIds)),
+      _ => stats.update(s => s.copy(succeeded = s.succeeded + 1))
+    )
+  }.forever
+
+val program: UIO[Unit] =
+  for {
+    queue   <- Queue.bounded[Job](5)
+    stats   <- Ref.make(Stats(succeeded = 0, failedIds = Nil))
+    workers <- ZIO.foreach(1 to 3)(_ => worker(queue, stats).fork)
+    batches  = List((1 to 6).map(Job(_)), (7 to 12).map(Job(_)))
+    _       <- ZIO.foreachParDiscard(batches)(batch => ZIO.foreachDiscard(batch)(queue.offer))
+    _       <- ZIO.sleep(1.second)
+    result  <- stats.get
+    _       <- ZIO.debug(s"succeeded: ${result.succeeded}, failed ids: ${result.failedIds.sorted}")
+    _       <- Fiber.interruptAll(workers)
+  } yield ()
+```
+
+The output is:
+
+```
+succeeded: 9, failed ids: List(4, 8, 12)
+```
+
+We sort the list when we print it because the workers finish the jobs in no fixed order, so the ids arrive in a different order from run to run.
+
+</details>
 
 ## 5. Signalling Completion with a Promise
 
@@ -335,6 +456,70 @@ all 12 jobs finished: Stats(9,3)
 />
 
 The picture shows the whole processor at once: the producers fill the bounded queue, the workers empty it and count each result in the `Ref`, and the worker that finishes the last job completes the `Promise` that the main fiber awaits.
+
+**Exercise 4: A Total That Is Too High**
+
+Change `val total = 12` to `val total = 13` in the program above, while the producers still offer only twelve jobs. Predict what happens, run it, and then make the program give up waiting after two seconds and print the counts that it has.
+
+<details>
+  <summary>Solution</summary>
+
+The promise is completed only when `finished == total`. With a total of 13 the counts stop at 12, so nothing completes the promise and `done.await` suspends the main fiber forever. The program hangs. The fix is to bound the wait with `ZIO#timeout`, which returns `None` when the effect does not finish in time:
+
+```scala mdoc:compile-only
+final case class Job(id: Int)
+
+final case class Stats(succeeded: Int, failed: Int) {
+  def finished: Int = succeeded + failed
+}
+
+// Every fourth job fails
+def process(job: Job): IO[String, Unit] =
+  ZIO.sleep(100.millis) *> ZIO.fail(s"job ${job.id} failed").when(job.id % 4 == 0).unit
+
+def worker(
+  queue: Queue[Job],
+  stats: Ref[Stats],
+  done: Promise[Nothing, Unit],
+  total: Int
+): UIO[Nothing] = {
+  def record(update: Stats => Stats): UIO[Unit] =
+    stats.updateAndGet(update).flatMap(s => done.succeed(()).when(s.finished == total).unit)
+
+  queue.take.flatMap { job =>
+    process(job).foldZIO(
+      _ => record(s => s.copy(failed = s.failed + 1)),
+      _ => record(s => s.copy(succeeded = s.succeeded + 1))
+    )
+  }.forever
+}
+
+val program: UIO[Unit] = {
+  val total = 13
+  for {
+    queue    <- Queue.bounded[Job](5)
+    stats    <- Ref.make(Stats(succeeded = 0, failed = 0))
+    done     <- Promise.make[Nothing, Unit]
+    workers  <- ZIO.foreach(1 to 3)(_ => worker(queue, stats, done, total).fork)
+    batches   = List((1 to 6).map(Job(_)), (7 to 12).map(Job(_)))
+    _        <- ZIO.foreachParDiscard(batches)(batch => ZIO.foreachDiscard(batch)(queue.offer))
+    finished <- done.await.timeout(2.seconds)
+    result   <- stats.get
+    _        <- ZIO.debug(s"finished in time: ${finished.isDefined}, counts: $result")
+    _        <- Fiber.interruptAll(workers)
+  } yield ()
+}
+```
+
+The output is:
+
+```
+finished in time: false, counts: Stats(9,3)
+```
+
+The twelve jobs that exist were all processed, and the timeout turned an endless wait into a result that the program can act on. Every wait on a `Promise` that depends on a count deserves such a limit.
+
+</details>
 
 ## 6. Shutting Down Cleanly
 
@@ -424,6 +609,51 @@ With the abrupt workers, jobs 3 and 4 were running at the shutdown and were lost
 :::
 
 Jobs that are still in the queue at shutdown are not processed. A processor that must not lose them would first stop its producers, wait for the queue to empty, and only then shut down. We keep to the simple version here.
+
+**Exercise 5: Stop After a Deadline**
+
+Take the `carefulWorker` and run two of them on six jobs of 200 milliseconds. Interrupt them after 300 milliseconds, and print how many jobs finished and how many are left in the queue. Predict both numbers first.
+
+<details>
+  <summary>Solution</summary>
+
+Both workers take a job at the start, and the careful workers finish the jobs they hold. At 200 milliseconds jobs 1 and 2 are done and the workers take jobs 3 and 4. At 300 milliseconds we interrupt: the workers are inside a job, so they finish jobs 3 and 4 before they stop. Four jobs finish and jobs 5 and 6 stay in the queue. To count the finished jobs, `process` adds one to a `Ref` after each job:
+
+```scala mdoc:compile-only
+final case class Job(id: Int)
+
+def process(job: Job, finished: Ref[Int]): UIO[Unit] =
+  ZIO.sleep(200.millis) *> finished.update(_ + 1)
+
+def carefulWorker(queue: Queue[Job], finished: Ref[Int]): UIO[Nothing] =
+  ZIO.uninterruptibleMask { restore =>
+    restore(queue.take).flatMap(process(_, finished))
+  }.forever
+
+val program: UIO[Unit] =
+  for {
+    queue    <- Queue.bounded[Job](10)
+    finished <- Ref.make(0)
+    workers  <- ZIO.foreach(1 to 2)(_ => carefulWorker(queue, finished).fork)
+    _        <- queue.offerAll((1 to 6).map(Job(_)))
+    _        <- ZIO.sleep(300.millis)
+    _        <- Fiber.interruptAll(workers)
+    done     <- finished.get
+    waiting  <- queue.size
+    _        <- queue.shutdown
+    _        <- ZIO.debug(s"finished: $done, left in the queue: $waiting")
+  } yield ()
+```
+
+The output is:
+
+```
+finished: 4, left in the queue: 2
+```
+
+`Fiber.interruptAll` returns only after both workers have stopped, so the count that we read afterwards includes the jobs that the workers finished during the shutdown.
+
+</details>
 
 ## 7. Putting It Together
 
