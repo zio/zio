@@ -13,6 +13,9 @@
   "automergeType": "pr",
   "automerge": true,
   "platformAutomerge": true,
+  "labels": [
+    "dependencies"
+  ],
   "baseBranchPatterns": [
     "series/2.x"
   ],

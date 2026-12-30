@@ -17,6 +17,7 @@
 package zio
 
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
+import zio.internal.IsFatal
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import scala.scalajs.js.Dynamic.{global => jsglobal}
@@ -45,6 +46,15 @@ private[zio] trait RuntimePlatformSpecific {
    */
   final val defaultBlockingExecutor: Executor =
     defaultExecutor
+
+  /**
+   * An `IsFatal` that matches `VirtualMachineError`s, such as
+   * `StackOverflowError`, and no other error. Kept for binary compatibility:
+   * which errors count as fatal is no longer configurable.
+   */
+  @deprecated("IsFatal is deprecated, kept only for binary compatability.", "2.1.23")
+  final val defaultFatal: IsFatal =
+    IsFatal.empty
 
   /**
    * The function that the runtime calls by default with a fatal error. On the
