@@ -46,6 +46,10 @@ sealed trait Cached[+Error, +Resource] {
    * Retrieves the current value stored in the cache. When the acquisition has
    * not succeeded yet, fails with its error. After a refresh fails, the value
    * from before that refresh is still returned.
+   *
+   * A later refresh releases the resources of the returned value, even if the
+   * caller still uses it. So call `get` again for each use, rather than keeping
+   * the value.
    */
   def get(implicit trace: Trace): IO[Error, Resource]
 
@@ -59,6 +63,9 @@ sealed trait Cached[+Error, +Resource] {
    * in the cache, with its resources still held. Concurrent calls run one after
    * another. Interrupting `refresh` while the acquisition effect is running
    * takes effect once the refresh is done.
+   *
+   * When a finalizer of the previous value dies, `refresh` dies too, but the
+   * new value is in the cache.
    */
   def refresh(implicit trace: Trace): IO[Error, Unit]
 }
@@ -77,7 +84,8 @@ object Cached {
    * refresh happens after the first delay of the policy, and refreshing stops
    * when the `Scope` closes. A refresh that fails ends the automatic refreshing
    * (the previous value stays available through `get`), but a later call to
-   * `refresh` still works.
+   * `refresh` still works. When a finalizer of a replaced value dies, its
+   * defect is logged and the automatic refreshing goes on.
    *
    * {{{
    * val program: ZIO[Scope, Nothing, Int] =
@@ -94,8 +102,11 @@ object Cached {
     trace: Trace
   ): ZIO[R with Scope, Nothing, Cached[Error, Resource]] =
     for {
-      manual <- manual(acquire)
-      _      <- ZIO.acquireRelease(ZIO.interruptible(manual.refresh.schedule(policy)).forkDaemon)(_.interrupt)
+      manual <- makeManual(acquire)
+      refresh = manual.refreshWith {
+                  _.catchAllCause(ZIO.logErrorCause("Cached: could not release the previous value", _))
+                }
+      _ <- ZIO.acquireRelease(ZIO.interruptible(refresh.schedule(policy)).forkDaemon)(_.interrupt)
     } yield manual
 
   /**
@@ -116,50 +127,73 @@ object Cached {
   def manual[R, Error, Resource](
     acquire: ZIO[R, Error, Resource]
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Cached[Error, Resource]] =
-    for {
-      env   <- ZIO.environment[R]
-      scope <- ZIO.scopeWith(_.fork)
-      acquireNew =
-        acquireEntry(acquire.provideSomeEnvironment[Scope](valueScope => env.add[Scope](valueScope.get)), scope)
-      first     <- acquireNew
-      current   <- Ref.make(first)
-      semaphore <- Semaphore.make(1)
-    } yield Manual(current, acquireNew, semaphore)
+    makeManual(acquire)
+
+  private def makeManual[R, Error, Resource](
+    acquire: ZIO[R, Error, Resource]
+  )(implicit trace: Trace): ZIO[R with Scope, Nothing, Manual[Error, Resource]] =
+    ZIO.uninterruptible {
+      for {
+        env <- ZIO.environment[R]
+        acquireNew = acquireEntry(
+                       acquire.provideSomeEnvironment[Scope](valueScope => env.add[Scope](valueScope.get))
+                     )
+        first      <- acquireNew
+        cacheScope <- ZIO.scopeWith(_.fork)
+        entry      <- first.attachTo(cacheScope)
+        current    <- Ref.make(entry)
+        semaphore  <- Semaphore.make(1)
+      } yield Manual(current, acquireNew, cacheScope, semaphore)
+    }
 
   /**
    * The result of an acquisition, and the scope that holds its resources.
    */
-  private final case class Entry[Error, Resource](result: Exit[Error, Resource], scope: Scope.Closeable)
+  private final case class Entry[Error, Resource](result: Exit[Error, Resource], scope: Scope.Closeable) {
+    def attachTo(parent: Scope)(implicit trace: Trace): UIO[Entry[Error, Resource]] =
+      ScopedRef.attach(scope, parent).map(attached => copy(scope = attached))
+  }
 
   /**
-   * Runs `acquire` in a new child of `parent`. When it fails, the resources
-   * that it already acquired are released.
+   * Runs `acquire` in a new scope. When it fails, the resources that it already
+   * acquired are released.
    */
   private def acquireEntry[Error, Resource](
-    acquire: ZIO[Scope, Error, Resource],
-    parent: Scope
+    acquire: ZIO[Scope, Error, Resource]
   )(implicit trace: Trace): UIO[Entry[Error, Resource]] =
     ZIO.uninterruptible {
       for {
-        scope  <- parent.fork
-        result <- scope.extend[Any](acquire).exit
-        _      <- scope.close(result).when(result.isFailure)
+        scope  <- Scope.make
+        result <- scope.extend[Any](acquire).onError(cause => scope.close(Exit.failCause(cause))).exit
       } yield Entry(result, scope)
     }
 
   private final case class Manual[Error, Resource](
     current: Ref[Entry[Error, Resource]],
     acquireNew: UIO[Entry[Error, Resource]],
+    cacheScope: Scope,
     semaphore: Semaphore
   ) extends Cached[Error, Resource] {
     def get(implicit trace: Trace): IO[Error, Resource] = current.get.flatMap(_.result)
 
     def refresh(implicit trace: Trace): IO[Error, Unit] =
+      refreshWith(release => release)
+
+    /**
+     * Runs `onRelease(release)` once the new value is in the cache, where
+     * `release` releases the resources of the previous value.
+     */
+    def refreshWith(onRelease: UIO[Unit] => UIO[Unit])(implicit trace: Trace): IO[Error, Unit] =
       semaphore.withPermit {
         ZIO.uninterruptible {
           acquireNew.flatMap { next =>
             next.result match {
-              case _: Exit.Success[Resource]    => current.getAndSet(next).flatMap(_.scope.close(Exit.unit))
+              case _: Exit.Success[Resource] =>
+                for {
+                  entry    <- next.attachTo(cacheScope)
+                  previous <- current.getAndSet(entry)
+                  _        <- onRelease(previous.scope.close(Exit.unit))
+                } yield ()
               case failure: Exit.Failure[Error] => failure
             }
           }

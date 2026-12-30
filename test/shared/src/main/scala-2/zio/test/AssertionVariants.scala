@@ -75,9 +75,10 @@ trait AssertionVariants {
    * reference); two `CharSequence` values are compared by their string content;
    * other values are compared with `==`.
    *
-   * An implicit `Eql[A, B]` must show that one of the two types is a subtype of
-   * the other, so comparing unrelated types such as `Int` and `String` does not
-   * compile.
+   * On Scala 2, an implicit `Eql[A, B]` must show that one of the two types is
+   * a subtype of the other, so comparing unrelated types such as `Int` and
+   * `String` does not compile. On Scala 3 there is no such check: the
+   * comparison compiles and fails when it runs.
    *
    * {{{
    * import zio.test.Assertion._

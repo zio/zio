@@ -1,7 +1,7 @@
 package zio.test
 
 import zio.test.Assertion._
-import zio.{Chunk, Exit, UIO, ZIO}
+import zio.{Chunk, Exit, ZIO}
 
 import scala.collection.immutable.SortedSet
 import scala.util.{Failure, Success}
@@ -95,10 +95,12 @@ object AssertionSpec extends ZIOBaseSpec {
           isLeft(
             (containsString("found   : zio.test.Assertion[String]") &&
               containsString("required: zio.test.Assertion[Int]")) ||
-              containsString("are unrelated types")
+              containsString(
+                "String and Int are unrelated types"
+              )
           )
         )
-      },
+      } @@ TestAspect.scala2Only,
       test("equalTo must print out shortened value when using simple class") {
         val probe: SampleUser    = SampleUser("User", 42)
         val expected: SampleUser = SampleUser("User", 50)
@@ -652,103 +654,8 @@ object AssertionSpec extends ZIOBaseSpec {
       test("hasThrowableCause must fail when supplied value does not have a cause") {
         val t = new Exception("result")
         assert(t)(hasThrowableCause(hasMessage(equalTo("cause"))))
-      } @@ failing,
-      suite("assertions that compare two types")(
-        test("compile when the types are related") {
-          assertZIO(
-            compiling(
-              "same type" -> typeCheck("assert(List(1))(hasSameElements(List(1)))"),
-              "different iterables" -> typeCheck(
-                "assert(Chunk(1))(hasSameElements(List(1)) && hasSameElements(Set(1)))"
-              ),
-              "range"               -> typeCheck("assert(Set(1))(hasSameElements(1 to 1))"),
-              "empty expected list" -> typeCheck("assert(List(1))(hasSameElements(Nil))"),
-              "empty expected set"  -> typeCheck("assert(Set(1))(hasSameElements(Set.empty))"),
-              "empty value"         -> typeCheck("assert(Nil)(hasSameElements(List(1)))"),
-              "map"                 -> typeCheck("assert(Map(1 -> 2))(hasSameElements(List(1 -> 2)))"),
-              "subtype"             -> typeCheck("assert(List(animal))(hasSameElements(List(dog)))"),
-              "subtype in a set"    -> typeCheck("assert(List(animal))(hasSameElements(Set(dog)))"),
-              "supertype"           -> typeCheck("assert(List(dog))(hasSameElements(List(animal)))"),
-              "two subtypes"        -> typeCheck("assert(List(animal))(hasSameElements(List(dog, cat)))"),
-              "Some in Options"     -> typeCheck("assert(List(Option(1)))(hasSameElements(List(Some(1))))"),
-              "None in Options"     -> typeCheck("assert(List(Option(1)))(hasSameElements(List(None)))"),
-              "Option in Somes"     -> typeCheck("assert(List(Some(1)))(hasSameElements(List(Option(1))))"),
-              "Right in Eithers"    -> typeCheck("assert(List(either))(hasSameElements(List(Right(1))))"),
-              "Any"                 -> typeCheck("assert(List[Any](1))(hasSameElements(List(1)))"),
-              "type parameter" -> typeCheck(
-                "{ def f[A](as: List[A], a: A) = assert(as)(hasSameElements(List(a))); () }"
-              ),
-              "nested assertion" -> typeCheck("assert(Option(List(animal)))(isSome(hasSameElements(List(dog))))"),
-              "negated assertions" -> typeCheck(
-                "assert(List(1))(not(contains(2)) && !contains(3) && contains(4).negate)"
-              ),
-              "combined assertions"  -> typeCheck("assert(List(1))(hasSameElements(List(1)) && isSorted)"),
-              "assertion in a value" -> typeCheck("{ val a: Assertion[List[Int]] = hasSameElements(List(1)); a }"),
-              "effect"               -> typeCheck("assertZIO(ZIO.unit.as(List(animal)))(hasSameElements(List(dog)))")
-            )
-          )(forall(hasField("compiles", _._2, isTrue)))
-        },
-        test("do not compile when the types are unrelated") {
-          assertZIO(
-            compiling(
-              "literals"          -> typeCheck("""assert(List("A"))(hasSameElements(List(1)))"""),
-              "case class"        -> typeCheck("""assert(List("A"))(hasSameElements(List(Address("a", "b"))))"""),
-              "None"              -> typeCheck("""assert(List("A"))(hasSameElements(List(None)))"""),
-              "explicit type"     -> typeCheck("""assert[List[String]](List("A"))(hasSameElements(List(1)))"""),
-              "sets"              -> typeCheck("""assert(Set("A"))(hasSameElements(Set(1)))"""),
-              "type arguments"    -> typeCheck("""assert(List(Option("A")))(hasSameElements(List(Option(1))))"""),
-              "two subtypes"      -> typeCheck("assert(List(Left(1)))(hasSameElements(List(Right(1))))"),
-              "nested assertion"  -> typeCheck("""assert(Option(List("A")))(isSome(hasSameElements(List(1))))"""),
-              "negated assertion" -> typeCheck("""assert(List("A"))(not(hasSameElements(List(1))))"""),
-              "first operand"     -> typeCheck("""assert(List("A"))(hasSameElements(List(1)) && isNonEmpty)"""),
-              "second operand"    -> typeCheck("""assert(List("A"))(isNonEmpty && hasSameElements(List(1)))"""),
-              "effect"            -> typeCheck("""assertZIO(ZIO.unit.as(List("A")))(hasSameElements(List(1)))"""),
-              "contains"          -> typeCheck("""assert(List("A"))(contains(1))"""),
-              "endsWith"          -> typeCheck("""assert(List("A"))(endsWith(List(1)))"""),
-              "equalTo"           -> typeCheck("""assert(List("A"))(equalTo(List(1)))"""),
-              "hasAtLeastOneOf"   -> typeCheck("""assert(List("A"))(hasAtLeastOneOf(List(1)))"""),
-              "hasAtMostOneOf"    -> typeCheck("""assert(List("A"))(hasAtMostOneOf(List(1)))"""),
-              "hasIntersection"   -> typeCheck("""assert(List("A"))(hasIntersection(List(1))(isEmpty))"""),
-              "hasNoneOf"         -> typeCheck("""assert(List("A"))(hasNoneOf(List(1)))"""),
-              "hasOneOf"          -> typeCheck("""assert(List("A"))(hasOneOf(List(1)))"""),
-              "same distinct"     -> typeCheck("""assert(List("A"))(hasSameElementsDistinct(List(1)))"""),
-              "hasSubset"         -> typeCheck("""assert(List("A"))(hasSubset(List(1)))"""),
-              "isOneOf"           -> typeCheck("""assert("A")(isOneOf(List(1)))"""),
-              "startsWith"        -> typeCheck("""assert(List("A"))(startsWith(List(1)))""")
-            )
-          )(forall(hasField("compiles", _._2, isFalse)))
-        },
-        test("explain that the types are unrelated") {
-          assertZIO(typeCheck("""assert(List("A"))(hasSameElements(List(1)))"""))(
-            isLeft(
-              (containsString("found   : zio.test.Assertion[Iterable[Int]]") &&
-                containsString("required: zio.test.Assertion[List[String]]")) ||
-                (containsString("are unrelated types") && containsString("Int") && containsString("String"))
-            )
-          )
-        },
-        test("compare the elements of a supertype and of a subtype") {
-          val anys: List[Any] = List(2, "a", 1)
-          val ints            = List(1, 2)
-          assert(anys)(contains(1)) &&
-          assert(anys)(endsWith(List(1))) &&
-          assert(anys)(hasAtLeastOneOf(ints)) &&
-          assert(anys)(not(hasAtMostOneOf(ints))) &&
-          assert(anys)(hasIntersection(ints)(equalTo(List(2, 1)))) &&
-          assert(anys)(not(hasNoneOf(ints))) &&
-          assert(anys)(hasOneOf(List(1, 3))) &&
-          assert(anys)(not(hasSameElements(ints))) &&
-          assert(ints)(hasSameElements(List[Any](2, 1))) &&
-          assert(ints)(hasSameElementsDistinct(List[Any](2, 1, 1))) &&
-          assert(anys)(hasSubset(ints)) &&
-          assert(anys.head)(isOneOf(ints)) &&
-          assert(anys)(startsWith(List(2)))
-        }
-      )
+      } @@ failing
     )
-
-  private def compiling(checks: (String, UIO[Either[String, Unit]])*): UIO[Chunk[(String, Boolean)]] =
-    ZIO.foreach(Chunk.fromIterable(checks)) { case (name, check) => check.map(result => name -> result.isRight) }
 
   case class Person(name: String, age: Int, address: Address)
   case class Address(city: String, street: String)
@@ -773,8 +680,6 @@ object AssertionSpec extends ZIOBaseSpec {
   trait Cat extends Animal
 
   val animal: Animal = new Animal {}
-
-  val either: Either[Int, Int] = Right(1)
 
   val dog: Dog = new Dog {}
   val cat: Cat = new Cat {}

@@ -132,6 +132,13 @@ object STM {
 
   /**
    * @see
+   *   See [[zio.stm.ZSTM.done]]
+   */
+  def done[E, A](exit: => ZSTM.internal.TExit[E, A]): STM[E, A] =
+    ZSTM.done(exit)
+
+  /**
+   * @see
    *   See [[zio.stm.ZSTM.exists]]
    */
   def exists[E, A](as: Iterable[A])(f: A => STM[E, Boolean]): STM[E, Boolean] =

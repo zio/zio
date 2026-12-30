@@ -93,7 +93,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type, In2, Out] {
       val keyType = self.keyType
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Type, In2, Out] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In2, Out] =
         self.tagged(extraTags).contramap(f)
 
       override private[zio] val unsafe: UnsafeAPI =
@@ -126,7 +126,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type, In, Out2] {
       val keyType = self.keyType
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out2] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out2] =
         self.tagged(extraTags).map(f)
 
       override private[zio] val unsafe: UnsafeAPI =
@@ -151,7 +151,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type2, In, Out] {
       val keyType = f(self.keyType)
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Type2, In, Out] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type2, In, Out] =
         self.tagged(extraTags).mapType(f)
 
       override private[zio] val unsafe: UnsafeAPI =
@@ -203,7 +203,27 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
    * The tags of a metric also replace the ones that `ZIO.tagged` sets for the
    * same key in the fiber that updates it.
    */
-  def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out]
+  def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out] =
+    // Every metric of ZIO overrides this method. It's not abstract, because that would break binary compatibility.
+    // Without an override, a tag can't replace the one that this metric has for the same key.
+    new Metric[Type, In, Out] {
+      val keyType = self.keyType
+
+      override def tagged(moreTags: Set[MetricLabel]): Metric[Type, In, Out] =
+        self.tagged(MetricKey.mergeTags(extraTags, moreTags))
+
+      override private[zio] val unsafe: UnsafeAPI =
+        new UnsafeAPI {
+          override def update(in: In, fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            self.unsafe.update(in, MetricKey.mergeTags(fiberTags, extraTags))
+
+          override def value(fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
+            self.unsafe.value(MetricKey.mergeTags(fiberTags, extraTags))
+
+          override def modify(in: In, fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            self.unsafe.modify(in, MetricKey.mergeTags(fiberTags, extraTags))
+        }
+    }
 
   /**
    * Returns a new metric, which is identical in every way to this one, except
@@ -219,7 +239,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type, In1, Unit] {
       val keyType = self.keyType
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Type, In1, Unit] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In1, Unit] =
         self.taggedWith[In1](in => MetricKey.mergeTags(f(in), extraTags))
 
       override private[zio] val unsafe: UnsafeAPI =
@@ -450,7 +470,7 @@ object Metric {
       new Metric[z1.Out, uz.In, z2.Out] {
         val keyType = z1.zip(self.keyType, that.keyType)
 
-        def tagged(extraTags: Set[MetricLabel]): Metric[z1.Out, uz.In, z2.Out] =
+        override def tagged(extraTags: Set[MetricLabel]): Metric[z1.Out, uz.In, z2.Out] =
           self.tagged(extraTags).zip(that.tagged(extraTags))(z1, uz, z2)
 
         override private[zio] val unsafe: UnsafeAPI =
@@ -643,7 +663,7 @@ object Metric {
     new Metric[Type, key.keyType.In, key.keyType.Out] {
       val keyType = key.keyType
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Type, key.keyType.In, key.keyType.Out] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, key.keyType.In, key.keyType.Out] =
         fromMetricKey(key.tagged(extraTags)).asInstanceOf[Metric[Type, key.keyType.In, key.keyType.Out]]
 
       override private[zio] val unsafe: UnsafeAPI =
@@ -724,7 +744,7 @@ object Metric {
     new Metric[Unit, Any, Out] {
       val keyType = ()
 
-      def tagged(extraTags: Set[MetricLabel]): Metric[Unit, Any, Out] =
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Unit, Any, Out] =
         this
 
       override private[zio] val unsafe: UnsafeAPI =

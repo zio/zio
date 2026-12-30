@@ -53,9 +53,9 @@ final case class Assertion[-A](arrow: TestArrow[A, Boolean]) { self =>
 
   /**
    * Combines this assertion with `that` by logical or: the result succeeds when
-   * at least one of them succeeds. Both assertions run on the value, and the
-   * result fails when either of them throws an exception, even if the other one
-   * succeeds.
+   * at least one of them succeeds. When this assertion gives `true`, `that`
+   * does not run. The result fails when an assertion that runs throws an
+   * exception, even if the other one succeeds.
    */
   def ||[A1 <: A](that: Assertion[A1]): Assertion[A1] =
     Assertion(arrow || that.arrow)
@@ -111,10 +111,6 @@ final case class Assertion[-A](arrow: TestArrow[A, Boolean]) { self =>
  * The built-in assertions. Import `zio.test.Assertion._` to use them without
  * the `Assertion.` prefix.
  *
- * The assertions that compare the checked value, or its elements, with given
- * ones, such as `equalTo`, `contains` and `hasSameElements`, need an [[Eql]] of
- * the two types, so comparing unrelated types does not compile.
- *
  * @see
  *   [[https://zio.dev/reference/test/assertions/built-in-assertions/ Built-in Assertions]]
  */
@@ -150,6 +146,12 @@ object Assertion extends AssertionVariants {
     effect: ZIO[R, E, A]
   )(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
     effect.map(smartAssert(_)(assertion))
+
+  @deprecated("use smartAssertZIO variant without the by-name parameter", "2.1.23")
+  private[Assertion] def smartAssertZIO[R, E, A](
+    expr: => ZIO[R, E, A]
+  )(assertion: Assertion[A])(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
+    smartAssertZIO(assertion)(expr)
 
   /**
    * Makes a new assertion named `name` from a predicate: it succeeds when `run`
@@ -223,7 +225,7 @@ object Assertion extends AssertionVariants {
    * least `reference - tolerance` and at most `reference + tolerance`.
    *
    * {{{
-   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.16, 0.0001))
+   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.3, 0.0001))
    * // result.isSuccess == true
    * }}}
    */
@@ -239,9 +241,9 @@ object Assertion extends AssertionVariants {
    * element, compared with `==`. See [[Assertion.exists]] to require an element
    * that satisfies an assertion.
    */
-  def contains[A, B](element: A)(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    Assertion[Iterable[B]](
-      SmartAssertions.containsIterable[Any](element).withCode("contains", valueArgument(element))
+  def contains[A](element: A): Assertion[Iterable[A]] =
+    Assertion[Iterable[A]](
+      SmartAssertions.containsIterable(element).withCode("contains", valueArgument(element))
     )
 
   /**
@@ -285,9 +287,9 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires a sequence to end with the specified
    * suffix.
    */
-  def endsWith[A, B](suffix: Seq[A])(implicit eql: Eql[A, B]): Assertion[Seq[B]] =
-    Assertion[Seq[B]](
-      SmartAssertions.endsWithSeq[Any](suffix).withCode("endsWith", valueArgument(suffix))
+  def endsWith[A](suffix: Seq[A]): Assertion[Seq[A]] =
+    Assertion[Seq[A]](
+      SmartAssertions.endsWithSeq(suffix).withCode("endsWith", valueArgument(suffix))
     )
 
   /**
@@ -513,10 +515,10 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires a value to be equal (with `==`) to one
    * of the specified values.
    */
-  def isOneOf[A, B](values: Iterable[A])(implicit eql: Eql[A, B]): Assertion[B] =
+  def isOneOf[A](values: Iterable[A]): Assertion[A] =
     Assertion {
       TestArrow
-        .make[B, Boolean] { value =>
+        .make[A, Boolean] { value =>
           TestTrace.boolean(values.exists(_ == value)) {
             M.value(value) + M.was + M.value(values)
           }
@@ -737,10 +739,10 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires an Iterable to have the same distinct
    * elements as the other Iterable, though not necessarily in the same order.
    */
-  def hasSameElementsDistinct[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    Assertion[Iterable[B]](
+  def hasSameElementsDistinct[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    Assertion[Iterable[A]](
       TestArrow
-        .make[Iterable[B], Boolean] { value =>
+        .make[Iterable[A], Boolean] { value =>
           TestTrace.boolean(value.toSet == other.toSet)(
             M.pretty(value) + M.had + "the same distinct elements as" + M.pretty(other)
           )
@@ -775,13 +777,10 @@ object Assertion extends AssertionVariants {
    * `other` to satisfy the given assertion. The intersection keeps duplicates,
    * as `Seq#intersect` does.
    */
-  def hasIntersection[A, B](
-    other: Iterable[A]
-  )(assertion: Assertion[Iterable[A]])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    Assertion[Iterable[B]](
+  def hasIntersection[A](other: Iterable[A])(assertion: Assertion[Iterable[A]]): Assertion[Iterable[A]] =
+    Assertion[Iterable[A]](
       TestArrow
-        // The elements come from the value, but each one is equal to an `A`.
-        .fromFunction[Iterable[B], Iterable[A]](_.toSeq.intersect[Any](other.toSeq).asInstanceOf[Iterable[A]])
+        .fromFunction[Iterable[A], Iterable[A]](value => value.toSeq.intersect(other.toSeq))
         .withCode("hasIntersection", valueArgument(other)) >>> assertion.arrow
     )
 
@@ -789,15 +788,15 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires an Iterable contain at least one of the
    * specified elements.
    */
-  def hasAtLeastOneOf[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    hasIntersection[A, B](other)(hasSize(isGreaterThanEqualTo(1))).withCode("hasAtLeastOneOf", valueArgument(other))
+  def hasAtLeastOneOf[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    hasIntersection(other)(hasSize(isGreaterThanEqualTo(1))).withCode("hasAtLeastOneOf", valueArgument(other))
 
   /**
    * Makes a new assertion that requires the intersection of an Iterable with
    * `other`, duplicates included, to have at most one element.
    */
-  def hasAtMostOneOf[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    hasIntersection[A, B](other)(hasSize(isLessThanEqualTo(1))).withCode("hasAtMostOneOf", valueArgument(other))
+  def hasAtMostOneOf[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    hasIntersection(other)(hasSize(isLessThanEqualTo(1))).withCode("hasAtMostOneOf", valueArgument(other))
 
   /**
    * Makes a new assertion that requires the first element of an Iterable to
@@ -867,29 +866,29 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires an Iterable contain none of the
    * specified elements.
    */
-  def hasNoneOf[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    hasIntersection[A, B](other)(isEmpty).withCode("hasNoneOf", valueArgument(other))
+  def hasNoneOf[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    hasIntersection(other)(isEmpty).withCode("hasNoneOf", valueArgument(other))
 
   /**
    * Makes a new assertion that requires the intersection of an Iterable with
    * `other`, duplicates included, to have exactly one element.
    */
-  def hasOneOf[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    hasIntersection[A, B](other)(hasSize(equalTo(1))).withCode("hasOneOf", valueArgument(other))
+  def hasOneOf[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    hasIntersection(other)(hasSize(equalTo(1))).withCode("hasOneOf", valueArgument(other))
 
   /**
    * Makes a new assertion that requires an Iterable to have the same elements
    * as the specified Iterable, though not necessarily in the same order.
    * Duplicates count: `Seq(1, 1, 2)` and `Seq(1, 2, 2)` differ.
    */
-  def hasSameElements[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    Assertion[Iterable[B]](
+  def hasSameElements[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    Assertion[Iterable[A]](
       TestArrow
-        .make[Iterable[B], Boolean] { actual =>
+        .make[Iterable[A], Boolean] { actual =>
           val actualSeq = actual.toSeq
           val otherSeq  = other.toSeq
 
-          val result = actualSeq.diff[Any](otherSeq).isEmpty && otherSeq.diff[Any](actualSeq).isEmpty
+          val result = actualSeq.diff(otherSeq).isEmpty && otherSeq.diff(actualSeq).isEmpty
           TestTrace.boolean(result) {
             M.pretty(actualSeq) + M.had + "the same elements as " + M.pretty(otherSeq)
           }
@@ -903,8 +902,8 @@ object Assertion extends AssertionVariants {
    * `other`, so that `other` is a subset of it. Duplicates count: `Seq(1)` does
    * not satisfy `hasSubset(Seq(1, 1))`.
    */
-  def hasSubset[A, B](other: Iterable[A])(implicit eql: Eql[A, B]): Assertion[Iterable[B]] =
-    hasIntersection[A, B](other)(hasSameElements(other)).withCode("hasSubset", valueArgument(other))
+  def hasSubset[A](other: Iterable[A]): Assertion[Iterable[A]] =
+    hasIntersection(other)(hasSameElements(other)).withCode("hasSubset", valueArgument(other))
 
   /**
    * Makes a new assertion that requires the values of a Map to satisfy the
@@ -1061,10 +1060,10 @@ object Assertion extends AssertionVariants {
    * Makes a new assertion that requires a given sequence to start with the
    * specified prefix.
    */
-  def startsWith[A, B](prefix: Seq[A])(implicit eql: Eql[A, B]): Assertion[Seq[B]] =
-    Assertion[Seq[B]](
+  def startsWith[A](prefix: Seq[A]): Assertion[Seq[A]] =
+    Assertion[Seq[A]](
       SmartAssertions
-        .startsWithSeq[Any](prefix)
+        .startsWithSeq(prefix)
         .withCode("startsWith", valueArgument(prefix))
     )
 

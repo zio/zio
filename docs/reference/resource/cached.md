@@ -313,7 +313,7 @@ object RefreshExample extends ZIOAppDefault {
 
 ## Graceful Error Handling
 
-When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it, and its resources are still held. In an `auto` cache, the failed refresh also ends automatic refreshing: no more scheduled refreshes run, but a later call to `refresh` still works.
+When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it, and its resources are still held. In an `auto` cache, the failed refresh also ends automatic refreshing: no more scheduled refreshes run, but a later call to `refresh` still works. When a finalizer of a replaced value dies, an `auto` cache logs the defect and goes on refreshing.
 
 To observe how a cache keeps the previous value when a refresh fails, and how automatic refreshing stops:
 
@@ -432,7 +432,9 @@ Here are some practical examples of using `Cached` for common scenarios:
 
 ### Caching with Resource Acquisition
 
-The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. The resources of a value are released when a refresh replaces it, or when the `Scope` in which the `Cached` was created closes:
+The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. The resources of a value are released when a refresh replaces it, or when the `Scope` in which the `Cached` was created closes. Don't use a `Cached` after that: `get` returns a value that has already been released, also after another `refresh`.
+
+A refresh releases the previous value even if some code that obtained it with `get` still uses it. So call `get` again for each use, rather than keeping the value. Code that uses a resource for a long time can still see it released in the middle of its work, for example with a query that runs while `Cached.auto` refreshes a connection.
 
 ```scala mdoc:compile-only
 import zio._

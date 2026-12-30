@@ -47,8 +47,8 @@ Changing a setting does not repeat, retry or sample anything on its own. For exa
 The following layers and classes build a `TestConfig`:
 
 - `TestConfig.default` provides the default settings: 100 repeats, 100 retries, 200 samples, 1000 shrinks and the identity `checkAspect`.
-- `TestConfig.live(repeats, retries, samples, shrinks, checkAspect)` provides a `TestConfig` with the given settings. `checkAspect` is optional, and it is the identity aspect by default.
-- `TestConfig.Test` is the case class that these layers build, and the `testEnvironment` layer uses `TestConfig.Test(100, 100, 200, 1000, ZIOAspect.identity)`.
+- `TestConfig.live(repeats, retries, samples, shrinks)` provides a `TestConfig` with the given settings, and `TestConfig.live(repeats, retries, samples, shrinks, checkAspect)` also sets the `checkAspect`.
+- `TestConfig.TestV2` is the case class that these layers build, and the `testEnvironment` layer uses `TestConfig.TestV2(100, 100, 200, 1000, ZIOAspect.identity)`. The case class `TestConfig.Test`, which has no `checkAspect`, is deprecated since 2.1.8 in favor of `TestV2`.
 
 ## Reading the Settings
 

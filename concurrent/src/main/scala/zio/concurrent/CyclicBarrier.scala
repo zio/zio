@@ -43,7 +43,7 @@ final class CyclicBarrier private (
   val parties: Int,
   _action: UIO[Any]
 ) {
-  import CyclicBarrier.newPromise
+  import CyclicBarrier.{newPromise, trace}
 
   @volatile private var _broken: Boolean           = false
   @volatile private var _lock: Promise[Unit, Unit] = newPromise()
@@ -51,14 +51,14 @@ final class CyclicBarrier private (
 
   private val semaphore = Semaphore.unsafe.make(1)(Unsafe)
 
-  private def break(implicit trace: Trace): UIO[Unit] =
+  private def break: UIO[Unit] =
     semaphore.withPermit(ZIO.succeed {
       _broken = true
       _lock.unsafe.done(Exit.failUnit)(Unsafe)
       ()
     })
 
-  private def succeedAndReset(implicit trace: Trace): UIO[Unit] =
+  private val succeedAndReset =
     semaphore.withPermit(ZIO.succeed {
       _lock.unsafe.done(Exit.unit)(Unsafe)
       resetUnsafe()
@@ -87,7 +87,7 @@ final class CyclicBarrier private (
    * with `()` when the barrier is already broken, and when it breaks while
    * waiting (because of `reset` or the interruption of another waiting party).
    */
-  def await(implicit trace: Trace): IO[Unit, Int] =
+  val await: IO[Unit, Int] =
     ZIO.uninterruptibleMask { restore =>
       semaphore.withPermit {
         ZIO.succeed {
@@ -118,7 +118,7 @@ final class CyclicBarrier private (
    * waiting party is interrupted, and `false` again after `reset` or when a
    * cycle whose barrier action was running finishes.
    */
-  def isBroken(implicit trace: Trace): UIO[Boolean] =
+  def isBroken: UIO[Boolean] =
     ZIO.succeed(_broken)
 
   /**
@@ -127,7 +127,7 @@ final class CyclicBarrier private (
    * the barrier broke, until `reset` or until a cycle whose barrier action was
    * running finishes.
    */
-  def waiting(implicit trace: Trace): UIO[Int] =
+  def waiting: UIO[Int] =
     ZIO.succeed(_waiting)
 
   /**
@@ -136,20 +136,21 @@ final class CyclicBarrier private (
    * The waiting parties fail with `()`. Afterwards the barrier is not broken
    * and no party is waiting.
    */
-  def reset(implicit trace: Trace): UIO[Unit] =
+  def reset: UIO[Unit] =
     semaphore.withPermit(ZIO.succeed(resetUnsafe()))
 
 }
 
 /** Constructors for [[CyclicBarrier]]. */
 object CyclicBarrier {
+  private implicit def trace: Trace = Trace.empty
 
   /**
    * Creates a barrier for `parties` fibers, with no barrier action. `parties`
    * is not checked: with `0`, `await` does not complete until the barrier is
    * reset or broken, and then fails with `()`.
    */
-  def make(parties: Int)(implicit trace: Trace): UIO[CyclicBarrier] =
+  def make(parties: Int): UIO[CyclicBarrier] =
     make(parties, Exit.unit)
 
   /**
@@ -158,7 +159,7 @@ object CyclicBarrier {
    * released. When `action` dies, that last party dies with the same defect,
    * the other parties of the cycle keep waiting, and the barrier is not broken.
    */
-  def make(parties: Int, action: UIO[Any])(implicit trace: Trace): UIO[CyclicBarrier] =
+  def make(parties: Int, action: UIO[Any]): UIO[CyclicBarrier] =
     ZIO.succeed(new CyclicBarrier(parties, action))
 
   private def newPromise(): Promise[Unit, Unit] =

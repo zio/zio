@@ -2,6 +2,8 @@ package zio.internal.macros
 
 import zio.internal.macros.LayerTree._
 
+import scala.collection.mutable
+
 final case class Graph[Key, A](
   nodes: List[Node[Key, A]],
   keyEquals: (Key, Key) => Boolean,
@@ -37,18 +39,59 @@ final case class Graph[Key, A](
   private def findNodeWithOutput(output: Key): Option[Node[Key, A]] =
     nodes.find(_.outputs.exists(keyEquals(_, output))).orElse(unknownLayerFactory(output))
 
+  /**
+   * The id of the shared sub-graph of each node that has already been built. A
+   * node reachable by many paths through the dependency DAG is defined once,
+   * and every use of it is a `Ref`.
+   *
+   * Without this the emitted `LayerTree` has one leaf per distinct path through
+   * the graph, which is exponential in the number of layers.
+   *
+   * Keyed by identity because `nodes` holds one instance per provided layer.
+   */
+  private val treeCache  = new java.util.IdentityHashMap[Node[Key, A], Integer]
+  private var nextTreeId = 0
+
+  /**
+   * Definitions of the shared sub-graphs, in the order they were built: a
+   * sub-graph is always preceded by every sub-graph it references. A tree built
+   * by this graph holds only `Ref`s to them, so attach them to it with
+   * `LayerTree.withSharedDefs`.
+   */
+  private val sharedDefs = mutable.ListBuffer.empty[(Int, LayerTree[A])]
+
+  def sharedSubTrees: List[(Int, LayerTree[A])] = sharedDefs.toList
+
   private def buildNode(
     node: Node[Key, A],
     seen: Set[Node[Key, A]]
   ): Either[::[GraphError[Key, A]], LayerTree[A]] =
-    forEach(node.inputs) { input =>
-      for {
-        out    <- getNodeWithOutput(input, error = GraphError.missingTransitiveDependency(node, input))
-        _      <- assertNonCircularDependency(node, seen, out)
-        result <- buildNode(out, seen + out)
-      } yield result
-    }.map {
-      _.distinct.combineHorizontally >>> LayerTree.succeed(node.value)
+    treeCache.get(node) match {
+      case null =>
+        forEach(node.inputs) { input =>
+          for {
+            out    <- getNodeWithOutput(input, error = GraphError.missingTransitiveDependency(node, input))
+            _      <- assertNonCircularDependency(node, seen, out)
+            result <- buildNode(out, seen + out)
+          } yield result
+        }.map { children =>
+          val body = children.distinct.combineHorizontally >>> LayerTree.succeed(node.value)
+          // Leaves stay inline. An emitter must be able to tell a layer written by
+          // the user, whose output it prunes to its static type, from a composed
+          // sub-graph, whose output it does not prune. A `Ref` hides which one it
+          // is, so a shared leaf would lose its pruning.
+          if (node.inputs.isEmpty) body
+          else {
+            val id = nextTreeId
+            nextTreeId += 1
+            treeCache.put(node, id)
+            sharedDefs += (id -> body)
+            // The first use is a `Ref` like every later one, so that `distinct`
+            // merges two uses of the same node.
+            LayerTree.Ref(id)
+          }
+        }
+      case id => Right(LayerTree.Ref(id.intValue))
     }
 
   private def assertNonCircularDependency(

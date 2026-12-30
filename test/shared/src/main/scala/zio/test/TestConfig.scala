@@ -53,8 +53,11 @@ trait TestConfig extends Serializable {
 
   /**
    * Aspect that should be applied to each check sample.
+   *
+   * NOTE: default implementation for backward compatibility. Remove in next
+   * major version.
    */
-  def checkAspect: TestAspect.CheckAspect
+  def checkAspect: TestAspect.CheckAspect = ZIOAspect.identity
 }
 
 /**
@@ -68,15 +71,21 @@ object TestConfig {
   implicit val tag: Tag[TestConfig] = Tag(EnvironmentTag.tagFromTagMacro[TestConfig])
 
   /**
+   * A `TestConfig` with the given settings and an identity `checkAspect`.
+   */
+  @deprecated("use TestV2", "2.1.8")
+  final case class Test(repeats: Int, retries: Int, samples: Int, shrinks: Int) extends TestConfig
+
+  /**
    * A `TestConfig` with the given settings, including the aspect applied to
    * each `check` sample.
    */
-  final case class Test(
+  final case class TestV2(
     repeats: Int,
     retries: Int,
     samples: Int,
     shrinks: Int,
-    checkAspect: TestAspect.CheckAspect
+    override val checkAspect: TestAspect.CheckAspect
   ) extends TestConfig
 
   /**
@@ -93,13 +102,32 @@ object TestConfig {
     repeats: Int,
     retries: Int,
     samples: Int,
-    shrinks: Int,
-    checkAspect: TestAspect.CheckAspect = ZIOAspect.identity
+    shrinks: Int
   )(implicit
     trace: Trace
   ): ZLayer[Any, Nothing, TestConfig] =
     ZLayer.scoped {
-      val testConfig = Test(repeats, retries, samples, shrinks, checkAspect)
+      val testConfig = TestV2(repeats, retries, samples, shrinks, ZIOAspect.identity)
+      withTestConfigScoped(testConfig).as(testConfig)
+    }
+
+  /**
+   * Constructs a new `TestConfig` service with the specified settings.
+   *
+   * Note: manual overload instead of default argument for binary compatibility.
+   * Remove in next major version.
+   */
+  def live(
+    repeats: Int,
+    retries: Int,
+    samples: Int,
+    shrinks: Int,
+    checkAspect: TestAspect.CheckAspect
+  )(implicit
+    trace: Trace
+  ): ZLayer[Any, Nothing, TestConfig] =
+    ZLayer.scoped {
+      val testConfig = TestV2(repeats, retries, samples, shrinks, checkAspect)
       withTestConfigScoped(testConfig).as(testConfig)
     }
 

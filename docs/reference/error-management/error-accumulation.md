@@ -93,7 +93,7 @@ trait ZIO[-R, +E, +A] {
 }
 ```
 
-Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`.
+Like `zip`, it uses `Zippable` to flatten the result, so `a validate b validate c` on three `Int` effects gives `(Int, Int, Int)` rather than `((Int, Int), Int)`. `ZIO#validatePar` does not flatten: it returns `(A, B)`, so chained calls give nested tuples.
 
 If none of the effectful operations fails, it results like the `zip` operator. Otherwise, when it reaches the first error it won't stop, instead, it will continue the zip operation until it reaches the final effect while combining:
 
@@ -135,7 +135,7 @@ object MainApp extends ZIOAppDefault {
 // "
 ```
 
-The `ZIO#validatePar` operator is similar to the `ZIO#validate` operator zips two effects but in parallel. As this operator doesn't fail fast, unlike the `ZIO#zipPar` if it reaches a failure, it won't interrupt another running effect. If both effects fail, it will combine their causes with `Cause.Both`. Like `validate`, it flattens the tuples of chained calls:
+The `ZIO#validatePar` operator is similar to the `ZIO#validate` operator zips two effects but in parallel. As this operator doesn't fail fast, unlike the `ZIO#zipPar` if it reaches a failure, it won't interrupt another running effect. If both effects fail, it will combine their causes with `Cause.Both`:
 
 ```scala mdoc:compile-only
 import zio._
@@ -147,7 +147,7 @@ object MainApp extends ZIOAppDefault {
   val f4 = ZIO.succeed(4) *> ZIO.fail("Oh error!")
   val f5 = ZIO.succeed(5).debug
 
-  val myApp: ZIO[Any, String, (Int, Int, Int)] =
+  val myApp: ZIO[Any, String, ((((Int, Int), Int), Int), Int)] =
     f1 validatePar f2 validatePar f3 validatePar f4 validatePar f5
 
   def run = myApp.cause.map(_.untraced).debug.uncause

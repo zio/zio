@@ -66,7 +66,7 @@ package object test extends CompileVariants {
     private val sizedLive  = Sized.live(100)(Trace.empty)
     private val configLive = TestConfig.live(100, 100, 200, 1000)(Trace.empty)
     private val defaultTestConfig =
-      TestConfig.Test(100, 100, 200, 1000, ZIOAspect.identity)
+      TestConfig.TestV2(100, 100, 200, 1000, ZIOAspect.identity)
 
     /** A layer that passes on the `TestEnvironment` it is given. */
     val any: ZLayer[TestEnvironment, Nothing, TestEnvironment] =

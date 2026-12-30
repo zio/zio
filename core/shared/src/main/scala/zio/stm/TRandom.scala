@@ -448,7 +448,7 @@ object TRandom extends Serializable {
     def rndBytes(seed: Seed, length: Int): (Chunk[Byte], Seed) = {
       val rng   = new SRandom(seed)
       val array = Array.ofDim[Byte](length)
-      SRandom.nextBytes(array)
+      rng.nextBytes(array)
       val nextSeed = rng.nextLong()
       (Chunk.fromArray(array), nextSeed)
     }

@@ -1182,10 +1182,13 @@ These operators do not fit a family:
 | ------------------------------ | ---------------------------------------------------------------------------------- |
 | `ZIO#onDone`                   | Runs one callback with the value or another with the error, and succeeds with `()` |
 | `ZIO#timedWith`                | Like `ZIO#timed`, with the effect that reads the current time given as a parameter |
+| `ZIO#raceAwait`                | Another name for `ZIO#race`                                                        |
+| `ZIO#raceFirstAwait`           | Another name for `ZIO#raceFirst`                                                   |
 | `ZIO#toFutureWith`             | Like `ZIO#toFuture`, with a function that turns the error into a `Throwable`       |
 | `ZIO.configProviderWith`       | Passes the current `ConfigProvider` to a function                                  |
 | `ZIO.withConfigProviderScoped` | Sets the `ConfigProvider` until the scope closes                                   |
 | `ZIO.unshift`                  | Lets the fiber leave the current executor; it does not shift back automatically    |
+| `ZIO.infinity`                 | Like `ZIO.never`, and the fiber is not garbage-collected unless it is interrupted  |
 | `ZIO.whileLoop`                | A low-level loop with direct runtime support; use it only for performance          |
 
 ## ZIO Aspect

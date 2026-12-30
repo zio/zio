@@ -17,7 +17,7 @@
 package zio
 
 import zio.internal.LoomSupport.LoomNotAvailableException
-import zio.internal.{Blocking, LoomSupport}
+import zio.internal.{Blocking, IsFatal, LoomSupport}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 /**
@@ -44,6 +44,14 @@ private[zio] trait RuntimePlatformSpecific {
    */
   final val defaultBlockingExecutor: Executor =
     Blocking.blockingExecutor
+
+  /**
+   * An `IsFatal` that matches `VirtualMachineError`s, such as
+   * `StackOverflowError`, and no other error. Kept for binary compatibility:
+   * which errors count as fatal is no longer configurable.
+   */
+  @deprecated("IsFatal is deprecated, kept only for binary compatability.", "2.1.21")
+  final val defaultFatal: IsFatal = IsFatal.empty
 
   /**
    * The loggers of a new runtime: one logger that writes the entries of level

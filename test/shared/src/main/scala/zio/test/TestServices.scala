@@ -48,7 +48,7 @@ object TestServices {
       Annotations.Test(Ref.unsafe.make(TestAnnotationMap.empty)(Unsafe)),
       Live.Test(DefaultServices.live),
       Sized.Test(FiberRef.unsafe.make(100)(Unsafe)),
-      TestConfig.Test(100, 100, 200, 1000, ZIOAspect.identity)
+      TestConfig.TestV2(100, 100, 200, 1000, ZIOAspect.identity)
     )
 
   /** The fiber-local ZIO Test services, starting as `test`. */

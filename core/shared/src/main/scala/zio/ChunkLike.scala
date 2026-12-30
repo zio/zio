@@ -40,6 +40,10 @@ trait ChunkLike[+A]
     with StrictOptimizedSeqOps[A, Chunk, Chunk[A]]
     with IterableFactoryDefaults[A, Chunk] { self: Chunk[A] =>
 
+  // this weird () is there to trigger the create of synthetic method $init$ and maintain binary compatibility
+  // removing it should trigger a mima failure
+  ()
+
   /**
    * Returns a chunk with `a1` added at the end.
    */
@@ -100,15 +104,25 @@ trait ChunkLike[+A]
     }
     if (B0 eq null) Chunk.empty
     else {
-      implicit val B: ClassTag[B] = B0
-      val dest: Array[B]          = Array.ofDim(total)
-      val it                      = chunks.iterator
-      var n                       = total
-      while (it.hasNext) {
-        val chunk = it.next()
-        n -= chunk.length
-        chunk.toArray(n, dest)
+      def copyChunks(chunks: List[Chunk[B]], dest: Array[B]): Array[B] = {
+        val it = chunks.iterator
+        var n  = dest.length
+        while (it.hasNext) {
+          val chunk = it.next()
+          n -= chunk.length
+          chunk.toArray(n, dest)
+        }
+        dest
       }
+
+      // The class tag of the first non-empty inner chunk fits only when every element is of that class. When one is
+      // not, the copy throws, and the elements go into an array of references instead, as in `toArray`.
+      val dest =
+        try copyChunks(chunks, B0.newArray(total))
+        catch {
+          case _: ClassCastException | _: ArrayStoreException =>
+            copyChunks(chunks, Array.ofDim[AnyRef](total).asInstanceOf[Array[B]])
+        }
       Chunk.fromArray(dest)
     }
   }

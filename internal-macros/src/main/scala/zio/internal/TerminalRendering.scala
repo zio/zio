@@ -254,6 +254,16 @@ private[zio] object TerminalRendering {
 ${line.yellow}
 """.stripMargin
 
+  def superfluousProvideCustomError: String =
+    s"""${title("ZLayer Warning").yellow}
+
+ ${s"You are using ${methodName("provideCustom")} unnecessarily.".bold}
+ None of the default services are required.
+ Simply use ${methodName("provide")} instead.
+       
+${line.yellow}
+""".stripMargin
+
   /**
    * Pluralizes a word based on the number of items.
    */
