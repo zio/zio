@@ -31,7 +31,7 @@ ZIO 2.3 needs a more recent JDK and a more recent Scala. It doesn't remove or ch
 | Scala 3 | 3.3 or later | 3.9 or later |
 
 - **JDK 17:** ZIO 2.3 is compiled for Java 17, so an older JVM can't load it. See https://github.com/zio/zio/pull/11909.
-- **Scala 3.9:** an older Scala 3 compiler, 3.3 LTS included, can't read ZIO 2.3. It reports `TASTy signature has wrong version`. See https://github.com/zio/zio/pull/11909.
+- **Scala 3.9:** an older Scala 3 compiler, 3.3 LTS included, can't read ZIO 2.3. It reports an error such as `TASTy signature has wrong version` or `Forward incompatible TASTy file`. See https://github.com/zio/zio/pull/11909.
 - **Scala 2.12 is no longer supported:** move to Scala 2.13 or 3 first, or stay on ZIO 2.2. See https://github.com/zio/zio/pull/11920.
 - **`scala-collection-compat` no longer comes with `zio`:** if your code imports `scala.collection.compat` and doesn't declare this dependency, add it to your build. See https://github.com/zio/zio/pull/11920.
 
@@ -68,7 +68,7 @@ This code compiles, but its result can change. The changes that are the most lik
 
 `ZIO#raceAll`, `ZIO.raceAll` and `ZIO.raceFirst` now interrupt the losers and wait until their finalizers have run, as `race` and `ZIO#raceFirst` do. Before, they returned at once. See https://github.com/zio/zio/pull/11912.
 
-**What to check:** a race takes longer when a loser has a slow finalizer. It never returns if a loser can't be interrupted and never ends. To return at once, as before, call `disconnect` on each effect:
+**What to check:** a race takes longer when a loser has a slow finalizer. It never returns if a loser can't be interrupted and never ends. All the losers are interrupted at once, no longer one after the other. To return at once, as before, call `disconnect` on each effect:
 
 ```scala mdoc:compile-only
 import zio._
@@ -96,6 +96,8 @@ ZIO.tagged("my_tag", "default") {
 - With nested `ZIO.tagged` calls, the inner one wins. `ZIO.taggedScoped`, and `tagged` on `ZIOAspect`, `ZStream`, `ZStreamAspect` and `ZSink`, follow the same rule.
 - With several `Metric#tagged` calls, the last one wins.
 - A tag of the metric wins over a tag set with `ZIO.tagged`.
+- When a fiber that set a tag is joined, its value wins. When two parallel effects or two layers set the same tag, only one value stays.
+- Two values for the same key in one call, such as `tagged(Set(MetricLabel("key", "a"), MetricLabel("key", "b")))`, are both kept.
 
 **What to check:** the dashboards and alerts that use the value that is now replaced. To keep both values, use two keys.
 
@@ -112,8 +114,9 @@ Before, most operators lost the elements, never ended or failed with an unrelate
 - `rechunk` and `grouped`, which used 1 instead
 - `mapZIOPar` with a `bufferSize` below 1, which used 1 instead
 - `ZStream.fromIterable(chunk, 0)` when the collection is a `Chunk`, which ignored the size
+- most operators when there was nothing to process, such as `ZStream.mergeAll(0)()`, `ZStream.empty.mapZIOPar(0)(f)` or `ZStream.fromIterable(Nil, 0)`, which returned an empty stream
 
-**What to check:** the code that computes a size:
+**What to check:** the code that computes a size. A size taken from a collection, as in `ZStream.fromIterable(items).mapZIOPar(items.size)(f)`, only fails when the collection is empty. Set a minimum:
 
 ```scala mdoc:compile-only
 import zio.stream._
@@ -126,7 +129,7 @@ A count can still be 0: `take(0)`, `drop(0)` and `ZSink.collectAllN(0)` don't ch
 
 ### A Timeout of Zero Always Times Out
 
-With a zero or negative duration, `timeout`, `timeoutTo`, `timeoutFail` and `timeoutFailCause` now always time out. Before, the effect sometimes won the race, so the result changed from one run to the next. The `timeout` operators of `ZStream` follow the same rule. See https://github.com/zio/zio/pull/11907.
+With a zero or negative duration, `timeout`, `timeoutTo`, `timeoutFail` and `timeoutFailCause` now always time out. Before, the effect and the timeout raced: a short effect nearly always won, a longer one lost. The `timeout` operators of `ZStream` follow the same rule. See https://github.com/zio/zio/pull/11907.
 
 The effect doesn't start at all, except in an uninterruptible region, where its uninterruptible parts still run.
 
@@ -134,7 +137,7 @@ The effect doesn't start at all, except in an uninterruptible region, where its 
 
 ### A List With an Incomplete Element No Longer Uses Its Default
 
-`withDefault` and `optional` on a list or a table now apply only when the list or the table is absent. When an element exists but lacks a field, loading fails. Before, the default replaced the whole list, which hid the mistake. See https://github.com/zio/zio/pull/11927.
+`withDefault` and `optional` on a list or a table now apply only when the list or the table is absent. When an element exists but lacks a field, loading fails. The exception is a list that has another key next to its indices, such as `people.count` next to `people[0].name`: it still counts as absent. Before, the default replaced the whole list, which hid the mistake. See https://github.com/zio/zio/pull/11927.
 
 ```scala mdoc:compile-only
 import zio._
@@ -209,7 +212,7 @@ For the streams, also look for the sizes that are computed or read from the conf
 
 ```bash
 grep -rnE --include='*.scala' \
-  'fromIterable|rechunk|grouped|sliding|mapZIOPar|flatMapPar|mergeAll|groupByKey|buffer|chunkSize' .
+  'ZStream\.(from|range|mergeAll)|rechunk|grouped|sliding|groupBy|mapZIOPar|flatMapPar|flattenPar|flattenStreamsPar|mergeAll|buffer|broadcast|toQueue|toHub|chunkSize|bufferSize|decodeChars' .
 ```
 
 Both commands also report code that isn't affected. For each result, read the "What to check" paragraph of the operator.
