@@ -97,6 +97,9 @@ private final class UnboundedHub[A] extends Hub[A] {
           empty
         }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed
+
       def poll(default: A): A =
         if (unsubscribed) default
         else {

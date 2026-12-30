@@ -5,6 +5,7 @@ import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
 import scala.collection.Factory
+import scala.collection.mutable
 import scala.reflect.ClassTag
 
 object ChunkSpec extends ZIOBaseSpec {
@@ -318,6 +319,33 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c.flatMap(f).toList)(equalTo(c.toList.flatMap(f.andThen(_.toList))))
       }
     },
+    suite("flatMap with elements of different classes")(
+      test("keeps primitive values of different types and strings") {
+        val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2L, 'c'))
+      },
+      // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+      test("keeps an array of strings followed by a primitive value") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk.fromArray(Array("a")) else Chunk[Any](i))
+        assertTrue(chunk == Chunk[Any]("a", 2))
+      } @@ jvmOnly,
+      test("keeps a primitive value followed by an array of strings") {
+        val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk[Any](i) else Chunk.fromArray(Array("a")))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps the elements of lists") {
+        val chunk = Chunk[Any](1, "a", 2.0).flatMap(List(_))
+        assertTrue(chunk == Chunk[Any](1, "a", 2.0))
+      },
+      test("keeps the elements of flattened chunks") {
+        val chunk = Chunk[Chunk[Any]](Chunk(1), Chunk("a"), Chunk(true)).flatten
+        assertTrue(chunk == Chunk[Any](1, "a", true))
+      },
+      test("keeps the elements of a vector of values of different classes") {
+        val chunk = Chunk(1).flatMap(_ => Vector[Any](1, "a"))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      }
+    ),
     test("flatten") {
       val chunk = Chunk(Some(1), Some(2), None, None)
       assertTrue(chunk.flatten == Chunk(1, 2))
@@ -552,6 +580,43 @@ object ChunkSpec extends ZIOBaseSpec {
           c1.hashCode == c3.hashCode
       )(Assertion.isTrue)
     },
+    test("mutable seq consistency") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2, 3)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3)
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
+    test("mutable seq inequality for different lengths") {
+      val chunk       = Chunk(1, 2, 3)
+      val arrayBuffer = mutable.ArrayBuffer(1, 2)
+      val listBuffer  = mutable.ListBuffer(1, 2, 3, 4)
+      assert(
+        chunk != arrayBuffer &&
+          arrayBuffer != chunk &&
+          chunk != listBuffer &&
+          listBuffer != chunk
+      )(Assertion.isTrue)
+    },
+    test("empty mutable seq consistency") {
+      val chunk       = Chunk()
+      val arrayBuffer = mutable.ArrayBuffer.empty[Int]
+      val listBuffer  = mutable.ListBuffer.empty[Int]
+      assert(
+        chunk == arrayBuffer &&
+          arrayBuffer == chunk &&
+          chunk == listBuffer &&
+          listBuffer == chunk &&
+          chunk.hashCode == arrayBuffer.hashCode &&
+          chunk.hashCode == listBuffer.hashCode
+      )(Assertion.isTrue)
+    },
     test("nullArrayBug") {
       val c = Chunk.fromArray(Array(1, 2, 3, 4, 5))
 
@@ -776,6 +841,21 @@ object ChunkSpec extends ZIOBaseSpec {
           as.updated(i % 256, as(i % 256) + a)
         }
         assertTrue(chunk.sum == 257)
+      },
+      test("apply returns a null value set by updated") {
+        val chunk = Chunk("a", "b", "c").updated(1, "x").updated(1, null)
+        assertTrue(chunk(1) == null, chunk.toList == List("a", null, "c"))
+      }
+    ),
+    suite("dedupe")(
+      test("keeps the first element of each run") {
+        assertTrue(Chunk(1, 1, 2, 2, 1).dedupe == Chunk(1, 2, 1))
+      },
+      test("keeps the first of the null elements at the start") {
+        assertTrue(Chunk[String](null, null, "a", "a", null).dedupe == Chunk[String](null, "a", null))
+      },
+      test("returns an empty chunk for an empty chunk") {
+        assertTrue(Chunk.empty[Int].dedupe.isEmpty)
       }
     ),
     test("toArray works correctly with concatenated bit chunks") {
@@ -1009,6 +1089,170 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk1 = Chunk.fromArray(arr1).flatMap(_ => Chunk.fromArray(arr2))
         val chunk2 = Chunk.fill(10000)(1L)
         assertTrue(chunk1 == chunk2)
+      }
+    ),
+    suite("array chunks over a part of their array")(
+      test("toArray") {
+        val chunk: Chunk[Int] = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.toArray.toList == List(2, 3, 4))
+      },
+      test("foreach") {
+        val chunk   = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        val visited = mutable.ListBuffer.empty[Int]
+        chunk.foreach(i => visited += i)
+        assertTrue(visited.toList == List(2, 3, 4))
+      },
+      test("foreach, from the start of the array") {
+        val chunk   = Chunk.IntArray(Array(0, 1, 2), 0, 2)
+        val visited = mutable.ListBuffer.empty[Int]
+        chunk.foreach(i => visited += i)
+        assertTrue(visited.toList == List(0, 1))
+      },
+      test("iterator") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.iterator.toList == List(2, 3, 4))
+      },
+      test("iterator, from the start of the array") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2), 0, 2)
+        assertTrue(chunk.iterator.toList == List(0, 1))
+      },
+      test("foldRight") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.foldRight(List.empty[Int])((i, list) => i :: list) == List(2, 3, 4))
+      },
+      test("collectWhile") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.collectWhile { case i if i < 4 => i } == Chunk(2, 3))
+      },
+      test("collectWhile that keeps every element") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.collectWhile { case i => i } == Chunk(2, 3, 4))
+      },
+      test("dropWhile") {
+        val chunk = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        assertTrue(chunk.dropWhile(i => i < 3) == Chunk(3, 4))
+      },
+      test("dropWhile runs its predicate only on the elements of the chunk") {
+        val chunk   = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        var visited = List.empty[Int]
+        chunk.dropWhile { i =>
+          visited = visited :+ i
+          true
+        }
+        assertTrue(visited == List(2, 3, 4))
+      },
+      test("updated") {
+        val chunk    = Chunk.IntArray(Array(0, 1, 2, 3, 4, 5), 2, 3)
+        val iterator = chunk.updated(0, 9).chunkIterator
+        assertTrue(iterator.nextAt(0) == 9, iterator.nextAt(1) == 3, iterator.nextAt(2) == 4)
+      },
+      test("map on AnyRefArray") {
+        val chunk = Chunk.AnyRefArray(Array("a", "b", "c", "d"), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk("b", "c"))
+      },
+      test("takeWhile on AnyRefArray") {
+        val chunk = Chunk.AnyRefArray(Array("a", "b", "c", "d"), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != "c") == Chunk("b"))
+      },
+      test("takeWhile that keeps every element, on AnyRefArray") {
+        val chunk = Chunk.AnyRefArray(Array("a", "b", "c", "d"), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk("b", "c"))
+      },
+      test("map on ByteArray") {
+        val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2.toByte, 3.toByte))
+      },
+      test("takeWhile on ByteArray") {
+        val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3.toByte) == Chunk(2.toByte))
+      },
+      test("takeWhile that keeps every element, on ByteArray") {
+        val chunk = Chunk.ByteArray(Array[Byte](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.toByte, 3.toByte))
+      },
+      test("map on CharArray") {
+        val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk('b', 'c'))
+      },
+      test("takeWhile on CharArray") {
+        val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 'c') == Chunk('b'))
+      },
+      test("takeWhile that keeps every element, on CharArray") {
+        val chunk = Chunk.CharArray(Array('a', 'b', 'c', 'd'), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk('b', 'c'))
+      },
+      test("map on IntArray") {
+        val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2, 3))
+      },
+      test("takeWhile on IntArray") {
+        val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3) == Chunk(2))
+      },
+      test("takeWhile that keeps every element, on IntArray") {
+        val chunk = Chunk.IntArray(Array(1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2, 3))
+      },
+      test("map on LongArray") {
+        val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2L, 3L))
+      },
+      test("takeWhile on LongArray") {
+        val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3L) == Chunk(2L))
+      },
+      test("takeWhile that keeps every element, on LongArray") {
+        val chunk = Chunk.LongArray(Array(1L, 2L, 3L, 4L), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2L, 3L))
+      },
+      test("map on DoubleArray") {
+        val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2.0, 3.0))
+      },
+      test("takeWhile on DoubleArray") {
+        val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3.0) == Chunk(2.0))
+      },
+      test("takeWhile that keeps every element, on DoubleArray") {
+        val chunk = Chunk.DoubleArray(Array(1.0, 2.0, 3.0, 4.0), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.0, 3.0))
+      },
+      test("map on FloatArray") {
+        val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2.0f, 3.0f))
+      },
+      test("takeWhile on FloatArray") {
+        val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3.0f) == Chunk(2.0f))
+      },
+      test("takeWhile that keeps every element, on FloatArray") {
+        val chunk = Chunk.FloatArray(Array(1.0f, 2.0f, 3.0f, 4.0f), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.0f, 3.0f))
+      },
+      test("map on ShortArray") {
+        val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(2.toShort, 3.toShort))
+      },
+      test("takeWhile on ShortArray") {
+        val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != 3.toShort) == Chunk(2.toShort))
+      },
+      test("takeWhile that keeps every element, on ShortArray") {
+        val chunk = Chunk.ShortArray(Array[Short](1, 2, 3, 4), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(2.toShort, 3.toShort))
+      },
+      test("map on BooleanArray") {
+        val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
+        assertTrue(chunk.map(a => a) == Chunk(false, true))
+      },
+      test("takeWhile on BooleanArray") {
+        val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
+        assertTrue(chunk.takeWhile(a => a != true) == Chunk(false))
+      },
+      test("takeWhile that keeps every element, on BooleanArray") {
+        val chunk = Chunk.BooleanArray(Array(true, false, true, false), 1, 2)
+        assertTrue(chunk.takeWhile(_ => true) == Chunk(false, true))
       }
     ),
     suite("fromIterable array")(

@@ -5,7 +5,7 @@ import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
 import zio.{Chunk, ZIO, ZIOBaseSpec}
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 object TArraySpec extends ZIOBaseSpec {
 
@@ -790,7 +790,13 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.empty[Int].commit
           result <- tArray.maxOption.commit
         } yield assert(result)(isNone)
-      }
+      },
+      test("passes a leading null to the Ordering") {
+        for {
+          tArray <- TArray.make[String](null, "b").commit
+          result <- tArray.maxOption.commit.exit
+        } yield assert(result)(dies(isSubtype[NullPointerException](anything)))
+      } @@ exceptJS
     ),
     suite("minOption")(
       test("computes correct minimum") {
@@ -825,6 +831,18 @@ object TArraySpec extends ZIOBaseSpec {
           result <- tArray.reduceOption(_ + _).commit
         } yield assert(result)(isNone)
       },
+      test("returns Some(null) for an array holding a single null") {
+        for {
+          tArray <- TArray.make[String](null).commit
+          result <- tArray.reduceOption(_ + _).commit
+        } yield assert(result)(isSome(isNull))
+      },
+      test("passes null elements and null results to op") {
+        for {
+          tArray <- TArray.make[String](null, "a", "b", "c").commit
+          result <- tArray.reduceOption((acc, a) => if (a == "b") null else s"$acc+$a").commit
+        } yield assert(result)(isSome(equalTo("null+c")))
+      },
       test("is atomic") {
         for {
           tArray    <- makeStair(N).commit
@@ -852,6 +870,20 @@ object TArraySpec extends ZIOBaseSpec {
           tArray <- TArray.empty[Int].commit
           result <- tArray.reduceOptionSTM(sumSucceed).commit
         } yield assert(result)(isNone)
+      },
+      test("returns Some(null) for an array holding a single null") {
+        for {
+          tArray <- TArray.make[String](null).commit
+          result <- tArray.reduceOptionSTM((acc: String, a: String) => STM.succeed(acc + a)).commit
+        } yield assert(result)(isSome(isNull))
+      },
+      test("passes null elements and null results to op") {
+        for {
+          tArray <- TArray.make[String](null, "a", "b", "c").commit
+          result <- tArray
+                      .reduceOptionSTM((acc: String, a: String) => STM.succeed(if (a == "b") null else s"$acc+$a"))
+                      .commit
+        } yield assert(result)(isSome(equalTo("null+c")))
       },
       test("is atomic") {
         for {
@@ -896,6 +928,32 @@ object TArraySpec extends ZIOBaseSpec {
           result == ((expected.toList, Chunk.fromIterable(expected))),
           after == ((expected.toList, Chunk.fromIterable(expected)))
         )
+      },
+      test("toList is run again when an element changes") {
+        for {
+          tArray <- TArray.make(0, 0, 0).commit
+          read    = new AtomicBoolean(false)
+          fiber <- tArray.toList.flatMap { list =>
+                     read.set(true)
+                     if (list.contains(1)) STM.succeed(list) else STM.retry
+                   }.commit.fork
+          _    <- ZIO.succeed(read.get).repeatUntil(identity)
+          _    <- tArray.update(1, _ => 1).commit
+          list <- fiber.join
+        } yield assertTrue(list == List(0, 1, 0))
+      },
+      test("toChunk is run again when an element changes") {
+        for {
+          tArray <- TArray.make(0, 0, 0).commit
+          read    = new AtomicBoolean(false)
+          fiber <- tArray.toChunk.flatMap { chunk =>
+                     read.set(true)
+                     if (chunk.contains(1)) STM.succeed(chunk) else STM.retry
+                   }.commit.fork
+          _     <- ZIO.succeed(read.get).repeatUntil(identity)
+          _     <- tArray.update(1, _ => 1).commit
+          chunk <- fiber.join
+        } yield assertTrue(chunk == Chunk(0, 1, 0))
       }
     ),
     suite("size") {

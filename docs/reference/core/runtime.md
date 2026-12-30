@@ -354,6 +354,7 @@ Runtime flags switch features of the runtime on or off for the fibers that run a
 | `RuntimeMetrics`      | disabled | Fibers update the metrics in `Metric.runtime` (fibers started, lifetimes, failures)                |
 | `EagerShiftBack`      | disabled | After a blocking effect, the fiber shifts back to the default executor at once                     |
 | `OpLog`               | disabled | Nothing: the runtime does not read it                                                              |
+| `WorkStealing`        | disabled | Nothing: it is not implemented, and `Runtime.enableWorkStealing` is deprecated                     |
 
 Each flag has a layer that enables it: `Runtime.enableCurrentFiber`, `Runtime.enableOpSupervision`, `Runtime.enableRuntimeMetrics`, `Runtime.enableCooperativeYielding`, `Runtime.enableFiberRoots` and `Runtime.enableOpLog`. `Runtime.enableFlags` and `Runtime.disableFlags` take any flags. Like the other runtime layers, we provide them to a region or set them in `bootstrap`:
 

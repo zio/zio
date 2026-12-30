@@ -290,7 +290,7 @@ A reload replaces the service in two steps. First, it closes the scope of the cu
 
 `Reloadable#get` returns the service that is current when `get` runs. A service value that we obtained before a reload still points to the old instance after the reload, and the resources of that instance are already released. That is why the examples above call `reloadable.get` again after each reload instead of reusing the earlier `counter` value.
 
-If building the new service fails, `reload` fails with the error of the layer, and the `Reloadable` keeps the old service, whose resources are already released. `Reloadable#get` returns that released service until a later reload succeeds.
+If building the new service fails, `reload` fails with the error of the layer, and the `Reloadable` holds no service, because the old one is already released. `Reloadable#get` dies with an `IllegalStateException`, whose cause is that error, until a later reload succeeds.
 
 ## 2. The `ServiceReloader` Service
 
@@ -387,7 +387,7 @@ object ServiceReloaderParallelWorkflowExample extends ZIOAppDefault {
 
 - The service type must be a trait, or a class whose primary constructor has no term parameters. It must contain only ZIO methods or `val`s, and no abstract type members. Otherwise the compiler reports that it is unable to generate a reloadable service.
 - `ZLayer#reloadable` exists only on a layer without inputs, of type `ZLayer[Any, E, Service]`. We provide the inputs of the layer first, for example `(configLayer >>> serviceLayer).reloadable`.
-- `ServiceReloader.reload[Service]` fails with `ServiceReloader.ServiceNotRegistered` when no layer for that type was registered, and with `ServiceReloader.ServiceInitializationError` when the new service cannot be built.
+- `ServiceReloader.reload[Service]` fails with `ServiceReloader.ServiceNotRegistered` when no layer for that type was registered, and with `ServiceReloader.ServiceInitializationError` when the new service cannot be built. In the latter case the old service is already released, so every method of the service dies until a later reload succeeds.
 - Registered services, and their resources, live until the `ServiceReloader.live` layer is released, because `ServiceReloader` builds them in its own scope.
 - Each service type is registered once per `ServiceReloader`. Registering a second layer for a type that is already registered releases the current service and then ends the fiber with a defect.
 
