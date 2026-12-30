@@ -407,8 +407,8 @@ object Config {
 
     /**
      * Parses `text` as described on `Duration`. Text that neither parser reads,
-     * such as `5` (no unit) or `1 fortnight`, fails with an `InvalidData`
-     * error.
+     * such as `5` (no unit), `1 fortnight` or `300000 days` (more than the
+     * about 292 years of a Scala duration), fails with an `InvalidData` error.
      */
     final def parse(text: String): Either[Config.Error, zio.Duration] =
       try {
@@ -418,7 +418,8 @@ object Config {
           try {
             Right(zio.Duration.fromScala(scala.concurrent.duration.Duration(text)))
           } catch {
-            case _: NumberFormatException =>
+            // A `NumberFormatException` for the format, or its parent for the range.
+            case _: IllegalArgumentException =>
               Left(Config.Error.InvalidData(Chunk.empty, s"Expected a duration value, but found ${text}"))
           }
       }

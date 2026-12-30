@@ -196,6 +196,22 @@ object ConfigSpec extends ZIOBaseSpec {
         for {
           duration <- configProvider.load(config)
         } yield assertTrue(duration == 1.hour)
+      },
+      test("fails with invalid data when the duration is too long") {
+        val config = Config.duration("duration")
+        def load(text: String) =
+          ConfigProvider.fromMap(Map("duration" -> text)).load(config).either
+        for {
+          tooLong  <- load("300000 days")
+          negative <- load("-300000 days")
+        } yield assertTrue(
+          tooLong == Left(
+            Config.Error.InvalidData(Chunk("duration"), "Expected a duration value, but found 300000 days")
+          ),
+          negative == Left(
+            Config.Error.InvalidData(Chunk("duration"), "Expected a duration value, but found -300000 days")
+          )
+        )
       }
     )
 
