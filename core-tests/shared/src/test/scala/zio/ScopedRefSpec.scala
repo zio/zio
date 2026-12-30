@@ -81,6 +81,101 @@ object ScopedRefSpec extends ZIOBaseSpec {
             } yield assertCompletes
           }
       } +
+      suite("closed scope")(
+        test("a set that starts after the scope has closed releases its value") {
+          for {
+            counter <- Counter.make
+            ref     <- ZIO.scoped(ScopedRef.fromAcquire(counter.acquire))
+            _       <- ref.set(counter.acquire)
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 2, release == 2)
+        },
+        test("a set that is running when the scope closes releases its value") {
+          for {
+            counter <- Counter.make
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            fiber <- ZIO.scoped {
+                       for {
+                         ref   <- ScopedRef.fromAcquire(counter.acquire)
+                         fiber <- ref.set(started.succeed(()) *> resume.await *> counter.acquire).forkDaemon
+                         _     <- started.await
+                       } yield fiber
+                     }
+            _       <- resume.succeed(())
+            _       <- fiber.join
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 2, release == 2)
+        },
+        test("a set that is running when the scope closes releases its resources in reverse order") {
+          for {
+            events  <- Ref.make(Chunk.empty[String])
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            acquire = ZIO.addFinalizer(events.update(_ :+ "close pool")) *>
+                        started.succeed(()) *> resume.await *>
+                        events.update(_ :+ "open connection") *>
+                        ZIO.addFinalizer(events.update(_ :+ "close connection")).unit
+            fiber  <- ZIO.scoped(ScopedRef.make(()).flatMap(_.set(acquire).forkDaemon <* started.await))
+            _      <- resume.succeed(())
+            _      <- fiber.join
+            events <- events.get
+          } yield assertTrue(events == Chunk("open connection", "close connection", "close pool"))
+        },
+        test("a value is released after the resources that were acquired after the reference") {
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            _ <- ZIO.scoped {
+                   for {
+                     ref <- ScopedRef.make(())
+                     _   <- ZIO.addFinalizer(events.update(_ :+ "release user"))
+                     _   <- ref.set(ZIO.addFinalizer(events.update(_ :+ "release value")).unit)
+                   } yield ()
+                 }
+            events <- events.get
+          } yield assertTrue(events == Chunk("release user", "release value"))
+        },
+        test("a failed fromAcquire releases what it acquired, with its failure") {
+          for {
+            exits  <- Ref.make(List.empty[Exit[Any, Any]])
+            acquire = ZIO.addFinalizerExit(exit => exits.update(exit :: _)) *> ZIO.fail("boom")
+            result <- ScopedRef.fromAcquire[Scope, String, Int](acquire).exit
+            exits  <- exits.get
+          } yield assertTrue(result == Exit.fail("boom"), exits == List(Exit.fail("boom")))
+        },
+        test("a failed fromAcquire leaves no finalizer in the scope") {
+          for {
+            scope  <- Scope.make
+            result <- scope.extend[Any](ScopedRef.fromAcquire(ZIO.fail("boom"))).exit
+          } yield assertTrue(result == Exit.fail("boom"), scope.size == 0)
+        },
+        test("a fromAcquire that is interrupted during its acquisition releases the value") {
+          for {
+            counter <- Counter.make
+            started <- Promise.make[Nothing, Unit]
+            resume  <- Promise.make[Nothing, Unit]
+            acquire  = ZIO.uninterruptible(counter.acquire <* started.succeed(()) <* resume.await)
+            fiber   <- ZIO.scoped(ScopedRef.fromAcquire(acquire)).fork
+            _       <- started.await
+            _       <- fiber.interruptFork
+            _       <- resume.succeed(())
+            _       <- fiber.await
+            acquire <- counter.acquired
+            release <- counter.released
+          } yield assertTrue(acquire == 1, release == 1)
+        },
+        test("the finalizers of the value receive the exit of the scope") {
+          for {
+            exits <- Ref.make(List.empty[Exit[Any, Any]])
+            scope <- Scope.make
+            _     <- scope.extend[Any](ScopedRef.fromAcquire(ZIO.addFinalizerExit(exit => exits.update(exit :: _))))
+            _     <- scope.close(Exit.fail("boom"))
+            exits <- exits.get
+          } yield assertTrue(exits == List(Exit.fail("boom")))
+        }
+      ) +
       suite("failed set")(
         test("get does not return the released old value after a failed set") {
           for {
@@ -115,6 +210,13 @@ object ScopedRefSpec extends ZIOBaseSpec {
             release <- counter.released
           } yield assertTrue(acquire == 2 && release == 2)
         },
+        test("a failed set whose finalizer dies keeps the error") {
+          val defect = new RuntimeException("finalizer")
+          for {
+            ref   <- ScopedRef.make(1)
+            cause <- ref.set(ZIO.addFinalizer(ZIO.die(defect)) *> ZIO.fail("boom")).sandbox.flip
+          } yield assertTrue(cause.failures == List("boom"), cause.defects == List(defect))
+        },
         test("a failed set whose finalizer dies does not leave the released old value") {
           for {
             ref  <- ScopedRef.make(1)
@@ -122,7 +224,15 @@ object ScopedRefSpec extends ZIOBaseSpec {
             exit <- ref.get.exit
           } yield assertTrue(exit.isFailure)
         },
-        test("a set interrupted during its acquisition does not leave the released old value") {
+        test("the finalizers of a failed set receive its failure") {
+          for {
+            received <- Ref.make[Option[Exit[Any, Any]]](None)
+            ref      <- ScopedRef.make(1)
+            _        <- ref.set(ZIO.addFinalizerExit(exit => received.set(Some(exit))) *> ZIO.fail("boom")).ignore
+            exit     <- received.get
+          } yield assertTrue(exit == Some(Exit.fail("boom")))
+        },
+        test("get returns the new value after a set that was interrupted during its acquisition") {
           for {
             counter <- Counter.make
             ref     <- ScopedRef.fromAcquire(counter.acquire)

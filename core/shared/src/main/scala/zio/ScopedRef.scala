@@ -24,7 +24,8 @@ package zio
  * for the old value whenever a new value is obtained.
  *
  * The resources of the current value are released when the `Scope` that the
- * [[ScopedRef]] was created in closes.
+ * [[ScopedRef]] was created in closes. When a `set` ends after that, the
+ * resources of its value are released at once.
  *
  * {{{
  * def connect(name: String): ZIO[Scope, Nothing, String] =
@@ -103,27 +104,42 @@ object ScopedRef {
     ZIO.uninterruptible {
       for {
         newScope <- Scope.make
-        a <-
-          acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => newScope.close(Exit.fail(cause)))
-        ref      <- Ref.make[(Scope.Closeable, Either[Cause[Any], A])]((newScope, Right(a)))
-        lock     <- Semaphore.make(1)
-        scopedRef = Synch(ref, lock)
-        _        <- ZIO.addFinalizer(scopedRef.close)
-      } yield scopedRef
+        a <- acquire
+               .provideSomeEnvironment[R](_.add[Scope](newScope))
+               .onError(cause => newScope.close(Exit.failCause(cause)))
+        // Forked after the acquisition: a failed one would otherwise leave a finalizer in the enclosing scope
+        refScope   <- ZIO.scopeWith(_.fork)
+        valueScope <- attach(newScope, refScope)
+        ref        <- Ref.make[(Scope.Closeable, Either[Cause[Any], A])]((valueScope, Right(a)))
+        lock       <- Semaphore.make(1)
+      } yield Synch(refScope, ref, lock)
     }
+
+  /**
+   * Makes `valueScope` close when `parent` closes, or at once if `parent` is
+   * already closed. Returns the scope to close to release the value earlier.
+   *
+   * A value is acquired in a scope of its own, and attached once it's complete:
+   * otherwise, if `parent` closed during the acquisition, the first resources
+   * of the value would be released before the last ones, which can use them.
+   */
+  private[zio] def attach(valueScope: Scope.Closeable, parent: Scope)(implicit trace: Trace): UIO[Scope.Closeable] =
+    parent.fork.flatMap(child => child.addFinalizerExit(valueScope.close(_)).as(child))
 
   /**
    * The state is the scope of the current value, and either the value itself or
    * the cause of the failed `set` that released it. The lock makes calls to
    * `set` run one after another.
+   *
+   * The scope of each value is attached to `refScope`, which closes with the
+   * scope that the reference was created in. A value that is acquired after
+   * that is released at once.
    */
-  private case class Synch[A](ref: Ref[(Scope.Closeable, Either[Cause[Any], A])], lock: Semaphore)
-      extends ScopedRef[A] {
-    final def close(implicit trace: Trace): UIO[Any] =
-      ref.get.flatMap { case (scope, _) =>
-        scope.close(Exit.unit)
-      }
-
+  private final case class Synch[A](
+    refScope: Scope,
+    ref: Ref[(Scope.Closeable, Either[Cause[Any], A])],
+    lock: Semaphore
+  ) extends ScopedRef[A] {
     final def get(implicit trace: Trace): UIO[A] =
       ref.get.flatMap {
         case (_, Right(a)) => Exit.succeed(a)
@@ -138,22 +154,20 @@ object ScopedRef {
 
     final def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit] =
       lock.withPermit {
-        // The new state is stored before interruption can take effect, so that
-        // the reference never keeps a value that was already released
+        // The new state is stored before an interruption can take effect: otherwise nothing would release a new
+        // value, and `get` would return a released one after a failure
         ZIO.uninterruptible {
           for {
-            state    <- ref.get
-            oldScope  = state._1
+            oldScope <- ref.get.map(_._1)
             newScope <- Scope.make
-            exit     <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).exit
-            _ <- exit match {
-                   case Exit.Failure(cause) =>
-                     // Stored first: closing dies if a finalizer of the failed acquisition dies
-                     ref.set(oldScope -> Left(cause)) *> newScope.close(Exit.unit)
-                   case Exit.Success(a) => ref.set(newScope -> Right(a))
+            a <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire)).onError { cause =>
+                   // Stored first: closing dies if a finalizer of the failed acquisition dies
+                   ref.set((oldScope, Left(cause))) *> newScope.close(Exit.failCause(cause))
                  }
-          } yield exit.unit
+            valueScope <- attach(newScope, refScope)
+            _          <- ref.set((valueScope, Right(a)))
+          } yield ()
         }
-      }.flatten
+      }
   }
 }

@@ -49,6 +49,8 @@ So we have two options to create a `ScopedRef`:
 
 :::note
 `ScopedRef` is resourceful, so its lifetime is tied to the enclosing [`Scope`](./scope.md): when that scope closes, for example at the end of `ZIO.scoped`, the resources of the current value are released.
+
+Don't use a `ScopedRef` after its scope has closed: a `set` that ends after that succeeds, but the resources of its value are released at once, so `get` returns a value that has already been released.
 :::
 
 ## Example
@@ -99,4 +101,4 @@ Because the acquisition is uninterruptible, a `Fiber` that we manage with a `Sco
 ## See Also
 
 - [Reloadable Services](../service-pattern/reloadable-services.md) — `Reloadable` keeps a service in a `ScopedRef` and reloads it with `set`.
-- [Cached](cached.md) — a value refreshed manually or on a schedule, built on `ScopedRef`.
+- [Cached](cached.md) — a value refreshed manually or on a schedule.

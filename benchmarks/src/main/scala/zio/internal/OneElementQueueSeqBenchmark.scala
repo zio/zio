@@ -17,12 +17,12 @@ private[this] class OneElementQueueSeqBenchmark {
   def mkEl(): QueueElement  = () => 1
   val emptyEl: QueueElement = () => -1
 
-  var oneElQ: MutableConcurrentQueue[QueueElement] = new OneElementConcurrentQueue
-  var pow2RB: MutableConcurrentQueue[QueueElement] = RingBufferPow2(2)
+  var oneElQ: MutableConcurrentQueue[QueueElement] = _
+  var pow2RB: MutableConcurrentQueue[QueueElement] = _
 
   @Setup(Level.Trial)
   def createQ(): Unit = {
-    oneElQ = new OneElementConcurrentQueue()
+    oneElQ = OneElementConcurrentQueue(addMetrics = false)
     pow2RB = RingBufferPow2(2)
   }
 

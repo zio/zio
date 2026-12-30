@@ -29,7 +29,9 @@ import java.util.concurrent.atomic.{AtomicReference, LongAdder}
  * footprint, while still being plenty fast.
  *
  * Allocating an object takes only 24 bytes + 8+ bytes in long adder (so 32+
- * bytes total), which is 15x less than the smallest RingBuffer.
+ * bytes total), which is 15x less than the smallest RingBuffer. Without
+ * metrics (see [[OneElementConcurrentQueue.apply]]) no long adder is
+ * allocated, and `poll` doesn't increment it.
  *
  * zio.internal.OneElementConcurrentQueue object internals:
  *  OFFSET  SIZE                                          TYPE DESCRIPTION
@@ -38,20 +40,37 @@ import java.util.concurrent.atomic.{AtomicReference, LongAdder}
  *       8     4                                               (object header)
  *      12     4                                           int OneElementConcurrentQueue.capacity
  *      16     4   java.util.concurrent.atomic.AtomicReference OneElementConcurrentQueue.ref
- *      20     4         java.util.concurrent.atomic.LongAdder OneElementConcurrentQueue.deqAdder
+ *      20     4         java.util.concurrent.atomic.LongAdder OneElementConcurrentQueue.deqAdder (null without metrics)
  * Instance size: 24 bytes
  * Space losses: 0 bytes internal + 0 bytes external = 0 bytes total
  */
 // format: on
-private[zio] final class OneElementConcurrentQueue[A] extends MutableConcurrentQueue[A] with Serializable {
+private[zio] final class OneElementConcurrentQueue[A] private (addMetrics: Boolean)
+    extends MutableConcurrentQueue[A]
+    with Serializable {
+
+  /**
+   * Public constructor to create a new OneElementConcurrentQueue with metrics.
+   *
+   * Required for binary compatibility.
+   *
+   * Use [[OneElementConcurrentQueue.apply]] to use a different `addMetrics`
+   * value.
+   */
+  def this() = this(addMetrics = true)
+
   private[this] val ref      = new AtomicReference[AnyRef]()
-  private[this] val deqAdder = new LongAdder()
+  private[this] val deqAdder = if (addMetrics) new LongAdder() else null
 
   override final val capacity = 1
 
-  override def dequeuedCount(): Long = deqAdder.sum()
+  private[this] def hasMetrics: Boolean = deqAdder ne null
+
+  override def dequeuedCount(): Long = if (hasMetrics) deqAdder.sum() else 0L
   override def enqueuedCount(): Long =
-    if (isEmpty()) dequeuedCount() else dequeuedCount() + 1
+    if (hasMetrics) {
+      if (isEmpty()) dequeuedCount() else dequeuedCount() + 1
+    } else 0L
 
   override def isEmpty(): Boolean = ref.get() eq null
   override def isFull(): Boolean  = !isEmpty()
@@ -88,7 +107,7 @@ private[zio] final class OneElementConcurrentQueue[A] extends MutableConcurrentQ
       else {
         if (aRef.compareAndSet(el, null)) {
           ret = el.asInstanceOf[A]
-          deqAdder.increment()
+          if (hasMetrics) deqAdder.increment()
           looping = false
         }
       }
@@ -98,4 +117,8 @@ private[zio] final class OneElementConcurrentQueue[A] extends MutableConcurrentQ
   }
 
   override def size(): Int = if (isEmpty()) 0 else 1
+}
+
+private[zio] object OneElementConcurrentQueue {
+  def apply[A](addMetrics: Boolean): OneElementConcurrentQueue[A] = new OneElementConcurrentQueue[A](addMetrics)
 }
