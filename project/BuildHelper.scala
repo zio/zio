@@ -295,9 +295,7 @@ object BuildHelper {
     },
     scalacOptions += "-P:scalanative:genStaticForwardersForNonTopLevelObjects",
     Test / fork := false,
-    bspEnabled  := false,
-    // We get issues with this in Scala native. In either way, it's not needed since it doesn't run on the JVM
-    scalacOptions -= "-Yfuture-lazy-vals"
+    bspEnabled  := false
   )
 
   def jsSettings: List[Def.Setting[_]] = List(
