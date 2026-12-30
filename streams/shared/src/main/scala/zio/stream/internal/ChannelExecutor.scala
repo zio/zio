@@ -356,7 +356,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             currentChannel = null
             ChannelState.Done
           } else {
-            val finalizerEffect = runFinalizersOrNull(finalizers, Exit.succeed(z))
+            val finalizerEffect = runFinalizersAfterDownstream(finalizers, Exit.succeed(z))
             if (storeInProgressFinalizer(finalizerEffect))
               ChannelState.Effect(
                 finalizerEffect
@@ -390,7 +390,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             currentChannel = null
             ChannelState.Done
           } else {
-            val finalizerEffect = runFinalizersOrNull(finalizers, Exit.failCause(cause))
+            val finalizerEffect = runFinalizersAfterDownstream(finalizers, Exit.failCause(cause))
             if (storeInProgressFinalizer(finalizerEffect))
               ChannelState.Effect(
                 finalizerEffect
@@ -488,21 +488,31 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     ZIO.uninterruptible(closeAfterDownstream(takeCloseLastSubstream()))
 
   /**
-   * Runs the finalizers of the last substreams of the channels downstream that
-   * run in this fiber, then `close`.
+   * Runs finalizers of this channel, before it goes on with something else, for
+   * example with the next inner stream of the same chunk or with the right side
+   * of a `++`. The channels downstream made their last substreams from this
+   * one, so those are closed first. A channel in another fiber can't do that:
+   * only that fiber knows when it's done with them, and waiting for it can
+   * hang.
    */
-  private[this] def closeAfterDownstreamInThisFiber(
-    close: URIO[Env, Any]
+  private[this] def runFinalizersAfterDownstream(
+    finalizers: Iterable[ZChannel.Fold.Finalizer[Env, Any, Any]],
+    exit: Exit[Any, Any]
   )(implicit trace: Trace): URIO[Env, Any] = {
-    var closeAll = close
-    var next     = downstream
+    val effect = runFinalizersOrNull(finalizers, exit)
+    if (isNullOrZIOUnit(effect) || (downstream eq null)) effect
+    else
+      ZIO.suspendSucceed {
+        var closeAll = effect
+        var next     = downstream
 
-    while ((next ne null) && !next.isInAnotherFiber && holdingChannels.get > 0) {
-      closeAll = next.executor.closeLastSubstreamBefore(closeAll)
-      next = next.executor.downstream
-    }
+        while ((next ne null) && holdingChannels.get > 0 && !next.isInAnotherFiber) {
+          closeAll = next.executor.closeLastSubstreamBefore(closeAll)
+          next = next.executor.downstream
+        }
 
-    closeAll
+        closeAll
+      }
   }
 
   private[this] def closeAfterDownstream(close: URIO[Env, Any])(implicit trace: Trace): URIO[Env, Any] = {
@@ -723,11 +733,6 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
         }
       },
       onDone = { (exit: Exit[Any, Any]) =>
-        // When this channel goes on, for example with the next inner stream of the same chunk or with the right side of
-        // a `++`, the channels downstream close their last substreams first, as they were made from this one. Those in
-        // another fiber can't: only that fiber knows when it's done with them, and waiting for it can hang.
-        val channelGoesOn = doneStack.nonEmpty
-
         finishSubexecutorWithCloseEffect(
           // When no child is done, the combination receives `null` as the
           // combined child result.
@@ -735,9 +740,7 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
             val noChildIsDone = self.lastDone.asInstanceOf[AnyRef] eq NoValue
             self.combineWithChildResult(if (noChildIsDone) null else self.lastDone, doneValue)
           },
-          _ =>
-            if (channelGoesOn) closeAfterDownstreamInThisFiber(takeCloseLastSubstream())
-            else takeCloseLastSubstream(),
+          _ => takeCloseLastSubstream(),
           self.upstreamExecutor.close,
           closeHandedOverSubstreams
         ).effectOrNullIgnored // NOTE: assuming finalizers cannot fail

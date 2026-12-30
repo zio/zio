@@ -2098,6 +2098,104 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- events.get
             } yield assertTrue(result == Chunk("close b1", "close a1"))
           },
+          test("a resource on the left side of ++ is closed after the one made from it, with a map after them") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              left    = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => event("close a1"))
+              _ <- (left ++ ZStream(2))
+                     .map(i => i)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1", "close b2"))
+          },
+          test("a mapped resource on the left side of ++ is closed after the one made from it, with a map after them") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              left = ZStream(1)
+                       .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                       .map(i => i)
+              _ <- (left ++ ZStream(2))
+                     .map(i => i)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1", "close b2"))
+          },
+          test(
+            "ensuring on the left side of ++ runs after the resource made from it is closed, with a map after them"
+          ) {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              left    = ZStream(1).ensuring(event("close a1"))
+              _ <- (left ++ ZStream(2))
+                     .map(i => i)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1", "close b2"))
+          },
+          test("a resource is closed after the one made from it when catchAllCause recovers from a failed channel") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1)
+                     .flatMap(i =>
+                       ZStream
+                         .acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i"))
+                         .flatMap(j => ZStream(j) ++ ZStream.fromChannel(ZChannel.fail("boom")))
+                     )
+                     .catchAllCause(_ => ZStream.empty)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result == Chunk("close b1", "close a1"))
+          },
+          test("a resource opened before a mapZIOPar isn't closed before its element is used") {
+            for {
+              events  <- Ref.make(Chunk.empty[String])
+              event    = (label: String) => events.update(_ :+ label)
+              started <- Promise.make[Nothing, Unit]
+              ended   <- Promise.make[Nothing, Unit]
+              _ <- (ZStream(1, 2) ++ ZStream.execute(ended.succeed(())))
+                     .rechunk(1)
+                     .flatMap(i => ZStream(i).flatMap(j => ZStream(j)).ensuring(event(s"ensuring $i")))
+                     .flatMap(i =>
+                       ZStream
+                         .acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i"))
+                         .flatMap(j => ZStream(j) ++ ZStream.execute(started.await))
+                     )
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.fromZIO(started.succeed(()) *> ended.await *> event(s"use $i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("use 1", "close b1", "ensuring 1", "use 2", "close b2", "ensuring 2")
+            )
+          } @@ TestAspect.timeout(10.seconds),
+          test("the end of the left side of ++ doesn't close what a flatMap after a mapZIOPar still uses") {
+            for {
+              events    <- Ref.make(Chunk.empty[String])
+              event      = (label: String) => events.update(_ :+ label)
+              started   <- Promise.make[Nothing, Unit]
+              rightRuns <- Promise.make[Nothing, Unit]
+              left = ZStream(1, 2)
+                       .rechunk(1)
+                       .flatMap(i =>
+                         ZStream
+                           .acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i"))
+                           .flatMap(j => ZStream(j) ++ ZStream.execute(started.await))
+                       )
+              _ <- (left ++ ZStream.execute(rightRuns.succeed(())))
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.fromZIO(started.succeed(()) *> rightRuns.await *> event(s"use $i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.indexOf("use 1") < result.indexOf("close a1"))
+          } @@ TestAspect.timeout(10.seconds),
           test(
             "the left side of ++ gives its permit back before the right side needs it, with a mapZIOPar after them"
           ) {
