@@ -1872,6 +1872,11 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     val array: Array[A]
 
     /**
+     * The index in `array` of the first element of this chunk.
+     */
+    def offset: Int
+
+    /**
      * The `ClassTag` of the elements of `array`, from its component type. Every
      * array chunk overrides it: the arrays of primitives with a constant, which
      * needs no field, and `AnyRefArray` with a `val`. It is concrete here,
@@ -1902,14 +1907,15 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override def collectWhile[B](pf: PartialFunction[A, B]): Chunk[B] = {
       val self    = array
-      val len     = self.length
+      val start   = offset
+      val len     = length
       val builder = ChunkBuilder.make[B]()
       builder.sizeHint(len)
 
       var i    = 0
       var done = false
       while (!done && i < len) {
-        val b = pf.applyOrElse(self(i), (_: A) => null.asInstanceOf[B])
+        val b = pf.applyOrElse(self(start + i), (_: A) => null.asInstanceOf[B])
 
         if (b != null) {
           builder += b
@@ -1949,11 +1955,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       }
 
     override def dropWhile(f: A => Boolean): Chunk[A] = {
-      val self = array
-      val len  = self.length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -1993,13 +2000,14 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def foldRight[S](s0: S)(f: (A, S) => S): S = {
-      val self = array
-      val len  = self.length
-      var s    = s0
+      val self  = array
+      val start = offset
+      val len   = length
+      var s     = s0
 
       var i = len - 1
       while (i >= 0) {
-        s = f(self(i), s)
+        s = f(self(start + i), s)
         i -= 1
       }
 
@@ -2007,10 +2015,20 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def foreach[B](f: A => B): Unit =
-      array.foreach(f)
+      if (coversArray) array.foreach(f)
+      else {
+        val self = array
+        val end  = offset + length
+        var i    = offset
+        while (i < end) {
+          f(self(i))
+          i += 1
+        }
+      }
 
     override def iterator: Iterator[A] =
-      array.iterator
+      if (coversArray) array.iterator
+      else array.iterator.slice(offset, offset + length)
 
     override def materialize[A1 >: A]: Chunk[A1] =
       self
@@ -2019,11 +2037,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
      * Takes all elements so long as the predicate returns true.
      */
     override def takeWhile(f: A => Boolean): Chunk[A] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -2031,7 +2050,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit =
-      if (length > 0) Array.copy(array, srcPos, dest, destPos, length)
+      if (length > 0) Array.copy(array, offset + srcPos, dest, destPos, length)
 
     override protected def collectChunk[B](pf: PartialFunction[A, B]): Chunk[B] = {
       val len     = self.length
@@ -2052,8 +2071,15 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override protected def mapChunk[B](f: A => B): Chunk[B] = {
       implicit val ct: ClassTag[B] = ClassTag.AnyRef.asInstanceOf[ClassTag[B]]
-      Chunk.fromArray(self.array.map(f))
+      val elements                 = if (coversArray) array else array.slice(offset, offset + length)
+      Chunk.fromArray(elements.map(f))
     }
+
+    /**
+     * Whether this chunk holds every element of `array`.
+     */
+    private def coversArray: Boolean =
+      offset == 0 && length == array.length
   }
 
   private final case class Concat[A](override protected val left: Chunk[A], override protected val right: Chunk[A])
@@ -2819,9 +2845,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of references. It holds the `length` elements of
    * `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class AnyRefArray[A <: AnyRef](array: Array[A], offset: Int, override val length: Int)
       extends Arr[A]
@@ -2871,9 +2897,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Byte` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class ByteArray(array: Array[Byte], offset: Int, override val length: Int)
       extends Arr[Byte]
@@ -2926,12 +2952,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -2968,11 +2994,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else ByteArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Byte => Boolean): Chunk[Byte] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -2984,9 +3011,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Char` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class CharArray(array: Array[Char], offset: Int, override val length: Int)
       extends Arr[Char]
@@ -3039,12 +3066,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3081,11 +3108,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else CharArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Char => Boolean): Chunk[Char] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3097,9 +3125,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Int` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class IntArray(array: Array[Int], offset: Int, override val length: Int)
       extends Arr[Int]
@@ -3152,12 +3180,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3194,11 +3222,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else IntArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Int => Boolean): Chunk[Int] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3210,9 +3239,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Long` values. It holds the `length` elements
    * of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class LongArray(array: Array[Long], offset: Int, override val length: Int)
       extends Arr[Long]
@@ -3265,12 +3294,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3307,11 +3336,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else LongArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Long => Boolean): Chunk[Long] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3323,9 +3353,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Double` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class DoubleArray(array: Array[Double], offset: Int, override val length: Int)
       extends Arr[Double]
@@ -3378,12 +3408,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3420,11 +3450,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else DoubleArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Double => Boolean): Chunk[Double] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3436,9 +3467,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Float` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class FloatArray(array: Array[Float], offset: Int, override val length: Int)
       extends Arr[Float]
@@ -3491,12 +3522,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3533,11 +3564,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else FloatArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Float => Boolean): Chunk[Float] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3549,9 +3581,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Short` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class ShortArray(array: Array[Short], offset: Int, override val length: Int)
       extends Arr[Short]
@@ -3602,12 +3634,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3646,11 +3678,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else ShortArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Short => Boolean): Chunk[Short] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
@@ -3662,9 +3695,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * A chunk backed by an array of `Boolean` values. It holds the `length`
    * elements of `array` that start at index `offset`, without copying them.
    * `Chunk.fromArray` creates it with offset `0` and the full length of the
-   * array. With another offset or length, some operations still read the whole
-   * array: for example `foreach`, `iterator` and `foldRight` visit every
-   * element of the array, and `toArray` copies from index `0`.
+   * array. The operations over the whole chunk, such as `map` and `toArray`,
+   * read only the elements in that window. The ones that take an index, such as
+   * `apply` and `nextAt`, do not check it.
    */
   final case class BooleanArray(array: Array[Boolean], offset: Int, length: Int)
       extends Arr[Boolean]
@@ -3717,12 +3750,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       if (len == 0) Empty
       else {
         val oldArr = array
-        val head   = f(oldArr(0))
+        val head   = f(oldArr(offset))
         var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
         var i      = 1
         newArr(0) = head
         while (i < len) {
-          val newVal = f(oldArr(i))
+          val newVal = f(oldArr(offset + i))
           try {
             newArr(i) = newVal
           } catch {
@@ -3759,11 +3792,12 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= self.length || length <= 0) ChunkIterator.empty
       else BooleanArray(array, self.offset + offset, self.length - offset min length)
     override def takeWhile(f: Boolean => Boolean): Chunk[Boolean] = {
-      val self = array
-      val len  = length
+      val self  = array
+      val start = offset
+      val len   = length
 
       var i = 0
-      while (i < len && f(self(i))) {
+      while (i < len && f(self(start + i))) {
         i += 1
       }
 
