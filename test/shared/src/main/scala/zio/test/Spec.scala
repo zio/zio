@@ -310,6 +310,61 @@ final case class Spec[-R, +E](caseValue: SpecCase[R, E, Spec[R, E]]) extends Spe
     }
 
   /**
+   * Provides each test with the part of the environment that is not part of the
+   * `TestEnvironment`, leaving a spec that only depends on the
+   * `TestEnvironment`. The layer is built once for each test, and once more for
+   * each scoped node (such as one that `aroundAll` creates).
+   *
+   * {{{
+   * import zio.{ULayer, ZIO, ZLayer}
+   *
+   * trait Logging
+   *
+   * val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+   *
+   * val spec: Spec[TestEnvironment with Logging, Nothing] =
+   *   test("logs")(ZIO.service[Logging].as(assertCompletes))
+   *
+   * val spec2: Spec[TestEnvironment, Nothing] =
+   *   spec.provideCustomLayer(loggingLayer)
+   * }}}
+   */
+  @deprecated("use provideLayer", "2.0.2")
+  def provideCustomLayer[E1 >: E, R1](layer: ZLayer[TestEnvironment, E1, R1])(implicit
+    ev: TestEnvironment with R1 <:< R,
+    tagged: EnvironmentTag[R1],
+    trace: Trace
+  ): Spec[TestEnvironment, E1] =
+    provideSomeLayer[TestEnvironment](layer)
+
+  /**
+   * Provides all tests with a shared version of the part of the environment
+   * that is not part of the `TestEnvironment`, leaving a spec that only depends
+   * on the `TestEnvironment`. The layer is built once and shared by the tests.
+   *
+   * {{{
+   * import zio.{ULayer, ZIO, ZLayer}
+   *
+   * trait Logging
+   *
+   * val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+   *
+   * val spec: Spec[TestEnvironment with Logging, Nothing] =
+   *   test("logs")(ZIO.service[Logging].as(assertCompletes))
+   *
+   * val spec2: Spec[TestEnvironment, Nothing] =
+   *   spec.provideCustomLayerShared(loggingLayer)
+   * }}}
+   */
+  @deprecated("use provideLayerShared", "2.0.2")
+  def provideCustomLayerShared[E1 >: E, R1](layer: ZLayer[TestEnvironment, E1, R1])(implicit
+    ev: TestEnvironment with R1 <:< R,
+    tagged: EnvironmentTag[R1],
+    trace: Trace
+  ): Spec[TestEnvironment, E1] =
+    provideSomeLayerShared(layer)
+
+  /**
    * Provides each test in this spec with its required environment `r`.
    */
   final def provideEnvironment(r: ZEnvironment[R])(implicit trace: Trace): Spec[Any, E] =

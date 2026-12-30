@@ -3,7 +3,7 @@ id: jvm
 title: "JVM Metrics"
 ---
 
-ZIO has built-in support for collecting JVM Metrics. The `zio.metrics.jvm` package is part of ZIO core on the JVM only, so these metrics are not available on Scala.js or Scala Native. The metrics follow the JVM metrics of the [Prometheus Java client](https://github.com/prometheus/client_java). The memory pool metrics have the names of client_java 1.0, which differ from those of client_java 0.16 (see the client_java [migration notes](https://github.com/prometheus/client_java/blob/main/docs/content/migration/simpleclient.md#jvm-metrics)).
+ZIO has built-in support for collecting JVM Metrics. The `zio.metrics.jvm` package is part of ZIO core on the JVM only, so these metrics are not available on Scala.js or Scala Native. The metrics follow the JVM metrics of the [Prometheus Java client](https://github.com/prometheus/client_java). `DefaultJvmMetrics.liveV2` and the deprecated `DefaultJvmMetrics.live` differ only in the names of the memory pool metrics: `liveV2` uses the names of client_java 1.0, and `live` those of client_java 0.16 (see the client_java [migration notes](https://github.com/prometheus/client_java/blob/main/docs/content/migration/simpleclient.md#jvm-metrics)).
 
 There are eight categories of JVM metrics. Let's look at them one by one:
 
@@ -21,15 +21,15 @@ There are eight categories of JVM metrics. Let's look at them one by one:
     - `jvm_gc_collection_seconds_count` — Number of collections of a given JVM garbage collector.
 - Memory Allocation
     - `jvm_memory_pool_allocated_bytes_total` — Total bytes allocated in a given JVM memory pool. Only updated after GC, not continuously.
-- Memory Pools
-    - `jvm_memory_used_bytes` — Used bytes of a given JVM memory area.
-    - `jvm_memory_committed_bytes` — Committed (bytes) of a given JVM memory area.
-    - `jvm_memory_max_bytes` — Max (bytes) of a given JVM memory area.
-    - `jvm_memory_init_bytes` — Initial bytes of a given JVM memory area.
-    - `jvm_memory_pool_used_bytes` — Used bytes of a given JVM memory pool.
-    - `jvm_memory_pool_committed_bytes` — Committed bytes of a given JVM memory pool.
-    - `jvm_memory_pool_max_bytes` — Max bytes of a given JVM memory pool.
-    - `jvm_memory_pool_init_bytes` — Initial bytes of a given JVM memory pool.
+- Memory Pools (the names of `MemoryPools.liveV2`, with the names of the deprecated `MemoryPools.live` in parentheses; a metric without a name in parentheses has the same name in both)
+    - `jvm_memory_used_bytes` (`jvm_memory_bytes_used`) — Used bytes of a given JVM memory area.
+    - `jvm_memory_committed_bytes` (`jvm_memory_bytes_committed`) — Committed (bytes) of a given JVM memory area.
+    - `jvm_memory_max_bytes` (`jvm_memory_bytes_max`) — Max (bytes) of a given JVM memory area.
+    - `jvm_memory_init_bytes` (`jvm_memory_bytes_init`) — Initial bytes of a given JVM memory area.
+    - `jvm_memory_pool_used_bytes` (`jvm_memory_pool_bytes_used`) — Used bytes of a given JVM memory pool.
+    - `jvm_memory_pool_committed_bytes` (`jvm_memory_pool_bytes_committed`) — Committed bytes of a given JVM memory pool.
+    - `jvm_memory_pool_max_bytes` (`jvm_memory_pool_bytes_max`) — Max bytes of a given JVM memory pool.
+    - `jvm_memory_pool_init_bytes` (`jvm_memory_pool_bytes_init`) — Initial bytes of a given JVM memory pool.
     - `jvm_memory_pool_collection_used_bytes` — Used bytes of a given JVM memory pool after the last collection (0 when the pool reports no collection usage).
     - `jvm_memory_pool_collection_committed_bytes` — Committed bytes of a given JVM memory pool after the last collection.
     - `jvm_memory_pool_collection_max_bytes` — Max bytes of a given JVM memory pool after the last collection.
@@ -72,7 +72,7 @@ The JVM metrics are collected by the following ZIO services:
 - Thread
 - VersionInfo
 
-All of these services are available in the `zio.metrics.jvm` package. Each service has a layer in its companion object, such as `Thread.live` for `Thread`; for `MemoryPools` it is `MemoryPools.liveV2`. `MemoryAllocation.live` and `VersionInfo.live` need no input. The other layers poll their metrics, so they need a `JvmMetricsSchedule`, for example `JvmMetricsSchedule.default`, and `BufferPools.live` provides a `Reloadable[BufferPools]` (see [Schedules](#schedules)).
+All of these services are available in the `zio.metrics.jvm` package. Each service has a layer in its companion object, such as `Thread.live` for `Thread`; for `MemoryPools` it is `MemoryPools.liveV2`, because `MemoryPools.live` is deprecated. `MemoryAllocation.live` and `VersionInfo.live` need no input. The other layers poll their metrics, so they need a `JvmMetricsSchedule`, for example `JvmMetricsSchedule.default`, and `BufferPools.live` provides a `Reloadable[BufferPools]` (see [Schedules](#schedules)).
 
 To collect only the thread and garbage collector metrics on the default schedule:
 
@@ -94,7 +94,7 @@ printSource("examples/jvm/src/main/scala/zio/examples/metrics/JvmMetricAppExampl
 
 ### Collecting as a Sidecar to a ZIO Application
 
-ZIO JVM metrics have built-in applications that collect the JVM metrics. They can be composed with other ZIO applications as a _sidecar_. By doing so, we are able to collect JVM metrics without modifying our main ZIO application. `DefaultJvmMetrics.appV2` is a `ZIOAppDefault` whose `bootstrap` layer is `DefaultJvmMetrics.liveV2` and whose `run` does nothing. [`ZIOApp#<>`](../../core/zioapp.md#composing-zio-applications) combines the bootstrap layers of two applications and runs the two applications in parallel, so the JVM metrics are collected while `MyApp` runs:
+ZIO JVM metrics have built-in applications that collect the JVM metrics. They can be composed with other ZIO applications as a _sidecar_. By doing so, we are able to collect JVM metrics without modifying our main ZIO application. `DefaultJvmMetrics.appV2` is a `ZIOAppDefault` whose `bootstrap` layer is `DefaultJvmMetrics.liveV2` and whose `run` does nothing (the deprecated `DefaultJvmMetrics.app` uses `DefaultJvmMetrics.live`). [`ZIOApp#<>`](../../core/zioapp.md#composing-zio-applications) combines the bootstrap layers of two applications and runs the two applications in parallel, so the JVM metrics are collected while `MyApp` runs:
 
 ```scala mdoc:compile-only
 import zio._
@@ -125,4 +125,4 @@ object MyJvmMetrics extends DefaultJvmMetrics {
 val jvmMetrics: ZLayer[Any, Throwable, Unit] = MyJvmMetrics.liveV2.unit
 ```
 
-`DefaultJvmMetrics#withMemoryPoolsLayer` builds the same set of layers with a memory pools layer of your choice: `DefaultJvmMetrics#liveV2` is `withMemoryPoolsLayer(MemoryPools.liveV2)`.
+`DefaultJvmMetrics#withMemoryPoolsLayer` builds the same set of layers with a memory pools layer of your choice: `DefaultJvmMetrics#liveV2` is `withMemoryPoolsLayer(MemoryPools.liveV2)`, and the deprecated `DefaultJvmMetrics#live` is `withMemoryPoolsLayer(MemoryPools.live)`.

@@ -5,6 +5,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
+import scala.annotation.targetName
 
 private[zio] transparent trait ZIOCompanionVersionSpecific {
 
@@ -246,4 +247,15 @@ private[zio] transparent trait ZIOCompanionVersionSpecific {
    */
   inline def succeedBlocking[A](inline a: Unsafe ?=> A)(implicit trace: Trace): UIO[A] =
     ZIO.blocking(ZIO.succeed(a))
+
+  @targetName("succeed")
+  @deprecated("use succeed", "2.1.7")
+  private[zio] def _succeedCompat[A](a: Unsafe ?=> A)(implicit trace: Trace): ZIO[Any, Nothing, A] =
+    succeed(a)
+
+  @targetName("succeedBlocking")
+  @deprecated("use succeedBlocking", "2.1.7")
+  private[zio] def _succeedBlockingCompat[A](a: Unsafe ?=> A)(implicit trace: Trace): UIO[A] =
+    ZIO.blocking(ZIO.succeed(a))
+
 }
