@@ -25,6 +25,16 @@ trait DefaultJvmMetrics {
   protected def jvmMetricsSchedule: ULayer[JvmMetricsSchedule]
 
   /**
+   * A `ZIOAppDefault` whose `bootstrap` layer is `live` and whose `run` does
+   * nothing, to combine with another app using `<>` so that the JVM metrics are
+   * collected alongside it.
+   */
+  @deprecated(
+    "This app exposes JVM metrics with the non-OpenMetrics-compliant names used in prometheus client_java 0.16: https://github.com/prometheus/client_java/blob/main/docs/content/migration/simpleclient.md#jvm-metrics. Use `appV2` instead, it uses names compatible with the client_java 1.0 library"
+  )
+  lazy val app = withMetrics(live)
+
+  /**
    * A `ZIOAppDefault` whose `bootstrap` layer is `liveV2` and whose `run` does
    * nothing, to combine with another app using `<>` so that the JVM metrics are
    * collected alongside it.
@@ -36,6 +46,17 @@ trait DefaultJvmMetrics {
     override val bootstrap: ZLayer[ZIOAppArgs, Any, Any]         = metricsLayer
     override def run: ZIO[Environment with ZIOAppArgs, Any, Any] = ZIO.unit
   }
+
+  /**
+   * A layer that collects all the JVM metrics of this package, with the memory
+   * metric names of the Prometheus Java client 0.16 (`MemoryPools.live`).
+   */
+  @deprecated(
+    "This layer exposes JVM metrics with the non-OpenMetrics-compliant names used in prometheus client_java 0.16: https://github.com/prometheus/client_java/blob/main/docs/content/migration/simpleclient.md#jvm-metrics. Use the `liveV2` layer instead, it uses names compatible with the client_java 1.0 library"
+  )
+  lazy val live
+    : ZLayer[Any, Throwable, Reloadable[BufferPools] with ClassLoading with GarbageCollector with MemoryAllocation with MemoryPools with Standard with Thread with VersionInfo] =
+    withMemoryPoolsLayer(MemoryPools.live)
 
   /**
    * A layer that collects all the JVM metrics of this package, with the memory

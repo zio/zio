@@ -53,9 +53,9 @@ final case class Assertion[-A](arrow: TestArrow[A, Boolean]) { self =>
 
   /**
    * Combines this assertion with `that` by logical or: the result succeeds when
-   * at least one of them succeeds. Both assertions run on the value, and the
-   * result fails when either of them throws an exception, even if the other one
-   * succeeds.
+   * at least one of them succeeds. When this assertion gives `true`, `that`
+   * does not run. The result fails when an assertion that runs throws an
+   * exception, even if the other one succeeds.
    */
   def ||[A1 <: A](that: Assertion[A1]): Assertion[A1] =
     Assertion(arrow || that.arrow)
@@ -147,6 +147,12 @@ object Assertion extends AssertionVariants {
   )(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
     effect.map(smartAssert(_)(assertion))
 
+  @deprecated("use smartAssertZIO variant without the by-name parameter", "2.1.23")
+  private[Assertion] def smartAssertZIO[R, E, A](
+    expr: => ZIO[R, E, A]
+  )(assertion: Assertion[A])(implicit trace: Trace, sourceLocation: SourceLocation): ZIO[R, E, TestResult] =
+    smartAssertZIO(assertion)(expr)
+
   /**
    * Makes a new assertion named `name` from a predicate: it succeeds when `run`
    * returns `true` for the value.
@@ -219,7 +225,7 @@ object Assertion extends AssertionVariants {
    * least `reference - tolerance` and at most `reference + tolerance`.
    *
    * {{{
-   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.16, 0.0001))
+   * val result: TestResult = assert(0.1 + 0.2)(Assertion.approximatelyEquals(0.3, 0.0001))
    * // result.isSuccess == true
    * }}}
    */

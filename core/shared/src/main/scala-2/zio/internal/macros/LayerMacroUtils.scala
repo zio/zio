@@ -65,18 +65,35 @@ private[zio] trait LayerMacroUtils {
         q"val ${TermName(memoizedNode.tree.toString)} = $expr"
       }
 
-      val layerExpr = tree.fold[LayerExpr](
+      // Only the output of a layer written by the user is pruned to its static
+      // type, with `++`. That needs a `Tag`, which may not exist for a composed
+      // sub-graph, so the names of shared sub-graphs must not match here.
+      val userLayers = memoList.map { case (_, name) => name.tree.toString }.toSet
+
+      // Each shared sub-graph is bound to one `val`, so it is a single ZLayer
+      // *instance*. ZLayer's MemoMap is keyed on identity, so it sees one entry
+      // per sub-graph instead of one per path through the dependency graph.
+      val sharedNames = tree.sharedDefs.map { case (id, _) => id -> c.freshName(TermName("shared")) }.toMap
+
+      def layerExprOf(tree: LayerTree[LayerExpr]): LayerExpr = tree.foldRefs[LayerExpr](
         z = reify(ZLayer.unit),
         value = memoList.toMap,
         composeH = {
-          case (lhs, Expr(rhs: Ident)) => c.Expr(q"$lhs ++ $rhs")
-          case (lhs, rhs)              => c.Expr(q"$lhs +!+ $rhs")
+          case (lhs, Expr(rhs: Ident)) if userLayers(rhs.toString) => c.Expr(q"$lhs ++ $rhs")
+          case (lhs, rhs)                                          => c.Expr(q"$lhs +!+ $rhs")
         },
         composeV = (lhs, rhs) => {
           usesCompose = true
           c.Expr(q"$compose($lhs, $rhs)")
-        }
+        },
+        ref = id => c.Expr(q"${sharedNames(id)}")
       )
+
+      // In dependency order, so each name is defined before its first use.
+      val sharedDefinitions = tree.sharedDefs.map { case (id, body) =>
+        q"val ${sharedNames(id)} = ${layerExprOf(body)}"
+      }
+      val layerExpr = layerExprOf(tree)
 
       val traceVal = if (usesEnvironment || usesCompose) {
         List(q"val $trace = ${reify(Predef)}.implicitly[${typeOf[Trace]}]")
@@ -86,15 +103,18 @@ private[zio] trait LayerMacroUtils {
 
       val composeDef = if (usesCompose) {
         val ZLayer = typeOf[ZLayer[_, _, _]].typeSymbol
-        val R      = c.freshName(TypeName("R"))
+        val R0     = weakTypeOf[R0]
         val E      = c.freshName(TypeName("E"))
         val O1     = c.freshName(TypeName("O1"))
         val O2     = c.freshName(TypeName("O2"))
+        // The input type is fixed to `R0`. If it were inferred, the type of each
+        // shared definition would be an intersection that grows with the number of
+        // paths through the graph.
         List(q"""
-          def $compose[$R, $E, $O1, $O2](
-            lhs: $ZLayer[$R, $E, $O1],
+          def $compose[$E, $O1, $O2](
+            lhs: $ZLayer[$R0, $E, $O1],
             rhs: $ZLayer[$O1, $E, $O2]
-          ) = lhs.>>>(rhs)($trace)
+          ): $ZLayer[$R0, $E, $O2] = lhs.>>>(rhs)($trace)
         """)
       } else {
         Nil
@@ -104,6 +124,7 @@ private[zio] trait LayerMacroUtils {
         ..$traceVal
         ..$composeDef
         ..$definitions
+        ..$sharedDefinitions
         $layerExpr
       """)
     }

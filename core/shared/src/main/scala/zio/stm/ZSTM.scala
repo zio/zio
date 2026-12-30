@@ -495,9 +495,7 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
    * }}}
    */
   def orElse[R1 <: R, E1, A1 >: A](that: => ZSTM[R1, E1, A1]): ZSTM[R1, E1, A1] =
-    Effect[Any, Nothing, () => Unit]((journal, _, _) => journal.resetFn()).flatMap { reset =>
-      self.orTry(ZSTM.succeed(reset()) *> that).catchAll(_ => ZSTM.succeed(reset()) *> that)
-    }
+    OrElse(self, () => that)
 
   /**
    * Returns a transactional effect that will produce the value of this effect
@@ -633,10 +631,31 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
     )
 
   /**
+   * Extracts the optional value, or returns the given 'default'. Superseded by
+   * `someOrElse` with better type inference. This method was left for binary
+   * compatibility.
+   */
+  protected def someOrElse[B](default: => B)(implicit ev: A <:< Option[B]): ZSTM[R, E, B] =
+    map(_.getOrElse(default))
+
+  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   def someOrElse[B, C](default: => C)(implicit ev0: A <:< Option[B], ev1: C <:< B): ZSTM[R, E, B] =
     map(_.getOrElse(default))
+
+  /**
+   * Extracts the optional value, or executes the effect 'default'. Superseded
+   * by `someOrElseSTM` with better type inference. This method was left for
+   * binary compatibility.
+   */
+  protected def someOrElseSTM[B, R1 <: R, E1 >: E](
+    default: ZSTM[R1, E1, B]
+  )(implicit ev: A <:< Option[B]): ZSTM[R1, E1, B] =
+    self.flatMap(ev(_) match {
+      case Some(value) => ZSTM.succeedNow(value)
+      case None        => default
+    })
 
   /**
    * Extracts the optional value, or executes the effect 'default'.
@@ -679,6 +698,13 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
       value <- self
       end   <- summary
     } yield (f(start, end), value)
+
+  /**
+   * Returns the internal number that identifies the kind of node this
+   * transaction is built from. Deprecated: match on the type instead.
+   */
+  @deprecated("use pattern-matching on types instead", "2.1.8")
+  def tag: Int
 
   /**
    * "Peeks" at the success of transactional effect.
@@ -824,15 +850,25 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
     var curr          = self.asInstanceOf[Erased]
     var opCount       = 0
 
+    // Puts the previous environment back when a `Provide` ends: `apply` on a success, `unwindStack` otherwise
+    final class RestoreEnvironment(val previous: ZEnvironment[Any]) extends Cont {
+      def apply(a: Any): Erased = {
+        env = previous
+        SucceedNow(a)
+      }
+    }
+
     def unwindStack(stack: List[Cont], error: Any, isRetry: Boolean): (List[Cont], Erased) = {
       var result = null.asInstanceOf[Erased]
       var rem    = stack
 
       while ((rem ne Nil) && (result eq null)) {
         rem.head match {
-          case OnFailure(_, onFailure) => if (!isRetry) result = onFailure.asInstanceOf[Cont].apply(error)
-          case OnRetry(_, onRetry)     => if (isRetry) result = onRetry
-          case _                       =>
+          case OnFailure(_, onFailure)     => if (!isRetry) result = onFailure.asInstanceOf[Cont].apply(error)
+          case OnRetry(_, onRetry)         => if (isRetry) result = onRetry
+          case orElse: OrElseCont          => result = orElse.runThat
+          case restore: RestoreEnvironment => env = restore.previous
+          case _                           =>
         }
         rem = rem.tail
       }
@@ -867,13 +903,16 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
               contStack ::= onRetry
               curr = onRetry.stm
 
+            case orElse: OrElse[Any, Any, Any, Any] =>
+              contStack ::= new OrElseCont(journal.resetFn(), orElse.that)
+              curr = orElse.stm
+
             case provide: Provide[Any, Any, Any, Any] =>
               val oldEnv = env
               env = provide.f(oldEnv)
 
-              val cleanup = ZSTM.succeed({ env = oldEnv })
-
-              curr = provide.effect.ensuring(cleanup)
+              contStack ::= new RestoreEnvironment(oldEnv)
+              curr = provide.effect
 
             case succeedNow0: SucceedNow[Any] =>
               val a = succeedNow0.a
@@ -894,7 +933,9 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
               }
 
             case onCommit: OnCommit[Any] =>
-              onCommitStack ::= onCommit.zio.provideEnvironment(env)(onCommit.trace)
+              // `provideEnvironment` takes its argument by name, and `env` can change before the workflow runs
+              val currentEnv = env
+              onCommitStack ::= onCommit.zio.provideEnvironment(currentEnv)(onCommit.trace)
               if (contStack eq Nil) exit = TExit.Succeed((), onCommitStack)
               else {
                 curr = contStack.head(())
@@ -1125,7 +1166,8 @@ object ZSTM {
    * with `None` when `f` returns `None` for each element it is applied to.
    */
   def collectFirst[R, E, A, B](as: Iterable[A])(f: A => ZSTM[R, E, Option[B]]): ZSTM[R, E, Option[B]] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Option[B]] =
         if (iterator.hasNext) f(iterator.next()).flatMap(_.fold(loop)(some(_)))
         else none
@@ -1188,7 +1230,8 @@ object ZSTM {
    * `f` returns `false` for each element it is applied to.
    */
   def exists[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) succeedNow(b) else loop)
         else succeedNow(false)
@@ -1297,7 +1340,8 @@ object ZSTM {
    * `true` when `f` returns `true` for each element it is applied to.
    */
   def forall[R, E, A](as: Iterable[A])(f: A => ZSTM[R, E, Boolean]): ZSTM[R, E, Boolean] =
-    succeedNow(as.iterator).flatMap { iterator =>
+    ZSTM.suspend {
+      val iterator = as.iterator
       def loop: ZSTM[R, E, Boolean] =
         if (iterator.hasNext) f(iterator.next()).flatMap(b => if (b) loop else succeedNow(b))
         else succeedNow(true)
@@ -1343,7 +1387,8 @@ object ZSTM {
    * cost of building the collection of results.
    */
   def foreachDiscard[R, E, A](in: Iterable[A])(f: A => ZSTM[R, E, Any]): ZSTM[R, E, Unit] =
-    ZSTM.succeedNow(in.iterator).flatMap[R, E, Unit] { it =>
+    ZSTM.suspend {
+      val it = in.iterator
       def loop: ZSTM[R, E, Unit] =
         if (it.hasNext) f(it.next()) *> loop
         else ZSTM.unit
@@ -1942,32 +1987,68 @@ object ZSTM {
 
   private[stm] case object RetryException extends ControlThrowable
 
-  private[stm] final case class Effect[R, E, A](f: (Journal, FiberId, ZEnvironment[R]) => A) extends ZSTM[R, E, A]
+  private[stm] final case class Effect[R, E, A](f: (Journal, FiberId, ZEnvironment[R]) => A) extends ZSTM[R, E, A] {
+    def tag: Int = Tags.Effect
+  }
 
   private[stm] final case class OnFailure[R, E1, E2, A](stm: ZSTM[R, E1, A], k: E1 => ZSTM[R, E2, A])
       extends ZSTM[R, E2, A]
       with Function[A, ZSTM[R, E2, A]] {
+    def tag: Int = Tags.OnFailure
+
     def apply(a: A): ZSTM[R, E2, A] = succeedNow(a)
   }
 
   private[stm] final case class OnRetry[R, E, A](stm: ZSTM[R, E, A], onRetry: ZSTM[R, E, A])
       extends ZSTM[R, E, A]
       with Function[A, ZSTM[R, E, A]] {
+    def tag: Int = Tags.OnRetry
+
     def apply(a: A): ZSTM[R, E, A] = succeedNow(a)
   }
 
-  private[stm] final case class OnSuccess[R, E, A, B](stm: ZSTM[R, E, A], k: A => ZSTM[R, E, B]) extends ZSTM[R, E, B]
+  private[stm] final case class OrElse[R, E1, E2, A](stm: ZSTM[R, E1, A], that: () => ZSTM[R, E2, A])
+      extends ZSTM[R, E2, A] {
+    def tag: Int = Tags.OrElse
+  }
+
+  /**
+   * What is left to do of an `OrElse` while its left side runs. It handles both
+   * a failure and a retry of the left side, and is off the stack when `that`
+   * runs, so `that` runs at most once.
+   */
+  private[stm] final class OrElseCont(reset: () => Unit, that: () => ZSTM[Any, Any, Any])
+      extends Function[Any, ZSTM[Any, Any, Any]] {
+    def apply(a: Any): ZSTM[Any, Any, Any] = succeedNow(a)
+
+    /**
+     * Discards the writes of the left side, then runs `that`.
+     */
+    def runThat: ZSTM[Any, Any, Any] = ZSTM.suspend { reset(); that() }
+  }
+
+  private[stm] final case class OnSuccess[R, E, A, B](stm: ZSTM[R, E, A], k: A => ZSTM[R, E, B]) extends ZSTM[R, E, B] {
+    def tag: Int = Tags.OnSuccess
+  }
 
   private[stm] final case class Provide[R1, R2, E, A](
     effect: ZSTM[R1, E, A],
     f: ZEnvironment[R2] => ZEnvironment[R1]
-  ) extends ZSTM[R2, E, A]
+  ) extends ZSTM[R2, E, A] {
+    def tag: Int = Tags.Provide
+  }
 
-  private[stm] final case class SucceedNow[A](a: A) extends ZSTM[Any, Nothing, A]
+  private[stm] final case class SucceedNow[A](a: A) extends ZSTM[Any, Nothing, A] {
+    def tag: Int = Tags.SucceedNow
+  }
 
-  private[stm] final case class Succeed[A](a: () => A) extends ZSTM[Any, Nothing, A]
+  private[stm] final case class Succeed[A](a: () => A) extends ZSTM[Any, Nothing, A] {
+    def tag: Int = Tags.Succeed
+  }
 
-  private[stm] final case class OnCommit[R](zio: ZIO[R, Nothing, Any], trace: Trace) extends ZSTM[R, Nothing, Unit]
+  private[stm] final case class OnCommit[R](zio: ZIO[R, Nothing, Any], trace: Trace) extends ZSTM[R, Nothing, Unit] {
+    def tag: Int = Tags.OnCommit
+  }
 
   private[zio] def succeedNow[A](a: A): USTM[A] = SucceedNow(a)
 
@@ -1978,6 +2059,22 @@ object ZSTM {
     final val YieldOpCount         = 2048
     final val LockTimeoutMinMicros = 1L
     final val LockTimeoutMaxMicros = 10L
+
+    @deprecated("Do not use, scheduled to be removed", "2.1.8")
+    object Tags {
+      final val Effect     = 0
+      final val OnSuccess  = 1
+      final val SucceedNow = 2
+      final val Succeed    = 3
+      final val OnFailure  = 4
+      final val Provide    = 5
+      final val OnRetry    = 6
+      final val OnCommit   = 7
+      final val OrElse     = 8
+    }
+
+    @deprecated
+    class Versioned[A](val value: A) extends Serializable
 
     type TxnId = Long
 
@@ -2106,10 +2203,7 @@ object ZSTM {
           val it    = map.iterator
           while (it.hasNext) {
             val (key, value) = it.next()
-            val resetValue = currentNewValues.getOrElse(key, null) match {
-              case null => value.expected
-              case v    => v
-            }
+            val resetValue   = currentNewValues.getOrElse(key, value.expected)
             saved.update(key, value.copy().reset(resetValue))
           }
           map.clear()
@@ -2344,14 +2438,15 @@ object ZSTM {
       }
 
       /**
-       * Resets the Entry with a given value.
+       * Resets the Entry with a given value. The entry stays changed when that
+       * value is itself a write, made before the ones being discarded.
        */
       private[stm] def reset(resetValue: Any): Entry = new Entry {
         type S = self.S
         val tref       = self.tref
         val expected   = self.expected
         var newValue   = resetValue.asInstanceOf[S]
-        var _isChanged = false
+        var _isChanged = newValue ne expected
       }
 
       /**
@@ -2369,8 +2464,8 @@ object ZSTM {
 
       /**
        * Determines if the variable has been set to a value that is not the same
-       * reference as its previous new value since the entry was created or last
-       * reset by `orElse`.
+       * reference as its previous new value since the entry was created. Writes
+       * that `orElse` discarded do not count.
        */
       def isChanged: Boolean = _isChanged
 

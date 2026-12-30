@@ -183,6 +183,14 @@ sealed trait ZIO[-R, +E, +A]
     self.raceEither(that)
 
   /**
+   * Returns the logical negation of the `Boolean` value returned by this
+   * effect.
+   */
+  @deprecated("use negate", "2.0.6")
+  final def unary_![R1 <: R, E1 >: E](implicit ev: A <:< Boolean, trace: Trace): ZIO[R1, E1, Boolean] =
+    self.map(a => !ev(a))
+
+  /**
    * Returns an effect that submerges the error case of an `Either` into the
    * `ZIO`. The inverse operation of `ZIO#either`.
    */
@@ -374,6 +382,27 @@ sealed trait ZIO[-R, +E, +A]
     trace: Trace
   ): ZIO[R1, E1, A1] =
     catchSomeDefect { case t => h(t) }
+
+  /**
+   * Recovers from typed failures, the same as `catchAll`: the handler receives
+   * the first `Throwable` in the error channel, fatal ones included.
+   *
+   * {{{
+   * import java.io.IOException
+   *
+   * def openFile(path: String): IO[IOException, String] =
+   *   if (path == "backup.json") ZIO.succeed("{}")
+   *   else ZIO.fail(new IOException(s"\$path is missing"))
+   *
+   * val contents: IO[IOException, String] =
+   *   openFile("data.json").catchNonFatalOrDie(_ => openFile("backup.json"))
+   * }}}
+   */
+  @deprecated("Use `catchAll`", "2.1.21")
+  final def catchNonFatalOrDie[R1 <: R, E2, A1 >: A](
+    h: E => ZIO[R1, E2, A1]
+  )(implicit ev1: CanFail[E], ev2: E <:< Throwable, trace: Trace): ZIO[R1, E2, A1] =
+    self.catchAll(h)
 
   /**
    * Recovers from some or all of the error cases.
@@ -638,6 +667,16 @@ sealed trait ZIO[-R, +E, +A]
     self.foldCauseZIO(c => f(Exit.failCause(c)), a => f(Exit.succeed(a)))
 
   /**
+   * Maps this effect to the default exit codes.
+   */
+  @deprecated("This operator swallows errors and is no longer necessary to create a ZIO App.", "2.1.20")
+  final def exitCode(implicit trace: Trace): URIO[R, ExitCode] =
+    self.foldCause(
+      _ => ExitCode.failure,
+      _ => ExitCode.success
+    )
+
+  /**
    * Dies with specified `Throwable` if the predicate fails.
    */
   final def filterOrDie(p: A => Boolean)(t: => Throwable)(implicit trace: Trace): ZIO[R, E, A] =
@@ -806,6 +845,11 @@ sealed trait ZIO[-R, +E, +A]
    * The error parameter of the returned `IO` may be chosen arbitrarily, since
    * it will depend on the `IO`s returned by the given continuations.
    *
+   * When `failure` returns a failed `Exit` that has no stack trace, log spans
+   * or annotations, such as `Exit.fail(e)`, `Exit.die(t)` or
+   * `Exit.interrupt(id)`, the returned effect fails with those of the original
+   * error. Any other failure is left unchanged.
+   *
    * {{{
    * def parseAmount(text: String): IO[String, Int] =
    *   ZIO.attempt(text.toInt).orElseFail(s"not a number: \$text")
@@ -822,7 +866,22 @@ sealed trait ZIO[-R, +E, +A]
     ev: CanFail[E],
     trace: Trace
   ): ZIO[R1, E2, B] =
-    foldCauseZIO(c => c.failureOrCause.fold(failure, Exit.failCause), success)
+    foldCauseZIO(
+      c => {
+        val fail = c.firstFailOrNull
+        if (fail eq null) Exit.failCause(c.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+        else
+          // Only a failure that is already there inherits the trace. Wrapping any other effect, for example with
+          // `mapErrorCause`, would leave a frame on the stack for each failure of a handler that loops.
+          failure(fail.value) match {
+            case f: Exit.Failure[E2] =>
+              val cause = f.cause.inherit(fail)
+              if (cause eq f.cause) f else Exit.failCause(cause)
+            case effect => effect
+          }
+      },
+      success
+    )
 
   /**
    * Returns a new effect that will pass the success value of this effect to the
@@ -1531,6 +1590,13 @@ sealed trait ZIO[-R, +E, +A]
     }
 
   /**
+   * Races this effect with `that`, the same as `race`.
+   */
+  @deprecated("use race", "2.0.7")
+  final def raceAwait[R1 <: R, E1 >: E, A1 >: A](that: => ZIO[R1, E1, A1])(implicit trace: Trace): ZIO[R1, E1, A1] =
+    self race that
+
+  /**
    * Returns an effect that races this effect with all the specified effects,
    * yielding the value of the first effect to succeed with a value. The losers
    * are interrupted. If every effect fails, the returned effect fails with the
@@ -1597,6 +1663,15 @@ sealed trait ZIO[-R, +E, +A]
     val f = (exit: Exit[E1, A1], loser: Fiber[E1, A1]) => loser.interrupt *> exit
     self.raceWith(that)(f, f)
   }
+
+  /**
+   * Races this effect with `that`, the same as `raceFirst`.
+   */
+  @deprecated("use raceFirst", "2.0.7")
+  final def raceFirstAwait[R1 <: R, E1 >: E, A1 >: A](that: => ZIO[R1, E1, A1])(implicit
+    trace: Trace
+  ): ZIO[R1, E1, A1] =
+    self raceFirst that
 
   /**
    * Returns an effect that races this effect with the specified effect,
@@ -2122,12 +2197,35 @@ sealed trait ZIO[-R, +E, +A]
     f(self.some).unsome
 
   /**
+   * Extracts the optional value, or returns the given 'default'. Superseded by
+   * `someOrElse` with better type inference. This method was left for binary
+   * compatibility.
+   */
+  protected final def someOrElse[B](
+    default: => B
+  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZIO[R, E, B] =
+    map(a => ev(a).getOrElse(default))
+
+  /**
    * Extracts the optional value, or returns the given 'default'.
    */
   final def someOrElse[B, C](
     default: => C
   )(implicit ev0: A IsSubtypeOfOutput Option[B], ev1: C <:< B, trace: Trace): ZIO[R, E, B] =
     map(a => ev0(a).getOrElse(default))
+
+  /**
+   * Extracts the optional value, or executes the effect 'default'. Superseded
+   * by someOrElseZIO with better type inference. This method was left for
+   * binary compatibility.
+   */
+  protected final def someOrElseZIO[B, R1 <: R, E1 >: E](
+    default: => ZIO[R1, E1, B]
+  )(implicit ev: A IsSubtypeOfOutput Option[B], trace: Trace): ZIO[R1, E1, B] =
+    self.flatMap(ev(_) match {
+      case Some(value) => Exit.succeed(value)
+      case None        => default
+    })
 
   /**
    * Extracts the optional value, or executes the effect 'default'.
@@ -2486,7 +2584,7 @@ sealed trait ZIO[-R, +E, +A]
     trace: Trace
   ): ZIO[R, E1, Either[A, B]] =
     self.foldZIO(
-      e => ev(e).fold(e1 => ZIO.fail(e1), b => Exit.succeed(Right(b))),
+      e => ev(e).fold(e1 => Exit.fail(e1), b => Exit.succeed(Right(b))),
       a => Exit.succeed(Left(a))
     )
 
@@ -2986,6 +3084,13 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   }
 
   /**
+   * The level of parallelism for parallel operators.
+   */
+  @deprecated("Use ZIO.parallelism, parallelismWith, withParallelism or withParallelismMask instead", "2.1.22")
+  def Parallelism: FiberRef[Option[Int]] =
+    FiberRef.parallelism
+
+  /**
    * Submerges the error case of an `Either` into the `ZIO`. The inverse
    * operation of `ZIO#either`.
    */
@@ -3227,7 +3332,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   )(
     f: A => ZIO[R, Option[E], B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
-    foreach[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(_.flatten).map(bf.fromSpecific(in))
+    foreach[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(bs => bf.fromSpecific(in)(bs.flatten))
 
   /**
    * Applies `f` to each entry of the map from left to right, keeping the
@@ -3368,7 +3473,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     bf: BuildFrom[Collection[ZIO[R, E, A]], B, Collection[B]],
     trace: Trace
   ): ZIO[R, E, Collection[B]] =
-    ZIO.collectAll[R, E, A, Iterable](in).map(_.collect(f)).map(bf.fromSpecific(in))
+    ZIO.collectAll[R, E, A, Iterable](in).map(as => bf.fromSpecific(in)(as.collect(f)))
 
   /**
    * Evaluate each effect in the structure with `collectAllPar`, and collect the
@@ -3380,7 +3485,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     bf: BuildFrom[Collection[ZIO[R, E, A]], U, Collection[U]],
     trace: Trace
   ): ZIO[R, E, Collection[U]] =
-    ZIO.collectAllPar[R, E, A, Iterable](in).map(_.collect(f)).map(bf.fromSpecific(in))
+    ZIO.collectAllPar[R, E, A, Iterable](in).map(as => bf.fromSpecific(in)(as.collect(f)))
 
   /**
    * Collects the first element of the `Iterable[A]` for which the effectual
@@ -3407,7 +3512,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   )(
     f: A => ZIO[R, Option[E], B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
-    foreachPar[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(_.flatten).map(bf.fromSpecific(in))
+    foreachPar[R, E, A, Option[B], Iterable](in)(a => f(a).unsome).map(bs => bf.fromSpecific(in)(bs.flatten))
 
   /**
    * Applies `f` to each entry of the map in parallel, keeping the entries of
@@ -3521,6 +3626,16 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    */
   def dieMessage(message: => String)(implicit trace: Trace): UIO[Nothing] =
     failCause(Cause.stackless(Cause.die(new RuntimeException(message))))
+
+  /**
+   * Returns an effect from a [[zio.Exit]] value.
+   */
+  @deprecated(
+    "For suspending a side-effecting method that produces an Exit, use `ZIO.suspendSucceed` instead.",
+    "2.1.14"
+  )
+  def done[E, A](r: => Exit[E, A])(implicit trace: Trace): IO[E, A] =
+    ZIO.suspendSucceed(r)
 
   /**
    * Accesses the whole environment of the effect.
@@ -4352,6 +4467,14 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     new ZIO.IfZIO(() => b)
 
   /**
+   * Like [[never]], but fibers running this effect won't be garbage collected
+   * unless interrupted.
+   */
+  @deprecated("Use `ZIO.never` instead", "2.1.20")
+  def infinity(implicit trace: Trace): UIO[Nothing] =
+    ZIO.sleep(Duration.Infinity) *> ZIO.never
+
+  /**
    * Inherits values from all [[FiberRef]] instances into current fiber.
    */
   def inheritFiberRefs(childFiberRefs: FiberRefs)(implicit trace: Trace): UIO[Unit] =
@@ -4408,6 +4531,20 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
         if (RuntimeFlags.interruption(oldFlags)) f(InterruptibilityRestorer.MakeInterruptible)
         else f(InterruptibilityRestorer.MakeUninterruptible)
     )
+
+  /**
+   * Retrieves the definition of a fatal error.
+   */
+  @deprecated("isFatal is deprecated, kept only for binary compatability. Do not use.", "2.1.21")
+  def isFatal(implicit trace: Trace): UIO[Throwable => Boolean] =
+    ZIO.succeed(!nonFatal(_))
+
+  /**
+   * Constructs an effect based on the definition of a fatal error.
+   */
+  @deprecated("isFatalWith is deprecated, kept only for binary compatability. Do not use.", "2.1.21")
+  def isFatalWith[R, E, A](f: (Throwable => Boolean) => ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
+    ZIO.suspendSucceed(f(!nonFatal(_)))
 
   /**
    * Iterates with the specified effectual function. The moral equivalent of:
@@ -4828,27 +4965,41 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       def loop(a: A): ZIO[R, E, B] =
         ZIO.fiberIdWith { fiberId =>
           val isSetter = new AtomicBoolean()
+
+          // Uninterruptible from the lookup to the fork: once `p` is in the map, a fiber must complete it.
+          def findOrStart: URIO[R, Promise[E, (FiberRefs.Patch, B)]] =
+            ZIO.uninterruptibleMask { restore =>
+              ref.modify { map =>
+                map.getOrElse(a, null) match {
+                  case null =>
+                    val p = Promise.unsafe.make[E, (FiberRefs.Patch, B)](fiberId)
+                    val forked =
+                      restore(f(a).diffFiberRefs).exitWith {
+                        case ex if ex.isInterruptedOnly =>
+                          // Keep this order: the callers that `p` wakes up look `a` up again, and must not find `p`.
+                          ref.unsafe.update(_ - a)
+                          p.unsafe.done(ex)
+                          Exit.unit
+                        case ex =>
+                          p.unsafe.done(ex)
+                          Exit.unit
+                      }.fork
+                    val promise = forked.map { _ =>
+                      isSetter.set(true)
+                      p
+                    }
+                    (promise, map.updated(a, p))
+                  case p => (Exit.succeed(p), map)
+                }
+              }.flatten
+            }
+
           for {
-            promise <- ref.modify { map =>
-                         map.getOrElse(a, null) match {
-                           case null =>
-                             val p = Promise.unsafe.make[E, (FiberRefs.Patch, B)](fiberId)
-                             val f2 = ZIO.uninterruptibleMask { restore =>
-                               isSetter.set(true)
-                               restore(f(a).diffFiberRefs).exitWith {
-                                 case ex if ex.isInterruptedOnly =>
-                                   ref.unsafe.update(_ - a)
-                                   p.unsafe.done(ex)
-                                   Exit.unit
-                                 case ex =>
-                                   p.unsafe.done(ex)
-                                   Exit.unit
-                               }.fork
-                             }
-                             (f2.as(p), map.updated(a, p))
-                           case p => (Exit.succeed(p), map)
-                         }
-                       }.flatten
+            // The uninterruptible region is expensive: a call whose promise is already in the map skips it.
+            promise <- ref.unsafe.get.getOrElse(a, null) match {
+                         case null => findOrStart
+                         case p    => Exit.succeed(p)
+                       }
             b <- promise.await.exitWith {
                    case Exit.Success((patch, b))                      => ZIO.patchFiberRefs(patch).as(b)
                    case ex if !isSetter.get() && ex.isInterruptedOnly => loop(a)
@@ -6350,11 +6501,31 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     ): ZIO[R, E, B1] =
       ZIO.withFiberRuntime[R, E, B1] { (caller, status) =>
         val limit = duration
-        if (limit > Duration.Zero) raceSleep(f, limit, caller.id)
-        else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
+        if (limit > Duration.Zero) {
+          val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
+          if (clock eq Clock.ClockLive) {
+            val race =
+              new TimeoutRace[R, E, A, B1](
+                effect = self,
+                duration = limit,
+                onSuccess = f,
+                onTimeout = b,
+                caller = caller,
+                callerFlags = status.runtimeFlags
+              )
+            ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
+          } else {
+            raceSleep(f, limit, caller.id)
+          }
+        } else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
         else runInterrupted(caller, status.runtimeFlags).as(b())
       }
 
+    /**
+     * Races the effect against a fiber that sleeps with the current clock. Only
+     * `ClockLive` is known to sleep with its scheduler: `TestClock` or a user's
+     * clock may do something else, so their `sleep` has to be called.
+     */
     private def raceSleep[B1 >: B](f: A => B1, duration: Duration, callerId: FiberId)(implicit
       trace: Trace
     ): ZIO[R, E, B1] =
@@ -6391,6 +6562,90 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
       child.await *> child.inheritAll
     }
+  }
+
+  /**
+   * Runs `effect` in a child fiber of `caller`, with a deadline on the
+   * scheduler of the live clock. The scheduler runs this object when the
+   * deadline elapses.
+   *
+   * Only the end of the child resumes the caller, whether or not the deadline
+   * has elapsed: a timeout waits for the interrupted effect and its finalizers
+   * anyway. The end of the child also cancels the deadline, so nothing stays on
+   * the scheduler, and an interrupted caller needs no canceler: interrupting
+   * the caller interrupts its child. The exception is a child forked in another
+   * scope, as with `ZIO#daemonChildren`: it outlives the caller, until its
+   * deadline at the latest.
+   */
+  private final class TimeoutRace[R, E, A, B](
+    effect: ZIO[R, E, A],
+    duration: Duration,
+    onSuccess: A => B,
+    onTimeout: () => B,
+    caller: Fiber.Runtime[E, B],
+    callerFlags: RuntimeFlags
+  )(implicit trace: Trace)
+      extends Runnable {
+    private[this] var child: internal.FiberRuntime[E, A] = null
+
+    // Set by the child before it runs `effect`. Stays `null` when the child is interrupted before that.
+    private[this] var cancelDeadline: Scheduler.CancelToken = null
+
+    @volatile private[this] var deadlineHasElapsed = false
+
+    private[this] var executor: Executor = null
+
+    val blockingOn: () => FiberId = () => child.id
+
+    // The child is created here, not before: an interruption of the caller in between would leave it a child that never
+    // starts, and that the caller awaits before it ends.
+    val start: (ZIO[R, E, B] => Unit) => Either[URIO[R, Any], ZIO[R, E, B]] = { resumeCaller =>
+      // Read here, on the caller's fiber, because they come from its `FiberRef`s.
+      val graft = ZIO.Grafter(caller)
+      executor = caller.getCurrentExecutor()
+
+      val childEffect =
+        ZIO.withFiberRuntime[R, E, A] { (_, _) =>
+          cancelDeadline = Clock.globalScheduler.schedule(this, duration)(Unsafe)
+          graft.applyOnExit(effect)
+        }
+
+      child = ZIO.unsafe.makeChildFiber(trace, childEffect, caller, callerFlags, overrideScope = null)(Unsafe)
+      child.addObserver(exit => internal.FiberRuntime.resumeAndYield(resumeCaller, result(exit)))(Unsafe)
+
+      // Until a fiber has gone through its executor, it runs on the thread of the code that started it. That code may
+      // block this thread as soon as the caller suspends, so handing the thread over to the child could leave the child
+      // waiting forever.
+      val callerStillRunsWhereItWasStarted = caller.getRunningExecutor().isEmpty
+      if (callerStillRunsWhereItWasStarted) child.startConcurrently(childEffect)
+      else child.startAndYield(childEffect)
+
+      null // no canceler
+    }
+
+    /**
+     * Goes through the executor, as waking up a sleeping fiber would. When all
+     * its threads are busy, an effect that was ready to go on before the
+     * deadline then goes on first, and its result isn't lost.
+     */
+    def run(): Unit = {
+      val elapsed: Runnable = () => elapse()
+      executor.submitOrThrow(elapsed)(Unsafe)
+    }
+
+    private def elapse(): Unit = {
+      // Set before the interruption: the child may end as soon as it's interrupted, and `result` then reads this flag.
+      deadlineHasElapsed = true
+      if (child.isAlive())
+        child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
+    }
+
+    private def result(exit: Exit[E, A]): ZIO[R, E, B] =
+      if (deadlineHasElapsed) child.inheritAll.as(onTimeout())
+      else {
+        if (cancelDeadline ne null) cancelDeadline()
+        child.inheritAll *> exit.mapExit(onSuccess)
+      }
   }
 
   /**
@@ -7090,7 +7345,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     /** Returns the inner effect, given the flags from before the patch. */
     def scope(oldRuntimeFlags: RuntimeFlags): ZIO[R, E, A]
   }
-  private[zio] object UpdateRuntimeFlagsWithin {
+  private[zio] object UpdateRuntimeFlagsWithin extends UpdateRuntimeFlagsWithinPlatformSpecific {
     def apply[R, E, A](trace: Trace, update: RuntimeFlags.Patch, f: IntFunction[ZIO[R, E, A]]): DynamicNoBox[R, E, A] =
       DynamicNoBox(trace, update, f)
 
@@ -7308,6 +7563,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   private[zio] val someDebug   = Some(LogLevel.Debug)
   private[zio] val someTrace   = Some(LogLevel.Trace)
 
+  @deprecated("use succeed", "2.0.9")
+  private[zio] def succeedNow[A](a: A): UIO[A] =
+    succeed(a)(Trace.empty)
+
   private def collectAllParUnboundedDiscard[R, E, A](as: Iterable[ZIO[R, E, A]], size: Int)(implicit
     trace: Trace
   ): ZIO[R, E, Unit] =
@@ -7329,7 +7588,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       ZIO.suspendSucceed {
         val array = Array.ofDim[AnyRef](size)
         val zioFunction: ((A, Int)) => ZIO[R, E, Any] = { case (a, i) =>
-          fn(a).flatMap { b => array(i) = b.asInstanceOf[AnyRef]; Exit.unit }
+          fn(a).map(b => array(i) = b.asInstanceOf[AnyRef])
         }
         foreachParDiscard(parallelism)(as.zipWithIndex, size)(zioFunction)
           .as(bf.fromSpecific(as)(array.asInstanceOf[Array[B]]))
@@ -7367,7 +7626,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     ZIO.suspendSucceed {
       val array = Array.ofDim[AnyRef](size)
       val zioFunction: ((A, Int)) => ZIO[R, E, Any] = { case (a, i) =>
-        f(a).flatMap(b => ZIO.succeed(array(i) = b.asInstanceOf[AnyRef]))
+        f(a).map(b => array(i) = b.asInstanceOf[AnyRef])
       }
       foreachParUnboundedDiscard(as.zipWithIndex, size)(zioFunction) *>
         ZIO.succeed(bf.fromSpecific(as)(array.asInstanceOf[Array[B]]))
