@@ -29,7 +29,7 @@ object ResultSerializer {
      */
     def render[E](executionEvent: ExecutionEvent.Test[E]): String = {
       import executionEvent.{test, annotations, duration, fullyQualifiedName}
-      val labels = executionEvent.labels.map(_.replace("/", "\\/"))
+      val labels = executionEvent.labels.map(escape)
       s"""
          |    {
          |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",
@@ -47,8 +47,24 @@ object ResultSerializer {
     private[results] def render(testAnnotationMap: TestAnnotationMap): String =
       TestAnnotationRenderer.default
         .run(List.empty, testAnnotationMap)
-        .map(s => s.replace("\"", "\\\""))
+        .map(escape)
         .mkString(" : ")
+
+    /** Escapes `text` for use inside a JSON string. */
+    private def escape(text: String): String = {
+      val builder = new StringBuilder(text.length)
+      text.foreach {
+        case '"'          => builder.append("\\\"")
+        case '\\'         => builder.append("\\\\")
+        case '/'          => builder.append("\\/")
+        case '\n'         => builder.append("\\n")
+        case '\r'         => builder.append("\\r")
+        case '\t'         => builder.append("\\t")
+        case c if c < ' ' => builder.append("\\u%04x".format(c.toInt))
+        case c            => builder.append(c)
+      }
+      builder.toString
+    }
   }
 
 }

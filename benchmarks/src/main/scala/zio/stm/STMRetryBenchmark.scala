@@ -24,7 +24,7 @@ class STMRetryBenchmark {
   def setup(): Unit = {
     val data       = (1 to Size).toList
     val ref        = TRef.unsafeMake(data)
-    val n          = JRuntime.getRuntime().availableProcessors() - 1
+    val n          = math.max(1, JRuntime.getRuntime().availableProcessors() - 1)
     val updateHead = ref.update(list => 0 :: list.tail).commit.forever
 
     short = ZIO.collectAllParDiscard(List.fill(n)(updateHead)).withParallelism(n)

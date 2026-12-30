@@ -29,7 +29,7 @@ class ConfigProviderBenchmark {
     mapForFlatConfig = flatBuilder.result()
 
     val indexedBuilder = Map.newBuilder[String, String]
-    for (i <- 0 until keyCount; j <- 0 until chunkSize) yield indexedBuilder += (s"k$i.items[$j]" -> s"v$i$j")
+    for (i <- 0 until keyCount; j <- 0 until chunkSize) indexedBuilder += (s"k$i.items[$j]" -> s"v$i$j")
     mapForIndexedConfig = indexedBuilder.result()
   }
 

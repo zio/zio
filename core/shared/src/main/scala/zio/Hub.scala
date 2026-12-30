@@ -19,7 +19,8 @@ package zio
 import zio.internal.{MutableConcurrentQueue, Platform}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import scala.annotation.tailrec
 
 /**
  * A `Hub` is an asynchronous message hub. Publishers can offer messages to the
@@ -113,6 +114,7 @@ sealed abstract class Hub[A] extends Enqueue.Internal[A] {
  * Constructors for [[Hub]]: `bounded`, `dropping`, `sliding` and `unbounded`.
  */
 object Hub {
+  private val interruptAsNone = ZIO.interruptAs(FiberId.None)(Trace.empty)
 
   /**
    * Creates a bounded hub with the back pressure strategy. The hub will retain
@@ -182,7 +184,7 @@ object Hub {
         unsafeMakeHub(
           hub,
           Platform
-            .newConcurrentSet[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]()(Unsafe),
+            .newConcurrentSet[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]()(Unsafe),
           scope,
           promise,
           new AtomicBoolean(false),
@@ -196,7 +198,7 @@ object Hub {
    */
   private def unsafeMakeHub[A](
     hub: internal.Hub[A],
-    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
     scope: Scope.Closeable,
     shutdownHook: Promise[Nothing, Unit],
     shutdownFlag: AtomicBoolean,
@@ -262,7 +264,7 @@ object Hub {
    */
   private def makeSubscription[A](
     hub: internal.Hub[A],
-    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
     strategy: Strategy[A]
   )(implicit trace: Trace): UIO[Dequeue[A]] =
     ZIO.fiberIdWith { fiberId =>
@@ -273,7 +275,7 @@ object Hub {
           hub,
           subscribers,
           hub.subscribe(),
-          MutableConcurrentQueue.unbounded[Promise[Nothing, A]],
+          MutableConcurrentQueue.unbounded[Poller[A]],
           promise,
           new AtomicBoolean(false),
           strategy
@@ -286,9 +288,9 @@ object Hub {
    */
   private def unsafeMakeSubscription[A](
     hub: internal.Hub[A],
-    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+    subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
     subscription: internal.Hub.Subscription[A],
-    pollers: MutableConcurrentQueue[Promise[Nothing, A]],
+    pollers: MutableConcurrentQueue[Poller[A]],
     shutdownHook: Promise[Nothing, Unit],
     shutdownFlag: AtomicBoolean,
     strategy: Strategy[A]
@@ -309,12 +311,12 @@ object Hub {
           shutdownFlag.set(true)
           ZIO
             .whenZIODiscard(shutdownHook.succeedUnit) {
-              ZIO.foreachParDiscard(unsafePollAll(pollers))(_.interruptAs(fiberId)) *>
-                Exit.succeed {
-                  subscribers.remove(subscription -> pollers)
-                  subscription.unsubscribe()
-                  strategy.unsafeOnHubEmptySpace(hub, subscribers)
-                }
+              ZIO.suspendSucceed {
+                // In this order: see `unsafeRegister`.
+                subscription.unsubscribe()
+                subscribers.remove(subscription -> pollers)
+                ZIO.foreachParDiscard(unsafePollAll(pollers))(_.promise.interruptAs(fiberId))
+              } *> Exit.succeed(strategy.unsafeOnHubEmptySpace(hub, subscribers))
             }
         }.uninterruptible
       def size(implicit trace: Trace): UIO[Int] =
@@ -322,21 +324,24 @@ object Hub {
           if (shutdownFlag.get) ZIO.interrupt
           else Exit.succeed(subscription.size())
         }
+      // The path that finds an item at once is inside the mask too: with it outside, the test "a take interrupted
+      // while an item is published keeps the item" fails
       def take(implicit trace: Trace): UIO[A] =
-        ZIO.fiberIdWith { fiberId =>
+        ZIO.uninterruptibleMask { restore =>
           if (shutdownFlag.get) ZIO.interrupt
           else {
             val empty   = null.asInstanceOf[A]
             val message = if (pollers.isEmpty()) subscription.poll(empty) else empty
             message match {
               case null =>
-                val promise = Promise.unsafe.make[Nothing, A](fiberId)(Unsafe)
-                ZIO.suspendSucceed {
-                  pollers.offer(promise)
-                  subscribers.add(subscription -> pollers)
+                ZIO.fiberIdWith { fiberId =>
+                  val poller = new Poller(Promise.unsafe.make[Nothing, A](fiberId)(Unsafe))
+                  pollers.offer(poller)
+                  strategy.unsafeRegister(subscribers, subscription, pollers)
                   strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
-                  if (shutdownFlag.get) ZIO.interrupt else promise.await
-                }.onInterrupt(ZIO.succeed(unsafeRemove(pollers, promise)))
+                  val awaitItem = if (shutdownFlag.get) ZIO.interrupt else restore(poller.promise.await)
+                  awaitItem.catchAllCause(strategy.unsafeGiveUp(hub, subscribers, subscription, pollers, poller, _))
+                }
               case a =>
                 strategy.unsafeOnHubEmptySpace(hub, subscribers)
                 Exit.succeed(a)
@@ -377,7 +382,7 @@ object Hub {
      */
     def handleSurplus(
       hub: internal.Hub[A],
-      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
       as: Iterable[A],
       isShutdown: AtomicBoolean
     )(implicit trace: Trace): UIO[Boolean]
@@ -393,7 +398,7 @@ object Hub {
      */
     def unsafeOnHubEmptySpace(
       hub: internal.Hub[A],
-      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]
     ): Unit
 
     /**
@@ -403,12 +408,12 @@ object Hub {
      */
     final def unsafeCompletePollers(
       hub: internal.Hub[A],
-      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
       subscription: internal.Hub.Subscription[A],
-      pollers: MutableConcurrentQueue[Promise[Nothing, A]]
+      pollers: MutableConcurrentQueue[Poller[A]]
     ): Unit = {
       var keepPolling = true
-      val nullPoller  = null.asInstanceOf[Promise[Nothing, A]]
+      val nullPoller  = null.asInstanceOf[Poller[A]]
       val empty       = null.asInstanceOf[A]
 
       while (keepPolling && !subscription.isEmpty()) {
@@ -416,16 +421,90 @@ object Hub {
         if (poller eq nullPoller) {
           subscribers.remove(subscription -> pollers)
           if (pollers.isEmpty()) keepPolling = false
-          else subscribers.add(subscription -> pollers)
-        } else {
+          else unsafeRegister(subscribers, subscription, pollers)
+        } else if (poller.claim()) {
           subscription.poll(empty) match {
             case null =>
-              unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
+              if (poller.unclaim()) {
+                unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
+                unsafeRegister(subscribers, subscription, pollers)
+              } else {
+                // The subscriber gave up after the claim, and waits for this publisher: without this, it waits forever
+                poller.promise.unsafe.done(interruptAsNone)(Unsafe)
+              }
             case a =>
-              unsafeCompletePromise(poller, a)
+              unsafeCompletePromise(poller.promise, a)
               unsafeOnHubEmptySpace(hub, subscribers)
           }
         }
+      }
+    }
+
+    /**
+     * Called when the wait of a subscriber in `take` fails, because it was
+     * interrupted or its subscription was shut down. If no publisher has
+     * claimed its poller, it fails with `cause`. If one has, it waits for that
+     * publisher, which either hands it an item or completes its promise with an
+     * interruption. It returns the item, so that the item is not lost, and the
+     * interruption takes effect at the next point where it is enabled.
+     * Otherwise it fails with `cause`.
+     */
+    @tailrec
+    final def unsafeGiveUp(
+      hub: internal.Hub[A],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]],
+      poller: Poller[A],
+      cause: Cause[Nothing]
+    )(implicit trace: Trace): UIO[A] =
+      if (poller.giveUpUnclaimed()) {
+        unsafeStopWaiting(hub, subscribers, subscription, pollers, poller)
+        Exit.failCause(cause)
+      } else if (poller.giveUpClaimed()) {
+        poller.promise.await.catchAllCause(_ => Exit.failCause(cause))
+      } else unsafeGiveUp(hub, subscribers, subscription, pollers, poller, cause)
+
+    /**
+     * Removes the poller of a subscriber that stops waiting.
+     */
+    final def unsafeStopWaiting(
+      hub: internal.Hub[A],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]],
+      poller: Poller[A]
+    ): Unit = {
+      val others = unsafePollAll(pollers).filterNot(_ eq poller)
+      if (others.nonEmpty) {
+        unsafeOfferAll(pollers, others)
+        unsafeRegister(subscribers, subscription, pollers)
+        // A value published while they were out of `pollers` was not given to them.
+        unsafeCompletePollers(hub, subscribers, subscription, pollers)
+      }
+    }
+
+    /**
+     * Adds a subscription to `subscribers`, where publishers look for the ones
+     * that wait. Call it each time pollers are added to `pollers`, or put back:
+     * a publisher that sees no poller removes the subscription.
+     *
+     * The subscription can have been shut down in the meantime, which
+     * interrupts only the pollers it finds in `pollers`. `shutdown`
+     * unsubscribes before it removes the subscription and the pollers, and this
+     * checks it after adding them, so at least one of the two removes them.
+     */
+    final def unsafeRegister(
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]]
+    ): Unit = {
+      // Add first, then check: with the check first, a `shutdown` that runs between the two would leave the
+      // subscription in `subscribers` forever.
+      subscribers.add(subscription -> pollers)
+      if (subscription.isUnsubscribed()) {
+        subscribers.remove(subscription -> pollers)
+        unsafePollAll(pollers).foreach(_.promise.unsafe.done(interruptAsNone)(Unsafe))
       }
     }
 
@@ -435,7 +514,7 @@ object Hub {
      */
     final def unsafeCompleteSubscribers(
       hub: internal.Hub[A],
-      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]
     ): Unit = {
       val iterator = subscribers.iterator
       while (iterator.hasNext) {
@@ -460,7 +539,7 @@ object Hub {
 
       def handleSurplus(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
         as: Iterable[A],
         isShutDown: AtomicBoolean
       )(implicit trace: Trace): UIO[Boolean] =
@@ -483,7 +562,7 @@ object Hub {
 
       def unsafeOnHubEmptySpace(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]
       ): Unit = {
         val empty       = null.asInstanceOf[(A, Promise[Nothing, Boolean], Boolean)]
         var keepPolling = true
@@ -534,7 +613,7 @@ object Hub {
 
       def handleSurplus(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
         as: Iterable[A],
         isShutdown: AtomicBoolean
       )(implicit trace: Trace): UIO[Boolean] =
@@ -545,7 +624,7 @@ object Hub {
 
       def unsafeOnHubEmptySpace(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]
       ): Unit =
         ()
     }
@@ -561,7 +640,7 @@ object Hub {
 
       def handleSurplus(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])],
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
         as: Iterable[A],
         isShutdown: AtomicBoolean
       )(implicit trace: Trace): UIO[Boolean] = {
@@ -593,10 +672,48 @@ object Hub {
 
       def unsafeOnHubEmptySpace(
         hub: internal.Hub[A],
-        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Promise[Nothing, A]])]
+        subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])]
       ): Unit =
         ()
     }
+  }
+
+  /**
+   * A subscriber waiting in `take` for the next item of its subscription. A
+   * publisher claims it before taking an item from the subscription for it, so
+   * that no item is taken for a subscriber that has given up waiting.
+   */
+  private final class Poller[A](val promise: Promise[Nothing, A]) extends AtomicInteger(Poller.Waiting) {
+
+    /**
+     * Called by a publisher before it takes an item for this poller. Returns
+     * `false` when the subscriber has given up.
+     */
+    def claim(): Boolean = compareAndSet(Poller.Waiting, Poller.Claimed)
+
+    /**
+     * Called by a publisher that found no item to hand over after claiming this
+     * poller. Returns `false` when the subscriber has given up since.
+     */
+    def unclaim(): Boolean = compareAndSet(Poller.Claimed, Poller.Waiting)
+
+    /**
+     * Called by the subscriber to give up when no publisher has claimed this
+     * poller. Returns `false` when one has.
+     */
+    def giveUpUnclaimed(): Boolean = compareAndSet(Poller.Waiting, Poller.GaveUp)
+
+    /**
+     * Called by the subscriber to give up when a publisher has claimed this
+     * poller. Returns `false` when it no longer has.
+     */
+    def giveUpClaimed(): Boolean = compareAndSet(Poller.Claimed, Poller.GaveUp)
+  }
+
+  private object Poller {
+    final val Waiting = 0
+    final val Claimed = 1
+    final val GaveUp  = 2
   }
 
   /**
@@ -634,13 +751,4 @@ object Hub {
    */
   private def unsafePublishAll[A, B <: A](hub: internal.Hub[A], as: Iterable[B]): Chunk[B] =
     hub.publishAll(as)
-
-  /**
-   * Unsafely removes the specified item, and any item equal to it, from a
-   * queue.
-   */
-  private def unsafeRemove[A](queue: MutableConcurrentQueue[A], a: A): Unit = {
-    unsafeOfferAll(queue, unsafePollAll(queue).filterNot(_ == a))
-    ()
-  }
 }
