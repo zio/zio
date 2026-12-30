@@ -117,5 +117,5 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
           r <- ZIO.succeed(threadWasBlockedUntilFinalizationDone.get())
         } yield assertTrue(r)
       } @@ TestAspect.timeout(10.seconds) @@ TestAspect.nonFlaky(5)
-    )
+    ) @@ TestAspect.sequential
 }
