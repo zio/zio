@@ -20,6 +20,10 @@ object ZPoolSpec extends ZIOBaseSpec {
       result <- Live.live(closing.await.timeout(5.seconds))
     } yield assertTrue(status.isSuspended, result.contains(Exit.unit))
 
+  // Tells when it starts, then waits for `failing` to fail.
+  private def failingAcquisition(started: Promise[Nothing, Unit], failing: Promise[Nothing, Unit]): IO[String, Unit] =
+    started.succeed(()) *> failing.await *> ZIO.fail("error")
+
   private def checkShutdownAfterDefect(removeItem: ZPool[Nothing, Unit] => UIO[Any]): UIO[TestResult] =
     for {
       finalized <- Promise.make[Nothing, Unit]
@@ -165,6 +169,38 @@ object ZPoolSpec extends ZIOBaseSpec {
             total   <- count.get
           } yield assertTrue(results.forall(_.isInterrupted), total == 16)
         } @@ exceptJS(nonFlaky) +
+        test("a waiting get completes when the acquisition it waits for fails") {
+          for {
+            failing <- Promise.make[Nothing, Unit]
+            started <- Promise.make[Nothing, Unit]
+            create   = failingAcquisition(started, failing)
+            pool    <- ZPool.make(create, 0 to 1, Duration.Infinity)
+            first   <- ZIO.scoped(pool.get).exit.fork
+            _       <- started.await
+            second  <- ZIO.scoped(pool.get).exit.fork
+            _       <- second.status.repeatUntil(_.isSuspended)
+            _       <- failing.succeed(())
+            exits   <- Live.live((first.join <*> second.join).timeout(5.seconds))
+          } yield assertTrue(exits.contains((Exit.fail("error"), Exit.fail("error"))))
+        } @@ exceptJS(nonFlaky) +
+        test("shutdown completes when an acquisition fails while a get waits") {
+          for {
+            failing <- Promise.make[Nothing, Unit]
+            started <- Promise.make[Nothing, Unit]
+            scope   <- Scope.make
+            create   = failingAcquisition(started, failing)
+            pool    <- scope.extend[Any](ZPool.make(create, 0 to 1, Duration.Infinity))
+            first   <- ZIO.scoped(pool.get).exit.fork
+            _       <- started.await
+            second  <- ZIO.scoped(pool.get).exit.fork
+            _       <- second.status.repeatUntil(_.isSuspended)
+            close   <- scope.close(Exit.unit).fork
+            _       <- close.status.repeatUntil(_.isSuspended)
+            _       <- failing.succeed(())
+            closed  <- Live.live(close.join.timeout(5.seconds))
+            exits   <- Live.live((first.join <*> second.join).timeout(5.seconds))
+          } yield assertTrue(closed.isDefined, exits.isDefined)
+        } @@ exceptJS(nonFlaky) +
         test("compositional retry") {
           def cond(i: Int) = if (i <= 10) ZIO.fail(i) else ZIO.succeed(i)
 
@@ -208,6 +244,20 @@ object ZPoolSpec extends ZIOBaseSpec {
         test("shutdown completes when the finalizer of an expired item dies") {
           checkShutdownAfterDefect { pool =>
             ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
+          }
+        } +
+        test("idle items keep expiring after the finalizer of an expired item fails") {
+          checkAll(Gen.fromIterable(List(ZIO.dieMessage("finalizer defect"), ZIO.interrupt))) { failure =>
+            for {
+              alive  <- Ref.make(0)
+              first  <- Ref.make(true)
+              release = alive.update(_ - 1) *> failure.whenZIO(first.getAndSet(false))
+              pool   <- ZPool.make(ZIO.acquireRelease(alive.update(_ + 1))(_ => release), 0 to 4, 1.hour)
+              _      <- ZIO.scoped(pool.get.repeatN(3))
+              before <- alive.get
+              _      <- TestClock.adjust(1.hour)
+              left   <- Live.live(alive.get.repeatUntil(_ == 0).timeout(5.seconds))
+            } yield assertTrue(before == 4, left.contains(0))
           }
         } +
         test("get completes when it starts while an expired item is being finalized") {

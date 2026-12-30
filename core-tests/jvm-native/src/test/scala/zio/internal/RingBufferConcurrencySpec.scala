@@ -22,7 +22,7 @@ object RingBufferConcurrencySpec extends ZIOBaseSpec {
    * Runs `body` repeatedly on several threads. Returns the number of threads
    * that did not finish before the deadline.
    *
-   * The threads are daemons, so a failure does not keep the JVM alive.
+   * The threads are daemons, so a failure does not keep the process alive.
    */
   private def countStuck(body: () => Unit): Int = {
     val workers = List.fill(threads) {
@@ -103,6 +103,7 @@ object RingBufferConcurrencySpec extends ZIOBaseSpec {
       test("arbitrary capacity") {
         neverFull(RingBufferArb[Int](maxOccupancy + 1))
       },
+      // Unlike the threads of the other tests, the fibers of this one can keep the process alive if `offerAll` hangs.
       test("dropping queue") {
         for {
           queue   <- Queue.dropping[Int](maxOccupancy)

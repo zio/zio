@@ -73,6 +73,9 @@ private final class BoundedHubSingle[A] extends Hub[A] {
       def isEmpty(): Boolean =
         unsubscribed || subscribers == 0 || subscriberIndex == publisherIndex
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed
+
       def poll(default: A): A =
         if (isEmpty()) default
         else {
