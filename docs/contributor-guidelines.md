@@ -71,7 +71,7 @@ To be merged, the pull request needs a maintainer's approval and two passing che
 
 AI tools are welcome in ZIO, for code, tests, documentation, issues and pull requests. We ask three things.
 
-**Say when AI helped.** Say in the pull request or issue description that you used AI. A signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
+**Say when AI helped.** Say in the pull request or issue description that you used AI. If you know them, name the coding agent and the model, for example `🤖 Written with Claude Code (Claude Opus 5.6)`. Otherwise, a signature such as `🤖 LLM-written` is enough. Saying so is not a mark against you.
 
 **Own it.** You are responsible for every line you submit, whether you wrote it or a tool did. You can explain each change, and you follow up on the review, answering questions and fixing what it finds, with or without AI.
 

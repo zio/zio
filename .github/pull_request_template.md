@@ -18,4 +18,5 @@
 <!-- "None", or what changes for users: behavior, source compatibility or binary compatibility, and what they must do.
      Maintainers can use this text in the release notes. -->
 
-<!-- If an AI tool helped, say so here. -->
+<!-- If an AI tool helped, say so here, and name the coding agent and the model if you know them.
+     Example: 🤖 Written with Claude Code (Claude Opus 5.6) -->
