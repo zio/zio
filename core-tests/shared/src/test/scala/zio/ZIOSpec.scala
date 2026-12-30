@@ -2065,40 +2065,89 @@ object ZIOSpec extends ZIOBaseSpec {
           _                      <- eff.raceAll(List(ZIO.never))
         } yield assertCompletes
       } @@ timeout(10.seconds) @@ zioTag(errors) @@ exceptJS,
-      suite("waits for the finalizers of the losers") {
-        def finalizedLosers(
-          winner: Exit[String, Int]
-        )(race: (IO[String, Int], List[IO[String, Int]]) => IO[String, Int]): UIO[(Exit[String, Int], Int)] =
-          for {
-            started   <- ZIO.replicateZIO(3)(Promise.make[Nothing, Unit])
-            finalized <- Ref.make(0)
-            losers = started.toList.map { loserStarted =>
-                       (loserStarted.succeed(()) *> ZIO.never)
-                         .ensuring(Live.live(ZIO.sleep(50.millis)) *> finalized.update(_ + 1))
-                     }
-            exit  <- race(ZIO.foreachDiscard(started)(_.await) *> winner, losers).exit
-            count <- finalized.get
-          } yield (exit, count)
-
-        List(
-          test("ZIO#raceAll") {
-            finalizedLosers(Exit.succeed(1))(_ raceAll _).map(result => assertTrue(result == ((Exit.succeed(1), 3))))
-          },
-          test("ZIO.raceAll") {
-            finalizedLosers(Exit.succeed(1))(ZIO.raceAll(_, _))
-              .map(result => assertTrue(result == ((Exit.succeed(1), 3))))
-          },
-          test("ZIO.raceFirst, on success") {
-            finalizedLosers(Exit.succeed(1))(ZIO.raceFirst(_, _))
-              .map(result => assertTrue(result == ((Exit.succeed(1), 3))))
-          },
-          test("ZIO.raceFirst, on failure") {
-            finalizedLosers(Exit.fail("error"))(ZIO.raceFirst(_, _)).map { case (exit, count) =>
-              assert(exit)(fails(equalTo("error"))) && assertTrue(count == 3)
-            }
-          }
-        )
+      test("ZIO#raceAll waits for the finalizers of the losers") {
+        for {
+          started1  <- Promise.make[Nothing, Unit]
+          started2  <- Promise.make[Nothing, Unit]
+          finalized <- Ref.make(0)
+          winner     = started1.await *> started2.await *> Exit.succeed(1)
+          loser1     = (started1.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          loser2     = (started2.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          exit      <- winner.raceAll(List(loser1, loser2)).exit
+          count     <- finalized.get
+        } yield assertTrue(exit == Exit.succeed(1), count == 2)
+      } @@ withLiveClock @@ zioTag(interruption),
+      test("ZIO.raceAll waits for the finalizers of the losers") {
+        for {
+          started1  <- Promise.make[Nothing, Unit]
+          started2  <- Promise.make[Nothing, Unit]
+          finalized <- Ref.make(0)
+          winner     = started1.await *> started2.await *> Exit.succeed(1)
+          loser1     = (started1.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          loser2     = (started2.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          exit      <- ZIO.raceAll(winner, List(loser1, loser2)).exit
+          count     <- finalized.get
+        } yield assertTrue(exit == Exit.succeed(1), count == 2)
+      } @@ withLiveClock @@ zioTag(interruption),
+      test("ZIO.raceFirst waits for the finalizers of the losers when the winner succeeds") {
+        for {
+          started1  <- Promise.make[Nothing, Unit]
+          started2  <- Promise.make[Nothing, Unit]
+          finalized <- Ref.make(0)
+          winner     = started1.await *> started2.await *> Exit.succeed(1)
+          loser1     = (started1.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          loser2     = (started2.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          exit      <- ZIO.raceFirst(winner, List(loser1, loser2)).exit
+          count     <- finalized.get
+        } yield assertTrue(exit == Exit.succeed(1), count == 2)
+      } @@ withLiveClock @@ zioTag(interruption),
+      test("ZIO.raceFirst waits for the finalizers of the losers when the winner fails") {
+        for {
+          started1  <- Promise.make[Nothing, Unit]
+          started2  <- Promise.make[Nothing, Unit]
+          finalized <- Ref.make(0)
+          winner     = started1.await *> started2.await *> Exit.fail("error")
+          loser1     = (started1.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          loser2     = (started2.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          exit      <- ZIO.raceFirst(winner, List(loser1, loser2)).exit
+          count     <- finalized.get
+        } yield assertTrue(exit.causeOption.flatMap(_.failureOption).contains("error"), count == 2)
+      } @@ withLiveClock @@ zioTag(interruption),
+      test("waits for the finalizers of a race that loses another race") {
+        for {
+          started1  <- Promise.make[Nothing, Unit]
+          started2  <- Promise.make[Nothing, Unit]
+          finalized <- Ref.make(0)
+          loser1     = (started1.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          loser2     = (started2.succeed(()) *> ZIO.never).ensuring(ZIO.sleep(20.millis) *> finalized.update(_ + 1))
+          _         <- (started1.await *> started2.await).raceAll(List(loser1.raceAll(List(loser2))))
+          count     <- finalized.get
+        } yield assertTrue(count == 2)
+      } @@ withLiveClock @@ zioTag(interruption),
+      test("the caller is what interrupts the losers") {
+        for {
+          caller       <- ZIO.fiberId
+          started      <- Promise.make[Nothing, Unit]
+          interruptors <- Promise.make[Nothing, Set[FiberId]]
+          loser         = (started.succeed(()) *> ZIO.never).onInterrupt(ids => interruptors.succeed(ids))
+          _            <- started.await.raceAll(List(loser))
+          ids          <- interruptors.await
+        } yield assertTrue(ids == Set[FiberId](caller))
       } @@ zioTag(interruption),
+      test("a caller interrupted while it waits for a loser sees the FiberRef changes of the winner") {
+        for {
+          ref             <- FiberRef.make(0)
+          loserStarted    <- Promise.make[Nothing, Unit]
+          loserFinalizing <- Promise.make[Nothing, Unit]
+          seen            <- Promise.make[Nothing, Int]
+          loser            = (loserStarted.succeed(()) *> ZIO.never).ensuring(loserFinalizing.succeed(()) *> seen.await)
+          winner           = loserStarted.await *> ref.set(1)
+          caller          <- winner.raceAll(List(loser)).ensuring(ref.get.flatMap(seen.succeed(_))).fork
+          _               <- loserFinalizing.await
+          _               <- caller.interrupt
+          value           <- seen.await
+        } yield assertTrue(value == 1)
+      } @@ timeout(10.seconds) @@ zioTag(interruption),
       test("interrupts the losers concurrently") {
         for {
           started1   <- Promise.make[Nothing, Unit]

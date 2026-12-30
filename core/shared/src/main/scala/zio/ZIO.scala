@@ -1635,11 +1635,10 @@ sealed trait ZIO[-R, +E, +A]
                c <- restore(done.await)
                       .onInterrupt(fs.foldLeft(ZIO.unit)((io, f) => io <* f.interrupt))
                       .flatMap { case (a, winner) =>
-                        val losers = fs.filterNot(_ eq winner)
-
                         // Only the wait is interruptible: every loser gets the signal, whatever happens to the caller.
-                        ZIO.foreachDiscard(losers)(_.interruptFork) *>
-                          restore(winner.inheritAll *> ZIO.foreachDiscard(losers)(_.await)).as(a)
+                        // The winner has ended, so neither step changes anything for it.
+                        ZIO.foreachDiscard(fs)(_.interruptFork) *>
+                          restore(winner.inheritAll *> ZIO.foreachDiscard(fs)(_.await)).as(a)
                       }
              } yield c
            }
