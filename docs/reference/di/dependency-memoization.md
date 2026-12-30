@@ -102,6 +102,15 @@ object MainApp extends ZIOAppDefault {
 
 `fresh` also builds every layer inside it again, not just the layer it is applied to. A shared layer is released after the last layer that uses it is released.
 
+### Fresh Layers in `provide`
+
+With `provide` and `ZLayer.make`, we write a fresh layer once, even when several layers use it. How often it is built then depends on its inputs:
+
+- A fresh layer without inputs is built once for each layer that uses it. In `myApp.provide(a.fresh, b, c)`, `b` and `c` each get their own `A`.
+- A fresh layer with inputs is built once, and the layers that use it share it.
+
+To give each of them its own instance of a layer with inputs, we wire the layers by hand. Here, `in` provides the input of `a`: `((in >>> a.fresh) >>> b) ++ ((in >>> a.fresh) >>> c)`.
+
 ## Layers Are Not Memoized When Providing Locally
 
 Every `provide` call is a separate build, so two separate calls do not share a layer, even if both provide it [locally](overriding-dependency-graph.md#local-environment). Inside one call the layer is still shared.
