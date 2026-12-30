@@ -6,6 +6,7 @@ import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.TimeUnit
+import scala.annotation.nowarn
 
 @State(JmhScope.Benchmark)
 @BenchmarkMode(Array(Mode.SingleShotTime))
@@ -38,7 +39,7 @@ class TestExecutionBenchmark {
       )
     val spec = TestAspect.fibers(
       TestAspect.timeoutWarning(60.seconds)(Spec.labeled("trivial", Spec.multiple(leaves)))
-    )
+    ): @nowarn("cat=deprecation")
     val freshLayer =
       if (implementation == "baseline") {
         val sizedLive  = Sized.live(100)(Trace.empty)

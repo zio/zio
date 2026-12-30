@@ -116,6 +116,32 @@ private[test] trait SpecVersionSpecific[-R, +E] { self: Spec[R, E] =>
     new ProvideSomeSharedPartiallyApplied[R0, R, E](self)
 
   /**
+   * Builds the part of the environment that is not part of `TestEnvironment`
+   * from `layer`, wiring the layers together at compile time, and provides it
+   * to each test, leaving a spec that only depends on `TestEnvironment`. The
+   * layers are built once for each test, and once more for each scoped node
+   * (such as one that `aroundAll` creates). Layer inputs that `TestEnvironment`
+   * contains are taken from that remainder.
+   *
+   * {{{
+   * import zio.{ULayer, ZIO, ZLayer}
+   *
+   * trait Logging
+   *
+   * val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+   *
+   * val spec: Spec[TestEnvironment with Logging, Nothing] =
+   *   test("logs")(ZIO.service[Logging].as(assertCompletes))
+   *
+   * val spec2: Spec[TestEnvironment, Nothing] =
+   *   spec.provideCustom(loggingLayer)
+   * }}}
+   */
+  @deprecated("use provide", "2.0.2")
+  inline def provideCustom[E1 >: E](inline layer: ZLayer[_, E1, _]*): Spec[TestEnvironment, E1] =
+    ${ SpecLayerMacros.provideImpl[TestEnvironment, R, E1]('self, 'layer) }
+
+  /**
    * Builds the environment of this spec from `layer`, wiring the layers
    * together at compile time, once for the whole spec, and shares the services
    * between all of its tests. The services are released when the spec finishes.
@@ -141,6 +167,31 @@ private[test] trait SpecVersionSpecific[-R, +E] { self: Spec[R, E] =>
    */
   inline def provideShared[E1 >: E](inline layer: ZLayer[_, E1, _]*): Spec[Any, E1] =
     ${ SpecLayerMacros.provideSharedImpl[Any, R, E1]('self, 'layer) }
+
+  /**
+   * Builds the part of the environment that is not part of `TestEnvironment`
+   * from `layer`, wiring the layers together at compile time, once for the
+   * whole spec, and shares the services between all of its tests, leaving a
+   * spec that only depends on `TestEnvironment`. Layer inputs that
+   * `TestEnvironment` contains are taken from that remainder.
+   *
+   * {{{
+   * import zio.{ULayer, ZIO, ZLayer}
+   *
+   * trait Logging
+   *
+   * val loggingLayer: ULayer[Logging] = ZLayer.succeed(new Logging {})
+   *
+   * val spec: Spec[TestEnvironment with Logging, Nothing] =
+   *   test("logs")(ZIO.service[Logging].as(assertCompletes))
+   *
+   * val spec2: Spec[TestEnvironment, Nothing] =
+   *   spec.provideCustomShared(loggingLayer)
+   * }}}
+   */
+  @deprecated("use provideShared", "2.0.2")
+  inline def provideCustomShared[E1 >: E](inline layer: ZLayer[_, E1, _]*): Spec[TestEnvironment, E1] =
+    ${ SpecLayerMacros.provideSharedImpl[TestEnvironment, R, E1]('self, 'layer) }
 }
 
 /**

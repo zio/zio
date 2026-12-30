@@ -307,3 +307,7 @@ import java.io.IOException
 val data: ZIO[Any, IOException, Array[Byte]] =
   readFile("data.json").catchAll(_ => readFile("backup.json"))
 ```
+
+:::caution[`catchNonFatalOrDie` is deprecated]
+`ZIO#catchNonFatalOrDie` was deprecated in ZIO 2.1.21. It is an alias for `catchAll` — their behavior is identical because ZIO never moves a thrown fatal error (`VirtualMachineError` and its subtypes) into the typed error channel. A fatal value that you place there yourself, for example with `ZIO.fail(new StackOverflowError)`, is an ordinary failure, and both operators handle it like any other. Replace any use of `catchNonFatalOrDie` with `catchAll`.
+:::
