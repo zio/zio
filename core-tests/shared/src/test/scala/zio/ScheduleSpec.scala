@@ -6,7 +6,7 @@ import zio.test.TestAspect.timeout
 import zio.test._
 
 import java.time.temporal.{ChronoField, ChronoUnit}
-import java.time.{Instant, OffsetDateTime, ZoneId}
+import java.time.{Instant, OffsetDateTime, ZoneId, ZoneOffset}
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Future
 
@@ -476,6 +476,20 @@ object ScheduleSpec extends ZIOBaseSpec {
           val expected = originOffset.withMonth(3).withDayOfMonth(30)
           equalTo(List(expected))
         }
+      },
+      test("recurs on the last day of the current month") {
+        val january15 = OffsetDateTime.of(2021, 1, 15, 0, 0, 0, 0, ZoneOffset.UTC)
+        val january31 = OffsetDateTime.of(2021, 1, 31, 0, 0, 0, 0, ZoneOffset.UTC)
+        for {
+          result <- runManually(Schedule.dayOfMonth(31), List((january15, ())))
+        } yield assertTrue(result._1.map(_._1) == List(january31))
+      },
+      test("recurs on February 29 when it steps earlier in that month") {
+        val february10 = OffsetDateTime.of(2024, 2, 10, 0, 0, 0, 0, ZoneOffset.UTC)
+        val february29 = OffsetDateTime.of(2024, 2, 29, 0, 0, 0, 0, ZoneOffset.UTC)
+        for {
+          result <- runManually(Schedule.dayOfMonth(29), List((february10, ())))
+        } yield assertTrue(result._1.map(_._1) == List(february29))
       },
       test("does not skip February for 29 days") {
         def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =

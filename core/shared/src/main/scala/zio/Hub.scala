@@ -311,12 +311,12 @@ object Hub {
           shutdownFlag.set(true)
           ZIO
             .whenZIODiscard(shutdownHook.succeedUnit) {
-              ZIO.foreachParDiscard(unsafePollAll(pollers))(_.promise.interruptAs(fiberId)) *>
-                Exit.succeed {
-                  subscribers.remove(subscription -> pollers)
-                  subscription.unsubscribe()
-                  strategy.unsafeOnHubEmptySpace(hub, subscribers)
-                }
+              ZIO.suspendSucceed {
+                // In this order: see `unsafeRegister`.
+                subscription.unsubscribe()
+                subscribers.remove(subscription -> pollers)
+                ZIO.foreachParDiscard(unsafePollAll(pollers))(_.promise.interruptAs(fiberId))
+              } *> Exit.succeed(strategy.unsafeOnHubEmptySpace(hub, subscribers))
             }
         }.uninterruptible
       def size(implicit trace: Trace): UIO[Int] =
@@ -337,10 +337,10 @@ object Hub {
                 ZIO.fiberIdWith { fiberId =>
                   val poller = new Poller(Promise.unsafe.make[Nothing, A](fiberId)(Unsafe))
                   pollers.offer(poller)
-                  subscribers.add(subscription -> pollers)
+                  strategy.unsafeRegister(subscribers, subscription, pollers)
                   strategy.unsafeCompletePollers(hub, subscribers, subscription, pollers)
                   val awaitItem = if (shutdownFlag.get) ZIO.interrupt else restore(poller.promise.await)
-                  awaitItem.catchAllCause(unsafeGiveUp(pollers, poller, _))
+                  awaitItem.catchAllCause(strategy.unsafeGiveUp(hub, subscribers, subscription, pollers, poller, _))
                 }
               case a =>
                 strategy.unsafeOnHubEmptySpace(hub, subscribers)
@@ -421,17 +421,90 @@ object Hub {
         if (poller eq nullPoller) {
           subscribers.remove(subscription -> pollers)
           if (pollers.isEmpty()) keepPolling = false
-          else subscribers.add(subscription -> pollers)
+          else unsafeRegister(subscribers, subscription, pollers)
         } else if (poller.claim()) {
           subscription.poll(empty) match {
             case null =>
-              if (poller.unclaim()) unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
-              else poller.promise.unsafe.done(interruptAsNone)(Unsafe)
+              if (poller.unclaim()) {
+                unsafeOfferAll(pollers, poller +: unsafePollAll(pollers))
+                unsafeRegister(subscribers, subscription, pollers)
+              } else {
+                // The subscriber gave up after the claim, and waits for this publisher: without this, it waits forever
+                poller.promise.unsafe.done(interruptAsNone)(Unsafe)
+              }
             case a =>
               unsafeCompletePromise(poller.promise, a)
               unsafeOnHubEmptySpace(hub, subscribers)
           }
         }
+      }
+    }
+
+    /**
+     * Called when the wait of a subscriber in `take` fails, because it was
+     * interrupted or its subscription was shut down. If no publisher has
+     * claimed its poller, it fails with `cause`. If one has, it waits for that
+     * publisher, which either hands it an item or completes its promise with an
+     * interruption. It returns the item, so that the item is not lost, and the
+     * interruption takes effect at the next point where it is enabled.
+     * Otherwise it fails with `cause`.
+     */
+    @tailrec
+    final def unsafeGiveUp(
+      hub: internal.Hub[A],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]],
+      poller: Poller[A],
+      cause: Cause[Nothing]
+    )(implicit trace: Trace): UIO[A] =
+      if (poller.giveUpUnclaimed()) {
+        unsafeStopWaiting(hub, subscribers, subscription, pollers, poller)
+        Exit.failCause(cause)
+      } else if (poller.giveUpClaimed()) {
+        poller.promise.await.catchAllCause(_ => Exit.failCause(cause))
+      } else unsafeGiveUp(hub, subscribers, subscription, pollers, poller, cause)
+
+    /**
+     * Removes the poller of a subscriber that stops waiting.
+     */
+    final def unsafeStopWaiting(
+      hub: internal.Hub[A],
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]],
+      poller: Poller[A]
+    ): Unit = {
+      val others = unsafePollAll(pollers).filterNot(_ eq poller)
+      if (others.nonEmpty) {
+        unsafeOfferAll(pollers, others)
+        unsafeRegister(subscribers, subscription, pollers)
+        // A value published while they were out of `pollers` was not given to them.
+        unsafeCompletePollers(hub, subscribers, subscription, pollers)
+      }
+    }
+
+    /**
+     * Adds a subscription to `subscribers`, where publishers look for the ones
+     * that wait. Call it each time pollers are added to `pollers`, or put back:
+     * a publisher that sees no poller removes the subscription.
+     *
+     * The subscription can have been shut down in the meantime, which
+     * interrupts only the pollers it finds in `pollers`. `shutdown`
+     * unsubscribes before it removes the subscription and the pollers, and this
+     * checks it after adding them, so at least one of the two removes them.
+     */
+    final def unsafeRegister(
+      subscribers: java.util.Set[(internal.Hub.Subscription[A], MutableConcurrentQueue[Poller[A]])],
+      subscription: internal.Hub.Subscription[A],
+      pollers: MutableConcurrentQueue[Poller[A]]
+    ): Unit = {
+      // Add first, then check: with the check first, a `shutdown` that runs between the two would leave the
+      // subscription in `subscribers` forever.
+      subscribers.add(subscription -> pollers)
+      if (subscription.isUnsubscribed()) {
+        subscribers.remove(subscription -> pollers)
+        unsafePollAll(pollers).foreach(_.promise.unsafe.done(interruptAsNone)(Unsafe))
       }
     }
 
@@ -644,28 +717,6 @@ object Hub {
   }
 
   /**
-   * Called when the wait of a subscriber in `take` fails, because it was
-   * interrupted or its subscription was shut down. If no publisher has claimed
-   * its poller, it fails with `cause`. If one has, it waits for that publisher,
-   * which either hands it an item or completes its promise with an
-   * interruption. It returns the item, so that the item is not lost, and the
-   * interruption takes effect at the next point where it is enabled. Otherwise
-   * it fails with `cause`.
-   */
-  @tailrec
-  private def unsafeGiveUp[A](
-    pollers: MutableConcurrentQueue[Poller[A]],
-    poller: Poller[A],
-    cause: Cause[Nothing]
-  )(implicit trace: Trace): UIO[A] =
-    if (poller.giveUpUnclaimed()) {
-      unsafeRemove(pollers, poller)
-      Exit.failCause(cause)
-    } else if (poller.giveUpClaimed()) {
-      poller.promise.await.catchAllCause(_ => Exit.failCause(cause))
-    } else unsafeGiveUp(pollers, poller, cause)
-
-  /**
    * Unsafely completes a promise with the specified value.
    */
   private def unsafeCompletePromise[A](promise: Promise[Nothing, A], a: A): Unit =
@@ -700,13 +751,4 @@ object Hub {
    */
   private def unsafePublishAll[A, B <: A](hub: internal.Hub[A], as: Iterable[B]): Chunk[B] =
     hub.publishAll(as)
-
-  /**
-   * Unsafely removes the specified item, and any item equal to it, from a
-   * queue.
-   */
-  private def unsafeRemove[A](queue: MutableConcurrentQueue[A], a: A): Unit = {
-    unsafeOfferAll(queue, unsafePollAll(queue).filterNot(_ == a))
-    ()
-  }
 }
