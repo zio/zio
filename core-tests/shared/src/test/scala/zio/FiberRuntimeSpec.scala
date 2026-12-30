@@ -6,6 +6,7 @@ import zio.metrics.Metric
 import zio.test.TestAspect.{nonFlaky, timeout}
 import zio.test._
 
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 object FiberRuntimeSpec extends ZIOBaseSpec {
@@ -82,7 +83,37 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
           _      <- p.await
           called <- observerCalled.get
         } yield assertTrue(!called)
-      } @@ nonFlaky(100) @@ timeout(10.seconds)
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("notified in the order they subscribed") {
+        for {
+          latch <- Promise.make[Nothing, Unit]
+          done  <- Promise.make[Nothing, Unit]
+          fiber <- latch.await.fork
+          calls  = new ConcurrentLinkedQueue[Int]()
+          // `unsafe.addObserver` goes through the fiber's inbox, so the four observers subscribe in this order before
+          // the latch lets the fiber end. The last one completes `done`, so `calls` is complete when `done` is.
+          _ <- ZIO.succeed {
+                 (1 to 3).foreach { i =>
+                   val record: Exit[Nothing, Unit] => Unit = { _ => calls.add(i); () }
+                   fiber.unsafe.addObserver(record)
+                 }
+                 fiber.unsafe.addObserver(_ => done.unsafe.done(Exit.unit))
+               }
+          _ <- latch.succeedUnit
+          _ <- done.await
+        } yield assertTrue(Chunk.fromJavaIterable(calls) == Chunk(1, 2, 3))
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("a single observer is notified once") {
+        ZIO.withFiberRuntime[Any, Nothing, TestResult] { (parent, status) =>
+          val effect = ZIO.succeed(42)
+          val calls  = new ConcurrentLinkedQueue[Exit[Nothing, Int]]()
+          val fiber  = ZIO.unsafe.makeChildFiber(Trace.empty, effect, parent, status.runtimeFlags, FiberScope.global)
+          fiber.addObserver { exit => calls.add(exit); () }
+          // `start` runs the fiber to its end on this thread, so every call has happened when it returns
+          fiber.start(effect)
+          ZIO.succeed(assertTrue(Chunk.fromJavaIterable(calls) == Chunk(Exit.succeed(42))))
+        }
+      }
     ),
     suite("defects that throw again")(
       test("fiber ends when an observer always throws") {

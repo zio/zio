@@ -82,6 +82,22 @@ object ConfigSpec extends ZIOBaseSpec {
           assertTrue(Secret("secret").hashCode == Secret("secret").hashCode) &&
           assertTrue(Secret("secret1").hashCode != Secret("secret2").hashCode)
         } +
+        test("equals compares the lengths and every character") {
+          assertTrue(
+            Secret("secret") == Secret("secret"),
+            Secret("") == Secret(""),
+            Secret("secret") != Secret("secreT"),
+            Secret("secret") != Secret("Xecret"),
+            Secret("secret") != Secret("seXret"),
+            Secret("ab") != Secret("ba"),
+            Secret("secret") != Secret("secrets"),
+            Secret("secrets") != Secret("secret"),
+            Secret("aaaa") != Secret("aaa"),
+            Secret("aaa") != Secret("aaaa"),
+            Secret("a") != Secret(""),
+            Secret("") != Secret("a")
+          )
+        } +
         test("wipe") {
           val secret = Secret("secret")
 
@@ -100,10 +116,11 @@ object ConfigSpec extends ZIOBaseSpec {
             )
           },
           test("leak length inverted") {
-            val secret          = zio.Config.Secret("some-secret" * 1000)
-            val differentLength = zio.Config.Secret("some-secre" * 1000)
-            val sameLength      = zio.Config.Secret("some-secrez" * 1000)
-            assertZIO(boxTest(ZIO.attempt(sameLength equals secret), ZIO.attempt(differentLength equals secret)))(
+            // `equals` does one step per character of its receiver: half the length leaves a gap that noise can't hide
+            val secret     = zio.Config.Secret("some-secret" * 1000)
+            val halfLength = zio.Config.Secret("some-secret" * 500)
+            val sameLength = zio.Config.Secret("some-secrez" * 1000)
+            assertZIO(boxTest(ZIO.attempt(sameLength equals secret), ZIO.attempt(halfLength equals secret)))(
               equalTo(false)
             )
           },

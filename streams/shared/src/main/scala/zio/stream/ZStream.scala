@@ -6202,7 +6202,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E, A](f: ZEnvironment[R] => ZStream[R1, E, A])(implicit
       trace: Trace
     ): ZStream[R with R1, E, A] =
-      ZStream.environment[R].flatMap(f)
+      // `unwrap` runs the stream that `f` returns as it is; `flatMap` would run it as a substream, through a layer
+      // that passes on each of its chunks
+      ZStream.unwrap[R with R1, E, A](ZIO.environmentWith[R](f))
   }
 
   /**
@@ -6285,7 +6287,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       tag: Tag[Service],
       trace: Trace
     ): ZStream[R with Service, E, A] =
-      ZStream.service[Service].flatMap(f)
+      // `unwrap` runs the stream that `f` returns as it is; `flatMap` would run it as a substream, through a layer
+      // that passes on each of its chunks
+      ZStream.unwrap[R with Service, E, A](ZIO.serviceWith[Service](f))
   }
 
   /**
@@ -6773,36 +6777,46 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
+        // Created inside `modify` so that a promise is only allocated when it is stored.
+        // If the CAS is retried, the promise of the lost iteration is discarded with its state.
         ref.modify {
           case s @ Handoff.State.Full(_, notifyProducer) => (notifyProducer.await *> offer(a), s)
-          case Handoff.State.Empty(notifyConsumer)       => (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
+          case Handoff.State.Empty(notifyConsumer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
         }.flatten
       }
 
     def take(implicit trace: Trace): UIO[A] =
-      Promise.make[Nothing, Unit].flatMap { p =>
+      ZIO.fiberIdWith { fiberId =>
         ref.modify {
-          case Handoff.State.Full(a, notifyProducer)   => (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
+          case Handoff.State.Full(a, notifyProducer) =>
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
           case s @ Handoff.State.Empty(notifyConsumer) => (notifyConsumer.await *> take, s)
         }.flatten
       }
 
     def poll(implicit trace: Trace): UIO[Option[A]] =
-      Promise.make[Nothing, Unit].flatMap { p =>
-        ref.modify {
-          case Handoff.State.Full(a, notifyProducer) => (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
-          case s @ Handoff.State.Empty(_)            => (ZIO.succeed(None), s)
-        }.flatten
+      ZIO.fiberIdWith { fiberId =>
+        ref
+          .modify[UIO[Option[A]]] {
+            case Handoff.State.Full(a, notifyProducer) =>
+              val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+              (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
+            case s @ Handoff.State.Empty(_) => (Exit.none, s)
+          }
+          .flatten
       }
   }
 
   private[zio] object Handoff {
     def make[A](implicit trace: Trace): UIO[Handoff[A]] =
-      Promise
-        .make[Nothing, Unit]
-        .flatMap(p => Ref.make[State[A]](State.Empty(p)))
-        .map(new Handoff(_))
+      ZIO.fiberIdWith { fiberId =>
+        val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        Exit.succeed(new Handoff(Ref.unsafe.make[State[A]](State.Empty(p))(Unsafe)))
+      }
 
     sealed trait State[+A]
     object State {

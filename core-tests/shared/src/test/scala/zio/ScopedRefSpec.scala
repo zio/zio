@@ -210,6 +210,14 @@ object ScopedRefSpec extends ZIOBaseSpec {
             cause <- ref.set(ZIO.addFinalizer(ZIO.die(defect)) *> ZIO.fail("boom")).sandbox.flip
           } yield assertTrue(cause.failures == List("boom"), cause.defects == List(defect))
         },
+        test("the finalizers of a failed set receive its failure") {
+          for {
+            received <- Ref.make[Option[Exit[Any, Any]]](None)
+            ref      <- ScopedRef.make(1)
+            _        <- ref.set(ZIO.addFinalizerExit(exit => received.set(Some(exit))) *> ZIO.fail("boom")).ignore
+            exit     <- received.get
+          } yield assertTrue(exit == Some(Exit.fail("boom")))
+        },
         test("get returns the new value after a set that was interrupted during its acquisition") {
           for {
             counter <- Counter.make
