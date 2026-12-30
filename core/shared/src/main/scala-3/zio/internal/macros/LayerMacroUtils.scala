@@ -103,6 +103,11 @@ private[zio] object LayerMacroUtils {
         def typeToNode(tpe: TypeRepr): Node[TypeRepr, LayerExpr[E]] =
           Node(Nil, List(tpe), tpe.asType match { case '[t] => '{ ZLayer.environment[t](trace) } })
 
+        // The vals bound to the layers written by the user. Only their output is
+        // pruned to its static type, with `++`. That needs a `Tag`, which may not
+        // exist for a composed sub-graph, so vals of shared sub-graphs are not here.
+        val userLayers = collection.mutable.Set.empty[Symbol]
+
         // Whether the layer can be used as a layer with this input and output
         def conforms(tpe: TypeRepr, io: (TypeRepr, TypeRepr)): Boolean =
           (io._1.asType, io._2.asType) match {
@@ -136,13 +141,14 @@ private[zio] object LayerMacroUtils {
             )
         }
 
-        def checkProvided(required: TypeRepr, provided: TypeRepr): Unit = {
-          def loop(tpe: TypeRepr): List[TypeRepr] = tpe.dealias match {
-            case AndType(l, r) => loop(l) ++ loop(r)
-            case _             => if (provided <:< tpe) Nil else List(tpe)
-          }
+        // The types that an intersection is made of
+        def parts(tpe: TypeRepr): List[TypeRepr] = tpe.dealias match {
+          case AndType(l, r) => parts(l) ++ parts(r)
+          case _             => List(tpe)
+        }
 
-          val missing = loop(required)
+        def checkProvided(required: TypeRepr, provided: TypeRepr): Unit = {
+          val missing = parts(required).filterNot(provided <:< _)
           if (missing.nonEmpty)
             report.errorAndAbort(
               s"""Cannot provide the following types automatically: ${missing.map(_.show).distinct.mkString(", ")}
@@ -152,8 +158,10 @@ private[zio] object LayerMacroUtils {
             )
         }
 
+        // Leaves out the parts of `r` that `l` already has. Two layers can depend on the same shared sub-graph,
+        // so without this, the type would grow with the number of paths through the dependency graph.
         def and(l: TypeRepr, r: TypeRepr): TypeRepr =
-          if (l =:= anyRepr) r else if (r =:= anyRepr) l else AndType(l, r)
+          if (l =:= anyRepr) r else parts(r).filterNot(l <:< _).foldLeft(l)(AndType(_, _))
 
         // The input and output of the composed layer, following the types of `++` and `>>>`. The generated code
         // is untyped, so this is what makes it safe. We can't rely on `LayerBuilder` for that: it doesn't see
@@ -174,7 +182,7 @@ private[zio] object LayerMacroUtils {
         def composeH(lhs: LayerExpr[E], rhs: LayerExpr[E]): LayerExpr[E] = {
           val rhsTerm = rhs.asTerm
           rhsTerm match {
-            case _: Ident =>
+            case ident: Ident if userLayers(ident.symbol) =>
               layerIO(rhs)._2.asType match {
                 case '[o] =>
                   '{ zipPruned[E, o]($lhs, $rhs)(summonInline) }
@@ -193,7 +201,31 @@ private[zio] object LayerMacroUtils {
           ValDef
             .let(Symbol.spliceOwner, layerExprs.map(_.asTerm)) { idents =>
               val exprMap = layerExprs.zip(idents.map(_.asExprOf[ZLayer[_, E, _]])).toMap
-              tree.fold('{ ZLayer.unit }, exprMap, composeH, composeV).asTerm
+
+              userLayers ++= idents.map(_.symbol)
+
+              // Each shared sub-graph is bound to one val, so it is a single ZLayer
+              // *instance*. ZLayer's MemoMap is keyed on identity, so it sees one
+              // entry per sub-graph instead of one per path through the dependency
+              // graph (see issue #11053).
+              val sharedRefs = collection.mutable.Map.empty[Int, Expr[ZLayer[_, E, _]]]
+
+              def fold(t: LayerTree[LayerExpr[E]]): LayerExpr[E] =
+                t.foldRefs[LayerExpr[E]]('{ ZLayer.unit }, exprMap, composeH, composeV, sharedRefs)
+
+              // Each definition refers only to earlier ones, so nesting the
+              // `ValDef.let`s in order binds every name before its first use.
+              def bindAll(defs: List[(Int, LayerTree[LayerExpr[E]])]): Term =
+                defs match {
+                  case Nil => fold(tree).asTerm
+                  case (id, body) :: rest =>
+                    ValDef.let(Symbol.spliceOwner, fold(body).asTerm) { ident =>
+                      sharedRefs(id) = ident.asExprOf[ZLayer[_, E, _]]
+                      bindAll(rest)
+                    }
+                }
+
+              bindAll(tree.sharedDefs)
             }
             .asExprOf[ZLayer[_, E, _]]
         }
