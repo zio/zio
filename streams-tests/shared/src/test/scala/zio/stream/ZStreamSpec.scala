@@ -817,6 +817,17 @@ object ZStreamSpec extends ZIOBaseSpec {
               (ZStream.range(1, 1) ++ ZStream.range(2, 1)).runCollect
             )(equalTo(Chunk.empty))
           },
+          test("range works when the distance between the bounds does not fit in an Int") {
+            for {
+              first <- ZStream.range(-2, Int.MaxValue).take(2).runCollect
+              last  <- ZStream.range(Int.MaxValue - 2, Int.MaxValue).runCollect
+              empty <- ZStream.range(Int.MaxValue, -2).take(2).runCollect
+            } yield assertTrue(
+              first == Chunk(-2, -1),
+              last == Chunk(Int.MaxValue - 2, Int.MaxValue - 1),
+              empty == Chunk.empty
+            )
+          },
           test("range emits values in chunks of chunkSize") {
             assertZIO(
               (ZStream

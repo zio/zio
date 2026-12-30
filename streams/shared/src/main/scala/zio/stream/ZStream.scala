@@ -5811,12 +5811,12 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   ): ZStream[Any, Nothing, Int] =
     ZStream.suspend {
       def go(min: Int, max: Int, chunkSize: Int): ZChannel[Any, Any, Any, Any, Nothing, Chunk[Int], Any] = {
-        val remaining = max - min
+        val remaining = max.toLong - min.toLong
 
         if (remaining > chunkSize)
           ZChannel.write(Chunk.fromArray(Array.range(min, min + chunkSize))) *> go(min + chunkSize, max, chunkSize)
         else {
-          ZChannel.write(Chunk.fromArray(Array.range(min, min + remaining)))
+          ZChannel.write(Chunk.fromArray(Array.range(min, max)))
         }
       }
 
