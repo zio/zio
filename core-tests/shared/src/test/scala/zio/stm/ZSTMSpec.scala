@@ -562,6 +562,19 @@ object ZSTMSpec extends ZIOBaseSpec {
           newValue == 6,
           newMiss == 6
         )).commit
+      },
+      test("updateSome, getAndUpdateSome and updateSomeAndGet apply the function once") {
+        // Defined at its own results, so that applying it twice gives another value.
+        val increment: PartialFunction[Int, Int] = { case n if n < 10 => n + 1 }
+        (for {
+          intVar   <- TRef.make(1)
+          _        <- intVar.updateSome(increment)
+          updated  <- intVar.get
+          old      <- intVar.getAndUpdateSome(increment)
+          afterOld <- intVar.get
+          newValue <- intVar.updateSomeAndGet(increment)
+          last     <- intVar.get
+        } yield assertTrue(updated == 2, old == 2, afterOld == 3, newValue == 4, last == 4)).commit
       }
     ),
     suite("Using `STM.atomically` perform concurrent computations")(
@@ -918,6 +931,77 @@ object ZSTMSpec extends ZIOBaseSpec {
           _      <- txn2.commit
           result <- fib.join
         } yield assert(result)(equalTo(1))
+      },
+      test("keeps the write made before a left side that fails") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.get *> (STM.fail("left") orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+        } yield assertTrue(value1 == 1)
+      },
+      test("keeps the writes made before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit(0)
+          ref2   <- TRef.makeCommit(0)
+          _      <- (ref1.set(1) *> ref2.set(2) *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == 1, value2 == 2)
+      },
+      test("keeps a null written before a left side that retries") {
+        for {
+          ref1   <- TRef.makeCommit("a")
+          ref2   <- TRef.makeCommit("b")
+          _      <- (ref1.set(null) *> ref2.set("c") *> (STM.retry orElse STM.unit)).commit
+          value1 <- ref1.get.commit
+          value2 <- ref2.get.commit
+        } yield assertTrue(value1 == null, value2 == "c")
+      },
+      test("keeps the write made before a left side that retries, in a transaction that had to wait") {
+        for {
+          ref   <- TRef.makeCommit(0)
+          fiber <- (ref.get.flatMap(i => STM.check(i > 0)) *> ref.set(5) *> (STM.retry orElse STM.unit)).commit.fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          _     <- ref.set(1).commit
+          _     <- fiber.join
+          value <- ref.get.commit
+        } yield assertTrue(value == 5)
+      },
+      test("keeps the writes made before a left side whose own writes are discarded") {
+        for {
+          ref1 <- TRef.makeCommit(0)
+          ref2 <- TRef.makeCommit(0)
+          left  = ref1.set(3) *> ref2.set(3) *> STM.retry
+          _    <- (ref1.set(1) *> (left orElse STM.unit)).commit
+          both <- (ref1.get zip ref2.get).commit
+        } yield assertTrue(both == ((1, 0)))
+      },
+      test("runs a right side that fails only once") {
+        ZIO.suspendSucceed {
+          var runs  = 0
+          val right = STM.suspend { runs += 1; STM.fail("right") }
+
+          def runsOf(stm: STM[String, Any]): UIO[(Exit[String, Any], Int)] =
+            ZIO.succeed { runs = 0 } *> stm.commit.exit.map((_, runs))
+
+          for {
+            afterRetry <- runsOf(STM.retry orElse right)
+            afterFail  <- runsOf(STM.fail("left") orElse right)
+            nested     <- runsOf(STM.retry orElse (STM.retry orElse (STM.retry orElse right)))
+          } yield assertTrue(
+            afterRetry == ((Exit.fail("right"), 1)),
+            afterFail == ((Exit.fail("right"), 1)),
+            nested == ((Exit.fail("right"), 1))
+          )
+        }
+      },
+      test("dies when the right side throws") {
+        val boom = new RuntimeException("boom")
+        for {
+          afterRetry <- (STM.retry orElse (throw boom)).commit.exit
+          afterFail  <- (STM.fail("left") orElse (throw boom)).commit.exit
+        } yield assert(afterRetry)(dies(equalTo(boom))) && assert(afterFail)(dies(equalTo(boom)))
       }
     ) @@ zioTag(errors),
     test("orElseEither returns result of the first successful transaction wrapped in either") {
@@ -1185,6 +1269,30 @@ object ZSTMSpec extends ZIOBaseSpec {
           ZSTM.serviceWithSTM[STMEnv](_.ref.update(_ + 1)).commit.provideEnvironment(ZEnvironment(env)) *>
             assertZIO(env.ref.get.commit)(equalTo(1))
         }
+      },
+      test("restore the environment when a transaction succeeds, fails or retries") {
+        def left(end: STM[String, Nothing]): STM[String, Int] =
+          (ZSTM.service[Int] *> end).provideEnvironment(ZEnvironment(1))
+
+        val right = ZSTM.service[Int]
+        val all = for {
+          orElseRetry <- left(STM.retry) orElse right
+          orTryRetry  <- left(STM.retry) orTry right
+          orElseFail  <- left(STM.fail("left")) orElse right
+          success     <- right.provideEnvironment(ZEnvironment(1))
+          nested      <- (left(STM.retry) orElse right).provideEnvironment(ZEnvironment(3))
+          after       <- right
+        } yield List(orElseRetry, orTryRetry, orElseFail, success, nested, after)
+
+        all.commit.provideEnvironment(ZEnvironment(2)).map(seen => assertTrue(seen == List(2, 2, 2, 1, 3, 2)))
+      },
+      test("run an onCommit workflow with the environment it was registered in") {
+        for {
+          seen    <- Ref.make(List.empty[Int])
+          register = ZSTM.onCommit(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+          _       <- (register.provideEnvironment(ZEnvironment(1)) *> register).commit.provideEnvironment(ZEnvironment(2))
+          result  <- seen.get
+        } yield assertTrue(result == List(2, 1))
       },
       test("access environment and provide it inside transaction") {
         STMEnv.make(0).flatMap { env =>

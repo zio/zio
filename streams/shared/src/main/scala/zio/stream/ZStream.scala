@@ -2560,15 +2560,54 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       .merge(that.map(r), strategy)
 
   /**
-   * Runs the specified effect with the cause when this stream fails, dies or
-   * interrupts itself, and then fails with the same cause. The effect does not
-   * run when the stream is interrupted from outside.
+   * Runs the specified effect with the cause when this stream fails, dies or is
+   * interrupted. The effect runs once, can't be interrupted, and completes
+   * before the operators after this one see the failure. If it dies, its defect
+   * is added to the cause of the stream.
    *
-   * Note: unlike `ZIO#onError`, the provided effect can be interrupted while it
-   * runs.
+   * As with `ZIO#onError`, the effect does not run when this stream succeeds,
+   * nor for a failure of an operator applied to the result. It does not run
+   * either when such an operator ends the stream early, as `take` and
+   * `interruptWhen` do.
+   *
+   * Some operators, such as `buffer` and `zip`, run this stream on another
+   * fiber, and interrupt that fiber when the result ends or fails before this
+   * stream does. The effect then runs.
    */
   def onError[R1 <: R](cleanup: Cause[E] => URIO[R1, Any])(implicit trace: Trace): ZStream[R1, E, A] =
-    catchAllCause(cause => ZStream.fromZIO(cleanup(cause) *> Exit.failCause(cause)))
+    ZStream.unwrap {
+      ZIO.environmentWith[R1] { environment =>
+        // `true` once this stream has succeeded, or its cleanup has started
+        var hasEnded = false
+
+        def cleanUp(cause: Cause[E]): UIO[Any] =
+          ZIO.suspendSucceed {
+            hasEnded = true
+            cleanup(cause)
+          }.provideEnvironment(environment)
+
+        new ZStream(
+          channel
+            .foldCauseChannel(
+              cause => ZChannel.fromZIO(Exit.failCause(cause).onError(cleanUp)),
+              done => {
+                hasEnded = true
+                ZChannel.succeedNow(done)
+              }
+            )
+            .ensuringWith {
+              // The finalizer also receives the failures of the operators applied to the result: their errors are not
+              // of type `E`, and they may contain an interruption. Only an interrupted fiber means that this stream was
+              // interrupted. The finalizer can also run after this stream has succeeded, when a sink is still working.
+              case Exit.Failure(cause) if cause.isInterrupted =>
+                ZIO.descriptorWith { fiber =>
+                  if (fiber.interrupters.nonEmpty && !hasEnded) cleanUp(cause.stripFailures) else Exit.unit
+                }
+              case _ => Exit.unit
+            }
+        )
+      }
+    }
 
   /**
    * Locks the execution of this stream to the specified executor. Operators
@@ -5813,7 +5852,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * three random numbers.
    */
   def repeatZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOOption(fa.mapError(Some(_)))
+    repeatValues(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values which
@@ -5821,7 +5860,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * fails with the first error of `fa`.
    */
   def repeatZIOChunk[R, E, A](fa: => ZIO[R, E, Chunk[A]])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.mapError(Some(_)))
+    repeatChunks(fa)(ZIO.failFn)
 
   /**
    * Creates a stream from an effect producing chunks of `A` values until it
@@ -5830,22 +5869,63 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def repeatZIOChunkOption[R, E, A](
     fa: => ZIO[R, Option[E], Chunk[A]]
   )(implicit trace: Trace): ZStream[R, E, A] =
-    unfoldChunkZIO(fa)(fa =>
-      fa.foldZIO(
-        failure = {
-          case None    => Exit.none
-          case Some(e) => Exit.fail(e)
-        },
-        success = chunk => Exit.succeed(Some((chunk, fa)))
-      )
-    )
+    repeatChunks(fa)(failOrEndOnNone)
 
   /**
    * Creates a stream from an effect producing values of type `A` until it fails
    * with None.
    */
   def repeatZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
-    repeatZIOChunkOption(fa.map(Chunk.single))
+    repeatValues(fa)(failOrEndOnNone)
+
+  /**
+   * The loop of `repeatZIO` and `repeatZIOOption`: each pull runs `fa` once and
+   * emits its value. `onFailure` turns a failure of `fa` into the stream's
+   * failure or its end.
+   */
+  private def repeatValues[R, E, E1, A](fa: => ZIO[R, E1, A])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        // `ZChannel.unwrap` takes its effect by name and evaluates it every time `loop` runs, so `pull` is a val to
+        // build that effect once per run instead of once per pull. Both are lazy because each refers to the other.
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(onFailure, a => Exit.succeed(ZChannel.write(Chunk.single(a)) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
+
+  /**
+   * The loop of `repeatZIOChunk` and `repeatZIOChunkOption`, like
+   * `repeatValues` but emitting each chunk of `fa` as it is.
+   */
+  private def repeatChunks[R, E, E1, A](fa: => ZIO[R, E1, Chunk[A]])(
+    onFailure: E1 => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]]
+  )(implicit trace: Trace): ZStream[R, E, A] =
+    new ZStream(
+      ZChannel.suspend {
+        val fa0 = fa
+        // `pull` and `loop` are lazy vals for the reason given in `repeatValues`.
+        lazy val pull: ZIO[R, E, ZChannel[R, Any, Any, Any, E, Chunk[A], Any]] =
+          fa0.foldZIO(onFailure, chunk => Exit.succeed(ZChannel.write(chunk) *> loop))
+        lazy val loop: ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+          ZChannel.unwrap(pull)
+        loop
+      }
+    )
+
+  /**
+   * The failure handler of the `Option` variants of `repeatZIO`: `None` ends
+   * the stream, `Some(e)` fails it with `e`.
+   */
+  private def failOrEndOnNone[E]: Option[E] => ZIO[Any, E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] = {
+    case None    => ZChannel.unitChannelExit
+    case Some(e) => Exit.fail(e)
+  }
 
   /**
    * Creates a stream from an effect producing a value of type `A`, which is
@@ -5866,7 +5946,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             driver
               .next(a)
               .foldZIO(
-                _ => Exit.succeed(ZChannel.unit),
+                _ => ZChannel.unitChannelExit,
                 _ => effect0.map(nextA => ZChannel.write(Chunk.single(nextA)) *> loop(nextA))
               )
           }

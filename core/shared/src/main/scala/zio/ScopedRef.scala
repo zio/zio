@@ -24,7 +24,8 @@ package zio
  * for the old value whenever a new value is obtained.
  *
  * The resources of the current value are released when the `Scope` that the
- * [[ScopedRef]] was created in closes.
+ * [[ScopedRef]] was created in closes. When a `set` ends after that, the
+ * resources of its value are released at once.
  *
  * {{{
  * def connect(name: String): ZIO[Scope, Nothing, String] =
@@ -98,13 +99,15 @@ object ScopedRef {
     ZIO.uninterruptible {
       for {
         newScope <- Scope.make
-        a <-
-          acquire.provideSomeEnvironment[R](_.add[Scope](newScope)).onError(cause => newScope.close(Exit.fail(cause)))
-        ref      <- Ref.make((newScope, a))
-        lock     <- Semaphore.make(1)
-        scopedRef = Synch(ref, lock)
-        _        <- ZIO.addFinalizer(scopedRef.close)
-      } yield scopedRef
+        a <- acquire
+               .provideSomeEnvironment[R](_.add[Scope](newScope))
+               .onError(cause => newScope.close(Exit.failCause(cause)))
+        // Forked after the acquisition: a failed one would otherwise leave a finalizer in the enclosing scope
+        refScope   <- ZIO.scopeWith(_.fork)
+        valueScope <- attach(newScope, refScope)
+        ref        <- Ref.make((valueScope, a))
+        lock       <- Semaphore.make(1)
+      } yield Synch(refScope, ref, lock)
     }
 
   /**
@@ -121,13 +124,13 @@ object ScopedRef {
   /**
    * The state is the current value and its scope. The lock makes calls to `set`
    * run one after another.
+   *
+   * The scope of each value is attached to `refScope`, which closes with the
+   * scope that the reference was created in. A value that is acquired after
+   * that is released at once.
    */
-  private case class Synch[A](ref: Ref[(Scope.Closeable, A)], lock: Semaphore) extends ScopedRef[A] {
-    final def close(implicit trace: Trace): UIO[Any] =
-      ref.get.flatMap { case (scope, _) =>
-        scope.close(Exit.unit)
-      }
-
+  private final case class Synch[A](refScope: Scope, ref: Ref[(Scope.Closeable, A)], lock: Semaphore)
+      extends ScopedRef[A] {
     final def get(implicit trace: Trace): UIO[A] = ref.get.map(_._2)
 
     final def set[R, E](acquire: ZIO[R with Scope, E, A])(implicit trace: Trace): ZIO[R, E, Unit] =
@@ -139,7 +142,8 @@ object ScopedRef {
             newScope <- Scope.make
             a <- (oldScope.close(Exit.unit) *> newScope.extend[R](acquire))
                    .onError(cause => newScope.close(Exit.failCause(cause)))
-            _ <- ref.set((newScope, a))
+            valueScope <- attach(newScope, refScope)
+            _          <- ref.set((valueScope, a))
           } yield ()
         }
       }
