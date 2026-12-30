@@ -179,6 +179,43 @@ object LayerSharingSpec extends ZIOBaseSpec {
           link[T28 & T27, T29](new T29)
         )
         .as(assertCompletes)
+    },
+    test("compiles a graph with exponentially many paths to the remainder") {
+      val layer: ZLayer[String, Nothing, T29] =
+        ZLayer.makeSome[String, T29](
+          link[String, T0](new T0),
+          link[T0, T1](new T1),
+          link[T1 & T0, T2](new T2),
+          link[T2 & T1, T3](new T3),
+          link[T3 & T2, T4](new T4),
+          link[T4 & T3, T5](new T5),
+          link[T5 & T4, T6](new T6),
+          link[T6 & T5, T7](new T7),
+          link[T7 & T6, T8](new T8),
+          link[T8 & T7, T9](new T9),
+          link[T9 & T8, T10](new T10),
+          link[T10 & T9, T11](new T11),
+          link[T11 & T10, T12](new T12),
+          link[T12 & T11, T13](new T13),
+          link[T13 & T12, T14](new T14),
+          link[T14 & T13, T15](new T15),
+          link[T15 & T14, T16](new T16),
+          link[T16 & T15, T17](new T17),
+          link[T17 & T16, T18](new T18),
+          link[T18 & T17, T19](new T19),
+          link[T19 & T18, T20](new T20),
+          link[T20 & T19, T21](new T21),
+          link[T21 & T20, T22](new T22),
+          link[T22 & T21, T23](new T23),
+          link[T23 & T22, T24](new T24),
+          link[T24 & T23, T25](new T25),
+          link[T25 & T24, T26](new T26),
+          link[T26 & T25, T27](new T27),
+          link[T27 & T26, T28](new T28),
+          link[T28 & T27, T29](new T29)
+        )
+
+      ZIO.service[T29].provide(ZLayer.succeed("remainder"), layer).as(assertCompletes)
     }
   )
 }

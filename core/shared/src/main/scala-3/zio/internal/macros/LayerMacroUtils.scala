@@ -141,13 +141,14 @@ private[zio] object LayerMacroUtils {
             )
         }
 
-        def checkProvided(required: TypeRepr, provided: TypeRepr): Unit = {
-          def loop(tpe: TypeRepr): List[TypeRepr] = tpe.dealias match {
-            case AndType(l, r) => loop(l) ++ loop(r)
-            case _             => if (provided <:< tpe) Nil else List(tpe)
-          }
+        // The types that an intersection is made of
+        def parts(tpe: TypeRepr): List[TypeRepr] = tpe.dealias match {
+          case AndType(l, r) => parts(l) ++ parts(r)
+          case _             => List(tpe)
+        }
 
-          val missing = loop(required)
+        def checkProvided(required: TypeRepr, provided: TypeRepr): Unit = {
+          val missing = parts(required).filterNot(provided <:< _)
           if (missing.nonEmpty)
             report.errorAndAbort(
               s"""Cannot provide the following types automatically: ${missing.map(_.show).distinct.mkString(", ")}
@@ -157,8 +158,10 @@ private[zio] object LayerMacroUtils {
             )
         }
 
+        // Leaves out the parts of `r` that `l` already has. Two layers can depend on the same shared sub-graph,
+        // so without this, the type would grow with the number of paths through the dependency graph.
         def and(l: TypeRepr, r: TypeRepr): TypeRepr =
-          if (l =:= anyRepr) r else if (r =:= anyRepr) l else AndType(l, r)
+          if (l =:= anyRepr) r else parts(r).filterNot(l <:< _).foldLeft(l)(AndType(_, _))
 
         // The input and output of the composed layer, following the types of `++` and `>>>`. The generated code
         // is untyped, so this is what makes it safe. We can't rely on `LayerBuilder` for that: it doesn't see
