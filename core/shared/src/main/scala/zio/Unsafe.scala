@@ -39,4 +39,9 @@ object Unsafe extends Unsafe with UnsafeVersionSpecific { self =>
   /** Calls `f` with the `Unsafe` value and returns its result. */
   def unsafe[A](f: Unsafe => A): A =
     f(self)
+
+  /** Calls `f` with the `Unsafe` value and returns its result. Use `unsafe`. */
+  @deprecated("use unsafe", "2.0.1")
+  def unsafeCompat[A](f: Unsafe => A): A =
+    f(self)
 }

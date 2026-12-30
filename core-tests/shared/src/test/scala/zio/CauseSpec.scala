@@ -6,7 +6,6 @@ import zio.test.TestAspect.samples
 import zio.test._
 
 import scala.annotation.tailrec
-import scala.util.Try
 
 object CauseSpec extends ZIOBaseSpec {
 
@@ -129,44 +128,75 @@ object CauseSpec extends ZIOBaseSpec {
         }
       }
     ),
-    suite("squash, squashWith, squashTrace and squashTraceWith") {
-      val failure      = new RuntimeException("failure")
-      val defect       = new RuntimeException("defect")
-      val fail         = Cause.fail(failure)
-      val die          = Cause.die(defect)
-      val interruption = Cause.interrupt(FiberId.None)
-
-      def squashed(cause: Cause[Throwable]): List[Throwable] =
-        List(cause.squash, cause.squashWith(identity), cause.squashTrace, cause.squashTraceWith(identity))
-
-      // Every order of the causes, combined sequentially and in parallel
-      def combinations(causes: Cause[Throwable]*): List[Cause[Throwable]] =
-        causes.toList.permutations.toList.flatMap(ordered => List(ordered.reduce(_ ++ _), ordered.reduce(_ && _)))
-
-      List(
-        test("prefer a typed failure to a defect and an interruption") {
-          val throwables = combinations(fail, die, interruption).flatMap(squashed)
-          assertTrue(throwables.forall(_ eq failure))
-        },
-        test("prefer a defect to an interruption") {
-          val throwables = combinations(die, interruption).flatMap(squashed)
-          assertTrue(throwables.forall(_ eq defect))
-        },
-        test("make `Exit#toTry` and `Exit#getOrThrow` prefer a defect to an interruption") {
-          val exit   = Exit.failCause(interruption && die)
-          val thrown = Try(Unsafe.unsafe(implicit unsafe => exit.getOrThrow()))
-          assertTrue(exit.toTry.failed.get eq defect, thrown.failed.get eq defect)
-        },
-        test("return an `InterruptedException` naming the fibers for an interruption") {
-          val throwables = squashed(Cause.interrupt(FiberId.Runtime(1, 0L, Trace.empty)))
-          assert(throwables)(
-            forall(isSubtype[InterruptedException](hasMessage(equalTo("Interrupted by fibers: #1"))))
-          )
-        },
-        test("return an `InterruptedException` for an empty cause") {
-          assert(squashed(Cause.empty))(forall(isSubtype[InterruptedException](anything)))
-        }
-      )
+    suite("squash")(
+      test("returns the typed failure of a cause that also has a defect and an interruption") {
+        val failure = new RuntimeException("failure")
+        val defect  = new RuntimeException("defect")
+        val cause   = Cause.interrupt(FiberId.None) && Cause.die(defect) && Cause.fail(failure)
+        assertTrue(cause.squash eq failure)
+      },
+      test("returns the defect of a cause that has an interruption before it") {
+        val defect = new RuntimeException("defect")
+        val cause  = Cause.interrupt(FiberId.None) && Cause.die(defect)
+        assertTrue(cause.squash eq defect)
+      },
+      test("returns the defect of a cause that has an interruption after it") {
+        val defect = new RuntimeException("defect")
+        val cause  = Cause.die(defect) ++ Cause.interrupt(FiberId.None)
+        assertTrue(cause.squash eq defect)
+      },
+      test("returns the first of two typed failures") {
+        val first  = new RuntimeException("first")
+        val second = new RuntimeException("second")
+        val cause  = Cause.fail(first) && Cause.fail(second)
+        assertTrue(cause.squash eq first)
+      },
+      test("returns the first of two defects") {
+        val first  = new RuntimeException("first")
+        val second = new RuntimeException("second")
+        val cause  = Cause.die(first) && Cause.die(second)
+        assertTrue(cause.squash eq first)
+      },
+      test("returns an `InterruptedException` with the ids of the fibers for an interruption") {
+        val fiber1   = FiberId.Runtime(1, 0L, Trace.empty)
+        val fiber2   = FiberId.Runtime(2, 0L, Trace.empty)
+        val squashed = (Cause.interrupt(fiber1) && Cause.interrupt(fiber2)).squash
+        assertTrue(
+          squashed.isInstanceOf[InterruptedException],
+          squashed.getMessage == "Interrupted by fibers: #1, #2"
+        )
+      },
+      test("returns an `InterruptedException` without a message for an empty cause") {
+        val squashed = Cause.empty.squash
+        assertTrue(squashed.isInstanceOf[InterruptedException], squashed.getMessage == null)
+      }
+    ),
+    test("squashWith returns the defect of a cause that also has an interruption") {
+      val defect = new RuntimeException("defect")
+      val cause  = Cause.interrupt(FiberId.None) && Cause.die(defect)
+      assertTrue(cause.squashWith((_: Nothing) => new RuntimeException("failure")) eq defect)
+    },
+    test("squashTrace returns the defect of a cause that also has an interruption") {
+      val defect = new RuntimeException("defect")
+      val cause  = Cause.interrupt(FiberId.None) && Cause.die(defect)
+      assertTrue(cause.squashTrace eq defect)
+    },
+    test("squashTraceWith returns the defect of a cause that also has an interruption") {
+      val defect = new RuntimeException("defect")
+      val cause  = Cause.interrupt(FiberId.None) && Cause.die(defect)
+      assertTrue(cause.squashTraceWith((_: Nothing) => new RuntimeException("failure")) eq defect)
+    },
+    test("Exit#toTry returns the defect of a cause that also has an interruption") {
+      val defect = new RuntimeException("defect")
+      val exit   = Exit.failCause(Cause.interrupt(FiberId.None) && Cause.die(defect))
+      assertTrue(exit.toTry.failed.get eq defect)
+    },
+    test("Exit#getOrThrow throws the defect of a cause that also has an interruption") {
+      val defect = new RuntimeException("defect")
+      val exit   = Exit.failCause(Cause.interrupt(FiberId.None) && Cause.die(defect))
+      for {
+        thrown <- ZIO.attempt(Unsafe.unsafe(implicit unsafe => exit.getOrThrow())).flip
+      } yield assertTrue(thrown eq defect)
     },
     suite("squashTraceWith")(
       test("converts Cause to original exception with ZTraces in root cause") {

@@ -76,7 +76,7 @@ There are many other variants of the `STM.retry` combinator like `STM.check` so 
 
 STM transactions compose sequentially so that both STM effects are executed. However, STM transactions can also compose transactions as alternatives so that only one STM effect is executed by making use of `orTry` on STM effects. 
 
-Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sA` is abandoned with no effect and then `sB` runs; a failure of `sA` is not caught (use `orElse` to run `sB` in that case too). Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
+Provided we have two STM effects `sA` and `sB`, you can express that you would like to compose the two using `sA orTry sB`. The transaction would first attempt to run `sA` and if it retries then `sB` runs; a failure of `sA` is not caught, and any writes `sA` made before it retried are not discarded (use `orElse` to discard them first). Now if `sB` also retries then the entire call retries. However, it waits for the transactional data structures to change that are involved in either `sA` or `sB`. 
 
 Using `orTry` is an elegant technique that can be used to determine whether or not an STM transaction needs to block. For example, we can take `transferMoneyNoMatterWhat` and turn it into an STM transaction that will fail immediately if the sender does not have enough of money instead of retrying by doing:
 
@@ -102,7 +102,7 @@ def run[E, A](effect: IO[E, A]): Either[E, A] =
 
 ### Running a Workflow After the Commit
 
-A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs once, after the transaction has committed, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered, and `ZSTM#commit` returns when they are done:
+A transaction cannot run a `ZIO` workflow, because the transaction may run many times before it commits. `STM.onCommit` registers a workflow that runs after the transaction ends, for side effects such as logging or notifying another service. Workflows registered in one transaction run in the order they were registered:
 
 ```scala mdoc
 run(for {
@@ -114,27 +114,24 @@ run(for {
 } yield (events, left))
 ```
 
-The registered workflows follow the writes of the transaction:
+Whether the registered workflows run depends on how the transaction ran, not only on whether it committed:
 
-- When the transaction fails with `STM.fail`, dies or is interrupted, its writes to `TRef`s are thrown away and the workflows do not run
-- When the transaction runs again, because it waited with `STM.retry` or because another transaction changed a `TRef` it read, only the workflows registered by its last run are kept
-- When `ZSTM#orElse` or `ZSTM#orTry` abandons its first transaction to run the second one, the workflows of the first one are thrown away with its writes
-- Operators that recover from a failure and keep the writes, such as `ZSTM#catchAll` and `ZSTM#either`, keep the workflows too
+- When the transaction ends without having waited, the workflows run. They also run when it fails with `STM.fail` or dies, even though its writes to `TRef`s are thrown away
+- When the transaction waited with `STM.retry` before it ended, the workflows do not run, whether it then commits or fails. `STM.check`, `ZSTM#retryUntil` and `ZSTM#retryWhile` wait in the same way
+- A workflow registered in the first transaction of `ZSTM#orElse` still runs when that transaction fails or retries and the second one runs instead, although `ZSTM#orElse` throws away the first transaction's writes
 
-Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
+To run a side effect once, only after the transaction has committed, and also when the transaction may wait, run it after `ZSTM#commit` instead. Here the transaction waits until `ready` is `true`, and the update of `log` runs after it commits:
 
 ```scala mdoc
 run(for {
   log    <- Ref.make(List.empty[String])
   ready  <- TRef.make(false).commit
-  waiter <- (ready.get.flatMap(STM.check(_)) *> STM.onCommit(log.update("ready" :: _))).commit.fork
+  waiter <- (ready.get.flatMap(STM.check(_)).commit *> log.update("ready" :: _)).fork
   _      <- ready.set(true).commit
   _      <- waiter.join
   events <- log.get
 } yield events)
 ```
-
-The workflows cannot be interrupted: once the transaction has committed, an interruption of the fiber waits until they are done. To run a long workflow that can be interrupted, run it after `ZSTM#commit` instead. When a workflow dies, the ones registered after it do not run and `ZSTM#commit` dies with the same defect, but the writes of the transaction stay committed.
 
 ### Conditional Transactions
 

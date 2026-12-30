@@ -1,8 +1,6 @@
 package zio.concurrent
 
 import zio._
-import zio.stacktracer.TracingImplicits.disableAutoTrace
-
 import scala.util.Random
 
 /**
@@ -36,18 +34,18 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
   import ReentrantLock.State
 
   /** Queries whether the given fiber is waiting to acquire this lock. */
-  def hasQueuedFiber(fiberId: FiberId)(implicit trace: Trace): UIO[Boolean] =
+  def hasQueuedFiber(fiberId: FiberId): UIO[Boolean] =
     state.get.map(_.waiters.contains(fiberId))
 
   /** Queries whether any fibers are waiting to acquire this lock. */
-  def hasQueuedFibers(implicit trace: Trace): UIO[Boolean] =
+  lazy val hasQueuedFibers: UIO[Boolean] =
     state.get.map(_.waiters.nonEmpty)
 
   /**
    * Queries the number of holds on this lock by the current fiber. Returns `0`
    * when the current fiber does not hold the lock.
    */
-  def holdCount(implicit trace: Trace): UIO[Int] =
+  lazy val holdCount: UIO[Int] =
     ZIO.fiberIdWith { fiberId =>
       state.get.map {
         case State(_, Some(`fiberId`), cnt, _) => cnt
@@ -59,7 +57,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
   def isFair: Boolean = fairness
 
   /** Queries if this lock is held by the current fiber. */
-  def isHeldByCurrentFiber(implicit trace: Trace): UIO[Boolean] =
+  lazy val isHeldByCurrentFiber: UIO[Boolean] =
     ZIO.fiberIdWith { fiberId =>
       state.get.map {
         case State(_, Some(`fiberId`), _, _) => true
@@ -82,7 +80,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    *
    * Interrupting a waiting fiber removes it from the queue of waiting fibers.
    */
-  def lock(implicit trace: Trace): UIO[Unit] =
+  lazy val lock: UIO[Unit] =
     ZIO.fiberIdWith { fiberId =>
       state.modify {
         case State(ep, None, _, _) =>
@@ -90,6 +88,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
         case State(ep, Some(`fiberId`), cnt, waiters) =>
           Exit.unit -> State(ep + 1, Some(fiberId), cnt + 1, waiters)
         case State(ep, holder, cnt, waiters) =>
+          // Only a waiting fiber needs a promise. `modify` may retry: a promise from a lost attempt is never published.
           val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
           p.await.onInterrupt(_ => cleanupWaiter(fiberId)).unit -> State(
             ep + 1,
@@ -101,24 +100,24 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
     }
 
   /** Queries if this lock is held by any fiber. */
-  def locked(implicit trace: Trace): UIO[Boolean] =
+  lazy val locked: UIO[Boolean] =
     state.get.map(_.holder.nonEmpty)
 
   /**
    * Returns the fiber ID of the fiber that currently owns this lock, if owned,
    * or None otherwise.
    */
-  def owner(implicit trace: Trace): UIO[Option[FiberId]] =
+  lazy val owner: UIO[Option[FiberId]] =
     state.get.map(_.holder)
 
   /**
    * Returns the fiber IDs of the fibers that are waiting to acquire this lock.
    */
-  def queuedFibers(implicit trace: Trace): UIO[List[FiberId]] =
+  lazy val queuedFibers: UIO[List[FiberId]] =
     state.get.map(_.waiters.keys.toList)
 
   /** Returns the number of fibers waiting to acquire this lock. */
-  def queueLength(implicit trace: Trace): UIO[Int] =
+  lazy val queueLength: UIO[Int] =
     state.get.map(_.waiters.size)
 
   /**
@@ -127,7 +126,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    * afterwards; when it already held the lock, its hold count goes up by one.
    * Returns `false` without waiting when another fiber holds the lock.
    */
-  def tryLock(implicit trace: Trace): UIO[Boolean] =
+  lazy val tryLock: UIO[Boolean] =
     ZIO.fiberIdWith { fiberId =>
       state.modify {
         case State(ep, Some(`fiberId`), cnt, holders) =>
@@ -146,7 +145,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    * decremented. If the hold count is now zero then the lock is released. If
    * the current fiber is not the holder of this lock then nothing happens.
    */
-  def unlock(implicit trace: Trace): UIO[Unit] =
+  lazy val unlock: UIO[Unit] =
     ZIO.fiberIdWith { fiberId =>
       state.modify {
         case State(ep, Some(`fiberId`), 1, holders) =>
@@ -162,12 +161,10 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    * Acquires the lock and adds an `unlock` to the scope, which runs when the
    * scope closes. Returns the current fiber's hold count after acquiring.
    */
-  def withLock(implicit trace: Trace): URIO[Scope, Int] =
+  lazy val withLock: URIO[Scope, Int] =
     ZIO.acquireReleaseInterruptible(lock *> holdCount)(unlock)
 
-  private def relock(epoch: Long, holders: Map[FiberId, (Long, Promise[Nothing, Unit])])(implicit
-    trace: Trace
-  ): (UIO[Unit], State) =
+  private def relock(epoch: Long, holders: Map[FiberId, (Long, Promise[Nothing, Unit])]): (UIO[Unit], State) =
     if (holders.isEmpty)
       Exit.unit -> State(epoch + 1, None, 0, Map.empty)
     else {
@@ -190,7 +187,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
     it.next()
   }
 
-  private def cleanupWaiter(fiberId: FiberId)(implicit trace: Trace): UIO[Any] =
+  private def cleanupWaiter(fiberId: FiberId): UIO[Any] =
     state.update { case State(ep, holder, cnt, waiters) =>
       State(ep, holder, cnt, waiters - fiberId)
     }
@@ -205,7 +202,7 @@ object ReentrantLock {
    * the fiber that has waited longest; with the default `false`, it goes to a
    * randomly chosen waiting fiber.
    */
-  def make(fairness: Boolean = false)(implicit trace: Trace): UIO[ReentrantLock] =
+  def make(fairness: Boolean = false): UIO[ReentrantLock] =
     Ref.make(State.empty).map(new ReentrantLock(fairness, _))
 
   private case class State(

@@ -58,7 +58,7 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
  * @see
  *   [[https://zio.dev/reference/stm/tsemaphore/ TSemaphore]]
  */
-final class TSemaphore private (private val permits: TRef[Long]) extends Serializable {
+final class TSemaphore private (val permits: TRef[Long]) extends Serializable {
 
   /**
    * Acquires a single permit. When no permit is available, the transaction

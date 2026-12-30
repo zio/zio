@@ -19,7 +19,7 @@ On Scala.js, the JavaScript engine never throws `VirtualMachineError` instances 
 :::
 
 :::note
-Which errors count as fatal is not configurable. To change what happens when a fatal error occurs, use the `Runtime.setReportFatal` layer.
+Which errors count as fatal is not configurable. `Runtime.addFatal` has been deprecated since ZIO 2.1.22: it leaves the runtime unchanged and only prints a deprecation message. `ZIO.isFatal` and `ZIO.isFatalWith` have been deprecated since ZIO 2.1.21. To change what happens when a fatal error occurs, use the `Runtime.setReportFatal` layer.
 :::
 
 Here is an example of manually creating a fatal error. Although we are ignoring all expected and unexpected errors, the fatal error ends the whole application:

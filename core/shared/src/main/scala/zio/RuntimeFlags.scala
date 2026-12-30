@@ -121,7 +121,8 @@ object RuntimeFlags {
     isEnabled(flags, RuntimeFlag.RuntimeMetrics.mask)
 
   /**
-   * Returns the flags of `RuntimeFlag.all` that are enabled in `flags`.
+   * Returns the flags of `RuntimeFlag.all` that are enabled in `flags`. The
+   * deprecated `WorkStealing` flag is not in `RuntimeFlag.all`.
    */
   def toSet(flags: RuntimeFlags): Set[RuntimeFlag] =
     RuntimeFlag.all.filter(isEnabled(flags))
@@ -129,6 +130,11 @@ object RuntimeFlags {
   /** Returns `true` when `WindDown` is enabled in `flags`. */
   def windDown(flags: RuntimeFlags): Boolean =
     isEnabled(flags, RuntimeFlag.WindDown.mask)
+
+  /** Returns `true` when the unused `WorkStealing` flag is set in `flags`. */
+  @deprecated("Unused + unimplemented: using this flag will have no effect", "2.1.19")
+  def workStealing(flags: RuntimeFlags): Boolean =
+    isEnabled(flags, RuntimeFlag.WorkStealing.mask)
 
   /**
    * A change to `RuntimeFlags` values, stored in a `Long`. The low 32 bits mark

@@ -373,6 +373,28 @@ object ConfigProviderSpec extends ZIOBaseSpec {
           result <- ZIO.config(Config.string("key").optional)
         } yield assertTrue(result == Some("value"))
       } +
+      suite("console") {
+        test("splits sequences at the given delimiter") {
+          def load(provider: ConfigProvider, line: String) =
+            TestConsole.feedLines(line, line, line) *>
+              provider.load(Config.listOf("hosts", Config.string)) <* TestConsole.clearInput
+
+          val provider = ConfigProvider.consoleProvider(seqDelim = "|")
+          for {
+            bar     <- load(provider, "a | b|c")
+            comma   <- load(provider, "a,b")
+            default <- load(ConfigProvider.consoleProvider, "a,b")
+          } yield assertTrue(bar == List("a", "b", "c"), comma == List("a,b"), default == List("a", "b"))
+        } +
+          test("names the path of the config when the console can't be read") {
+            for {
+              error <- ConfigProvider.consoleProvider.load(Config.int("port").nested("server")).flip
+            } yield assertTrue(error match {
+              case Config.Error.SourceUnavailable(path, _, _) => path == Chunk("server", "port")
+              case _                                          => false
+            })
+          }
+      } @@ TestAspect.silent +
       suite("orElse") {
         test("with flat data") {
           val configProvider = ConfigProvider.fromMap(Map("key1" -> "value1", "key4" -> "value41")) orElse
@@ -658,6 +680,26 @@ object ConfigProviderSpec extends ZIOBaseSpec {
         for {
           result <- configProvider.load(config)
         } yield assertTrue(result == Map("camelCase" -> "camelCase"))
+      } +
+      test("kebabCaseLegacy maintains old behavior with numbers") {
+        val configProvider =
+          ConfigProvider.fromMap(Map("hey-there23cool" -> "value")).kebabCaseLegacy: @annotation.nowarn(
+            "msg=method kebabCaseLegacy in trait ConfigProvider is deprecated"
+          )
+        val config = Config.string("heyThere23Cool")
+        for {
+          result <- configProvider.load(config)
+        } yield assertTrue(result == "value")
+      } +
+      test("snakeCaseLegacy maintains old behavior with numbers") {
+        val configProvider =
+          ConfigProvider.fromMap(Map("hey_there23cool" -> "value")).snakeCaseLegacy: @annotation.nowarn(
+            "msg=method snakeCaseLegacy in trait ConfigProvider is deprecated"
+          )
+        val config = Config.string("heyThere23Cool")
+        for {
+          result <- configProvider.load(config)
+        } yield assertTrue(result == "value")
       } +
       test("upperCase") {
         val configProvider = ConfigProvider.fromMap(Map("UPPERCASE" -> "value")).upperCase

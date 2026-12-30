@@ -45,7 +45,7 @@ import zio.Unsafe
  * @see
  *   [[https://zio.dev/reference/stm/tpromise/ TPromise]]
  */
-final class TPromise[E, A] private (private val ref: TRef[Option[Either[E, A]]]) extends AnyVal {
+final class TPromise[E, A] private (val ref: TRef[Option[Either[E, A]]]) extends AnyVal {
 
   /**
    * Returns the value of the promise, or fails with its error when it was

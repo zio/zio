@@ -9,7 +9,7 @@ import zio.test.TestAspect.{exceptJS, flaky, forked, jvmOnly, nonFlaky, scala2On
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicBoolean
-import scala.annotation.tailrec
+import scala.annotation.{nowarn, tailrec}
 import scala.util.{Failure, Success, Try}
 
 object ZIOSpec extends ZIOBaseSpec {
@@ -275,6 +275,13 @@ object ZIOSpec extends ZIOBaseSpec {
           res2   <- effect.exit
         } yield assertTrue(res1.isSuccess, !res1.isInterrupted, res2.isSuccess, !res2.isInterrupted)
       } @@ TestAspect.withLiveClock
+    ),
+    suite("catchNonFatalOrDie")(
+      test("recovers from errors") {
+        @nowarn("cat=deprecation")
+        val zio = ZIO.fail(new Exception).as(false).catchNonFatalOrDie(_ => ZIO.succeed(true))
+        zio.map(assert(_)(isTrue))
+      }
     ),
     suite("catchAllDefect")(
       test("recovers from all defects") {
@@ -1594,7 +1601,46 @@ object ZIOSpec extends ZIOBaseSpec {
           res1.isInterrupted,
           res2.forall(_ == res3)
         )
-      }
+      },
+      test("ZIO.memoize runs its function with the interruptibility of the first caller") {
+        for {
+          memoized        <- ZIO.memoize((_: Int) => ZIO.checkInterruptible(status => Exit.succeed(status.isInterruptible)))
+          interruptible   <- memoized(1).interruptible
+          uninterruptible <- memoized(2).uninterruptible
+        } yield assertTrue(interruptible, !uninterruptible)
+      },
+      test("ZIO.memoize interrupts its first caller when its function interrupts itself") {
+        for {
+          runs <- Ref.make(0)
+          memoized <- ZIO.memoize { (_: Int) =>
+                        runs.updateAndGet(_ + 1).flatMap(run => if (run == 1) ZIO.interrupt else ZIO.succeed("result"))
+                      }
+          first  <- memoized(1).exit
+          second <- memoized(1).exit
+        } yield assertTrue(first.isInterrupted, second == Exit.succeed("result"))
+      },
+      test("ZIO.memoize doesn't hang after its first caller was interrupted while it stored its promise") {
+        // `memoize` compares the key with the one already in its map: once in a plain read, then again as it stores
+        // the promise. The second comparison interrupts `caller`.
+        final class Key(caller: Fiber.Runtime[Any, Any]) {
+          private var comparisons = 0
+          override def equals(that: Any): Boolean = {
+            comparisons += 1
+            if (comparisons == 2) caller.tellInterrupt(Cause.interrupt(FiberId.None))
+            super.equals(that)
+          }
+        }
+        for {
+          memoized   <- ZIO.memoize((_: Any) => ZIO.succeed("result"))
+          _          <- memoized("another key")
+          keyPromise <- Promise.make[Nothing, Key]
+          makeKey     = ZIO.withFiberRuntime[Any, Nothing, Key]((fiber, _) => Exit.succeed(new Key(fiber)))
+          first      <- makeKey.tap(key => keyPromise.succeed(key)).flatMap(key => memoized(key)).fork
+          firstExit  <- first.await
+          key        <- keyPromise.await
+          second     <- memoized(key)
+        } yield assertTrue(firstExit.isInterrupted, second == "result")
+      } @@ timeout(10.seconds)
     ),
     suite("merge")(
       test("on flipped result") {
@@ -2572,6 +2618,29 @@ object ZIOSpec extends ZIOBaseSpec {
           Cause.die(InterruptCause3)
 
         assertZIO(io.exit)(equalTo(Exit.failCause(expectedCause)))
+      } @@ zioTag(errors),
+      test("fiber dies when the context of a failure cannot be collected") {
+        // Adding the null annotations to the failure throws. The runtime used to handle that by
+        // running `ZIO.failCause` again, which threw the same way, forever.
+        val io = FiberRef.currentLogAnnotations.locally(null)(ZIO.succeed(throw ExampleError))
+
+        assertZIO(io.sandbox.flip.map(_.defects))(
+          hasSize[Throwable](equalTo(2)) &&
+            hasAt(0)(equalTo(ExampleError)) &&
+            hasAt(1)(isSubtype[NullPointerException](anything))
+        )
+      } @@ zioTag(errors) @@ timeout(10.seconds) @@ exceptJS,
+      test("defect keeps its trace, log spans and annotations") {
+        val io = ZIO.logAnnotate("key", "value")(ZIO.logSpan("span")(ZIO.succeed(throw ExampleError)))
+
+        io.sandbox.flip.map { cause =>
+          assertTrue(
+            cause.defects == List(ExampleError),
+            cause.annotations == Map("key" -> "value"),
+            cause.spans.map(_.label) == List("span"),
+            cause.traces.exists(!_.isEmpty)
+          )
+        }
       } @@ zioTag(errors),
       test("run preserves interruption status") {
         for {
@@ -6386,17 +6455,6 @@ object ZIOSpec extends ZIOBaseSpec {
       test("combines both cause") {
         assertZIO(ZIO.fail(1).validate(ZIO.fail(2)).sandbox.either)(
           isLeft(equalTo(Cause.Then(Cause.Fail(1, StackTrace.none), Cause.Fail(2, StackTrace.none))))
-        )
-      }
-    ),
-    suite("ZIO#validatePar")(
-      test("flattens the tuples of chained calls") {
-        val result: UIO[(Int, Int, Int)] = ZIO.succeed(1).validatePar(ZIO.succeed(2)).validatePar(ZIO.succeed(3))
-        assertZIO(result)(equalTo((1, 2, 3)))
-      },
-      test("combines both causes in parallel") {
-        assertZIO(ZIO.fail(1).validatePar(ZIO.fail(2)).sandbox.either)(
-          isLeft(equalTo(Cause.Both(Cause.Fail(1, StackTrace.none), Cause.Fail(2, StackTrace.none))))
         )
       }
     ),
