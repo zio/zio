@@ -24,7 +24,7 @@ private[this] class RoundtripBenchmark {
   @Param(Array("8"))
   var qCapacity: Int = _
 
-  @Param(Array("RingBufferPow2", "RingBufferArb", "JCTools", "LinkedQueue", "JucBlocking", "NotThreadSafe"))
+  @Param(Array("RingBufferPow2", "RingBufferArb", "JCTools", "LinkedQueueNoMetric", "JucBlocking", "NotThreadSafe"))
   var qType: String = _
 
   var q: MutableConcurrentQueue[QueueElement] = _

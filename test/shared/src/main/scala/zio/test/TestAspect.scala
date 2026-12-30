@@ -625,9 +625,14 @@ object TestAspect extends TimeoutVariants {
    *
    * '''NOTE''': Since this aspect is required for the proper functioning of
    * `TestClock.adjust`, it is applied to all tests that a spec object
-   * (`ZIOSpecDefault` or `ZIOSpec`) runs.
+   * (`ZIOSpecDefault` or `ZIOSpec`) runs. There is no need to apply this aspect
+   * manually to tests.
    */
-  private[zio] val fibers: TestAspectPoly =
+  @deprecated(
+    "This aspect is applied automatically to all tests and no longer needs to be provided explicitly",
+    "2.1.20"
+  )
+  val fibers: TestAspectPoly =
     new PerTest.Poly {
       def perTest[R, E](
         test: ZIO[R, TestFailure[E], TestSuccess]
@@ -1241,6 +1246,13 @@ object TestAspect extends TimeoutVariants {
       ): ZIO[R, TestFailure[E], TestSuccess] =
         Sized.withSize(n)(test)
     }
+
+  /**
+   * An aspect that runs each test with the size set to the specified value.
+   */
+  @deprecated("use size", "2.0.2")
+  def sized(n: Int): TestAspectPoly =
+    size(n)
 
   /**
    * An aspect that converts ignored tests into test failures. It converts only

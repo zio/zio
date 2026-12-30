@@ -49,6 +49,14 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 case class Take[+E, +A](exit: Exit[Option[E], Chunk[A]]) extends AnyVal {
 
   /**
+   * Returns an effect that succeeds with the chunk of this take, fails with
+   * `Some(e)` for a failure and with `None` for the end-of-stream marker.
+   */
+  @deprecated("use `exit` instead", "2.1.14")
+  def done[R](implicit trace: Trace): ZIO[R, Option[E], Chunk[A]] =
+    ZIO.done(exit)
+
+  /**
    * Folds over the end-of-stream marker, the failure cause and the chunk of
    * this take to yield a value: `end` for `Take.end`, `error` with the cause
    * for a failure (defects and interruption included), and `value` with the

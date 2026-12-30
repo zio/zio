@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.FiberScope
+import zio.internal.{FiberScope, IsFatal}
 import zio.metrics.MetricLabel
 
 /**
@@ -579,6 +579,16 @@ object FiberRef {
         ZEnvironment.Patch.empty
       )
 
+    @deprecated("IsFatal is deprecated, kept only for binary compatability.", "2.1.21")
+    private[zio] def makeIsFatal[A](
+      initial: IsFatal
+    )(implicit unsafe: Unsafe): FiberRef.WithPatch[IsFatal, IsFatal.Patch] =
+      makePatch[IsFatal, IsFatal.Patch](
+        initial,
+        Differ.isFatal,
+        IsFatal.Patch.empty
+      )
+
     /**
      * Creates a new `FiberRef` of a `Map`, whose values are combined with the
      * specified `differ`, so that the changes joined fibers make to different
@@ -757,6 +767,10 @@ object FiberRef {
 
   private[zio] val currentBlockingExecutor: FiberRef[Executor] =
     FiberRef.unsafe.make(Runtime.defaultBlockingExecutor)(Unsafe.unsafe)
+
+  @deprecated("IsFatal is deprecated, kept only for binary compatability.", "2.1.21")
+  private[FiberRef] val currentFatal: FiberRef.WithPatch[IsFatal, IsFatal.Patch] =
+    FiberRef.unsafe.makeIsFatal(Runtime.defaultFatal)(Unsafe.unsafe)
 
   private[zio] val currentFiberIdGenerator: FiberRef[FiberId.Gen] =
     FiberRef.unsafe.make[FiberId.Gen](FiberId.Gen.Live)(Unsafe.unsafe)

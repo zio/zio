@@ -21,6 +21,7 @@ import zio.stream.compression.{CompressionException, CompressionLevel, Compressi
 import zio.stream.internal.Size
 
 import java.io.{
+  CharArrayReader,
   File,
   FileNotFoundException,
   IOException,
@@ -28,7 +29,8 @@ import java.io.{
   OutputStream,
   PipedInputStream,
   PipedOutputStream,
-  Reader
+  Reader,
+  StringReader
 }
 import java.net.{InetSocketAddress, SocketAddress, URI}
 import java.nio.channels.{AsynchronousServerSocketChannel, AsynchronousSocketChannel, CompletionHandler, FileChannel}
@@ -347,7 +349,11 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                   _         <- Exit.failNone.whenDiscard(bytesRead == -1)
                   chunk <- ZIO.succeed {
                              reusableBuffer.flip()
-                             Chunk.fromByteBuffer(reusableBuffer)
+                             val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                             // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
+                             // bytes just read: without `clear`, every later read would stop at that size.
+                             reusableBuffer.clear()
+                             chunk
                            }
                 } yield chunk
               )
@@ -383,29 +389,47 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
 
   /**
    * Creates a stream of characters from a `java.io.Reader`, in chunks of at
-   * most `chunkSize` characters. Reads run on ZIO's blocking thread pool. An
-   * `IOException` thrown by the reader fails the stream; other exceptions make
-   * it die. The stream does not close the reader: `fromReaderZIO` does.
+   * most `chunkSize` characters. Reads run on ZIO's blocking thread pool,
+   * except those of a `StringReader` or a `CharArrayReader`, which only read
+   * from memory: they run on the stream's fiber. An `IOException` thrown by the
+   * reader fails the stream; other exceptions make it die. The stream does not
+   * close the reader: `fromReaderZIO` does.
    */
   def fromReader(reader: => Reader, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
   ): ZStream[Any, IOException, Char] =
-    ZStream.succeed((reader, Size.atLeastOne("fromReader", "chunkSize", chunkSize))).flatMap {
-      case (reader, chunkSize) =>
-        ZStream.repeatZIOChunkOption {
-          for {
-            bufArray  <- ZIO.succeed(Array.ofDim[Char](chunkSize))
-            bytesRead <- ZIO.attemptBlockingIO(reader.read(bufArray)).asSomeError
-            chars <- if (bytesRead < 0)
-                       Exit.failNone
-                     else if (bytesRead == 0)
-                       Exit.emptyChunk
-                     else if (bytesRead < chunkSize)
-                       ZIO.succeed(Chunk.fromArray(bufArray).take(bytesRead))
-                     else
-                       ZIO.succeed(Chunk.fromArray(bufArray))
-          } yield chars
+    ZStream.suspend {
+      val reader0    = reader
+      val chunkSize0 = Size.atLeastOne("fromReader", "chunkSize", chunkSize)
+
+      // Each read fills a new buffer: the chunk it emits wraps it without copying.
+      // An `IOException` fails the stream, and anything else thrown here makes it
+      // die. The runtime would also treat an `InterruptedException` as an
+      // interruption of the fiber, so it's caught here.
+      def read(): IO[Option[IOException], Chunk[Char]] =
+        try {
+          val bufArray    = Array.ofDim[Char](chunkSize0)
+          val bytesRead   = reader0.read(bufArray)
+          val readerEnded = bytesRead < 0
+          if (readerEnded) Exit.failNone
+          else if (bytesRead == 0) Exit.emptyChunk
+          else if (bytesRead < chunkSize0) Exit.succeed(Chunk.fromArray(bufArray).take(bytesRead))
+          else Exit.succeed(Chunk.fromArray(bufArray))
+        } catch {
+          case e: IOException          => Exit.fail(Some(e))
+          case e: InterruptedException => Exit.die(e)
         }
+
+      // `ready()` can't tell whether a read blocks: a reader over a file is ready
+      // until its end, and one over a `GZIPInputStream` even when it waits for more
+      // input. The classes are compared exactly, because a subclass can override `read`.
+      val readerClass     = reader0.getClass
+      val readsFromMemory = (readerClass eq classOf[StringReader]) || (readerClass eq classOf[CharArrayReader])
+
+      val readOnFiber = ZIO.suspendSucceed(read())
+      val readChunk   = if (readsFromMemory) readOnFiber else ZIO.blocking(readOnFiber)
+
+      ZStream.repeatZIOChunkOption(readChunk)
     }
 
   /**
@@ -650,7 +674,10 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                 new CompletionHandler[Integer, Void] {
                   override def completed(bytesRead: Integer, attachment: Void): Unit = {
                     (reusableBuffer: Buffer).flip()
-                    callback(ZIO.succeed(Option(Chunk.fromByteBuffer(reusableBuffer) -> bytesRead.toInt)))
+                    val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                    // As in `fromPath`: without `clear`, every later read would stop at the size of this one.
+                    (reusableBuffer: Buffer).clear()
+                    callback(ZIO.succeed(Option(chunk -> bytesRead.toInt)))
                   }
 
                   override def failed(error: Throwable, attachment: Void): Unit = callback(ZIO.fail(error))

@@ -53,7 +53,7 @@ Scala Native's linker uses the Boehm garbage collector at link time. Install it 
 sudo apt-get update && sudo apt-get install -y libgc-dev
 ```
 
-You also need sbt 1.9 or later. Scala Native supports Scala 2.12, 2.13, and 3; this guide uses Scala 2.13 throughout, which is the version ZIO's CI validates by default.
+You also need sbt 1.9 or later. ZIO supports Scala 2.13 and 3 on Scala Native; this guide uses Scala 2.13 throughout, which is the version ZIO's CI validates by default.
 
 The ZIO dependencies use sbt-crossproject's `%%%` operator rather than `%%`. This operator resolves to `%%` on JVM and appends the `_native0.5` classifier on Scala Native, so the same `build.sbt` line covers both platforms:
 
