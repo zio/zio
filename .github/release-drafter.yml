@@ -15,7 +15,7 @@ categories:
   - title: 'New'
     exclusive: true
     when:
-      - labels: ['enhancement', 'feature request']
+      - label: 'enhancement'
       - conventional:
           types: ['feat', 'Feat', 'feature', 'Feature']
   # The bots also use `fix(deps)` and `build(deps)`, for pull requests that belong to the dependency updates.
@@ -25,7 +25,7 @@ categories:
       - label: 'bug'
       - conventional:
           types: ['fix', 'Fix']
-        exclude-labels: &dependency-labels ['type: dependencies', 'dependencies', 'dependency-update']
+        exclude-labels: ['dependencies']
   - title: 'Performance'
     exclusive: true
     when:
@@ -38,18 +38,18 @@ categories:
       - label: 'maintenance'
       - conventional:
           types: ['test', 'Test', 'bench', 'Bench', 'build', 'Build', 'ci', 'CI', 'chore', 'Chore', 'refactor', 'Refactor']
-        exclude-labels: *dependency-labels
+        exclude-labels: ['dependencies']
   - title: 'Documentation'
     exclusive: true
     when:
       - label: 'documentation'
-        exclude-labels: *dependency-labels
+        exclude-labels: ['dependencies']
       - conventional:
           types: ['docs', 'Docs']
-        exclude-labels: *dependency-labels
+        exclude-labels: ['dependencies']
   - title: 'Dependency Updates'
     when:
-      labels: *dependency-labels
+      label: 'dependencies'
   - type: 'pre-exclude'
     when:
       label: 'skip-changelog'

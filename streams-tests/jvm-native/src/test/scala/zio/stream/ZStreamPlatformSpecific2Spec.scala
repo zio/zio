@@ -132,6 +132,66 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             .exit
             .map(assert(_)(fails(isSubtype[IOException](anything))))
         },
+        test("evaluates the reader and the chunk size once per run") {
+          for {
+            readers <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            sizes   <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger(0))
+            stream = ZStream.fromReader(
+                       { readers.incrementAndGet(); new StringReader("abcde") },
+                       { sizes.incrementAndGet(); 2 }
+                     )
+            first  <- stream.runCollect
+            second <- stream.runCollect
+          } yield assertTrue(first.mkString == "abcde", second.mkString == "abcde", readers.get == 2, sizes.get == 2)
+        },
+        test("goes on after a read that returns no characters") {
+          val underlying = new StringReader("abc")
+          var isFirst    = true
+          val reader = new Reader {
+            def read(buffer: Array[Char], offset: Int, length: Int): Int =
+              if (isFirst) { isFirst = false; 0 }
+              else underlying.read(buffer, offset, length)
+            def close(): Unit = underlying.close()
+          }
+          assertZIO(ZStream.fromReader(reader, 2).runCollect)(equalTo(Chunk('a', 'b', 'c')))
+        },
+        test("reads a StringReader or a CharArrayReader without the blocking pool") {
+          val data = ("abcdefghij" * 100) + "abc"
+          for {
+            string <- readCountingSubmissions(new StringReader(data))
+            array  <- readCountingSubmissions(new CharArrayReader(data.toCharArray))
+          } yield assertTrue(string == ((data, 0)), array == ((data, 0)))
+        },
+        test("reads any other reader on the blocking pool, even when it is ready") {
+          val data = ("abcdefghij" * 100) + "abc"
+          for {
+            buffered <- readCountingSubmissions(new BufferedReader(new StringReader(data)))
+            subclass <- readCountingSubmissions(new StringReader(data) {})
+          } yield assertTrue(buffered._1 == data, buffered._2 > 0, subclass._1 == data, subclass._2 > 0)
+        },
+        test("fails with the IOException thrown by a closed StringReader") {
+          val reader = new StringReader("abc")
+          reader.close()
+          ZStream
+            .fromReader(reader)
+            .runDrain
+            .exit
+            .map(assert(_)(fails(isSubtype[IOException](anything))))
+        },
+        test("dies with any other exception thrown by the reader") {
+          val defect = new IllegalStateException("boom")
+          ZStream
+            .fromReader(new ThrowingReader(defect))
+            .runDrain
+            .exit
+            .map(assert(_)(dies(equalTo(defect))))
+        },
+        test("dies with an InterruptedException thrown by the reader, without being interrupted") {
+          val defect = new InterruptedException("boom")
+          for {
+            exit <- ZStream.fromReader(new ThrowingReader(defect)).runDrain.exit
+          } yield assertTrue(exit == Exit.die(defect), !exit.isInterrupted)
+        },
         test("fromReaderScoped closes the reader when the stream ends, before what follows runs") {
           for {
             log <- Ref.make(Chunk.empty[String])
@@ -200,4 +260,31 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
       )
     )
   )
+
+  // Reads everything, and returns it with the number of tasks submitted to the blocking executor.
+  private def readCountingSubmissions(reader: => Reader): IO[IOException, (String, Int)] =
+    for {
+      blockingExecutor <- ZIO.blockingExecutor
+      countingExecutor  = new CountingExecutor(blockingExecutor)
+      read <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                ZStream.fromReader(reader, 16).runCollect
+              }
+    } yield (read.mkString, countingExecutor.submitted.get)
+
+  final class ThrowingReader(throwable: Throwable) extends Reader {
+    def read(buffer: Array[Char], offset: Int, length: Int): Int = throw throwable
+
+    def close(): Unit = ()
+  }
+
+  final class CountingExecutor(underlying: Executor) extends Executor {
+    val submitted = new java.util.concurrent.atomic.AtomicInteger(0)
+
+    def metrics(implicit unsafe: Unsafe): Option[zio.internal.ExecutionMetrics] = underlying.metrics
+
+    def submit(runnable: Runnable)(implicit unsafe: Unsafe): Boolean = {
+      submitted.incrementAndGet()
+      underlying.submit(runnable)
+    }
+  }
 }

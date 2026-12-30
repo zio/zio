@@ -20,6 +20,8 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.test.ReporterEventRenderer.{ConsoleEventRenderer, IntelliJEventRenderer}
 import zio.test.render.{ConsoleRenderer, IntelliJRenderer, TestRenderer}
 
+import scala.annotation.tailrec
+
 private[test] final case class TestArgs(
   testSearchTerms: List[String],
   tagSearchTerms: List[String],
@@ -77,22 +79,26 @@ object TestArgs {
 
   /**
    * Parses the flags `-t`, `-tags`, `-ignore-tags`, `-policy`, `-renderer`,
-   * `-summary` and `-reports`, each followed by its value.
+   * `-summary` and `-reports`, each followed by its value. Other arguments are
+   * ignored.
    */
   def parse(args: Array[String]): TestArgs = {
     // TODO: Add a proper command-line parser
-    val parsedArgs = args
-      .sliding(2, 2)
-      .collect {
-        case Array("-t", term)            => ("testSearchTerm", term)
-        case Array("-tags", term)         => ("tagSearchTerm", term)
-        case Array("-ignore-tags", term)  => ("tagIgnoreTerm", term)
-        case Array("-policy", name)       => ("policy", name)
-        case Array("-renderer", name)     => ("renderer", name)
-        case Array("-summary", flag)      => ("summary", flag)
-        case Array("-reports", directory) => ("reportsParent", directory)
+    @tailrec
+    def loop(remaining: List[String], parsed: List[(String, String)]): List[(String, String)] =
+      remaining match {
+        case "-t" :: term :: tail            => loop(tail, ("testSearchTerm", term) :: parsed)
+        case "-tags" :: term :: tail         => loop(tail, ("tagSearchTerm", term) :: parsed)
+        case "-ignore-tags" :: term :: tail  => loop(tail, ("tagIgnoreTerm", term) :: parsed)
+        case "-policy" :: name :: tail       => loop(tail, ("policy", name) :: parsed)
+        case "-renderer" :: name :: tail     => loop(tail, ("renderer", name) :: parsed)
+        case "-summary" :: flag :: tail      => loop(tail, ("summary", flag) :: parsed)
+        case "-reports" :: directory :: tail => loop(tail, ("reportsParent", directory) :: parsed)
+        case _ :: tail                       => loop(tail, parsed)
+        case Nil                             => parsed.reverse
       }
-      .toList
+
+    val parsedArgs = loop(args.toList, Nil)
       .groupBy(_._1)
       .map { case (k, v) =>
         (k, v.map(_._2))
