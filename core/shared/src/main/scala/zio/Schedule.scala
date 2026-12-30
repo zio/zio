@@ -1640,7 +1640,7 @@ object Schedule {
           )
         } else {
           val (end0, n) = state
-          val initial  = n == 0
+          val initial  = n == 0 || startsNewWindow(now, beginningOfSecond(now), end0)
           val second00 = nextSecond(now, second0, initial)
           val start    = beginningOfSecond(second00)
           val end      = endOfSecond(second00)
@@ -1670,7 +1670,7 @@ object Schedule {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `minuteOfHour($minute)`. Must be in range 0...59"))
         } else {
           val (end0, n) = state
-          val initial  = n == 0
+          val initial  = n == 0 || startsNewWindow(now, beginningOfMinute(now), end0)
           val minute0  = nextMinute(now, minute, initial)
           val start    = beginningOfMinute(minute0)
           val end      = endOfMinute(minute0)
@@ -1700,7 +1700,7 @@ object Schedule {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `hourOfDay($hour)`. Must be in range 0...23"))
         } else {
           val (end0, n) = state
-          val initial  = n == 0
+          val initial  = n == 0 || startsNewWindow(now, beginningOfHour(now), end0)
           val hour0    = nextHour(now, hour, initial)
           val start    = beginningOfHour(hour0)
           val end      = endOfHour(hour0)
@@ -1734,7 +1734,7 @@ object Schedule {
           )
         } else {
           val (end0, n) = state
-          val initial  = n == 0
+          val initial  = n == 0 || startsNewWindow(now, beginningOfDay(now), end0)
           val day0     = nextDay(now, day, initial)
           val start    = beginningOfDay(day0)
           val end      = endOfDay(day0)
@@ -1766,7 +1766,7 @@ object Schedule {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `dayOfMonth($day)`. Must be in range 1...31"))
         } else {
           val (end0, n) = state
-          val initial  = n == 0
+          val initial  = n == 0 || startsNewWindow(now, beginningOfDay(now), end0)
           val day0     = nextDayOfMonth(now, day, initial)
           val start    = beginningOfDay(day0)
           val end      = endOfDay(day0)
@@ -1894,10 +1894,9 @@ object Schedule {
 
     /**
       * The union of this set of intervals and the specified set of intervals.
-      * Overlapping and touching intervals are merged into one. When an
-      * interval lies inside another one, the merged interval ends where the
-      * inner interval ends: the union of the 0 to 10 second interval and the 2
-      * to 5 second interval is the 0 to 5 second interval.
+      * Overlapping and touching intervals are merged into one, which ends at the
+      * later of their ends: the union of the 0 to 10 second interval and the 2
+      * to 5 second interval is the 0 to 10 second interval.
       */
     def union(that: Intervals): Intervals = {
 
@@ -1908,16 +1907,16 @@ object Schedule {
             Intervals((interval :: acc).reverse)
           case (Nil, right :: rights)   =>
             if (interval.end.isBefore(right.start)) loop(Nil, rights, right, interval :: acc)
-            else loop(Nil, rights, Interval(interval.start, right.end), acc)
+            else loop(Nil, rights, Interval(interval.start, maxOffsetDateTime(interval.end, right.end)), acc)
           case (left :: lefts, Nil)   =>
             if (interval.end.isBefore(left.start)) loop(lefts, Nil, left, interval :: acc)
-            else loop(lefts, Nil, Interval(interval.start, left.end), acc)
+            else loop(lefts, Nil, Interval(interval.start, maxOffsetDateTime(interval.end, left.end)), acc)
           case (left :: lefts, right :: rights) if left.start.isBefore(right.start) =>
             if (interval.end.isBefore(left.start)) loop(lefts, right :: rights, left, interval :: acc)
-            else loop(lefts, right :: rights, Interval(interval.start, left.end), acc)
+            else loop(lefts, right :: rights, Interval(interval.start, maxOffsetDateTime(interval.end, left.end)), acc)
           case (left :: lefts, right :: rights) =>
             if (interval.end.isBefore(right.start)) loop(left :: lefts, rights, right, interval :: acc)
-            else loop(left :: lefts, rights, Interval(interval.start, right.end), acc)
+            else loop(left :: lefts, rights, Interval(interval.start, maxOffsetDateTime(interval.end, right.end)), acc)
         }
 
       (self.intervals, that.intervals) match {
@@ -2085,6 +2084,14 @@ object Schedule {
      */
     case object Done                              extends Decision
   }
+
+  /**
+   * Returns `true` when `now` is the start of a window that comes after the
+   * last window of a calendar schedule. `&&` steps a schedule at the end of a
+   * window, and another window can start at that time.
+   */
+  private def startsNewWindow(now: OffsetDateTime, start: OffsetDateTime, lastEnd: OffsetDateTime): Boolean =
+    now == start && !now.isBefore(lastEnd)
 
   private def nextDay(now: OffsetDateTime, day: Int, initial: Boolean): OffsetDateTime = {
     val temporalAdjuster = if (initial) TemporalAdjusters.nextOrSame(java.time.DayOfWeek.of(day)) else TemporalAdjusters.next(java.time.DayOfWeek.of(day))
