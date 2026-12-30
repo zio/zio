@@ -2234,7 +2234,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * Bit operations on a primitive type `T` (`Byte`, `Int` or `Long`), used to
    * pack chunks of booleans.
    */
-  private[zio] trait BitOps[T] {
+  private[zio] trait BitOps[T] extends Serializable {
 
     /** The value with no bit set. */
     def zero: T
