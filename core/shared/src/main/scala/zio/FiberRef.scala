@@ -17,7 +17,7 @@
 package zio
 
 import zio.internal.{FiberScope, IsFatal}
-import zio.metrics.MetricLabel
+import zio.metrics.{MetricKey, MetricLabel}
 
 /**
  * A `FiberRef` is ZIO's equivalent of Java's `ThreadLocal`. The value of a
@@ -442,10 +442,27 @@ object FiberRef {
   /**
    * The metric labels (tags) of the current fiber, empty by default.
    * `ZIO.tagged` adds labels for the duration of an effect. Changes made by
-   * joined fibers are merged as set additions and removals.
+   * joined fibers are merged as set additions and removals, and a label that a
+   * joined fiber adds replaces the current one for the same key.
    */
   val currentTags: FiberRef.WithPatch[Set[MetricLabel], SetPatch[MetricLabel]] =
-    FiberRef.unsafe.makeSet(Set.empty)(Unsafe.unsafe)
+    FiberRef.unsafe.makePatch[Set[MetricLabel], SetPatch[MetricLabel]](Set.empty, tagsDiffer, SetPatch.empty)(
+      Unsafe.unsafe
+    )
+
+  private def tagsDiffer: Differ[Set[MetricLabel], SetPatch[MetricLabel]] =
+    new Differ[Set[MetricLabel], SetPatch[MetricLabel]] {
+      def combine(first: SetPatch[MetricLabel], second: SetPatch[MetricLabel]): SetPatch[MetricLabel] =
+        first.combine(second)
+      def diff(oldValue: Set[MetricLabel], newValue: Set[MetricLabel]): SetPatch[MetricLabel] =
+        SetPatch.diff(oldValue, newValue)
+      def empty: SetPatch[MetricLabel] =
+        SetPatch.empty
+      def patch(patch: SetPatch[MetricLabel])(oldValue: Set[MetricLabel]): Set[MetricLabel] = {
+        val (kept, added) = patch(oldValue).partition(oldValue.contains)
+        MetricKey.mergeTags(kept, added)
+      }
+    }
 
   /**
    * Creates a new `FiberRef` with given initial value.

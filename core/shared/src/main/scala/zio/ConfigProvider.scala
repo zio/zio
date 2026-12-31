@@ -912,10 +912,15 @@ object ConfigProvider {
           case Lazy(thunk)             => hasData(prefix, thunk())
           case MapOrFail(original, _)  => hasData(prefix, original)
           case Nested(name, config)    => hasData(prefix :+ name, config)
-          case Switch(config, _)       => hasData(prefix, config)
-          case Zipped(left, right, _)  => hasData(prefix, left) || hasData(prefix, right)
-          case Constant(_) | Fail(_)   => Exit.succeed(false)
-          case table: Table[_]         => loop(prefix, table, split = true).fold(_ => true, _.exists(_.nonEmpty))
+          case Switch(config, map)     =>
+            // When the discriminator uses its default, only the case that it selects can have data.
+            hasData(prefix, config) || loop(prefix, config, split = true).foldZIO(
+              _ => Exit.succeed(false),
+              cases => ZIO.exists(cases)(map.get(_).fold[UIO[Boolean]](Exit.succeed(false))(hasData(prefix, _)))
+            )
+          case Zipped(left, right, _) => hasData(prefix, left) || hasData(prefix, right)
+          case Constant(_)            => Exit.succeed(false)
+          case table: Table[_]        => loop(prefix, table, split = true).fold(_ => true, _.exists(_.nonEmpty))
           case _: Sequence[_] | _: Primitive[_] =>
             loop(prefix, config, split = true).fold(error => !error.isMissingDataOnly, _ => true)
         }

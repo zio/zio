@@ -5,7 +5,7 @@ import zio.test.TestAspect.{exceptJS, nonFlaky, withLiveClock}
 import zio.test._
 
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 object TimeoutSpec extends ZIOBaseSpec {
 
@@ -101,6 +101,29 @@ object TimeoutSpec extends ZIOBaseSpec {
             _     <- ZIO.succeed(runs.incrementAndGet()).timeout((-1).second).repeatN(99)
             never <- ZIO.never.timeout(Duration.Zero)
           } yield assertTrue(zero == 0, runs.get == 0, never.isEmpty)
+        },
+        test("a zero duration doesn't fork a fiber") {
+          val supervisor = new StartedFibers
+          for {
+            result <- ZIO.succeed(1).timeout(Duration.Zero).supervised(supervisor)
+          } yield assertTrue(result.isEmpty, supervisor.started.get == 0)
+        },
+        test("with a zero duration in an uninterruptible region, the fallback is evaluated after the effect") {
+          val ended = new AtomicBoolean(false)
+          for {
+            result <- (ZIO.yieldNow *> ZIO.succeed(ended.set(true)))
+                        .timeoutTo(ended.get)(_ => false)(Duration.Zero)
+                        .uninterruptible
+          } yield assertTrue(result)
+        },
+        test("with a zero duration in an uninterruptible region, the fibers that the effect forks stay alive") {
+          for {
+            forked <- Promise.make[Nothing, Fiber[Nothing, Nothing]]
+            _      <- ZIO.never.interruptible.fork.flatMap(forked.succeed(_)).timeout(Duration.Zero).uninterruptible
+            fiber  <- forked.await
+            exit   <- fiber.poll
+            _      <- fiber.interrupt
+          } yield assertTrue(exit.isEmpty)
         },
         test("deeply nested timeouts are stack safe") {
           val nested = (0 until 10000).foldLeft[UIO[Any]](ZIO.unit)((effect, _) => effect.timeout(1.hour))

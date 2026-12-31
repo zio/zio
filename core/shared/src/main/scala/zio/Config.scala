@@ -194,6 +194,10 @@ sealed trait Config[+A] { self =>
    * fails. An element can have its own default, or defaults for its fields. An
    * absent table is not missing data: it reads as an empty map.
    *
+   * The indexed elements of a sequence, such as `people[0].name`, are only seen
+   * when the sequence has no other key: with `people.count` next to them, the
+   * sequence is absent, and its default is used.
+   *
    * {{{
    * val person: Config[(String, Int)]       = Config.string("name") ++ Config.int("age")
    * val people: Config[List[(String, Int)]] = Config.listOf("people", person).withDefault(Nil)

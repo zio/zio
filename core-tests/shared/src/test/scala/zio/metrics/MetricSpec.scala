@@ -592,6 +592,29 @@ object MetricSpec extends ZIOBaseSpec {
           )
         }
       },
+      test("in a metric key is replaced by Metric#tagged") {
+        val metric = Metric.fromMetricKey(MetricKey.counter("taggedKey").tagged("key", "first")).tagged("key", "last")
+        for {
+          _       <- metric.value
+          updated <- updatedTags("taggedKey")
+        } yield assertTrue(updated == Set(Set(MetricLabel("key", "last"))))
+      },
+      test("is replaced by the one of a joined fiber") {
+        ZIO.scoped {
+          for {
+            fiber <- ZIO.taggedScoped("key", "child").fork
+            tags  <- ZIO.tagged(MetricLabel("key", "parent"), MetricLabel("other", "1"))(fiber.join *> ZIO.tags)
+          } yield assertTrue(tags == Set(MetricLabel("key", "child"), MetricLabel("other", "1")))
+        }
+      },
+      test("in one of two parallel fibers is replaced by the one of the other") {
+        ZIO.scoped {
+          for {
+            _    <- ZIO.taggedScoped("key", "left") <&> ZIO.taggedScoped("key", "right")
+            tags <- ZIO.tags
+          } yield assertTrue(tags == Set(MetricLabel("key", "right")))
+        }
+      },
       test("doesn't change the unit of a timer") {
         val timer = Metric.timer("timerInRegion", ChronoUnit.MILLIS)
         for {
@@ -620,7 +643,7 @@ object MetricSpec extends ZIOBaseSpec {
         for {
           _       <- ZIO.tagged("key", "fiber")(tagged.update(1))
           _       <- ZIO.tagged("key", "fiber")(tagged.modify(2))
-          state   <- tagged.value
+          state   <- ZIO.tagged("key", "fiber")(tagged.value)
           updated <- updatedTags("customMetric")
         } yield assertTrue(updated == Set(Set(MetricLabel("key", "last"))), state.count == 3.0)
       }

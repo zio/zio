@@ -31,7 +31,23 @@ object DeriveGenSpec_3 extends ZIOBaseSpec {
 
   def assertDeriveGen[A](implicit ev: DeriveGen[A]): TestResult = assertCompletes
 
+  final case class Person(name: String, age: Int)
+
   def spec = suite("DeriveGenSpec_3")(
+    test("a derived instance builds its generator once") {
+      val instance = DeriveGen.gen[Person]
+      assertTrue(instance.derive eq instance.derive)
+    },
+    test("instance evaluates its generator each time derive is called") {
+      var evaluations = 0
+      val instance = DeriveGen.instance {
+        evaluations += 1
+        Gen.int
+      }
+      instance.derive
+      instance.derive
+      assertTrue(evaluations == 2)
+    },
     suite("union type")(
       test("derivation")(assertDeriveGen[UnionType]),
       test("generates Color values") {
