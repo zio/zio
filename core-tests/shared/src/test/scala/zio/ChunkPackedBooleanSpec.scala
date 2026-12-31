@@ -5,8 +5,9 @@ import zio.test._
 
 object ChunkPackedBooleanSpec extends ZIOBaseSpec {
 
+  // fromIterable, not elements, so that checkAll runs each value exactly once
   val genEndianness: Gen[Any, Chunk.BitChunk.Endianness] =
-    Gen.elements(Chunk.BitChunk.Endianness.BigEndian, Chunk.BitChunk.Endianness.LittleEndian)
+    Gen.fromIterable(List(Chunk.BitChunk.Endianness.BigEndian, Chunk.BitChunk.Endianness.LittleEndian))
 
   val genBoolChunk: Gen[Any, Chunk[Boolean]] =
     for {
@@ -39,6 +40,16 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
       .map(x => s"%${bits}s".format(x.map(toBinaryString).mkString).replace(' ', '0'))
       .map(x => if (endianness == Chunk.BitChunk.Endianness.BigEndian) x else x.reverse)
       .mkString
+
+  // The same booleans in a plain array chunk, which packs them one by one
+  def unpacked(bits: Chunk[Boolean]): Chunk[Boolean] =
+    Chunk.fromArray(bits.toArray)
+
+  def slices(bools: Chunk[Boolean]): Chunk[Chunk[Boolean]] =
+    for {
+      from  <- Chunk.fromIterable(0 to bools.length)
+      until <- Chunk.fromIterable(from to bools.length)
+    } yield bools.slice(from, until)
 
   def spec = suite("ChunkPackedBooleanSpec")(
     test("pack byte") {
@@ -99,6 +110,50 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
         val expected = toBinaryString(bools, bits = 64, endianness)
         assert(actual)(equalTo(expected))
       }
+    },
+    test("pack byte - every slice") {
+      val bits = Chunk[Byte](1, 2, 3, 4).asBitsByte
+      assert(slices(bits).map(_.toPackedByte))(equalTo(slices(unpacked(bits)).map(_.toPackedByte)))
+    },
+    test("pack int - every slice") {
+      checkAll(genEndianness, genEndianness) { (source, target) =>
+        val bits = Chunk(1, 2).asBitsInt(source)
+        assert(slices(bits).map(_.toPackedInt(target)))(equalTo(slices(unpacked(bits)).map(_.toPackedInt(target))))
+      }
+    },
+    test("pack long - every slice") {
+      checkAll(genEndianness, genEndianness) { (source, target) =>
+        val bits = Chunk(1L, 2L).asBitsLong(source)
+        assert(slices(bits).map(_.toPackedLong(target)))(equalTo(slices(unpacked(bits)).map(_.toPackedLong(target))))
+      }
+    },
+    test("packing an unsliced bit chunk returns the underlying chunk") {
+      val bits  = Chunk[Byte](1, 2).asBitsByte
+      val ints  = Chunk(1, 2)
+      val longs = Chunk(1L, 2L)
+      val big   = Chunk.BitChunk.Endianness.BigEndian
+      assertTrue(
+        bits.toPackedByte eq bits.asInstanceOf[Chunk.BitChunkByte].bytes,
+        ints.asBitsInt(big).toPackedInt(big) eq ints,
+        longs.asBitsLong(big).toPackedLong(big) eq longs
+      )
+    },
+    test("packing an unsliced bit chunk of 2^31 bits keeps every element") {
+      // Doubling shares the elements, so these chunks need little memory
+      def doubled[A](chunk: Chunk[A], times: Int): Chunk[A] =
+        (1 to times).foldLeft(chunk)((acc, _) => acc ++ acc)
+
+      val bytes = doubled(Chunk.fill(1 << 14)(1.toByte), 14)
+      val ints  = doubled(Chunk.fill(1 << 14)(1), 12)
+      val longs = doubled(Chunk.fill(1 << 14)(1L), 11)
+      val big   = Chunk.BitChunk.Endianness.BigEndian
+      // Not asBitsByte, which copies the bytes
+      val packedBytes = Chunk.BitChunkByte(bytes, 0, bytes.length << 3).toPackedByte
+      val packedInts  = ints.asBitsInt(big).toPackedInt(big)
+      val packedLongs = longs.asBitsLong(big).toPackedLong(big)
+      // Compares only the lengths, so that a failure does not render the chunks
+      val lengths = List(packedBytes.length, packedInts.length, packedLongs.length)
+      assertTrue(lengths == List(1 << 28, 1 << 26, 1 << 25))
     },
     test("hashcode") {
       val actual = Chunk(false, true, false).toPackedByte.hashCode

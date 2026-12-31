@@ -2393,6 +2393,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     protected def newBitChunk(chunk: Chunk[T], min: Int, max: Int): BitChunk[T]
 
+    // The elements that hold the bits, when both indexes are on an element
+    // boundary. An unsliced chunk is returned as it is, without using
+    // maxBitIndex as a position: it overflows when there are 2^31 bits or more.
+    protected def wholeElements: Chunk[T] =
+      if (minBitIndex == 0 && maxBitIndex == chunk.length << bitsLog2) chunk
+      else chunk.take(maxBitIndex >> bitsLog2).drop(minBitIndex >> bitsLog2)
+
     override def drop(n: Int): Chunk[Boolean] = {
       val index  = (minBitIndex + n) min maxBitIndex
       val toDrop = index >> bitsLog2
@@ -2548,7 +2555,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val maxByte      = bytes(maxByteIndex)
         val maxByteValue = (maxByte & 0xff) >> bits - (maxBitIndex & bits - 1)
         bytes.slice(minByteIndex, maxByteIndex) :+ maxByteValue.toByte
-      } else bytes
+      } else wholeElements
 
     private def nthByte(n: Int): Byte = {
       val offset    = minBitIndex & 7
@@ -2717,8 +2724,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullInts :+ respectEndian(endianness, maxIntValue)
         else fullInts.map(Integer.reverse) :+ respectEndian(endianness, maxIntValue)
 
-      } else if (self.endianness == endianness) ints
-      else ints.map(Integer.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(Integer.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Int) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
@@ -2825,8 +2832,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullLongs :+ respectEndian(endianness, maxLongValue)
         else fullLongs.map(java.lang.Long.reverse) :+ respectEndian(endianness, maxLongValue)
 
-      } else if (self.endianness == endianness) longs
-      else longs.map(java.lang.Long.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(java.lang.Long.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Long) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
