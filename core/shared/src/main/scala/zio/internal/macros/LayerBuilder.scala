@@ -118,7 +118,7 @@ final case class LayerBuilder[Type, Expr](
       for {
         original    <- graph.buildComplete(target)
         sideEffects <- graph.buildNodes(sideEffectNodes)
-      } yield sideEffects ++ original
+      } yield LayerTree.withSharedDefs(sideEffects ++ original, graph.sharedSubTrees)
     }
 
     layerTreeEither match {

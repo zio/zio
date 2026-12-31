@@ -50,4 +50,4 @@ java.lang.StackOverflowError: The call stack pointer exceeds the stack bound.
 Catastrophic error encountered. Application not safely interrupted. Resources may be leaked. Check the logs for more details and consider providing `Runtime.setReportFatal` to capture context.
 ```
 
-On the JVM and Scala Native, the `**** WARNING ****` block is printed by the shutdown hook of `ZIOApp` after a fatal error. The report-fatal function it refers to is set with the `Runtime.setReportFatal` layer, which replaces the default way to report fatal errors.
+The `**** WARNING ****` block is printed by the shutdown hook of `ZIOApp` after a fatal error. `ZIOApp` installs this hook on the JVM only. The report-fatal function it refers to is set with the `Runtime.setReportFatal` layer, which replaces the default way to report fatal errors.

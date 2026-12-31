@@ -77,7 +77,7 @@ val labeled: Schedule[Any, Any, String] =
 
 ## Union (OR)
 
-`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). When one window lies inside the other, the merged window ends where the inner one ends; delay schedules are not affected, because their windows never end. `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
+`||` and `either` continue as long as *either* schedule wants to continue, sleeping until the *earlier* of the two intervals (geometric union). `eitherWith` combines outputs with a custom function. `unionWith` is the low-level primitive underlying `||`:
 
 ```scala
 trait Schedule[-Env, -In, +Out] { self =>
