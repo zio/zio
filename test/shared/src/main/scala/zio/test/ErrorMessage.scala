@@ -66,11 +66,11 @@ object ErrorMessage {
   val had: ErrorMessage = choice("had", "did not have")
 
   /**
-   * A message that is built from `message` only when the assertion fails (see
-   * `TestResult#failures`), so that an assertion that passes, whose message is
-   * never shown, does not pay for it. `message` is evaluated at most once. When
-   * it throws, the throwable is kept and rethrown each time the message is
-   * rendered, so that the report shows it.
+   * A message that is built from `message` only when a comparison is false (see
+   * `TestTrace.boolean`) or the assertion fails (see `TestResult#failures`), so
+   * that an assertion that passes, whose message is never shown, does not pay
+   * for it. `message` is evaluated at most once. When it throws, the throwable
+   * is kept and shown in place of the message.
    */
   private[test] def suspend(message: => ErrorMessage): ErrorMessage = new Suspended(() => message)
 
@@ -99,7 +99,7 @@ object ErrorMessage {
   // messages are equal only if they share the same `thunk`: nothing in zio-test compares messages.
   private final case class Suspended(thunk: () => ErrorMessage) extends ErrorMessage {
 
-    // Catches what `TestRenderer.renderAssertionResult` reports as a defect.
+    // Catches the same throwables as `TestRenderer.renderAssertionResult`
     lazy val built: Either[Throwable, ErrorMessage] =
       try Right(thunk())
       catch {
@@ -144,7 +144,7 @@ sealed trait ErrorMessage { self =>
       case suspended: ErrorMessage.Suspended =>
         suspended.built match {
           case Right(built)    => built.render(isSuccess)
-          case Left(throwable) => throw throwable
+          case Left(throwable) => ErrorMessage.throwable(throwable).render(isSuccess)
         }
 
       case ErrorMessage.Custom(custom) =>
