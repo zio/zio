@@ -2,6 +2,7 @@ package zio
 
 import zio.test._
 import zio.test.Assertion._
+import zio.test.TestAspect._
 
 object HubSpec extends ZIOBaseSpec {
 
@@ -441,7 +442,98 @@ object HubSpec extends ZIOBaseSpec {
         }
       }
     ),
+    suite("sliding")(
+      test("a subscriber that waits is woken when several publishers slide the hub") {
+        val last = -1
+        val round =
+          ZIO.scoped {
+            for {
+              hub        <- Hub.sliding[Int](1)
+              _          <- hub.subscribe // never takes, so that the publishers have to slide
+              subscriber <- hub.subscribe
+              fiber      <- subscriber.take.repeatUntil(_ == last).fork
+              _          <- ZIO.foreachParDiscard(1 to 4)(_ => ZIO.foreachDiscard(1 to 100)(hub.publish(_)))
+              _          <- hub.publish(last)
+              _          <- fiber.join
+            } yield ()
+          }
+        round.repeatN(1999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
+    ),
+    suite("subscribers that wait")(
+      test("a take ends when its subscription is shut down during a publish") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub        <- Hub.bounded[Int](2)
+              subscriber <- hub.subscribe
+              fiber      <- subscriber.take.fork
+              _          <- subscriber.shutdown.zipPar(hub.publish(1))
+              _          <- fiber.await
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take ends when its subscription is shut down while another take of it is interrupted") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](2)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(subscriber.shutdown)
+              _           <- waiting.await
+            } yield ()
+          }
+        round.repeatN(19999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take is woken after another take of the same subscription is interrupted during a publish") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](16)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(hub.publish(1))
+              _           <- hub.publish(2)
+              _           <- waiting.join
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock,
+      test("a take gets the value that is published while another take of the same subscription is interrupted") {
+        val round =
+          ZIO.scoped {
+            for {
+              hub         <- Hub.bounded[Int](16)
+              subscriber  <- hub.subscribe
+              interrupted <- subscriber.take.fork
+              waiting     <- subscriber.take.fork
+              _           <- interrupted.interrupt.zipPar(hub.publish(1))
+              // The interrupted take can have received the value. If it didn't, the other one must get it.
+              unread <- subscriber.size
+              _      <- waiting.join.when(unread > 0)
+            } yield ()
+          }
+        round.repeatN(4999).as(assertCompletes)
+      } @@ exceptJS @@ timeout(30.seconds) @@ withLiveClock
+    ),
     suite("interruption")(
+      test("a take that waits can be interrupted, and the next item is still delivered") {
+        ZIO.scoped {
+          for {
+            hub          <- Hub.unbounded[Int]
+            subscription <- hub.subscribe
+            fiber        <- subscription.take.fork
+            _            <- fiber.status.repeatUntil(_.isSuspended)
+            _            <- fiber.interrupt
+            _            <- hub.publish(1)
+            item         <- subscription.take
+          } yield assertTrue(item == 1)
+        }
+      } @@ timeout(30.seconds) @@ withLiveClock,
       test("a take interrupted after an item is published to it keeps the item") {
         takeInterrupted(publishFirst = true)
       },

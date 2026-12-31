@@ -7,7 +7,7 @@ object BenchUtils {
   ): MutableConcurrentQueue[A] = tpe match {
     case RingBufferPow2Type          => RingBufferPow2(capacity)
     case RingBufferArbType           => RingBufferArb(capacity)
-    case OneElementQueueType         => new OneElementConcurrentQueue()
+    case OneElementQueueType         => OneElementConcurrentQueue(addMetrics = false)
     case OneElementQueueNoMetricType => new OneElementConcQueueNoMetric()
     case LinkedQueueNoMetricType     => LinkedQueue[A](addMetrics = false)
     case JucBlockingType             => new JucBlockingQueue
