@@ -267,6 +267,11 @@ object ChunkSpec extends ZIOBaseSpec {
     test("inequality") {
       assert(Chunk(1, 2, 3, 4, 5))(Assertion.not(equalTo(Chunk(1, 2, 3, 4, 5, 6))))
     },
+    // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+    test("materialize keeps a primitive value appended to an array of strings") {
+      val chunk = (Chunk.fromArray(Array("a")): Chunk[Any]) :+ 1
+      assertTrue(chunk.materialize.toList == List[Any]("a", 1))
+    } @@ jvmOnly,
     test("materialize") {
       check(Gen.chunkOf(intGen))(c => assert(c.materialize.toList)(equalTo(c.toList)))
     },
@@ -323,13 +328,23 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))
         assertTrue(chunk == Chunk[Any](1, "a", 2L, 'c'))
       },
-      // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
       test("keeps an array of strings followed by a primitive value") {
         val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk.fromArray(Array("a")) else Chunk[Any](i))
         assertTrue(chunk == Chunk[Any]("a", 2))
+      },
+      // On Scala.js, storing a number into an `Array[String]` is undefined behaviour, not an `ArrayStoreException`
+      test("keeps a primitive value appended to an array of strings") {
+        val strings: Chunk[Any] = Chunk.fromArray(Array("a"))
+        val chunk               = Chunk(1).flatMap(_ => strings :+ 1)
+        assertTrue(chunk == Chunk[Any]("a", 1))
       } @@ jvmOnly,
       test("keeps a primitive value followed by an array of strings") {
         val chunk = Chunk(1, 2).flatMap(i => if (i == 1) Chunk[Any](i) else Chunk.fromArray(Array("a")))
+        assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps an array of primitives followed by a string") {
+        val ints: Chunk[Any] = Chunk.fromArray(Array(1))
+        val chunk            = Chunk(ints, Chunk[Any]("a")).flatten
         assertTrue(chunk == Chunk[Any](1, "a"))
       },
       test("keeps the elements of lists") {
@@ -343,8 +358,31 @@ object ChunkSpec extends ZIOBaseSpec {
       test("keeps the elements of a vector of values of different classes") {
         val chunk = Chunk(1).flatMap(_ => Vector[Any](1, "a"))
         assertTrue(chunk == Chunk[Any](1, "a"))
+      },
+      test("keeps a null that comes after a primitive value") {
+        val chunk = Chunk(Chunk[Any](1), Chunk[Any](null)).flatten
+        assertTrue(chunk.toList == List[Any](1, null))
+      },
+      test("keeps a null between two primitive values") {
+        val chunk = Chunk(Chunk[Any](1), Chunk[Any](null), Chunk[Any](2)).flatten
+        assertTrue(chunk.toList == List[Any](1, null, 2))
+      },
+      test("keeps a null at the end of a chunk of boxed values") {
+        val boxed: Chunk[Any] = Chunk.fromArray(Array[Any](2, null))
+        val chunk             = Chunk(Chunk[Any](1), boxed).flatten
+        assertTrue(chunk.toList == List[Any](1, 2, null))
       }
     ),
+    test("flatten makes an array of primitives from an array of primitives and boxed values without null") {
+      val ints: Chunk[Any]  = Chunk.fromArray(Array(1))
+      val boxed: Chunk[Any] = Chunk.fromArray(Array[Any](2))
+      val chunk             = Chunk(ints, boxed).flatten
+      assertTrue(arrayClassOf(chunk).contains(classOf[Array[Int]]), chunk == Chunk[Any](1, 2))
+    } @@ jvmOnly,
+    test("flatMap makes an array of primitives from chunks of primitives") {
+      val chunk = Chunk(1, 2).flatMap(n => Chunk(n))
+      assertTrue(Chunk.classTagOf(chunk) == ClassTag.Int)
+    } @@ jvmOnly,
     test("flatten") {
       val chunk = Chunk(Some(1), Some(2), None, None)
       assertTrue(chunk.flatten == Chunk(1, 2))

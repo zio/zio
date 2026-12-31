@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.NoValue
+import zio.internal.{NoValue, Platform}
 
 import java.nio._
 import java.nio.charset.Charset
@@ -1083,7 +1083,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
       self.toArray(0, dest)
       dest
     } catch {
-      case _: ClassCastException =>
+      case _: ClassCastException | _: ArrayStoreException =>
         val dest = Array.ofDim[AnyRef](self.length).asInstanceOf[Array[A1]]
         self.toArray(0, dest)
         dest
@@ -1671,6 +1671,36 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       case x: ChunkPackedBoolean[_] => x.classTag.asInstanceOf[ClassTag[A]]
       case _: BitChunk[_]           => ClassTag.Boolean.asInstanceOf[ClassTag[A]]
     }
+
+  /**
+   * Returns the class tag of an array for elements of `classTag`, followed by
+   * the ones of the chunk. An array of primitives is kept when it can, because
+   * boxing its elements is slow. An element of another class then throws when
+   * it's copied into the array.
+   */
+  private[zio] def commonClassTag[A](classTag: ClassTag[A], chunk: Chunk[A]): ClassTag[A] = {
+    val chunkClassTag = classTagOf(chunk)
+
+    if (classTag == chunkClassTag) classTag
+    // A `null` copied into an `Array[Int]` becomes `0` without any exception. On Scala.js, an element of another class
+    // doesn't throw either.
+    else if (
+      classTag.runtimeClass.isPrimitive && !Platform.isJS &&
+      (chunkClassTag.runtimeClass.isPrimitive || !holdsNull(chunk))
+    ) classTag
+    else ClassTag.AnyRef.asInstanceOf[ClassTag[A]]
+  }
+
+  private def holdsNull(chunk: Chunk[Any]): Boolean = {
+    val iterator = chunk.chunkIterator
+    var index    = 0
+    var found    = false
+    while (!found && iterator.hasNextAt(index)) {
+      found = iterator.nextAt(index) == null
+      index += 1
+    }
+    found
+  }
 
   /**
    * Evidence that a chunk of `T` can be converted to text, used by
