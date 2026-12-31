@@ -211,6 +211,30 @@ object ClockSpec extends ZIOBaseSpec {
           stillDone eq done
         )
       },
+      test("schedules the warning about using time once when two fibers read time before it is scheduled") {
+        for {
+          clock <- testClockWith(clock => ZIO.succeed(clock.asInstanceOf[TestClock.Test]))
+          // While this holds the lock, the fibers queue for it: a time read, a look at the state, a second time read
+          fibers <- clock.warningState.modifyZIO { start =>
+                      for {
+                        read1 <- Clock.nanoTime.fork
+                        _     <- read1.status.repeatUntil(_.isSuspended)
+                        look  <- clock.warningState.modify(state => (state.asInstanceOf[AnyRef], state)).fork
+                        _     <- look.status.repeatUntil(_.isSuspended)
+                        read2 <- Clock.nanoTime.fork
+                        _     <- read2.status.repeatUntil(_.isSuspended)
+                      } yield ((read1, look, read2), start)
+                    }
+          (read1, look, read2) = fibers
+          _                   <- read1.join
+          afterRead1          <- look.join
+          _                   <- read2.join
+          afterRead2          <- clock.warningState.get.map(_.asInstanceOf[AnyRef])
+        } yield assertTrue(
+          afterRead1.toString.startsWith("Pending"),
+          afterRead2 eq afterRead1
+        )
+      },
       test("doesn't schedule the warning about using time once the clock was adjusted") {
         for {
           clock <- testClockWith(clock => ZIO.succeed(clock.asInstanceOf[TestClock.Test]))
