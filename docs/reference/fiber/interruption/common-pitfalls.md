@@ -72,6 +72,15 @@ Two similar versions can still lose an item:
 
 The mask does not yet protect the result of an `STM` transaction, such as `TQueue#take.commit`; see [zio/zio#12113](https://github.com/zio/zio/issues/12113).
 
+### An Interrupted `offer` May Have Added the Item
+
+The same can happen on the producing side. When `Queue#offer` or `Hub#publish` is interrupted, it may have added the item already, even if the call is inside `restore`. The same applies to `queue.offer(item).timeout(1.second)`: `None` does not mean that the item was not added. Offering the item again can therefore add it twice.
+
+What we can do depends on whether `offer` can wait:
+
+- On an unbounded, dropping or sliding queue or hub, `offer` never waits. Make it uninterruptible together with the code that uses its result, as in `ZIO.uninterruptible(queue.offer(item).flatMap(use))`.
+- On a bounded queue or hub, `offer` waits while there is no room, and an uninterruptible `offer` could wait for a long time. If the item has to be offered again after an interruption, give each item an identifier, so that the consumer can ignore a duplicate.
+
 ## `onInterrupt` Can Fire When Your Effect Was Not the One Interrupted
 
 When one branch of `ZIO.foreachPar`, `ZIO.collectAllPar` or `ZIO#zipPar` dies, the healthy branches are interrupted as part of normal parallel-failure semantics. That interruption is real, so the healthy branch's `ZIO#onInterrupt` finalizer fires, and the combined `Cause` contains both the defect and the interruption.
