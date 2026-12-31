@@ -2839,7 +2839,11 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
    * A `MemoMap` memoizes layers.
    */
   private final class MemoMap(implicit trace: Trace, unsafe: Unsafe) { self =>
-    private[this] val map = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], (IO[Any, Any], Exit[Any, Any] => UIO[Any])]
+    private[this] val map =
+      new ConcurrentHashMap[
+        ZLayer[Nothing, Any, Any],
+        (ZIO.InterruptibilityRestorer => IO[Any, Any], Exit[Any, Any] => UIO[Any])
+      ]
 
     private[this] val values = new ConcurrentHashMap[ZLayer[Nothing, Any, Any], MemoizedValue]
 
@@ -2909,10 +2913,11 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
                 }
 
                 (
-                  promise.await.exitWith {
-                    case exit: Exit.Success[?] => observers.incrementAndGet(); exit
-                    case exit                  => exit
-                  },
+                  (restore: ZIO.InterruptibilityRestorer) =>
+                    restore(promise.await).exitWith {
+                      case exit: Exit.Success[?] => observers.incrementAndGet(); exit
+                      case exit                  => exit
+                    },
                   (exit: Exit[Any, Any]) => ZIO.suspendSucceed(finalizerRef.get.apply(exit))
                 )
               }
@@ -2920,9 +2925,12 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
 
           if (resource ne null) resource
           else {
-            acquire
-              .asInstanceOf[IO[E, (FiberRefs.Patch, ZEnvironment[B])]]
-              .flatMap { case (patch, b) => ZIO.patchFiberRefs(patch) *> scope.addFinalizerExit(release).as(b) }
+            // Only the wait can be interrupted: once this caller is counted, it has to add its finalizer
+            ZIO.uninterruptibleMask { restore =>
+              acquire(restore)
+                .asInstanceOf[IO[E, (FiberRefs.Patch, ZEnvironment[B])]]
+                .flatMap { case (patch, b) => ZIO.patchFiberRefs(patch) *> scope.addFinalizerExit(release).as(b) }
+            }
           }
         }
       }

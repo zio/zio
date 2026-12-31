@@ -401,6 +401,54 @@ object ZLayerSpec extends ZIOBaseSpec {
           result   <- acquired.get
         } yield assertTrue(!result)
       },
+      test("a shared layer is released when its second user is interrupted after it was built") {
+        ZIO.suspendSucceed {
+          var building: Fiber.Runtime[Any, Any] = null
+          // The second user of a layer applies the changes that the layer made to fiber refs. This one interrupts it then.
+          val differ = new Differ[Int, Int] {
+            def combine(first: Int, second: Int): Int   = first + second
+            def diff(oldValue: Int, newValue: Int): Int = newValue - oldValue
+            def empty: Int                              = 0
+            def patch(patch: Int)(oldValue: Int): Int = {
+              if (building ne null) building.tellInterrupt(Cause.interrupt(FiberId.None))
+              oldValue + patch
+            }
+          }
+          for {
+            fiberRef <- FiberRef.makePatch(0, differ)
+            released <- Ref.make(false)
+            // The fiber ref needs a value before the build, or its change is not applied with `patch`.
+            _     <- fiberRef.set(1)
+            shared = ZLayer.scoped(fiberRef.set(2) *> ZIO.acquireRelease(ZIO.succeed(1))(_ => released.set(true)))
+            layer  = shared >+> ZLayer(ZIO.serviceWith[Int](_.toString))
+            build = ZIO.withFiberRuntime[Any, Nothing, Any] { (fiber, _) =>
+                      building = fiber
+                      ZIO.scoped(layer.build)
+                    }
+            exit   <- build.fork.flatMap(_.await)
+            result <- released.get
+          } yield assertTrue(exit.isInterrupted, result)
+        }
+      },
+      test("a fiber that waits for a shared layer can be interrupted") {
+        for {
+          started  <- Promise.make[Nothing, Unit]
+          gate     <- Promise.make[Nothing, Unit]
+          released <- Promise.make[Nothing, Unit]
+          // Its build can't be interrupted, so an interrupted wait can't end because the build ends.
+          shared = ZLayer((started.succeed(()) *> gate.await.as(1)).uninterruptible)
+          builds = shared >>> ZLayer(ZIO.serviceWith[Int](_.toString))
+          // Acquired once the shared layer is being built, and released when the wait for it ends.
+          resource = ZLayer.scoped(ZIO.acquireRelease(started.await)(_ => released.succeed(())))
+          waits    = resource >>> shared
+          fiber   <- ZIO.scoped((builds ++ waits).build).fork
+          _       <- started.await *> Live.live(ZIO.sleep(200.millis))
+          _       <- fiber.interruptFork
+          result  <- Live.live(released.await.timeout(2.seconds))
+          _       <- gate.succeed(())
+          _       <- fiber.await
+        } yield assertTrue(result.isDefined)
+      },
       test("++ evaluates its right side once") {
         var evaluations = 0
         def right: ULayer[String] = {
