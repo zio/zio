@@ -19,6 +19,15 @@ object TSetSpec extends ZIOBaseSpec {
       test("fromIterable") {
         val tx = TSet.fromIterable(List(1, 2, 2, 3)).flatMap[Any, Nothing, List[Int]](_.toList)
         assertZIO(tx.commit)(hasSameElements(List(1, 2, 3)))
+      },
+      test("a set made with an element given several times is empty once the element is deleted") {
+        for {
+          tset    <- TSet.make(1, 1).commit
+          before  <- tset.size.commit
+          _       <- tset.delete(1).commit
+          after   <- tset.size.commit
+          isEmpty <- tset.isEmpty.commit
+        } yield assertTrue(before == 1, after == 0, isEmpty)
       }
     ),
     suite("lookups")(
@@ -37,6 +46,28 @@ object TSetSpec extends ZIOBaseSpec {
       test("cardinality") {
         val tx = TSet.make(1, 2, 3, 4).flatMap[Any, Nothing, Int](_.size)
         assertZIO(tx.commit)(equalTo(4))
+      },
+      test("cardinality is the number of elements after each change") {
+        def sizes(tset: TSet[Int]): USTM[(Int, Int)] =
+          tset.size.zip(tset.toList.map(_.size))
+
+        val tx =
+          for {
+            tset      <- TSet.make(1, 2, 3, 3)
+            made      <- sizes(tset)
+            _         <- tset.put(4) *> tset.put(4)
+            put       <- sizes(tset)
+            _         <- tset.delete(1) *> tset.delete(9)
+            deleted   <- sizes(tset)
+            _         <- tset.transform(_ % 2)
+            shrunk    <- sizes(tset)
+            _         <- tset.removeIf(_ == 0)
+            removed   <- sizes(tset)
+            _         <- tset.transformSTM(a => STM.succeed(a + 1))
+            unchanged <- sizes(tset)
+          } yield List(made, put, deleted, shrunk, removed, unchanged)
+
+        assertZIO(tx.commit)(equalTo(List((3, 3), (4, 4), (3, 3), (2, 2), (1, 1), (1, 1))))
       }
     ),
     suite("insertion and removal")(

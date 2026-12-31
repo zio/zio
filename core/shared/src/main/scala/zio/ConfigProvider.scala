@@ -583,11 +583,13 @@ object ConfigProvider {
    * integer property for property port:` and reads one line. For a table or a
    * sequence, it first prints `Enter the keys you want for the table`, followed
    * by the path, and reads a comma-separated line of keys. Values of sequences
-   * are split at `,`; the `seqDelim` argument is not used. When the console
-   * can't be read, loading fails with `Config.Error.SourceUnavailable`.
+   * are split at `seqDelim`. When the console can't be read, loading fails with
+   * `Config.Error.SourceUnavailable`.
    */
   def consoleProvider(seqDelim: String = ","): ConfigProvider =
     fromFlat(new Flat {
+      val escapedSeqDelim = java.util.regex.Pattern.quote(seqDelim)
+
       override def load[A](path: Chunk[String], primitive: Config.Primitive[A], split: Boolean)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
@@ -595,7 +597,7 @@ object ConfigProvider {
         val description = primitive.description
         val sourceError = (e: Throwable) =>
           Config.Error.SourceUnavailable(
-            path :+ name,
+            path,
             "There was a problem reading configuration from the console",
             Cause.fail(e)
           )
@@ -603,7 +605,7 @@ object ConfigProvider {
         for {
           _       <- Console.printLine(s"Please enter ${description} for property ${name}:").mapError(sourceError)
           line    <- Console.readLine.mapError(sourceError)
-          results <- Flat.util.parsePrimitive(line, path, name, primitive, ",", split)
+          results <- Flat.util.parsePrimitive(line, path, name, primitive, escapedSeqDelim, split)
         } yield results
       }
 
@@ -976,6 +978,10 @@ object ConfigProvider {
                           case (Left(e1), Left(e2)) => ZIO.fail(e1 && e2)
                           case (Left(e1), Right(_)) => ZIO.fail(e1)
                           case (Right(_), Left(e2)) => ZIO.fail(e2)
+                          // Same length: `extend` below would add no padding, so no element could fail,
+                          // and zipping directly gives the same result.
+                          case (Right(l), Right(r)) if l.length == r.length =>
+                            ZIO.succeed(l.zipWith(r)(zippable.zip(_, _)))
                           case (Right(l), Right(r)) =>
                             val path = prefix.mkString(".")
 

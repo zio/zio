@@ -57,6 +57,20 @@ object SmartAssertMacros {
     }
   }
 
+  // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
+  def isBuiltinEquals(using Quotes)(tree: quotes.reflect.Term): Boolean = {
+    import quotes.reflect._
+    def ownerIsBuiltin(select: Select): Boolean = {
+      val owner = select.symbol.owner
+      owner == defn.AnyClass || owner == defn.ObjectClass || defn.ScalaPrimitiveValueClasses.contains(owner)
+    }
+    tree match {
+      case Apply(select: Select, _)               => ownerIsBuiltin(select)
+      case Apply(TypeApply(select: Select, _), _) => ownerIsBuiltin(select)
+      case _                                      => true
+    }
+  }
+
   case class PositionContext(start: Int)
 
   object PositionContext {
@@ -159,6 +173,47 @@ object SmartAssertMacros {
     def getSpan(term: quotes.reflect.Term): Expr[(Int, Int)] =
       Expr((term.pos.start - summon[PositionContext].start, term.pos.end - summon[PositionContext].start))
 
+    def tpesPriority(tpe: TypeRepr): Int =
+      tpe.toString match {
+        case "Byte"   => 0
+        case "Short"  => 1
+        case "Char"   => 2
+        case "Int"    => 3
+        case "Long"   => 4
+        case "Float"  => 5
+        case "Double" => 6
+        case _        => -1
+      }
+
+    // `true` for conversion from `lhs` to `rhs`.
+    def implicitConversionDirection(lhs: TypeRepr, rhs: TypeRepr): Option[Boolean] =
+      if (tpesPriority(lhs) == -1 || tpesPriority(rhs) == -1) {
+        (lhs.asType, rhs.asType) match {
+          case ('[l], '[r]) =>
+            Expr.summon[l => r] match {
+              case None => {
+                Expr.summon[r => l] match {
+                  case None => None
+                  case _    => Some(false)
+                }
+              }
+              case _ => Some(true)
+            }
+        }
+      } else if (tpesPriority(lhs) - tpesPriority(rhs) > 0) Some(true)
+      else Some(false)
+
+    // Overloads like `SizeCompareOps.>(Int)` behind `sizeIs` have no `Ordering`, keep them as method calls.
+    def canRewriteComparison(lhs: quotes.reflect.Term, rhs: quotes.reflect.Term): Boolean =
+      (lhs.tpe.widen.asType, rhs.tpe.widen.asType) match {
+        case ('[l], '[r]) =>
+          implicitConversionDirection(lhs.tpe.widen, rhs.tpe.widen) match {
+            case Some(true)  => Expr.summon[Ordering[r]].isDefined && Expr.summon[l => r].isDefined
+            case Some(false) => Expr.summon[Ordering[l]].isEmpty || Expr.summon[r => l].isDefined
+            case None        => Expr.summon[Ordering[l]].isDefined
+          }
+      }
+
     expr match {
       case '{ type t; type v; SmartAssertionOps[`t`](${ something }: `t`).is[`v`](${ Unseal(Lambda(terms, body)) }) } =>
         val lhs = transform(something).asInstanceOf[Expr[TestArrow[Any, t]]]
@@ -173,37 +228,8 @@ object SmartAssertMacros {
         val arrow                 = Inlined(a, b, transform(expr.asExprOf[A]).asTerm).asExprOf[zio.test.TestArrow[Any, A]]
         '{ $arrow.span($preMacroExpansionSpan) }
 
-      case Unseal(tree @ Apply(Select(lhs, op @ (">" | ">=" | "<" | "<=")), List(rhs))) =>
-        def tpesPriority(tpe: TypeRepr): Int =
-          tpe.toString match {
-            case "Byte"   => 0
-            case "Short"  => 1
-            case "Char"   => 2
-            case "Int"    => 3
-            case "Long"   => 4
-            case "Float"  => 5
-            case "Double" => 6
-            case _        => -1
-          }
-
-        // `true` for conversion from `lhs` to `rhs`.
-        def implicitConversionDirection(lhs: TypeRepr, rhs: TypeRepr): Option[Boolean] =
-          if (tpesPriority(lhs) == -1 || tpesPriority(rhs) == -1) {
-            (lhs.asType, rhs.asType) match {
-              case ('[l], '[r]) =>
-                Expr.summon[l => r] match {
-                  case None => {
-                    Expr.summon[r => l] match {
-                      case None => None
-                      case _    => Some(false)
-                    }
-                  }
-                  case _ => Some(true)
-                }
-            }
-          } else if (tpesPriority(lhs) - tpesPriority(rhs) > 0) Some(true)
-          else Some(false)
-
+      case Unseal(tree @ Apply(Select(lhs, op @ (">" | ">=" | "<" | "<=")), List(rhs)))
+          if canRewriteComparison(lhs, rhs) =>
         val span = getSpan(rhs)
         implicitConversionDirection(lhs.tpe.widen, rhs.tpe.widen) match {
           case Some(true) =>
@@ -313,7 +339,7 @@ object SmartAssertMacros {
             }
         }
 
-      case Unseal(MethodCall(lhs, "==", tpes, Some(List(rhs)))) =>
+      case Unseal(tree @ MethodCall(lhs, "==", tpes, Some(List(rhs)))) if isBuiltinEquals(tree) =>
         val span = getSpan(rhs)
         (lhs.tpe.widen.asType, rhs.tpe.widen.asType) match {
           case ('[l], '[r]) =>
