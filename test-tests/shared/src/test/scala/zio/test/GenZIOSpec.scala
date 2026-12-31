@@ -1,5 +1,6 @@
 package zio.test
 
+import zio.ZIO
 import zio.test.Assertion._
 import zio.test.Gen._
 import zio.test.GenUtils.{partitionExit, sampleEffect}
@@ -7,6 +8,12 @@ import zio.test.GenUtils.{partitionExit, sampleEffect}
 object GenZIOSpec extends ZIOBaseSpec {
 
   def spec = suite("GenZIOSpec")(
+    test("concurrent generates effects with the same result") {
+      for {
+        succeeded <- concurrent(ZIO.succeed(1)).runHead.some.flatMap(_.exit)
+        failed    <- concurrent(ZIO.fail("boom")).runHead.some.flatMap(_.exit)
+      } yield assert(succeeded)(succeeds(equalTo(1))) && assert(failed)(fails(equalTo("boom")))
+    },
     test("died generates died effects") {
       val gen = died(Gen.throwable)
       for {
