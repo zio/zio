@@ -47,6 +47,12 @@ object ZChannelSpec extends ZIOBaseSpec {
           (chunk, z) = tuple
         } yield assert(chunk)(equalTo(Chunk.empty)) && assert(z)(equalTo(2))
       },
+      test("ZChannel.writeChunk writes the same elements when it runs inside itself") {
+        val channel = ZChannel.writeChunk(Chunk(1, 2))
+        channel.concatMap(_ => channel).runCollect.map { case (chunk, _) =>
+          assertTrue(chunk == Chunk(1, 2, 1, 2))
+        }
+      },
       suite("ZChannel#flatMap")(
         test("simple") {
           val conduit = for {
