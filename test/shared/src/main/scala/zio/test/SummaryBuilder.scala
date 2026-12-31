@@ -31,16 +31,17 @@ object SummaryBuilder {
 
   /**
    * Returns `oldSummary` updated with `reporterEvent`. A `Test` event adds one
-   * to the success, fail or ignore count; a failed `Test` event and a
-   * `RuntimeFailure` event also add their failure to the failure details; other
-   * events leave the counts and failure details unchanged.
+   * to the success, fail or ignore count, and a `RuntimeFailure` event adds one
+   * to the fail count; a failed `Test` event and a `RuntimeFailure` event also
+   * add their failure to the failure details; other events leave the counts and
+   * failure details unchanged.
    */
   def buildSummary(reporterEvent: ExecutionEvent, oldSummary: Summary)(implicit trace: Trace): Summary =
     reporterEvent match {
       case Test(_, Right(TestSuccess.Succeeded(_)), _, _, _, _, _) => oldSummary.add(OneSuccess)
       case Test(_, Right(TestSuccess.Ignored(_)), _, _, _, _, _)   => oldSummary.add(OneIgnored)
       case Test(_, Left(_), _, _, _, _, _)                         => oldSummary.add(Summary(0, 1, 0, render(reporterEvent)))
-      case RuntimeFailure(_, _, _, _)                              => oldSummary.add(Summary(0, 0, 0, render(reporterEvent)))
+      case RuntimeFailure(_, _, _, _)                              => oldSummary.add(Summary(0, 1, 0, render(reporterEvent)))
       // These events change neither the counts nor the failure details.
       case _: TestStarted | _: SectionStart | _: SectionEnd | _: TopLevelFlush => oldSummary
     }
