@@ -109,9 +109,7 @@ object ZPool {
    * The pool acquires `range.start` items when it is created, and more on
    * demand up to `range.end`. When no item has been created or returned to the
    * pool for at least `timeToLive`, the pool releases idle items one at a time
-   * while it holds more idle items than `range.start`. So it shrinks to
-   * `range.start` items when none is in use, and keeps up to `range.start` idle
-   * items besides the ones in use.
+   * while it holds more than `range.start` items, including the ones in use.
    *
    * {{{
    * final case class Connection(id: Int)
@@ -236,13 +234,13 @@ object ZPool {
       }
 
     /**
-     * Returns the number of free items in excess of the minimum size, capped at
-     * the number of items in the pool: `(free - range.start) min size`. It is
-     * zero or negative while the pool holds no more than `range.start` free
-     * items, even when the pool holds more than `range.start` items.
+     * Returns the number of free items that the pool can release without
+     * holding less than its minimum size: `(size - range.start) min free`. The
+     * items in use count towards the size. It is zero or negative when there is
+     * nothing to release.
      */
     def excess(implicit trace: Trace): UIO[Int] =
-      state.get.map { case State(free, size) => size - range.start min free }
+      state.get.map { case State(size, free) => (size - range.start) min free }
 
     def get(implicit trace: Trace): ZIO[Scope, E, A] =
       ZIO.InterruptibilityRestorer.make.flatMap { implicit restore =>
