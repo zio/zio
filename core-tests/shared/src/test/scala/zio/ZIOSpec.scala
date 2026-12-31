@@ -1004,6 +1004,23 @@ object ZIOSpec extends ZIOBaseSpec {
           rs  <- ref.get
         } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
       },
+      test("runs exactly the elements of a collection whose size changes when the parallelism is limited") {
+        def collection(reported: Int, actual: Int): Iterable[Int] =
+          new Iterable[Int] {
+            override def size: Int      = reported
+            def iterator: Iterator[Int] = Iterator.range(0, actual)
+          }
+        def run(as: Iterable[Any]): UIO[List[Any]] =
+          for {
+            ref <- Ref.make(List.empty[Any])
+            _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+            rs  <- ref.get
+          } yield rs
+        for {
+          shrunk <- run(collection(reported = 5, actual = 3))
+          grown  <- run(collection(reported = 3, actual = 5))
+        } yield assertTrue(shrunk.toSet == Set[Any](0, 1, 2), grown.toSet == Set[Any](0, 1, 2, 3, 4))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }

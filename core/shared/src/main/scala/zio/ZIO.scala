@@ -7582,9 +7582,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        val elements = new Array[Any](size)
-        as.copyToArray(elements)
-        val next = new AtomicInteger(0)
+        val builder = Array.newBuilder[Any]
+        builder.sizeHint(size)
+        builder ++= as
+        val elements = builder.result()
+        val next     = new AtomicInteger(0)
 
         lazy val worker: ZIO[R, E, Unit] =
           ZIO.suspendSucceed {
