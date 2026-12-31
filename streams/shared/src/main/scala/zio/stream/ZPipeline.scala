@@ -532,6 +532,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * @param n
    *   The maximum number of elements to map in parallel. Uses a default
    *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
@@ -551,6 +555,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * are emitted in the original order, each in its own chunk. `bufferSize` is
    * the number of elements that can be buffered downstream.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOPar[Env2 <: Env, Err2 >: Err, Out2](n: => Int, bufferSize: => Int = 16)(f: Out => ZIO[Env2, Err2, Out2])(
     implicit trace: Trace
@@ -561,6 +569,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env2 <: Env, Err2 >: Err, Out2](n: => Int)(f: Out => ZIO[Env2, Err2, Out2])(implicit
     trace: Trace
@@ -571,6 +583,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env2 <: Env, Err2 >: Err, Out2](n: => Int, bufferSize: => Int = 16)(
     f: Out => ZIO[Env2, Err2, Out2]
@@ -2287,6 +2303,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * @param n
    *   The maximum number of elements to map in parallel. Uses a default
    *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
@@ -2305,6 +2325,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    *
    * @param n
    *   The maximum number of elements to map in parallel. The internal buffer
@@ -2335,6 +2359,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env, Err, In, Out](n: => Int)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace
@@ -2345,6 +2373,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env, Err, In, Out](n: => Int, bufferSize: => Int = 16)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace

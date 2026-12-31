@@ -2250,6 +2250,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * {{{
    * import zio._
    *
@@ -2276,6 +2280,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    *
    * @param n
    *   The maximum number of elements to map in parallel. The internal buffer
@@ -2317,6 +2325,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * @note
    *   This combinator destroys the chunking structure.
    */
@@ -2329,6 +2341,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    *
    * @note
    *   This combinator destroys the chunking structure.
