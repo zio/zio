@@ -22,7 +22,33 @@ import zio.test._
 @scala.annotation.experimental
 object ServiceReloaderSpec extends ZIOSpecDefault {
 
-  def spec = suite("ServiceReloader") {
+  def spec = suite("ServiceReloader")(
+    test("registering a service type again replaces the service") {
+      trait Bar { def bar: UIO[String] }
+      for {
+        events <- Ref.make(Chunk.empty[String])
+        layer = (name: String) =>
+                  ZLayer.scoped {
+                    ZIO.acquireRelease(
+                      events.update(_ :+ s"acquire $name").as(new Bar { def bar = ZIO.succeed(name) })
+                    )(_ => events.update(_ :+ s"release $name"))
+                  }
+        first       <- ServiceReloader.register[Bar](layer("a"))
+        second      <- ServiceReloader.register[Bar](layer("b"))
+        firstName   <- first.bar
+        secondName  <- second.bar
+        _           <- ServiceReloader.reload[Bar]
+        reloaded    <- second.bar
+        firstReload <- first.bar
+        result      <- events.get
+      } yield assertTrue(
+        firstName == "b",
+        secondName == "b",
+        reloaded == "b",
+        firstReload == "b",
+        result == Chunk("acquire a", "release a", "acquire b", "release b", "acquire b")
+      )
+    },
     test("reload") {
       trait Foo { def foo: UIO[Int] }
       for {
@@ -38,5 +64,5 @@ object ServiceReloaderSpec extends ZIOSpecDefault {
         res2    <- service.foo
       } yield assertTrue(res1 == 1 && res2 == 2)
     }
-  }.provide(ServiceReloader.live)
+  ).provide(ServiceReloader.live)
 }

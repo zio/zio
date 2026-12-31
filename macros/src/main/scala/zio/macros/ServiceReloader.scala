@@ -60,9 +60,9 @@ trait ServiceReloader {
    * `ServiceInitializationError` exception if an error occurs while acquiring
    * the service.
    *
-   * Registering a service type that is already registered dies with a
-   * `java.lang.ClassCastException`. The registry keeps the earlier layer, and a
-   * later `reload` builds the service from that layer.
+   * Registering a service type that is already registered replaces the service:
+   * its resources are released, the implementations returned earlier use the
+   * new service, and a later `reload` builds the service from the new layer.
    */
   def register[A: Tag: IsReloadable](serviceLayer: ZLayer[Any, Any, A]): IO[ServiceReloader.Error, A]
 
@@ -106,10 +106,16 @@ object ServiceReloader {
               case Some((_, scopedRef)) =>
                 scope.extend {
                   scopedRef
-                    .set(serviceLayer.build.map(_.unsafe.get(tag)(Unsafe.unsafe)))
+                    .set(serviceLayer.build.map(_.unsafe.get[A](tag)(Unsafe.unsafe)))
                     .foldZIO(
                       error => ZIO.fail(ServiceInitializationError(error)),
-                      _ => scopedRef.get.map(a => (a.asInstanceOf[A], map))
+                      _ =>
+                        ZIO.succeed(
+                          (
+                            IsReloadable[A].reloadable(scopedRef.asInstanceOf[ScopedRef[A]]),
+                            map.updated(tag, (serviceLayer, scopedRef))
+                          )
+                        )
                     )
                 }
               case None =>
@@ -156,9 +162,9 @@ object ServiceReloader {
    * `ServiceInitializationError` exception if an error occurs while acquiring
    * the service.
    *
-   * Registering a service type that is already registered dies with a
-   * `java.lang.ClassCastException`. The registry keeps the earlier layer, and a
-   * later `reload` builds the service from that layer.
+   * Registering a service type that is already registered replaces the service:
+   * its resources are released, the implementations returned earlier use the
+   * new service, and a later `reload` builds the service from the new layer.
    */
   def register[A: Tag: IsReloadable](
     serviceLayer: ZLayer[Any, Any, A]
