@@ -159,6 +159,18 @@ object ZLawsF2 {
           Gen.function[R, A, A1](genA1),
           Gen.function[R, A1, A2](genA2)
         )(apply(_, _, _).label(label))
+
+      /**
+       * Checks this law with `check`, drawing `fa` from `genF(gen)` and `f` and
+       * `g` from `Gen.function(gen)` for each sample (200 samples by default),
+       * so both functions return values drawn from `gen`. The result is
+       * labelled with the law's name.
+       */
+      final def run[R, F[-_, +_]: CapsBothF, A: Caps, B: Caps](
+        genF: GenF2[R, F],
+        gen: Gen[R, B]
+      )(implicit trace: Trace): URIO[R, TestResult] =
+        run[R, F, A, B, B, B](genF, gen, gen, gen)
     }
 
     /**
