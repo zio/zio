@@ -806,6 +806,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * arrive in the same chunk count as one burst: only the last element of each
    * chunk is held.
    *
+   * With a zero or negative duration nothing is held: the last element of every
+   * chunk is emitted.
+   *
    * This operator is useful if you have a stream of "bursty" events which
    * eventually settle down and you only need the final event of the burst.
    *
@@ -813,13 +816,19 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *   A search engine may only want to initiate a search after a user has
    *   paused typing so as to not prematurely recommend results.
    */
-  def debounce(d: => Duration)(implicit trace: Trace): ZStream[R, E, A] = {
+  def debounce(d: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
+    ZStream.suspend {
+      val holdFor = d
+      if (holdFor > Duration.Zero) debounceFor(holdFor)
+      else self.mapChunks(chunk => if (chunk.isEmpty) chunk else Chunk.single(chunk.last))
+    }
+
+  private def debounceFor(d: Duration)(implicit trace: Trace): ZStream[R, E, A] = {
     import DebounceState._
     import HandoffSignal._
 
     ZStream.unwrapScopedWith { scope =>
       for {
-        d       <- ZIO.succeed(d)
         handoff <- ZStream.Handoff.make[HandoffSignal[E, A]]
       } yield {
         def enqueue(last: Chunk[A]) =
@@ -1879,9 +1888,15 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    *
    * An element in the process of being pulled will not be interrupted when the
    * given duration completes. See `interruptAfter` for this behavior.
+   *
+   * A zero or negative duration has already elapsed: the result is empty, and
+   * this stream is not run.
    */
   def haltAfter(duration: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
-    haltWhen(Clock.sleep(duration))
+    ZStream.suspend {
+      val limit = duration
+      if (limit > Duration.Zero) haltWhen(Clock.sleep(limit)) else ZStream.empty
+    }
 
   /**
    * Halts the evaluation of this stream when the provided promise resolves. The
@@ -2032,9 +2047,15 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Specialized version of interruptWhen which interrupts the evaluation of
    * this stream after the given duration.
+   *
+   * A zero or negative duration has already elapsed: the result is empty, and
+   * this stream is not run.
    */
   def interruptAfter(duration: => Duration)(implicit trace: Trace): ZStream[R, E, A] =
-    interruptWhen(Clock.sleep(duration))
+    ZStream.suspend {
+      val limit = duration
+      if (limit > Duration.Zero) interruptWhen(Clock.sleep(limit)) else ZStream.empty
+    }
 
   /**
    * Runs the stream and returns a combined string resulting from concatenating
@@ -4030,7 +4051,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Ends the stream successfully when pulling its next chunk takes longer than
    * `d`. The time limit applies to each chunk separately, the pending pull is
-   * interrupted, and the elements emitted before stay in the result.
+   * interrupted, and the elements emitted before stay in the result. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    *
    * {{{
    * import zio._
@@ -4057,7 +4080,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
   /**
    * Fails the stream with the given error when pulling its next chunk takes
-   * longer than `d`. The time limit applies to each chunk separately.
+   * longer than `d`. The time limit applies to each chunk separately. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    */
   def timeoutFail[E1 >: E](e: => E1)(d: Duration)(implicit
     trace: Trace
@@ -4066,7 +4091,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
   /**
    * Fails the stream with the given cause when pulling its next chunk takes
-   * longer than `d`. The time limit applies to each chunk separately.
+   * longer than `d`. The time limit applies to each chunk separately. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    */
   def timeoutFailCause[E1 >: E](
     cause: => Cause[E1]
@@ -4088,7 +4115,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Switches to the stream `that` when pulling the next chunk of this stream
    * takes longer than `d`. The time limit applies to each chunk separately, the
    * elements emitted before the switch stay in the result, and no time limit
-   * applies to `that`.
+   * applies to `that`. If `d` is zero or negative, this stream is not run,
+   * except in an uninterruptible region.
    */
   def timeoutTo[R1 <: R, E1 >: E, A2 >: A](
     d: => Duration

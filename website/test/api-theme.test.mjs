@@ -207,6 +207,11 @@ test('search results and side-menu links are extensionless too', () => {
   const linkTo = new Function('baseUrl', ux.replace(/^function linkTo\(loc\) \{|\}$/g, '').replace('return', 'return (loc) =>'));
   assert.equal(linkTo(['', 'api'])(['zio', 'Cause']), '/api/zio/Cause');
   assert.equal(linkTo(['', 'api'])(['index']), '/api/');
+  const relative = extensionlessUxJs('function linkTo(loc) {\n    return `${pathToRoot}${loc.join("/")}.html`;\n  }');
+  const relativeLinkTo = new Function('pathToRoot', 'loc', `${relative}; return linkTo(loc);`);
+  assert.equal(relativeLinkTo('../../', ['zio', 'Cause']), '../../zio/Cause');
+  assert.equal(relativeLinkTo('../../', ['index']), '../../');
+  assert.equal(relativeLinkTo('', ['index']), './');
   assert.throws(() => extensionlessUxJs('return `${baseUrl}/${loc.join("/")}.html`;'), /side-menu links/);
 });
 

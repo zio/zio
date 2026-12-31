@@ -6,6 +6,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.locks.ReentrantLock
 import java.lang.ref.ReferenceQueue
 import java.util.concurrent.atomic.AtomicInteger
+import scala.collection.mutable
 
 private[zio] object ConcurrentWeakHashSet {
 
@@ -102,7 +103,7 @@ private[zio] object ConcurrentWeakHashSet {
  */
 private[zio] class ConcurrentWeakHashSet[V](
   initialCapacity: Int = ConcurrentWeakHashSet.DefaultInitialCapacity
-) extends MutableSetCompat[V] { self =>
+) extends mutable.Set[V] { self =>
 
   private val shift =
     ConcurrentWeakHashSet.calculateShift(this.concurrencyLevel, ConcurrentWeakHashSet.MaxConcurrencyLevel)
@@ -236,6 +237,11 @@ private[zio] class ConcurrentWeakHashSet[V](
     this.update(element, UpdateOperation.AddElement, AccessOption.RestructureBefore, AccessOption.Resize)
   }
 
+  override def addOne(element: V): this.type = {
+    add(element)
+    this
+  }
+
   /**
    * Remove given element from the set.
    *
@@ -246,6 +252,11 @@ private[zio] class ConcurrentWeakHashSet[V](
    */
   override def remove(element: V): Boolean =
     this.update(element, UpdateOperation.RemoveElement, AccessOption.RestructureAfter, AccessOption.SkipIfEmpty)
+
+  override def subtractOne(element: V): this.type = {
+    remove(element)
+    this
+  }
 
   /**
    * Remove all elements from the set.

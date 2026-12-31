@@ -2477,6 +2477,9 @@ sealed trait ZIO[-R, +E, +A]
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted.
    *
+   * A zero or negative duration has already elapsed, so the result is always
+   * `None`, and the effect only runs in an uninterruptible region.
+   *
    * WARNING: The effect returned by this method will not itself return until
    * the underlying effect is actually interrupted. This leads to more
    * predictable resource utilization. If early return is desired, then instead
@@ -2514,6 +2517,9 @@ sealed trait ZIO[-R, +E, +A]
    *
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted
+   *
+   * A zero or negative duration has already elapsed, as explained in
+   * [[timeout]].
    *
    * {{{
    * ZIO.succeed(1).timeoutTo(None)(Some(_))(1.second)
@@ -3883,8 +3889,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    */
   def foreach[R, E, A, B, Collection[+Element] <: Iterable[Element]](in: Collection[A])(
     f: A => ZIO[R, E, B]
-  )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] = {
-    import scala.collection.compat._
+  )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
     in.sizeCompare(1) match {
       case -1 => ZIO.succeed(bf.fromSpecific(in)(Nil))
       case 0  => ZIO.suspendSucceed(f(in.head).map(b => (bf.newBuilder(in) += b).result()))
@@ -3896,7 +3901,6 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           ZIO.whileLoop(iterator.hasNext)(f(iterator.next()))(builder += _).as(builder.result())
         }
     }
-  }
 
   /**
    * Applies the function `f` to each element of the `Set[A]` and returns the
@@ -4006,7 +4010,6 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     as: => Iterable[A]
   )(f: A => ZIO[R, E, Any])(implicit trace: Trace): ZIO[R, E, Unit] =
     ZIO.suspendSucceed {
-      import scala.collection.compat._
       val as0 = as
       as0.sizeCompare(1) match {
         case -1 => Exit.unit
@@ -6491,10 +6494,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       trace: Trace
     ): ZIO[R, E, B1] =
       ZIO.withFiberRuntime[R, E, B1] { (caller, status) =>
-        val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
-        if (clock eq Clock.ClockLive) {
-          val limit = duration
-          if (limit > Duration.Zero) {
+        val limit = duration
+        if (limit > Duration.Zero) {
+          val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
+          if (clock eq Clock.ClockLive) {
             val race =
               new TimeoutRace[R, E, A, B1](
                 effect = self,
@@ -6506,12 +6509,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
               )
             ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
           } else {
-            // When the deadline has already elapsed, an effect wins less often with `TimeoutRace` than with this race.
             raceSleep(f, limit)
           }
-        } else {
-          raceSleep(f, duration)
-        }
+        } else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
+        else runInterrupted(caller, status.runtimeFlags).as(b())
       }
 
     /**
@@ -6537,6 +6538,24 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           FiberScope.global
         )
       }
+
+    /**
+     * Runs the effect in a child fiber that is interrupted before it starts,
+     * and ignores its result. With the flags of an uninterruptible caller, only
+     * the interruptible parts of the effect are skipped.
+     */
+    private def runInterrupted(caller: Fiber.Runtime[?, ?], callerFlags: RuntimeFlags)(implicit
+      trace: Trace
+    ): URIO[R, Unit] = {
+      val effect = ZIO.Grafter(caller).applyOnExit(self)
+      val child  = ZIO.unsafe.makeChildFiber(trace, effect, caller, callerFlags, overrideScope = null)(Unsafe)
+
+      // The child handles its messages in order, so it's interrupted before its first step.
+      child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
+      child.startConcurrently(effect)
+
+      child.await *> child.inheritAll
+    }
   }
 
   /**
