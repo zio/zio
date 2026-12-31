@@ -77,8 +77,8 @@ object MavenJunitSpec extends ZIOSpecDefault {
               "when running from IDE put this into `VM Parameters`: `-Dproject.version=<current zio version>`"
           )
         )
-    scalaVersion       = sys.props.get("scala.version").getOrElse("2.12.10")
-    scalaCompatVersion = sys.props.get("scala.compat.version").getOrElse("2.12")
+    scalaVersion       = sys.props.get("scala.version").getOrElse("2.13.18")
+    scalaCompatVersion = sys.props.get("scala.compat.version").getOrElse("2.13")
   } yield new MavenDriver(projectDir, projectVer, scalaVersion, scalaCompatVersion)
 
   class MavenDriver(projectDir: String, projectVersion: String, scalaVersion: String, scalaCompatVersion: String) {

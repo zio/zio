@@ -93,8 +93,8 @@ object DeriveGen {
    * Creates a `DeriveGen` from a generator of `A` values. Use it to give an
    * implicit `DeriveGen` to a type that cannot be derived, so that derived
    * generators of case classes and sealed traits that contain the type can use
-   * it. On Scala 3, `gen` is a by-name parameter that is evaluated once, when
-   * the instance is created.
+   * it. On Scala 3, `gen` is a by-name parameter that is evaluated each time
+   * `derive` is called.
    *
    * {{{
    * import zio.test.Gen

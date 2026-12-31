@@ -226,7 +226,7 @@ src/main/scala/scalasjs/
 This app's `build.sbt` follows the "application" shape from [Libraries vs. Applications](#libraries-vs-applications-two-ways-to-target-scalajs) above — one `project`, `ScalaJSPlugin` enabled directly, no cross-project plugin:
 
 ```scala
-ThisBuild / scalaVersion := "3.3.8"
+ThisBuild / scalaVersion := "3.9.0"
 
 lazy val root = (project in file("."))
   .enablePlugins(ScalaJSPlugin)
