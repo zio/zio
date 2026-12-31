@@ -345,7 +345,7 @@ object MainApp extends ZIOAppDefault {
 
 ```
 
-`ZLayer.fromFunction` accepts functions of 0 to 22 parameters. Each parameter is read from the environment by its type, so the layer requires every parameter type, and a function with no parameters gives a layer that requires nothing and calls the function each time the layer is built. The implicit `ZLayer.FunctionConstructor` instances work out the type of the resulting layer, which is why the result type can be left out. `ZIO.fromFunction` does the same for an effect, for functions of one to seven parameters, and `ZIO.fromFunctionZIO` takes a function that returns an effect and adds that effect's environment to the requirements:
+`ZLayer.fromFunction` accepts functions of 0 to 22 parameters. Each parameter is read from the environment by its type, so the layer requires every parameter type, and a function with no parameters gives a layer that requires nothing and calls the function each time the layer is built. The implicit `ZLayer.FunctionConstructor` instances work out the type of the resulting layer, which is why the result type can be left out. `ZIO.fromFunction` does the same for an effect, for functions of 1 to 22 parameters, and `ZIO.fromFunctionZIO` takes a function that returns an effect and adds that effect's environment to the requirements:
 
 ```scala mdoc:compile-only
 import zio._
