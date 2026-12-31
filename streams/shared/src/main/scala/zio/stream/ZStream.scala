@@ -256,17 +256,19 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         Ref.make(false) <*>
         Ref.make(false)
 
-    ZStream.fromZIO(layer).flatMap {
-      case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
+    ZStream.unwrap {
+      layer.map { case (handoff, sinkEndReason, sinkLeftovers, scheduleDriver, consumed, endAfterEmit) =>
         lazy val handoffProducer: ZChannel[Any, E1, Chunk[A], Any, Nothing, Nothing, Any] =
           ZChannel.readWithCause(
-            (in: Chunk[A]) => ZChannel.fromZIO(handoff.offer(Emit(in)).when(in.nonEmpty)) *> handoffProducer,
+            (in: Chunk[A]) =>
+              if (in.nonEmpty) ZChannel.fromZIO(handoff.offer(Emit(in))) *> handoffProducer
+              else handoffProducer,
             (cause: Cause[E1]) => ZChannel.fromZIO(handoff.offer(Halt(cause))),
             (_: Any) => ZChannel.fromZIO(handoff.offer(End(UpstreamEnd)))
           )
 
         lazy val handoffConsumer: ZChannel[Any, Any, Any, Any, E1, Chunk[A1], Unit] =
-          ZChannel.unwrap(
+          ZChannel.unwrap {
             sinkLeftovers.getAndSet(Chunk.empty).flatMap { leftovers =>
               if (leftovers.nonEmpty) {
                 consumed.set(true) *> ZIO.succeed(ZChannel.write(leftovers) *> handoffConsumer)
@@ -292,7 +294,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                   case End(reason) => ZChannel.fromZIO(sinkEndReason.set(reason) *> endAfterEmit.set(true))
                 }
             }
-          )
+          }
 
         def timeout(lastB: Option[B]): ZIO[R1, None.type, C] =
           scheduleDriver.next(lastB)
@@ -369,6 +371,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             scheduleFiber <- timeout(None).forkIn(scope)
           } yield new ZStream(scheduledAggregator(sinkFiber, scheduleFiber, scope))
         }
+      }
     }
   }
 
@@ -940,19 +943,34 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     trace: Trace
   ): ZStream[R1, E1, A1] = {
 
+    lazy val read: ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A1], Any] =
+      ZChannel.readWithCause(
+        elem => loop(elem.chunkIterator, 0),
+        err => ZChannel.refailCause(err),
+        done => ZChannel.succeed(done)
+      )
+
     def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A1], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          val a = chunkIterator.nextAt(index)
-          pf.andThen(_.map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1)))
-            .applyOrElse(a, (_: A) => ZIO.succeed(loop(chunkIterator, index + 1)))
+          // `result` is the effect of the first element that `pf` is defined at, or `NoValue` until then.
+          var result: Any = NoValue
+          var next        = index
+          // Takes `result` as a parameter: reading the `var` from here would box it.
+          def isNoMatch(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
+          while (isNoMatch(result) && chunkIterator.hasNextAt(next)) {
+            result = pf.applyOrElse[A, Any](chunkIterator.nextAt(next), ZStream.noValueFn)
+            next += 1
+          }
+          if (isNoMatch(result)) Exit.succeed(read)
+          else {
+            val index1 = next
+            result
+              .asInstanceOf[ZIO[R1, E1, A1]]
+              .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index1))
+          }
         }
-      else
-        ZChannel.readWithCause(
-          elem => loop(elem.chunkIterator, 0),
-          err => ZChannel.refailCause(err),
-          done => ZChannel.succeed(done)
-        )
+      else read
 
     new ZStream(self.channel >>> loop(Chunk.ChunkIterator.empty, 0))
   }
@@ -1310,7 +1328,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def drainFork[R1 <: R, E1 >: E](
     other: => ZStream[R1, E1, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
-    ZStream.fromZIO(Promise.make[E1, Nothing]).flatMap { bgDied =>
+    ZStream.suspend {
+      // `Promise.make` would record the fiber that runs the stream, which is also the fiber that waits on `bgDied`.
+      val bgDied = Promise.unsafe.make[E1, Nothing](FiberId.None)(Unsafe.unsafe)
       ZStream
         .scopedWith(scope => other.channel.drain.runIn(scope).catchAllCause(bgDied.failCause(_)).forkIn(scope)) *>
         self.interruptWhen(bgDied)
@@ -2134,8 +2154,25 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    */
   def mapConcatChunkZIO[R1 <: R, E1 >: E, A2](f: A => ZIO[R1, E1, Chunk[A2]])(implicit
     trace: Trace
-  ): ZStream[R1, E1, A2] =
-    mapZIO(f).mapConcatChunk(identity)
+  ): ZStream[R1, E1, A2] = {
+
+    def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A2], Any] =
+      if (chunkIterator.hasNextAt(index))
+        ZChannel.unwrap {
+          val a = chunkIterator.nextAt(index)
+          f(a).map { as =>
+            ZChannel.write(as) *> loop(chunkIterator, index + 1)
+          }
+        }
+      else
+        ZChannel.readWithCause(
+          elem => loop(elem.chunkIterator, 0),
+          err => ZChannel.refailCause(err),
+          done => ZChannel.succeed(done)
+        )
+
+    new ZStream(self.channel >>> loop(Chunk.ChunkIterator.empty, 0))
+  }
 
   /**
    * Effectfully maps each element to an iterable, and flattens the iterables
@@ -2147,7 +2184,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def mapConcatZIO[R1 <: R, E1 >: E, A2](f: A => ZIO[R1, E1, Iterable[A2]])(implicit
     trace: Trace
   ): ZStream[R1, E1, A2] =
-    mapZIO(a => f(a).map(Chunk.fromIterable(_))).mapConcatChunk(identity)
+    mapConcatChunkZIO(a => f(a).map(Chunk.fromIterable(_)))
 
   /**
    * Transforms the errors emitted by this stream using `f`.
@@ -3854,8 +3891,23 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * @note
    *   This combinator destroys the chunking structure.
    */
-  def tap[R1 <: R, E1 >: E](f: A => ZIO[R1, E1, Any])(implicit trace: Trace): ZStream[R1, E1, A] =
-    mapZIO(a => f(a).as(a))
+  def tap[R1 <: R, E1 >: E](f: A => ZIO[R1, E1, Any])(implicit trace: Trace): ZStream[R1, E1, A] = {
+
+    def loop(chunkIterator: Chunk.ChunkIterator[A], index: Int): ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A], Any] =
+      if (chunkIterator.hasNextAt(index))
+        ZChannel.unwrap {
+          val a = chunkIterator.nextAt(index)
+          f(a).as(ZChannel.write(Chunk.single(a)) *> loop(chunkIterator, index + 1))
+        }
+      else
+        ZChannel.readWithCause(
+          elem => loop(elem.chunkIterator, 0),
+          err => ZChannel.refailCause(err),
+          done => ZChannel.succeed(done)
+        )
+
+    new ZStream(self.channel >>> loop(Chunk.ChunkIterator.empty, 0))
+  }
 
   /**
    * Adds an effect to consume the underlying chunks of the stream.
@@ -3916,8 +3968,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def tapSink[R1 <: R, E1 >: E](
     sink: => ZSink[R1, E1, A, Any, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
-    ZStream.fromZIO(Queue.bounded[Take[E1, A]](1) <*> Promise.make[Nothing, Unit]).flatMap { case (queue, promise) =>
-      val right = ZStream.fromQueue(queue, 1).flattenTake
+    ZStream.suspend {
+      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream. The promise's id would only
+      // show in a fiber dump, and the queue's id is the interruptor of the `offer` that its shutdown interrupts, whose
+      // cause the loop below ignores.
+      val queue   = Queue.unsafe.bounded[Take[E1, A]](1, FiberId.None)(Unsafe.unsafe)
+      val promise = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe.unsafe)
+      val right   = ZStream.fromQueue(queue, 1).flattenTake
       lazy val loop: ZChannel[R1, E, Chunk[A], Any, E1, Chunk[A], Any] =
         ZChannel.readWithCause(
           chunk =>
@@ -4512,39 +4569,48 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     that: => ZStream[R1, E1, A2]
   )(f: (A, A2) => A3)(implicit trace: Trace): ZStream[R1, E1, A3] = {
     def pullNonEmpty[R, E, O](pull: ZIO[R, Option[E], Chunk[O]]): ZIO[R, Option[E], Chunk[O]] =
-      pull.flatMap(chunk => if (chunk.isEmpty) pullNonEmpty(pull) else ZIO.succeed(chunk))
+      pull.flatMap(chunk => if (chunk.isEmpty) pullNonEmpty(pull) else Exit.succeed(chunk))
 
     ZStream.fromPull[R1, E1, A3] {
       for {
         left  <- self.toPull.map(pullNonEmpty(_))
         right <- that.toPull.map(pullNonEmpty(_))
-        pull <- (ZStream.fromZIOOption {
-                  left.raceWith(right)(
-                    (leftDone, rightFiber) => leftDone.zipWith(rightFiber.join)((_, _, true)),
-                    (rightDone, leftFiber) => rightDone.zipWith(leftFiber.join)((r, l) => (l, r, false))
-                  )
-                }.flatMap { case (l, r, leftFirst) =>
-                  ZStream.fromZIO(Ref.make(l(l.size - 1) -> r(r.size - 1))).flatMap { latest =>
-                    ZStream.fromChunk(
-                      if (leftFirst) r.map(f(l(l.size - 1), _))
-                      else l.map(f(_, r(r.size - 1)))
-                    ) ++
-                      ZStream
-                        .repeatZIOOption(left)
-                        .mergeEither(ZStream.repeatZIOOption(right))
-                        .mapZIO {
-                          case Left(leftChunk) =>
-                            latest.modify { case (_, rightLatest) =>
-                              (leftChunk.map(f(_, rightLatest)), (leftChunk(leftChunk.size - 1), rightLatest))
-                            }
-                          case Right(rightChunk) =>
-                            latest.modify { case (leftLatest, _) =>
-                              (rightChunk.map(f(leftLatest, _)), (leftLatest, rightChunk(rightChunk.size - 1)))
-                            }
+        pull <- new ZStream(
+                  ZChannel.unwrap {
+                    left
+                      .raceWith(right)(
+                        (leftDone, rightFiber) => leftDone.zipWith(rightFiber.join)((_, _, true)),
+                        (rightDone, leftFiber) => rightDone.zipWith(leftFiber.join)((r, l) => (l, r, false))
+                      )
+                      .fold[ZChannel[R1, Any, Any, Any, E1, Chunk[A3], Any]](
+                        {
+                          case Some(e) => ZChannel.fail(e)
+                          case _       => ZChannel.unit
+                        },
+                        { case (l, r, leftFirst) =>
+                          val latest = Ref.unsafe.make(l(l.size - 1) -> r(r.size - 1))(Unsafe)
+                          (ZStream.fromChunk(
+                            if (leftFirst) r.map(f(l(l.size - 1), _))
+                            else l.map(f(_, r(r.size - 1)))
+                          ) ++
+                            ZStream
+                              .repeatZIOOption(left)
+                              .mergeEither(ZStream.repeatZIOOption(right))
+                              .mapZIO {
+                                case Left(leftChunk) =>
+                                  latest.modify { case (_, rightLatest) =>
+                                    (leftChunk.map(f(_, rightLatest)), (leftChunk(leftChunk.size - 1), rightLatest))
+                                  }
+                                case Right(rightChunk) =>
+                                  latest.modify { case (leftLatest, _) =>
+                                    (rightChunk.map(f(leftLatest, _)), (leftLatest, rightChunk(rightChunk.size - 1)))
+                                  }
+                              }
+                              .flatMap(ZStream.fromChunk(_))).channel
                         }
-                        .flatMap(ZStream.fromChunk(_))
+                      )
                   }
-                }).toPull
+                ).toPull
 
       } yield pull
     }
@@ -4852,7 +4918,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * still run on the blocking thread until the fiber yields or suspends.
    */
   def blocking[R, E, A](stream: => ZStream[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    ZStream.fromZIO(ZIO.blockingExecutor).flatMap(stream.onExecutor(_))
+    ZStream.unwrap(ZIO.blockingExecutor.map(executor => ZStream.suspend(stream.onExecutor(executor))))
 
   /**
    * Concatenates all of the streams in the chunk to one stream.
@@ -5070,8 +5136,16 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * Creates a stream from an arbitrary number of chunks. Each non-empty chunk
    * is emitted as one chunk, in order; empty chunks are skipped.
    */
-  def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] =
-    fromIterable(cs).flatMap(fromChunk(_))
+  def fromChunks[O](cs: Chunk[O]*)(implicit trace: Trace): ZStream[Any, Nothing, O] = {
+    def loop(iterator: Iterator[Chunk[O]]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[O], Any] = {
+      var chunk: Chunk[O] = Chunk.empty
+      while (chunk.isEmpty && iterator.hasNext) chunk = iterator.next()
+      if (chunk.isEmpty) ZChannel.unit
+      else ZChannel.write(chunk) *> loop(iterator)
+    }
+
+    new ZStream(ZChannel.suspend(loop(cs.iterator)))
+  }
 
   /**
    * Creates a stream from a subscription to a hub. The stream subscribes when
@@ -5357,7 +5431,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     iterator: => ZIO[R, Throwable, Iterator[A]],
     chunkSize: Int
   )(implicit trace: Trace): ZStream[R, Throwable, A] =
-    fromZIO(iterator).flatMap(fromIterator(_, chunkSize))
+    unwrap(iterator.map(fromIterator(_, chunkSize)))
 
   /**
    * Creates a stream from a Java iterator that may throw exceptions
@@ -5441,7 +5515,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     iterator: => ZIO[R, Throwable, java.util.Iterator[A]],
     chunkSize: Int
   )(implicit trace: Trace): ZStream[R, Throwable, A] =
-    fromZIO(iterator).flatMap(fromJavaIterator(_, chunkSize))
+    unwrap(iterator.map(fromJavaIterator(_, chunkSize)))
 
   /**
    * Creates a stream from a ZIO effect that pulls elements from another stream.
@@ -5573,8 +5647,14 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * f(f(f(a))), ... `ZStream.iterate(1)(_ * 2).take(5)` emits `1`, `2`, `4`,
    * `8` and `16`.
    */
-  def iterate[A](a: => A)(f: A => A)(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    unfold(a)(a => Some((a, f(a))))
+  def iterate[A](a: => A)(f: A => A)(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(a: A): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
+      val next = f(a)
+      ZChannel.write(Chunk.single(a)) *> loop(next)
+    }
+
+    new ZStream(ZChannel.suspend(loop(a)))
+  }
 
   /**
    * Logs the specified message at the current log level.
@@ -5737,11 +5817,15 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * `ZStream.paginate(0)(s => (s, if (s < 3) Some(s + 1) else None))` emits
    * `0`, `1`, `2` and `3`.
    */
-  def paginate[R, E, A, S](s: => S)(f: S => (A, Option[S]))(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    paginateChunk(s) { s =>
-      val page = f(s)
-      Chunk.single(page._1) -> page._2
-    }
+  def paginate[R, E, A, S](s: => S)(f: S => (A, Option[S]))(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(s: S): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] =
+      f(s) match {
+        case (a, Some(s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+        case (a, _)       => ZChannel.write(Chunk.single(a))
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Like [[unfoldChunk]], but allows the emission of values to end one step
@@ -5800,8 +5884,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def paginateZIO[R, E, A, S](s: => S)(f: S => ZIO[R, E, (A, Option[S])])(implicit
     trace: Trace
-  ): ZStream[R, E, A] =
-    paginateChunkZIO(s)(f(_).map { case (a, s) => Chunk.single(a) -> s })
+  ): ZStream[R, E, A] = {
+    def loop(s: S): ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+      ZChannel.unwrap {
+        f(s).map {
+          case (a, Some(s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+          case (a, _)       => ZChannel.write(Chunk.single(a))
+        }
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Constructs a stream from a range of integers (lower bound included, upper
@@ -6057,8 +6150,15 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * `ZStream.unfold(3)(n => if (n == 0) None else Some((n, n - 1)))` emits `3`,
    * `2` and `1`.
    */
-  def unfold[S, A](s: => S)(f: S => Option[(A, S)])(implicit trace: Trace): ZStream[Any, Nothing, A] =
-    unfoldChunk(s)(f(_).map { case (a, s) => Chunk.single(a) -> s })
+  def unfold[S, A](s: => S)(f: S => Option[(A, S)])(implicit trace: Trace): ZStream[Any, Nothing, A] = {
+    def loop(s: S): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] =
+      f(s) match {
+        case Some((a, s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+        case None         => ZChannel.unit
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Creates a stream by peeling off the "layers" of a value of type `S`.
@@ -6107,8 +6207,17 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    */
   def unfoldZIO[R, E, A, S](s: => S)(f: S => ZIO[R, E, Option[(A, S)]])(implicit
     trace: Trace
-  ): ZStream[R, E, A] =
-    unfoldChunkZIO(s)(f(_).map(_.map { case (a, s) => Chunk.single(a) -> s }))
+  ): ZStream[R, E, A] = {
+    def loop(s: S): ZChannel[R, Any, Any, Any, E, Chunk[A], Any] =
+      ZChannel.unwrap {
+        f(s).map {
+          case Some((a, s)) => ZChannel.write(Chunk.single(a)) *> loop(s)
+          case None         => ZChannel.unit
+        }
+      }
+
+    new ZStream(ZChannel.suspend(loop(s)))
+  }
 
   /**
    * Creates a stream produced from an effect
@@ -6838,7 +6947,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
      * elements when it is `false`. The stream fails when the condition fails.
      */
     def apply[R1 <: R, E1 >: E, O](zStream: ZStream[R1, E1, O])(implicit trace: Trace): ZStream[R1, E1, O] =
-      fromZIO(b()).flatMap(if (_) zStream else ZStream.empty)
+      unwrap[R1, E1, O](b().map(if (_) zStream else ZStream.empty))
   }
 
   /**
@@ -6854,7 +6963,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E1 >: E, O](pf: PartialFunction[A, ZStream[R1, E1, O]])(implicit
       trace: Trace
     ): ZStream[R1, E1, O] =
-      fromZIO(a()).flatMap(pf.applyOrElse(_, ZStream.emptyStreamFn))
+      unwrap[R1, E1, O](a().map(a => ZStream.suspend(pf.applyOrElse(a, ZStream.emptyStreamFn))))
   }
 
   /**
@@ -7394,4 +7503,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
   private val emptyStream: ZStream[Any, Nothing, Nothing]          = new ZStream(ZChannel.unit)
   private val emptyStreamFn: Any => ZStream[Any, Nothing, Nothing] = (_: Any) => emptyStream
+
+  // The default of `PartialFunction#applyOrElse` in the collect operators: it marks an element at which the
+  // partial function is not defined, without allocating.
+  private[stream] val noValueFn: Any => Any = (_: Any) => NoValue
 }

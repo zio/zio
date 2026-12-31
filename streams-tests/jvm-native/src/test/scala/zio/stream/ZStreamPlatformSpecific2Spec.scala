@@ -15,6 +15,79 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
   def spec = suite("ZStream JVM - Native")(
     suite("Constructors")(
       suite("fromFile")(
+        test("fromFile reads an existing file on every run") {
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromFile"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            val text = ZStream.fromFile(path.toFile, 24).via(ZPipeline.utf8Decode).mkString
+            for {
+              _ <-
+                ZIO.attempt(Files.write(path, "some text in a file of 37 characters.".getBytes(StandardCharsets.UTF_8)))
+              first  <- text
+              second <- text
+            } yield assertTrue(
+              first == "some text in a file of 37 characters.",
+              second == "some text in a file of 37 characters."
+            )
+          }
+        },
+        test("fromFileName reads an existing file on every run") {
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromFileName"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            val text = ZStream.fromFileName(path.toString, 24).via(ZPipeline.utf8Decode).mkString
+            for {
+              _ <-
+                ZIO.attempt(Files.write(path, "some text in a file of 37 characters.".getBytes(StandardCharsets.UTF_8)))
+              first  <- text
+              second <- text
+            } yield assertTrue(
+              first == "some text in a file of 37 characters.",
+              second == "some text in a file of 37 characters."
+            )
+          }
+        },
+        test("fromFileURI reads an existing file on every run") {
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempFile("stream", "fromFileURI"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            val text = ZStream.fromFileURI(path.toUri, 24).via(ZPipeline.utf8Decode).mkString
+            for {
+              _ <-
+                ZIO.attempt(Files.write(path, "some text in a file of 37 characters.".getBytes(StandardCharsets.UTF_8)))
+              first  <- text
+              second <- text
+            } yield assertTrue(
+              first == "some text in a file of 37 characters.",
+              second == "some text in a file of 37 characters."
+            )
+          }
+        },
+        test("fromFileName fails on a nonexistent file") {
+          assertZIO(ZStream.fromFileName("nonexistent", 24).runDrain.exit)(
+            fails(isSubtype[NoSuchFileException](anything))
+          )
+        },
+        test("fromFile fails the stream when its argument throws") {
+          val error = new IOException("boom")
+          assertZIO(ZStream.fromFile(throw error).runDrain.exit)(fails(equalTo(error)))
+        },
+        test("fromFileName fails the stream on an invalid name") {
+          assertZIO(ZStream.fromFileName("invalid\u0000name", 24).runDrain.exit)(
+            fails(isSubtype[java.nio.file.InvalidPathException](anything))
+          )
+        } @@ jvmOnly,
+        test("fromFileURI fails the stream on a URI without a file system provider") {
+          assertZIO(ZStream.fromFileURI(new java.net.URI("http://localhost/file"), 24).runDrain.exit)(
+            fails(isSubtype[java.nio.file.FileSystemNotFoundException](anything))
+          )
+        } @@ jvmOnly,
         test("reads from an existing file") {
           val data = (0 to 100).mkString
 
