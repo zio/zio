@@ -2875,58 +2875,59 @@ object ZLayer extends ZLayerCompanionVersionSpecific {
           }
         }
       } else {
-        ZIO.fiberIdWith { fiberId =>
-          var resource = null.asInstanceOf[ZIO[A, E, ZEnvironment[B]]]
-          val entry @ (acquire, release) =
-            map.computeIfAbsent(
-              layer,
-              { case layer: ZLayer[A, E, B] =>
-                val promise      = Promise.unsafe.make[E, (FiberRefs.Patch, ZEnvironment[B])](fiberId)
-                val observers    = new AtomicInteger(0)
-                val finalizerRef = new AtomicReference[Exit[Any, Any] => UIO[Any]](ZIO.unitZIOFn)
+        // Only the build and the wait can be interrupted. Once the layer is stored, its promise has to be completed, and
+        // once a caller is counted, it has to add its finalizer.
+        ZIO.uninterruptibleMask { restore =>
+          ZIO.fiberIdWith { fiberId =>
+            var resource = null.asInstanceOf[ZIO[A, E, ZEnvironment[B]]]
+            val entry @ (acquire, release) =
+              map.computeIfAbsent(
+                layer,
+                { case layer: ZLayer[A, E, B] =>
+                  val promise      = Promise.unsafe.make[E, (FiberRefs.Patch, ZEnvironment[B])](fiberId)
+                  val observers    = new AtomicInteger(0)
+                  val finalizerRef = new AtomicReference[Exit[Any, Any] => UIO[Any]](ZIO.unitZIOFn)
 
-                resource = ZIO.uninterruptibleMask { restore =>
-                  val innerScope = Scope.unsafe.make
-                  restore(
-                    layer
-                      .scope(innerScope, self)
-                      .diffFiberRefs
-                  ).exitWith {
-                    case e @ Exit.Success((_, b)) =>
-                      finalizerRef.set { (e: Exit[Any, Any]) =>
-                        ZIO.suspendSucceed {
-                          if (observers.getAndDecrement() == 1) innerScope.close(e)
-                          else Exit.unit
+                  resource = ZIO.suspendSucceed {
+                    val innerScope = Scope.unsafe.make
+                    restore(
+                      layer
+                        .scope(innerScope, self)
+                        .diffFiberRefs
+                    ).exitWith {
+                      case e @ Exit.Success((_, b)) =>
+                        finalizerRef.set { (e: Exit[Any, Any]) =>
+                          ZIO.suspendSucceed {
+                            if (observers.getAndDecrement() == 1) innerScope.close(e)
+                            else Exit.unit
+                          }
                         }
-                      }
-                      observers.incrementAndGet()
-                      scope
-                        .addFinalizerExit(e => ZIO.suspendSucceed(finalizerRef.get.apply(e)))
-                        .as {
-                          promise.unsafe.done(e)
-                          b
-                        }
-                    case e @ Exit.Failure(cause) =>
-                      promise.unsafe.done(e)
-                      innerScope.close(e) *> ZIO.failCause(cause)
+                        observers.incrementAndGet()
+                        scope
+                          .addFinalizerExit(e => ZIO.suspendSucceed(finalizerRef.get.apply(e)))
+                          .as {
+                            promise.unsafe.done(e)
+                            b
+                          }
+                      case e @ Exit.Failure(cause) =>
+                        promise.unsafe.done(e)
+                        innerScope.close(e) *> ZIO.failCause(cause)
+                    }
                   }
+
+                  (
+                    (restore: ZIO.InterruptibilityRestorer) =>
+                      restore(promise.await).exitWith {
+                        case exit: Exit.Success[?] => observers.incrementAndGet(); exit
+                        case exit                  => exit
+                      },
+                    (exit: Exit[Any, Any]) => ZIO.suspendSucceed(finalizerRef.get.apply(exit))
+                  )
                 }
+              )
 
-                (
-                  (restore: ZIO.InterruptibilityRestorer) =>
-                    restore(promise.await).exitWith {
-                      case exit: Exit.Success[?] => observers.incrementAndGet(); exit
-                      case exit                  => exit
-                    },
-                  (exit: Exit[Any, Any]) => ZIO.suspendSucceed(finalizerRef.get.apply(exit))
-                )
-              }
-            )
-
-          if (resource ne null) resource
-          else {
-            // Only the wait can be interrupted: once this caller is counted, it has to add its finalizer
-            ZIO.uninterruptibleMask { restore =>
+            if (resource ne null) resource
+            else {
               acquire(restore)
                 .asInstanceOf[IO[E, (FiberRefs.Patch, ZEnvironment[B])]]
                 .flatMap { case (patch, b) => ZIO.patchFiberRefs(patch) *> scope.addFinalizerExit(release).as(b) }
