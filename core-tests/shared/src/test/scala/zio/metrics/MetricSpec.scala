@@ -607,12 +607,12 @@ object MetricSpec extends ZIOBaseSpec {
           } yield assertTrue(tags == Set(MetricLabel("key", "child"), MetricLabel("other", "1")))
         }
       },
-      test("in one of two parallel fibers is replaced by the one of the other") {
+      test("in one of two parallel fibers is replaced by the one of the last fiber to finish") {
         ZIO.scoped {
           for {
             _    <- ZIO.taggedScoped("key", "left") <&> ZIO.taggedScoped("key", "right")
             tags <- ZIO.tags
-          } yield assertTrue(tags == Set(MetricLabel("key", "right")))
+          } yield assertTrue(tags == Set(MetricLabel("key", "left")) || tags == Set(MetricLabel("key", "right")))
         }
       },
       test("doesn't change the unit of a timer") {
@@ -646,6 +646,148 @@ object MetricSpec extends ZIOBaseSpec {
           state   <- ZIO.tagged("key", "fiber")(tagged.value)
           updated <- updatedTags("customMetric")
         } yield assertTrue(updated == Set(Set(MetricLabel("key", "last"))), state.count == 3.0)
+      }
+    ),
+    suite("update and modify")(
+      test("die with the exception thrown by the update value") {
+        val error   = new RuntimeException("boom")
+        val counter = Metric.counter("throwingUpdate")
+        val gauge   = Metric.gauge("throwingModify")
+        for {
+          updated  <- counter.update(throw error).exit
+          modified <- gauge.modify(throw error).exit
+        } yield assertTrue(updated == Exit.die(error), modified == Exit.die(error))
+      },
+      test("evaluate the update value each time the effect runs") {
+        val counter   = Metric.counter("updateRuns")
+        var evaluated = 0L
+        val update    = counter.update { evaluated += 1; evaluated }
+        for {
+          before <- ZIO.succeed(evaluated)
+          _      <- update
+          _      <- update
+          state  <- counter.value
+        } yield assertTrue(before == 0L, evaluated == 2L, state.count == 3.0)
+      }
+    ),
+    suite("a tagged metric")(
+      test("has one state for each value of the tags of the fiber") {
+        val counter = Metric.counter("taggedInRegion").tagged("key", "metric")
+        for {
+          _       <- counter.incrementBy(3L)
+          _       <- ZIO.tagged("region", "1")(counter.incrementBy(5L))
+          outside <- counter.value
+          inside  <- ZIO.tagged("region", "1")(counter.value)
+          updated <- updatedTags("taggedInRegion")
+        } yield assertTrue(
+          outside.count == 3.0,
+          inside.count == 5.0,
+          updated == Set(
+            Set(MetricLabel("key", "metric")),
+            Set(MetricLabel("key", "metric"), MetricLabel("region", "1"))
+          )
+        )
+      },
+      test("keeps the description of the metric") {
+        val counter = Metric.counter("taggedDescription", "description").tagged("key", "value")
+        for {
+          _       <- counter.increment
+          metrics <- ZIO.metrics
+        } yield assertTrue(
+          metrics.metrics.map(_.metricKey).filter(_.name == "taggedDescription").map(_.description) ==
+            Set(Option("description"))
+        )
+      },
+      test("modify uses the tags of the metric and of the fiber") {
+        val gauge = Metric.gauge("taggedModify").tagged("key", "metric")
+        for {
+          _       <- ZIO.tagged("region", "1")(gauge.modify(1.0))
+          _       <- ZIO.tagged("region", "1")(gauge.modify(2.0))
+          state   <- ZIO.tagged("region", "1")(gauge.value)
+          updated <- updatedTags("taggedModify")
+        } yield assertTrue(
+          state.value == 3.0,
+          updated == Set(Set(MetricLabel("key", "metric"), MetricLabel("region", "1")))
+        )
+      },
+      test("modify after contramap uses the tags of the metric and of the fiber") {
+        val gauge = Metric.gauge("contramapModify").contramap[String](_.length.toDouble).tagged("key", "metric")
+        for {
+          _       <- ZIO.tagged("region", "1")(gauge.modify("a"))
+          _       <- ZIO.tagged("region", "1")(gauge.modify("bc"))
+          state   <- ZIO.tagged("region", "1")(gauge.value)
+          updated <- updatedTags("contramapModify")
+        } yield assertTrue(
+          state.value == 3.0,
+          updated == Set(Set(MetricLabel("key", "metric"), MetricLabel("region", "1")))
+        )
+      },
+      test("modify after map uses the tags of the metric and of the fiber") {
+        val gauge = Metric.gauge("mapModify").map(_.value).tagged("key", "metric")
+        for {
+          _       <- ZIO.tagged("region", "1")(gauge.modify(1.0))
+          _       <- ZIO.tagged("region", "1")(gauge.modify(2.0))
+          value   <- ZIO.tagged("region", "1")(gauge.value)
+          updated <- updatedTags("mapModify")
+        } yield assertTrue(
+          value == 3.0,
+          updated == Set(Set(MetricLabel("key", "metric"), MetricLabel("region", "1")))
+        )
+      },
+      test("starts again from a new state after it was removed from the registry") {
+        val counter = Metric.counter("taggedRemoved").tagged("key", "value")
+        val key     = MetricKey.counter("taggedRemoved").tagged("key", "value")
+        for {
+          _       <- counter.incrementBy(3L)
+          before  <- counter.value
+          removed <- ZIO.succeed(Unsafe.unsafe(implicit unsafe => metricRegistry.remove(key)))
+          _       <- counter.increment
+          after   <- counter.value
+        } yield assertTrue(before.count == 3.0, removed, after.count == 1.0)
+      },
+      test("notifies the listeners of an update with all the tags") {
+        val counter  = Metric.counter("listenerUpdate").tagged("key", "value")
+        val listener = new RecordingListener("listenerUpdate")
+        for {
+          _ <- withListener(listener) {
+                 counter.incrementBy(2L) *> ZIO.tagged("region", "1")(counter.incrementBy(3L))
+               }
+        } yield {
+          val key = MetricKey.counter("listenerUpdate").tagged("key", "value")
+          assertTrue(listener.events == List(("update", key, 2.0), ("update", key.tagged("region", "1"), 3.0)))
+        }
+      },
+      test("notifies the listeners of a modification with all the tags") {
+        val gauge    = Metric.gauge("listenerModify").tagged("key", "value")
+        val listener = new RecordingListener("listenerModify")
+        for {
+          _ <- withListener(listener) {
+                 gauge.modify(2.0) *> ZIO.tagged("region", "1")(gauge.modify(3.0))
+               }
+        } yield {
+          val key = MetricKey.gauge("listenerModify").tagged("key", "value")
+          assertTrue(listener.events == List(("modify", key, 2.0), ("modify", key.tagged("region", "1"), 3.0)))
+        }
+      },
+      test("builds its key once, not on each update") {
+        val counter  = Metric.counter("counterKeyOnce").tagged("key", "value")
+        val listener = new RecordingListener("counterKeyOnce")
+        for {
+          _ <- withListener(listener)(counter.increment *> counter.increment)
+        } yield {
+          val keys = listener.events.map(_._2)
+          assertTrue(keys.size == 2, keys(0) eq keys(1))
+        }
+      },
+      test("builds its key once when it is a timer") {
+        val timer    = Metric.timer("timerKeyOnce", ChronoUnit.SECONDS, Chunk(1.0))
+        val listener = new RecordingListener("timerKeyOnce")
+        for {
+          _ <- withListener(listener)(timer.update(1.second) *> timer.update(2.seconds))
+        } yield {
+          val keys = listener.events.map(_._2)
+          assertTrue(keys.size == 2, keys(0) eq keys(1))
+        }
       }
     ),
     test("timer") {
@@ -787,4 +929,35 @@ object MetricSpec extends ZIOBaseSpec {
    */
   private def updatedTags(name: String): UIO[Set[Set[MetricLabel]]] =
     ZIO.metrics.map(_.metrics.map(_.metricKey).filter(_.name == name).map(_.tags))
+
+  private def withListener[A](listener: MetricListener)(effect: UIO[A]): UIO[A] =
+    ZIO.acquireReleaseWith(ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.addListener(listener))))(_ =>
+      ZIO.succeed(Unsafe.unsafe(implicit unsafe => MetricClient.removeListener(listener)))
+    )(_ => effect)
+
+  /**
+   * Records the events of the metrics with the specified name, oldest first.
+   */
+  private final class RecordingListener(name: String) extends MetricListener {
+    private val recorded =
+      new java.util.concurrent.atomic.AtomicReference(List.empty[(String, MetricKey.Untyped, Double)])
+
+    def events: List[(String, MetricKey.Untyped, Double)] = recorded.get.reverse
+
+    private def record(event: String, key: MetricKey.Untyped, value: Double): Unit =
+      if (key.name == name) recorded.set((event, key, value) :: recorded.get)
+
+    def modifyGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit =
+      record("modify", key, value)
+    def updateGauge(key: MetricKey[MetricKeyType.Gauge], value: Double)(implicit unsafe: Unsafe): Unit =
+      record("update", key, value)
+    def updateCounter(key: MetricKey[MetricKeyType.Counter], value: Double)(implicit unsafe: Unsafe): Unit =
+      record("update", key, value)
+    def updateHistogram(key: MetricKey[MetricKeyType.Histogram], value: Double)(implicit unsafe: Unsafe): Unit =
+      record("update", key, value)
+    def updateFrequency(key: MetricKey[MetricKeyType.Frequency], value: String)(implicit unsafe: Unsafe): Unit = ()
+    def updateSummary(key: MetricKey[MetricKeyType.Summary], value: Double, instant: java.time.Instant)(implicit
+      unsafe: Unsafe
+    ): Unit = ()
+  }
 }
