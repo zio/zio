@@ -9,25 +9,25 @@ object FailureRenderingExpected {
     "labelled conjunction" ->
       """  §[31m✗ §[0m§[1m§[34m1§[0m§[0m §[31mwas not equal to§[0m §[1m§[34m2§[0m§[0m
   §[33m§[1mlbl§[0m§[0m
-  §[1m§[0m§[1m§[33m§[0m§[0m§[1mequalTo§[0m
+  §[1m§[36m§[34m1§[0m did not satisfy §[36m§[0m§[0m§[1m§[33mequalTo§[0m§[0m§[1m§[36m(2)§[0m§[0m§[0m
   §[36mat FailureRenderingSpec.scala:23 §[0m
   §[31m✗ §[0m§[1m§[34m1§[0m§[0m §[31mwas not equal to§[0m §[1m§[34m3§[0m§[0m
   §[33m§[1mlbl§[0m§[0m
-  §[1m§[0m§[1m§[33m§[0m§[0m§[1mequalTo§[0m
+  §[1m§[36m§[34m1§[0m did not satisfy §[36m§[0m§[0m§[1m§[33mequalTo§[0m§[0m§[1m§[36m(3)§[0m§[0m§[0m
   §[36mat FailureRenderingSpec.scala:23 §[0m""",
     "labelled disjunction" ->
       """  §[31m✗ §[0m§[1m§[34m1§[0m§[0m §[31mwas not equal to§[0m §[1m§[34m2§[0m§[0m
   §[33m§[1ma§[0m§[0m
-  §[1m§[0m§[1m§[33m§[0m§[0m§[1mequalTo§[0m
+  §[1m§[36m§[34m1§[0m did not satisfy §[36m§[0m§[0m§[1m§[33mequalTo§[0m§[0m§[1m§[36m(2)§[0m§[0m§[0m
   §[36mat FailureRenderingSpec.scala:24 §[0m
   §[31m✗ §[0m§[1m§[34m2§[0m§[0m §[31mwas not equal to§[0m §[1m§[34m3§[0m§[0m
   §[33m§[1mb§[0m§[0m
-  §[1m§[0m§[1m§[33m§[0m§[0m§[1mequalTo§[0m
+  §[1m§[36m§[34m2§[0m did not satisfy §[36m§[0m§[0m§[1m§[33mequalTo§[0m§[0m§[1m§[36m(3)§[0m§[0m§[0m
   §[36mat FailureRenderingSpec.scala:24 §[0m""",
     "negation" ->
       """  §[31m✗ §[0m§[1m§[34m1§[0m§[0m §[35mwas equal to§[0m §[1m§[34m1§[0m§[0m
   §[33m§[1mneg§[0m§[0m
-  §[1m§[0m§[1m§[33m§[0m§[0m§[1mequalTo§[0m
+  §[1m§[36m§[34m1§[0m did not satisfy §[36m§[0m§[0m§[1m§[33mequalTo§[0m§[0m§[1m§[36m(1)§[0m§[0m§[0m
   §[36mat FailureRenderingSpec.scala:25 §[0m""",
     "labelled assertions" ->
       """  §[31m✗ §[0m§[1m§[34m1§[0m§[0m §[31mwas not equal to§[0m §[1m§[34m2§[0m§[0m

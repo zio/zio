@@ -167,13 +167,29 @@ sealed trait TestTrace[+A] { self =>
 
   /**
    * Sets the source code of the whole assertion on every node in the tree,
-   * nested children included. A `None` argument clears it.
+   * nested children included. A `None` argument leaves the trace unchanged.
    */
-  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] = {
-    val changesTrace = completeCode.isDefined || TestTrace.hasCompleteCode(self)
-    if (changesTrace) TestTrace.setCompleteCode(self, completeCode)
-    else self
-  }
+  final def withCompleteCode(completeCode: Option[String]): TestTrace[A] =
+    if (completeCode.isDefined) {
+      self match {
+        case node: TestTrace.Node[_] =>
+          node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
+        case TestTrace.AndThen(left, right) =>
+          TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
+        case and: TestTrace.And =>
+          TestTrace
+            .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case or: TestTrace.Or =>
+          TestTrace
+            .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case not: TestTrace.Not =>
+          TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
+      }
+    } else {
+      self
+    }
 
   /**
    * Sets `genFailureDetails` on every node of the tree, nested children
@@ -342,44 +358,6 @@ object TestTrace {
    * The message of a node built without one.
    */
   private val defaultMessage: ErrorMessage = ErrorMessage.choice("Result was true", "Result was false")
-
-  /**
-   * Returns `true` when a node of `trace`, nested children included, has its
-   * complete code set: exactly when `withCompleteCode(None)` changes `trace`.
-   */
-  private def hasCompleteCode(trace: TestTrace[_]): Boolean =
-    trace match {
-      case node: TestTrace.Node[_] =>
-        node.completeCode.isDefined || (node.children match {
-          case Some(children) => hasCompleteCode(children)
-          case None           => false
-        })
-      case TestTrace.AndThen(left, right) => hasCompleteCode(left) || hasCompleteCode(right)
-      case and: TestTrace.And             => hasCompleteCode(and.left) || hasCompleteCode(and.right)
-      case or: TestTrace.Or               => hasCompleteCode(or.left) || hasCompleteCode(or.right)
-      case not: TestTrace.Not             => hasCompleteCode(not.trace)
-    }
-
-  /**
-   * Sets `completeCode` on every node of `trace`, nested children included.
-   */
-  private def setCompleteCode[A](trace: TestTrace[A], completeCode: Option[String]): TestTrace[A] =
-    trace match {
-      case node: TestTrace.Node[_] =>
-        node.copy(completeCode = completeCode, children = node.children.map(setCompleteCode(_, completeCode)))
-      case TestTrace.AndThen(left, right) =>
-        TestTrace.AndThen(setCompleteCode(left, completeCode), setCompleteCode(right, completeCode))
-      case and: TestTrace.And =>
-        TestTrace
-          .And(setCompleteCode(and.left, completeCode), setCompleteCode(and.right, completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case or: TestTrace.Or =>
-        TestTrace
-          .Or(setCompleteCode(or.left, completeCode), setCompleteCode(or.right, completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case not: TestTrace.Not =>
-        TestTrace.Not(setCompleteCode(not.trace, completeCode)).asInstanceOf[TestTrace[A]]
-    }
 
   /**
    * A marker on a node of a trace.
