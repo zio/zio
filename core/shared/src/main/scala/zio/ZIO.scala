@@ -6514,7 +6514,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
               )
             ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
           } else {
-            raceSleep(f, limit, caller.id)
+            raceSleep(f, limit)
           }
         } else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
         else runInterrupted(caller, status.runtimeFlags).as(b())
@@ -6525,24 +6525,24 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
      * `ClockLive` is known to sleep with its scheduler: `TestClock` or a user's
      * clock may do something else, so their `sleep` has to be called.
      */
-    private def raceSleep[B1 >: B](f: A => B1, duration: Duration, callerId: FiberId)(implicit
-      trace: Trace
-    ): ZIO[R, E, B1] =
-      self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
-        (winner, loser) =>
-          winner.await.flatMap { exit =>
-            loser.interruptAs(callerId) *> winner.inheritAll *> exit.mapExit(f)
-          },
-        (winner, loser) =>
-          winner.await.flatMap {
-            case e: Exit.Failure[Nothing] =>
-              loser.interruptAs(callerId) *> loser.inheritAll *> e
-            case _ =>
-              loser.interruptAs(callerId) *> loser.inheritAll.as(b())
-          },
-        null,
-        FiberScope.global
-      )
+    private def raceSleep[B1 >: B](f: A => B1, duration: => Duration)(implicit trace: Trace): ZIO[R, E, B1] =
+      ZIO.fiberIdWith { parentFiberId =>
+        self.raceFibersWith[R, Nothing, E, Unit, B1](ZIO.sleep(duration).interruptible)(
+          (winner, loser) =>
+            winner.await.flatMap { exit =>
+              loser.interruptAs(parentFiberId) *> winner.inheritAll *> exit.mapExit(f)
+            },
+          (winner, loser) =>
+            winner.await.flatMap {
+              case e: Exit.Failure[Nothing] =>
+                loser.interruptAs(parentFiberId) *> loser.inheritAll *> e
+              case _ =>
+                loser.interruptAs(parentFiberId) *> loser.inheritAll.as(b())
+            },
+          null,
+          FiberScope.global
+        )
+      }
 
     /**
      * Runs the effect in a child fiber that is interrupted before it starts,
