@@ -698,10 +698,19 @@ object TestAspect extends TimeoutVariants {
     restoreTestEnvironment >>> flaky
   }
 
+  /**
+   * Counts the runs that a schedule adds. The step that ends the schedule adds
+   * none.
+   */
+  private def annotateContinue(annotation: TestAnnotation[Int])(implicit
+    trace: Trace
+  ): (Any, Any, Schedule.Decision) => UIO[Any] = {
+    case (_, _, _: Schedule.Decision.Continue) => Annotations.annotate(annotation, 1)
+    case _                                     => ZIO.unit
+  }
+
   private def flakyImpl[R, E](test: ZIO[R, TestFailure[E], TestSuccess])(n: Int)(implicit trace: Trace) =
-    test.catchAll(_ =>
-      ZIO.yieldNow *> test.tapError(_ => Annotations.annotate(TestAnnotation.retried, 1)).retryN(n - 1)
-    )
+    test.catchAll(_ => ZIO.yieldNow *> (Annotations.annotate(TestAnnotation.retried, 1) *> test).retryN(n - 1))
 
   /**
    * An aspect that runs each test on its own separate fiber.
@@ -1015,7 +1024,7 @@ object TestAspect extends TimeoutVariants {
         val repeatSchedule: Schedule[R0, TestSuccess, TestSuccess] =
           schedule
             .zipRight(Schedule.identity[TestSuccess])
-            .tapOutput(_ => Annotations.annotate(TestAnnotation.repeated, 1))
+            .onDecision(annotateContinue(TestAnnotation.repeated))
         Live.withLive(test)(_.repeat(repeatSchedule))
       }
     }
@@ -1090,7 +1099,7 @@ object TestAspect extends TimeoutVariants {
         test: ZIO[R, TestFailure[E], TestSuccess]
       )(implicit trace: Trace): ZIO[R, TestFailure[E], TestSuccess] = {
         val retrySchedule: Schedule[R0, TestFailure[E0], Any] =
-          schedule.tapOutput(_ => Annotations.annotate(TestAnnotation.retried, 1))
+          schedule.onDecision(annotateContinue(TestAnnotation.retried))
         Live.withLive(test)(_.retry(retrySchedule))
       }
     }

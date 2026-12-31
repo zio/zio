@@ -166,6 +166,32 @@ object TestAspectSpec extends ZIOBaseSpec {
       case TestFailure.Assertion(_, _) => true
       case TestFailure.Runtime(_, _)   => false
     },
+    test("each retry and repeat counts once in the annotations of a test") {
+      def count(annotation: TestAnnotation[Int], failures: Int, aspect: TestAspectPoly) =
+        for {
+          runs   <- Ref.make(0)
+          result <- Ref.make(0)
+          spec = test("test")(runs.updateAndGet(_ + 1).map(n => assertTrue(n > failures))) @@
+                   aspect @@ after(Annotations.get(annotation).flatMap(result.set))
+          _     <- execute(spec)
+          count <- result.get
+        } yield count
+      for {
+        flakyOnce  <- count(TestAnnotation.retried, 1, flaky(5))
+        flakyTwice <- count(TestAnnotation.retried, 2, flaky(5))
+        retryOnce  <- count(TestAnnotation.retried, 1, retry(Schedule.recurs(5)))
+        exhausted  <- count(TestAnnotation.retried, 9, retry(Schedule.recurs(2)))
+        repeated   <- count(TestAnnotation.repeated, 0, repeat(Schedule.recurs(2)))
+        nonFlaky2  <- count(TestAnnotation.repeated, 0, nonFlaky(2))
+      } yield assertTrue(
+        flakyOnce == 1,
+        flakyTwice == 2,
+        retryOnce == 1,
+        exhausted == 2,
+        repeated == 2,
+        nonFlaky2 == 2
+      )
+    },
     test("flaky retries a test that fails") {
       for {
         ref <- Ref.make(0)
