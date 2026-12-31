@@ -178,7 +178,7 @@ We can time out a stream that takes too long to produce its next chunk. The limi
 stream.timeoutFail(new TimeoutException)(10.seconds)
 ```
 
-Or we can switch to another stream with `ZStream#timeoutTo` if the first stream does not produce its next chunk within the duration; no time limit applies to the stream we switch to:
+Or we can switch to another stream with `ZStream#timeoutTo` if the first stream does not produce its next chunk within the duration; no time limit applies to the stream we switch to. With any of these operators, a duration that is zero or negative times out at once, and the first stream doesn't run, except in an uninterruptible region:
 
 ```scala mdoc:silent:nest
 val alternative = ZStream.fromZIO(ZIO.attempt(???))

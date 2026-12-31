@@ -2,6 +2,7 @@ package zio.stream
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.compression.CompressionException
+import zio.stream.internal.Size
 import zio.{Chunk, ZIO, Trace}
 
 import java.util.zip.{DataFormatException, Inflater}
@@ -15,7 +16,9 @@ private object Inflate {
   )(implicit trace: Trace): ZChannel[Any, Err, Chunk[Byte], Done, Err, Chunk[Byte], Done] =
     ZChannel.unwrapScoped {
       ZIO
-        .acquireRelease(ZIO.succeed((new Array[Byte](bufferSize), new Inflater(noWrap)))) { case (_, inflater) =>
+        .acquireRelease(
+          ZIO.succeed((new Array[Byte](Size.atLeastOne("inflate", "bufferSize", bufferSize)), new Inflater(noWrap)))
+        ) { case (_, inflater) =>
           ZIO.succeed(inflater.end())
         }
         .map { case (buffer, inflater) =>

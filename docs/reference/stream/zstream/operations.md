@@ -907,7 +907,7 @@ The chunk-based operators have the same choices: `ZStream#bufferChunks` (bounded
 
 ## Debouncing
 
-The `ZStream#debounce(d)` operator emits an element only after `d` has passed without a newer element; a newer element arriving within `d` replaces the held one. Elements that arrive in the same chunk count as one burst, so only the last element of each chunk is considered. It does not enforce a minimum spacing between elements; for that, see [Throttling](#throttling):
+The `ZStream#debounce(d)` operator emits an element only after `d` has passed without a newer element; a newer element arriving within `d` replaces the held one. Elements that arrive in the same chunk count as one burst, so only the last element of each chunk is considered. With a zero or negative `d`, nothing is held back: the last element of every chunk is emitted. It does not enforce a minimum spacing between elements; for that, see [Throttling](#throttling):
 
 ```scala mdoc:silent:nest
 val stream = (
@@ -937,7 +937,7 @@ val enforced = ZStream(1, 2, 3, 4).rechunk(1).throttleEnforce(2, 1.second)(_.siz
 
 ### Halting and Interrupting
 
-`ZStream#haltWhen(effect)` and `ZStream#haltAfter(duration)` end the stream once the effect completes or the duration has passed, but only between chunks: a chunk that is being pulled is still emitted. `ZStream#interruptWhen(effect)` and `ZStream#interruptAfter(duration)` also interrupt the pull in progress, so the stream ends at once. In both cases the stream ends successfully, unless the effect fails, in which case the stream fails with that error. `ZStream#haltWhen` and `ZStream#interruptWhen` also accept a `Promise`:
+`ZStream#haltWhen(effect)` and `ZStream#haltAfter(duration)` end the stream once the effect completes or the duration has passed, but only between chunks: a chunk that is being pulled is still emitted. `ZStream#interruptWhen(effect)` and `ZStream#interruptAfter(duration)` also interrupt the pull in progress, so the stream ends at once. In both cases the stream ends successfully, unless the effect fails, in which case the stream fails with that error. A zero or negative duration has already elapsed, so `ZStream#haltAfter` and `ZStream#interruptAfter` then return an empty stream, without running the original one. `ZStream#haltWhen` and `ZStream#interruptWhen` also accept a `Promise`:
 
 ```scala mdoc:silent:nest
 val slow = ZStream.fromZIO(ZIO.sleep(5.seconds).as(1))

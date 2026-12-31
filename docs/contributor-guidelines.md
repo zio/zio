@@ -44,7 +44,7 @@ Follow the [Coding Guidelines](coding-guidelines.md). Before you open a pull req
 - `fmt` formats all the code. CI rejects unformatted code.
 - `build` formats the code and then runs the JVM tests.
 
-CI also tests Scala.js, Scala Native, and Scala 2.12, 2.13 and 3, so you don't have to run those yourself.
+CI also tests Scala.js, Scala Native, and Scala 2.13 and 3, so you don't have to run those yourself.
 
 If you changed a public API or a page in `docs`, check that the documentation examples still compile. This needs a larger thread stack than the default, so start it from your terminal:
 

@@ -126,8 +126,8 @@ object ZStreamAspect {
 
   /**
    * An aspect that rechunks the stream into chunks of `n` elements. The last
-   * chunk may hold fewer. When `n` is less than 1, the chunks hold one element
-   * each.
+   * chunk may hold fewer. The stream dies with an `IllegalArgumentException` if
+   * `n` is below 1.
    */
   def rechunk(n: Int): ZStreamAspect[Nothing, Any, Nothing, Any, Nothing, Any] =
     new ZStreamAspect[Nothing, Any, Nothing, Any, Nothing, Any] {

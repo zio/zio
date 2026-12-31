@@ -4,6 +4,7 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptNative, jvmOnly}
 import zio.test._
 
+import scala.collection.Factory
 import scala.collection.mutable
 import scala.reflect.ClassTag
 
@@ -318,6 +319,10 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c.flatMap(f).toList)(equalTo(c.toList.flatMap(f.andThen(_.toList))))
       }
     },
+    test("flatMap keeps ints in an array of ints") {
+      val chunk = Chunk(1, 3).flatMap(i => Chunk(i, i + 1))
+      assertTrue(chunk == Chunk(1, 2, 3, 4), chunk.isInstanceOf[Chunk.IntArray])
+    } @@ TestAspect.exceptJS, // on Scala.js, every chunk is built with the tag of references
     suite("flatMap with elements of different classes")(
       test("keeps primitive values of different types and strings") {
         val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))
@@ -787,6 +792,13 @@ object ChunkSpec extends ZIOBaseSpec {
         override def iterator: Iterator[Int] = it
       }
       assert(Chunk.fromIterable(traversableOnceIterable))(equalTo(Chunk(2, 1, 0)))
+    },
+    test("List#to(Chunk)") {
+      assertTrue(List(1, 2, 3).to(Chunk) == Chunk(1, 2, 3))
+    },
+    test("Factory#fromSpecific") {
+      val factory = implicitly[Factory[Int, Chunk[Int]]]
+      assertTrue(factory.fromSpecific(List(1, 2, 3)) == Chunk(1, 2, 3))
     },
     suite("unapplySeq")(
       test("matches a nonempty chunk") {
