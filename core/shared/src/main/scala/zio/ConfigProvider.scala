@@ -826,8 +826,9 @@ object ConfigProvider {
         (e: Throwable) =>
           Config.Error.SourceUnavailable(path, "There was a problem reading environment variables", Cause.fail(e))
 
-      val escapedSeqDelim  = java.util.regex.Pattern.quote(seqDelim)
-      val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim)
+      val escapedSeqDelim = java.util.regex.Pattern.quote(seqDelim)
+      // The names are upper-cased before they are split, so the delimiter must be too
+      val escapedPathDelim = java.util.regex.Pattern.quote(pathDelim.toUpperCase)
 
       def makePathString(path: Chunk[String]): String = path.mkString(pathDelim).toUpperCase
 
