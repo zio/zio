@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit
  * Cuts a chunk of `size` integers into slices of `sliceSize`, and reads each
  * slice once with its iterator: directly, or through `ChunkBuilder#++=`.
  *
+ * In `builderAddAllNested`, each slice is a slice of another slice.
+ *
  * In `mixedIterator`, the slices come in turn from arrays of three classes and
  * from a vector, as in an application where the same code reads many kinds of
  * chunks. The JIT compiler can't remove the loop that skips elements there.
@@ -28,6 +30,7 @@ class ChunkSliceBenchmarks {
 
   var arraySlices: Array[Chunk[Int]]  = _
   var vectorSlices: Array[Chunk[Int]] = _
+  var nestedSlices: Array[Chunk[Int]] = _
   var mixedSlices: Array[Chunk[Any]]  = _
 
   @Setup(Level.Trial)
@@ -42,6 +45,7 @@ class ChunkSliceBenchmarks {
       vector
     )
     arraySlices = starts.map(start => array.drop(start).take(sliceSize))
+    nestedSlices = starts.map(start => array.drop(1).slice(start, start + sliceSize))
     vectorSlices = starts.map(start => vector.drop(start).take(sliceSize))
     mixedSlices = starts.zipWithIndex.map { case (start, i) => mixed(i % 4).drop(start).take(sliceSize) }
   }
@@ -65,11 +69,16 @@ class ChunkSliceBenchmarks {
   }
 
   @Benchmark
-  def builderAddAll(): Chunk[Int] = {
+  def builderAddAll(): Chunk[Int] = addAll(arraySlices)
+
+  @Benchmark
+  def builderAddAllNested(): Chunk[Int] = addAll(nestedSlices)
+
+  private def addAll(slices: Array[Chunk[Int]]): Chunk[Int] = {
     val builder = ChunkBuilder.make[Int](size)
     var i       = 0
-    while (i < arraySlices.length) {
-      builder ++= arraySlices(i)
+    while (i < slices.length) {
+      builder ++= slices(i)
       i += 1
     }
     builder.result()

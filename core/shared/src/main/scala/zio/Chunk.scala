@@ -912,8 +912,12 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   override def slice(from: Int, until: Int): Chunk[A] = {
     val start = if (from < 0) 0 else if (from > length) length else from
     val end   = if (until < start) start else if (until > length) length else until
-    if (depth > Chunk.MaxDepthBeforeMaterialize) Chunk.Slice(self.materialize, start, end - start)
-    else Chunk.Slice(self, start, end - start)
+    self match {
+      case Chunk.Slice(c, o, _) => Chunk.Slice(c, o + start, end - start)
+      case _ =>
+        if (depth > Chunk.MaxDepthBeforeMaterialize) Chunk.Slice(self.materialize, start, end - start)
+        else Chunk.Slice(self, start, end - start)
+    }
   }
 
   /**
@@ -2044,7 +2048,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override def iterator: Iterator[A] =
       if (coversArray) array.iterator
-      else array.iterator.drop(offset).take(length) // `slice` would read the elements before `offset` one at a time
+      else array.iterator.slice(offset, offset + length)
 
     override def materialize[A1 >: A]: Chunk[A1] =
       self
