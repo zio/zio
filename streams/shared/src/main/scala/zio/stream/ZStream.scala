@@ -5950,17 +5950,22 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
   /**
    * The failure handler of `combine` and `combineChunks`: a failure with `None`
-   * ends the stream, a failure with `Some(e)` fails it with `e`, and a cause
-   * with no failure (a defect, an interruption) is kept as it is.
+   * ends the stream, a failure with `Some(e)` fails it with `e` and keeps its
+   * trace, spans and annotations, and a cause with no failure (a defect, an
+   * interruption) is kept as it is.
    */
   private def endOrFailCause[E](
     cause: Cause[Option[E]]
-  ): Exit[E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] =
-    cause.failureOrCause match {
-      case Left(None)            => ZChannel.unitChannelExit
-      case Left(Some(e))         => Exit.fail(e)
-      case Right(causeNoFailure) => Exit.failCause(causeNoFailure)
-    }
+  ): Exit[E, ZChannel[Any, Any, Any, Any, Nothing, Nothing, Any]] = {
+    val fail       = cause.firstFailOrNull
+    val hasFailure = fail ne null
+    if (hasFailure)
+      fail.value match {
+        case None    => ZChannel.unitChannelExit
+        case Some(e) => Exit.failCause(Cause.Fail(e, fail.trace, fail.spans, fail.annotations))
+      }
+    else Exit.failCause(cause.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+  }
 
   /**
    * Creates a stream from an effect producing a value of type `A`, which is
