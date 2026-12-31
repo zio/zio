@@ -3689,8 +3689,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       val chunkSize = chunkSize0
       val stepSize  = stepSize0
 
-      def slidingChunk(chunk: Chunk[A], in: Chunk[A]): (Chunk[A], Chunk[Chunk[A]]) = {
-        val updatedChunk = chunk ++ in
+      // `skip` is the number of elements between the last window and the next
+      // one that have not arrived yet. It is larger than 0 only when `stepSize`
+      // is larger than `chunkSize`, and then `chunk` is empty.
+      def slidingChunk(chunk: Chunk[A], skip: Int, in: Chunk[A]): (Chunk[A], Int, Chunk[Chunk[A]]) = {
+        val updatedChunk = chunk ++ in.drop(skip)
+        val remaining    = (skip - in.length).max(0)
         val length       = updatedChunk.length
         if (length >= chunkSize) {
           val array      = new Array[Chunk[A]]((length - chunkSize) / stepSize + 1)
@@ -3701,16 +3705,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             arrayIndex += 1
             chunkIndex += stepSize
           }
-          (updatedChunk.drop(chunkIndex), Chunk.fromArray(array))
-        } else (updatedChunk, Chunk.empty)
+          (updatedChunk.drop(chunkIndex), (chunkIndex - length).max(0), Chunk.fromArray(array))
+        } else (updatedChunk, remaining, Chunk.empty)
       }
 
-      def sliding(chunk: Chunk[A], written: Boolean): ZChannel[Any, E, Chunk[A], Any, E, Chunk[Chunk[A]], Any] =
+      def sliding(
+        chunk: Chunk[A],
+        skip: Int,
+        written: Boolean
+      ): ZChannel[Any, E, Chunk[A], Any, E, Chunk[Chunk[A]], Any] =
         ZChannel.readWithCause(
           in => {
-            val (updatedChunk, out) = slidingChunk(chunk, in)
-            if (out.isEmpty) sliding(updatedChunk, written)
-            else ZChannel.write(out) *> sliding(updatedChunk, true)
+            val (updatedChunk, updatedSkip, out) = slidingChunk(chunk, skip, in)
+            if (out.isEmpty) sliding(updatedChunk, updatedSkip, written)
+            else ZChannel.write(out) *> sliding(updatedChunk, updatedSkip, true)
           },
           err => {
             val index = if (written && chunkSize > stepSize) chunkSize - stepSize else 0
@@ -3724,7 +3732,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
           }
         )
 
-      ZStream.fromChannel(self.channel >>> sliding(Chunk.empty, false))
+      ZStream.fromChannel(self.channel >>> sliding(Chunk.empty, 0, false))
     }
 
   /**

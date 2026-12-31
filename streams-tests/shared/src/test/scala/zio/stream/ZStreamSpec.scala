@@ -5199,6 +5199,18 @@ object ZStreamSpec extends ZIOBaseSpec {
               } yield assert(result1)(equalTo(result2))
             }
           },
+          test("emits the same windows for every chunking when stepSize is larger than chunkSize") {
+            check(Gen.int(0, 30), Gen.int(1, 4), Gen.int(1, 12), Gen.int(1, 31)) { (n, chunkSize, stepSize, rechunk) =>
+              val values   = Chunk.fromIterable(1 to n)
+              val expected = Chunk.fromIterator(values.sliding(chunkSize, stepSize).map(Chunk.fromIterable(_)))
+              ZStream
+                .fromChunk(values)
+                .rechunk(rechunk)
+                .sliding(chunkSize, stepSize)
+                .runCollect
+                .map(result => assertTrue(result == expected))
+            }
+          },
           test("is mostly equivalent to ZStream#grouped when stepSize and chunkSize are equal") {
             check(pureStreamOfInts, Gen.int(1, 100)) { case (stream, chunkSize) =>
               for {
