@@ -7044,6 +7044,14 @@ object ZStreamSpec extends ZIOBaseSpec {
             val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(Some(5))
             assertZIO(ZStream.fromZIOOption(fa).runCollect.either)(isLeft(equalTo(5)))
           } @@ zioTag(errors),
+          test("keep the stack trace of the failure") {
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(Some(5))
+            ZStream
+              .fromZIOOption(fa)
+              .runDrain
+              .cause
+              .map(cause => assertTrue(cause.trace.stackTrace.nonEmpty))
+          } @@ zioTag(errors),
           test("do not emit any element") {
             val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(None)
             assertZIO(ZStream.fromZIOOption(fa).runCollect)(equalTo(Chunk()))

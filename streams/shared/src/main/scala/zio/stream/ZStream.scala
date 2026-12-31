@@ -5613,11 +5613,12 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromZIOOption[R, E, A](fa: => ZIO[R, Option[E], A])(implicit trace: Trace): ZStream[R, E, A] =
     new ZStream(
       ZChannel.unwrap(
-        fa.fold(
-          {
-            case Some(e) => ZChannel.fail(e)
-            case _       => ZChannel.unit
-          },
+        fa.foldCause(
+          cause =>
+            Cause.flipCauseOption(cause) match {
+              case Some(cause) => ZChannel.refailCause(cause)
+              case None        => ZChannel.unit
+            },
           a => ZChannel.write(Chunk.single(a))
         )
       )
