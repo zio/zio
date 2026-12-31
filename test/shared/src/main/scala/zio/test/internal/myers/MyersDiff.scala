@@ -83,6 +83,12 @@ final case class DiffResult[A](actions: Chunk[Action[A]]) {
 }
 
 object MyersDiff {
+
+  /**
+   * The largest matrix that a diff computes, in cells. It takes about 16 MB.
+   */
+  private final val MaxMatrixCells = 4000000L
+
   def diffWords(original: String, modified: String): DiffResult[String] =
     diff(
       Chunk.fromIterable(original.split("\\b")),
@@ -159,6 +165,7 @@ object MyersDiff {
   def getLongestCommonSubsequence[A](original: Chunk[A], modified: Chunk[A]): Chunk[A] =
     if (original == null || original.isEmpty || modified == null || modified.isEmpty) Chunk.empty
     else if (original == modified) original
+    else if (original.length.toLong * modified.length > MaxMatrixCells) commonEnds(original, modified)
     else {
 
       val myersMatrix: Array[Array[Int]] = initializeMyersMatrix(original, modified)
@@ -187,6 +194,30 @@ object MyersDiff {
 
       longestCommonSubsequence.result().reverse
     }
+
+  /**
+   * A common subsequence for inputs that are too long for one matrix: the
+   * common start and the common end, and between them the longest common
+   * subsequence when that part is short enough. Otherwise the whole part counts
+   * as changed.
+   */
+  private def commonEnds[A](original: Chunk[A], modified: Chunk[A]): Chunk[A] = {
+    val length = math.min(original.length, modified.length)
+
+    var start = 0
+    while (start < length && original(start) == modified(start)) start += 1
+
+    var end = 0
+    while (end < length - start && original(original.length - 1 - end) == modified(modified.length - 1 - end)) end += 1
+
+    val originalMiddle = original.slice(start, original.length - end)
+    val modifiedMiddle = modified.slice(start, modified.length - end)
+    val middle =
+      if (originalMiddle.length.toLong * modifiedMiddle.length > MaxMatrixCells) Chunk.empty
+      else getLongestCommonSubsequence(originalMiddle, modifiedMiddle)
+
+    original.take(start) ++ middle ++ original.takeRight(end)
+  }
 
   private def initializeMyersMatrix[A](original: Chunk[A], modified: Chunk[A]): Array[Array[Int]] = {
     val originalLength = original.length

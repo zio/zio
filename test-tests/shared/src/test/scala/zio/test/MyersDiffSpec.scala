@@ -65,6 +65,22 @@ object MyersDiffSpec extends ZIOBaseSpec {
         MyersDiff.diff("a\n", "a\n") == DiffResult(Chunk(Keep("a"), Keep("")))
       )
     },
+    test("diffing long strings that differ at one place finds the difference") {
+      import zio.test.internal.myers.Action._
+      val same   = "a" * 20000
+      val result = MyersDiff.diffChars(same + "b" + same, same + "c" + same)
+      assertTrue(
+        result.actions.filter { case Keep(_) => false; case _ => true } == Chunk(Delete("b"), Insert("c")),
+        result.actions.length == 40002
+      )
+    },
+    test("diffing long strings without common parts replaces all of it") {
+      val result = MyersDiff.diffChars("a" * 20000, "b" * 20000)
+      assertTrue(
+        result.applyChanges("a" * 20000) == "b" * 20000,
+        result.actions.length == 40000
+      )
+    },
     test("diffing works for all random strings both ways") {
       check(Gen.string, Gen.string) { (original, modified) =>
         assert(MyersDiff.diffChars(original, modified).applyChanges(original))(equalTo(modified)) &&
