@@ -333,7 +333,11 @@ object TestClock extends Serializable {
     override def unsafe: UnsafeAPI =
       new UnsafeAPI {
         override def currentTime(unit: TimeUnit)(implicit unsafe: Unsafe): Long =
-          unit.convert(clockState.unsafe.get.instant.toEpochMilli, TimeUnit.MILLISECONDS)
+          unit match {
+            case TimeUnit.NANOSECONDS  => currentTime(ChronoUnit.NANOS)
+            case TimeUnit.MICROSECONDS => currentTime(ChronoUnit.MICROS)
+            case _                     => unit.convert(clockState.unsafe.get.instant.toEpochMilli, TimeUnit.MILLISECONDS)
+          }
 
         override def currentTime(unit: ChronoUnit)(implicit unsafe: Unsafe): Long =
           unit.between(Instant.EPOCH, clockState.unsafe.get.instant)
