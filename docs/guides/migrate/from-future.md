@@ -34,6 +34,8 @@ This guide covers:
 
 This page is about the migration path. For the plain conversion functions between `Future` and ZIO, see [How to Interop with Future?](../interop/with-future.md).
 
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
+
 ## The Problem
 
 A `Future` starts running the moment it is created. It cannot be cancelled, it has no type for its error (the error is always a `Throwable`), and every operation that needs to run on a thread pool needs an implicit `ExecutionContext` in scope. At the end of the program, somebody has to call `Await.result` to get a value out.

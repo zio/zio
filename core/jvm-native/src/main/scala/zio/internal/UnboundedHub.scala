@@ -200,6 +200,9 @@ private final class UnboundedHub[A] extends Hub[A] {
         empty
       }
 
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
       def poll(default: A): A = {
         var loop   = true
         var polled = default
