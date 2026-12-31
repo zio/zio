@@ -1209,12 +1209,13 @@ object ZStreamSpec extends ZIOBaseSpec {
             for {
               mainRuns       <- Ref.make(0)
               backgroundRuns <- Ref.make(0)
+              mainStarted    <- Promise.make[Nothing, Unit]
               stream = ZStream
-                         .fromZIO(mainRuns.getAndUpdate(_ + 1))
+                         .fromZIO(mainRuns.getAndUpdate(_ + 1) <* mainStarted.succeed(()))
                          .flatMap(run => if (run == 0) ZStream.never else ZStream(run))
                          .drainFork(
                            ZStream
-                             .fromZIO(backgroundRuns.getAndUpdate(_ + 1))
+                             .fromZIO(mainStarted.await *> backgroundRuns.getAndUpdate(_ + 1))
                              .flatMap(run => if (run == 0) ZStream.fail("Boom") else ZStream.empty)
                          )
               first  <- stream.runCollect.exit
@@ -2886,6 +2887,11 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("groupedWithin")(
+          test("emits no group when the stream only emits empty chunks") {
+            for {
+              result <- ZStream(1, 2, 3).filter(_ > 3).groupedWithin(10, 2.seconds).runCollect
+            } yield assertTrue(result == Chunk.empty)
+          },
           test("group based on time passed") {
             assertWithChunkCoordination(List(Chunk(1, 2), Chunk(3, 4), Chunk.single(5))) { c =>
               val stream = ZStream
@@ -6387,6 +6393,28 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("fails when one side fails before emitting") {
             assertZIO(ZStream.fail("boom").zipLatest(ZStream(1, 2)).runCollect.exit)(fails(equalTo("boom")))
           },
+          test(
+            "combines the last element of the left side with each element of the right side when the left side is first"
+          ) {
+            val left  = ZStream(1, 2)
+            val right = ZStream.fromZIO(ZIO.sleep(1.second)) *> ZStream(10, 20)
+            for {
+              fiber  <- left.zipLatest(right).runCollect.fork
+              _      <- TestClock.adjust(1.second)
+              result <- fiber.join
+            } yield assertTrue(result == Chunk((2, 10), (2, 20)))
+          },
+          test(
+            "combines each element of the left side with the last element of the right side when the right side is first"
+          ) {
+            val left  = ZStream.fromZIO(ZIO.sleep(1.second)) *> ZStream(1, 2)
+            val right = ZStream(10, 20)
+            for {
+              fiber  <- left.zipLatest(right).runCollect.fork
+              _      <- TestClock.adjust(1.second)
+              result <- fiber.join
+            } yield assertTrue(result == Chunk((1, 20), (2, 20)))
+          },
           test("gives the same result when run twice") {
             val stream = ZStream(1).zipLatestWith(ZStream.fromChunks(Chunk(10), Chunk(20)))(_ + _)
             for {
@@ -6559,6 +6587,12 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream.whenCaseZIO(ZIO.succeed(Option.empty[Int])) { case _ => throw exception }.runDrain.exit)(
               dies(equalTo(exception))
             )
+          },
+          test("dies if the given partial function throws an InterruptedException") {
+            val exception = new InterruptedException
+            for {
+              exit <- ZStream.whenCaseZIO(ZIO.succeed(1)) { case _ => throw exception }.runDrain.exit
+            } yield assertTrue(exit == Exit.die(exception))
           },
           test("infers types correctly") {
             trait R
@@ -7107,6 +7141,35 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream.blocking(ZStream.fromIterator(chunk.iterator)).runCollect)(equalTo(chunk))
           }
         },
+        suite("blocking")(
+          test("runs the stream on the blocking executor") {
+            for {
+              blockingExecutor <- ZIO.blockingExecutor
+              executors        <- ZStream.blocking(ZStream.fromZIO(ZIO.executor)).runCollect
+            } yield assertTrue(executors == Chunk(blockingExecutor))
+          },
+          test("dies if its argument throws an InterruptedException") {
+            val exception = new InterruptedException
+            for {
+              exit <- ZStream.blocking(throw exception).runDrain.exit
+            } yield assertTrue(exit == Exit.die(exception))
+          }
+        ),
+        suite("fromIteratorZIO")(
+          test("emits chunks of the given size") {
+            for {
+              chunks <- ZStream.fromIteratorZIO(ZIO.succeed(Iterator(1, 2, 3, 4, 5)), 2).chunks.runCollect
+            } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+          }
+        ),
+        suite("fromJavaIteratorZIO")(
+          test("emits chunks of the given size") {
+            val iterator = java.util.Arrays.asList(1, 2, 3, 4, 5).iterator
+            for {
+              chunks <- ZStream.fromJavaIteratorZIO(ZIO.succeed(iterator), 2).chunks.runCollect
+            } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+          }
+        ),
         suite("fromIteratorScoped")(
           test("is safe to pull again after success") {
             for {

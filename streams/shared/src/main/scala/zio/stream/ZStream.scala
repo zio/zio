@@ -4871,7 +4871,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * still run on the blocking thread until the fiber yields or suspends.
    */
   def blocking[R, E, A](stream: => ZStream[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    ZStream.unwrap(ZIO.blockingExecutor.map(stream.onExecutor(_)))
+    ZStream.unwrap(ZIO.blockingExecutor.map(executor => ZStream.suspend(stream.onExecutor(executor))))
 
   /**
    * Concatenates all of the streams in the chunk to one stream.
@@ -6873,7 +6873,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E1 >: E, O](pf: PartialFunction[A, ZStream[R1, E1, O]])(implicit
       trace: Trace
     ): ZStream[R1, E1, O] =
-      unwrap[R1, E1, O](a().map(pf.applyOrElse(_, ZStream.emptyStreamFn)))
+      unwrap[R1, E1, O](a().map(a => ZStream.suspend(pf.applyOrElse(a, ZStream.emptyStreamFn))))
   }
 
   /**
