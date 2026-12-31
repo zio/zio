@@ -1,9 +1,10 @@
 package zio.internal
 
-import zio.Chunk
+import zio.{Chunk, Duration}
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
-import scala.annotation.tailrec
+
+import java.time.Instant
 
 package object metrics {
 
@@ -12,6 +13,21 @@ package object metrics {
 
   private[metrics] val DoubleOrdering: Ordering[Double] =
     (l, r) => java.lang.Double.compare(l, r)
+
+  /**
+   * Whether `instant` is at most `maxAge` before `now`, and not after it. It is
+   * `Duration.fromInterval(instant, now)` compared with zero and `maxAge`,
+   * without creating the `Duration`.
+   */
+  private[zio] def isWithinMaxAge(instant: Instant, now: Instant, maxAge: Duration): Boolean = {
+    val nanos      = now.getNano - instant.getNano
+    val borrow     = if (nanos < 0) 1 else 0
+    val ageSeconds = now.getEpochSecond - instant.getEpochSecond - borrow
+    val ageNanos   = nanos + borrow * 1000000000
+    val maxSeconds = maxAge.getSeconds
+
+    ageSeconds >= 0 && (ageSeconds < maxSeconds || (ageSeconds == maxSeconds && ageNanos <= maxAge.getNano))
+  }
 
   private[zio] def calculateQuantiles(
     sortedQuantiles: Chunk[Double],

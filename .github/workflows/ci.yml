@@ -243,16 +243,20 @@ jobs:
       uses: coursier/cache-action@v9
     - name: Cache Maven dependencies
       # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
-      # The ZIO snapshots that sbt publishes there for the spec are not cached.
+      # The step after the tests removes what must not be cached.
       uses: actions/cache@v6
       with:
-        path: |
-          ~/.m2/repository
-          !~/.m2/repository/dev/zio/zio*
-        key: maven-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
-        restore-keys: maven-${{ matrix.scala }}-
+        path: ~/.m2/repository
+        key: maven-v2-${{ matrix.scala }}-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+        restore-keys: maven-v2-${{ matrix.scala }}-
     - name: Run tests
       run: sbt -v ++${{ matrix.scala }} test${{ matrix.platform }}
+    - name: Remove files that must not be cached
+      # The ZIO snapshots that sbt publishes for `MavenJunitSpec`, and the files in which Maven records failed downloads.
+      # Excluding them in the `path` of the cache has no effect, because it archives the whole directory.
+      run: |
+        find ~/.m2/repository -name '*.lastUpdated' -delete
+        rm -rf ~/.m2/repository/dev/zio/zio*
     - name: Upload Test Results 2.12
       if: ${{ startsWith(matrix.scala, '2.12.') }}
       uses: actions/upload-artifact@v7
@@ -317,16 +321,20 @@ jobs:
         uses: coursier/cache-action@v9
       - name: Cache Maven dependencies
         # `MavenJunitSpec` runs Maven, which downloads its plugins and the Scala compiler from Maven Central.
-        # The ZIO snapshots that sbt publishes there for the spec are not cached.
+        # The step after the tests removes what must not be cached.
         uses: actions/cache@v6
         with:
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/dev/zio/zio*
-          key: maven-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
-          restore-keys: maven-default-
+          path: ~/.m2/repository
+          key: maven-v2-default-${{ hashFiles('test-junit-tests/maven/pom.xml', 'test-junit-engine-tests/maven/pom.xml') }}
+          restore-keys: maven-v2-default-
       - name: Test on different JVM versions
         run: sbt -v testJVM
+      - name: Remove files that must not be cached
+        # The ZIO snapshots that sbt publishes for `MavenJunitSpec`, and the files in which Maven records failed downloads.
+        # Excluding them in the `path` of the cache has no effect, because it archives the whole directory.
+        run: |
+          find ~/.m2/repository -name '*.lastUpdated' -delete
+          rm -rf ~/.m2/repository/dev/zio/zio*
 
   testPlatforms:
     runs-on: ubuntu-latest
@@ -450,13 +458,13 @@ jobs:
           git commit -m "$commit_message" || echo "No changes to commit"
       - name: Generate a token
         id: generate-token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
       - name: Create Pull Request to Update Docs
-        uses: peter-evans/create-pull-request@v8.1.1
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ steps.generate-token.outputs.token }}
           body: |-
@@ -466,5 +474,8 @@ jobs:
           commit-message: Update ${{ github.event.client_payload.package_name }} docs
                           to ${{ github.event.client_payload.package_version }}
           delete-branch: true
+          labels: |-
+            dependencies
+            documentation
           title: Update ${{ github.event.client_payload.package_name }} docs
                  to ${{ github.event.client_payload.package_version }}

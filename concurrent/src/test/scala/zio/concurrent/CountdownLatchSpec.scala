@@ -26,6 +26,14 @@ object CountdownLatchSpec extends ZIOSpecDefault {
             _      <- ZIO.foreachDiscard(ps)(_.await)
             result <- count.get
           } yield assert(result)(equalTo(10))
+        },
+        test("countDown does nothing once the count is zero") {
+          for {
+            latch <- CountdownLatch.make(2)
+            _     <- latch.countDown.repeatN(4)
+            count <- latch.count
+            _     <- latch.await
+          } yield assert(count)(equalTo(0))
         }
       )
     )

@@ -28,7 +28,7 @@ class TArrayOpsBenchmarks {
   def setup(): Unit = {
     val data = (1 to size).toList
     idx = size / 2
-    array = Unsafe.unsafe(implicit unsafe => unsafeRun(TArray.fromIterable(data).commit))
+    array = unsafeRun(TArray.fromIterable(data).commit)
   }
 
   @Benchmark
@@ -66,6 +66,14 @@ class TArrayOpsBenchmarks {
   @Benchmark
   def reduceOptionSTM(): Option[Int] =
     unsafeRun(array.reduceOptionSTM((a, b) => STM.succeedNow(a + b)).commit)
+
+  @Benchmark
+  def toChunk(): Chunk[Int] =
+    unsafeRun(array.toChunk.commit)
+
+  @Benchmark
+  def toList(): List[Int] =
+    unsafeRun(array.toList.commit)
 
   @Benchmark
   def transform(): Unit =
