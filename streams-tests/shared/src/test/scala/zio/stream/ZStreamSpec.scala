@@ -7083,6 +7083,37 @@ object ZStreamSpec extends ZIOBaseSpec {
               _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
               events  <- log.get
             } yield assertTrue(events == Chunk("open", "emit 1", "emit 2", "close", "next"))
+          },
+          test("releases the iterator with the failure when the iterator throws") {
+            val error = new RuntimeException("boom")
+            for {
+              released <- Ref.make[Option[Exit[Any, Any]]](None)
+              iterator = ZIO.acquireReleaseExit(ZIO.succeed(Iterator(1).map[Int](_ => throw error)))((_, exit) =>
+                           released.set(Some(exit))
+                         )
+              result <- ZStream.fromIteratorScoped[Any, Int](iterator).runDrain.exit
+              exit   <- released.get
+            } yield assertTrue(result == Exit.fail(error), exit.contains(Exit.fail(error)))
+          },
+          test("releases the iterator when the stream is stopped early") {
+            for {
+              log     <- Ref.make(Chunk.empty[String])
+              iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(Iterator(1, 2)))(_ => log.update(_ :+ "close"))
+              result  <- ZStream.fromIteratorScoped[Any, Int](iterator, 1).take(1).runCollect
+              events  <- log.get
+            } yield assertTrue(result == Chunk(1), events == Chunk("open", "close"))
+          },
+          test("releases the iterator when the stream is interrupted") {
+            for {
+              log     <- Ref.make(Chunk.empty[String])
+              started <- Promise.make[Nothing, Unit]
+              iterator = ZIO.acquireRelease(log.update(_ :+ "open").as(Iterator(1, 2)))(_ => log.update(_ :+ "close"))
+              fiber <-
+                ZStream.fromIteratorScoped[Any, Int](iterator).tap(_ => started.succeed(()) *> ZIO.never).runDrain.fork
+              _      <- started.await
+              _      <- fiber.interrupt
+              events <- log.get
+            } yield assertTrue(events == Chunk("open", "close"))
           }
         ),
         test("fromJavaIteratorScoped releases the iterator when the stream ends, before what follows runs") {
