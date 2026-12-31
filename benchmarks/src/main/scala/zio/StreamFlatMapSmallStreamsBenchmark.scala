@@ -27,4 +27,8 @@ class StreamFlatMapSmallStreamsBenchmark {
   @Benchmark
   def fromList(): Long =
     unsafeRun(ZStream.range(0, count).flatMap(i => ZStream.fromIterable(List(i, i))).runCount)
+
+  @Benchmark
+  def fromIterator(): Long =
+    unsafeRun(ZStream.range(0, count).flatMap(i => ZStream.fromIterator(Iterator(i, i))).runCount)
 }

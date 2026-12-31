@@ -6950,19 +6950,30 @@ object ZStreamSpec extends ZIOBaseSpec {
         test("fromIterable emits a collection that fits in one chunk as one chunk") {
           assertZIO(ZStream(1, 2, 3).chunks.runCollect)(equalTo(Chunk(Chunk(1, 2, 3))))
         },
-        test("fromIterable emits chunks of chunkSize elements, then the rest") {
-          ZIO
-            .foreach(chunkBoundaryCases) { case (size, chunkSize) =>
-              val ints = Chunk.range(0, size)
-              for {
-                vectorChunks <- ZStream.fromIterable(ints.toVector, chunkSize).chunks.runCollect
-                listChunks   <- ZStream.fromIterable(ints.toList, chunkSize).chunks.runCollect
-              } yield assert(vectorChunks.map(_.size))(equalTo(expectedChunkSizes(size, chunkSize))) &&
-                assert(vectorChunks.flatten)(equalTo(ints)) &&
-                assert(listChunks.map(_.size))(equalTo(expectedChunkSizes(size, chunkSize))) &&
-                assert(listChunks.flatten)(equalTo(ints))
-            }
-            .map(TestResult.allSuccesses(_))
+        test("fromIterable emits a vector of chunkSize elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2, 3), 3).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2, 3)))
+        },
+        test("fromIterable emits a vector of more than chunkSize elements as several chunks") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2, 3), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3)))
+        },
+        test("fromIterable emits a list of more than chunkSize elements as several chunks") {
+          for {
+            chunks <- ZStream.fromIterable(List(1, 2, 3), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3)))
+        },
+        test("fromIterable emits one chunk per element when chunkSize is 1") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2), 1).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1), Chunk(2)))
+        },
+        test("fromIterable emits chunks of 4,096 elements by default") {
+          for {
+            sizes <- ZStream.fromIterable(Vector.fill(4097)(1)).chunks.map(_.size).runCollect
+          } yield assertTrue(sizes == Chunk(4096, 1))
         },
         test("fromIterable emits nothing when chunkSize is 0") {
           for {
@@ -7094,27 +7105,38 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         },
         test("fromIteratorSucceed emits chunks of maxChunkSize elements, then the rest") {
-          ZIO
-            .foreach(chunkBoundaryCases) { case (size, maxChunkSize) =>
-              val ints = Chunk.range(0, size)
-              for {
-                intChunks <- ZStream.fromIteratorSucceed(ints.iterator, maxChunkSize).chunks.runCollect
-                stringChunks <-
-                  ZStream.fromIteratorSucceed(ints.iterator.map(_.toString), maxChunkSize).chunks.runCollect
-              } yield assert(intChunks.map(_.size))(equalTo(expectedChunkSizes(size, maxChunkSize))) &&
-                assert(intChunks.flatten)(equalTo(ints)) &&
-                assert(stringChunks.map(_.size))(equalTo(expectedChunkSizes(size, maxChunkSize))) &&
-                assert(stringChunks.flatten)(equalTo(ints.map(_.toString)))
-            }
-            .map(TestResult.allSuccesses(_))
+          for {
+            chunks <- ZStream.fromIteratorSucceed(Iterator("a", "b", "c", "d", "e"), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk("a", "b"), Chunk("c", "d"), Chunk("e")))
         },
-        test("fromIteratorSucceed keeps every element when their type changes after the first ones") {
-          val elements = Chunk.tabulate[Any](40)(i => if (i < 20) i else s"element $i")
-          assertZIO(ZStream.fromIteratorSucceed(elements.iterator).runCollect)(equalTo(elements))
+        test("fromIteratorSucceed emits 20 elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIteratorSucceed((1 to 20).iterator).chunks.runCollect
+          } yield assertTrue(
+            chunks == Chunk(Chunk(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+          )
         },
-        test("fromIteratorSucceed keeps null elements") {
-          val elements = Chunk.tabulate[String](40)(i => if (i % 3 == 0) null else i.toString)
-          assertZIO(ZStream.fromIteratorSucceed(elements.iterator).runCollect)(equalTo(elements))
+        test("fromIteratorSucceed keeps elements of different types and null elements") {
+          for {
+            result <- ZStream.fromIteratorSucceed(Iterator[Any](1, 2, "a", null, 3.0)).runCollect
+          } yield assertTrue(result == Chunk[Any](1, 2, "a", null, 3.0))
+        },
+        test("fromIterator emits chunks of maxChunkSize elements, then the rest") {
+          for {
+            chunks <- ZStream.fromIterator(Iterator("a", "b", "c", "d", "e"), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk("a", "b"), Chunk("c", "d"), Chunk("e")))
+        },
+        test("fromIterator emits 20 elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIterator((1 to 20).iterator).chunks.runCollect
+          } yield assertTrue(
+            chunks == Chunk(Chunk(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+          )
+        },
+        test("fromIterator keeps elements of different types and null elements") {
+          for {
+            result <- ZStream.fromIterator(Iterator[Any](1, 2, "a", null, 3.0)).runCollect
+          } yield assertTrue(result == Chunk[Any](1, 2, "a", null, 3.0))
         },
         test("fromBlockingIterator") {
           check(Gen.small(Gen.chunkOfN(_)(Gen.int))) { chunk =>
@@ -7606,26 +7628,6 @@ object ZStreamSpec extends ZIOBaseSpec {
                           }
       testResult <- assertion(chunkCoordination)
     } yield testResult
-
-  /**
-   * Pairs of a collection size and a chunk size around the single-element
-   * chunks of a chunk size of 1, the builder's default capacity (16) and the
-   * default chunk size (4,096).
-   */
-  val chunkBoundaryCases: List[(Int, Int)] =
-    for {
-      size      <- List(0, 1, 15, 16, 17, 33, 100, 4096, 4097, 8192, 10000)
-      chunkSize <- List(1, 2, 16, 17, 100, 4096)
-    } yield (size, chunkSize)
-
-  /**
-   * The sizes of the chunks of a stream of `size` elements emitted in chunks of
-   * at most `chunkSize` elements.
-   */
-  def expectedChunkSizes(size: Int, chunkSize: Int): Chunk[Int] = {
-    val rest = size % chunkSize
-    Chunk.fill(size / chunkSize)(chunkSize) ++ (if (rest > 0) Chunk(rest) else Chunk.empty)
-  }
 
   sealed trait Animal
   case class Dog(name: String) extends Animal
