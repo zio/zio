@@ -51,7 +51,11 @@ trait GenNumericPoly extends GenOrderingPoly {
    * The `Numeric` instance for `T`.
    */
   val numT: Numeric[T]
-  override final val ordT: Ordering[T] = numT
+
+  // Reads `numT` on each comparison, because it isn't set yet when the trait is initialized
+  override final val ordT: Ordering[T] = new Ordering[T] {
+    def compare(x: T, y: T): Int = numT.compare(x, y)
+  }
 }
 
 /**
