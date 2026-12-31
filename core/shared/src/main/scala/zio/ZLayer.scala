@@ -316,7 +316,8 @@ sealed abstract class ZLayer[-RIn, +E, +ROut] extends ZLayerVersionSpecific[RIn,
    *
    * In `ZIO#provide` and `ZLayer.make`, a fresh layer that has inputs is built
    * once, even when several layers use it. A fresh layer without inputs is
-   * built once for each layer that uses it.
+   * built once for each layer that uses it, and once more if the effect or the
+   * output of `make` needs it directly.
    *
    * {{{
    * val buildCounts: UIO[(Int, Int)] =
