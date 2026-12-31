@@ -2477,6 +2477,9 @@ sealed trait ZIO[-R, +E, +A]
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted.
    *
+   * If the timeout elapses just as the effect completes, its value can be
+   * discarded: the result is then `None`, although the effect has run.
+   *
    * WARNING: The effect returned by this method will not itself return until
    * the underlying effect is actually interrupted. This leads to more
    * predictable resource utilization. If early return is desired, then instead

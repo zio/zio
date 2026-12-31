@@ -70,6 +70,9 @@ sealed abstract class Hub[A] extends Enqueue.Internal[A] {
    * fiber until there is room, a `dropping` hub returns `false`, and a
    * `sliding` hub drops the oldest message and returns `true`. Interrupted when
    * the hub is shut down.
+   *
+   * If this is interrupted, the message may have been published already, so
+   * publishing it again can deliver it twice.
    */
   def publish(a: A)(implicit trace: Trace): UIO[Boolean]
 

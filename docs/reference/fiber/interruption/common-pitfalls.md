@@ -2,17 +2,19 @@
 id: common-pitfalls
 title: "Common Pitfalls"
 sidebar_label: "Common Pitfalls"
-description: "Interruption behaviours in ZIO that surprise people: timeouts inside uninterruptible regions, onInterrupt firing for collateral interruption, instantaneous transitive interruption, and the shape of a ZIO.asyncInterrupt canceler."
+description: "Interruption behaviours in ZIO that surprise people: timeouts inside uninterruptible regions, results discarded by an interruption, onInterrupt firing for collateral interruption, instantaneous transitive interruption, and the shape of a ZIO.asyncInterrupt canceler."
 keywords:
   - "Interruption Pitfalls"
   - "timeout"
   - "raceFirst"
+  - "uninterruptibleMask"
+  - "Queue"
   - "onInterrupt"
   - "foreachPar"
   - "asyncInterrupt"
 ---
 
-The first three sections describe behaviours that follow from rules that are individually reasonable and surprise people only where two features meet. The last section describes how the shape of a `ZIO.asyncInterrupt` canceler changes what happens to a fiber after it is interrupted.
+The first four sections describe behaviours that follow from rules that are individually reasonable and surprise people only where two features meet. The last section describes how the shape of a `ZIO.asyncInterrupt` canceler changes what happens to a fiber after it is interrupted.
 
 ## Timeouts and Races Do Not Work Inside Uninterruptible Regions
 
@@ -45,6 +47,30 @@ val timesOutProperly: UIO[Option[Nothing]] =
 ```
 
 `ZIO#interruptible` on the raced workflow achieves the same thing when we know the workflow should always be cancellable, regardless of where it is composed. Unlike `restore`, it also makes the workflow interruptible inside any caller's uninterruptible region.
+
+## An Interruption Can Discard a Result That Was Already Produced
+
+An interruption does not only stop an effect that is still running. It can also arrive just after the effect has done its work, but before the next effect has used the result. The result is then discarded, although the effect has already changed something. For example, `Queue#take` has removed an item from the queue, and nobody processes that item.
+
+When the result matters, use it inside `ZIO.uninterruptibleMask`, and `restore` only the part that waits:
+
+```scala mdoc:compile-only
+import zio._
+
+def processNext(queue: Queue[String], process: String => UIO[Unit]): UIO[Unit] =
+  ZIO.uninterruptibleMask(restore => restore(queue.take).flatMap(process))
+```
+
+The fiber can still be interrupted while it waits for an item, but every item that it takes is processed. `process` is uninterruptible, so keep it short.
+
+Two similar versions can still lose an item:
+
+- `ZIO.uninterruptibleMask(restore => restore(queue.take)).flatMap(process)` uses the item outside the mask. A pending interruption takes effect where the mask ends, before `process` starts.
+- `restore(queue.take).timeout(1.second)` inside the mask loses the item when the time runs out just as `take` completes, because `ZIO#timeout` then returns `None`. Apply the timeout to the whole masked effect instead, as in `processNext(queue, process).timeout(1.second)`. Its result can then be `None` although an item was processed.
+
+`Queue#takeN` and `Queue#takeBetween` remove items while they wait for more. When they are interrupted during that wait, the items that they have already removed are lost, with or without the mask.
+
+The mask does not yet protect the result of an `STM` transaction, such as `TQueue#take.commit`; see [zio/zio#12113](https://github.com/zio/zio/issues/12113).
 
 ## `onInterrupt` Can Fire When Your Effect Was Not the One Interrupted
 

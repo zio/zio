@@ -47,6 +47,9 @@ sealed trait Enqueue[-A] extends Serializable {
    * one drops the value and returns `false`, and a sliding one drops the oldest
    * value to make room and returns `true`. Interrupted when the queue is shut
    * down.
+   *
+   * If this is interrupted, the value may have been added already, so offering
+   * it again can add it twice.
    */
   def offer(a: A)(implicit trace: Trace): UIO[Boolean]
 
