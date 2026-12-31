@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.MutableConcurrentQueue
+import zio.internal.{MutableConcurrentQueue, Poller}
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.util.concurrent.atomic.AtomicBoolean
@@ -205,16 +205,16 @@ object Queue extends QueuePlatformSpecific {
     val shutdownFlag = new AtomicBoolean(false)
     unsafeCreate(
       queue,
-      new ConcurrentDeque[Promise[Nothing, A]],
+      new ConcurrentDeque[Poller[A]],
       p,
       shutdownFlag,
       makeStrategy(shutdownFlag)
     )
   }
 
-  private def unsafeCreate[A](
+  private[zio] def unsafeCreate[A](
     queue: MutableConcurrentQueue[A],
-    takers: ConcurrentDeque[Promise[Nothing, A]],
+    takers: ConcurrentDeque[Poller[A]],
     shutdownHook: Promise[Nothing, Unit],
     shutdownFlag: AtomicBoolean,
     strategy: Strategy[A]
@@ -222,7 +222,7 @@ object Queue extends QueuePlatformSpecific {
 
   private final class QueueImpl[A](
     queue: MutableConcurrentQueue[A],
-    takers: ConcurrentDeque[Promise[Nothing, A]],
+    takers: ConcurrentDeque[Poller[A]],
     shutdownHook: Promise[Nothing, Unit],
     shutdownFlag: AtomicBoolean,
     strategy: Strategy[A]
@@ -243,8 +243,10 @@ object Queue extends QueuePlatformSpecific {
     private[this] def offerToTaker(a: A): Boolean = {
       val taker = takers.poll()
       if (taker eq null) false
-      else if (unsafeCompletePromise(taker, a)) true
-      else offerToTaker(a)
+      else if (taker.claim()) {
+        unsafeCompletePromise(taker.promise, a)
+        true
+      } else offerToTaker(a)
     }
 
     private def tryOffer(a: A): Boolean = {
@@ -296,7 +298,7 @@ object Queue extends QueuePlatformSpecific {
           shutdownHook.unsafe.succeedUnit
           val it = unsafePollAll(takers).iterator
           while (it.hasNext) {
-            it.next().unsafe.interruptAs(fiberId)
+            it.next().promise.unsafe.interruptAs(fiberId)
           }
           strategy.shutdown(fiberId)
         }
@@ -312,28 +314,18 @@ object Queue extends QueuePlatformSpecific {
           queue.poll(null.asInstanceOf[A]) match {
             case null =>
               ZIO.fiberIdWith { fiberId =>
-                // add the promise to takers, then:
+                // add the poller to takers, then:
                 // - try take again in case a value was added since
                 // - wait for the promise to be completed
-                // - clean up resources in case of interruption
-                val p = Promise.unsafe.make[Nothing, A](fiberId)(Unsafe)
+                // - give up in case of interruption
+                val taker = new Poller(Promise.unsafe.make[Nothing, A](fiberId)(Unsafe))
 
-                takers.offer(p)
+                takers.offer(taker)
                 strategy.unsafeCompleteTakers(queue, takers)
                 // `shutdown` may have interrupted the takers before this one was added, so check again.
-                // Only after `unsafeCompleteTakers`: if that gave an item to this `take`, `take` returns it.
-                if (shutdownFlag.get) p.unsafe.interruptAs(fiberId)(trace, Unsafe)
-                restore(p.await).catchAllCause { c =>
-                  val removed = p.unsafe.completeWith(interruptAsNone)(Unsafe)
-                  takers.remove(p)
-                  if (removed) Exit.failCause(c)
-                  else {
-                    // The promise was already completed, so if we interrupt here we'll drop the item
-                    // This is not ideal but instead of interrupting we recover temporarily.
-                    // Interruption will resume at the next point where it's enabled
-                    p.await
-                  }
-                }
+                // Only after `unsafeCompleteTakers`: if that gave an item to this `take`, `giveUp` returns it.
+                val awaitItem = if (shutdownFlag.get) ZIO.interrupt else restore(taker.promise.await)
+                awaitItem.catchAllCause(giveUp(taker, _))
               }
             case item =>
               strategy.unsafeOnQueueEmptySpace(queue, takers)
@@ -341,6 +333,26 @@ object Queue extends QueuePlatformSpecific {
           }
         }
       }
+
+    /**
+     * Called when the wait in `take` fails, because the fiber was interrupted
+     * or the queue was shut down. If no other fiber has claimed `taker`, no
+     * item will be removed for it, and this fails with `cause`.
+     *
+     * If one has, this waits for that fiber, which holds a claim only while it
+     * polls the queue. It either gives an item, which this returns so that it
+     * is not lost, or finds none and interrupts the promise, and then this
+     * fails with `cause`. When it returns an item, the interruption takes
+     * effect at the next point where it is enabled.
+     */
+    @tailrec
+    private[this] def giveUp(taker: Poller[A], cause: Cause[Nothing])(implicit trace: Trace): UIO[A] =
+      if (taker.giveUpUnclaimed()) {
+        takers.remove(taker)
+        Exit.failCause(cause)
+      } else if (taker.giveUpClaimed()) {
+        taker.promise.await.catchAllCause(_ => Exit.failCause(cause))
+      } else giveUp(taker, cause)
 
     override def takeAll(implicit trace: Trace): UIO[Chunk[A]] =
       ZIO.suspendSucceed {
@@ -393,12 +405,12 @@ object Queue extends QueuePlatformSpecific {
     def handleSurplus(
       as: Iterable[A],
       queue: MutableConcurrentQueue[A],
-      takers: ConcurrentDeque[Promise[Nothing, A]]
+      takers: ConcurrentDeque[Poller[A]]
     )(implicit trace: Trace): UIO[Boolean]
 
     def unsafeOnQueueEmptySpace(
       queue: MutableConcurrentQueue[A],
-      takers: ConcurrentDeque[Promise[Nothing, A]]
+      takers: ConcurrentDeque[Poller[A]]
     ): Unit
 
     def surplusSize: Int
@@ -408,36 +420,38 @@ object Queue extends QueuePlatformSpecific {
     @tailrec
     final def unsafeCompleteTakers(
       queue: MutableConcurrentQueue[A],
-      takers: ConcurrentDeque[Promise[Nothing, A]]
+      takers: ConcurrentDeque[Poller[A]]
     ): Unit =
       if (!takers.isEmpty && draining.compareAndSet(false, true)) {
         try {
           var keepPolling      = !queue.isEmpty()
           val empty            = null.asInstanceOf[A]
           var notifyEmptySpace = false
-          var currentItem      = empty
           while (keepPolling) {
             val taker = takers.poll()
-            if (taker eq null) {
-              keepPolling = false
-              if (currentItem != null) queue.offer(currentItem)
-            } else if (!taker.unsafe.isDone(Unsafe)) {
-              if (currentItem == null) currentItem = queue.poll(empty)
-              currentItem match {
+            if (taker eq null) keepPolling = false
+            // Claim the taker before removing an item for it: an item put back could find the queue full, or end up
+            // behind items that were offered after it.
+            else if (taker.claim()) {
+              queue.poll(empty) match {
                 case null =>
-                  takers.addFirst(taker)
-                  // `shutdown` can have run while `taker` was out of `takers`, so nobody else would interrupt it.
-                  // On Native, `addFirst` takes all the others out for a moment too: that's why all of them are
-                  // interrupted here.
-                  if (shutdownFlag.get) unsafePollAll(takers).foreach(_.unsafe.completeWith(interruptAsNone)(Unsafe))
+                  if (taker.unclaim()) {
+                    takers.addFirst(taker)
+                    // `giveUp` cannot remove `taker` while it is out of `takers`. Check only after `addFirst`: if
+                    // `taker` gives up after this check, `giveUp` finds it.
+                    if (taker.hasGivenUp()) takers.remove(taker)
+                    // `shutdown` can have run while `taker` was out of `takers`, so nobody else would interrupt it.
+                    // On Native, `addFirst` takes all the others out for a moment too: that's why all of them are
+                    // interrupted here.
+                    if (shutdownFlag.get) unsafePollAll(takers).foreach(t => unsafeInterruptPromise(t.promise))
+                  } else {
+                    // `taker` gave up after the claim, and waits for this fiber: without this, it waits forever.
+                    unsafeInterruptPromise(taker.promise)
+                  }
                   keepPolling = false
                 case a =>
-                  if (unsafeCompletePromise(taker, a)) {
-                    notifyEmptySpace = true
-                    currentItem = empty
-                  } else {
-                    currentItem = a
-                  }
+                  unsafeCompletePromise(taker.promise, a)
+                  notifyEmptySpace = true
               }
             }
           }
@@ -468,7 +482,7 @@ object Queue extends QueuePlatformSpecific {
       def handleSurplus(
         as: Iterable[A],
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       )(implicit trace: Trace): UIO[Boolean] =
         ZIO.fiberIdWith { fiberId =>
           val p = Promise.unsafe.make[Nothing, Boolean](fiberId)(Unsafe.unsafe)
@@ -494,7 +508,7 @@ object Queue extends QueuePlatformSpecific {
       @tailrec
       def unsafeOnQueueEmptySpace(
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       ): Unit = {
         val putters0 = putters
         if (!putters0.isEmpty && notifying.compareAndSet(false, true)) {
@@ -550,12 +564,12 @@ object Queue extends QueuePlatformSpecific {
       def handleSurplus(
         as: Iterable[A],
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       )(implicit trace: Trace): UIO[Boolean] = Exit.`false`
 
       def unsafeOnQueueEmptySpace(
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       ): Unit = ()
 
       def surplusSize: Int = 0
@@ -567,7 +581,7 @@ object Queue extends QueuePlatformSpecific {
       def handleSurplus(
         as: Iterable[A],
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       )(implicit trace: Trace): UIO[Boolean] = {
         def unsafeSlidingOffer(as: Iterable[A]): Unit =
           if (!as.isEmpty && queue.capacity > 0) {
@@ -595,7 +609,7 @@ object Queue extends QueuePlatformSpecific {
 
       def unsafeOnQueueEmptySpace(
         queue: MutableConcurrentQueue[A],
-        takers: ConcurrentDeque[Promise[Nothing, A]]
+        takers: ConcurrentDeque[Poller[A]]
       ): Unit = ()
 
       def surplusSize: Int = 0
@@ -604,8 +618,15 @@ object Queue extends QueuePlatformSpecific {
     }
   }
 
-  private def unsafeCompletePromise[A](p: Promise[Nothing, A], a: A): Boolean =
+  private def unsafeCompletePromise[A](p: Promise[Nothing, A], a: A): Unit = {
     p.unsafe.completeWith(Exit.succeed(a))(Unsafe)
+    ()
+  }
+
+  private def unsafeInterruptPromise[A](p: Promise[Nothing, A]): Unit = {
+    p.unsafe.completeWith(interruptAsNone)(Unsafe)
+    ()
+  }
 
   /**
    * Offers items to the queue, returning the ones that did not fit.
