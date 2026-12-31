@@ -33,14 +33,13 @@ object string extends StringInstances
  * `eu.timepit.refined.string`.
  *
  * For `EndsWith[S]` and for `StartsWith[S]` there are three implicit
- * `DeriveGen` members (plain, `1` and `N`) with the same result type, so on
- * Scala 2 an implicit search for `DeriveGen[Refined[String, EndsWith[S]]]` or
- * `DeriveGen[Refined[String, StartsWith[S]]]` with all of them in scope, for
- * example through `import zio.test.refined.all._`, reports an ambiguous
- * implicit. On Scala 3, implicit search finds none of them for a literal `S`
+ * `DeriveGen` members (plain, `1` and `N`) with the same result type. On Scala
+ * 2 an implicit search with all of them in scope, for example through `import
+ * zio.test.refined.all._`, uses the plain one, which can generate a string that
+ * is only `S`. On Scala 3, implicit search finds none of them for a literal `S`
  * such as `StartsWith["ab"]`. Call the `*Gen` members to pick one.
  */
-trait StringInstances {
+trait StringInstances extends LowPriorityStringInstances {
 
   /**
    * A generator of `String Refined EndsWith[S]`: a string from
@@ -139,6 +138,15 @@ trait StringInstances {
   ): DeriveGen[Refined[String, StartsWith[S]]] =
     DeriveGen.instance(startsWithStringGen(ws, deriveGenT.derive))
 
+}
+
+/**
+ * The instances of `StringInstances` that have the same type as another one. An
+ * implicit search uses them only when the one in `StringInstances` is not in
+ * scope.
+ */
+trait LowPriorityStringInstances { self: StringInstances =>
+
   /**
    * The implicit `DeriveGen` for `String Refined EndsWith[S]`; it wraps
    * `endsWithString1Gen`. The characters come from the `DeriveGen` of `Char`.
@@ -182,5 +190,4 @@ trait StringInstances {
     deriveGenSize: DeriveGen[Int Refined P]
   ): DeriveGen[Refined[String, StartsWith[S]]] =
     DeriveGen.instance(startsWithStringNGen(ws, deriveGenT.derive, deriveGenSize.derive))
-
 }
