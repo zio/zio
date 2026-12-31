@@ -2609,6 +2609,22 @@ object ZStreamSpec extends ZIOBaseSpec {
             sum <- stream.runFoldWhile(0)(_ < 3)(_ + _)
           } yield assertTrue(sum == 3)
         },
+        test("runFoldScoped keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScoped(0)(_ + _) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
+        test("runFoldScopedZIO keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScopedZIO(0)((s, n) => ZIO.succeed(s + n)) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
         suite("foreach")(
           suite("foreach")(
             test("with small data set") {
@@ -3321,6 +3337,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .runCollect
             )(equalTo(Chunk(1, 2, 3)))
           },
+          test("keeps the state from one chunk to the next when the effect returns exits") {
+            for {
+              result <- ZStream
+                          .fromChunks(Chunk(1, 2), Chunk(3))
+                          .mapAccumZIO(0)((s, n) => Exit.succeed((s + n, s + n)))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 3, 6))
+          },
           test("mapAccumZIO error") {
             ZStream(1, 1, 1)
               .mapAccumZIO(0)((_, _) => ZIO.fail("Ouch"))
@@ -3338,6 +3362,59 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .either
                 .runCollect
             )(equalTo(Chunk(Right(1), Right(2), Left("boom"))))
+          },
+          test("emits the partial output of a chunk when the effect fails mid-chunk") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3, 4, 5))
+                .mapAccumZIO(0) { (s, a) =>
+                  if (a == 5) ZIO.fail("boom") else ZIO.succeed((s + a, s + a))
+                }
+                .either
+                .runCollect
+            )(equalTo(Chunk(Right(1), Right(3), Right(6), Right(10), Left("boom"))))
+          },
+          test("dies when the effect dies") {
+            val boom = new RuntimeException("boom")
+            assertZIO(
+              ZStream(1, 2, 3)
+                .mapAccumZIO(0)((s, a) => if (a == 2) ZIO.die(boom) else ZIO.succeed((s, a)))
+                .runCollect
+                .exit
+            )(dies(equalTo(boom)))
+          },
+          test("dies when the function throws") {
+            val boom = new RuntimeException("boom")
+            def run(next: ((Int, Int)) => ZIO[Any, Nothing, (Int, Int)]) =
+              ZStream(1, 2, 3).mapAccumZIO(0)((s, a) => if (a == 2) throw boom else next((s, a))).runCollect.exit
+            for {
+              exit1 <- run(Exit.succeed(_))
+              exit2 <- run(ZIO.succeed(_))
+            } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+          },
+          test("is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => Exit.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("scanZIO is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .scanZIO(0L)((s, a) => Exit.succeed(s + a))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("is stack safe on a large chunk when no result is available yet") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => ZIO.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
           }
         ),
         test("mapConcat")(check(pureStreamOfInts, Gen.function(Gen.listOf(Gen.int))) { (s, f) =>
@@ -7470,6 +7547,96 @@ object ZStreamSpec extends ZIOBaseSpec {
             _       <- (stream ++ ZStream.fromZIO(log.update(_ :+ "next"))).runDrain
             events  <- log.get
           } yield assertTrue(events == Chunk("acquire", "emit 1", "emit 2", "release", "next"))
+        },
+        test("unwrapScoped closes the scope with the failure of the stream when the reader handles this failure") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            transaction = ZIO.acquireReleaseExit(log.update(_ :+ "begin")) {
+                            case (_, Exit.Success(_)) => log.update(_ :+ "commit")
+                            case (_, Exit.Failure(_)) => log.update(_ :+ "rollback")
+                          }
+            stream = ZStream.unwrapScoped[Any](transaction.as(ZStream(1) ++ ZStream.fail("boom")))
+            _ <- ZIO.scoped {
+                   for {
+                     pull <- stream.toPull
+                     _    <- pull
+                     _    <- pull.ignore
+                     _    <- log.update(_ :+ "handled")
+                   } yield ()
+                 }
+            events <- log.get
+          } yield assertTrue(events == Chunk("begin", "rollback", "handled"))
+        },
+        test("unwrapScoped closes the scope with the failure of the stream when a later channel handles this failure") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            transaction = ZIO.acquireReleaseExit(log.update(_ :+ "begin")) {
+                            case (_, Exit.Success(_)) => log.update(_ :+ "commit")
+                            case (_, Exit.Failure(_)) => log.update(_ :+ "rollback")
+                          }
+            stream        = ZStream.unwrapScoped[Any](transaction.as(ZStream(1) ++ ZStream.fail("boom")))
+            ignoreFailure = ZChannel.identity[String, Chunk[Int], Any].catchAll(_ => ZChannel.unit)
+            result       <- (stream.channel >>> ignoreFailure).runCollect
+            events       <- log.get
+          } yield assertTrue(result._1 == Chunk(Chunk(1)), events == Chunk("begin", "rollback"))
+        },
+        test("unwrapScoped closes the scope with a success when the stream ends and its reader fails later") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            transaction = ZIO.acquireReleaseExit(log.update(_ :+ "begin")) {
+                            case (_, Exit.Success(_)) => log.update(_ :+ "commit")
+                            case (_, Exit.Failure(_)) => log.update(_ :+ "rollback")
+                          }
+            stream = ZStream.unwrapScoped[Any](transaction.as(ZStream(1)))
+            _ <- ZIO.scoped {
+                   for {
+                     pull <- stream.toPull
+                     _    <- pull
+                     _    <- pull.ignore
+                     _    <- log.update(_ :+ "ended")
+                     _    <- ZIO.fail("boom")
+                   } yield ()
+                 }.ignore
+            events <- log.get
+          } yield assertTrue(events == Chunk("begin", "commit", "ended"))
+        },
+        test("unwrapScoped closes the scope at once when a later acquisition fails") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            transaction = ZIO.acquireReleaseExit(log.update(_ :+ "begin")) {
+                            case (_, Exit.Success(_)) => log.update(_ :+ "commit")
+                            case (_, Exit.Failure(_)) => log.update(_ :+ "rollback")
+                          }
+            stream = ZStream.unwrapScoped[Any](transaction *> ZIO.fail("boom").as(ZStream(1)))
+            _ <- ZIO.scoped {
+                   for {
+                     pull <- stream.toPull
+                     _    <- pull.ignore
+                     _    <- log.update(_ :+ "handled")
+                   } yield ()
+                 }
+            events <- log.get
+          } yield assertTrue(events == Chunk("begin", "rollback", "handled"))
+        },
+        test("unwrapScoped closes the scope once when the reader stops before the end") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            transaction = ZIO.acquireReleaseExit(log.update(_ :+ "begin")) {
+                            case (_, Exit.Success(_)) => log.update(_ :+ "commit")
+                            case (_, Exit.Failure(_)) => log.update(_ :+ "rollback")
+                          }
+            stream  = ZStream.unwrapScoped[Any](transaction.as(ZStream(1) ++ ZStream(2)))
+            result <- stream.take(1).runCollect
+            events <- log.get
+          } yield assertTrue(result == Chunk(1), events == Chunk("begin", "commit"))
+        },
+        test("unwrapScoped keeps the failure of the stream when a finalizer dies") {
+          val defect   = new RuntimeException("finalizer")
+          val resource = ZIO.acquireRelease(ZIO.unit)(_ => ZIO.die(defect))
+          for {
+            exit <- ZStream.unwrapScoped[Any](resource.as(ZStream.fail("boom"))).runDrain.exit
+            cause = exit.causeOption.get
+          } yield assertTrue(cause.failures == List("boom"), cause.defects == List(defect))
         },
         test("unwrapScoped closes the scope with the failure of the stream") {
           for {

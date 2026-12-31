@@ -2614,7 +2614,16 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     // The channel continues as the one `f` produces, with no concat layer around it: its elements go straight through
     ZChannel.fromZIO(Scope.make).flatMap { scope =>
-      ZChannel.unwrap(f(scope)).ensuringWith(exit => scope.close(exit))
+      ZChannel
+        .unwrap(f(scope))
+        // Closes the scope as soon as the channel ends, with the channel's own exit. The finalizer below can run later,
+        // with the exit of whoever closes the stream: a success, when the failure has been handled in the meantime
+        .foldCauseChannel(
+          cause => ZChannel.fromZIO(Exit.failCause(cause).onExit(scope.close(_))),
+          done => ZChannel.fromZIO(Exit.succeed(done).onExit(scope.close(_)))
+        )
+        // Closes the scope when the channel is stopped before its end, and does nothing when it's already closed
+        .ensuringWith(exit => scope.close(exit))
     }
 
   /**
