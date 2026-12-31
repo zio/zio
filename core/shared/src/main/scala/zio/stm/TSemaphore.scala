@@ -65,7 +65,7 @@ final class TSemaphore private (val permits: TRef[Long]) extends Serializable {
    * retries, so the fiber suspends until a permit is released.
    */
   def acquire: USTM[Unit] =
-    acquireBetween(1L, 1L).unit
+    acquireN(1L)
 
   /**
    * Acquires `n` permits. When fewer than `n` are available, the transaction
@@ -74,7 +74,15 @@ final class TSemaphore private (val permits: TRef[Long]) extends Serializable {
    * `java.lang.IllegalArgumentException`.
    */
   def acquireN(n: Long): USTM[Unit] =
-    acquireBetween(n, n).unit
+    ZSTM.Effect { (journal, _, _) =>
+      assertNonNegative(n)
+
+      val available: Long = permits.unsafeGet(journal)
+      if (available < n) {
+        throw ZSTM.RetryException
+      }
+      permits.unsafeSet(journal, available - n)
+    }
 
   /**
    * Acquires as many available permits as possible, at least `min` and at most

@@ -30,12 +30,15 @@ final class TestAnnotationMap private (private val map: Map[TestAnnotation[Any],
    * are combined with the annotation's `combine` function, this map's value
    * first.
    */
-  def ++(that: TestAnnotationMap): TestAnnotationMap = {
-    val map0 = that.map.foldLeft(self.map) { case (acc, (k, v)) =>
-      acc.updated(k, acc.get(k).fold(v)(k.combine(_, v).asInstanceOf[AnyRef]))
+  def ++(that: TestAnnotationMap): TestAnnotationMap =
+    if (that.map.isEmpty) self
+    else if (self.map.isEmpty) that
+    else {
+      val map0 = that.map.foldLeft(self.map) { case (acc, (k, v)) =>
+        acc.updated(k, acc.get(k).fold(v)(k.combine(_, v).asInstanceOf[AnyRef]))
+      }
+      new TestAnnotationMap(map0)
     }
-    new TestAnnotationMap(map0)
-  }
 
   /**
    * Returns a map in which `value` is combined with the current value of `key`

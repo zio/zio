@@ -43,7 +43,7 @@ object ZIOInternalDiffersExample extends ZIOAppDefault {
       _ <- Console.printLine("  currentLoggers      → Differ.set[ZLogger] (SetPatch)").orDie
       _ <- Console.printLine("  currentSupervisor   → Differ.supervisor (Supervisor.Patch)").orDie
       _ <- Console.printLine("  currentRuntimeFlags → Differ.runtimeFlags (RuntimeFlags.Patch)").orDie
-      _ <- Console.printLine("  All of these compose via combine on fiber join.").orDie
+      _ <- Console.printLine("  Each join applies the child's patch to the parent's value.").orDie
     } yield ()
 
   override def run: ZIO[Any, Any, Unit] =

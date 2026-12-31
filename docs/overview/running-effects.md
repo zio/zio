@@ -59,7 +59,7 @@ To access it, merely use:
 val runtime = Runtime.default
 ```
 
-Once you have a runtime, you can use it to execute effects. The methods that run effects are side-effecting, so they live under `Runtime#unsafe` and need an implicit `Unsafe` value, which `Unsafe.unsafe` provides:
+Once you have a runtime, you can use it to execute effects. The methods that run effects are side-effecting, so they live under `Runtime#unsafe` and need an implicit [`Unsafe`](../reference/core/unsafe.md) value, which `Unsafe.unsafe` provides:
 
 ```scala mdoc:silent
 Unsafe.unsafe { implicit unsafe =>

@@ -281,11 +281,11 @@ sealed trait Cached[+Error, +Resource] {
 **Returns:** An effect that completes when the refresh is done, or fails if the refresh fails.
 
 **Description:**
-The `Cached#refresh` method releases the resources of the current value, then runs the `acquire` effect again, and returns when that acquisition has finished. On success, the new value replaces the old one. On failure, `refresh` fails with the error and the cache keeps the previous value, whose resources have already been released. Scheduled refreshes in `auto` caches call the same `refresh`, so they follow the same rules.
+The `Cached#refresh` method runs the `acquire` effect again. On success, the new value replaces the old one, whose resources are then released. On failure, `refresh` fails with the error and the cache keeps the previous value, whose resources are still held.
 
 **Behavior:**
-- Releases the resources of the current value, then re-executes the `acquire` effect
-- Updates the cache on success
+- Re-executes the `acquire` effect
+- Updates the cache on success, then releases the resources of the previous value
 - Keeps the previous value on failure
 - Returns when the refresh completes; the acquisition runs uninterruptibly
 - In `auto` caches, refreshes also happen automatically according to the schedule
@@ -313,10 +313,7 @@ object RefreshExample extends ZIOAppDefault {
 
 ## Graceful Error Handling
 
-When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it. Two things change, though:
-
-- In an `auto` cache, the failed refresh ends automatic refreshing. No more scheduled refreshes run, but a later call to `refresh` still works.
-- The resources of the previous value were released before the failed acquisition started, so for a resourceful value, `get` returns a value whose resources are already released.
+When a refresh fails, `Cached` keeps the value from before that refresh, so `get` keeps returning it, and its resources are still held. In an `auto` cache, the failed refresh also ends automatic refreshing: no more scheduled refreshes run, but a later call to `refresh` still works. When a finalizer of a replaced value dies, an `auto` cache logs the defect and goes on refreshing.
 
 To observe how a cache keeps the previous value when a refresh fails, and how automatic refreshing stops:
 
@@ -383,8 +380,8 @@ The `ZIO.scoped` combinator creates a `Scope`, passes it to the cache creation, 
 - **Environment**: the constructors read the environment of `acquire` once, when the cache is created, and every refresh runs `acquire` with that environment.
 - **First scheduled refresh**: in an `auto` cache, the first scheduled refresh runs after the first delay of the policy, not at creation.
 - **Concurrent reads**: `get` does not wait for a refresh in progress; it returns the value from before that refresh.
-- **Interruption**: interrupting `refresh` while `acquire` runs takes effect after `acquire` finishes. The cache then keeps the previous value, whose resources were already released, and the resources of the new value stay acquired until the enclosing `Scope` closes.
-- **Implementation**: `Cached` is a sealed trait, created only by `Cached.manual` and `Cached.auto`, and it is built on [`ScopedRef`](scopedref.md).
+- **Interruption**: interrupting `refresh` while `acquire` runs takes effect once the refresh is done.
+- **Implementation**: `Cached` is a sealed trait, created only by `Cached.manual` and `Cached.auto`.
 
 ## Integration with Schedule
 
@@ -435,10 +432,9 @@ Here are some practical examples of using `Cached` for common scenarios:
 
 ### Caching with Resource Acquisition
 
-The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. Its release runs at a different time for the first value than for the values that `refresh` acquires:
+The `acquire` effect can be a scoped resource, built with `ZIO.acquireRelease`. The resources of a value are released when a refresh replaces it, or when the `Scope` in which the `Cached` was created closes. Don't use a `Cached` after that: `get` returns a value that has already been released, also after another `refresh`.
 
-- The resources of the value acquired when the cache is created are released at the next refresh.
-- The resources of every value acquired by `refresh`, including scheduled refreshes in `auto` caches, stay acquired until the `Scope` in which the `Cached` was created closes, even after a later refresh has replaced the value.
+A refresh releases the previous value even if some code that obtained it with `get` still uses it. So call `get` again for each use, rather than keeping the value. Code that uses a resource for a long time can still see it released in the middle of its work, for example with a query that runs while `Cached.auto` refreshes a connection.
 
 ```scala mdoc:compile-only
 import zio._
@@ -468,15 +464,15 @@ The output:
 
 ```
 Opening connection 1
-Closing connection 1
 Opening connection 2
+Closing connection 1
 Opening connection 3
+Closing connection 2
 Using connection 3
 Closing connection 3
-Closing connection 2
 ```
 
-Connection 2 stays open after the second refresh has replaced it, until the scope closes. With `Cached.auto`, each scheduled refresh of such a resource keeps one more value acquired until the scope closes. When the previous value must be released at every refresh, a [`ScopedRef`](scopedref.md) updated with `set` releases the old resources before it acquires the new ones.
+A refresh acquires the new value before it releases the previous one, so for a moment the resources of both are held. For a resource that can only be held once at a time, such as a port, use a [`ScopedRef`](scopedref.md): its `set` releases the old resources before it acquires the new ones.
 
 ### Caching with Fallback
 

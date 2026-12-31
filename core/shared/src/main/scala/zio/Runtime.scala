@@ -133,10 +133,11 @@ trait Runtime[+R] { self =>
      * Executes the effect asynchronously on the runtime's executor, returning a
      * `Future` that completes when the effect ends: with its value, or failed
      * with its typed error or its defect. When a typed error and a defect occur
-     * together, it fails with the typed error. When the effect is interrupted,
-     * or dies with a `java.lang.Error` such as an `AssertionError`, the
-     * `Future` fails with a `java.util.concurrent.ExecutionException` that
-     * wraps the `InterruptedException` or the error.
+     * together, it fails with the typed error. When the effect is interrupted
+     * without failing or dying, or dies with a `java.lang.Error` such as an
+     * `AssertionError`, the `Future` fails with a
+     * `java.util.concurrent.ExecutionException` that wraps the
+     * `InterruptedException` or the error.
      *
      * `cancel()` on the returned `CancelableFuture` interrupts the fiber and
      * returns a `Future` of the fiber's `Exit`, which completes once the fiber
