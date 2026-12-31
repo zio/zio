@@ -228,6 +228,16 @@ object ConfigProviderSpec extends ZIOBaseSpec {
             result <- provider.load(HostPorts.config)
           } yield assertTrue(result.hostPorts.length == 3)
         },
+        test("top-level list pairs the elements at the same index") {
+          for {
+            provider <- propsProvider(
+                          Map("hostPorts.host" -> "host1, host2, host3", "hostPorts.port" -> "8081, 8082, 8083")
+                        )
+            result <- provider.load(HostPorts.config)
+          } yield assertTrue(
+            result.hostPorts == List(HostPort("host1", 8081), HostPort("host2", 8082), HostPort("host3", 8083))
+          )
+        },
         test("top-level missing list") {
           for {
             provider <- propsProvider(Map())
@@ -361,6 +371,28 @@ object ConfigProviderSpec extends ZIOBaseSpec {
           result <- ZIO.config(Config.string("key").optional)
         } yield assertTrue(result == Some("value"))
       } +
+      suite("console") {
+        test("splits sequences at the given delimiter") {
+          def load(provider: ConfigProvider, line: String) =
+            TestConsole.feedLines(line, line, line) *>
+              provider.load(Config.listOf("hosts", Config.string)) <* TestConsole.clearInput
+
+          val provider = ConfigProvider.consoleProvider(seqDelim = "|")
+          for {
+            bar     <- load(provider, "a | b|c")
+            comma   <- load(provider, "a,b")
+            default <- load(ConfigProvider.consoleProvider, "a,b")
+          } yield assertTrue(bar == List("a", "b", "c"), comma == List("a,b"), default == List("a", "b"))
+        } +
+          test("names the path of the config when the console can't be read") {
+            for {
+              error <- ConfigProvider.consoleProvider.load(Config.int("port").nested("server")).flip
+            } yield assertTrue(error match {
+              case Config.Error.SourceUnavailable(path, _, _) => path == Chunk("server", "port")
+              case _                                          => false
+            })
+          }
+      } @@ TestAspect.silent +
       suite("orElse") {
         test("with flat data") {
           val configProvider = ConfigProvider.fromMap(Map("key1" -> "value1", "key4" -> "value41")) orElse

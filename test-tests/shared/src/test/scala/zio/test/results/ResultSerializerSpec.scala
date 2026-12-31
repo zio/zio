@@ -30,6 +30,22 @@ object ResultSerializerSpec extends zio.test.ZIOSpecDefault {
               |    },""".stripMargin
         )
       }),
+      test("escapes the labels") {
+        val input = ExecutionEvent.Test(
+          List("a\\d+\n\u0001", "says \"hi\""),
+          Right(TestSuccess.Succeeded()),
+          TestAnnotationMap.empty,
+          List(SuiteId(1)),
+          1,
+          SuiteId(1),
+          "dev.zio"
+        )
+        val json = ResultSerializer.Json.render(input)
+        assertTrue(
+          json.contains(""""name" : "dev.zio/says \"hi\"/a\\d+\n\""" + """u0001""""),
+          json.contains(""""labels" : ["says \"hi\"", "a\\d+\n\""" + """u0001"]""")
+        )
+      },
       suite("annotations map")(
         test("timed") {
           assertTrue(

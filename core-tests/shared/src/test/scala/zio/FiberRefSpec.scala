@@ -5,6 +5,8 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
 
+import java.util.concurrent.atomic.AtomicInteger
+
 object FiberRefSpec extends ZIOBaseSpec {
 
   import ZIOTag._
@@ -141,6 +143,59 @@ object FiberRefSpec extends ZIOBaseSpec {
           _        <- promise.await
           value    <- fiberRef.get
         } yield assert(value)(equalTo(initial))
+      },
+      test("`update` changes value") {
+        for {
+          fiberRef <- FiberRef.make(initial)
+          _        <- fiberRef.update(_ + "-" + update)
+          value    <- fiberRef.get
+        } yield assert(value)(equalTo(s"$initial-$update"))
+      },
+      test("`update` applies the function each time the effect runs") {
+        for {
+          fiberRef <- FiberRef.make(0)
+          calls    <- ZIO.succeed(new AtomicInteger(0))
+          increment = fiberRef.update { n =>
+                        calls.incrementAndGet()
+                        n + 1
+                      }
+          before <- ZIO.succeed(calls.get)
+          _      <- increment *> increment *> increment
+          after  <- ZIO.succeed(calls.get)
+          value  <- fiberRef.get
+        } yield assertTrue(before == 0, after == 3, value == 3)
+      },
+      test("`update` dies when the function throws and keeps the value") {
+        val boom = new RuntimeException("boom")
+        for {
+          fiberRef <- FiberRef.make(initial)
+          _        <- fiberRef.set(update)
+          exit     <- fiberRef.update(_ => throw boom).exit
+          value    <- fiberRef.get
+        } yield assert(exit)(dies(equalTo(boom))) && assert(value)(equalTo(update))
+      },
+      test("`update` by a child is inherited on join") {
+        for {
+          fiberRef <- FiberRef.makePatch[Int, Int](0, addDiffer)
+          _        <- fiberRef.update(_ + 1)
+          child    <- fiberRef.update(_ + 10).fork
+          _        <- fiberRef.update(_ + 100)
+          _        <- child.join
+          value    <- fiberRef.get
+        } yield assert(value)(equalTo(111))
+      },
+      test("`update` on a `Proxy` goes through an overridden `modify`") {
+        for {
+          underlying <- FiberRef.make(0)
+          calls      <- ZIO.succeed(new AtomicInteger(0))
+          proxy = new FiberRef.Proxy[Int](underlying) {
+                    override def modify[B](f: Int => (B, Int))(implicit trace: Trace): UIO[B] =
+                      ZIO.succeed(calls.incrementAndGet()) *> delegate.modify(f)
+                  }
+          _     <- proxy.update(_ + 1)
+          count <- ZIO.succeed(calls.get)
+          value <- underlying.get
+        } yield assertTrue(count == 1, value == 1)
       },
       test("`updateAndGet` changes value") {
         for {
@@ -515,6 +570,13 @@ object FiberRefSpec extends ZIOBaseSpec {
 
 object FiberRefSpecUtil {
   val (initial, update, update1, update2) = ("initial", "update", "update1", "update2")
+
+  val addDiffer: Differ[Int, Int] = new Differ[Int, Int] {
+    def combine(first: Int, second: Int): Int   = first + second
+    def diff(oldValue: Int, newValue: Int): Int = newValue - oldValue
+    def empty: Int                              = 0
+    def patch(patch: Int)(oldValue: Int): Int   = oldValue + patch
+  }
 
   def setRefOrHandle(fiberRef: FiberRef[Int], value: Int): UIO[Unit] =
     if (value % 2 == 0) fiberRef.set(value)
