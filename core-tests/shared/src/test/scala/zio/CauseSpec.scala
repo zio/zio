@@ -227,6 +227,24 @@ object CauseSpec extends ZIOBaseSpec {
         }
       } @@ TestAspect.unix
     ),
+    suite("unified")(
+      test("a stackless cause does not remove the stack trace of the causes after it") {
+        def boom(message: String) =
+          new RuntimeException(message) {
+            setStackTrace(Array(new StackTraceElement("Service", "call", "Service.scala", 1)))
+          }
+        def traced(cause: Cause[Throwable]) = cause.unified.map(u => (u.message, u.trace.nonEmpty)).toMap
+        val a                               = Cause.stackless(Cause.die(boom("a")))
+        val b                               = Cause.die(boom("b"))
+        val expected                        = Map("a" -> false, "b" -> true)
+        assertTrue(
+          traced(a ++ b) == expected,
+          traced(b ++ a) == expected,
+          traced(a && b) == expected,
+          traced(Cause.stackless(b ++ b)) == Map("b" -> false)
+        )
+      }
+    ),
     suite("stripSomeDefects")(
       test("returns `Some` with remaining causes") {
         val c1       = Cause.die(new NumberFormatException("can't parse to int"))
