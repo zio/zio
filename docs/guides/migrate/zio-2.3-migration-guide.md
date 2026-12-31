@@ -184,6 +184,12 @@ def write(path: Path, text: String, charset: Charset): Task[Unit] =
   ZIO.attemptBlockingIO(Files.writeString(path, text, charset)).unit
 ```
 
+### A `Semaphore` Rejects a Request It Can Never Grant
+
+`Semaphore#withPermits(n)` and `withPermitsScoped(n)` now die with an `IllegalArgumentException` when `n` is more than the number of permits the semaphore was made with. They waited forever before, and so did the fibers behind them. See https://github.com/zio/zio/pull/12088.
+
+**What to check:** a semaphore whose number of permits is computed or read from the configuration. With 0 permits, `withPermit` now dies too. If you used such a semaphore to wait until the fiber is interrupted, use `ZIO.never`.
+
 ### `haltAfter`, `interruptAfter` and `debounce` With a Zero Duration
 
 With a zero or negative duration, the result depended on timing. See https://github.com/zio/zio/pull/11910.
@@ -205,7 +211,7 @@ This command, run at the root of your project, finds the operators that behave d
 
 ```bash
 grep -rnE --include='*.scala' \
-  'raceAll|raceFirst|tagged|ScopedRef|Reloadable|ServiceReloader|readFile|writeFile|haltAfter|interruptAfter|debounce|timeout|withDefault|optional' .
+  'raceAll|raceFirst|tagged|ScopedRef|Reloadable|ServiceReloader|readFile|writeFile|withPermit|haltAfter|interruptAfter|debounce|timeout|withDefault|optional' .
 ```
 
 For the streams, also look for the sizes that are computed or read from the configuration:
