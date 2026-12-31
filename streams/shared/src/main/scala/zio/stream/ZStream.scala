@@ -3969,9 +3969,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     sink: => ZSink[R1, E1, A, Any, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
     ZStream.suspend {
-      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream. The promise's id would only
-      // show in a fiber dump, and the queue's id is the interruptor of the `offer` that its shutdown interrupts, whose
-      // cause the loop below ignores.
+      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream, but these ids only show in a
+      // fiber dump. An `offer` that the shutdown of the queue interrupts gets the id of the fiber that shuts it down.
       val queue   = Queue.unsafe.bounded[Take[E1, A]](1, FiberId.None)(Unsafe.unsafe)
       val promise = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe.unsafe)
       val right   = ZStream.fromQueue(queue, 1).flattenTake
