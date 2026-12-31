@@ -27,14 +27,7 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
   private var currentChunkLen: Int = 0
   private var done: Boolean        = false
 
-  // The array backing `current` and the index in it of the first element of `current`, when
-  // `current` is a `Chunk.CharArray` or a slice of one; `currentArray` is `null` otherwise.
-  private var currentArray: Array[Char] = null
-  private var currentOffset: Int        = 0
-
   @inline private def availableInCurrentChunk: Int = currentChunkLen - currentPos
-
-  @inline private def currentIsArrayBacked: Boolean = currentArray ne null
 
   @inline
   private def readOne(): Char = {
@@ -48,24 +41,8 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
       current = chunks.next()
       currentChunkLen = current.length
       currentPos = 0
-      setArrayWindow(current, 0)
     } else {
       done = true
-    }
-
-  // Element `i` of a `Chunk.CharArray` is `array(offset + i)`, and element `i` of a slice is element `from + i` of
-  // the chunk it slices: `readFromCurrentChunk` copies such a chunk with one `arraycopy`. Other chunks are read
-  // element by element through `apply`.
-  @tailrec
-  private def setArrayWindow(chunk: Chunk[Char], from: Int): Unit =
-    chunk match {
-      case array: Chunk.CharArray =>
-        currentArray = array.array
-        currentOffset = array.offset + from
-      case Chunk.Slice(sliced, offset, _) =>
-        setArrayWindow(sliced, from + offset)
-      case _ =>
-        currentArray = null
     }
 
   override def read(): Int = {
@@ -117,17 +94,10 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
       }
     }
 
-  private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit =
-    if (currentIsArrayBacked) {
-      java.lang.System.arraycopy(currentArray, currentOffset + currentPos, cbuf, off, len)
-      currentPos += len
-    } else {
-      var i: Int = 0
-      while (i < len) {
-        cbuf.update(off + i, readOne())
-        i += 1
-      }
-    }
+  private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit = {
+    current.toArray(currentPos, cbuf, off, len)
+    currentPos += len
+  }
 
   override def close(): Unit = {
     chunks = Iterator.empty
