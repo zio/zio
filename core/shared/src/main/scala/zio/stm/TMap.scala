@@ -734,11 +734,11 @@ object TMap {
      * transaction.
      */
     def make[K, V](data: (K, V)*)(implicit unsafe: Unsafe): TMap[K, V] = {
-      val size     = data.size
+      val distinct = data.toMap
+      val size     = distinct.size
       val capacity = if (size < InitialCapacity) InitialCapacity else nextPowerOfTwo(size)
 
-      val buckets  = Array.fill[List[(K, V)]](capacity)(Nil)
-      val distinct = data.toMap
+      val buckets = Array.fill[List[(K, V)]](capacity)(Nil)
 
       val it = distinct.iterator
       while (it.hasNext) {

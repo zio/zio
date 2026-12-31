@@ -187,11 +187,11 @@ object MyAppTimeout extends ZIOAppDefault {
     }
 }
 ```
-Here, `MyAppTimeout` starts and logs `Acquiring resource...`. If you press Ctrl+C after a few seconds, ZIO interrupts the main fiber and starts running the finalizer, logging `Releasing resource (20s) ...` before sleeping for twenty seconds. However, `gracefulShutdownTimeout` is set to just five seconds, ZIO waits those five seconds and then prints the following warning, which refers to `gracefulShutdownTimeout` as `shutdownTimeout`:
+Here, `MyAppTimeout` starts and logs `Acquiring resource...`. If you press Ctrl+C after a few seconds, ZIO interrupts the main fiber and starts running the finalizer, logging `Releasing resource (20s) ...` before sleeping for twenty seconds. However, `gracefulShutdownTimeout` is set to just five seconds, ZIO waits those five seconds and then prints the following warning:
 
 ```bash
 **** WARNING ****
-Timed out waiting for ZIO application to shut down after 5 s. You can adjust your application's shutdown timeout by overriding the `shutdownTimeout` method
+Timed out waiting for ZIO application to shut down after 5 s. You can adjust your application's shutdown timeout by overriding the `gracefulShutdownTimeout` method
 ```
 
 At that point, the JVM process exits immediately even though the 20-second finalizer has not yet finished.

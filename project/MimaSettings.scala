@@ -46,7 +46,9 @@ object MimaSettings {
         exclude[Problem]("zio.test.TestClock.SuspendedWarningData"),
         exclude[Problem]("zio.test.TestClock.WarningData"),
         exclude[DirectMissingMethodProblem]("zio.test.package.testFiberRefGen"),
-        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen")
+        exclude[IncompatibleMethTypeProblem]("zio.test.package.warningEmptyGen"),
+        exclude[Problem]("zio.test.SmartAssertMacros#AST#Method*"),
+        exclude[Problem]("zio.test.SmartAssertMacros$AST$Method*")
       ),
       mimaFailOnProblem := failOnProblem
     )
