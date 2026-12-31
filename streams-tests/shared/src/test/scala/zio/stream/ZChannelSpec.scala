@@ -1068,7 +1068,7 @@ object ZChannelSpec extends ZIOBaseSpec {
           for {
             tuple <-
               (ZChannel.suspend(upstream(0)) >>> ZChannel.identity[Nothing, Int, Any].mapOut(_.toLong)).runCollect
-          } yield assertTrue(tuple._1.sum == (0L until n.toLong).sum)
+          } yield assertTrue(tuple._1.sum == 4999950000L)
         } @@ jvmOnly,
         test("reads a long upstream whose effects have already completed") {
           val n = 100000
@@ -1079,7 +1079,7 @@ object ZChannelSpec extends ZIOBaseSpec {
           for {
             tuple <-
               (ZChannel.suspend(upstream(0)) >>> ZChannel.identity[Nothing, Int, Any].mapOut(_.toLong)).runCollect
-          } yield assertTrue(tuple._1.sum == (0L until n.toLong).sum)
+          } yield assertTrue(tuple._1.sum == 4999950000L)
         } @@ jvmOnly,
         test("reads an upstream that runs many completed effects in a row before it writes") {
           val n = 100000
@@ -1090,7 +1090,7 @@ object ZChannelSpec extends ZIOBaseSpec {
           for {
             tuple <-
               (ZChannel.suspend(upstream(0, 0L)) >>> ZChannel.identity[Nothing, Long, Any].mapOut(_ + 1)).runCollect
-          } yield assertTrue(tuple._1 == Chunk((0L until n.toLong).sum + 1))
+          } yield assertTrue(tuple._1 == Chunk(4999950001L))
         } @@ jvmOnly,
         test("runs a long stream of single-element chunks through effects that have already completed") {
           val n     = 100000
@@ -1100,7 +1100,23 @@ object ZChannelSpec extends ZIOBaseSpec {
                    total += i
                    Exit.unit
                  }
-          } yield assertTrue(total == (0L until n.toLong).sum)
+          } yield assertTrue(total == 4999950000L)
+        } @@ jvmOnly,
+        test("can be interrupted while its upstream runs completed effects without end") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            upstream = {
+              lazy val completedEffects: ZChannel[Any, Any, Any, Any, Nothing, Int, Nothing] =
+                ZChannel.fromZIO {
+                  started.unsafe.done(Exit.unit)(Unsafe.unsafe)
+                  Exit.unit
+                } *> completedEffects
+              completedEffects
+            }
+            fiber <- (upstream >>> ZChannel.identity[Nothing, Int, Any]).runDrain.fork
+            _     <- started.await
+            exit  <- Live.live(fiber.interrupt.disconnect.timeout(10.seconds))
+          } yield assertTrue(exit.exists(_.isInterrupted))
         } @@ jvmOnly,
         test("runs a hundred stages that each run an effect per element") {
           val stream =
@@ -1113,7 +1129,7 @@ object ZChannelSpec extends ZIOBaseSpec {
             sum   <- Ref.make(0L)
             _     <- ZStream.range(0, n, 1).mapZIO(i => ZIO.succeed(i.toLong)).runForeach(i => sum.update(_ + i))
             total <- sum.get
-          } yield assertTrue(total == (0L until n.toLong).sum)
+          } yield assertTrue(total == 4999950000L)
         } @@ jvmOnly
       ),
       test("cause is propagated on channel interruption") {
