@@ -614,7 +614,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("compiles contains with Seq") {
         import zio.test.Assertion._
         val result = typeCheck {
@@ -625,7 +625,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("contains") {
         assertTrue(Seq(Seq[Any](1)).contains(Seq[Int](1)))
       },
@@ -768,7 +768,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("compiles lengthIs ==") {
         import zio.test.Assertion._
         val result = typeCheck {
@@ -777,7 +777,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("runs the overload") {
         val meters = new Meters(3)
         assertTrue(meters == 3)
@@ -800,7 +800,7 @@ object SmartAssertionSpec extends ZIOBaseSpec {
             """
         }
         assertZIO(result)(isRight(anything))
-      } @@ TestAspect.exceptScala212,
+      },
       test("runs the overload") {
         val meters = new Meters(3)
         assertTrue(meters > 2, meters >= 3, meters < 4, meters <= 3)

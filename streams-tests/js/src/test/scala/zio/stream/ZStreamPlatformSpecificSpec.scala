@@ -1,7 +1,7 @@
 package zio.stream
 
 import zio.test.Assertion.{containsCause, equalTo, failsCause, isFalse, isTrue}
-import zio.test.{Gen, assert, assertZIO, check}
+import zio.test._
 import zio.{Cause, Chunk, Promise, Ref, Schedule, ZIO, ZIOBaseSpec}
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -242,6 +242,16 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
 
         res <- s.runCollect.flip
       } yield assert(res.getMessage())(containsString(s"Error: ENOENT: no such file or directory"))
+    },
+    test("fromFile dies when its chunkSize is below 1") {
+      val path = getTempDir + "/zio-streams-test-3.txt"
+      for {
+        zero     <- ZStream.fromFile(path, 0).runDrain.exit
+        negative <- ZStream.fromFile(path, -1).runDrain.exit
+      } yield assertTrue(
+        zero.is(_.die).getMessage == "fromFile: chunkSize must be at least 1, but was 0",
+        negative.is(_.die).getMessage == "fromFile: chunkSize must be at least 1, but was -1"
+      )
     }
   )
 }

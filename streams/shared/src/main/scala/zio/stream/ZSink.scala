@@ -1871,8 +1871,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   /**
    * Accesses the service corresponding to the specified key in the environment.
    */
-  def serviceAt[Service]: ZStream.ServiceAtPartiallyApplied[Service] =
-    new ZStream.ServiceAtPartiallyApplied[Service]
+  def serviceAt[Service]: ServiceAtPartiallyApplied[Service] =
+    new ServiceAtPartiallyApplied[Service]
 
   /**
    * Accesses the specified service in the environment of the sink.

@@ -898,6 +898,33 @@ object ConfigProvider {
                     else continue
         } yield result).orElse(continue)
 
+      // Some data of the element at `path` exists, so what it lacks isn't "missing data only" for the sequence or the
+      // table around it: their `withDefault` or `optional` must not replace all the elements.
+      def incompleteElement(path: Chunk[String])(error: Config.Error): Config.Error =
+        if (error.isMissingDataOnly) error && Config.Error.InvalidData(path, "The data of an element is incomplete")
+        else error
+
+      // Whether any of the data that `config`, the element of a sequence, reads at `prefix` exists.
+      def hasData(prefix: Chunk[String], config: Config[Any])(implicit trace: Trace): UIO[Boolean] =
+        config match {
+          case Fallback(first, second) => hasData(prefix, first) || hasData(prefix, second)
+          case Described(config, _)    => hasData(prefix, config)
+          case Lazy(thunk)             => hasData(prefix, thunk())
+          case MapOrFail(original, _)  => hasData(prefix, original)
+          case Nested(name, config)    => hasData(prefix :+ name, config)
+          case Switch(config, map)     =>
+            // When the discriminator uses its default, only the case that it selects can have data.
+            hasData(prefix, config) || loop(prefix, config, split = true).foldZIO(
+              _ => Exit.succeed(false),
+              cases => ZIO.exists(cases)(map.get(_).fold[UIO[Boolean]](Exit.succeed(false))(hasData(prefix, _)))
+            )
+          case Zipped(left, right, _) => hasData(prefix, left) || hasData(prefix, right)
+          case Constant(_)            => Exit.succeed(false)
+          case table: Table[_]        => loop(prefix, table, split = true).fold(_ => true, _.exists(_.nonEmpty))
+          case _: Sequence[_] | _: Primitive[_] =>
+            loop(prefix, config, split = true).fold(error => !error.isMissingDataOnly, _ => true)
+        }
+
       def loop[A](prefix: Chunk[String], config: Config[A], split: Boolean, patchTail: Boolean = true)(implicit
         trace: Trace
       ): IO[Config.Error, Chunk[A]] =
@@ -928,12 +955,17 @@ object ConfigProvider {
                 if (indices.isEmpty) {
                   returnEmptyListIfValueIsNil(
                     prefix = patchedPrefix,
-                    continue = loop(prefix, config, split = true).map(Chunk(_))
+                    continue = loop(prefix, config, split = true).map(Chunk(_)).flatMapError { error =>
+                      if (error.isMissingDataOnly)
+                        hasData(prefix, config).map(if (_) incompleteElement(prefix)(error) else error)
+                      else Exit.succeed(error)
+                    }
                   )
                 } else
                   ZIO
                     .foreach(Chunk.fromIterable(indices)) { index =>
-                      loop(prefix :+ BracketedIndex(index), config, split = true)
+                      val path = prefix :+ BracketedIndex(index)
+                      loop(path, config, split = true).mapError(incompleteElement(path))
                     }
                     .map { chunkChunk =>
                       val flattened = chunkChunk.flatten
@@ -962,9 +994,10 @@ object ConfigProvider {
             for {
               patchedPrefix <- ZIO.fromEither(flat.patch(prefix))
               keys          <- flat.enumerateChildren(patchedPrefix)
-              values <- ZIO.foreach(Chunk.fromIterable(keys))(key =>
-                          loop(prefix ++ Chunk(key), valueConfig, split, patchTail = false)
-                        )
+              values <- ZIO.foreach(Chunk.fromIterable(keys)) { key =>
+                          val path = prefix :+ key
+                          loop(path, valueConfig, split, patchTail = false).mapError(incompleteElement(path))
+                        }
             } yield
               if (values.isEmpty) Chunk(Map.empty[String, valueType])
               else values.transpose.map(values => keys.zip(values).toMap)

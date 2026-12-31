@@ -28,7 +28,8 @@ private[zio] object MutableConcurrentQueue {
    *   performant ring buffer implementation.
    */
   def bounded[A](capacity: Int): MutableConcurrentQueue[A] =
-    if (capacity == 1) OneElementConcurrentQueue[A](addMetrics = false)
+    if (capacity < 1) throw new IllegalArgumentException(s"The capacity must be at least 1, but was $capacity")
+    else if (capacity == 1) OneElementConcurrentQueue[A](addMetrics = false)
     else RingBuffer[A](capacity)
 
   def unbounded[A]: MutableConcurrentQueue[A] = LinkedQueue[A](addMetrics = false)

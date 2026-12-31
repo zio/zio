@@ -260,6 +260,26 @@ run(ConfigProvider.fromMap(Map("timeout" -> "soon")).load(timeout))
 
 `Config#optional` is the other way to treat a missing value: it reads `None` instead of a default.
 
+The default of a list (`Config.listOf`, `Config.chunkOf`, `Config.setOf`, ...) is used only when the whole list is absent. When an element exists but lacks some of its data, loading fails instead of replacing all the elements. The same goes for the entries of a `Config.table`; an absent table reads as an empty map. An element can have its own defaults:
+
+```scala mdoc:silent
+val endpoint: Config[(String, Int)] =
+  Config.string("host") ++ Config.int("port").withDefault(8080)
+
+val endpoints: Config[List[(String, Int)]] =
+  Config.listOf("endpoints", endpoint).withDefault(Nil)
+```
+
+Loading it without endpoints, with an endpoint that has no `port`, and with an endpoint that has no `host`:
+
+```scala mdoc
+run(ConfigProvider.fromMap(Map.empty).load(endpoints))
+
+run(ConfigProvider.fromMap(Map("endpoints[0].host" -> "localhost")).load(endpoints))
+
+run(ConfigProvider.fromMap(Map("endpoints[0].port" -> "9090")).load(endpoints))
+```
+
 ### Fallbacks
 
 `Config#orElse` (also written `||`) reads another config when the first one fails for any reason. `Config#orElseIf` falls back only when the error matches a predicate on `Config.Error`. `Config#withDefault` is built this way, with the predicate `Config.Error#isMissingDataOnly`:

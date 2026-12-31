@@ -5,7 +5,7 @@ import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel.unitFn2
 import zio.stream.internal.ChannelExecutor.ChannelState
-import zio.stream.internal.{AsyncInputConsumer, AsyncInputProducer, ChannelExecutor, SingleProducerAsyncInput}
+import zio.stream.internal.{AsyncInputConsumer, AsyncInputProducer, ChannelExecutor, SingleProducerAsyncInput, Size}
 
 import java.util.concurrent.atomic.AtomicReference
 
@@ -719,8 +719,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
    * @param bufferSize
    *   Number of completed elements that can be buffered downstream in addition
    *   to the `n` elements being mapped concurrently (queue capacity `n +
-   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). Values less
-   *   than 1 are treated as 1.
+   *   bufferSize`, or unbounded when `n + bufferSize > 65536`). The channel
+   *   dies with an `IllegalArgumentException` if it's below 1.
    */
   final def mapOutZIOPar[Env1 <: Env, OutErr1 >: OutErr, OutElem2](n: Int, bufferSize: Int = 16)(
     f: OutElem => ZIO[Env1, OutErr1, OutElem2]
@@ -729,8 +729,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       ZIO.fiberIdWith { fiberId =>
         val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val queueReader = ZChannel.fromInput(input)
-        val n0          = n.toLong
-        val inFlight    = math.max(0L, n0) + math.max(1, bufferSize).toLong
+        val n0          = Size.atLeastOne("mapOutZIOPar", "n", n).toLong
+        val inFlight    = n0 + Size.atLeastOne("mapOutZIOPar", "bufferSize", bufferSize)
         // A bounded queue allocates its whole array, so a very large `n` gets an unbounded one
         val outgoing =
           if (inFlight <= 65536L)
@@ -829,8 +829,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       ZIO.fiberIdWith { fiberId =>
         val input       = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val queueReader = ZChannel.fromInput(input)
-        val n0          = n.toLong
-        val bufferSize0 = bufferSize
+        val n0          = Size.atLeastOne("mapOutZIOParUnordered", "n", n).toLong
+        val bufferSize0 = Size.atLeastOne("mapOutZIOParUnordered", "bufferSize", bufferSize)
         val outgoing    = Queue.unsafe.bounded[UnorderedResult[OutElem2, OutDone]](bufferSize0, fiberId)(Unsafe)
         val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
@@ -2316,8 +2316,8 @@ object ZChannel {
       ZIO.fiberIdWith { fiberId =>
         val input          = SingleProducerAsyncInput.unsafe.make[InErr, InElem, InDone](fiberId)(Unsafe)
         val incoming       = ZChannel.fromInput(input)
-        val n0             = n.toLong
-        val bufferSize0    = bufferSize
+        val n0             = Size.atLeastOne("mergeAll", "n", n).toLong
+        val bufferSize0    = Size.atLeastOne("mergeAll", "bufferSize", bufferSize)
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
         val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
