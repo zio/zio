@@ -777,6 +777,19 @@ object ZIOSpec extends ZIOBaseSpec {
       }
     ),
     suite("foreach")(
+      test("reads a mutable collection when the effect runs") {
+        val grown    = scala.collection.mutable.ListBuffer(1)
+        val emptied  = scala.collection.mutable.ListBuffer(1)
+        val filled   = scala.collection.mutable.ListBuffer.empty[Int]
+        val effects  = List(grown, emptied, filled).map(as => ZIO.foreach(as: Iterable[Int])(ZIO.succeed(_)))
+        val expected = List(List(1, 2, 3), Nil, List(4))
+        grown ++= List(2, 3)
+        emptied.clear()
+        filled += 4
+        for {
+          results <- ZIO.collectAll(effects)
+        } yield assertTrue(results.map(_.toList) == expected)
+      },
       test("returns the list of results") {
         checkAll(functionIOGen, listGen) { (f, list) =>
           val res = ZIO.foreach(list)(f)

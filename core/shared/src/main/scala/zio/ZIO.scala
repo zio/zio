@@ -3885,16 +3885,17 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     f: A => ZIO[R, E, B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] = {
     import scala.collection.compat._
-    in.sizeCompare(1) match {
-      case -1 => ZIO.succeed(bf.fromSpecific(in)(Nil))
-      case 0  => ZIO.suspendSucceed(f(in.head).map(b => (bf.newBuilder(in) += b).result()))
-      case _ =>
-        ZIO.suspendSucceed {
+    // The collection may be mutable, so look at it only when the effect runs
+    ZIO.suspendSucceed {
+      in.sizeCompare(1) match {
+        case -1 => Exit.succeed(bf.fromSpecific(in)(Nil))
+        case 0  => f(in.head).map(b => (bf.newBuilder(in) += b).result())
+        case _ =>
           val iterator = in.iterator
           val builder  = bf.newBuilder(in)
 
           ZIO.whileLoop(iterator.hasNext)(f(iterator.next()))(builder += _).as(builder.result())
-        }
+      }
     }
   }
 
