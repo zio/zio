@@ -822,13 +822,13 @@ sealed trait ZSTM[-R, +E, +A] extends Serializable { self =>
    * Named alias for `<*`.
    */
   def zipLeft[R1 <: R, E1 >: E, B](that: => ZSTM[R1, E1, B]): ZSTM[R1, E1, A] =
-    (self zip that) map (_._1)
+    self.flatMap(a => that.map(_ => a))
 
   /**
    * Named alias for `*>`.
    */
   def zipRight[R1 <: R, E1 >: E, B](that: => ZSTM[R1, E1, B]): ZSTM[R1, E1, B] =
-    (self zip that) map (_._2)
+    self.flatMap(_ => that)
 
   /**
    * Sequentially zips this value with the specified one, combining the values
