@@ -167,24 +167,28 @@ sealed trait TestTrace[+A] { self =>
 
   /**
    * Sets the source code of the whole assertion on every node in the tree,
-   * nested children included. A `None` argument clears it.
+   * nested children included. A `None` argument leaves the trace unchanged.
    */
   final def withCompleteCode(completeCode: Option[String]): TestTrace[A] =
-    self match {
-      case node: TestTrace.Node[_] =>
-        node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
-      case TestTrace.AndThen(left, right) =>
-        TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
-      case and: TestTrace.And =>
-        TestTrace
-          .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case or: TestTrace.Or =>
-        TestTrace
-          .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
-          .asInstanceOf[TestTrace[A]]
-      case not: TestTrace.Not =>
-        TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
+    if (completeCode.isDefined) {
+      self match {
+        case node: TestTrace.Node[_] =>
+          node.copy(completeCode = completeCode, children = node.children.map(_.withCompleteCode(completeCode)))
+        case TestTrace.AndThen(left, right) =>
+          TestTrace.AndThen(left.withCompleteCode(completeCode), right.withCompleteCode(completeCode))
+        case and: TestTrace.And =>
+          TestTrace
+            .And(and.left.withCompleteCode(completeCode), and.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case or: TestTrace.Or =>
+          TestTrace
+            .Or(or.left.withCompleteCode(completeCode), or.right.withCompleteCode(completeCode))
+            .asInstanceOf[TestTrace[A]]
+        case not: TestTrace.Not =>
+          TestTrace.Not(not.trace.withCompleteCode(completeCode)).asInstanceOf[TestTrace[A]]
+      }
+    } else {
+      self
     }
 
   /**
