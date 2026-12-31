@@ -162,7 +162,7 @@ object TQueue {
                 ref.unsafeSet(journal, queue ++ forQueue)
                 false
               case Strategy.Sliding =>
-                val forQueue = as.take(capacity)
+                val forQueue = as.takeRight(capacity)
                 val toDrop   = queue.size + forQueue.size - capacity
                 ref.unsafeSet(journal, queue.drop(toDrop) ++ forQueue)
                 true
