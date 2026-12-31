@@ -2845,29 +2845,25 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     costFn: Chunk[In] => ZIO[Env, Err, Long]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = new ZPipeline(
     ZChannel.succeed((units, duration, burst)).flatMap { case (units, duration, burst) =>
-      def loop(tokens: Long, timestamp: Long): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+      val max: Double =
+        if (units + burst < 0) Long.MaxValue.toDouble
+        else (units + burst).toDouble
+
+      // The tokens are a `Double`, because the time between two chunks can be worth a fraction of a token
+      def loop(tokens: Double, timestamp: Long): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
         ZChannel.readWithCause(
           (in: Chunk[In]) =>
             ZChannel.unwrap(for {
               weight  <- costFn(in)
               current <- Clock.nanoTime
             } yield {
-              val elapsed = current - timestamp
-              val cycles  = elapsed.toDouble / duration.toNanos
-              val available = {
-                val sum = tokens + (cycles * units).toLong
-                val max =
-                  if (units + burst < 0) Long.MaxValue
-                  else units + burst
-
-                if (sum < 0) max
-                else math.min(sum, max)
-              }
-
+              val elapsed   = current - timestamp
+              val cycles    = if (elapsed <= 0) 0.0 else elapsed.toDouble / duration.toNanos
+              val available = math.min(tokens + cycles * units, max)
               val remaining = available - weight
               val waitCycles =
                 if (remaining >= 0) 0
-                else -remaining.toDouble / units
+                else -remaining / units
 
               val delay = Duration.Finite((waitCycles * duration.toNanos).toLong)
 
@@ -2879,7 +2875,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           ZChannel.unitChannelFn
         )
 
-      ZChannel.unwrap(Clock.nanoTime.map(loop(units, _)))
+      ZChannel.unwrap(Clock.nanoTime.map(loop(units.toDouble, _)))
     }
   )
 
