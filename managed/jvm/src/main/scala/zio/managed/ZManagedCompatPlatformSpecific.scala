@@ -72,10 +72,9 @@ private[managed] trait ZManagedCompatPlatformSpecific {
   }
 
   /**
-   * Adds `fromOutputStreamManaged`, which returns a `ZSink`, to the `ZStream`
-   * companion object.
+   * Adds `fromOutputStreamManaged` to the `ZSink` companion object.
    */
-  implicit final class ZManagedZSinkCompanionPlatformSpecificSyntax(private val self: ZStream.type) {
+  implicit final class ZManagedZSinkCompanionOutputStreamSyntax(private val self: ZSink.type) {
 
     /**
      * Uses the provided `OutputStream` resource to create a [[ZSink]] that
@@ -89,5 +88,19 @@ private[managed] trait ZManagedCompatPlatformSpecific {
       os: => ZManaged[Any, IOException, OutputStream]
     )(implicit trace: Trace): ZSink[Any, IOException, Byte, Byte, Long] =
       ZSink.fromOutputStreamScoped(os.scoped)
+  }
+
+  /**
+   * Adds `fromOutputStreamManaged`, which returns a `ZSink`, to the `ZStream`
+   * companion object. Kept for compatibility.
+   */
+  implicit final class ZManagedZSinkCompanionPlatformSpecificSyntax(private val self: ZStream.type) {
+
+    /** Same as `ZSink.fromOutputStreamManaged`. */
+    @deprecated("use ZSink.fromOutputStreamManaged", "2.1.29")
+    final def fromOutputStreamManaged(
+      os: => ZManaged[Any, IOException, OutputStream]
+    )(implicit trace: Trace): ZSink[Any, IOException, Byte, Byte, Long] =
+      ZSink.fromOutputStreamManaged(os)
   }
 }

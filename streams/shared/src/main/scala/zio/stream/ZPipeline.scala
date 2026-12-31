@@ -25,6 +25,7 @@ import zio.stream.internal.CharacterSet.{BOM, CharsetUtf32BE, CharsetUtf32LE}
 import java.nio.charset._
 import java.nio.{ByteBuffer, CharBuffer}
 import scala.annotation.tailrec
+import scala.collection.mutable.ArrayBuilder
 
 /**
  * A `ZPipeline[Env, Err, In, Out]` is a polymorphic stream transformer.
@@ -531,6 +532,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * @param n
    *   The maximum number of elements to map in parallel. Uses a default
    *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
@@ -550,6 +555,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * are emitted in the original order, each in its own chunk. `bufferSize` is
    * the number of elements that can be buffered downstream.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOPar[Env2 <: Env, Err2 >: Err, Out2](n: => Int, bufferSize: => Int = 16)(f: Out => ZIO[Env2, Err2, Out2])(
     implicit trace: Trace
@@ -560,6 +569,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env2 <: Env, Err2 >: Err, Out2](n: => Int)(f: Out => ZIO[Env2, Err2, Out2])(implicit
     trace: Trace
@@ -570,6 +583,10 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env2 <: Env, Err2 >: Err, Out2](n: => Int, bufferSize: => Int = 16)(
     f: Out => ZIO[Env2, Err2, Out2]
@@ -878,22 +895,57 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * emitted.
    */
   def changesWith[Err, In](f: (In, In) => Boolean)(implicit trace: Trace): ZPipeline[Any, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`. For the same reason, the output is built in an array of references: a `ChunkBuilder`
+    // whose first element is a boxed `Int` would store a later `null` as `0`.
+    def writer(previous: In): ZChannel[Any, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) => {
-          val (newLast, newChunk) =
-            chunk.foldLeft[(Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) if (f(o, o1)) => (Some(o1), os)
-              case ((_, os), o1)                     => (Some(o1), os :+ o1)
+          val iterator = chunk.chunkIterator
+          var prev     = previous
+          var index    = 0
+          // Until the first repeated element, every element is kept: if there is none, the chunk is written as it
+          // is, without copying it.
+          var isKept = true
+          while (isKept && iterator.hasNextAt(index)) {
+            val in             = iterator.nextAt(index)
+            val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+            isKept = isFirstElement || !f(prev, in)
+            prev = in
+            index += 1
+          }
+
+          val out =
+            if (isKept) chunk
+            else {
+              // The element at `index - 1` is the first repeated one: the elements before it are kept. They are read
+              // with a new iterator, because the iterator of some chunks can be read only once.
+              val builder = ArrayBuilder.make[AnyRef]
+              val prefix  = chunk.chunkIterator
+              var kept    = 0
+              while (kept < index - 1) {
+                builder += prefix.nextAt(kept).asInstanceOf[AnyRef]
+                kept += 1
+              }
+              // `prev` is an element of this chunk from here on.
+              while (iterator.hasNextAt(index)) {
+                val in = iterator.nextAt(index)
+                if (!f(prev, in)) builder += in.asInstanceOf[AnyRef]
+                prev = in
+                index += 1
+              }
+              Chunk.fromArray(builder.result()).asInstanceOf[Chunk[In]]
             }
 
-          ZChannel.write(newChunk) *> writer(newLast)
+          // `*>` takes its argument by name: passing the `var` itself would box it.
+          val last = prev
+          ZChannel.write(out) *> writer(last)
         },
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -905,24 +957,65 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   def changesWithZIO[Env, Err, In](
     f: (In, In) => ZIO[Env, Err, Boolean]
   )(implicit trace: Trace): ZPipeline[Env, Err, In, In] = {
-    def writer(last: Option[In]): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit] =
+    type Channel = ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[In], Unit]
+
+    // `previous` is the element before this chunk, or `NoValue` before the first element of the stream:
+    // elements can be `null`. For the same reason, the output is built in an array of references: a `ChunkBuilder`
+    // whose first element is a boxed `Int` would store a later `null` as `0`.
+    def writer(previous: In): Channel =
       ZChannel.readWithCause(
         (chunk: Chunk[In]) =>
-          ZChannel.fromZIO {
-            chunk.foldZIO[Env, Err, (Option[In], Chunk[In])]((last, Chunk.empty)) {
-              case ((Some(o), os), o1) =>
-                f(o, o1).map(b => if (b) (Some(o1), os) else (Some(o1), os :+ o1))
-              case ((_, os), o1) =>
-                ZIO.succeed((Some(o1), os :+ o1))
+          // `suspendSucceed` runs `f` in the fiber's own loop: a fatal error stays fatal, and a defect keeps its trace
+          ZChannel.unwrap(ZIO.suspendSucceed {
+            val iterator = chunk.chunkIterator
+            val builder  = ArrayBuilder.make[AnyRef]
+
+            // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them
+            // cannot overflow the stack. Any other effect ends the `while` loop: the rest of the chunk
+            // runs in its `flatMap`, which the fiber runs without growing the stack.
+            def loop(start: Int, previous: In): ZIO[Env, Err, Channel] = {
+              var index                        = start
+              var prev                         = previous
+              var next: ZIO[Env, Err, Channel] = null
+              while (next eq null) {
+                if (iterator.hasNextAt(index)) {
+                  val in             = iterator.nextAt(index)
+                  val isFirstElement = prev.asInstanceOf[AnyRef] eq NoValue
+                  if (isFirstElement) {
+                    builder += in.asInstanceOf[AnyRef]
+                    prev = in
+                    index += 1
+                  } else
+                    f(prev, in) match {
+                      case Exit.Success(equal) =>
+                        if (!equal) builder += in.asInstanceOf[AnyRef]
+                        prev = in
+                        index += 1
+                      case effect =>
+                        val i = index
+                        next = effect.flatMap { equal =>
+                          if (!equal) builder += in.asInstanceOf[AnyRef]
+                          loop(i + 1, in)
+                        }
+                    }
+                } else {
+                  // `*>` takes its argument by name: passing the `var` itself would box it.
+                  val last = prev
+                  next = Exit.succeed(
+                    ZChannel.write(Chunk.fromArray(builder.result()).asInstanceOf[Chunk[In]]) *> writer(last)
+                  )
+                }
+              }
+              next
             }
-          }.flatMap { case (newLast, newChunk) =>
-            ZChannel.write(newChunk) *> writer(newLast)
-          },
+
+            loop(0, previous)
+          }),
         (cause: Cause[Err]) => ZChannel.refailCause(cause),
         ZChannel.unitChannelFn
       )
 
-    new ZPipeline(writer(None))
+    new ZPipeline(writer(NoValue.asInstanceOf[In]))
   }
 
   /**
@@ -1034,9 +1127,13 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     ): ZChannel[Env, Err, Chunk[In], Any, Err, Chunk[Out], Any] =
       if (chunkIterator.hasNextAt(index))
         ZChannel.unwrap {
-          val a = chunkIterator.nextAt(index)
-          pf.andThen(_.map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1)))
-            .applyOrElse(a, (_: In) => ZChannel.unitChannelExit)
+          val result    = pf.applyOrElse[In, Any](chunkIterator.nextAt(index), ZStream.noValueFn)
+          val isDefined = result.asInstanceOf[AnyRef] ne NoValue
+          if (isDefined)
+            result
+              .asInstanceOf[ZIO[Env, Err, Out]]
+              .map(a1 => ZChannel.write(Chunk.single(a1)) *> loop(chunkIterator, index + 1))
+          else ZChannel.unitChannelExit
         }
       else
         ZChannel.readWithCause(
@@ -1967,10 +2064,38 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           (in: Chunk[In]) =>
             ZChannel.unwrap(
               ZIO.suspendSucceed {
-                val outputChunk            = ChunkBuilder.make[Out](in.size)
-                val emit: Out => UIO[Unit] = (o: Out) => ZIO.succeed(outputChunk += o).unit
-                ZIO
-                  .foldLeft[Env, Err, State, In](in)(s)((s1, a) => f(s1, a).flatMap(sa => emit(sa._2) as sa._1))
+                val outputChunk = ChunkBuilder.make[Out](in.size)
+                val it          = in.chunkIterator
+
+                // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long
+                // run of them cannot overflow the stack. Any other effect ends the `while` loop:
+                // the rest of the chunk runs in its `flatMap`, which the fiber runs without
+                // growing the stack.
+                def loop(s0: State, start: Int): ZIO[Env, Err, State] = {
+                  var s1                         = s0
+                  var idx                        = start
+                  var next: ZIO[Env, Err, State] = null
+                  while (next eq null) {
+                    if (it.hasNextAt(idx)) {
+                      // Copied so that the closure below does not capture the `var`, which would box it.
+                      val i = idx
+                      f(s1, it.nextAt(i)) match {
+                        case Exit.Success(sa) =>
+                          outputChunk += sa._2
+                          s1 = sa._1
+                          idx = i + 1
+                        case effect =>
+                          next = effect.flatMap { sa =>
+                            outputChunk += sa._2
+                            loop(sa._1, i + 1)
+                          }
+                      }
+                    } else next = Exit.succeed(s1)
+                  }
+                  next
+                }
+
+                loop(s, 0)
                   .fold(
                     failure => {
                       val partialResult = outputChunk.result()
@@ -2178,6 +2303,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
    *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
+   *
    * @param n
    *   The maximum number of elements to map in parallel. Uses a default
    *   `bufferSize` of 16, so the internal buffer holds up to `n + 16` in-flight
@@ -2196,6 +2325,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. Transformed elements
    * will be emitted in the original order.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    *
    * @param n
    *   The maximum number of elements to map in parallel. The internal buffer
@@ -2226,6 +2359,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env, Err, In, Out](n: => Int)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace
@@ -2236,6 +2373,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Maps over elements of the stream with the specified effectful function,
    * executing up to `n` invocations of `f` concurrently. The element order is
    * not enforced by this combinator, and elements may be reordered.
+   *
+   * While `n` invocations of `f` run, the next input element is already pulled,
+   * and waits. To run an effect only for the elements that `f` can process
+   * right away, call it in `f`, not before this operator.
    */
   def mapZIOParUnordered[Env, Err, In, Out](n: => Int, bufferSize: => Int = 16)(f: In => ZIO[Env, Err, Out])(implicit
     trace: Trace
@@ -2613,7 +2754,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * Adds an effect to consumption of every element of the pipeline.
    */
   def tap[Env, Err, In](f: In => ZIO[Env, Err, Any])(implicit trace: Trace): ZPipeline[Env, Err, In, In] =
-    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(_.mapZIO(in => f(in).as(in))))
+    new ZPipeline(ZChannel.identity[Err, Chunk[In], Any].mapOutZIO(chunk => chunk.mapZIODiscard(f).as(chunk)))
 
   /**
    * Throttles the chunks of this pipeline according to the given bandwidth

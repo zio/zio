@@ -1,16 +1,27 @@
 package zio.managed
 
 import zio._
+import zio.stream._
 import zio.test.Assertion._
 import zio.test._
 
-import java.io.{File, IOException}
+import java.io.{ByteArrayOutputStream, File, IOException, OutputStream}
 import java.nio.file.Files
 import java.{util => ju}
 
 object ZManagedPlatformSpecificSpec extends ZIOBaseSpec {
 
   def spec = suite("ZManagedPlatformSpecificSpec")(
+    test("ZSink.fromOutputStreamManaged writes to the stream and closes it") {
+      val fixture = Chunk[Byte](1, 2, 3)
+      for {
+        closed <- Ref.make(false)
+        out     = new ByteArrayOutputStream
+        managed = ZManaged.acquireReleaseWith(ZIO.succeed[OutputStream](out))(_ => closed.set(true))
+        count  <- ZStream.fromChunk(fixture).run(ZSink.fromOutputStreamManaged(managed))
+        closed <- closed.get
+      } yield assertTrue(count == 3L, Chunk.fromArray(out.toByteArray) == fixture, closed)
+    },
     test("writeFile & readFile & OutputStream.write & InputStream.readAll") {
       val fixture = Chunk[Byte](1, 2, 3, 6, 5, 4)
       for {

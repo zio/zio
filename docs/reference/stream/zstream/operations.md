@@ -85,6 +85,24 @@ val pages = ZStream.fromIterableZIO(getUrls).mapZIOPar(8)(fetchUrl)
 
 If the output order does not matter, `ZStream#mapZIOParUnordered(n)` also runs up to `n` effects at once but does not keep the original order, so results can be emitted in the order the effects complete.
 
+Both operators pull one element ahead: while `n` effects run, the next element is already pulled, and waits. An effect placed before them therefore runs for one element more than they can process. To avoid that, call it in the same function. It then also runs in parallel:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+def prepare(id: Int): UIO[String]    = ZIO.succeed(s"job-$id")
+def process(job: String): UIO[Unit] = ZIO.logInfo(job)
+
+val ids = ZStream.range(1, 100)
+
+// While 8 jobs are processed, a ninth one is already prepared
+val ahead = ids.mapZIO(prepare).mapZIOPar(8)(process)
+
+// A job is prepared only when it can be processed
+val onDemand = ids.mapZIOPar(8)(id => prepare(id).flatMap(process))
+```
+
 **mapZIOParByKey** — Runs the effects of different keys concurrently and the effects of one key one after the other. The `keyBy` function picks the key of each element; results of different keys may be reordered, but the order within a key is kept. There is one concurrent worker per distinct key:
 
 ```scala mdoc:silent:nest

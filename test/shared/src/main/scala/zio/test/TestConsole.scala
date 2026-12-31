@@ -198,32 +198,44 @@ object TestConsole extends Serializable {
      * Writes the specified string to the output buffer.
      */
     override def print(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
-      ZIO.succeed(unsafe.print(line)(Unsafe.unsafe)) *>
-        live.provide(Console.print(line)).whenZIO(debugState.get).unit
+      ZIO.suspendSucceed {
+        val value = line
+        ZIO.succeed(unsafe.print(value)(Unsafe.unsafe)) *>
+          live.provide(Console.print(value)).whenZIO(debugState.get).unit
+      }
 
     /**
      * Writes the specified string to the error buffer.
      */
     override def printError(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
-      ZIO.succeed(unsafe.printError(line)(Unsafe.unsafe)) *>
-        live.provide(Console.printError(line)).whenZIO(debugState.get).unit
+      ZIO.suspendSucceed {
+        val value = line
+        ZIO.succeed(unsafe.printError(value)(Unsafe.unsafe)) *>
+          live.provide(Console.printError(value)).whenZIO(debugState.get).unit
+      }
 
     /**
      * Writes the specified string to the output buffer followed by a newline
      * character.
      */
     override def printLine(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
-      annotations.annotate(TestAnnotation.output, Chunk(ConsoleIO.Output(line.toString))) *>
-        ZIO.succeed(unsafe.printLine(line)(Unsafe.unsafe)) *>
-        live.provide(Console.printLine(line)).whenZIO(debugState.get).unit
+      ZIO.suspendSucceed {
+        val value = line
+        annotations.annotate(TestAnnotation.output, Chunk(ConsoleIO.Output(String.valueOf(value)))) *>
+          ZIO.succeed(unsafe.printLine(value)(Unsafe.unsafe)) *>
+          live.provide(Console.printLine(value)).whenZIO(debugState.get).unit
+      }
 
     /**
      * Writes the specified string to the error buffer followed by a newline
      * character.
      */
     override def printLineError(line: => Any)(implicit trace: Trace): IO[IOException, Unit] =
-      ZIO.succeed(unsafe.printLineError(line)(Unsafe.unsafe)) *>
-        live.provide(Console.printLineError(line)).whenZIO(debugState.get).unit
+      ZIO.suspendSucceed {
+        val value = line
+        ZIO.succeed(unsafe.printLineError(value)(Unsafe.unsafe)) *>
+          live.provide(Console.printLineError(value)).whenZIO(debugState.get).unit
+      }
 
     /**
      * Saves the `TestConsole`'s current state (input, output and error output
@@ -247,12 +259,12 @@ object TestConsole extends Serializable {
       new UnsafeAPI {
         override def print(line: Any)(implicit unsafe: Unsafe): Unit =
           consoleState.unsafe.update { data =>
-            Data(data.input, data.output :+ line.toString, data.errOutput)
+            Data(data.input, data.output :+ String.valueOf(line), data.errOutput)
           }
 
         override def printError(line: Any)(implicit unsafe: Unsafe): Unit =
           consoleState.unsafe.update { data =>
-            Data(data.input, data.output, data.errOutput :+ line.toString)
+            Data(data.input, data.output, data.errOutput :+ String.valueOf(line))
           }
 
         override def printLine(line: Any)(implicit unsafe: Unsafe): Unit =

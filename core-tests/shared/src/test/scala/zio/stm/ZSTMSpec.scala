@@ -1,9 +1,12 @@
 package zio
 package stm
 
+import zio.stm.ZSTM.internal.{State, tryCommitAsync}
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, nonFlaky}
 import zio.test._
+
+import java.util.concurrent.atomic.AtomicReference
 
 object ZSTMSpec extends ZIOBaseSpec {
 
@@ -856,6 +859,42 @@ object ZSTMSpec extends ZIOBaseSpec {
           _   <- STM.foreachDiscard(as)(a => ref.update(_ :+ a)).commit
           bs  <- ref.get.commit
         } yield assert(bs)(equalTo(as.toList))
+      },
+      test("iterates from the first element when the transaction is retried") {
+        for {
+          ref <- TRef.makeCommit(List.empty[Int])
+          _ <- retriedAtLeastOnce { awaitGate =>
+                 STM.foreachDiscard(List(1, 2, 3))(i => awaitGate.when(i == 2) *> ref.update(_ :+ i))
+               }
+          is <- ref.get.commit
+        } yield assertTrue(is == List(1, 2, 3))
+      }
+    ),
+    suite("collectFirst")(
+      test("iterates from the first element when the transaction is retried") {
+        for {
+          result <- retriedAtLeastOnce { awaitGate =>
+                      STM.collectFirst(List(1, 2, 3))(i => awaitGate.when(i == 2).as(if (i >= 2) Some(i) else None))
+                    }
+        } yield assertTrue(result == Some(2))
+      }
+    ),
+    suite("exists")(
+      test("iterates from the first element when the transaction is retried") {
+        for {
+          result <- retriedAtLeastOnce { awaitGate =>
+                      STM.exists(List(1, 2, 3))(i => awaitGate.when(i == 2).as(i == 2))
+                    }
+        } yield assertTrue(result)
+      }
+    ),
+    suite("forall")(
+      test("iterates from the first element when the transaction is retried") {
+        for {
+          result <- retriedAtLeastOnce { awaitGate =>
+                      STM.forall(List(1, 2, 3))(i => awaitGate.when(i == 2).as(i != 2))
+                    }
+        } yield assertTrue(!result)
       }
     ),
     suite("Failure must")(
@@ -1368,6 +1407,87 @@ object ZSTMSpec extends ZIOBaseSpec {
         value <- ref.get
       } yield assertTrue(value == 9)
     } @@ exceptJS(nonFlaky(10000)),
+    test("a transaction that waited, then succeeded without a write, does not commit again") {
+      // The transaction waits for `ref1` and `ref2`, then succeeds when `ref1` changes. The callback left in `ref2` is
+      // run after that, when another run would write.
+      for {
+        ref1   <- TRef.makeCommit(0)
+        ref2   <- TRef.makeCommit(0)
+        writes <- TRef.makeCommit(0)
+        tx = ref1.get.flatMap {
+               case 0 => ref2.get *> STM.retry
+               case 1 => STM.unit
+               case _ => writes.update(_ + 1)
+             }
+        fiber    <- tx.commit.fork
+        _        <- ZIO.yieldNow.repeatUntil(_ => ref2.todo.nonEmpty)
+        _        <- ref1.set(1).commit
+        _        <- fiber.join
+        _        <- ref1.set(2).commit
+        callbacks = ref2.todo.values.toList
+        _        <- ZIO.succeed(callbacks.foreach(_.apply()))
+        value    <- writes.get.commit
+      } yield assertTrue(callbacks.size == 1, value == 0)
+    },
+    test("a run that ends after another one committed drops its writes and reports the committed result") {
+      val state                               = new AtomicReference[State[Nothing, String]](State.Running)
+      var reported: ZIO[Any, Nothing, String] = null
+      for {
+        ref <- TRef.makeCommit(0)
+        // The other run commits "first" while this one runs
+        tx = ref.set(1) *> STM.succeed {
+               state.set(State.Done(Exit.succeed("first"), Nil))
+               "second"
+             }
+        _ <- ZIO.succeed {
+               tryCommitAsync[Any, Nothing, String](
+                 null,
+                 Runtime.defaultExecutor,
+                 FiberId.None,
+                 tx,
+                 1L,
+                 state,
+                 ZEnvironment.empty
+               )(effect => reported = effect)(Trace.empty, Unsafe)
+             }
+        result <- reported
+        value  <- ref.get.commit
+      } yield assertTrue(result == "first", value == 0)
+    },
+    test("a transaction whose fiber was interrupted during its run does not commit") {
+      val state = new AtomicReference[State[Nothing, Unit]](State.Running)
+      for {
+        ref <- TRef.makeCommit(0)
+        tx   = ref.set(1) *> STM.succeed(state.set(State.Interrupted))
+        _ <- ZIO.succeed {
+               tryCommitAsync[Any, Nothing, Unit](
+                 null,
+                 Runtime.defaultExecutor,
+                 FiberId.None,
+                 tx,
+                 1L,
+                 state,
+                 ZEnvironment.empty
+               )(_ => ())(Trace.empty, Unsafe)
+             }
+        value <- ref.get.commit
+      } yield assertTrue(value == 0)
+    },
+    test("a transaction that waited, then failed, does not commit its writes") {
+      for {
+        ref    <- TRef.makeCommit(0)
+        writes <- TRef.makeCommit(0)
+        tx = ref.get.flatMap {
+               case 0 => STM.retry
+               case _ => writes.set(1) *> STM.fail("failed")
+             }
+        fiber <- tx.commit.fork
+        _     <- ZIO.yieldNow.repeatUntil(_ => ref.todo.nonEmpty)
+        _     <- ref.set(1).commit
+        exit  <- fiber.await
+        value <- writes.get.commit
+      } yield assertTrue(exit == Exit.fail("failed"), value == 0)
+    },
     suite("STM issue 9264")(
       test("transactions containing both reads and writes are consistent") {
         for {
@@ -1471,6 +1591,22 @@ object ZSTMSpec extends ZIOBaseSpec {
         .suspend(ZIO.attempt(if (isOpen) () else throw new Exception()))
         .eventually
   }
+
+  /**
+   * Commits the transaction built by `f` and makes it retry at least once: the
+   * transaction given to `f` retries until a gate opens, and the gate is opened
+   * only after the transaction has read it, so the whole transaction is re-run.
+   */
+  def retriedAtLeastOnce[A](f: USTM[Unit] => USTM[A]): UIO[A] =
+    for {
+      gate     <- TRef.makeCommit(false)
+      barrier   = new UnpureBarrier
+      awaitGate = gate.get.flatMap(open => if (open) STM.unit else STM.succeed(barrier.open()) *> STM.retry)
+      fiber    <- f(awaitGate).commit.fork
+      _        <- barrier.await
+      _        <- gate.set(true).commit
+      a        <- fiber.join
+    } yield a
 
   def liveClockSleep(d: Duration): ZIO[Any, Nothing, Unit] = Live.live(ZIO.sleep(d))
 

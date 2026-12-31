@@ -6,7 +6,7 @@ import zio.test.TestAspect.timeout
 import zio.test._
 
 import java.time.temporal.{ChronoField, ChronoUnit}
-import java.time.{Instant, OffsetDateTime, ZoneId}
+import java.time.{Instant, OffsetDateTime, ZoneId, ZoneOffset}
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Future
 
@@ -477,6 +477,20 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(List(expected))
         }
       },
+      test("recurs on the last day of the current month") {
+        val january15 = OffsetDateTime.of(2021, 1, 15, 0, 0, 0, 0, ZoneOffset.UTC)
+        val january31 = OffsetDateTime.of(2021, 1, 31, 0, 0, 0, 0, ZoneOffset.UTC)
+        for {
+          result <- runManually(Schedule.dayOfMonth(31), List((january15, ())))
+        } yield assertTrue(result._1.map(_._1) == List(january31))
+      },
+      test("recurs on February 29 when it steps earlier in that month") {
+        val february10 = OffsetDateTime.of(2024, 2, 10, 0, 0, 0, 0, ZoneOffset.UTC)
+        val february29 = OffsetDateTime.of(2024, 2, 29, 0, 0, 0, 0, ZoneOffset.UTC)
+        for {
+          result <- runManually(Schedule.dayOfMonth(29), List((february10, ())))
+        } yield assertTrue(result._1.map(_._1) == List(february29))
+      },
       test("does not skip February for 29 days") {
         def toOffsetDateTime[T](in: (List[(OffsetDateTime, T)], Option[T])): List[OffsetDateTime] =
           in._1.map(t => t._1.withNano(0))
@@ -536,6 +550,15 @@ object ScheduleSpec extends ZIOBaseSpec {
         for {
           exit <- run(Schedule.dayOfMonth(32))(input).exit
         } yield assert(exit)(dies(isSubtype[IllegalArgumentException](anything)))
+      },
+      test("skips a new window when the step is inside it, after its start") {
+        val mondayAtNine = OffsetDateTime.parse("2026-01-05T09:00:00Z")
+        val beforeMonday = OffsetDateTime.parse("2026-01-05T08:50:00Z")
+        val insideWindow = OffsetDateTime.parse("2026-01-06T09:15:00Z")
+        val nextWindow   = OffsetDateTime.parse("2026-01-07T09:00:00Z")
+        for {
+          result <- runManually(Schedule.hourOfDay(9), List((beforeMonday, ()), (insideWindow, ())))
+        } yield assertTrue(result._1.map(_._1) == List(mondayAtNine, nextWindow))
       },
       test("recur in a new window that starts exactly at the step, but only once") {
         // Monday, the first day of the month

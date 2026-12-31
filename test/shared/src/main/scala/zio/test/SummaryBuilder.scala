@@ -26,64 +26,27 @@ import zio.test.render.ConsoleRenderer
  */
 object SummaryBuilder {
 
+  private val OneSuccess: Summary = Summary(1, 0, 0, "")
+  private val OneIgnored: Summary = Summary(0, 0, 1, "")
+
   /**
    * Returns `oldSummary` updated with `reporterEvent`. A `Test` event adds one
    * to the success, fail or ignore count; a failed `Test` event and a
    * `RuntimeFailure` event also add their failure to the failure details; other
    * events leave the counts and failure details unchanged.
    */
-  def buildSummary(reporterEvent: ExecutionEvent, oldSummary: Summary)(implicit trace: Trace): Summary = {
-    val success = countTestResults(reporterEvent) {
-      case Right(TestSuccess.Succeeded(_)) => true
-      case _                               => false
-    }
-    val fail = countTestResults(reporterEvent) {
-      case Right(_) => false
-      case _        => true
-    }
-    val ignore = countTestResults(reporterEvent) {
-      case Right(TestSuccess.Ignored(_)) => true
-      case _                             => false
-    }
-    val failures = extractFailures(reporterEvent)
-
-    val rendered: String =
-      ConsoleRenderer
-        .renderForSummary(failures.flatMap(ConsoleRenderer.renderEvent(_, true)), TestAnnotationRenderer.silent)
-        .mkString("\n")
-
-    val newSummary = Summary(success, fail, ignore, rendered)
-    oldSummary.add(newSummary)
-  }
-
-  private def countTestResults(
-    executedSpec: ExecutionEvent
-  )(pred: Either[TestFailure[_], TestSuccess] => Boolean): Int =
-    executedSpec match {
-      case Test(_, test, _, _, _, _, _) =>
-        if (pred(test)) 1 else 0
-      case RuntimeFailure(_, _, _, _) =>
-        0
-
-      case SectionStart(_, _, _) => 0
-      case SectionEnd(_, _, _)   => 0
-      case TopLevelFlush(_)      => 0
-      case TestStarted(_, _, _, _, _) =>
-        0
-    }
-
-  private def extractFailures(reporterEvent: ExecutionEvent): Seq[ExecutionEvent] =
+  def buildSummary(reporterEvent: ExecutionEvent, oldSummary: Summary)(implicit trace: Trace): Summary =
     reporterEvent match {
-      case Test(_, test, _, _, _, _, _) =>
-        test match {
-          case Left(_) =>
-            Seq(reporterEvent)
-          case _ =>
-            Seq.empty
-        }
-      case RuntimeFailure(_, _, _, _) =>
-        Seq(reporterEvent)
-      case _ =>
-        Seq.empty
+      case Test(_, Right(TestSuccess.Succeeded(_)), _, _, _, _, _) => oldSummary.add(OneSuccess)
+      case Test(_, Right(TestSuccess.Ignored(_)), _, _, _, _, _)   => oldSummary.add(OneIgnored)
+      case Test(_, Left(_), _, _, _, _, _)                         => oldSummary.add(Summary(0, 1, 0, render(reporterEvent)))
+      case RuntimeFailure(_, _, _, _)                              => oldSummary.add(Summary(0, 0, 0, render(reporterEvent)))
+      // These events change neither the counts nor the failure details.
+      case _: TestStarted | _: SectionStart | _: SectionEnd | _: TopLevelFlush => oldSummary
     }
+
+  private def render(failure: ExecutionEvent)(implicit trace: Trace): String =
+    ConsoleRenderer
+      .renderForSummary(ConsoleRenderer.renderEvent(failure, true), TestAnnotationRenderer.silent)
+      .mkString("\n")
 }
