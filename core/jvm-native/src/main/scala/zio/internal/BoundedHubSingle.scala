@@ -125,12 +125,16 @@ private final class BoundedHubSingle[A] extends Hub[A] {
           }
         }
 
-      def poll(default: A): A =
+      def isUnsubscribed(): Boolean =
+        unsubscribed.get
+
+      def poll(default: A): A = {
+        // Read the index before `unsubscribed`: `unsubscribe` sets `unsubscribed`, then shifts the index
+        var currentSubscriberIndex = subscriberIndex.get
         if (unsubscribed.get) default
         else {
-          var currentSubscriberIndex = subscriberIndex.get
-          var loop                   = true
-          var polled                 = default
+          var loop   = true
+          var polled = default
           while (loop) {
             var currentState          = state.get
             var currentPublisherIndex = currentState.publisherIndex
@@ -169,6 +173,7 @@ private final class BoundedHubSingle[A] extends Hub[A] {
           }
           polled
         }
+      }
 
       def pollUpTo(n: Int): Chunk[A] =
         if (n < 1) Chunk.empty

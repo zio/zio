@@ -266,7 +266,103 @@ object StackTracesSpec extends ZIOBaseSpec {
               |""".stripMargin
         })
       }
-    ) @@ jvmOnly
+    ) @@ jvmOnly,
+    // Last, because the tests above expect lambda names that Scala 3 numbers in the order of the tests
+    suite("foldZIO")(
+      test("operators that map the error keep the trace of the original failure") {
+        val failure                                = new RuntimeException("Oh no!")
+        val underlyingFailure: Task[Nothing]       = ZIO.fail(failure)
+        val either: Task[Either[Int, Int]]         = underlyingFailure
+        val option: Task[Option[Int]]              = underlyingFailure
+        val left: IO[Either[Throwable, Int], Int]  = either.left
+        val right: IO[Either[Int, Throwable], Int] = either.right
+
+        val operators = Chunk[(String, IO[Any, Any])](
+          "mapError"       -> underlyingFailure.mapError(_.getMessage),
+          "mapBoth"        -> underlyingFailure.mapBoth(_.getMessage, (a: Any) => a),
+          "mapAttempt"     -> either.mapAttempt(_.toString),
+          "left"           -> left,
+          "unleft"         -> left.unleft,
+          "right"          -> right,
+          "unright"        -> right.unright,
+          "some"           -> option.some,
+          "unsome"         -> option.some.unsome,
+          "orElseOptional" -> option.some.orElseOptional(ZIO.succeed(1)),
+          "none"           -> option.none,
+          "head"           -> underlyingFailure.map((_: Any) => List(1)).head
+        )
+
+        val origin = "\tat zio.StackTracesSpec.spec.underlyingFailure\n"
+
+        for {
+          traces <- ZIO.foreach(operators) { case (name, effect) =>
+                      effect.cause.map(cause => name -> strip(cause.trace.prettyPrint))
+                    }
+        } yield assertTrue(traces.filterNot { case (_, trace) => trace.startsWith(origin) }.isEmpty)
+      },
+      test("keeps the log spans and annotations of the original failure once") {
+        val effect = ZIO.logSpan("span")(ZIO.logAnnotate("key", "value")(ZIO.fail("Oh no!")))
+
+        for {
+          cause <- effect.mapBoth(_.length, (a: Any) => a).cause
+        } yield assertTrue(
+          cause.spans.map(_.label) == List("span"),
+          cause.annotations == Map("key" -> "value")
+        )
+      },
+      test("takes the trace of the typed failure only, when there are several causes") {
+        val typed  = ZIO.fail("Oh no!")
+        val defect = ZIO.dieMessage("defect")
+
+        for {
+          cause <- typed.ensuring(defect).mapBoth(_.length, (a: Any) => a).cause
+          trace  = cause.trace.prettyPrint
+        } yield assertTrue(trace.contains("spec.typed"), !trace.contains("spec.defect"))
+      },
+      test("does not add the trace of the original failure to a failure that has a trace") {
+        val first  = ZIO.fail("first")
+        val second = ZIO.fail("second")
+
+        for {
+          expected <- second.exit
+          effect   <- first.catchAll(_ => second).cause
+          exit     <- first.catchAll(_ => expected).cause
+        } yield assertTrue(
+          effect.trace.prettyPrint.contains("spec.second"),
+          !effect.trace.prettyPrint.contains("spec.first"),
+          expected.causeOption.map(_.trace) == Some(exit.trace)
+        )
+      },
+      test("does not change a failure that has annotations but no trace") {
+        val first  = ZIO.logAnnotate("step", "first")(ZIO.fail("first"))
+        val second = ZIO.logAnnotate("step", "second")(ZIO.fail("second"))
+
+        for {
+          untraced <- second.exit.map(_.untraced)
+          cause    <- first.catchAll(_ => untraced).cause
+        } yield assertTrue(cause.annotations == Map("step" -> "second"), cause.trace.isEmpty)
+      },
+      test("a defect without a trace gets the trace of the original failure") {
+        val first = ZIO.fail("first")
+
+        for {
+          cause <- first.catchAll(_ => Exit.die(new RuntimeException("defect"))).cause
+        } yield assertTrue(cause.isDie, cause.trace.prettyPrint.contains("spec.first"))
+      },
+      test("an error handler that loops does not grow the stack") {
+        // Two call sites, because `ZIO.stackTrace` merges adjacent frames that have the same location
+        def ping(n: Int): UIO[Int] =
+          if (n <= 0) ZIO.stackTrace.map(_.size)
+          else ZIO.fail("ping").catchAll(_ => pong(n - 1))
+        def pong(n: Int): UIO[Int] =
+          ZIO.fail("pong").catchAll(_ => ping(n - 1))
+
+        for {
+          few  <- ping(10)
+          many <- ping(10000)
+        } yield assertTrue(many == few)
+      }
+    )
   ) @@ sequential
 
   // set to true to print traces
