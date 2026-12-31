@@ -382,7 +382,13 @@ object ZSTMSpec extends ZIOBaseSpec {
             } yield effects
 
           assertZIO(tx.commit)(equalTo(List(2, 4, 6, 3, 5, 6)))
-        }
+        },
+        test("keeps equal results of the elements of a set") {
+          val in = Set(1, 2, 3, 4)
+          for {
+            res <- STM.partition(in)(a => if (a % 2 == 0) STM.fail("even") else STM.succeed("odd")).commit
+          } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+        } @@ zioTag(errors)
       ),
       suite("reject")(
         test("returns failure ignoring value") {

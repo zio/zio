@@ -1994,7 +1994,13 @@ object ZIOSpec extends ZIOBaseSpec {
           _       <- ZIO.partition(as)(a => ref.update(a :: _))
           effects <- ref.get.map(_.reverse)
         } yield assert(effects)(equalTo(List(2, 4, 6, 3, 5, 6)))
-      }
+      },
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors)
     ),
     suite("partitionPar")(
       test("collects a lot of successes") {
@@ -2015,6 +2021,12 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
+      } @@ zioTag(errors),
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
       } @@ zioTag(errors)
     ),
     suite("partitionParN")(
