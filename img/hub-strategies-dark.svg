@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="372" viewBox="0 0 768 372" role="img" aria-labelledby="title desc">
+<title id="title">The shared buffer of a hub with capacity 2 after the values 1 to 5 are published while one subscriber never reads</title>
+<desc id="desc">Four rows, one per hub strategy, each showing the shared buffer after 1, 2, 3, 4 and 5 are published. Hub.bounded(2): 1 and 2 are in the buffer and the publisher waits with 3. Hub.dropping(2): 1 and 2 are in the buffer and 3, 4, 5 are dropped. Hub.sliding(2): 4 and 5 are in the buffer and 1, 2, 3 were pushed out. Hub.unbounded: all five values are in the buffer. A slot is freed only after every subscriber has read it. A message published while nobody is subscribed is not stored, and publish still returns true.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<text x="24" y="49" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Hub.bounded(2)</tspan></text>
+<rect x="212.5" y="24.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="232" y="49" text-anchor="middle" >1</text>
+<rect x="260.5" y="24.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="280" y="49" text-anchor="middle" >2</text>
+<rect x="308.5" y="24.5" width="40" height="40" rx="8" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+<text x="328" y="49" text-anchor="middle" >3</text>
+<text x="364" y="49">the publisher waits with 3</text>
+<text x="24" y="113" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Hub.dropping(2)</tspan></text>
+<rect x="212.5" y="88.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="232" y="113" text-anchor="middle" >1</text>
+<rect x="260.5" y="88.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="280" y="113" text-anchor="middle" >2</text>
+<rect x="308.5" y="88.5" width="40" height="40" rx="8" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+<text x="328" y="113" text-anchor="middle" >3</text>
+<rect x="356.5" y="88.5" width="40" height="40" rx="8" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+<text x="376" y="113" text-anchor="middle" >4</text>
+<rect x="404.5" y="88.5" width="40" height="40" rx="8" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+<text x="424" y="113" text-anchor="middle" >5</text>
+<text x="460" y="113">3, 4, 5 are dropped</text>
+<text x="24" y="177" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Hub.sliding(2)</tspan></text>
+<rect x="212.5" y="152.5" width="40" height="40" rx="8" fill="none" stroke="#b0b0b0" stroke-opacity="0.5" stroke-dasharray="4 3"/>
+<text x="232" y="177" text-anchor="middle" fill="#b0b0b0">1</text>
+<rect x="260.5" y="152.5" width="40" height="40" rx="8" fill="none" stroke="#b0b0b0" stroke-opacity="0.5" stroke-dasharray="4 3"/>
+<text x="280" y="177" text-anchor="middle" fill="#b0b0b0">2</text>
+<rect x="308.5" y="152.5" width="40" height="40" rx="8" fill="none" stroke="#b0b0b0" stroke-opacity="0.5" stroke-dasharray="4 3"/>
+<text x="328" y="177" text-anchor="middle" fill="#b0b0b0">3</text>
+<rect x="356.5" y="152.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="376" y="177" text-anchor="middle" >4</text>
+<rect x="404.5" y="152.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="424" y="177" text-anchor="middle" >5</text>
+<text x="460" y="177">1, 2, 3 are pushed out</text>
+<text x="24" y="241" font-weight="600"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">Hub.unbounded</tspan></text>
+<rect x="212.5" y="216.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="232" y="241" text-anchor="middle" >1</text>
+<rect x="260.5" y="216.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="280" y="241" text-anchor="middle" >2</text>
+<rect x="308.5" y="216.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="328" y="241" text-anchor="middle" >3</text>
+<rect x="356.5" y="216.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="376" y="241" text-anchor="middle" >4</text>
+<rect x="404.5" y="216.5" width="40" height="40" rx="8" fill="#3b82f6" fill-opacity="0.18" stroke="#3b82f6" stroke-opacity="0.45"/>
+<text x="424" y="241" text-anchor="middle" >5</text>
+<text x="460" y="241">nothing is dropped</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="24" y="306">One subscriber never reads. Solid boxes are in the shared buffer, dashed boxes are not stored.</text>
+<text x="24" y="328">A slot is freed only after every subscriber has read it, so the slowest one decides when a hub is full.</text>
+<text x="24" y="350">A message published while nobody is subscribed is not stored, and <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">publish</tspan> still returns <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">true</tspan>.</text>
+</g>
+</g>
+</svg>

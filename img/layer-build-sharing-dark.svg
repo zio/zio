@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="470" viewBox="0 0 768 470" role="img" aria-labelledby="title desc">
+<title id="title">Layer a is built once for one provide call and once for memoize, but twice with fresh or with two provide calls</title>
+<desc id="desc">Four cases and how many times layer a is built. myApp.provide(a, b, c), one provide call, which is one build: a is built once. (a.fresh >>> b) ++ (a.fresh >>> c), fresh used twice: a is built twice. ZIO.service[A].provide(a) twice, two provide calls, which are two builds: a is built twice. a.memoize, then provide(aLayer) twice inside ZIO.scoped: a is built once. Sharing is per build: a provide call builds each layer value once. Two calls are two builds. fresh also builds every layer inside it again. memoize builds a on first use and releases it when the scope closes.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#ececec">
+<line x1="472" y1="56" x2="529" y2="56" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M538 56 L528 51 L528 61 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="24.5" width="439" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="252" y="52" text-anchor="middle" font-size="13.3"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">myApp.provide(a, b, c)</tspan></text>
+<text x="252" y="72" text-anchor="middle" font-size="13" fill="#b0b0b0">one provide call = one build</text>
+<rect x="540.5" y="24.5" width="179" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="630" y="61" text-anchor="middle" font-weight="600">a built once</text>
+<line x1="472" y1="144" x2="529" y2="144" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M538 144 L528 139 L528 149 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="112.5" width="439" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="252" y="140" text-anchor="middle" font-size="13.3"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">(a.fresh &gt;&gt;&gt; b) ++ (a.fresh &gt;&gt;&gt; c)</tspan></text>
+<text x="252" y="160" text-anchor="middle" font-size="13" fill="#b0b0b0">fresh, used twice</text>
+<rect x="540.5" y="112.5" width="179" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="630" y="149" text-anchor="middle" font-weight="600">a built twice</text>
+<line x1="472" y1="232" x2="529" y2="232" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M538 232 L528 227 L528 237 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="200.5" width="439" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="252" y="228" text-anchor="middle" font-size="13.3"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">ZIO.service[A].provide(a)</tspan><tspan font-weight="600"> twice</tspan></text>
+<text x="252" y="248" text-anchor="middle" font-size="13" fill="#b0b0b0">two provide calls = two builds</text>
+<rect x="540.5" y="200.5" width="179" height="63" rx="10" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="630" y="237" text-anchor="middle" font-weight="600">a built twice</text>
+<line x1="472" y1="320" x2="529" y2="320" stroke="#b0b0b0" stroke-width="2" stroke-linecap="round"/>
+<path d="M538 320 L528 315 L528 325 Z" fill="#b0b0b0"/>
+<rect x="32.5" y="288.5" width="439" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="252" y="316" text-anchor="middle" font-size="13.3"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">a.memoize</tspan><tspan font-weight="600">, then </tspan><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3" font-weight="600">provide(aLayer)</tspan><tspan font-weight="600"> twice</tspan></text>
+<text x="252" y="336" text-anchor="middle" font-size="13" fill="#b0b0b0">inside ZIO.scoped</text>
+<rect x="540.5" y="288.5" width="179" height="63" rx="10" fill="#181818" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+<text x="630" y="325" text-anchor="middle" font-weight="600">a built once</text>
+<g font-size="13" fill="#b0b0b0">
+<text x="32" y="400">Sharing is per build: a <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">provide</tspan> call builds each layer value once. Two calls are two builds.</text>
+<text x="32" y="422"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">fresh</tspan> also builds every layer inside it again.</text>
+<text x="32" y="444"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">memoize</tspan> builds <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">a</tspan> on first use and releases it when the scope closes.</text>
+</g>
+</g>
+</svg>

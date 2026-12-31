@@ -1,0 +1,274 @@
+# The Four Elements of Service Pattern
+
+> Learn the four essential elements of ZIO Service Pattern: definition, implementation, dependencies, and ZLayer constructor lifting.
+
+Writing services in ZIO using the _Service Pattern_ is very similar to the object-oriented way of defining services. We use Scala traits to define services, classes to implement services, and constructors to define service dependencies. Finally, we lift the class constructor into the `ZLayer`.
+
+Let's start learning this service pattern by writing a `DocRepo` service:
+
+## 1. Service Definition
+
+Traits are how we define services. A service could be all the stuff that is related to one concept with singular responsibility. We define the service definition with a trait named `DocRepo`:
+
+```scala
+import zio._
+
+final case class Doc(
+  title: String,
+  description: String,
+  language: String,
+  format: String,
+  content: Array[Byte]
+)
+
+trait DocRepo {
+  def get(id: String): ZIO[Any, Throwable, Doc]
+
+  def save(document: Doc): ZIO[Any, Throwable, String]
+
+  def delete(id: String): ZIO[Any, Throwable, Unit]
+
+  def findByTitle(title: String): ZIO[Any, Throwable, List[Doc]]
+}
+```
+
+## 2. Service Implementation
+
+It is the same as what we did in an object-oriented fashion. We implement the service with the Scala class:
+
+```scala
+final class DocRepoLive() extends DocRepo {
+  override def get(id: String): ZIO[Any, Throwable, Doc] = ???
+
+  override def save(document: Doc): ZIO[Any, Throwable, String] = ???
+
+  override def delete(id: String): ZIO[Any, Throwable, Unit] = ???
+
+  override def findByTitle(title: String): ZIO[Any, Throwable, List[Doc]] = ???
+}
+```
+
+## 3. Service Dependencies
+
+We might need `MetadataRepo` and `BlobStorage` services to implement the `DocRepo` service. Here, we put its dependencies into its constructor. All the dependencies are just interfaces, not implementation. Just like what we did in object-oriented style.
+
+First, we need to define the interfaces for `MetadataRepo` and `BlobStorage` services:
+
+```scala
+final case class Metadata(
+  title: String,
+  description: String,
+  language: String,
+  format: String
+)
+
+trait MetadataRepo {
+  def get(id: String): ZIO[Any, Throwable, Metadata]
+
+  def put(id: String, metadata: Metadata): ZIO[Any, Throwable, Unit]
+
+  def delete(id: String): ZIO[Any, Throwable, Unit]
+
+  def findByTitle(title: String): ZIO[Any, Throwable, Map[String, Metadata]]
+}
+
+trait BlobStorage {
+  def get(id: String): ZIO[Any, Throwable, Array[Byte]]
+
+  def put(content: Array[Byte]): ZIO[Any, Throwable, String]
+
+  def delete(id: String): ZIO[Any, Throwable, Unit]
+}
+```
+
+Now, we can implement the `DocRepo` service:
+
+```scala
+final class DocRepoLive(
+  metadataRepo: MetadataRepo,
+  blobStorage: BlobStorage
+) extends DocRepo {
+  override def get(id: String): ZIO[Any, Throwable, Doc] =
+    (metadataRepo.get(id) <&> blobStorage.get(id)).map {
+      case (metadata, content) =>
+        Doc(
+          title = metadata.title,
+          description = metadata.description,
+          language = metadata.language,
+          format = metadata.format,
+          content = content
+        )
+    }
+    
+  override def save(document: Doc): ZIO[Any, Throwable, String] =
+    for {
+      id       <- blobStorage.put(document.content)
+      metadata = Metadata(
+        title = document.title,
+        description = document.description,
+        language = document.language,
+        format = document.format
+      )
+      _        <- metadataRepo.put(id, metadata)
+    } yield id
+
+  override def delete(id: String): ZIO[Any, Throwable, Unit] = blobStorage.delete(id) &> metadataRepo.delete(id).unit
+
+  override def findByTitle(title: String): ZIO[Any, Throwable, List[Doc]] =
+    for {
+      metadatas <- metadataRepo.findByTitle(title)
+      content   <- ZIO.foreachPar(metadatas) { (id, metadata) =>
+                     blobStorage
+                       .get(id)
+                       .map { content =>
+                         val doc = Doc(
+                           title = metadata.title,
+                           description = metadata.description,
+                           language = metadata.language,
+                           format = metadata.format,
+                           content = content
+                         )
+                    
+                         id -> doc
+                       }
+                   }
+    } yield content.values.toList
+}
+```
+
+## 4. ZLayer (Constructor)
+
+Now, we create a companion object for the `DocRepoLive` class and lift the service implementation into a `ZLayer`. The layer lives in the companion of the implementation, not of the `DocRepo` interface, because it belongs to this particular implementation:
+
+```scala
+object DocRepoLive {
+  /**
+   * The layer that builds the "live" implementation of the `DocRepo` service.
+   */
+  val layer: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+    ZLayer {
+      for {
+        metadataRepo <- ZIO.service[MetadataRepo]
+        blobStorage  <- ZIO.service[BlobStorage]
+      } yield new DocRepoLive(metadataRepo, blobStorage)
+    }
+}
+```
+
+And voila! We have implemented the `DocRepo` service using the _Service Pattern_.
+
+Writing the layer by hand is the most flexible way, but ZIO can also build it for us. `ZLayer.derive` derives the layer from the constructor of `DocRepoLive`, reading each constructor parameter from the environment, and `ZLayer.fromFunction` turns a function of the dependencies into a layer:
+
+```scala
+val derived: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.derive[DocRepoLive]
+
+val fromFunction: ZLayer[BlobStorage & MetadataRepo, Nothing, DocRepo] =
+  ZLayer.fromFunction((metadataRepo: MetadataRepo, blobStorage: BlobStorage) =>
+    new DocRepoLive(metadataRepo, blobStorage)
+  )
+```
+
+When a service acquires resources, such as connections or files, we build its layer with `ZLayer.scoped`: the resources are released when the layer is released. The [reloadable services](reloadable-services.md) page uses it. [ZLayer](../contextual/zlayer.md) and [Automatic ZLayer Derivation](../contextual/automatic-zlayer-derivation.md) cover all the constructors.
+
+## Assembling the application
+
+Similarly, we need to implement the `BlobStorage` and `MetadataRepo` services. For this example, simple in-memory implementations backed by a `Ref` are enough:
+
+```scala
+object InmemoryBlobStorage {
+  /**
+   * An in-memory implementation of the `BlobStorage` service.
+   */
+  val layer: ULayer[BlobStorage] =
+    ZLayer {
+      Ref.make(Map.empty[String, Array[Byte]]).map { ref =>
+        new BlobStorage {
+          def get(id: String): ZIO[Any, Throwable, Array[Byte]] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"blob $id not found"))
+
+          def put(content: Array[Byte]): ZIO[Any, Throwable, String] =
+            Random.nextUUID.map(_.toString).tap(id => ref.update(_.updated(id, content)))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+        }
+      }
+    }
+}
+
+object InmemoryMetadataRepo {
+  /**
+   * An in-memory implementation of the `MetadataRepo` service.
+   */
+  val layer: ULayer[MetadataRepo] =
+    ZLayer {
+      Ref.make(Map.empty[String, Metadata]).map { ref =>
+        new MetadataRepo {
+          def get(id: String): ZIO[Any, Throwable, Metadata] =
+            ref.get.map(_.get(id)).someOrFail(new NoSuchElementException(s"metadata $id not found"))
+
+          def put(id: String, metadata: Metadata): ZIO[Any, Throwable, Unit] =
+            ref.update(_.updated(id, metadata))
+
+          def delete(id: String): ZIO[Any, Throwable, Unit] =
+            ref.update(_ - id)
+
+          def findByTitle(title: String): ZIO[Any, Throwable, Map[String, Metadata]] =
+            ref.get.map(_.filter { case (_, metadata) => metadata.title == title })
+        }
+      }
+    }
+}
+```
+
+This is how ZIO services are created. Let's use the `DocRepo` service in our application. We should provide `DocRepo` layer to be able to run the application:
+
+```scala
+import zio._
+import java.io.IOException
+
+object MainApp extends ZIOAppDefault {
+  val app =
+    for {
+      docRepo <- ZIO.service[DocRepo]
+      id      <- docRepo.save(
+                    Doc(
+                      "title",
+                      "description",
+                      "en",
+                      "text/plain",
+                      "content".getBytes()
+                    )
+                 )
+      doc     <- docRepo.get(id)
+      _       <- Console.printLine(
+                   s"""
+                     |Downloaded the document with $id id:
+                     |  title: ${doc.title}
+                     |  description: ${doc.description}
+                     |  language: ${doc.language}
+                     |  format: ${doc.format}
+                     |""".stripMargin
+                 )  
+      _       <- docRepo.delete(id)
+      _       <- Console.printLine(s"Deleted the document with $id id")
+    } yield ()
+
+  def run =
+    app.provide(
+      DocRepoLive.layer,
+      InmemoryBlobStorage.layer,
+      InmemoryMetadataRepo.layer
+    )
+}
+```
+
+During writing the application, we don't care which implementation version of the `BlobStorage` and `MetadataRepo` services will be injected into our `app`. Later at the end of the day, it will be provided by one of `ZIO#provide*` methods.
+
+That's it! Very simple! ZIO encourages us to follow some of the best practices in object-oriented programming. So it doesn't require us to throw away all our object-oriented knowledge.
+
+## See Also
+
+- [Dependency Injection](../di/dependency-injection-in-zio.md) — Master ZIO dependency injection: access services from environment, compose applications, build dependency graphs with ZLayer, and inject dependencies.
+- [service dependencies and ZLayer](the-three-laws-of-zio-environment.md) — Master three ZIO environment laws: traits exclude dependencies, implementations use constructor injection, and business logic accesses services.

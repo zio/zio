@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="424" viewBox="0 0 704 424" role="img" aria-labelledby="title desc">
+<title id="title">How ZIO.fail, ZIO.die and ZIO.interrupt create Cause nodes, and how ++ and &amp;&amp; combine them</title>
+<desc id="desc">ZIO.fail(e), a typed failure, creates Cause.Fail(e). ZIO.die(t), a defect, creates Cause.Die(t). ZIO.interrupt, an interruption, creates Cause.Interrupt(id). Each becomes part of one Cause[E]: a single node, or a tree of them. c1 ++ c2 builds Cause.Then, in sequence; c1 &amp;&amp; c2 builds Cause.Both, in parallel. Either operator joins any two causes, of any kind. An exception thrown inside ZIO.succeed or map also becomes a Cause.Die. c ++ Cause.empty is c: the empty cause adds nothing.</desc>
+<defs><filter id="shadow" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#000000" flood-opacity="0.05"/></filter></defs>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#1a1a1a">
+<line x1="128" y1="80" x2="128" y2="117" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M128 126 L123 116 L133 116 Z" fill="#6b7280"/>
+<line x1="128" y1="192" x2="128" y2="229" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M128 238 L123 228 L133 228 Z" fill="#6b7280"/>
+<line x1="352" y1="80" x2="352" y2="117" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M352 126 L347 116 L357 116 Z" fill="#6b7280"/>
+<line x1="352" y1="192" x2="352" y2="229" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M352 238 L347 228 L357 228 Z" fill="#6b7280"/>
+<line x1="576" y1="80" x2="576" y2="117" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M576 126 L571 116 L581 116 Z" fill="#6b7280"/>
+<line x1="576" y1="192" x2="576" y2="229" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<path d="M576 238 L571 228 L581 228 Z" fill="#6b7280"/>
+<rect x="32.5" y="16.5" width="191" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="128" y="43" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.fail(e)</tspan></text>
+<text x="128" y="64" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">a typed failure</text>
+<rect x="32.5" y="128.5" width="191" height="63" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="128" y="165" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Fail(e)</tspan></text>
+<rect x="256.5" y="16.5" width="191" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="352" y="43" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.die(t)</tspan></text>
+<text x="352" y="64" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">a defect</text>
+<rect x="256.5" y="128.5" width="191" height="63" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="352" y="165" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Die(t)</tspan></text>
+<rect x="480.5" y="16.5" width="191" height="63" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="576" y="43" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.interrupt</tspan></text>
+<text x="576" y="64" text-anchor="middle" font-size="13" fill="#000000" fill-opacity="0.7">an interruption</text>
+<rect x="480.5" y="128.5" width="191" height="63" rx="10" fill="#dc2626" fill-opacity="0.1" stroke="#dc2626" stroke-opacity="0.35" stroke-width="1"/>
+<text x="576" y="165" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Interrupt(id)</tspan></text>
+<rect x="32.5" y="240.5" width="639" height="87" rx="10" fill="#ffffff" stroke="#ececec" filter="url(#shadow)" stroke-width="1"/>
+<text x="352" y="268" text-anchor="middle">one <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause[E]</tspan>: a single node, or a tree of them</text>
+<text x="352" y="291" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">c1 ++ c2</tspan> builds <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Then</tspan>: in sequence</text>
+<text x="352" y="313" text-anchor="middle"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">c1 &amp;&amp; c2</tspan> builds <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Both</tspan>: in parallel</text>
+<g font-size="13" fill="#000000" fill-opacity="0.7">
+<text x="32" y="368">Either operator joins any two causes, of any kind.</text>
+<text x="32" y="390">An exception thrown inside <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">ZIO.succeed</tspan> or <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">map</tspan> also becomes a <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">Cause.Die</tspan>.</text>
+<text x="32" y="412"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">c ++ Cause.empty</tspan> is <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.3">c</tspan>: the empty cause adds nothing.</text>
+</g>
+</g>
+</svg>
