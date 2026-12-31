@@ -366,6 +366,11 @@ object ChunkSpec extends ZIOBaseSpec {
       test("keeps a null between two primitive values") {
         val chunk = Chunk(Chunk[Any](1), Chunk[Any](null), Chunk[Any](2)).flatten
         assertTrue(chunk.toList == List[Any](1, null, 2))
+      },
+      test("keeps a null at the end of a chunk of boxed values") {
+        val boxed: Chunk[Any] = Chunk.fromArray(Array[Any](2, null))
+        val chunk             = Chunk(Chunk[Any](1), boxed).flatten
+        assertTrue(chunk.toList == List[Any](1, 2, null))
       }
     ),
     test("flatten makes an array of primitives from an array of primitives and boxed values without null") {
