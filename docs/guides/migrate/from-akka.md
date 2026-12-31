@@ -6,7 +6,11 @@ sidebar_label: "Migration From Akka"
 
 ## Overview
 
-Here, we summarized alternative ZIO solutions for Akka Actor features. So before starting the migration, let's see an overview of corresponding features in ZIO:
+This guide is for Scala developers who use Akka, such as actors, Akka Streams and Akka HTTP, and want to move to ZIO. It has three parts. This overview maps each Akka feature to the ZIO feature that replaces it. [Akka From the Perspective of a ZIO Developer](#akka-from-the-perspective-of-a-zio-developer) explains how the two models differ, for example that actors do not compose and that ZIO evaluates lazily where Akka evaluates eagerly. [Akka Use-cases](#akka-use-cases) shows eight common use cases, each first in Akka and then in ZIO, so we can jump to the one our code uses.
+
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
+
+To see which ZIO features correspond to the Akka features we use, we start with this overview:
 
 | Topics                      | Akka                                        | ZIO                                        |
 |-----------------------------|---------------------------------------------|--------------------------------------------|

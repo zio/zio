@@ -7,7 +7,11 @@ title: "ZIO 2.x Migration Guide"
 import zio._
 ```
 
-In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you. 
+In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you.
+
+The guide starts with [Automatic Migration](#automatic-migration): five steps that apply the `Zio2Upgrade` Scalafix rule, which covers most of the changes. Do those first, in order. The sections after that are a reference, organized by the part of ZIO that changed, such as `ZIO`, `ZIO App`, `Fiber`, `ZLayer`, `ZIO Test` and `ZIO Streams`. When the compiler reports an error that the rule did not fix, find the part of ZIO that the error mentions and read its section. [Guidelines for Library Authors](#guidelines-for-library-authors) is only for maintainers of ZIO libraries.
+
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
 
 ## Automatic Migration
 
@@ -822,7 +826,7 @@ object MainApp {
 }
 ```
 
-This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. 
+This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. The [Unsafe](../../reference/core/unsafe.md) page explains when to use the unsafe ones, and how.
 
 To run an unsafe operator, we need implicit value of `Unsafe` in scope. This works particularly well in Scala 3 due to its support for implicit function types championed by Martin Odersky. In Scala 3 we can use the `Unsafe.unsafely` operator to create a block of code in which we can freely call unsafe operators:
 

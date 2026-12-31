@@ -179,7 +179,7 @@ class HubBenchmarks {
       Ref.make(0L).zipWith(Ref.make[Map[Long, Queue[A]]](Map.empty)) { (key, ref) =>
         new ZIOHubLike[A] {
           def publish(a: A): UIO[Any] =
-            ref.get.flatMap(map => ZIO.foreach(map.values)(_.offer(a)))
+            ref.get.flatMap(map => ZIO.foreachDiscard(map.values)(_.offer(a)))
           def subscribe: ZIO[Scope, Nothing, Int => UIO[Any]] =
             for {
               key   <- key.getAndUpdate(_ + 1)
@@ -193,7 +193,7 @@ class HubBenchmarks {
       Ref.make(0L).zipWith(Ref.make[Map[Long, Queue[A]]](Map.empty)) { (key, ref) =>
         new ZIOHubLike[A] {
           def publish(a: A): UIO[Any] =
-            ref.get.flatMap(map => ZIO.foreach(map.values)(_.offer(a)))
+            ref.get.flatMap(map => ZIO.foreachDiscard(map.values)(_.offer(a)))
           def subscribe: ZIO[Scope, Nothing, Int => UIO[Any]] =
             for {
               key   <- key.getAndUpdate(_ + 1)
@@ -227,7 +227,7 @@ class HubBenchmarks {
       TRef.make(0L).commit.zipWith(TRef.make[Map[Long, TQueue[A]]](Map.empty).commit) { (key, ref) =>
         new ZIOHubLike[A] {
           def publish(a: A): UIO[Any] =
-            ref.get.flatMap(map => ZSTM.foreach(map.values)(_.offer(a))).commit
+            ref.get.flatMap(map => ZSTM.foreachDiscard(map.values)(_.offer(a))).commit
           def subscribe: ZIO[Scope, Nothing, Int => UIO[Any]] =
             for {
               key   <- key.getAndUpdate(_ + 1).commit
@@ -241,7 +241,7 @@ class HubBenchmarks {
       TRef.make(0L).commit.zipWith(TRef.make[Map[Long, TQueue[A]]](Map.empty).commit) { (key, ref) =>
         new ZIOHubLike[A] {
           def publish(a: A): UIO[Any] =
-            ref.get.flatMap(map => ZSTM.foreach(map.values)(_.offer(a))).commit
+            ref.get.flatMap(map => ZSTM.foreachDiscard(map.values)(_.offer(a))).commit
           def subscribe: ZIO[Scope, Nothing, Int => UIO[Any]] =
             for {
               key   <- key.getAndUpdate(_ + 1).commit

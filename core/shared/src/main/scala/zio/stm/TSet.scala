@@ -119,7 +119,7 @@ final class TSet[A] private (private val tmap: TMap[A, Unit]) extends AnyVal {
   /**
    * Returns the number of elements in the set.
    */
-  def size: USTM[Int] = toList.map(_.size)
+  def size: USTM[Int] = tmap.size
 
   /**
    * Removes the first element at which `pf` is defined and returns `pf` applied
