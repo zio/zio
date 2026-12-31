@@ -14,6 +14,21 @@ object SpecSpec extends ZIOBaseSpec {
     ZLayer.scoped(ZIO.acquireRelease(ZIO.unit)(_ => ZIO.never))
 
   def spec: Spec[TestEnvironment, TestFailure[Nothing]] = suite("SpecSpec")(
+    suite("suite with an effect that builds a suite")(
+      test("runs the tests of the suite") {
+        for {
+          ran  <- Ref.make(0)
+          inner = ZIO.serviceWith[Int](n => suite("inner")(test("test")(ran.update(_ + n).as(assertCompletes))))
+          spec  = suite("outer")(inner)
+          _    <- execute(spec.provideLayer(ZLayer.succeed(1)))
+          sum  <- ran.get
+        } yield assertTrue(sum == 1)
+      },
+      test("fails when the effect fails") {
+        val inner: IO[String, Spec[Any, Nothing]] = ZIO.fail("boom")
+        assertZIO(succeeded(suite("outer")(inner)))(isFalse)
+      }
+    ),
     suite("provideLayer")(
       test("does not have early initialization issues") {
         for {
