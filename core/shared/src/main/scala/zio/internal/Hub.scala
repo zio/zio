@@ -102,6 +102,11 @@ private[zio] object Hub {
     def isEmpty(): Boolean
 
     /**
+     * Checks whether `unsubscribe` has been called.
+     */
+    def isUnsubscribed(): Boolean
+
+    /**
      * Takes a value from the hub if there is one or else returns the specified
      * default value.
      */

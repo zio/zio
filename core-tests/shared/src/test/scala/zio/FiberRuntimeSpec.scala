@@ -1,12 +1,13 @@
 package zio
 
 import zio.Random.RandomLive
-import zio.internal.FiberScope
+import zio.internal.{FiberRuntime, FiberScope}
 import zio.metrics.Metric
 import zio.test.TestAspect.{nonFlaky, timeout}
 import zio.test._
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 object FiberRuntimeSpec extends ZIOBaseSpec {
   private implicit val unsafe: Unsafe = Unsafe.unsafe
@@ -82,7 +83,85 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
           _      <- p.await
           called <- observerCalled.get
         } yield assertTrue(!called)
-      } @@ nonFlaky(100) @@ timeout(10.seconds)
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("notified in the order they subscribed") {
+        for {
+          latch <- Promise.make[Nothing, Unit]
+          done  <- Promise.make[Nothing, Unit]
+          fiber <- latch.await.fork
+          calls  = new ConcurrentLinkedQueue[Int]()
+          // `unsafe.addObserver` goes through the fiber's inbox, so the four observers subscribe in this order before
+          // the latch lets the fiber end. The last one completes `done`, so `calls` is complete when `done` is.
+          _ <- ZIO.succeed {
+                 (1 to 3).foreach { i =>
+                   val record: Exit[Nothing, Unit] => Unit = { _ => calls.add(i); () }
+                   fiber.unsafe.addObserver(record)
+                 }
+                 fiber.unsafe.addObserver(_ => done.unsafe.done(Exit.unit))
+               }
+          _ <- latch.succeedUnit
+          _ <- done.await
+        } yield assertTrue(Chunk.fromJavaIterable(calls) == Chunk(1, 2, 3))
+      } @@ nonFlaky(100) @@ timeout(10.seconds),
+      test("a single observer is notified once") {
+        ZIO.withFiberRuntime[Any, Nothing, TestResult] { (parent, status) =>
+          val effect = ZIO.succeed(42)
+          val calls  = new ConcurrentLinkedQueue[Exit[Nothing, Int]]()
+          val fiber  = ZIO.unsafe.makeChildFiber(Trace.empty, effect, parent, status.runtimeFlags, FiberScope.global)
+          fiber.addObserver { exit => calls.add(exit); () }
+          // `start` runs the fiber to its end on this thread, so every call has happened when it returns
+          fiber.start(effect)
+          ZIO.succeed(assertTrue(Chunk.fromJavaIterable(calls) == Chunk(Exit.succeed(42))))
+        }
+      }
+    ),
+    suite("defects that throw again")(
+      test("fiber ends when an observer always throws") {
+        for {
+          latch    <- Promise.make[Nothing, Unit]
+          notified <- Promise.make[Nothing, Exit[Nothing, Unit]]
+          fiber    <- latch.await.fork
+          _ <- ZIO.succeed {
+                 fiber.unsafe.addObserver(_ => throw ObserverError)
+                 fiber.unsafe.addObserver(exit => notified.unsafe.done(Exit.succeed(exit)))
+               }
+          _    <- latch.succeed(())
+          exit <- notified.await
+        } yield assertTrue(exit.causeOption.exists(_.defects == List(ObserverError)))
+      } @@ timeout(10.seconds),
+      test("fiber ends when its supervisor always throws") {
+        ZIO.withFiberRuntime[Any, Nothing, TestResult] { (parentFib, status) =>
+          val flags = RuntimeFlags.enable(status.runtimeFlags)(RuntimeFlag.OpSupervision)
+          val f     = ZIO.yieldNow.as(1)
+          val fiber = ZIO.unsafe.makeChildFiber(Trace.empty, f, parentFib, flags, FiberScope.global)
+          fiber.setFiberRef(FiberRef.currentSupervisor, new ThrowingSupervisor)
+          fiber.startConcurrently(f)
+          fiber.await.map(exit => assertTrue(exit.causeOption.exists(_.defects == List(SupervisorError))))
+        }
+      } @@ timeout(10.seconds),
+      test("fatal error while collecting the context of a failure is reported") {
+        val fatal    = new OutOfMemoryError("fatal")
+        val reported = new AtomicReference[Throwable]
+        val annotations = new Map.WithDefault[String, String](Map.empty, identity) {
+          override def isEmpty: Boolean = throw fatal
+        }
+        val io = FiberRef.currentReportFatal.locally { t =>
+          reported.set(t)
+          throw ReportedError
+        }(FiberRef.currentLogAnnotations.locally(annotations)(ZIO.succeed(throw ObserverError)))
+
+        ZIO.succeed {
+          // Catches everything: a fatal error that escaped would end the test JVM
+          val thrown =
+            try {
+              Runtime.default.unsafe.run(io)
+              null
+            } catch { case t: Throwable => t }
+            finally FiberRuntime.catastrophicFailure.set(false)
+
+          assertTrue(thrown eq ReportedError, reported.get eq fatal)
+        }
+      } @@ timeout(10.seconds)
     ),
     suite("async")(
       test("async callback after interruption is ignored") {
@@ -155,6 +234,32 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
       } @@ nonFlaky(1000) @@ timeout(10.seconds)
     )
   )
+
+  private object ObserverError   extends Exception
+  private object SupervisorError extends Exception
+  private object ReportedError   extends Exception
+
+  /**
+   * Lets the first operation through, so that the fiber has a stack frame when
+   * the supervisor starts throwing.
+   */
+  private final class ThrowingSupervisor extends Supervisor[Unit] {
+    private val nOps = new AtomicInteger(0)
+
+    def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit =
+      if (nOps.getAndIncrement() > 0) throw SupervisorError
+  }
 
   private final class YieldTrackingSupervisor(
     latch: Promise[Nothing, Unit],
