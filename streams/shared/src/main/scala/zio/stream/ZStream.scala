@@ -5615,9 +5615,13 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       ZChannel.unwrap(
         fa.foldCause(
           cause =>
-            Cause.flipCauseOption(cause) match {
-              case Some(cause) => ZChannel.refailCause(cause)
-              case None        => ZChannel.unit
+            cause.failureOption match {
+              case Some(None) => ZChannel.unit
+              case _ =>
+                Cause.flipCauseOption(cause) match {
+                  case Some(cause) => ZChannel.refailCause(cause)
+                  case None        => ZChannel.unit
+                }
             },
           a => ZChannel.write(Chunk.single(a))
         )
