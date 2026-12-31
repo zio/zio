@@ -355,9 +355,10 @@ object ZPool {
               _ => ZIO.unit,
               attempted =>
                 attempted.forEach(a => allocated.update(_ - a)) *>
-                  attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1)) *>
-                  getAndShutdown
+                  // The finalizer of one item must not stop the pool from releasing the others.
+                  attempted.finalizer.ensuring {
+                    state.update(state => state.copy(size = state.size - 1)) *> getAndShutdown
+                  }.unit
             ),
             State(size, free - 1)
           )
