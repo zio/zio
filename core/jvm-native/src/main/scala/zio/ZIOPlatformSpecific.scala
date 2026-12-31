@@ -247,9 +247,10 @@ private[zio] trait ZIOCompanionPlatformSpecific extends ZIOPlatformSpecificJVM {
    * runs.
    */
   def writeFile(path: => String, content: => String)(implicit trace: Trace): ZIO[Any, IOException, Unit] =
-    ZIO.acquireReleaseWith(ZIO.attemptBlockingIO(new io.FileWriter(path, StandardCharsets.UTF_8)))(f =>
-      ZIO.attemptBlocking(f.close()).orDie
-    ) { f =>
+    ZIO.acquireReleaseWith(
+      // Scala Native has no `FileWriter` constructor that takes a charset
+      ZIO.attemptBlockingIO(new io.OutputStreamWriter(new io.FileOutputStream(path), StandardCharsets.UTF_8))
+    )(f => ZIO.attemptBlocking(f.close()).orDie) { f =>
       ZIO.attemptBlockingIO(f.write(content))
     }
 
