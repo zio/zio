@@ -75,7 +75,7 @@ object QueueInterruptionSpec extends ZIOBaseSpec {
   /**
    * Forks a `take`, and returns when it waits for an item.
    */
-  private def waitingTake(queue: Queue[String], use: String => UIO[Unit]): UIO[Fiber.Runtime[Nothing, Unit]] =
+  private[zio] def waitingTake(queue: Queue[String], use: String => UIO[Unit]): UIO[Fiber.Runtime[Nothing, Unit]] =
     for {
       fiber <- ZIO.uninterruptibleMask(restore => restore(queue.take).flatMap(use)).forkDaemon
       _     <- queue.size.repeatUntil(_ == -1)
@@ -86,7 +86,7 @@ object QueueInterruptionSpec extends ZIOBaseSpec {
    * Interrupts a fiber that waits in `take`, and returns when `take` has
    * reacted: the fiber has ended, or waits where it cannot be interrupted.
    */
-  private def interruptAndSettle(fiber: Fiber.Runtime[Nothing, Unit]): UIO[Unit] =
+  private[zio] def interruptAndSettle(fiber: Fiber.Runtime[Nothing, Unit]): UIO[Unit] =
     fiber.interruptFork *> fiber.status.repeatUntil {
       case Fiber.Status.Suspended(flags, _, _) => !RuntimeFlags.interruptible(flags)
       case Fiber.Status.Done                   => true

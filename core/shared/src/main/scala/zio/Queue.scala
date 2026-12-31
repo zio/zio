@@ -212,7 +212,7 @@ object Queue extends QueuePlatformSpecific {
     )
   }
 
-  private def unsafeCreate[A](
+  private[zio] def unsafeCreate[A](
     queue: MutableConcurrentQueue[A],
     takers: ConcurrentDeque[Poller[A]],
     shutdownHook: Promise[Nothing, Unit],
@@ -437,6 +437,9 @@ object Queue extends QueuePlatformSpecific {
                 case null =>
                   if (taker.unclaim()) {
                     takers.addFirst(taker)
+                    // `giveUp` cannot remove `taker` while it is out of `takers`. Check only after `addFirst`: if
+                    // `taker` gives up after this check, `giveUp` finds it.
+                    if (taker.hasGivenUp()) takers.remove(taker)
                     // `shutdown` can have run while `taker` was out of `takers`, so nobody else would interrupt it.
                     // On Native, `addFirst` takes all the others out for a moment too: that's why all of them are
                     // interrupted here.

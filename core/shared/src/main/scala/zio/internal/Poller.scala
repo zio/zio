@@ -54,6 +54,12 @@ private[zio] final class Poller[A](val promise: Promise[Nothing, A]) extends Ato
    * poller. Returns `false` when it no longer has.
    */
   def giveUpClaimed(): Boolean = compareAndSet(Poller.Claimed, Poller.GaveUp)
+
+  /**
+   * Returns `true` when the waiting fiber has given up. It never waits again
+   * after that.
+   */
+  def hasGivenUp(): Boolean = get() == Poller.GaveUp
 }
 
 private object Poller {
