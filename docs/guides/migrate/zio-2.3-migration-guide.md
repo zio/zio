@@ -184,6 +184,20 @@ def write(path: Path, text: String, charset: Charset): Task[Unit] =
   ZIO.attemptBlockingIO(Files.writeString(path, text, charset)).unit
 ```
 
+### `mapZIOPar` No Longer Pulls an Element Ahead
+
+While `n` effects are running, `mapZIOPar(n)` and `mapZIOParUnordered(n)` no longer pull the next element. Before, they pulled one more element, which then waited for an effect to end. See https://github.com/zio/zio/pull/12084.
+
+**What to check:** a stream that takes time to produce an element, before `mapZIOPar`. It no longer prepares the next element while all the effects are running. With `mapZIOPar(1)`, producing an element and processing the previous one no longer overlap. To prepare elements ahead, add a buffer:
+
+```scala mdoc:compile-only
+import zio._
+import zio.stream._
+
+def run(stream: ZStream[Any, Nothing, Int])(f: Int => UIO[Unit]): UIO[Unit] =
+  stream.buffer(1).mapZIOPar(4)(f).runDrain
+```
+
 ### `haltAfter`, `interruptAfter` and `debounce` With a Zero Duration
 
 With a zero or negative duration, the result depended on timing. See https://github.com/zio/zio/pull/11910.
