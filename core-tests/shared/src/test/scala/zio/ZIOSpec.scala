@@ -298,6 +298,12 @@ object ZIOSpec extends ZIOBaseSpec {
           exit <- zio.catchAllDefect(e => ZIO.succeed(e.getMessage)).exit
         } yield assert(exit)(fails(equalTo(t)))
       },
+      test("keeps an interruption next to an error") {
+        val cause = Cause.fail("oops") ++ Cause.interrupt(FiberId.None)
+        for {
+          exit <- ZIO.failCause(cause).catchAllDefect(_ => ZIO.fail("recovered")).exit
+        } yield assert(exit)(failsCause(equalTo(cause)))
+      },
       test("leaves values") {
         val t   = new IllegalArgumentException("division by zero")
         val zio = ZIO.succeed(t)
@@ -351,6 +357,19 @@ object ZIOSpec extends ZIOBaseSpec {
                     ZIO.succeed(e.getMessage)
                   }.exit
         } yield assert(exit)(fails(equalTo(t)))
+      },
+      test("keeps the defects that it does not handle next to an error") {
+        val boom = new RuntimeException("boom")
+        for {
+          exit <- ZIO
+                    .fail("oops")
+                    .ensuring(ZIO.die(boom))
+                    .catchSomeDefect { case _: IllegalStateException => ZIO.unit }
+                    .exit
+        } yield assertTrue(
+          exit.causeOption.flatMap(_.failureOption).contains("oops"),
+          exit.causeOption.map(_.defects).contains(List(boom))
+        )
       },
       test("leaves values") {
         val t   = new IllegalArgumentException("division by zero")

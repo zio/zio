@@ -486,7 +486,9 @@ sealed trait ZIO[-R, +E, +A]
   final def catchSomeDefect[R1 <: R, E1 >: E, A1 >: A](
     pf: PartialFunction[Throwable, ZIO[R1, E1, A1]]
   )(implicit trace: Trace): ZIO[R1, E1, A1] =
-    unrefineWith(pf)(ZIO.failFn).catchAll(identity)
+    catchAllCause { cause =>
+      cause.find { case Cause.Die(t, _) if pf.isDefinedAt(t) => pf(t) }.getOrElse(Exit.failCause(cause))
+    }
 
   /**
    * Returns an effect that succeeds with the cause of failure of this effect,
