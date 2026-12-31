@@ -2894,8 +2894,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       self(index)
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[T] =
-      if (offset < 0 && offset >= this.length) self
-      else ChunkPackedBoolean(unpacked.slice(offset * bits, length * bits), bits, endianness)
+      if (offset <= 0 && length >= this.length) self
+      else if (offset >= this.length || length <= 0) ChunkIterator.empty
+      else {
+        val from  = offset max 0
+        val until = from + (length min (this.length - from))
+        ChunkPackedBoolean(unpacked.slice(from * bits, until * bits), bits, endianness)
+      }
   }
 
   private case object Empty extends Chunk[Nothing] { self =>

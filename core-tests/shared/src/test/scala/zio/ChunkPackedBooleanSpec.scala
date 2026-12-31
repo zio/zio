@@ -45,11 +45,11 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
   def unpacked(bits: Chunk[Boolean]): Chunk[Boolean] =
     Chunk.fromArray(bits.toArray)
 
-  def slices(bools: Chunk[Boolean]): Chunk[Chunk[Boolean]] =
+  def slices[A](chunk: Chunk[A]): Chunk[Chunk[A]] =
     for {
-      from  <- Chunk.fromIterable(0 to bools.length)
-      until <- Chunk.fromIterable(from to bools.length)
-    } yield bools.slice(from, until)
+      from  <- Chunk.fromIterable(0 to chunk.length)
+      until <- Chunk.fromIterable(from to chunk.length)
+    } yield chunk.slice(from, until)
 
   def spec = suite("ChunkPackedBooleanSpec")(
     test("pack byte") {
@@ -154,6 +154,29 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
       // Compares only the lengths, so that a failure does not render the chunks
       val lengths = List(packedBytes.length, packedInts.length, packedLongs.length)
       assertTrue(lengths == List(1 << 28, 1 << 26, 1 << 25))
+    },
+    test("every slice of a packed chunk keeps its elements") {
+      val bools  = Chunk.fromIterable(Chunk[Byte](1, 2, 3, 4, 5).asBitsByte.toList)
+      val big    = Chunk.BitChunk.Endianness.BigEndian
+      val bytes  = slices(bools.toPackedByte)
+      val ints   = slices(bools.toPackedInt(big))
+      val sliced = bools.toPackedByte.chunkIterator.sliceIterator(1, Int.MaxValue)
+      assertTrue(
+        bytes.map(_.map(identity).toList) == bytes.map(_.toList),
+        ints.map(_.map(identity).toList) == ints.map(_.toList),
+        sliced.nextAt(0) == 2.toByte,
+        sliced.hasNextAt(3),
+        !sliced.hasNextAt(4)
+      )
+    },
+    test("a slice of a packed chunk that starts past the end is empty") {
+      val iterator = Chunk.fromIterable(Chunk[Byte](1, 2, 3, 4, 5).asBitsByte.toList).toPackedByte.chunkIterator
+      // The bit index of 1 << 29 overflows to 0
+      assertTrue(
+        !iterator.sliceIterator(5, 5).hasNextAt(0),
+        !iterator.sliceIterator(1 << 29, 5).hasNextAt(0),
+        !iterator.sliceIterator(Int.MaxValue, 5).hasNextAt(0)
+      )
     },
     test("hashcode") {
       val actual = Chunk(false, true, false).toPackedByte.hashCode
