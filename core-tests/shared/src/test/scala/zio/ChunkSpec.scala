@@ -425,6 +425,180 @@ object ChunkSpec extends ZIOBaseSpec {
       val fn = Gen.function[Any, Int, Boolean](Gen.boolean)
       check(Gen.chunkOf(intGen), fn)((chunk, p) => assert(chunk.filter(p).toList)(equalTo(chunk.toList.filter(p))))
     },
+    suite("filter keeps the elements the predicate accepts")(
+      test("an array of Ints") {
+        val chunk = Chunk.fromArray(Array(1, 2, 3, 4))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1, 3))
+      },
+      test("an array of Longs") {
+        val chunk = Chunk.fromArray(Array(1L, 2L, 3L, 4L))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1L, 3L))
+      },
+      test("an array of Shorts") {
+        val chunk = Chunk.fromArray(Array[Short](1, 2, 3, 4))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List[Short](1, 3))
+      },
+      test("an array of Bytes") {
+        val chunk = Chunk.fromArray(Array[Byte](1, 2, 3, 4))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List[Byte](1, 3))
+      },
+      test("an array of Doubles") {
+        val chunk = Chunk.fromArray(Array(1.0, 2.0, 3.0, 4.0))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1.0, 3.0))
+      },
+      test("an array of Floats") {
+        val chunk = Chunk.fromArray(Array(1.0f, 2.0f, 3.0f, 4.0f))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1.0f, 3.0f))
+      },
+      test("an array of Chars") {
+        val chunk = Chunk.fromArray(Array('a', 'B', 'c', 'D'))
+        assertTrue(chunk.filter(_.isLower).toList == List('a', 'c'))
+      },
+      test("an array of Booleans") {
+        val chunk = Chunk.fromArray(Array(true, false, true, false))
+        assertTrue(chunk.filter(b => b).toList == List(true, true))
+      },
+      test("an array of strings") {
+        val chunk = Chunk.fromArray(Array("a", "bb", "c", "dd"))
+        assertTrue(chunk.filter(_.length == 1).toList == List("a", "c"))
+      },
+      test("two concatenated chunks") {
+        val chunk = Chunk(1, 2) ++ Chunk(3, 4)
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1, 3))
+      },
+      test("a slice") {
+        val chunk = Chunk(0, 1, 2, 3, 4, 5).drop(1).take(4)
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1, 3))
+      },
+      test("a vector") {
+        val chunk = Chunk.fromIterable(Vector(1, 2, 3, 4))
+        assertTrue(chunk.filter(_ % 2 == 1).toList == List(1, 3))
+      }
+    ),
+    suite("filter returns the chunk itself when the predicate accepts every element")(
+      test("an array of Ints") {
+        val chunk = Chunk.fromArray(Array(1, 2, 3, 4))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Longs") {
+        val chunk = Chunk.fromArray(Array(1L, 2L, 3L, 4L))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Shorts") {
+        val chunk = Chunk.fromArray(Array[Short](1, 2, 3, 4))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Bytes") {
+        val chunk = Chunk.fromArray(Array[Byte](1, 2, 3, 4))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Doubles") {
+        val chunk = Chunk.fromArray(Array(1.0, 2.0, 3.0, 4.0))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Floats") {
+        val chunk = Chunk.fromArray(Array(1.0f, 2.0f, 3.0f, 4.0f))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Chars") {
+        val chunk = Chunk.fromArray(Array('a', 'B', 'c', 'D'))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of Booleans") {
+        val chunk = Chunk.fromArray(Array(true, false, true, false))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("an array of strings") {
+        val chunk = Chunk.fromArray(Array("a", "bb", "c", "dd"))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("two concatenated chunks") {
+        val chunk = Chunk(1, 2) ++ Chunk(3, 4)
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("a slice") {
+        val chunk = Chunk(0, 1, 2, 3, 4, 5).drop(1).take(4)
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      },
+      test("a vector") {
+        val chunk = Chunk.fromIterable(Vector(1, 2, 3, 4))
+        assertTrue(chunk.filter(_ => true) eq chunk)
+      }
+    ),
+    suite("filter calls the predicate once per element, in order")(
+      test("an array of Ints") {
+        val chunk = Chunk.fromArray(Array(1, 2, 3, 4))
+        val seen  = mutable.ListBuffer.empty[Int]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1, 2, 3, 4))
+      },
+      test("an array of Longs") {
+        val chunk = Chunk.fromArray(Array(1L, 2L, 3L, 4L))
+        val seen  = mutable.ListBuffer.empty[Long]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1L, 2L, 3L, 4L))
+      },
+      test("an array of Shorts") {
+        val chunk = Chunk.fromArray(Array[Short](1, 2, 3, 4))
+        val seen  = mutable.ListBuffer.empty[Short]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List[Short](1, 2, 3, 4))
+      },
+      test("an array of Bytes") {
+        val chunk = Chunk.fromArray(Array[Byte](1, 2, 3, 4))
+        val seen  = mutable.ListBuffer.empty[Byte]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List[Byte](1, 2, 3, 4))
+      },
+      test("an array of Doubles") {
+        val chunk = Chunk.fromArray(Array(1.0, 2.0, 3.0, 4.0))
+        val seen  = mutable.ListBuffer.empty[Double]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1.0, 2.0, 3.0, 4.0))
+      },
+      test("an array of Floats") {
+        val chunk = Chunk.fromArray(Array(1.0f, 2.0f, 3.0f, 4.0f))
+        val seen  = mutable.ListBuffer.empty[Float]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1.0f, 2.0f, 3.0f, 4.0f))
+      },
+      test("an array of Chars") {
+        val chunk = Chunk.fromArray(Array('a', 'B', 'c', 'D'))
+        val seen  = mutable.ListBuffer.empty[Char]
+        chunk.filter { a => seen += a; a.isLower }
+        assertTrue(seen.toList == List('a', 'B', 'c', 'D'))
+      },
+      test("an array of Booleans") {
+        val chunk = Chunk.fromArray(Array(true, false, true, false))
+        val seen  = mutable.ListBuffer.empty[Boolean]
+        chunk.filter { a => seen += a; a }
+        assertTrue(seen.toList == List(true, false, true, false))
+      },
+      test("an array of strings") {
+        val chunk = Chunk.fromArray(Array("a", "bb", "c", "dd"))
+        val seen  = mutable.ListBuffer.empty[String]
+        chunk.filter { a => seen += a; a.length == 1 }
+        assertTrue(seen.toList == List("a", "bb", "c", "dd"))
+      },
+      test("two concatenated chunks") {
+        val chunk = Chunk(1, 2) ++ Chunk(3, 4)
+        val seen  = mutable.ListBuffer.empty[Int]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1, 2, 3, 4))
+      },
+      test("a slice") {
+        val chunk = Chunk(0, 1, 2, 3, 4, 5).drop(1).take(4)
+        val seen  = mutable.ListBuffer.empty[Int]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1, 2, 3, 4))
+      },
+      test("a vector") {
+        val chunk = Chunk.fromIterable(Vector(1, 2, 3, 4))
+        val seen  = mutable.ListBuffer.empty[Int]
+        chunk.filter { a => seen += a; a % 2 == 1 }
+        assertTrue(seen.toList == List(1, 2, 3, 4))
+      }
+    ),
     suite("filterZIO")(
       test("filterZIO happy path")(check(Gen.chunkOf(intGen), Gen.function(Gen.boolean)) { (chunk, p) =>
         chunk.filterZIO(s => ZIO.succeed(p(s))).map(assert(_)(equalTo(chunk.filter(p))))
