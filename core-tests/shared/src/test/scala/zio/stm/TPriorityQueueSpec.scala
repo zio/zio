@@ -54,6 +54,16 @@ object TPriorityQueueSpec extends ZIOBaseSpec {
         assertZIO(transaction.commit)(hasSameElements(as) && isSorted)
       }
     },
+    test("keeps its ordering after takeAll") {
+      val transaction = for {
+        queue  <- TPriorityQueue.make(Event(1, "a"))
+        _      <- queue.takeAll
+        _      <- queue.offer(Event(3, "c"))
+        _      <- queue.offer(Event(2, "b"))
+        values <- queue.takeAll
+      } yield values
+      transaction.commit.map(values => assertTrue(values == Chunk(Event(2, "b"), Event(3, "c"))))
+    },
     test("removeIf") {
       check(genEvents, genPredicate) { (as, f) =>
         val transaction = for {
