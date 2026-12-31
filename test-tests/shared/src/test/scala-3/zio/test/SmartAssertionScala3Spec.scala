@@ -100,6 +100,22 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
 
           assertTrue(create.overloaded == 1)
         }
+      ),
+      suite("== overloads")(
+        test("sizeIs") {
+          assertTrue(List(1).sizeIs == 1)
+        },
+        test("lengthIs") {
+          assertTrue(List(1, 2).lengthIs == 2)
+        }
+      ),
+      suite("comparison overloads")(
+        test("sizeIs") {
+          assertTrue(List(1, 2).sizeIs > 1, List(1, 2).sizeIs >= 2, List(1).sizeIs < 2, List(1).sizeIs <= 1)
+        },
+        test("lengthIs") {
+          assertTrue(List(1, 2).lengthIs > 1)
+        }
       )
     )
 
