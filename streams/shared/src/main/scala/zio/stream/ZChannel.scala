@@ -2614,16 +2614,25 @@ object ZChannel {
   )(implicit trace: Trace): ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone] =
     // The channel continues as the one `f` produces, with no concat layer around it: its elements go straight through
     ZChannel.fromZIO(Scope.make).flatMap { scope =>
+      // How the channel ended, or `null` while it hasn't
+      var ended: Exit[OutErr, OutDone] = null
+
       ZChannel
-        .unwrap(f(scope))
-        // Closes the scope as soon as the channel ends, with the channel's own exit. The finalizer below can run later,
-        // with the exit of whoever closes the stream: a success, when the failure has been handled in the meantime
+        .unwrap(f(scope).onError(cause => scope.close(Exit.failCause(cause))))
         .foldCauseChannel(
-          cause => ZChannel.fromZIO(Exit.failCause(cause).onExit(scope.close(_))),
-          done => ZChannel.fromZIO(Exit.succeed(done).onExit(scope.close(_)))
+          cause => {
+            ended = Exit.failCause(cause)
+            ZChannel.refailCause(cause)
+          },
+          done => {
+            ended = Exit.succeed(done)
+            ZChannel.succeedNow(done)
+          }
         )
-        // Closes the scope when the channel is stopped before its end, and does nothing when it's already closed
-        .ensuringWith(exit => scope.close(exit))
+        // The scope must not close as soon as the channel ends: an operator such as `rechunk` can still hold elements that
+        // use its resources. This finalizer runs later, with the exit of whoever closes the stream. That one is a success
+        // when the failure of the channel has been handled in the meantime, so the scope gets the exit of the channel.
+        .ensuringWith(exit => scope.close(if (ended eq null) exit else ended))
     }
 
   /**
