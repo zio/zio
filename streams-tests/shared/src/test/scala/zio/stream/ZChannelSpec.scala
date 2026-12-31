@@ -47,12 +47,46 @@ object ZChannelSpec extends ZIOBaseSpec {
           (chunk, z) = tuple
         } yield assert(chunk)(equalTo(Chunk.empty)) && assert(z)(equalTo(2))
       },
-      test("ZChannel.writeChunk writes the same elements when it runs inside itself") {
-        val channel = ZChannel.writeChunk(Chunk(1, 2))
-        channel.concatMap(_ => channel).runCollect.map { case (chunk, _) =>
-          assertTrue(chunk == Chunk(1, 2, 1, 2))
+      suite("ZChannel.writeChunk")(
+        test("writes the elements in order, then ends with Unit") {
+          ZIO
+            .foreach(List(0, 1, 2, 5)) { size =>
+              ZChannel.writeChunk(Chunk.fromIterable(1 to size)).runCollect
+            }
+            .map { results =>
+              assertTrue(results == List(0, 1, 2, 5).map(size => (Chunk.fromIterable(1 to size), ())))
+            }
+        },
+        test("continues with what follows once every element is written") {
+          ZIO
+            .foreach(List(0, 1, 3)) { size =>
+              (ZChannel.writeChunk(Chunk.fromIterable(1 to size)) *> ZChannel.write(0) *> ZChannel.succeed(
+                "done"
+              )).runCollect
+            }
+            .map { results =>
+              assertTrue(results == List(0, 1, 3).map(size => (Chunk.fromIterable(1 to size) :+ 0, "done")))
+            }
+        },
+        test("writes the same elements each time it runs") {
+          val channel = ZChannel.writeChunk(Chunk(1, 2, 3))
+          for {
+            first  <- channel.runCollect
+            second <- channel.runCollect
+          } yield assertTrue(first == second, first == ((Chunk(1, 2, 3), ())))
+        },
+        test("writes the same elements when it runs inside itself") {
+          val channel = ZChannel.writeChunk(Chunk(1, 2))
+          channel.concatMap(_ => channel).runCollect.map { case (chunk, _) =>
+            assertTrue(chunk == Chunk(1, 2, 1, 2))
+          }
+        },
+        test("writes null elements") {
+          ZChannel.writeChunk(Chunk[String](null, "a", null)).runCollect.map { case (chunk, _) =>
+            assertTrue(chunk == Chunk[String](null, "a", null))
+          }
         }
-      },
+      ),
       suite("ZChannel#flatMap")(
         test("simple") {
           val conduit = for {

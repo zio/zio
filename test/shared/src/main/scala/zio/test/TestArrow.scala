@@ -36,9 +36,24 @@ import scala.util.control.TailCalls
 case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
 
   /**
-   * The trace of the assertion, computed the first time it is read.
+   * Optional pre-computed trace. When set (via `TestResult.cached`), `result`
+   * returns it directly instead of running `arrow`, and composition operators
+   * propagate it so that side-effecting expressions captured at construction
+   * time are not re-executed.
+   *
+   * Default `None` for plain `TestResult(arrow)` construction, preserving the
+   * original lazy-run semantics for any user code that builds `TestResult`
+   * directly from an arrow.
    */
-  lazy val result: TestTrace[Boolean] = TestArrow.run(arrow, Right(()))
+  protected def maybeCachedTrace: Option[TestTrace[Boolean]] = None
+
+  /**
+   * The trace of the assertion. Results built with `assertTrue`, `assert` or
+   * `TestResult.cached` compute it eagerly; results built directly with
+   * `TestResult(arrow)` compute it the first time it is read.
+   */
+  lazy val result: TestTrace[Boolean] =
+    maybeCachedTrace.getOrElse(TestArrow.run(arrow, Right(())))
 
   /**
    * The part of `result` that explains the failure, or `None` when the result
@@ -60,7 +75,11 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
    * Combines this result with `that` by logical and: the combined result
    * succeeds when both succeed.
    */
-  def &&(that: TestResult): TestResult = TestResult(arrow && that.arrow)
+  def &&(that: TestResult): TestResult =
+    TestResult.fromTrace(
+      arrow && that.arrow,
+      for { l <- self.maybeCachedTrace; r <- that.maybeCachedTrace } yield l && r
+    )
 
   /**
    * Combines this result with `that` by logical or: the combined result
@@ -70,7 +89,16 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
    * exception inside `&&` that is then negated is dropped when the other side
    * of that `&&` fails, so `!(a && b) || c` can succeed even though `a` threw.
    */
-  def ||(that: TestResult): TestResult = TestResult(arrow || that.arrow)
+  def ||(that: TestResult): TestResult =
+    TestResult.fromTrace(
+      arrow || that.arrow,
+      self.maybeCachedTrace.flatMap { l =>
+        l.result match {
+          case Result.Succeed(true) => Some(l)
+          case _                    => that.maybeCachedTrace.map(l || _)
+        }
+      }
+    )
 
   /**
    * Negates this result by logical not: the negated result succeeds when this
@@ -79,7 +107,8 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
    * is dropped together with its other side when that side fails, so `!(a &&
    * b)` succeeds when `b` fails even though `a` threw.
    */
-  def unary_! : TestResult = TestResult(!arrow)
+  def unary_! : TestResult =
+    TestResult.fromTrace(!arrow, self.maybeCachedTrace.map(t => !t))
 
   /**
    * Logical implication: the combined result succeeds when this result fails or
@@ -119,7 +148,11 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
    * Returns this result with `message` as its label. The label is part of the
    * failure report; it does not change whether the result succeeds.
    */
-  def label(message: String): TestResult = TestResult(arrow.label(message))
+  def label(message: String): TestResult =
+    TestResult.fromTrace(
+      arrow.label(message),
+      self.maybeCachedTrace.map(_.withCustomLabel(Some(message)))
+    )
 
   /**
    * Returns this result with `details` about the generated input that made it
@@ -127,13 +160,58 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
    * test.
    */
   def setGenFailureDetails(details: GenFailureDetails): TestResult =
-    TestResult(arrow.setGenFailureDetails(details))
+    TestResult.fromTrace(
+      arrow.setGenFailureDetails(details),
+      self.maybeCachedTrace.map(_.withGenFailureDetails(Some(details)))
+    )
 }
 
 /**
  * Constructors and conversions for [[TestResult]].
  */
 object TestResult {
+
+  /**
+   * Build a `TestResult` whose underlying `TestArrow` is run **once, eagerly**.
+   * The resulting `TestTrace` is stashed on the returned `TestResult` so that
+   * `result`/`failures` reuse it instead of running the arrow again. The
+   * original `arrow` is preserved on the returned value (so callers that
+   * inspect `tr.arrow` still see the structured tree built by the macros).
+   *
+   * Used by every `assertTrue` / `assert(...)(...)` entry point so that:
+   *
+   *   - Side-effecting expressions inside the assertion (e.g. `q.offer(1)`,
+   *     `alive.get`) are evaluated exactly once, at the call site — i.e.
+   *     *inside* the user's effect chain. That keeps any scope-managed
+   *     resources alive when the captured value is read.
+   *
+   *   - Composition (`&&`/`||`/`!`/`label`/...) propagates the cached trace, so
+   *     chained assertions never re-run the underlying arrow and the captured
+   *     side effects fire exactly once.
+   */
+  def cached(arrow: TestArrow[Any, Boolean]): TestResult = {
+    val trace = TestArrow.run(arrow, Right(()))
+    fromTrace(arrow, Some(trace))
+  }
+
+  /**
+   * Internal helper that wraps `arrow` with an optional pre-computed
+   * `cachedTrace`. When `cachedTrace` is `Some`, the returned `TestResult`
+   * short-circuits `result` to it and propagates it through composition. When
+   * `None`, falls back to the plain `TestResult(arrow)` constructor.
+   */
+  private[test] def fromTrace(
+    arrow: TestArrow[Any, Boolean],
+    cachedTrace: Option[TestTrace[Boolean]]
+  ): TestResult =
+    cachedTrace match {
+      case Some(t) =>
+        new TestResult(arrow) {
+          override protected val maybeCachedTrace: Option[TestTrace[Boolean]] = Some(t)
+        }
+      case None =>
+        TestResult(arrow)
+    }
 
   /**
    * Returns a result that succeeds when all the given results succeed.
