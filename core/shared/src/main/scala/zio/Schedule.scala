@@ -1947,7 +1947,7 @@ object Schedule {
           case (left :: lefts, right :: rights) =>
             val interval = left.intersect(right)
             val intervals = if (interval.isEmpty) acc else interval :: acc
-            if (left < right) loop(lefts, right :: rights, intervals)
+            if (left.end.isBefore(right.end)) loop(lefts, right :: rights, intervals)
             else loop(left :: lefts, rights, intervals)
         }
 

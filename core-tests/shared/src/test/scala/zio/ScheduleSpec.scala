@@ -759,6 +759,14 @@ object ScheduleSpec extends ZIOBaseSpec {
           bounds(intervals((0, 5)).union(intervals((6, 10)))) == List((0, 5), (6, 10))
         )
       },
+      test("intersect keeps every overlap of an interval with several others") {
+        val outer = intervals((0, 50))
+        val inner = intervals((10, 15), (20, 25), (45, 55))
+        assertTrue(
+          bounds(outer.intersect(inner)) == List((10, 15), (20, 25), (45, 50)),
+          bounds(inner.intersect(outer)) == List((10, 15), (20, 25), (45, 50))
+        )
+      },
       test("recurs anywhere in the merged interval when combined with another schedule") {
         val now      = OffsetDateTime.parse("2026-01-05T08:50:00Z")
         val schedule = (Schedule.hourOfDay(9) || Schedule.minuteOfHour(30)) && Schedule.spaced(45.minutes)
