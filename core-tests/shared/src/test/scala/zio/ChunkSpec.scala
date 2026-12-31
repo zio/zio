@@ -413,6 +413,45 @@ object ChunkSpec extends ZIOBaseSpec {
       val fn = Gen.function[Any, Int, Boolean](Gen.boolean)
       check(Gen.chunkOf(intGen), fn)((chunk, p) => assert(chunk.find(p))(equalTo(chunk.toList.find(p))))
     },
+    test("methods with an effect do not overflow the stack when the function returns an Exit") {
+      val n     = 100000
+      val chunk = Chunk.fromIterable(0 until n)
+      for {
+        takeWhile <- chunk.takeWhileZIO(_ => Exit.succeed(true))
+        dropWhile <- chunk.dropWhileZIO(_ => Exit.succeed(true))
+        dropUntil <- chunk.dropUntilZIO(_ => Exit.succeed(false))
+        find      <- chunk.findZIO(i => Exit.succeed(i == n - 1))
+        foldWhile <- chunk.foldWhileZIO(0)(_ => true)((count, _) => Exit.succeed(count + 1))
+        mapAccum  <- chunk.mapAccumZIO(0)((count, i) => Exit.succeed((count + 1, i)))
+      } yield assertTrue(
+        takeWhile.length == n,
+        dropWhile.isEmpty,
+        dropUntil.isEmpty,
+        find.contains(n - 1),
+        foldWhile == n,
+        mapAccum == ((n, chunk))
+      )
+    },
+    test("methods with an effect give the same result for an Exit and for another effect") {
+      check(Gen.chunkOf(intGen), Gen.function(Gen.boolean)) { (chunk, p) =>
+        def mixed(i: Int) = if (i % 2 == 0) Exit.succeed(p(i)) else ZIO.succeed(p(i))
+        for {
+          takeWhile <- chunk.takeWhileZIO(mixed)
+          dropWhile <- chunk.dropWhileZIO(mixed)
+          dropUntil <- chunk.dropUntilZIO(mixed)
+          find      <- chunk.findZIO(mixed)
+          foldWhile <- chunk.foldWhileZIO(0)(_ < 50)((s, i) => mixed(i).as(s + (i & 15)))
+          mapAccum  <- chunk.mapAccumZIO(0)((s, i) => mixed(i).as((s + i, s)))
+        } yield assertTrue(
+          takeWhile == chunk.takeWhile(p),
+          dropWhile == chunk.dropWhile(p),
+          dropUntil == chunk.dropUntil(p),
+          find == chunk.find(p),
+          foldWhile == chunk.foldWhile(0)(_ < 50)((s, i) => s + (i & 15)),
+          mapAccum == chunk.mapAccum(0)((s, i) => (s + i, s))
+        )
+      }
+    },
     suite("findZIO")(
       test("findZIO happy path")(check(Gen.chunkOf(intGen), Gen.function(Gen.boolean)) { (chunk, p) =>
         chunk.findZIO(s => ZIO.succeed(p(s))).map(assert(_)(equalTo(chunk.find(p))))
