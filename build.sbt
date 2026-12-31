@@ -564,7 +564,7 @@ lazy val testJunitRunnerTests = project.module
   .in(file("test-junit-tests"))
   .settings(stdSettings("test-junit-tests"))
   .settings(commonJunitTestSettings)
-  .dependsOn(tests.jvm, testRunner.jvm)
+  .dependsOn(tests.jvm, testRunner.jvm, testJunitRunner % Test)
   // publish locally so embedded maven runs against locally compiled zio
   .settings(
     Test / Keys.test :=
