@@ -35,6 +35,8 @@ What this guide covers:
 
 The six patterns most commonly hit first — entry point, effect constructors, error channel, resources, fibers, shared state — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together); the remaining sections extend the reference to the rest of the cats-effect 3.x surface, even where no single example uses every construct at once. The snippets in each section are shortened for reading; the full runnable programs are in the `zio-examples/migrate-cats-effect/` directory and are embedded under [Running the Examples](#running-the-examples).
 
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
+
 ## The Problem
 
 Cats-effect's `IO[A]` carries its error type implicitly as `Throwable`. Every function that might fail looks the same in its signature regardless of whether it throws a domain error or a raw exception, so the compiler cannot catch missing handlers or mismatched error types. `Resource[IO, A]` requires a `.use` callback at every call site: stacking two resources means nested `.use` calls, and acquisition and release code ends up interleaved with business logic. Fibers add another gap: `fiber.cancel` only works when the wrapped `IO` opts in to cancelability via `Poll`, making interruption behavior invisible from the outside.

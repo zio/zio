@@ -53,6 +53,28 @@ object MutableConcurrentQueueSpec extends ZIOBaseSpec {
         && assert(q.poll(-1))(equalTo(-1))
         && assert(q.isEmpty())(isTrue))
       }
+    ),
+    suite("With a queue of capacity 1")(
+      test("`bounded(1)` counts no offers or polls") {
+        val q = MutableConcurrentQueue.bounded[Int](1)
+        q.offer(1)
+        q.poll(-1)
+        q.offer(2)
+
+        (assert(q.enqueuedCount())(equalTo(0L))
+        && assert(q.dequeuedCount())(equalTo(0L))
+        && assert(q.size())(equalTo(1))
+        && assert(q.poll(-1))(equalTo(2)))
+      },
+      test("the no-argument constructor counts offers and polls") {
+        val q = new OneElementConcurrentQueue[Int]()
+        q.offer(1)
+        q.poll(-1)
+        q.offer(2)
+
+        (assert(q.enqueuedCount())(equalTo(2L))
+        && assert(q.dequeuedCount())(equalTo(1L)))
+      }
     )
   )
 }
