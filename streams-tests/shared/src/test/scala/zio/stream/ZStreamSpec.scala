@@ -5324,6 +5324,18 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .runCollect
             )(equalTo(Chunk(Chunk())))
           },
+          test("delimiter that starts inside a partial match") {
+            for {
+              one   <- ZStream(1, 1, 1, 2).splitOnChunk(Chunk(1, 1, 2)).runCollect
+              split <- ZStream(1, 1, 1, 2, 3).rechunk(1).splitOnChunk(Chunk(1, 1, 2)).runCollect
+              // the match falls back more than once
+              twice <- ZStream(1, 2, 1, 1, 2, 1, 2, 4).splitOnChunk(Chunk(1, 2, 1, 2)).runCollect
+            } yield assertTrue(
+              one == Chunk(Chunk(1)),
+              split == Chunk(Chunk(1), Chunk(3)),
+              twice == Chunk(Chunk(1, 2, 1), Chunk(4))
+            )
+          },
           test("no delimiter in data") {
             assertZIO(
               ZStream

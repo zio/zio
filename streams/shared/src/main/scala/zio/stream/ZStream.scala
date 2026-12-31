@@ -3779,6 +3779,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def splitOnChunk[A1 >: A](delimiter: => Chunk[A1])(implicit trace: Trace): ZStream[R, E, Chunk[A]] =
     ZStream.suspend {
       val delimiter0 = delimiter
+      val fallbacks  = ZPipeline.delimiterFallbacks(delimiter0)
 
       def next(
         leftover: Option[Chunk[A]],
@@ -3790,13 +3791,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             inputChunk.foldLeft((leftover getOrElse Chunk.empty, delimiterIndex)) {
               case ((carry, delimiterCursor), a) =>
                 val concatenated = carry :+ a
-                if (delimiterCursor < delimiter0.length && a == delimiter0(delimiterCursor)) {
-                  if (delimiterCursor + 1 == delimiter0.length) {
-                    if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[A]]()
-                    buffer += concatenated.take(concatenated.length - delimiter0.length)
-                    (Chunk.empty, 0)
-                  } else (concatenated, delimiterCursor + 1)
-                } else (concatenated, if (a == delimiter0(0)) 1 else 0)
+                val matched      = ZPipeline.matchDelimiter(delimiter0, fallbacks, delimiterCursor, a)
+                if (matched == delimiter0.length) {
+                  if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[A]]()
+                  buffer += concatenated.take(concatenated.length - delimiter0.length)
+                  (Chunk.empty, 0)
+                } else (concatenated, matched)
             } match {
               case (carry, delimiterCursor) =>
                 ZChannel.write(

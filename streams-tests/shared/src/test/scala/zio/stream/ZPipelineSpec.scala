@@ -220,6 +220,11 @@ object ZPipelineSpec extends ZIOBaseSpec {
             ZStream("test").via(ZPipeline.splitOn("test")).runCollect
           )(equalTo(Chunk("")))
         },
+        test("delimiter that starts inside a partial match") {
+          assertZIO(
+            ZStream("aaab", "c").via(ZPipeline.splitOn("aab")).runCollect
+          )(equalTo(Chunk("a", "c")))
+        },
         test("no delimiter in data") {
           assertZIO(
             ZStream("abc", "abc", "abc").via(ZPipeline.splitOn("hello")).runCollect
