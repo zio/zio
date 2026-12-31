@@ -415,9 +415,10 @@ object TestClock extends Serializable {
         f.zipWith(f)(allSuspendedUnchanged)
           .flatMap {
             if (_) Exit.boolean(ref.get)
-            else if (ref.compareAndSet(false, true)) suspendedWarningStart *> Exit.failUnit
             else Exit.failUnit
           }
+          // `freeze` also fails, when a fiber is running
+          .tapError(_ => if (ref.compareAndSet(false, true)) suspendedWarningStart else Exit.unit)
           .eventually
           .flatMap(if (_) suspendedWarningDone else Exit.unit)
       })
