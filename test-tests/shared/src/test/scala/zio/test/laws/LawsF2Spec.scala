@@ -15,7 +15,12 @@ object LawsF2Spec extends ZIOBaseSpec {
       }
   }
 
-  type AnyF[_] = Any
+  trait AnyF[A]
+
+  object AnyF {
+    implicit def anyF[A]: AnyF[A] =
+      new AnyF[A] {}
+  }
 
   def composeLaw(result: Boolean): ZLawsF2.Divariant.ComposeLaw[Compose, AnyF] =
     new ZLawsF2.Divariant.ComposeLaw[Compose, AnyF]("compose") {
