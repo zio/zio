@@ -7052,6 +7052,11 @@ object ZStreamSpec extends ZIOBaseSpec {
               .cause
               .map(cause => assertTrue(cause.trace.stackTrace.nonEmpty))
           } @@ zioTag(errors),
+          test("die with a defect that comes with a None failure") {
+            val boom                           = new RuntimeException("boom")
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.failCause(Cause.fail(None) && Cause.die(boom))
+            assertZIO(ZStream.fromZIOOption(fa).runDrain.exit)(dies(equalTo(boom)))
+          } @@ zioTag(errors),
           test("do not emit any element") {
             val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(None)
             assertZIO(ZStream.fromZIOOption(fa).runCollect)(equalTo(Chunk()))
