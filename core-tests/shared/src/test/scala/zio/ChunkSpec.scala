@@ -264,6 +264,22 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c1.equals(c2))(equalTo(c1.toList.equals(c2.toList)))
       }
     },
+    test("iterator of a slice of an array") {
+      val slice = Chunk(1, 2, 3, 4, 5).drop(1).take(3)
+      assertTrue(slice.iterator.toList == List(2, 3, 4))
+    },
+    test("iterator of a slice of a vector") {
+      val slice = Chunk.fromIterable(Vector(1, 2, 3, 4, 5)).drop(1).take(3)
+      assertTrue(slice.iterator.toList == List(2, 3, 4))
+    },
+    test("iterator of a slice of two concatenated chunks") {
+      val slice = (Chunk(1, 2, 3) ++ Chunk(4, 5, 6)).drop(1).take(4)
+      assertTrue(slice.iterator.toList == List(2, 3, 4, 5))
+    },
+    test("iterator of a slice of an updated chunk") {
+      val slice = Chunk(1, 2, 3, 4, 5).updated(2, 9).drop(1).take(3)
+      assertTrue(slice.iterator.toList == List(2, 9, 4))
+    },
     test("inequality") {
       assert(Chunk(1, 2, 3, 4, 5))(Assertion.not(equalTo(Chunk(1, 2, 3, 4, 5, 6))))
     },

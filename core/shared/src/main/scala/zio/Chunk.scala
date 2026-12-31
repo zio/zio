@@ -2044,7 +2044,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     override def iterator: Iterator[A] =
       if (coversArray) array.iterator
-      else array.iterator.slice(offset, offset + length)
+      else array.iterator.drop(offset).take(length) // `slice` would read the elements before `offset` one at a time
 
     override def materialize[A1 >: A]: Chunk[A1] =
       self
@@ -2201,8 +2201,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       }
     }
 
+    // Not `slice`: on the iterator of an array, it reads the elements before `offset` one at a time. `drop` skips them.
     override def iterator: Iterator[A] =
-      chunk.iterator.slice(offset, offset + l)
+      chunk.iterator.drop(offset).take(l)
 
     override protected[zio] def toArray[A1 >: A](srcPos: Int, dest: Array[A1], destPos: Int, length: Int): Unit = {
       val n = math.min(length, l - srcPos)
