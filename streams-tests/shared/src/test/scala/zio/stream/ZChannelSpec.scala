@@ -392,25 +392,24 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assertTrue(first == second, first._1 == Chunk(2, 3, 4))
         },
         test("reuses one continuation for every element it writes") {
-          val channel = ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1)
-
-          def continuationAfterWrite(in: Int): Option[AnyRef] =
-            channel match {
-              case ZChannel.Suspend(effect) =>
-                effect() match {
-                  case ZChannel.Read(more, _) =>
-                    more(in) match {
-                      case ZChannel.Fold(ZChannel.Emit(_), k) => Some(k)
-                      case _                                  => None
-                    }
-                  case _ => None
-                }
-              case _ => None
-            }
-
-          val first  = continuationAfterWrite(1)
-          val second = continuationAfterWrite(2)
-          assertTrue(first.isDefined, first.get eq second.get)
+          val reader = unwrapSuspend(ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1))
+          assertTrue(continuationAfter(reader, 1) eq continuationAfter(reader, 2))
+        }
+      ),
+      suite("ZChannel.identity")(
+        test("reuses one continuation for every element it writes") {
+          val identity = ZChannel.identity[Nothing, Int, Any]
+          assertTrue(continuationAfter(identity, 1) eq continuationAfter(identity, 2))
+        }
+      ),
+      suite("ZSink.foreach and ZSink.foreachChunk")(
+        test("foreach reuses one continuation for every chunk it reads") {
+          val sink = ZSink.foreach((_: Int) => ZIO.unit).channel
+          assertTrue(continuationAfter(sink, Chunk(1)) eq continuationAfter(sink, Chunk(2)))
+        },
+        test("foreachChunk reuses one continuation for every chunk it reads") {
+          val sink = ZSink.foreachChunk((_: Chunk[Int]) => ZIO.unit).channel
+          assertTrue(continuationAfter(sink, Chunk(1)) eq continuationAfter(sink, Chunk(2)))
         }
       ),
       suite("ZChannel#mapOutZIO")(
@@ -460,25 +459,8 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assertTrue(exit.isInterrupted)
         },
         test("reuses one continuation for every element it reads") {
-          val channel = ZChannel.identity[Nothing, Int, Any].mapOutZIO(n => ZIO.succeed(n + 1))
-
-          def continuationAfterEffect(in: Int): Option[AnyRef] =
-            channel match {
-              case ZChannel.Suspend(effect) =>
-                effect() match {
-                  case ZChannel.Read(more, _) =>
-                    more(in) match {
-                      case ZChannel.Fold(ZChannel.FromZIO(_), k) => Some(k)
-                      case _                                     => None
-                    }
-                  case _ => None
-                }
-              case _ => None
-            }
-
-          val first  = continuationAfterEffect(1)
-          val second = continuationAfterEffect(2)
-          assertTrue(first.isDefined, first.get eq second.get)
+          val reader = unwrapSuspend(ZChannel.identity[Nothing, Int, Any].mapOutZIO(n => ZIO.succeed(n + 1)))
+          assertTrue(continuationAfter(reader, 1) eq continuationAfter(reader, 2))
         }
       ),
       suite("ZChannel#mapOutZIOPar")(
@@ -1265,6 +1247,15 @@ object ZChannelSpec extends ZIOBaseSpec {
             assertTrue(exit == Exit.fail("error"))
           }
         },
+        test("reuses one continuation for the elements it reads, and one for those it writes") {
+          val channel        = ZChannel.identity[Nothing, Int, Any].mapOut(_ + 1).failOnInputError[Nothing]
+          val (rest, writer) = unwrapPipe(unwrapSuspend(channel))
+          val (reader, _)    = unwrapPipe(rest)
+          assertTrue(
+            continuationAfter(reader, 1) eq continuationAfter(reader, 2),
+            continuationAfter(writer, 1) eq continuationAfter(writer, 2)
+          )
+        },
         test("passes every element through both sides, null included") {
           val upstream = ZChannel.writeAll[String]("a", null, "b")
           val result   = upstream.pipeToOrFail(ZChannel.identity[Nothing, String, Any].mapOut(identity))
@@ -1286,6 +1277,27 @@ object ZChannelSpec extends ZIOBaseSpec {
       )
     )
   )
+
+  type AnyChannel = ZChannel[Nothing, Nothing, Nothing, Nothing, Any, Any, Any]
+
+  /**
+   * The continuation that `channel`, which reads, runs after it has handled the
+   * element `in`.
+   */
+  def continuationAfter(channel: AnyChannel, in: Any): AnyRef =
+    channel
+      .asInstanceOf[ZChannel.Read[Any, Any, Any, Any, Any, Any, Any, Any, Any, Any]]
+      .more(in)
+      .asInstanceOf[ZChannel.Fold[Any, Any, Any, Any, Any, Any, Any, Any, Any]]
+      .k
+
+  def unwrapSuspend(channel: AnyChannel): AnyChannel =
+    channel.asInstanceOf[ZChannel.Suspend[Any, Any, Any, Any, Any, Any, Any]].effect()
+
+  def unwrapPipe(channel: AnyChannel): (AnyChannel, AnyChannel) = {
+    val pipe = channel.asInstanceOf[ZChannel.PipeTo[Any, Any, Any, Any, Any, Any, Any, Any, Any, Any]]
+    (pipe.left(), pipe.right())
+  }
 
   def refReader[T](ref: Ref[List[T]]): ZChannel[Any, Any, Any, Any, Nothing, T, Unit] =
     ZChannel
