@@ -2,6 +2,7 @@ package zio.stream
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.compression.{CompressionLevel, CompressionStrategy, FlushMode}
+import zio.stream.internal.Size
 import zio.{Chunk, ZIO, Trace}
 
 import java.util.zip.Deflater
@@ -19,9 +20,10 @@ private object Deflate {
     ZChannel.unwrapScoped {
       ZIO
         .acquireRelease(ZIO.succeed {
+          val buffer   = new Array[Byte](Size.atLeastOne("deflate", "bufferSize", bufferSize))
           val deflater = new Deflater(level.jValue, noWrap)
           deflater.setStrategy(strategy.jValue)
-          (deflater, new Array[Byte](bufferSize))
+          (deflater, buffer)
         }) { case (deflater, _) =>
           ZIO.succeed(deflater.end())
         }

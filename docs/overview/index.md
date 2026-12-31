@@ -19,7 +19,7 @@ This page takes you from an empty directory to a running ZIO program. The pages 
 
 ## Installation
 
-ZIO runs on Java 11 or later and supports Scala 2.12, 2.13 and 3.x. To use it, add the `zio` artifact to your `build.sbt` file:
+ZIO runs on Java 17 or later and supports Scala 2.13 and 3.9 or later. To use it, add the `zio` artifact to your `build.sbt` file:
 
 ```scala mdoc:passthrough
 println(s"""```scala""")
@@ -205,7 +205,7 @@ In a Scala CLI file, we use a `using options` directive instead:
 
 To make the build fail on a warning, for example in CI, we also add `-Xfatal-warnings`.
 
-Both options need Scala 2.13 or 3. The Scala 2.12 compiler rejects them with `bad option`; on 2.12 the option `-Ywarn-value-discard` catches the second mistake only. The FAQ entry [Why Did an Effect in My Code Never Run?](../faq.md#why-did-an-effect-in-my-code-never-run) shows the same mistake in a larger program.
+The FAQ entry [Why Did an Effect in My Code Never Run?](../faq.md#why-did-an-effect-in-my-code-never-run) shows the same mistake in a larger program.
 
 ## Next Steps
 

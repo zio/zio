@@ -1140,8 +1140,8 @@ The `ZIO` companion object has small helpers for files and URLs. They run on the
 
 | Operator                    | Platforms            | What it does                                                                  |
 | --------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| `ZIO.readFile`              | JVM, Native, Node.js | Reads a whole file as a `String`                                              |
-| `ZIO.writeFile`             | JVM, Native, Node.js | Writes a `String` to a file, replacing its content                            |
+| `ZIO.readFile`              | JVM, Native, Node.js | Reads a whole UTF-8 file as a `String`                                        |
+| `ZIO.writeFile`             | JVM, Native, Node.js | Writes a `String` to a file as UTF-8, replacing its content                   |
 | `ZIO.readFileInputStream`   | JVM, Native          | Opens a file as a `ZInputStream`, closed when the `Scope` closes              |
 | `ZIO.readURLInputStream`    | JVM, Native          | Opens a URL as a `ZInputStream`, closed when the `Scope` closes               |
 | `ZIO.readURIInputStream`    | JVM, Native          | Opens a URI (a URL, or a file path when relative) as a `ZInputStream`         |

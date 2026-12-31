@@ -21,6 +21,7 @@ import zio.internal.UpdateOrderLinkedMap
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.tailrec
 import scala.collection.{immutable, mutable}
+import scala.jdk.CollectionConverters._
 import scala.util.control.ControlThrowable
 import scala.util.hashing.MurmurHash3
 
@@ -540,13 +541,9 @@ object ZEnvironment {
   @deprecated("kept for bin-compat only")
   private case object MissingService extends ControlThrowable
 
-  // Can't use scala -> java collection conversions because they don't cross compile to Scala 2.12.
   @deprecated("Marked as deprecated to avoid usage in non-deprecated methods", "2.1.16")
-  private def scalaToJucMap[K, V](map: collection.Map[K, V]): ConcurrentHashMap[K, V] = {
-    val jucMap = new ConcurrentHashMap[K, V]
-    map.foreach { case (k, v) => jucMap.put(k, v) }
-    jucMap
-  }
+  private def scalaToJucMap[K, V](map: collection.Map[K, V]): ConcurrentHashMap[K, V] =
+    new ConcurrentHashMap[K, V](map.asJava)
 
   /**
    * A `Patch[In, Out]` describes an update that transforms a `ZEnvironment[In]`
