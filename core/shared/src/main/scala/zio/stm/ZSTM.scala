@@ -1559,7 +1559,7 @@ object ZSTM {
   def partition[R, E, A, B](
     in: Iterable[A]
   )(f: A => ZSTM[R, E, B])(implicit ev: CanFail[E]): ZSTM[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZSTM.foreach(Chunk.fromIterable(in))(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn))
+    ZSTM.suspend(ZSTM.foreach(in.toList)(f(_).either)).map(ZIO.partitionMap(_)(ZIO.identityFn))
 
   /**
    * Reduces an `Iterable[ZSTM]` to a single `ZSTM`, working sequentially: runs

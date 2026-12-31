@@ -5187,7 +5187,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partition[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreach(Chunk.fromIterable(in))(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed(ZIO.foreach(in.toList)(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
 
   /**
    * Feeds elements of type `A` to a function `f` that returns an effect.
@@ -5197,7 +5197,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partitionPar[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreachPar(Chunk.fromIterable(in))(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed(ZIO.foreachPar(in.toList)(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
 
   /**
    * Given an environment `R`, returns a function that can supply the

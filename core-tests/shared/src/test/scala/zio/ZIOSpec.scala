@@ -2000,6 +2000,12 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
         } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partition(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
       } @@ zioTag(errors)
     ),
     suite("partitionPar")(
@@ -2027,6 +2033,12 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
         } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
       } @@ zioTag(errors)
     ),
     suite("partitionParN")(
