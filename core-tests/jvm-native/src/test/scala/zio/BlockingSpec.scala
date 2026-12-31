@@ -32,7 +32,9 @@ object BlockingSpec extends ZIOBaseSpec {
         test("can be interrupted") {
           val release = new AtomicBoolean(false)
           val cancel  = ZIO.succeed(release.set(true))
-          assertZIO(ZIO.attemptBlockingCancelable(blockingAtomic(release))(cancel).timeout(Duration.Zero))(isNone)
+          interruptOnceStarted { started =>
+            ZIO.attemptBlockingCancelable { started(); blockingAtomic(release) }(cancel)
+          }
         }
       ),
       suite("attemptBlockingInterrupt")(
@@ -45,7 +47,9 @@ object BlockingSpec extends ZIOBaseSpec {
           } yield assert(name)(containsString("zio-default-blocking"))
         },
         test("can be interrupted") {
-          assertZIO(ZIO.attemptBlockingInterrupt(Thread.sleep(50000)).timeout(Duration.Zero))(isNone)
+          interruptOnceStarted { started =>
+            ZIO.attemptBlockingInterrupt { started(); Thread.sleep(50000) }
+          }
         } @@ nonFlaky,
         test("issues multiple thread interruptions") {
           val interruptCount = new AtomicInteger(0)
@@ -210,6 +214,14 @@ object BlockingSpec extends ZIOBaseSpec {
         }.provide(Runtime.enableFlags(RuntimeFlag.EagerShiftBack))
       )
     )
+
+  private def interruptOnceStarted(effect: (() => Unit) => Task[Unit]): UIO[TestResult] =
+    for {
+      started <- Promise.make[Nothing, Unit]
+      fiber   <- effect(() => started.unsafe.done(Exit.unit)(Unsafe)).fork
+      _       <- started.await
+      exit    <- fiber.interrupt
+    } yield assertTrue(exit.isInterrupted)
 
   def blockingAtomic(released: AtomicBoolean): Unit =
     while (!released.get()) {

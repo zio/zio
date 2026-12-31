@@ -20,6 +20,7 @@ import zio.Chunk
 
 import java.time.{Instant, LocalDate, LocalDateTime, LocalTime}
 import java.util.UUID
+import scala.annotation.threadUnsafe
 import scala.compiletime.{erasedValue, summonInline}
 import scala.deriving._
 import zio._
@@ -85,6 +86,15 @@ trait DeriveGen[A] {
 object DeriveGen {
 
   /**
+   * Non-inlined method to avoid creation of a new anonymous class on each
+   * callsite
+   */
+  private def fromFunction[A](fn: => Gen[Any, A]): DeriveGen[A] =
+    new DeriveGen[A] {
+      def derive: Gen[Any, A] = fn
+    }
+
+  /**
    * Returns the generator of the `DeriveGen[A]` instance in scope. For a case
    * class or sealed trait that has no instance in scope, the compiler derives
    * one.
@@ -96,8 +106,8 @@ object DeriveGen {
    * Creates a `DeriveGen` from a generator of `A` values. Use it to give an
    * implicit `DeriveGen` to a type that cannot be derived, so that derived
    * generators of case classes and sealed traits that contain the type can use
-   * it. On Scala 3, `gen` is a by-name parameter that is evaluated once, when
-   * the instance is created.
+   * it. On Scala 3, `gen` is a by-name parameter that is evaluated each time
+   * `derive` is called.
    *
    * {{{
    * import zio.test.Gen
@@ -113,9 +123,7 @@ object DeriveGen {
    * }}}
    */
   inline def instance[A](gen: => Gen[Any, A]): DeriveGen[A] =
-    new DeriveGen[A] {
-      val derive: Gen[Any, A] = gen
-    }
+    fromFunction(gen)
 
   /**
    * Derives a `DeriveGen` for a union type. Pass the union as a type alias: an
@@ -324,16 +332,17 @@ object DeriveGen {
    * implicit, so `DeriveGen[A]` derives instances without an import; on Scala 3
    * the `derived` given calls it.
    */
-  inline def gen[T](using m: Mirror.Of[T]): DeriveGen[T] =
-    new DeriveGen[T] {
-      def derive: Gen[Any, T] = {
-        val elemInstances = summonAll[m.MirroredElemTypes]
-        inline m match {
-          case s: Mirror.SumOf[T]     => genSum(s, elemInstances)
-          case p: Mirror.ProductOf[T] => genProduct(p, elemInstances)
-        }
+  inline def gen[T](using m: Mirror.Of[T]): DeriveGen[T] = {
+    @threadUnsafe
+    lazy val fn = {
+      val elemInstances = summonAll[m.MirroredElemTypes]
+      inline m match {
+        case s: Mirror.SumOf[T]     => genSum(s, elemInstances)
+        case p: Mirror.ProductOf[T] => genProduct(p, elemInstances)
       }
     }
+    fromFunction(fn)
+  }
 
   /**
    * Derives a `DeriveGen[T]` for a type with a `Mirror`, such as a case class
@@ -348,22 +357,22 @@ object DeriveGen {
    * equal probability. `gen` calls it with one instance per direct subtype, so
    * a nested sealed trait counts as one subtype.
    */
-  def genSum[T](s: Mirror.SumOf[T], instances: => List[DeriveGen[_]]): Gen[Any, T] =
-    Gen.suspend(Gen.oneOf(instances.map(_.asInstanceOf[DeriveGen[T]].derive): _*))
+  def genSum[T](s: Mirror.SumOf[T], instances: => List[DeriveGen[?]]): Gen[Any, T] =
+    Gen.suspend(Gen.oneOf(instances.map(_.asInstanceOf[DeriveGen[T]].derive)*))
 
   /**
    * Builds the generator of a product type: generates one value with each
    * instance of `instances`, in order, and constructs the product from them
    * with `p.fromProduct`. `gen` calls it with one instance per field.
    */
-  def genProduct[T](p: Mirror.ProductOf[T], instances: => List[DeriveGen[_]]): Gen[Any, T] =
+  def genProduct[T](p: Mirror.ProductOf[T], instances: => List[DeriveGen[?]]): Gen[Any, T] =
     Gen.suspend(Gen.collectAll(instances.map(_.derive)).map(lst => Tuple.fromArray(lst.toArray)).map(p.fromProduct))
 
   /**
    * Summons a `DeriveGen` for each element type of the tuple type `T`, in
    * order. Compilation fails when an element type has no instance.
    */
-  inline def summonAll[T <: Tuple]: List[DeriveGen[_]] =
+  inline def summonAll[T <: Tuple]: List[DeriveGen[?]] =
     inline erasedValue[T] match {
       case _: EmptyTuple => Nil
       case _: (t *: ts)  => summonInline[DeriveGen[t]] :: summonAll[ts]
