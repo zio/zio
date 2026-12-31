@@ -77,8 +77,10 @@ sealed trait Dequeue[+A] extends Serializable {
    * ZIO.uninterruptibleMask(restore => restore(queue.take).flatMap(handle))
    * }}}
    *
-   * `handle` is then uninterruptible. To add a timeout, apply it to this whole
-   * effect: `restore(queue.take).timeout(duration)` can discard an item.
+   * `handle` is then uninterruptible. Keep `flatMap(handle)` inside the mask:
+   * an interruption can also discard the item where the mask ends. To add a
+   * timeout, apply it to this whole effect:
+   * `restore(queue.take).timeout(duration)` can discard an item.
    */
   def take(implicit trace: Trace): UIO[A]
 
