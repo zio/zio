@@ -1344,13 +1344,6 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
   override def apply[A](as: A*): Chunk[A] =
     if (as.size == 1) single(as.head) else fromIterable(as)
 
-  /**
-   * Helper method to allow us passing the classtag as an argument since this
-   * doesn't work with context bounds on Scala 3.9
-   */
-  @inline private def arrayOfDim[A](len: Int)(implicit ct: ClassTag[A]): Array[A] =
-    new Array(len)
-
   /*
    * Performs bitwise operations on boolean chunks returning a Chunk.BitChunk
    */
@@ -2979,7 +2972,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3093,7 +3086,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3207,7 +3200,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3321,7 +3314,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3435,7 +3428,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3549,7 +3542,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3661,7 +3654,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3777,7 +3770,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = arrayOfDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
