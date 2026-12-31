@@ -354,7 +354,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
                       Exit.succeed(chunk)
                     }
                   } catch {
-                    case t if nonFatal(t) => Exit.fail(Some(t))
+                    // `ZIO.fail` and not `Exit.fail`: the cause keeps its stack trace, log spans and annotations
+                    case t if nonFatal(t) => ZIO.fail(Some(t))
                   }
                 }
               )
@@ -378,11 +379,13 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   )(implicit trace: Trace): ZStream[Any, IOException, Byte] =
     ZStream.fromChannel(
       ZChannel.acquireReleaseWith(
-        ZIO.attemptBlockingIO {
-          val path0  = path
-          val stream = getClass.getClassLoader.getResourceAsStream(path0.replace('\\', '/'))
-          if (stream eq null) throw new FileNotFoundException(s"No such resource: '$path0'")
-          stream
+        ZIO.suspendSucceed {
+          val path0 = path
+          ZIO.attemptBlockingIO {
+            val stream = getClass.getClassLoader.getResourceAsStream(path0.replace('\\', '/'))
+            if (stream eq null) throw new FileNotFoundException(s"No such resource: '$path0'")
+            stream
+          }
         }
       )(stream => ZIO.succeed(stream.close()))(stream => fromInputStream(stream, chunkSize).channel)
     )
@@ -451,9 +454,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     reader: => ZIO[R, IOException, Reader],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Char] =
-    ZStream.fromChannel(
-      ZChannel.acquireReleaseWith(reader)(reader => ZIO.succeed(reader.close()))(fromReader(_, chunkSize).channel)
-    )
+    fromReaderScoped[R](ZIO.acquireRelease(reader)(reader => ZIO.succeed(reader.close())), chunkSize)
 
   /**
    * Creates a stream of bytes from a callback that writes to a

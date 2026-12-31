@@ -66,6 +66,18 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           } { path =>
             assertZIO(ZStream.fromPath(path, 24).runDrain.exit)(fails(isSubtype[IOException](anything)))
           }
+        } @@ jvmOnly,
+        test("fromPath keeps the log annotations when a read fails") {
+          // Opening a directory succeeds, and reading it throws an IOException.
+          ZIO.acquireReleaseWith {
+            ZIO.attempt(Files.createTempDirectory("fromPath"))
+          } { path =>
+            ZIO.attempt(Files.delete(path)).orDie
+          } { path =>
+            for {
+              cause <- ZIO.logAnnotate("key", "value")(ZStream.fromPath(path, 24).runDrain).sandbox.flip
+            } yield assertTrue(cause.annotations == Map("key" -> "value"))
+          }
         } @@ jvmOnly
       ),
       suite("from")(
@@ -202,6 +214,16 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
           for {
             exit <- ZStream.fromReader(new ThrowingReader(defect)).runDrain.exit
           } yield assertTrue(exit == Exit.die(defect), !exit.isInterrupted)
+        },
+        test("fromReaderZIO closes the scope of the effect when the stream ends") {
+          for {
+            log <- Ref.make(Chunk.empty[String])
+            reader = ZIO
+                       .acquireRelease(log.update(_ :+ "open"))(_ => log.update(_ :+ "close"))
+                       .as(new StringReader("abc"))
+            _      <- ZIO.scoped(ZStream.fromReaderZIO(reader).runDrain *> log.update(_ :+ "after the stream"))
+            events <- log.get
+          } yield assertTrue(events == Chunk("open", "close", "after the stream"))
         },
         test("fromReaderZIO closes the reader when the stream ends") {
           for {

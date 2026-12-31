@@ -5162,6 +5162,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
               ZIO.attemptBlockingInterrupt(is0.read(bufArray)).refineToOrDie[IOException].asSomeError.flatMap(chunkOf)
           } catch {
             case error: IOException => Exit.fail(Some(error))
+            // The runtime would also treat it as an interruption of the fiber
+            case error: InterruptedException => Exit.die(error)
           }
         }
       }
@@ -5175,7 +5177,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     is: => ZIO[R, IOException, InputStream],
     chunkSize: => Int = ZStream.DefaultChunkSize
   )(implicit trace: Trace): ZStream[R, IOException, Byte] =
-    new ZStream(ZChannel.acquireReleaseWith(is)(is => ZIO.succeed(is.close()))(fromInputStream(_, chunkSize).channel))
+    fromInputStreamScoped[R](ZIO.acquireRelease(is)(is => ZIO.succeed(is.close())), chunkSize)
 
   /**
    * Creates a stream from a scoped `java.io.InputStream` value.
