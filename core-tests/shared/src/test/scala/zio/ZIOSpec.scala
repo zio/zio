@@ -3356,6 +3356,36 @@ object ZIOSpec extends ZIOBaseSpec {
       }
     ),
     suite("RTS interruption")(
+      test("an interruption is recorded once") {
+        def interrupted(wrap: UIO[Nothing] => UIO[Any]) =
+          for {
+            started <- Promise.make[Nothing, Unit]
+            fiber   <- wrap(started.succeed(()) *> ZIO.never).fork
+            _       <- started.await
+            exit    <- fiber.interrupt
+            id      <- ZIO.fiberId
+          } yield assertTrue(exit.causeOption.contains(Cause.interrupt(id)))
+        for {
+          plain  <- interrupted(identity)
+          mask   <- interrupted(effect => ZIO.uninterruptibleMask(restore => restore(effect)))
+          onExit <- interrupted(_.onExit(_ => ZIO.unit))
+          nested <- interrupted(_.ensuring(ZIO.unit).onInterrupt(ZIO.unit))
+        } yield plain && mask && onExit && nested
+      },
+      test("an interruption is kept next to a failure") {
+        for {
+          started <- Promise.make[Nothing, Unit]
+          resume  <- Promise.make[Nothing, Unit]
+          fiber <- ZIO
+                     .uninterruptible(started.succeed(()) *> resume.await *> ZIO.fail("boom"))
+                     .fork
+          _    <- started.await
+          _    <- fiber.interruptFork
+          _    <- Live.live(ZIO.sleep(50.millis))
+          _    <- resume.succeed(())
+          exit <- fiber.await
+        } yield assertTrue(exit.isInterrupted, exit.causeOption.flatMap(_.failureOption).contains("boom"))
+      },
       test("zipPar is interruptible") {
         for {
           promise1 <- Promise.make[Nothing, Unit]

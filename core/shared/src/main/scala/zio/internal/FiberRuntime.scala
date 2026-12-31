@@ -948,8 +948,11 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
     val interruptEnabled = RuntimeFlags.Patch.isEnabled(patch, RuntimeFlag.Interruption.mask)
 
     if (changed && interruptEnabled && shouldInterrupt()) {
-      if (cause ne null) cause ++ getInterruptedCause()
-      else getInterruptedCause()
+      val interruptedCause = getInterruptedCause()
+      if (cause eq null) interruptedCause
+      // The failure that is on its way through the stack can be this interruption already
+      else if (interruptedCause.interruptors.subsetOf(cause.interruptors)) cause
+      else cause ++ interruptedCause
     } else cause
   }
 
