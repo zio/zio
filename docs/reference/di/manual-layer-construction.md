@@ -206,7 +206,7 @@ Here are all the operators that compose two layers, with `fooLayer: ZLayer[A, E,
 | `fooLayer >+> barLayer` (alias `andTo`), `barLayer: ZLayer[B, E, C]` | inputs of `fooLayer` | outputs of both | sequential, `fooLayer` first |
 | `fooLayer >+> barLayer`, `barLayer: ZLayer[B & D, E, C]` | inputs of `fooLayer` and the `D` that `barLayer` needs | outputs of both | sequential, `fooLayer` first |
 
-The operators marked "parallel" build `fooLayer` first, then `barLayer`, when one of the two is made with `ZLayer.succeed`, `ZLayer.succeedEnvironment` or `ZLayer.environment`: such a layer has nothing to run in parallel.
+The operators marked "parallel" build `fooLayer` first, then `barLayer`, when one of the two is made with `ZLayer.succeed`, `ZLayer.succeedEnvironment` or `ZLayer.environment`.
 
 ## Updating Local Dependencies
 

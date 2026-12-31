@@ -409,7 +409,7 @@ import zio._
 final case class Shard(id: Int)
 
 val shards: ZLayer[Any, Nothing, List[Shard]] =
-  ZLayer.foreach(List(1, 2, 3))(id => ZLayer.succeed(Shard(id)))
+  ZLayer.foreach(List(1, 2, 3))(id => ZLayer(ZIO.succeed(Shard(id))))
 ```
 
 ## Composing Layers
@@ -435,7 +435,7 @@ A few more operators control how two layers are combined:
 | `ZLayer#zipWithPar(that)(f)` | builds both layers in parallel and merges their output environments with `f`                                                         |
 | `ZLayer#zipWith(that)(f)`    | like `ZLayer#zipWithPar`, but builds the layers one after the other                                                                         |
 
-`ZLayer#++`, `ZLayer#+!+` and `ZLayer#zipWithPar` build the two layers in parallel only when both have something to run. When one of them is made with `ZLayer.succeed`, `ZLayer.succeedEnvironment` or `ZLayer.environment`, the left layer is built first, then the right one, and the right one isn't built if the left one fails. To compute a value in parallel with the other layer, use `ZLayer(ZIO.succeed(value))` instead of `ZLayer.succeed(value)`.
+`ZLayer#++`, `ZLayer#+!+` and `ZLayer#zipWithPar` build the two layers in parallel, unless one of them is made with `ZLayer.succeed`, `ZLayer.succeedEnvironment` or `ZLayer.environment`. In that case the left layer is built first, then the right one, and the right one isn't built if the left one fails. In the same way, `ZLayer.foreach` and `ZLayer.collectAll` build layers made with these constructors one after the other. To compute a value in parallel with the other layer, use `ZLayer(ZIO.succeed(value))` instead of `ZLayer.succeed(value)`.
 
 Within one build, a layer value that appears several times is built once and shared. [Layers Are Shared by Default](../di/dependency-memoization.md) covers sharing, `ZLayer#fresh` and `ZLayer#memoize`.
 
