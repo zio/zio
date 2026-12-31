@@ -52,10 +52,13 @@ trait GenNumericPoly extends GenOrderingPoly {
    */
   val numT: Numeric[T]
 
+  /**
+   * Orders values with `numT.compare`. For `Double` and `Float`, this is a
+   * total order: unlike with the comparisons of `numT`, `-0.0` comes before
+   * `0.0`, and `NaN` comes after all the other values.
+   */
   // Reads `numT` on each comparison, because it isn't set yet when the trait is initialized
-  override final val ordT: Ordering[T] = new Ordering[T] {
-    def compare(x: T, y: T): Int = numT.compare(x, y)
-  }
+  override final val ordT: Ordering[T] = (x, y) => numT.compare(x, y)
 }
 
 /**
