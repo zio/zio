@@ -1397,7 +1397,7 @@ object Schedule {
         ZIO.succeed(state match {
           case (Some((startNanos, lastRun)), n) =>
             val nowNanos     = Duration.between(Instant.EPOCH, now).toNanos()
-            val runningBehind = nowNanos > (lastRun + intervalNanos)
+            val runningBehind = nowNanos >= (lastRun + intervalNanos)
             val boundary =
               if (interval.isZero) interval
               else Duration.ofNanos(intervalNanos - ((nowNanos - startNanos) % intervalNanos))

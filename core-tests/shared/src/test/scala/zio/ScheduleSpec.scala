@@ -237,6 +237,26 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).nanos))
         )
       },
+      test("fixed keeps the beat when a run takes about as long as the interval") {
+        def runStarts(duration: Duration) =
+          for {
+            starts <- Ref.make(Chunk.empty[Long])
+            run     = Clock.currentTime(TimeUnit.MILLISECONDS).flatMap(t => starts.update(_ :+ t)) *> ZIO.sleep(duration)
+            fiber  <- run.repeat(Schedule.fixed(600.millis) && Schedule.recurs(4)).fork
+            _      <- TestClock.adjust(4.seconds)
+            _      <- fiber.join
+            result <- starts.get
+          } yield result
+        for {
+          shorter <- runStarts(599.millis)
+          exact   <- runStarts(600.millis)
+          longer  <- runStarts(601.millis)
+        } yield assertTrue(
+          shorter == Chunk(0L, 1199L, 1799L, 2399L, 2999L),
+          exact.map(_ - exact(0)) == Chunk(0L, 1200L, 1800L, 2400L, 3000L),
+          longer.map(_ - longer(0)) == Chunk(0L, 1201L, 1802L, 2403L, 3004L)
+        )
+      },
       test("windowed") {
         assertZIO(run(Schedule.windowed(100.millis) >>> Schedule.elapsed)(List.fill(5)(())))(
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).millis))
