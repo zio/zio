@@ -178,6 +178,27 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
         !iterator.sliceIterator(Int.MaxValue, 5).hasNextAt(0)
       )
     },
+    test("a slice of a slice of bits does not overflow") {
+      val bits     = Chunk[Byte](1, 2, 3, 4).asBitsByte.slice(8, 24)
+      val expected = bits.toList.drop(8)
+      val iterator = bits.chunkIterator.sliceIterator(8, Int.MaxValue)
+      assertTrue(
+        bits.slice(8, Int.MaxValue).size == 8,
+        bits.slice(8, Int.MaxValue).toList == expected,
+        iterator.hasNextAt(7),
+        !iterator.hasNextAt(8)
+      )
+    },
+    test("take and drop on a slice of bits limit n to the length") {
+      val bits = Chunk[Byte](1, 2, 3, 4).asBitsByte.slice(8, 24)
+      // Checks the sizes first, because toList on a wrong size can run out of memory
+      val sizes = List(Int.MinValue, -1, 0, 16, 17, Int.MaxValue).map(n => (bits.take(n).size, bits.drop(n).size))
+      assertTrue(sizes == List((0, 16), (0, 16), (0, 16), (16, 0), (16, 0), (16, 0))) &&
+      assertTrue(
+        bits.take(Int.MaxValue).toPackedByte == Chunk[Byte](2, 3),
+        bits.drop(-1).toPackedByte == Chunk[Byte](2, 3)
+      )
+    },
     test("hashcode") {
       val actual = Chunk(false, true, false).toPackedByte.hashCode
       assert(actual)(anything)

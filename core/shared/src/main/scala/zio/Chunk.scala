@@ -384,10 +384,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Drops the first `n` elements of the chunk. Returns the chunk unchanged when
-   * `n <= 0`, and an empty chunk when `n` is at least the length. On the chunks
-   * of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`, `^`,
-   * `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a chunk
-   * with more elements than the original instead.
+   * `n <= 0`, and an empty chunk when `n` is at least the length.
    */
   override def drop(n: Int): Chunk[A] = {
     val len = self.length
@@ -1016,10 +1013,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Takes the first `n` elements of the chunk. Returns an empty chunk when `n
-   * <= 0`, and the chunk unchanged when `n` is at least the length. On the
-   * chunks of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`,
-   * `^`, `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a
-   * chunk with a negative length instead.
+   * <= 0`, and the chunk unchanged when `n` is at least the length.
    */
   override def take(n: Int): Chunk[A] =
     if (n <= 0) Chunk.Empty
@@ -2401,7 +2395,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else chunk.take(maxBitIndex >> bitsLog2).drop(minBitIndex >> bitsLog2)
 
     override def drop(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toDrop = index >> bitsLog2
       val min    = index & bits - 1
       val max    = maxBitIndex - index + min
@@ -2409,7 +2403,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def take(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toTake = (index + bits - 1) >> bitsLog2
       newBitChunk(chunk.take(toTake), minBitIndex, index)
     }
@@ -2476,14 +2470,14 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val lo = from max 0
       if (lo <= 0 && until >= self.length) self
       else if (lo >= self.length || until <= lo) newBitChunk(Chunk.empty, 0, 0)
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + until min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + (until min self.length))
     }
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[Boolean] = {
       val lo = offset max 0
       if (lo <= 0 && length >= self.length) self
       else if (lo >= self.length || length <= 0) ChunkIterator.empty
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + length min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + (length min (self.length - lo)))
     }
 
   }
