@@ -18,5 +18,8 @@ object TaggedSpec extends ZIOSpecDefault {
     test("should run for tag a b tagged") {
       assert(12)(equalTo(12))
     } @@ TestAspect.tag("a")  @@ TestAspect.tag("b"),
+    test("should run although JUnit doesn't allow its other tag") {
+      assert(12)(equalTo(12))
+    } @@ TestAspect.tag("not allowed"),
   ) @@ TestAspect.tag("tagged")
 }

@@ -117,6 +117,6 @@ object MyEngineSpec extends ZIOSpecDefault {
 }
 ```
 
-Each spec is reported to JUnit as a container, each suite as a nested container and each test as a test. The tags of a test (see `TestAspect.tag`) become its JUnit tags, so a tag must be a valid JUnit tag name, for example without spaces. Then a tag filter of the build tool, such as the `groups` option of Surefire, selects tests by tag.
+Each spec is reported to JUnit as a container, each suite as a nested container and each test as a test. The tags of a test (see `TestAspect.tag`) become its JUnit tags. A tag that is not a valid JUnit tag name, for example one with a space, is left out with a warning, and the test still runs. Then a tag filter of the build tool, such as the `groups` option of Surefire, selects tests by tag.
 
 To see practical examples in action, we encourage you to check out [the example code base](https://github.com/zio/zio-quickstarts/tree/master/zio-quickstart-junit-integration) provided in the [ZIO Quickstarts](https://github.com/zio/zio-quickstarts/) project on GitHub. This code base will help you dive deeper into testing ZIO specs using JUnit within different build tools and IDEs, enabling you to enhance the quality and stability of your ZIO applications. Happy testing!
