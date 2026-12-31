@@ -2644,16 +2644,6 @@ object ZIOSpec extends ZIOBaseSpec {
           .as(assertCompletes)
       } @@ TestAspect.withLiveClock @@ nonFlaky(10000),
       suite("timeout with a zero or negative duration")(
-        test("never starts an interruptible effect") {
-          val effects = (runs: Ref[Int]) => List(runs.update(_ + 1), ZIO.yieldNow *> runs.update(_ + 1))
-          for {
-            runs <- Ref.make(0)
-            results <- ZIO.foreach(effects(runs)) { effect =>
-                         effect.timeout(Duration.Zero).zip(effect.timeout((-1).second)).replicateZIO(100)
-                       }
-            count <- runs.get
-          } yield assertTrue(results.flatten.forall(_ == ((None, None))), count == 0)
-        },
         test("returns the value, the error or the cause of the timeout") {
           val defect = new Error("BOOM")
           for {

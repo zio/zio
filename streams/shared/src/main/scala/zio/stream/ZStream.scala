@@ -4083,7 +4083,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Ends the stream successfully when pulling its next chunk takes longer than
    * `d`. The time limit applies to each chunk separately, the pending pull is
-   * interrupted, and the elements emitted before stay in the result.
+   * interrupted, and the elements emitted before stay in the result. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    *
    * {{{
    * import zio._
@@ -4110,7 +4112,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
   /**
    * Fails the stream with the given error when pulling its next chunk takes
-   * longer than `d`. The time limit applies to each chunk separately.
+   * longer than `d`. The time limit applies to each chunk separately. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    */
   def timeoutFail[E1 >: E](e: => E1)(d: Duration)(implicit
     trace: Trace
@@ -4119,7 +4123,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
   /**
    * Fails the stream with the given cause when pulling its next chunk takes
-   * longer than `d`. The time limit applies to each chunk separately.
+   * longer than `d`. The time limit applies to each chunk separately. If `d` is
+   * zero or negative, this stream is not run, except in an uninterruptible
+   * region.
    */
   def timeoutFailCause[E1 >: E](
     cause: => Cause[E1]
@@ -4141,7 +4147,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Switches to the stream `that` when pulling the next chunk of this stream
    * takes longer than `d`. The time limit applies to each chunk separately, the
    * elements emitted before the switch stay in the result, and no time limit
-   * applies to `that`.
+   * applies to `that`. If `d` is zero or negative, this stream is not run,
+   * except in an uninterruptible region.
    */
   def timeoutTo[R1 <: R, E1 >: E, A2 >: A](
     d: => Duration

@@ -46,6 +46,15 @@ object ConcurrentWeakHashSetSpec extends ZIOBaseSpec {
       set.remove(Wrapper(2))
       assert(set.size())(equalTo(0))
     },
+    test("+= adds an element and -= removes it") {
+      val set    = ConcurrentWeakHashSet[Wrapper[Int]]()
+      val first  = Wrapper(1)
+      val second = Wrapper(2)
+      set += first
+      set += second
+      set -= first
+      assertTrue(!set.contains(first), set.contains(second))
+    },
     test("removing non-existent element should be allowed") {
       val set    = ConcurrentWeakHashSet[Wrapper[Int]]()
       val result = set.remove(Wrapper(1))
