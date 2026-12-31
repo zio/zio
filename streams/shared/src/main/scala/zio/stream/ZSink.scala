@@ -873,11 +873,29 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def collectAllUntil[In](p: In => Boolean)(implicit
     trace: Trace
   ): ZSink[Any, Nothing, In, In, Chunk[In]] =
-    fold[In, (List[In], Boolean)]((Nil, true))(_._2) { case ((as, _), a) =>
-      (a :: as, !p(a))
-    }.map { case (prepended, _) =>
-      chunkFromPrepended(prepended)
-    }
+    ZSink.fromChannel(ZChannel.suspend {
+      val builder = ChunkBuilder.make[In]()
+
+      lazy val channel: ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Chunk[In]] =
+        ZChannel.readWithCause(
+          in => {
+            val last = in.indexWhere(p)
+            if (last < 0) {
+              in.foreach(builder += _)
+              channel
+            } else {
+              val (collected, leftovers) = in.splitAt(last + 1)
+              collected.foreach(builder += _)
+              if (leftovers.isEmpty) ZChannel.succeed(builder.result())
+              else ZChannel.write(leftovers) *> ZChannel.succeed(builder.result())
+            }
+          },
+          ZChannel.refailCause,
+          _ => ZChannel.succeed(builder.result())
+        )
+
+      channel
+    })
 
   /**
    * Accumulates incoming elements into a chunk until an element satisfies the
@@ -889,33 +907,9 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   ): ZSink[Env, Err, In, In, Chunk[In]] =
     foldZIO[Env, Err, In, (List[In], Boolean)]((Nil, true))(_._2) { case ((as, _), a) =>
       p(a).map(bool => (a :: as, !bool))
-    }.map { case (prepended, _) =>
-      chunkFromPrepended(prepended)
+    }.map { case (is, _) =>
+      Chunk.fromIterable(is.reverse)
     }
-
-  /**
-   * The elements of `prepended`, a list built by prepending, as a chunk in the
-   * order they were prepended. Fills an array from the end rather than
-   * reversing the list, which would copy it, then builds the chunk at its exact
-   * size, so that `ChunkBuilder` still picks a primitive array for primitives.
-   */
-  private def chunkFromPrepended[A](prepended: List[A]): Chunk[A] = {
-    val inOrder = new Array[Any](prepended.length)
-    var i       = inOrder.length - 1
-    var rest    = prepended
-    while (i >= 0) {
-      inOrder(i) = rest.head
-      rest = rest.tail
-      i -= 1
-    }
-    val builder = ChunkBuilder.make[A](inOrder.length)
-    i = 0
-    while (i < inOrder.length) {
-      builder += inOrder(i).asInstanceOf[A]
-      i += 1
-    }
-    builder.result()
-  }
 
   /**
    * Accumulates incoming elements into a chunk as long as they verify predicate

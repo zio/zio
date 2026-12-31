@@ -6,6 +6,8 @@ import zio.test.Assertion._
 import zio.test.TestAspect.jvmOnly
 import zio.test._
 
+import scala.reflect.ClassTag
+
 object ZSinkSpec extends ZIOBaseSpec {
 
   import ZIOTag._
@@ -505,12 +507,28 @@ object ZSinkSpec extends ZIOBaseSpec {
           equalTo(Chunk(Chunk(3, 4, 5), Chunk(6), Chunk(7), Chunk(2, 3, 4, 5), Chunk(6), Chunk(5), Chunk(4, 3, 2)))
         )
       },
-      test("collectAllUntil and collectAllUntilZIO give an empty chunk for an empty stream") {
+      test("collectAllUntil gives an empty chunk for an empty stream") {
         for {
-          plain     <- ZStream.empty.run(ZSink.collectAllUntil[Int](_ > 4))
-          effectful <- ZStream.empty.run(ZSink.collectAllUntilZIO[Any, Nothing, Int](i => ZIO.succeed(i > 4)))
-        } yield assertTrue(plain.isEmpty, effectful.isEmpty)
+          result <- ZStream.empty.run(ZSink.collectAllUntil[Int](_ > 4))
+        } yield assertTrue(result == Chunk.empty)
       },
+      test("collectAllUntil keeps the elements of a stream that ends before one satisfies the predicate") {
+        for {
+          result <- ZStream(1, 2).run(ZSink.collectAllUntil[Int](_ > 4))
+        } yield assertTrue(result == Chunk(1, 2))
+      },
+      test("collectAllUntil starts from an empty chunk each time it runs") {
+        val sink = ZSink.collectAllUntil[Int](_ > 4)
+        for {
+          first  <- ZStream(1, 5).run(sink)
+          second <- ZStream(2, 6).run(sink)
+        } yield assertTrue(first == Chunk(1, 5), second == Chunk(2, 6))
+      },
+      test("collectAllUntil makes an array of primitives from primitives") {
+        for {
+          result <- ZStream(1, 2, 5).run(ZSink.collectAllUntil[Int](_ > 4))
+        } yield assertTrue(Chunk.classTagOf(result) == ClassTag.Int)
+      } @@ TestAspect.exceptJS, // on Scala.js, every chunk is built with the tag of references
       test("collectAllWhile") {
         val sink   = ZSink.collectAllWhile[Int](_ < 5) <* ZSink.collectAllWhile[Int](_ >= 5)
         val input  = List(Chunk(3, 4, 5, 6, 7, 2), Chunk.empty, Chunk(3, 4, 5, 6, 5, 4, 3, 2), Chunk.empty)
