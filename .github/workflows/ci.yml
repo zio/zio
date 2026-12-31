@@ -129,6 +129,9 @@ jobs:
 
   build-website:
     runs-on: ubuntu-latest
+    # On series/2.x no push cancels this run (see `concurrency` above), so bound it: a hung step would otherwise hold
+    # the branch's group for GitHub's 6-hour default.
+    timeout-minutes: 60
     if: ${{ ((github.event_name != 'repository_dispatch') && (github.event.action != 'update-docs')) }}
     steps:
       - name: Checkout Current Branch
