@@ -24,6 +24,12 @@ object TestArrowSpec extends ZIOBaseSpec {
       genFailureDetails
     )
 
+  private val leaf: TestTrace[Boolean]  = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
+  private val coded: TestTrace[Boolean] = leaf.withCompleteCode(Some("code"))
+
+  private def parentOf(child: TestTrace[Boolean]): TestTrace[Boolean] =
+    TestTrace.Node(Result.succeed(true), children = Some(child))
+
   def spec =
     suite("TestArrowSpec")(
       suite(".meta")(
@@ -194,36 +200,99 @@ object TestArrowSpec extends ZIOBaseSpec {
         }
       ),
       suite("TestTrace")(
-        test("withGenFailureDetails(None) and withCompleteCode(None) return the trace itself when nothing is set") {
-          val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
-          val coded                    = leaf.withCompleteCode(Some("code"))
-          val details                  = GenFailureDetails(1, 1, 1L)
-          val parent: TestTrace[Boolean] =
-            TestTrace.Node(Result.succeed(true), children = Some(!(leaf && coded)))
-          val uncoded =
-            List[TestTrace[Boolean]](
-              leaf,
-              leaf && !leaf,
-              leaf || leaf,
-              TestTrace.Node(Result.succeed(true), children = Some(leaf)),
-              TestTrace.succeed(1) >>> leaf
-            )
-          val all = uncoded ++ List(coded, parent, coded.withGenFailureDetails(Some(details)))
-          assertTrue(
-            all.forall(trace => trace.withGenFailureDetails(None) eq trace),
-            uncoded.forall(trace => trace.withCompleteCode(None) eq trace)
-          )
+        test("withCompleteCode(None) returns a leaf itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
         },
-        test("withCompleteCode(None) clears a complete code set on any node") {
-          val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
-          val coded                    = leaf.withCompleteCode(Some("code"))
-          val parent: TestTrace[Boolean] =
-            TestTrace.Node(Result.succeed(true), children = Some(!(leaf && coded)))
-          assertTrue(
-            coded.withCompleteCode(None) == leaf,
-            parent.withCompleteCode(None) == TestTrace.Node(Result.succeed(true), children = Some(!(leaf && leaf))),
-            (TestTrace.succeed(1) >>> coded).withCompleteCode(None) == TestTrace.succeed(1) >>> leaf
-          )
+        test("withCompleteCode(None) returns `&&` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf && leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `||` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf || leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `!` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = !leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `>>>` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = TestTrace.succeed(1) >>> leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns a node with a child itself when nothing is set") {
+          val trace: TestTrace[Boolean] = parentOf(leaf)
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns a leaf itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `&&` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf && leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `||` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf || leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `!` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = !leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `>>>` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = TestTrace.succeed(1) >>> leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns a node with a child itself when nothing is set") {
+          val trace: TestTrace[Boolean] = parentOf(leaf)
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withCompleteCode(None) clears the code of a leaf") {
+          val trace: TestTrace[Boolean] = coded
+          assertTrue(trace.withCompleteCode(None) == leaf)
+        },
+        test("withCompleteCode(None) clears the code on the left of `&&`") {
+          val trace: TestTrace[Boolean] = coded && leaf
+          assertTrue(trace.withCompleteCode(None) == (leaf && leaf))
+        },
+        test("withCompleteCode(None) clears the code on the right of `&&`") {
+          val trace: TestTrace[Boolean] = leaf && coded
+          assertTrue(trace.withCompleteCode(None) == (leaf && leaf))
+        },
+        test("withCompleteCode(None) clears the code on the left of `||`") {
+          val trace: TestTrace[Boolean] = coded || leaf
+          assertTrue(trace.withCompleteCode(None) == (leaf || leaf))
+        },
+        test("withCompleteCode(None) clears the code on the right of `||`") {
+          val trace: TestTrace[Boolean] = leaf || coded
+          assertTrue(trace.withCompleteCode(None) == (leaf || leaf))
+        },
+        test("withCompleteCode(None) clears the code under `!`") {
+          val trace: TestTrace[Boolean] = !coded
+          assertTrue(trace.withCompleteCode(None) == !leaf)
+        },
+        test("withCompleteCode(None) clears the code on the left of `>>>`") {
+          val trace: TestTrace[Boolean] = coded >>> leaf
+          assertTrue(trace.withCompleteCode(None) == (leaf >>> leaf))
+        },
+        test("withCompleteCode(None) clears the code on the right of `>>>`") {
+          val trace: TestTrace[Boolean] = leaf >>> coded
+          assertTrue(trace.withCompleteCode(None) == (leaf >>> leaf))
+        },
+        test("withCompleteCode(None) clears the code of a child") {
+          val trace: TestTrace[Boolean] = parentOf(coded)
+          assertTrue(trace.withCompleteCode(None) == parentOf(leaf))
+        },
+        test("withGenFailureDetails sets the details of a node") {
+          val details = GenFailureDetails(1, 1, 1L)
+          val trace   = leaf.withGenFailureDetails(Some(details))
+          assertTrue(trace.getGenFailureDetails == Some(details))
+        },
+        test("withGenFailureDetails sets the details of a child") {
+          val details = GenFailureDetails(1, 1, 1L)
+          val trace   = parentOf(leaf).withGenFailureDetails(Some(details)).asInstanceOf[TestTrace.Node[Boolean]]
+          assertTrue(trace.children.flatMap(_.getGenFailureDetails) == Some(details))
         }
       )
     )
